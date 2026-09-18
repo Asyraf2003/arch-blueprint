@@ -751,6 +751,25 @@ Therefore Howdy persistence is now classified as:
 
 Because the enrolled model file is mode `0644` and its immediate directory is mode `0755`, a local-readability security question is now open. Do not infer effective readability until ancestor traversal and another local account's access are proven.
 
+### Howdy biometric model local-readability finding
+Latest live access-control proof:
+- `namei -l /etc/howdy/models/asyraf.dat` shows all ancestor directories are traversable by other users:
+  - `/` mode `0555`;
+  - `/etc` mode `0755`;
+  - `/etc/howdy` mode `0755`;
+  - `/etc/howdy/models` mode `0755`;
+- enrolled model `/etc/howdy/models/asyraf.dat` is `root:root` mode `0644`;
+- an explicit access test as the local `guest` account returned `GUEST_CAN_READ=YES`.
+
+Therefore another local account can effectively read the enrolled Howdy model file.
+
+What is proven:
+- confidentiality of the enrolled model file is not restricted to root/asyraf;
+- guest cannot be inferred to have write access from this evidence;
+- no authentication bypass, model tampering, or replay capability has been proven.
+
+This is a real security/privacy finding and must not be dismissed as cosmetic permission drift.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -982,11 +1001,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-Howdy persistence ownership is now mapped sufficiently.
+Howdy persistence ownership is mapped sufficiently, and local readability of the enrolled model by `guest` is proven.
 
-A security-relevant access-control discriminator is open because the enrolled biometric model is `root:root` mode `0644` under a mode `0755` immediate directory.
+The remaining discriminator is the security meaning of the `.dat` file in this installed Howdy version: whether it contains enrolled face embeddings/templates or some less-sensitive metadata.
 
-Effective readability by another local account is not yet proven because ancestor traversal and account-specific access have not been checked.
+Do not inspect the biometric file contents itself. Determine format/semantics from package implementation code instead.
 
 ## DECISIONS
 
@@ -1021,10 +1040,10 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Resolve only the effective local-readability question for `/etc/howdy/models/asyraf.dat`.
+Determine only the semantic sensitivity of the Howdy enrolled `.dat` model from the installed package implementation.
 
-Check path traversal permissions and whether the known `guest` account can read the file using access tests only. Do not print, hash, copy, or parse biometric contents.
+Inspect package-owned code paths that create/load `user_model_path(...)` and identify what object/data is serialized there. Do not read, deserialize, copy, hash, or print `/etc/howdy/models/asyraf.dat`.
 
 ## PROOF EXPECTED
 
-Enough evidence to classify the model as effectively private to root versus readable by another local account, so the issue can be assigned the correct priority without guessing.
+Enough implementation evidence to classify whether the world-readable file contains enrolled biometric templates/embeddings versus non-sensitive metadata, so the finding can be assigned P1/P2 without speculation.
