@@ -85,6 +85,26 @@ Therefore:
 - `pam_howdy.so` ownership is already proven as `howdy-git`;
 - GNOME Keyring PAM module ownership remains the only missing ownership fact for this branch.
 
+### Closed TTY1 login ownership boundary
+Latest proof closes the remaining ownership discriminator:
+- `/usr/lib/security/pam_gnome_keyring.so` is owned by `gnome-keyring 1:50.0-1`.
+
+TTY1 login ownership is now sufficiently mapped for current Discovery:
+
+```text
+systemd getty@tty1
+→ util-linux agetty
+→ util-linux login
+→ util-linux login PAM baseline
+   + local auth sufficient pam_howdy.so      → howdy-git
+   + local GNOME Keyring auth/session hooks  → gnome-keyring
+→ Bash login shell
+```
+
+There is no `getty@tty1.service` drop-in override.
+
+The local PAM file is intentionally not package-default, but its drift is now fully classified as explicit package-backed policy extensions rather than unknown mutation.
+
 ### TTY1 package-integrity discriminator
 Latest proof:
 - `/usr/bin/agetty` is owned by `util-linux 2.42.3-1`;
@@ -313,30 +333,28 @@ Historical `arch-blueprint` references also mention files that are absent from c
 
 ## GAP
 
-TTY1 login ownership is almost fully mapped.
+Closed sufficiently for current Discovery:
+- user/session path from Bash through Openbox and application-launch boundaries;
+- active xinitrc preservation;
+- Git/Alacritty/Neovim user-config classification;
+- TTY1 login ownership, including its local Howdy and GNOME Keyring PAM policy extensions.
 
-Known:
-- getty unit → systemd package;
-- agetty/login binary/login PAM baseline → util-linux package;
-- no TTY1 systemd drop-in override;
-- live login PAM differs from package baseline by exactly:
-  - Howdy authentication;
-  - GNOME Keyring auth/session integration;
-- Howdy PAM module → `howdy-git`.
+Next active boundary:
 
-Remaining fact:
-- live package ownership of `pam_gnome_keyring.so`.
+Determine the live activation owner immediately below `getty@tty1.service`:
+- which target/unit pulls TTY1 getty in;
+- whether that relationship is persistent configuration under `/etc`, runtime/generated state under `/run`, or package-default wiring;
+- what the current system default target is.
 
-After that, the TTY1 login boundary can be classified as:
-package-owned login path + explicit local PAM policy extensions.
+This is the next vertical layer below the proven TTY login path.
 
-No deeper inspection of `system-local-login` is justified by the local diff because that include is unchanged from the package baseline.
+Do not descend into bootloader, initramfs, kernel command line, or firmware yet.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The only remaining ownership discriminator is the live GNOME Keyring PAM module.
+The next causal boundary is known: systemd system activation of TTY1 getty.
 
 ## DECISIONS
 
@@ -371,32 +389,50 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Prove only the GNOME Keyring PAM module ownership:
+Run one read-only activation batch:
 
 ```bash
-printf '%s\n' '=== GNOME KEYRING PAM OWNER ==='
+printf '%s\n' '=== TTY1 ACTIVATION RELATION ==='
+systemctl --no-pager show getty@tty1.service \
+  -p WantedBy \
+  -p RequiredBy \
+  -p Before \
+  -p After
 
-module="$(
-  find /usr/lib/security /usr/lib \
-    -maxdepth 2 \
-    \( -type f -o -type l \) \
-    -name 'pam_gnome_keyring.so' \
-    -print -quit 2>/dev/null
-)"
+printf '\n%s\n' '=== GETTY TARGET STATE ==='
+systemctl --no-pager show getty.target \
+  -p LoadState \
+  -p ActiveState \
+  -p UnitFileState \
+  -p FragmentPath \
+  -p Wants \
+  -p Requires
 
-if [[ -z "$module" ]]; then
-  echo 'PAM_GNOME_KEYRING_NOT_FOUND'
-else
-  printf 'PATH=%s\n' "$module"
-  printf 'REALPATH=%s\n' "$(readlink -f "$module")"
-  pacman -Qo "$(readlink -f "$module")" 2>&1 || true
-fi
+printf '\n%s\n' '=== TTY1 ACTIVATION LINKS ==='
+find \
+  /etc/systemd/system \
+  /run/systemd/system \
+  /run/systemd/generator \
+  /run/systemd/generator.early \
+  /run/systemd/generator.late \
+  -maxdepth 4 \
+  -type l \
+  -path '*getty.target.wants*' \
+  -name 'getty@tty1.service' \
+  -printf '%p -> %l\n' 2>/dev/null || true
+
+printf '\n%s\n' '=== DEFAULT TARGET ==='
+systemctl get-default
+readlink -f /etc/systemd/system/default.target 2>/dev/null || true
 ```
 
-Stop after this output.
+Stop after the complete batch.
 
-If package ownership is proven, close the TTY1 login ownership boundary. If the module is missing or unowned, follow only that conflict.
+Branch rule:
+- persistent `/etc` activation → inspect only that persistent ownership;
+- generated/runtime `/run` activation → identify the generator/owner next;
+- package-default relationship with no custom activation → close this boundary and descend one layer further.
 
 ## PROOF EXPECTED
 
-The GNOME Keyring PAM module path and package ownership, or a missing/unowned result.
+The complete activation relation, getty.target state, activation-link locations, and default-target output above.
