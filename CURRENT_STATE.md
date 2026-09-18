@@ -1342,7 +1342,33 @@ Latest local-config discriminator:
 - targeted search found no GPU/display `Device` section, no `Driver "amdgpu"`, no `Driver "modesetting"`, and no `BusID` directive;
 - therefore no local Xorg GPU/display driver-selection policy is present in the currently visible `/etc/X11` configuration set.
 
-This closes the local-policy branch. One runtime/log proof remains necessary to distinguish actual Xorg autoselection from merely observing the RandR provider name.
+This closes the local-policy branch.
+
+Latest active-session Xorg log proof closes the remaining runtime discriminator:
+- the active Xorg log is `/home/asyraf/.local/share/xorg/Xorg.0.log`;
+- Xorg reports `Matched modesetting as autoconfigured driver 1`;
+- Xorg loads `/usr/lib/xorg/modules/drivers/modesetting_drv.so`;
+- the active screen is `modeset(0)` using `/dev/dri/card1`;
+- glamor acceleration initializes successfully on `AMD Radeon 840M Graphics`;
+- DRI2 reports `radeonsi` as the DRI and VDPAU driver;
+- no local GPU/display driver-selection directive exists under the currently visible `/etc/X11` configuration set.
+
+Therefore the graphical hardware → X session ownership boundary is CLOSED sufficiently for current Discovery:
+
+```text
+AMD GPU
+→ kernel amdgpu
+→ package-owned xorg-server `/usr/lib/Xorg`
+→ Xorg autoconfiguration
+→ package-provided modesetting DDX
+→ DRM device `/dev/dri/card1`
+→ glamor/radeonsi acceleration
+→ Openbox session
+```
+
+The historical presence of `xf86-video-amdgpu` is not evidence that its DDX is active in the current session.
+
+Xorg's current log also reports DRM on kernel `6.18.52-1-lts`, whereas an earlier canonical checkpoint observed kernel `7.2.6-arch2-1`. Treat this as a potentially stale earlier kernel observation, not as an active blocker; do not investigate kernel selection unless a later decision makes it causal.
 
 Do not inventory unrelated X11 configuration, Mesa/Vulkan, firmware, input devices, or monitor state.
 
@@ -1414,12 +1440,10 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active graphical hardware → X session boundary, obtain one runtime/log proof that identifies which Xorg display driver was actually selected for the current session and whether it was autoconfigured.
+Return to the broader Discovery checkpoint and select the next unresolved decision boundary by project value.
 
-Search only current Xorg log candidates; do not inspect unrelated X11 state.
-
-Stop after this proof. If the runtime log confirms `modesetting` autoselection, this boundary can close.
-
+Do not continue graphical/Xorg probing unless a later decision makes it causal.
+Do not investigate the observed kernel-version difference unless it can alter a later decision, branch, risk classification, or proof requirement.
 Do not continue systemd-boot copy/version provenance unless a later recovery or boot decision makes it causal.
 
 ## PROOF EXPECTED
