@@ -1306,6 +1306,15 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
+### Active graphical hardware → X session ownership boundary
+Broader Discovery resumed after the UEFI/NVRAM fallback boundary closed.
+
+Repository-only evidence is insufficient to prove the current live graphical ownership path. Historical repository evidence shows that `xorg-xinit` and `xf86-video-amdgpu` were explicitly installed at an earlier snapshot and that `/etc/X11` existed, but historical package/config inventories do not prove the active X server, current kernel GPU binding, current X driver/provider, or whether any local Xorg override currently participates.
+
+This boundary is selected next because it sits directly on the GREEN `startx` → Openbox path, is hardware-specific, and has high causal/ownership value without requiring cleanup or architecture work.
+
+Do not inventory all X11 configuration preemptively. First obtain only enough live evidence to identify the active server and GPU/driver ownership; further config inspection is branch-dependent.
+
 None active for the UEFI/NVRAM fallback boundary.
 
 The ESP contains a signed standard fallback systemd-boot path, so loss of the current firmware NVRAM entry does not leave the disk without a standard fallback EFI loader path.
@@ -1374,7 +1383,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Return to the broader Discovery checkpoint and select the next unresolved decision boundary by project value.
+Close the active graphical hardware → X session ownership boundary only up to the next genuine branch.
+
+Minimum first live evidence should identify:
+- the active X server process used by the current `startx` session;
+- the kernel driver bound to the active GPU;
+- the X provider/driver visible to the running X session;
+- package ownership of the active X server executable.
+
+Do not inspect all `/etc/X11` state until those results show which configuration branch is relevant.
 
 Do not continue systemd-boot copy/version provenance unless a later recovery or boot decision makes it causal.
 
