@@ -1230,6 +1230,15 @@ Therefore the fallback path is a distinct signed EFI artifact, not merely a dupl
 
 Its producer/identity remains unproven.
 
+### UEFI fallback producer repository search
+Direct search across the known `arch-blueprint` and `dotfiles` repositories found no tracked source or creation rule for:
+- `BOOTX64.EFI`;
+- `EFI/BOOT` fallback artifact creation/copying.
+
+Any hits in `arch-blueprint` are current evidence text, not a producer definition.
+
+Therefore repository evidence cannot identify the live fallback binary's producer; identification must come from the live binary and installed package-provided EFI candidates.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1318,10 +1327,10 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-First use directly accessible repository evidence to search for references to `BOOTX64.EFI`, `EFI/BOOT`, or creation/copying of the UEFI fallback artifact.
+Identify the live fallback binary from read-only binary metadata and installed package-provided EFI candidates.
 
-If repository evidence does not identify the producer, compare the live fallback binary against installed package-provided EFI loader candidates without modifying anything.
+Use embedded identification strings and enumerate likely systemd EFI binaries with package ownership. Do not copy, rewrite, install, or sign anything.
 
 ## PROOF EXPECTED
 
-Enough evidence to identify the producer/loader represented by the current fallback EFI artifact and close whether firmware-entry loss leaves an independently discoverable boot path.
+Enough evidence to determine whether `/boot/EFI/BOOT/BOOTX64.EFI` is a systemd boot loader/stub or another EFI implementation, and identify the installed package that provides its source implementation.
