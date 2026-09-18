@@ -690,6 +690,20 @@ Therefore the current authentication policy customization under `/etc/pam.d` is 
 
 This is a recoverability fact, not authorization to move or rewrite PAM files during Discovery.
 
+### Howdy package implementation layout
+Latest live package-manifest proof for `howdy-git` shows:
+- package-managed configuration path: `/etc/howdy/config.ini`;
+- CLI entry points: `/usr/bin/howdy` and `/usr/bin/howdy-gtk`;
+- core implementation under `/usr/lib/howdy/`;
+- PAM module: `/usr/lib/security/pam_howdy.so`;
+- package-provided systemd drop-in:
+  `/usr/lib/systemd/system/polkit-agent-helper@.service.d/10-howdy.conf`;
+- package-provided dlib model data under `/usr/share/dlib-data/`.
+
+This proves implementation/config installation layout, but not whether the live `/etc/howdy/config.ini` differs from the packaged baseline, nor where Howdy stores enrolled user-specific face models/state.
+
+Do not infer user biometric-model storage from package names or generic Howdy defaults until the installed path-resolution code is inspected.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -921,11 +935,13 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-Drive Sync ownership is closed sufficiently.
+Authentication policy persistence is local-only and Howdy implementation layout is now package-mapped.
 
-The selected active branch is authentication persistence/ownership because local PAM policy is already proven causal to both TTY login and application-launch authentication.
+Two narrow Howdy state facts remain:
+- whether live `/etc/howdy/config.ini` differs from the packaged baseline;
+- the actual enrolled-user/model storage path selected by the installed Howdy implementation.
 
-The PAM policy source relationship is now classified as local-only. The next unresolved boundary is the Howdy implementation state behind `pam_howdy.so`: which package-managed files provide the implementation and which local configuration/model paths carry machine/operator-specific state.
+Do not inspect biometric model contents.
 
 ## DECISIONS
 
@@ -960,14 +976,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Map only the Howdy implementation/configuration persistence boundary already opened by the proven PAM paths.
+Close the remaining Howdy persistence discriminator with bounded read-only evidence:
+- use pacman package metadata to determine whether `/etc/howdy/config.ini` is modified from the package baseline;
+- inspect only the installed Howdy path-resolution implementation needed to locate enrolled model/state storage.
 
-Use bounded read-only discovery to identify:
-- package-provided Howdy implementation/config paths;
-- live machine-specific Howdy configuration and enrolled-model storage paths, without printing biometric model contents.
-
-Do not test face authentication, modify models, re-enroll, or change PAM policy.
+Do not print biometric model contents, test face authentication, modify models, or re-enroll.
 
 ## PROOF EXPECTED
 
-Enough live evidence to separate package-owned Howdy implementation from local machine/operator-specific configuration/model state and identify whether another persistence boundary remains.
+Enough evidence to classify live Howdy config as package-default versus locally modified, and to identify the exact path used for enrolled user/model state.
