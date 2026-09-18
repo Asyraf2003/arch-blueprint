@@ -104,6 +104,20 @@ There is no hidden automatic `startx` trigger in the proven path.
 
 These are behavioral facts from the live-vs-historical diff. They do not imply that the historical modular Bash layout should be restored.
 
+### Direct Bash dependency ownership
+Latest live proof:
+- `nmcli` is `/usr/bin/nmcli`, owned by `networkmanager 1.58.1-1`.
+- `NetworkManager.service` is loaded, active, enabled, and its fragment is `/usr/lib/systemd/system/NetworkManager.service`.
+- Wi-Fi radio reported `enabled`.
+- `zoxide` is `/usr/bin/zoxide`, owned by `zoxide 0.10.0-1`.
+- `fzf` is `/usr/bin/fzf`, owned by `fzf 0.74.4-1`.
+- `SSH_AUTH_SOCK` resolves to `/run/user/1000/ssh-agent.socket`, and that socket exists.
+- `ssh-agent.socket` is enabled and active; `ssh-agent.service` is active/running.
+- Other SSH-capable agents/sockets are also present (`gcr-ssh-agent`, `gpg-agent-ssh.socket`), but the live Bash environment explicitly points `SSH_AUTH_SOCK` at `ssh-agent.socket`; therefore they are not assumed to own the current shell's SSH path.
+- `~/.nvm` is a real user-owned directory and Git checkout with remote `https://github.com/nvm-sh/nvm.git`.
+- `~/.nvm/nvm.sh` and `~/.nvm/bash_completion` are present.
+- Observed NVM checkout commit: `f0b0c6b`.
+
 ### Openbox live-vs-historical comparison
 - `environment` is identical to the historical dotfiles version.
 - `rc.xml` differs behaviorally:
@@ -166,30 +180,28 @@ Historical `arch-blueprint` references also mention files that are absent from c
 
 ## GAP
 
-The Openbox behavioral-drift gap is closed sufficiently for Discovery:
-- application-launch policy delegates to the independent `secure-launch` / PAM / Howdy boundary;
-- session audio/portal services remain active under systemd user ownership rather than requiring the historical explicit autostart commands;
-- live Openbox autostart directly owns only the currently observed session-environment propagation, Thunar daemon launch, and wallpaper launch.
+Closed direct Bash dependency ownership:
+- NetworkManager/`nmcli` is package/service-owned.
+- `zoxide` is package-owned.
+- `fzf` is package-owned.
 
-The Bash login-shell discriminator is also closed:
-- `/bin/bash` is the configured operator login shell;
-- live `~/.bash_profile` and `~/.bashrc` are therefore causally relevant to local TTY login.
+Remaining active Bash dependency gaps are narrow:
 
-Current active gap:
+1. SSH agent:
+   - runtime socket and service activity are proven;
+   - package/file ownership of the actual `ssh-agent.socket` / `ssh-agent.service` implementation is not yet proven.
 
-Map the ownership of the direct external dependencies already visible in the live Bash startup behavior:
-- NetworkManager/`nmcli` for the login Wi-Fi hook;
-- `zoxide` and `fzf`;
-- the runtime SSH-agent socket named by `SSH_AUTH_SOCK`;
-- the user-local NVM installation.
+2. NVM:
+   - `~/.nvm` is proven user-local Git state;
+   - the active NVM version/tag and whether the current `node` / `npm` resolution actually comes from NVM are not yet proven.
 
-These probes are already known, read-only, independent, and serve the same ownership decision. They must be batched in one operator round trip rather than serialized.
+These two probes are read-only, independent, and serve the same ownership classification, so they must be batched in one operator round trip.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The causal boundary is known: direct dependencies invoked or referenced by the live Bash startup files.
+The remaining causal boundaries are known: OpenSSH agent unit ownership and NVM runtime ownership.
 
 ## DECISIONS
 
@@ -224,61 +236,65 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Run one read-only batch for all currently-known direct Bash dependencies:
+Run one read-only batch for the two remaining Bash dependency boundaries:
 
 ```bash
-printf '%s\n' '=== WIFI LOGIN HOOK ==='
-command -v nmcli || true
-pacman -Qo "$(command -v nmcli)" 2>&1 || true
-systemctl show NetworkManager.service \
-  -p LoadState -p ActiveState -p UnitFileState -p FragmentPath
-nmcli radio wifi 2>&1 || true
+printf '%s\n' '=== OPENSSH AGENT OWNERSHIP ==='
+command -v ssh-agent || true
+agent_bin="$(command -v ssh-agent 2>/dev/null || true)"
+if [[ -n "$agent_bin" ]]; then
+  pacman -Qo "$agent_bin" 2>&1 || true
+fi
 
-printf '\n%s\n' '=== ZOXIDE + FZF ==='
-for cmd in zoxide fzf; do
+for unit in ssh-agent.socket ssh-agent.service; do
+  echo "--- $unit ---"
+  systemctl --user show "$unit" \
+    -p LoadState \
+    -p ActiveState \
+    -p UnitFileState \
+    -p FragmentPath
+  fragment="$(systemctl --user show "$unit" -p FragmentPath --value)"
+  if [[ -n "$fragment" && -e "$fragment" ]]; then
+    pacman -Qo "$fragment" 2>&1 || true
+  fi
+done
+
+printf '\n%s\n' '=== NVM RUNTIME OWNERSHIP ==='
+if [[ -s "$HOME/.nvm/nvm.sh" ]]; then
+  # shellcheck disable=SC1090
+  . "$HOME/.nvm/nvm.sh"
+fi
+
+printf 'NVM_VERSION='
+nvm --version 2>&1 || true
+
+printf 'NVM_CURRENT='
+nvm current 2>&1 || true
+
+printf 'NVM_DEFAULT='
+nvm alias default 2>&1 || true
+
+printf 'NVM_GIT_TAG='
+git -C "$HOME/.nvm" describe --tags --exact-match HEAD 2>/dev/null || \
+  git -C "$HOME/.nvm" describe --tags --always 2>/dev/null || true
+
+for cmd in node npm npx; do
   echo "--- $cmd ---"
   path="$(command -v "$cmd" 2>/dev/null || true)"
+  printf 'PATH=%s\n' "$path"
   if [[ -n "$path" ]]; then
-    printf 'PATH=%s\n' "$path"
-    pacman -Qo "$path" 2>&1 || true
-  else
-    echo 'NOT_FOUND'
+    printf 'REALPATH=%s\n' "$(readlink -f "$path")"
+    pacman -Qo "$(readlink -f "$path")" 2>&1 || true
   fi
 done
-
-printf '\n%s\n' '=== SSH AGENT BOUNDARY ==='
-printf 'XDG_RUNTIME_DIR=%s\n' "$XDG_RUNTIME_DIR"
-printf 'SSH_AUTH_SOCK=%s\n' "$SSH_AUTH_SOCK"
-ls -l "$XDG_RUNTIME_DIR/ssh-agent.socket" 2>&1 || true
-systemctl --user list-unit-files --no-pager \
-  | grep -E 'gcr.*ssh|ssh-agent' || true
-systemctl --user list-units --all --no-pager \
-  | grep -E 'gcr.*ssh|ssh-agent' || true
-
-printf '\n%s\n' '=== NVM BOUNDARY ==='
-printf 'NVM_DIR=%s\n' "$HOME/.nvm"
-ls -ld "$HOME/.nvm" 2>&1 || true
-readlink -f "$HOME/.nvm" 2>/dev/null || true
-for f in nvm.sh bash_completion; do
-  if [[ -s "$HOME/.nvm/$f" ]]; then
-    printf '%s=present\n' "$f"
-  else
-    printf '%s=missing\n' "$f"
-  fi
-done
-if git -C "$HOME/.nvm" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  git -C "$HOME/.nvm" remote -v
-  printf 'NVM_COMMIT='
-  git -C "$HOME/.nvm" rev-parse --short HEAD
-fi
 ```
 
-Stop after the whole batch.
+Stop after the complete batch.
 
-Do not inspect deeper configuration for any one dependency until this batch is evaluated. A deeper probe is justified only if one result opens a new decision branch.
+Do not inspect GCR/GPG agent configuration unless evidence shows the live `SSH_AUTH_SOCK` path depends on them. Do not inspect deeper NVM internals unless the runtime proof leaves ownership ambiguous.
 
 ## PROOF EXPECTED
 
-The complete output of the batched Wi-Fi, zoxide/fzf, SSH-agent, and NVM ownership probes above.
+The complete OpenSSH-agent ownership and NVM-runtime output above.
 
-The next decision must classify which of these are already package/service-owned boundaries and which, if any, require one deeper discriminator.
+The next decision should close the Bash dependency boundary if both owners become unambiguous; otherwise only the ambiguous branch gets one deeper discriminator.
