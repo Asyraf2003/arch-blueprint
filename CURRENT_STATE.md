@@ -1209,6 +1209,14 @@ Therefore the encrypted root container is not structurally dependent on TPM2 alo
 
 This proves the presence of a non-TPM recovery path at the keyslot topology level. It does not prove that the operator has recently tested or remembers the password credential, and no credential was entered or exposed during Discovery.
 
+### UEFI removable fallback path exists
+Latest live ESP proof:
+- `/boot/EFI/BOOT/BOOTX64.EFI` exists.
+
+Therefore the ESP contains the standard x86_64 UEFI removable-media fallback pathname.
+
+This alone does not yet prove what binary it is, whether it is the same UKI as `/boot/EFI/Linux/arch-linux.efi`, whether it is package-owned/generated, or whether it is currently signed.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1234,11 +1242,9 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for LUKS keyslot/recovery topology.
+A standard UEFI fallback pathname exists at `/boot/EFI/BOOT/BOOTX64.EFI`.
 
-The root LUKS2 container has both a password slot and a TPM2 slot, so TPM2 is not the sole unlock mechanism.
-
-The next selected boot-recoverability boundary is UEFI boot-entry dependence: the machine is already proven to boot directly from the UKI via a firmware NVRAM entry, but whether a standard removable-media fallback path exists on the ESP has not yet been classified.
+The remaining discriminator is the identity/ownership/signature of that binary: whether it is the same current UKI, another generated boot artifact, or a package-provided EFI loader.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1299,12 +1305,14 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Classify only whether the ESP contains a standard UEFI removable-media fallback boot path in addition to the already-proven NVRAM entry.
+Identify only the existing `/boot/EFI/BOOT/BOOTX64.EFI` binary:
+- whether it is byte-identical to the current default UKI;
+- package ownership;
+- file type;
+- sbctl signature verification and registration state.
 
-Reuse the already-proven direct UKI/NVRAM boot facts. Do not rewrite firmware entries or copy EFI binaries.
-
-Inspect only the current ESP path topology under `/boot/EFI`, especially `/boot/EFI/BOOT/BOOTX64.EFI` if present, plus package ownership of any fallback binary.
+Do not rewrite, copy, reinstall, or sign EFI binaries.
 
 ## PROOF EXPECTED
 
-Enough evidence to determine whether loss/reset of the firmware NVRAM boot entry still leaves a standard fallback EFI boot path on disk.
+Enough evidence to determine what the standard fallback path actually boots and whether that fallback artifact is currently trusted under the active Secure Boot state.
