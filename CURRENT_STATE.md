@@ -2262,7 +2262,7 @@ No package installation, removal, upgrade, downgrade, pruning, profile migration
 
 ### Architecture Planning Boundary 6 — service activation and lifecycle ownership
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Prior contracts reused:
 - package presence and service activation are separate boundaries;
@@ -2330,6 +2330,19 @@ C. **Higher-level declarative service manager**
 
 Current evidence favors B because it captures the operator-specific lifecycle policies already proven on the machine while preserving systemd/package-native activation semantics and avoiding runtime-state canonization.
 
+Operator decision:
+- Git/repository owns explicit operator lifecycle intent; package/vendor/native activation baseline remains owned by package + systemd;
+- canonical state does not redeclare the entire upstream/default activation state;
+- explicit enable/disable, manual/on-demand behavior, timer/socket policy, or other meaningful operator deviation/requirement may be canonical intent;
+- systemd/native mechanisms own generated activation state, including enablement symlinks and generated activation artifacts;
+- runtime states such as active/inactive/failed/running/exited are observed state, not automatically desired state;
+- manual/on-demand lifecycle is a valid policy and existing TTY → manual `startx` → Openbox remains GREEN contract;
+- canonical lifecycle intent should record explicit operator requirements/deviations rather than snapshots of `systemctl` or package preset baselines;
+- an upstream/package baseline change that does not violate explicit operator intent is not automatically drift;
+- exact unit set, schema/representation, baseline pinning, boot-order representation, deployment actions, start/stop/restart semantics, health checks, failure policy, validation, rollback, and migration remain undecided;
+- no enable/disable/start/stop/restart or unit-state mutation is authorized during Architecture Planning.
+
+
 Important non-decisions:
 - which exact services are operator-required;
 - whether package-default behavior should ever be redundantly asserted;
@@ -2392,15 +2405,11 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Architecture Planning Boundary 6 is at an operator decision gate about service activation/lifecycle ownership:
+Boundary 6 is CLOSED as a service lifecycle ownership decision.
 
-- A — keep service activation policy live/systemd-only with no canonical operator intent;
-- B — Git-canonical explicit operator lifecycle intent, while package presets/defaults/dependencies remain native baseline and systemd owns generated activation/runtime state;
-- C — move broad service lifecycle ownership under a higher-level declarative system manager.
+Select the next Architecture Planning boundary from the project goal and cross-boundary pressure already established, rather than from an arbitrary list of undecided implementation details.
 
-Current evidence favors B.
-
-This decision does not select the exact service set, representation/schema, deployment commands, start/stop behavior, health checks, ordering, validation, rollback, or migration procedure.
+No live mutation is authorized.
 
 ## PROOF EXPECTED
 
