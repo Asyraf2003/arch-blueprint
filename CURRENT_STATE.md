@@ -1651,7 +1651,34 @@ local /etc/systemd/zram-generator.conf
 → active swap (4G, zstd, priority 100)
 ```
 
-Do not infer which default formula produced 4G or which layer selected zstd until upstream/package semantics are needed for a decision. Remaining ownership proof is narrow: kernel `zram` component, generator executable, setup unit, and local config ownership.
+Latest ownership proof closes the remaining zram discriminators:
+- `zram` resolves to `/usr/lib/modules/6.18.52-1-lts/kernel/drivers/block/zram/zram.ko.zst`, owned by `linux-lts 6.18.52-1`;
+- `/usr/lib/systemd/system-generators/zram-generator` is owned by `zram-generator 1.2.1-1`;
+- `/usr/lib/systemd/system/systemd-zram-setup@.service` is owned by `zram-generator 1.2.1-1`;
+- `/etc/systemd/zram-generator.conf` is not owned by any pacman package and is therefore local persistent state.
+
+Therefore the zram → swap activation → generator/config ownership boundary is CLOSED sufficiently for current Discovery:
+
+```text
+local /etc/systemd/zram-generator.conf
+→ zram-generator 1.2.1-1
+→ generated dev-zram0.swap
+→ systemd-zram-setup@zram0.service
+→ linux-lts zram module
+→ /dev/zram0
+→ active swap (4G, zstd, priority 100)
+```
+
+The origin of the 4G size and zstd default is not needed for this ownership boundary and remains branch-dependent.
+
+### Active display backlight → kernel sysfs → brightnessctl → local control boundary
+Broader Discovery resumed after the zram ownership boundary closed.
+
+Repository evidence shows `brightnessctl` in the explicit package inventory, but direct canonical search found no persisted current backlight device identity, sysfs driver ownership, brightnessctl mapping, or active local shortcut/control path.
+
+This boundary is selected next because display brightness is a daily-use built-in laptop hardware path and therefore has higher current value than optional/on-demand Bluetooth. The goal is only to identify ownership and the effective control chain, not to tune brightness behavior.
+
+First obtain the current backlight sysfs device(s), their driver/module ancestry, brightnessctl mapping, and only the live Openbox references that invoke brightness control. Do not change brightness during Discovery.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1721,13 +1748,14 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active zram → swap activation → generator/config ownership boundary, resolve only final ownership:
-- `zram` kernel module file/package ownership, or record built-in status;
-- package owner of `/usr/lib/systemd/system-generators/zram-generator`;
-- package owner of `/usr/lib/systemd/system/systemd-zram-setup@.service`;
-- whether `/etc/systemd/zram-generator.conf` is package-owned or local persistent state.
+For the active display backlight → kernel sysfs → brightnessctl → local control boundary, obtain only the minimum read-only topology proof:
+- enumerate `/sys/class/backlight/*` with type, current/max brightness, device ancestry, and nearest real driver/module;
+- show `brightnessctl` device listing without changing brightness;
+- search the live Openbox config for `brightnessctl` or backlight-related commands only.
 
-Stop after these ownership results. If all components are classified, close this boundary. Do not inspect default-size formulas or tune zram unless a later decision requires semantics rather than ownership.
+Stop after this result. Package ownership should be resolved only for the actual active kernel/tool path revealed by the topology.
+
+Do not change brightness values, create udev rules, alter permissions, or inspect unrelated keyboard hotkeys during this step.
 
 ## PROOF EXPECTED
 
