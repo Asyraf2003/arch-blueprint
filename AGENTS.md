@@ -27,6 +27,8 @@ If chat history conflicts with current live evidence or the doctrine, stop and c
 18. Step-by-step means one decision boundary at a time, not one shell command at a time.
 19. Do not serialize already-known independent read-only probes into repeated operator round trips. If multiple probes are currently known, safe, independent, and required for the same decision, batch them in one step.
 20. Do not stop merely because one command or one file inspection completed. Stop when new evidence can change which remaining probe is relevant, when an operator policy decision is required, before an unauthorized mutation, or at another genuine decision boundary.
+21. Reuse proven evidence from CURRENT_STATE.md and the current session. Do not re-run a probe whose result is already known unless staleness is plausible and a changed result could alter the next decision, branch, risk class, or proof requirement.
+22. Before requesting any operator CLI, explicitly eliminate data already available from canonical repo state, current-session proof, or directly accessible repository content. Operator CLI is for missing live-state evidence, not for re-confirming known facts.
 
 ## Probe batching lock
 
@@ -90,6 +92,33 @@ Do not pre-run B and C.
 
 The default optimization target is:
 **minimum operator round trips without crossing an unresolved decision boundary.**
+
+### Evidence reuse lock
+
+Before adding a probe to a batch, ask:
+
+1. Is this fact already proven in `CURRENT_STATE.md` or the current session?
+2. Could the fact reasonably have changed since that proof?
+3. If it changed, would that alter the next decision, branch, risk classification, or proof requirement?
+
+If (1) is yes and either (2) or (3) is no, do not probe it again.
+
+Example:
+
+```text
+CURRENT_STATE already proves:
+- openbox/xinitrc modified
+- nvim/lazy-lock.json modified
+
+Next decision needs behavioral content of those changes.
+→ request the relevant diff/content directly
+→ do NOT re-run git status merely to prove they are modified again
+```
+
+Repository accessibility rule:
+- if remote/canonical repository content is directly accessible to the agent, read it directly;
+- if the needed evidence is local uncommitted live state, ask only for the minimum local diff/content that cannot be obtained remotely;
+- do not ask the operator to reproduce remote data the agent can fetch itself.
 
 ## Canonical execution workflow
 
