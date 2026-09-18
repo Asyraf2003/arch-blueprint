@@ -25,6 +25,71 @@ If chat history conflicts with current live evidence or the doctrine, stop and c
 16. Think several steps ahead, but execute only up to the next unresolved decision boundary.
 17. A check must have decision value. If its result cannot change the next branch, risk class, proof, or decision, skip it.
 18. Step-by-step means one decision boundary at a time, not one shell command at a time.
+19. Do not serialize already-known independent read-only probes into repeated operator round trips. If multiple probes are currently known, safe, independent, and required for the same decision, batch them in one step.
+20. Do not stop merely because one command or one file inspection completed. Stop when new evidence can change which remaining probe is relevant, when an operator policy decision is required, before an unauthorized mutation, or at another genuine decision boundary.
+
+## Probe batching lock
+
+Use the dependency graph, not conversational turn count, to decide where a step ends.
+
+### Batch in one step
+
+If all currently known probes satisfy all of these:
+- read-only;
+- safe with bounded cost;
+- independently executable;
+- already proven relevant;
+- serve the same decision or causal-boundary classification;
+- no probe result determines whether another probe should exist;
+
+then run or request them together.
+
+Example:
+
+```text
+known boundary
+├─ read-only probe B
+├─ read-only probe C
+└─ read-only probe D
+
+B/C/D all inform the same decision and do not gate one another
+→ BATCH B+C+D
+→ evaluate once
+```
+
+Do not turn this into:
+
+```text
+B → operator round trip
+C → operator round trip
+D → operator round trip
+```
+
+merely because that feels cautious.
+
+### Stop at a real branch
+
+If a result determines the relevance, safety, or identity of the next probe:
+
+```text
+A
+├─ result X → B is relevant
+└─ result Y → C is relevant
+```
+
+then:
+
+```text
+run A
+→ STOP
+→ evaluate
+→ choose B or C
+```
+
+Do not pre-run B and C.
+
+The default optimization target is:
+**minimum operator round trips without crossing an unresolved decision boundary.**
 
 ## Canonical execution workflow
 
@@ -52,7 +117,7 @@ identify decision owner
   ↓
 choose probes with decision value
   ↓
-batch independent read-only probes
+batch all currently-known independent read-only probes up to the next real decision boundary
   ↓
 DECISION BRANCH?
   ├─ yes → STOP, evaluate, return unresolved policy to operator if needed
