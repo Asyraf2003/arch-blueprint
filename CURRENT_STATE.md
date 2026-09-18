@@ -1471,9 +1471,30 @@ Latest live topology proof selects the camera branch used by authentication:
 
 The `F`/`I` suffixes are recorded only as device-reported names; do not infer their physical function beyond what the live mapping proves unless later evidence requires it.
 
-Remaining ownership discriminator: resolve the live `uvcvideo` module file to its installed package owner. Howdy package/PAM ownership is already closed and must not be re-probed.
+Latest module-ownership proof closes the remaining camera discriminator:
+- `uvcvideo` resolves to `/usr/lib/modules/6.18.52-1-lts/kernel/drivers/media/usb/uvc/uvcvideo.ko.zst`;
+- that exact module file is owned by `linux-lts 6.18.52-1`.
 
-Do not tune Howdy, inspect image quality, change exposure, or enumerate unrelated multimedia policy.
+Therefore the camera hardware → kernel/V4L2 → Howdy authentication boundary is CLOSED sufficiently for current Discovery:
+
+```text
+USB UVC camera interface 1-1:1.2
+→ linux-lts `uvcvideo`
+→ /dev/video2
+→ Howdy `device_path`
+→ already-proven PAM authentication path
+```
+
+No exposure/IR/frame-quality/libcamera/Howdy-tuning deep-dive is justified without a later causal symptom.
+
+### Active internal touchpad → kernel input → libinput → Xorg boundary
+Broader Discovery resumed after the camera authentication boundary closed.
+
+Repository evidence proves that the only live Xorg configuration file under `/etc/X11` is `/etc/X11/xorg.conf.d/30-touchpad.conf` and that it declares `Driver "libinput"`. However, the canonical repository does not yet persist the current touchpad hardware identity, event-node/sysfs path, kernel-side transport/driver relationship, or the live libinput/Xorg device mapping.
+
+This boundary is selected next because it is a daily-use hardware path with an explicit local Xorg policy already present. Mapping the hardware below that policy has higher immediate ownership value than inactive Bluetooth or generic battery inventory.
+
+First obtain only enough live evidence to identify the internal touchpad event device, its sysfs/kernel relationship, and the corresponding libinput/Xorg-visible device. Do not tune gestures, acceleration, tapping, scrolling, or inspect unrelated external input devices.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1543,15 +1564,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active camera hardware → kernel/V4L2 → Howdy boundary, resolve only the kernel-module ownership discriminator:
-- live filesystem path of `uvcvideo`;
-- pacman package owner of that exact module file.
+For the active internal touchpad → kernel input → libinput → Xorg boundary, obtain only the minimum live topology proof:
+- identify event node(s) whose kernel-reported name contains `Touchpad`;
+- record their sysfs device path and bound driver/module where available;
+- show the matching device block from `libinput list-devices`;
+- show the matching Xorg input device from `xinput` if that tool is installed.
 
-Current running kernel identity is already proven as `6.18.52-1-lts`; do not re-probe it without a new staleness reason.
+Stop after this topology proof. Package ownership and local policy details should only be probed after the actual live branch is identified.
 
-Stop after this result. If `uvcvideo` is package-owned as expected, evaluate whether this camera authentication boundary is already sufficient to close.
-
-Do not inspect exposure, infrared controls, frame quality, libcamera policy, Howdy tuning, or unrelated video nodes unless later evidence makes them causal.
+Do not inspect or change gesture, acceleration, tapping, scroll, palm rejection, or unrelated external input-device settings during this step.
 
 ## PROOF EXPECTED
 
