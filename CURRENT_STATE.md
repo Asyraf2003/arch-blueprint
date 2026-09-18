@@ -163,6 +163,24 @@ Therefore Git ownership is self-contained sufficiently for current Discovery:
 - GitHub credential-helper execution delegates to the package-owned GitHub CLI;
 - the historical local include no longer participates in current live global Git configuration.
 
+### Preserved active xinitrc state
+Operator decision: PRESERVE.
+
+Execution proof:
+- local `openbox/xinitrc` was committed as `7e91893 openbox: preserve session-start wrapper`;
+- push to `origin/main` succeeded;
+- local and remote branch pointers matched after push;
+- `openbox/xinitrc` became local-clean;
+- unrelated local drift remained uncommitted:
+  - `nvim/lazy-lock.json`;
+  - `openbox/rc.xml`.
+
+Remote verification:
+- `Asyraf2003/dotfiles/main:openbox/xinitrc` now contains:
+  `exec "$HOME/.local/bin/openbox-session-start"`.
+
+Therefore the live graphical-session startup behavior is now preserved in the remote dotfiles repository without absorbing unrelated local drift.
+
 ### Active dotfiles working-tree drift
 Latest local working-tree proof for the two paths directly live-owned through symlinks:
 
@@ -247,23 +265,29 @@ Closed sufficiently for current Discovery:
 - Alacritty live config boundary;
 - Git user-config boundary;
 - Openbox live-vs-historical config drift;
-- Neovim active working-tree drift classification.
+- Neovim active working-tree drift classification;
+- active `openbox/xinitrc` preservation into remote dotfiles.
 
-Current unresolved item is not a discovery-data gap; it is an operator policy/continuity decision:
+Known non-blocking local drift remains:
+- `nvim/lazy-lock.json` modified: classified as plugin/version-lock drift for current Discovery;
+- historical `dotfiles/openbox/rc.xml` modified locally, but live `~/.config/openbox/rc.xml` is already proven to be a separate regular file, so this repository change is not treated as the live Openbox owner.
 
-`openbox/xinitrc` is a live-owned symlink target whose local behavior differs from the remote/historical dotfiles version. The live change is already GREEN and behavior-bearing.
+Next active discovery boundary:
 
-Decision required before mutation:
-- preserve the current live `openbox/xinitrc` behavior into the dotfiles repository now; or
-- leave the local live drift uncommitted while Discovery continues.
+Move one layer downward from the already-proven operator TTY login path and identify who owns TTY1 login itself.
 
-Do not commit/push/reset/normalize this path until the operator chooses.
+Need only the live owner/state for:
+- `getty@tty1.service`;
+- the login binary invoked by that unit;
+- the PAM service file used by login, if directly referenced by the login program/package boundary.
+
+Do not broaden into the full boot chain yet. This step only establishes the TTY login ownership boundary immediately below the already-proven Bash login shell.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The relevant state is known. The next boundary is a policy/continuity decision, not additional discovery.
+The next causal boundary is known: TTY1 login ownership immediately below the proven Bash login shell.
 
 ## DECISIONS
 
@@ -298,21 +322,44 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Operator policy decision only.
+Run one read-only batch for the TTY1 login boundary:
 
-No additional CLI probe is currently justified.
+```bash
+printf '%s\n' '=== TTY1 GETTY OWNER ==='
+systemctl show getty@tty1.service \
+  -p LoadState \
+  -p ActiveState \
+  -p UnitFileState \
+  -p FragmentPath \
+  -p ExecStart
 
-Choose whether the current live `openbox/xinitrc` behavior should be preserved into the dotfiles repository now.
+fragment="$(systemctl show getty@tty1.service -p FragmentPath --value)"
+if [[ -n "$fragment" && -e "$fragment" ]]; then
+  pacman -Qo "$fragment" 2>&1 || true
+fi
 
-Important execution constraint:
-- the active change currently exists as uncommitted local working-tree state on the operator's machine;
-- remote repository writes by an agent do not automatically commit or clean that local working tree;
-- recreating the same change remotely first can create unnecessary pull/reconciliation friction against the dirty local path.
+printf '\n%s\n' '=== LOGIN BINARY OWNER ==='
+login_bin="$(command -v login 2>/dev/null || true)"
+printf 'LOGIN_BIN=%s\n' "$login_bin"
+if [[ -n "$login_bin" ]]; then
+  pacman -Qo "$login_bin" 2>&1 || true
+fi
 
-If preservation is chosen, prefer committing/pushing the already-existing local change from the operator's checkout, then verify the remote commit directly.
+printf '\n%s\n' '=== LOGIN PAM OWNER ==='
+if [[ -e /etc/pam.d/login ]]; then
+  ls -l /etc/pam.d/login
+  pacman -Qo /etc/pam.d/login 2>&1 || true
+else
+  echo 'LOGIN_PAM=absent'
+fi
+```
 
-If defer is chosen, preserve the dirty live state and continue Discovery without treating it as a defect.
+Stop after the complete batch.
+
+Do not inspect other gettys, display managers, kernel command line, bootloader, or full PAM includes yet. Follow only what this boundary proves.
 
 ## PROOF EXPECTED
 
-No proof until the operator decision is made.
+The complete TTY1 getty, login binary, and login PAM ownership output above.
+
+The next decision should establish whether TTY1 login is fully package/service-owned or whether a custom override/config introduces another live boundary.
