@@ -150,6 +150,19 @@ Alacritty:
 
 Therefore Alacritty ownership is self-contained sufficiently for current Discovery and requires no deeper dependency probe.
 
+### Closed Git user-config boundary
+Latest live proof:
+- `/usr/bin/gh` is owned by `github-cli 2.101.0-1`;
+- effective global Git identity and GitHub/gist credential-helper entries all originate from live `~/.gitconfig`;
+- GitHub/gist credentials delegate to `!/usr/bin/gh auth git-credential`;
+- no effective `include.path` or `safe.directory` entry appeared in the targeted global proof;
+- `~/.config/git/local.gitconfig` is absent.
+
+Therefore Git ownership is self-contained sufficiently for current Discovery:
+- live `~/.gitconfig` owns global identity/helper configuration;
+- GitHub credential-helper execution delegates to the package-owned GitHub CLI;
+- the historical local include no longer participates in current live global Git configuration.
+
 ### Openbox live-vs-historical comparison
 - `environment` is identical to the historical dotfiles version.
 - `rc.xml` differs behaviorally:
@@ -212,26 +225,34 @@ Historical `arch-blueprint` references also mention files that are absent from c
 
 ## GAP
 
-Closed:
+Closed sufficiently for current Discovery:
 - Bash login/startup boundary;
-- Alacritty live config boundary.
+- Alacritty live config boundary;
+- Git user-config boundary;
+- Openbox live-vs-historical user-config drift already mapped.
 
-Remaining active gap:
+Next active ownership boundary is already proven from live state:
 
-Git live behavior delegates GitHub credential lookup to `/usr/bin/gh auth git-credential`, while the historical local include was removed from the live `.gitconfig`.
+- `~/.xinitrc` is a symlink into `~/projects/arch/dotfiles/openbox/xinitrc`;
+- `~/.config/nvim` is a symlink into `~/projects/arch/dotfiles/nvim`.
 
-Need only:
-- package ownership of the live `gh` binary;
-- effective Git config origin for identity, credential helpers, include path, and `safe.directory`;
-- existence and targeted non-secret keys of historical/local `~/.config/git/local.gitconfig`, if that file still exists.
+These are different from historical/reference-only dotfiles paths because the live machine directly dereferences these working-tree paths.
 
-This is one read-only Git ownership decision. Do not inspect GitHub tokens or credentials.
+At the last repository proof, local changes included:
+- `openbox/xinitrc`;
+- `nvim/lazy-lock.json`.
+
+Current active gap:
+
+Determine the local working-tree drift for ONLY those two active dotfiles-owned boundaries and classify whether the changes alter behavior/ownership or are incidental generated/version-lock drift.
+
+Do not inspect unrelated modified `openbox/rc.xml` in the dotfiles repository as though it owns the live Openbox rc.xml; live rc.xml is already proven to be a separate regular file.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The only remaining causal boundary from the already-proven user-config candidates is Git credential/config ownership.
+The causal boundary is known: local working-tree drift on the two dotfiles paths that are directly live-owned through symlinks.
 
 ## DECISIONS
 
@@ -266,39 +287,32 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Run one read-only Git batch:
+Run one read-only batch from the local dotfiles working tree for ONLY the two active live-owned paths:
 
 ```bash
-printf '%s\n' '=== GH OWNERSHIP ==='
-gh_path="$(command -v gh 2>/dev/null || true)"
-printf 'GH_PATH=%s\n' "$gh_path"
-if [[ -n "$gh_path" ]]; then
-  pacman -Qo "$gh_path" 2>&1 || true
-fi
+cd "$HOME/projects/arch/dotfiles" || exit 1
 
-printf '\n%s\n' '=== EFFECTIVE GIT CONFIG ORIGINS ==='
-git config --global --show-origin --get-regexp \
-  '^(user\.(name|email)|credential\..*\.helper|include\.path|safe\.directory)$' \
-  2>&1 || true
+printf '%s\n' '=== ACTIVE DOTFILES STATUS ==='
+git status --short -- openbox/xinitrc nvim
 
-printf '\n%s\n' '=== LOCAL GITCONFIG RESIDUE ==='
-local_git="$HOME/.config/git/local.gitconfig"
-if [[ -f "$local_git" ]]; then
-  printf 'LOCAL_GITCONFIG=present\n'
-  git config --file "$local_git" --get-regexp \
-    '^(user\.(name|email)|credential\..*\.helper|include\.path|safe\.directory)$' \
-    2>&1 || true
-else
-  printf 'LOCAL_GITCONFIG=absent\n'
-fi
+printf '\n%s\n' '=== XINITRC LOCAL DIFF ==='
+git diff -- openbox/xinitrc
+
+printf '\n%s\n' '=== NVIM LOCAL DIFF SUMMARY ==='
+git diff --stat -- nvim
+
+printf '\n%s\n' '=== NVIM CHANGED PATHS ==='
+git status --short -- nvim
 ```
 
 Stop after the complete batch.
 
-Do not run `gh auth token`, inspect credential stores, or dump unrelated Git config. The proof must remain non-secret and limited to ownership/effective configuration.
+Do not dump the full Neovim tree yet. If the Nvim result shows only generated/version-lock drift, a targeted discriminator may be enough; if other behavior-bearing config files are changed, the next branch must follow only those files.
 
 ## PROOF EXPECTED
 
-The complete output of the Git batch above.
+The complete output of the active-dotfiles batch above.
 
-If `gh` ownership and effective config origin are unambiguous, close the Git user-config boundary.
+The next decision must classify:
+- whether `openbox/xinitrc` local drift changes the proven graphical-session path;
+- whether Neovim drift is only lock/version state or includes behavior-bearing configuration.
