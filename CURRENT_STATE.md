@@ -187,17 +187,20 @@ graphical.target
 
 Other dependencies observed in the same targets, including `display-manager.service` and `wifi-off-at-boot.service`, are not owners of the proven TTY1 path. They do not open a branch unless later evidence makes them causal to a current decision or blocker.
 
-### PID 1 live identity
+### Closed PID 1 ownership boundary
 Latest live proof:
 - PID 1 is `systemd`;
 - observed command line:
   `/usr/lib/systemd/systemd --switched-root --system --deserialize=55`;
 - `/sbin/init` resolves to `/usr/lib/systemd/systemd`;
-- `/usr/sbin/init` resolves to `/usr/lib/systemd/systemd`.
+- `/usr/sbin/init` resolves to `/usr/lib/systemd/systemd`;
+- privileged resolution of the running process executable returns:
+  `/usr/lib/systemd/systemd`;
+- `/usr/lib/systemd/systemd` is owned by `systemd 261.3-1`.
 
-The attempted `readlink -f /proc/1/exe` probe returned an empty result in that shell, so package ownership of the live PID 1 executable was not established by that probe.
+Therefore the live PID 1 executable and package ownership are proven and this boundary is closed for current Discovery.
 
-Do not rerun the already-proven identity/cmdline/init-entry checks. Only the missing executable/package ownership discriminator remains for this boundary.
+The earlier unprivileged `readlink -f /proc/1/exe` empty result is superseded only for this discriminator; the already-proven identity/cmdline/init-entry facts remain valid and must not be re-probed without a new staleness reason.
 
 ### Graphical session startup
 Operator-controlled startup is proven:
@@ -421,18 +424,18 @@ Closed sufficiently for current Discovery:
 - direct systemd target chain from `graphical.target` to `getty.target`;
 - default-target ownership.
 
-Current active gap:
-- PID 1 identity is proven as systemd;
-- PID 1 cmdline and conventional init-entry resolution are proven;
-- live package ownership of the PID 1 executable is still unproven because the `/proc/1/exe` readlink probe returned empty.
+Closed sufficiently for current Discovery:
+- PID 1 identity;
+- PID 1 executable path;
+- PID 1 package ownership.
 
-Only that missing ownership discriminator remains before closing the PID 1 boundary.
+No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None required at this checkpoint.
+The directly adjacent pre-PID1 boot handoff has not yet been mapped sufficiently in this canonical handoff.
 
-The PID 1 boundary is known; only executable/package ownership remains unresolved.
+The relevant boundary is known only at a coarse level: determine how the currently booted kernel/userspace path reaches the proven systemd PID 1 without assuming the bootloader, initramfs, UKI, encryption, or firmware chain from historical knowledge.
 
 ## DECISIONS
 
@@ -467,12 +470,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Resolve only the missing live PID 1 executable/package ownership discriminator.
+Remain in Discovery and map only the directly adjacent pre-PID1 boot handoff.
 
-Do not re-run PID 1 identity, cmdline, or init-entry probes already persisted above.
+Start with a bounded read-only discovery probe that can reveal the currently booted kernel command line and boot/initramfs metadata without assuming the bootloader, UKI, encryption, or firmware path.
 
-Use the smallest read-only proof that can establish ownership of the running PID 1 executable.
+Do not re-probe the now-closed PID 1 identity/package boundary.
 
 ## PROOF EXPECTED
 
-A live executable path for PID 1 plus package ownership, or a concrete reason that the path cannot be resolved from the current permission/runtime context.
+Enough live boot metadata to identify the next causal boundary immediately before the proven systemd PID 1, or to show which single discriminator is still missing before that boundary can be classified.
