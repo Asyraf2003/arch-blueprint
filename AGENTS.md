@@ -29,6 +29,7 @@ If chat history conflicts with current live evidence or the doctrine, stop and c
 20. Do not stop merely because one command or one file inspection completed. Stop when new evidence can change which remaining probe is relevant, when an operator policy decision is required, before an unauthorized mutation, or at another genuine decision boundary.
 21. Reuse proven evidence from CURRENT_STATE.md and the current session. Do not re-run a probe whose result is already known unless staleness is plausible and a changed result could alter the next decision, branch, risk class, or proof requirement.
 22. Before requesting any operator CLI, explicitly eliminate data already available from canonical repo state, current-session proof, or directly accessible repository content. Operator CLI is for missing live-state evidence, not for re-confirming known facts.
+23. Operator CLI preference: use `rg` for text search and `fd` for file discovery when they fit the task; use `grep`/`find` only when their specific semantics are required.
 
 ## Probe batching lock
 
