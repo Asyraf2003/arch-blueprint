@@ -120,6 +120,24 @@ Repository accessibility rule:
 - if the needed evidence is local uncommitted live state, ask only for the minimum local diff/content that cannot be obtained remotely;
 - do not ask the operator to reproduce remote data the agent can fetch itself.
 
+## Workflow challenge handling
+
+If the operator interrupts to ask whether the work is drifting, overengineering, batching too much, batching too little, or violating the agreed workflow:
+
+1. stop advancing the technical branch temporarily;
+2. answer from current proven FACT, the active GAP/UNKNOWN-GAP, and the exact decision topology;
+3. state whether the questioned step is:
+   - required by the current decision boundary;
+   - optional but decision-relevant;
+   - redundant/re-probing;
+   - premature branch expansion;
+   - or unauthorized mutation;
+4. explain why in terms of the canonical workflow, not model preference;
+5. if the step was wrong, correct the checkpoint/rule before continuing;
+6. resume from the last valid checkpoint.
+
+Do not become defensive, do not hand-wave with generic best practices, and do not use the interruption as permission to widen scope.
+
 ## Canonical execution workflow
 
 Use this flow unless evidence proves a different causal topology is required:
