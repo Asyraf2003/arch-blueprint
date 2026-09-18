@@ -1185,6 +1185,21 @@ No key contents were read, hashed, copied, or exported.
 
 The permissions observed do not indicate a local confidentiality exposure analogous to the Howdy model finding.
 
+### Closed sbctl known-recovery coverage boundary
+Repository evidence and previously mapped backup behavior establish:
+- no tracked `/var/lib/sbctl` recovery definition exists in the known `arch-blueprint` or `dotfiles` repositories;
+- historical `dotfiles/README.next.md` explicitly treats Secure Boot and private keys as outside dotfiles management;
+- the already-proven Drive Sync implementation copies only `/home/asyraf`, so it does not cover `/var/lib/sbctl`.
+
+Therefore the currently proven system has no known repository-backed or Drive-Sync-backed recovery path for sbctl signing state.
+
+This is not proof that no external/off-machine backup exists anywhere; such a backup has not been proven either.
+
+Classification:
+- current signing keys are a local recoverability dependency;
+- no active operational failure is present;
+- record as P2 recoverability risk/dependency, deferred during Discovery.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1210,11 +1225,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-sbctl local-state ownership and access are closed sufficiently.
+None active for the known sbctl ownership/recovery boundary.
 
-Current Secure Boot signing capability depends on generated local key material under `/var/lib/sbctl`.
+Current Secure Boot signing capability depends on local generated key material under `/var/lib/sbctl`. No repository-backed or Drive-Sync-backed recovery path is proven, while any external/off-machine backup remains unknown.
 
-Recoverability outside the live filesystem is not yet proven. The already-mapped Drive Sync component copies only `/home/asyraf`, so it does not cover `/var/lib/sbctl`; whether another backup mechanism covers this state is not currently proven.
+The next selected high-value recovery boundary is LUKS unlock/recovery state. Root storage already depends on LUKS2 and TPM2 enrollment; the current keyslot/token topology and presence of a non-TPM recovery path must be classified without exposing credentials.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1269,17 +1284,21 @@ Preserve unless explicitly reconsidered:
 - Drive Sync failed state: P2, deferred.
 - Stale historical documentation references: P2, deferred.
 - Howdy enrolled biometric descriptor file is readable by local `guest`: P2 security/privacy defect, deferred; no write/bypass capability proven.
+- sbctl Secure Boot signing keys are local generated state with no repository-backed or Drive-Sync-backed recovery path proven: P2 recoverability dependency, deferred.
 
 No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Before asking for more live CLI, use directly accessible repository evidence to determine whether any known recovery/backup definition references `/var/lib/sbctl` or sbctl key state.
+Classify only the LUKS2 keyslot/token topology for the existing root encrypted container.
 
-Do not search for or expose key contents. Search only path/config references.
+Reuse the already-proven root device and TPM2 enrollment facts. Do not unlock, enroll, wipe, rotate, or expose any passphrase/key material.
 
-If no repository-backed recovery path exists, classify Secure Boot key recoverability as an unresolved local-state dependency rather than inventing a backup.
+Determine:
+- enabled LUKS2 keyslots;
+- token types and which keyslots they reference;
+- whether a non-TPM keyslot exists as a potential recovery path.
 
 ## PROOF EXPECTED
 
-Enough evidence to state what recovery coverage is known versus unknown for sbctl signing state, without touching private key material.
+Enough metadata evidence to determine whether root-disk recovery depends solely on TPM2 or whether an independent LUKS keyslot is present, without testing credentials.
