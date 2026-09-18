@@ -1105,6 +1105,34 @@ Latest live proof:
 
 This proves that the current kernel preset explicitly targets the live UKI path and that a Secure Boot signing hook exists. It does not yet prove the exact ALPM trigger relationship/order between UKI generation and signing.
 
+### Closed UKI package-transaction pipeline ordering
+Latest live hook proof plus official pacman ALPM-hook semantics establish:
+- `90-mkinitcpio-install.hook`
+  - owned by `mkinitcpio 42-1`;
+  - triggers on relevant initcpio/firmware/systemd/cryptsetup/module paths and on kernel `usr/lib/modules/*/vmlinuz` install/upgrade;
+  - also triggers on `mkinitcpio` / `mkinitcpio-git` package install/upgrade;
+  - action is `PostTransaction`;
+  - executes `/usr/share/libalpm/scripts/mkinitcpio install`.
+- `zz-sbctl.hook`
+  - owned by `sbctl 0.18-2`;
+  - triggers on relevant EFI/boot/kernel paths including `usr/lib/modules/*/vmlinuz`;
+  - action is `PostTransaction`;
+  - executes `/usr/bin/sbctl sign-all -g`.
+- official `alpm-hooks(5)` states hooks run in alphabetical filename order (ignoring the `.hook` suffix).
+
+Therefore, for a package transaction that matches both hooks, the current live pipeline ordering is:
+
+```text
+package transaction completes
+→ 90-mkinitcpio-install.hook
+→ mkinitcpio install
+→ linux.preset targets /boot/EFI/Linux/arch-linux.efi
+→ zz-sbctl.hook
+→ sbctl sign-all -g
+```
+
+This proves generation and signing are separate PostTransaction stages, with mkinitcpio generation ordered before sbctl signing.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1130,11 +1158,9 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-UKI build/signing provenance is partially mapped.
+UKI generation/signing pipeline provenance is closed sufficiently at the package-transaction level.
 
-The live mkinitcpio preset explicitly targets `/boot/EFI/Linux/arch-linux.efi`, and an ALPM hook exists for `sbctl sign-all -g`.
-
-The remaining discriminator is the exact package-hook trigger/action relationship and ownership for the mkinitcpio install hook and sbctl signing hook, so their pipeline ordering can be classified without inference.
+The remaining boot-artifact discriminator is current artifact signing state: whether the live `/boot/EFI/Linux/arch-linux.efi` is recognized as signed by the currently managed Secure Boot key material, without exposing private keys.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1194,14 +1220,10 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Inspect only the two relevant live ALPM hooks:
-- `/usr/share/libalpm/hooks/90-mkinitcpio-install.hook`;
-- `/usr/share/libalpm/hooks/zz-sbctl.hook`.
+Verify only the current Secure Boot signature state of the live UKI and sbctl-managed signing inventory.
 
-Capture their complete Trigger/Action definitions and pacman ownership.
-
-Do not execute either hook, regenerate the UKI, sign anything, or inspect Secure Boot private keys.
+Do not regenerate, re-sign, enroll keys, or print private key material.
 
 ## PROOF EXPECTED
 
-Enough evidence to determine what package transactions trigger UKI generation and signing, and whether signing is a separate post-transaction stage after mkinitcpio generation.
+Enough evidence to determine whether `/boot/EFI/Linux/arch-linux.efi` is currently signed and recognized by the configured sbctl key/database state, closing current boot-artifact signing provenance.
