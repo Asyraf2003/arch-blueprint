@@ -594,6 +594,33 @@ The user service delegates execution across a privilege boundary via non-interac
 
 Do not debug the known P2 service failure from this evidence alone.
 
+### Drive Sync privileged executable boundary
+Latest live proof:
+- `/usr/local/libexec/arch-drive-sync`
+  - regular executable file;
+  - root-owned (`root:root`);
+  - Bash script;
+  - resolves to itself;
+  - not owned by any pacman package;
+  - not inside a Git working tree;
+- direct repository search found no tracked `arch-drive-sync` source in the known project repositories;
+- sudo policy source was found at:
+  `/etc/sudoers.d/arch-drive-sync`;
+- that policy contains:
+  `asyraf ALL=(root) NOPASSWD: /usr/local/libexec/arch-drive-sync`;
+- effective `sudo -l -U asyraf` output confirms the same exact NOPASSWD authorization.
+
+Therefore the current Drive Sync privilege path is proven as:
+
+```text
+user drive-sync.service
+→ /usr/bin/sudo -n
+→ exact local sudoers authorization
+→ root-owned local /usr/local/libexec/arch-drive-sync
+```
+
+The executable itself is local-only state. Package ownership of the sudoers policy file and the direct dependencies invoked by the script are not yet classified.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -825,14 +852,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-The Drive Sync unit persistence and timer/service relationship are now known.
+The Drive Sync privilege path is now known through the local root-owned `/usr/local/libexec/arch-drive-sync` script and an effective exact NOPASSWD sudo rule.
 
-One causal ownership boundary remains:
-- `drive-sync.service` crosses from the user service into root execution via `/usr/bin/sudo -n /usr/local/libexec/arch-drive-sync`.
-
-The unresolved facts are:
-- persistence/ownership source of `/usr/local/libexec/arch-drive-sync`;
-- the sudo policy that authorizes this exact non-interactive execution path.
+Two narrow ownership facts remain before this component can be closed for Discovery:
+- package/local ownership of `/etc/sudoers.d/arch-drive-sync`;
+- the direct command/dependency boundary inside `/usr/local/libexec/arch-drive-sync`.
 
 The failed runtime state remains P2 and is not an active debugging target.
 
@@ -869,17 +893,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Resolve only the Drive Sync privilege/executable ownership boundary opened by the service ExecStart.
+Close the remaining Drive Sync ownership boundary with one bounded read-only step:
+- classify package ownership of `/etc/sudoers.d/arch-drive-sync`;
+- read `/usr/local/libexec/arch-drive-sync` to identify only its direct executable/config dependencies.
 
-First reuse directly accessible repository evidence to determine whether `arch-drive-sync` or its sudo policy is tracked in known repositories.
-
-Then request only the minimum live read-only evidence that cannot be established remotely.
-
-Do not inspect Drive Sync logs or debug the P2 runtime failure yet.
+Do not execute the script, inspect logs, or debug the P2 failure.
 
 ## PROOF EXPECTED
 
-Enough evidence to classify:
-- whether `/usr/local/libexec/arch-drive-sync` is package-owned, repository-tracked, or local-only;
-- which sudoers rule permits the exact non-interactive execution path;
-- whether either opens a further ownership discriminator.
+Enough evidence to classify the sudo policy file as package-owned or local, and to identify the immediate dependencies invoked by the privileged Drive Sync script so the next causal boundary can be selected without guessing.
