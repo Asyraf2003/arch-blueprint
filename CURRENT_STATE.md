@@ -1080,6 +1080,31 @@ Therefore the current boot-time Wi-Fi-off policy is local-only system state and 
 
 Its behavior and lifecycle relationship were already proven earlier and remain closed.
 
+### UKI build/signing provenance, partial
+Latest live proof:
+- installed versions:
+  - `linux 7.2.6.arch2-1`;
+  - `mkinitcpio 42-1`;
+  - `systemd 261.3-1`;
+- live mkinitcpio presets:
+  - `/etc/mkinitcpio.d/linux.preset`;
+  - `/etc/mkinitcpio.d/linux-lts.preset`;
+- `linux.preset` declares:
+  - `ALL_kver="/boot/vmlinuz-linux"`;
+  - `PRESETS=('default')`;
+  - `default_uki="/boot/EFI/Linux/arch-linux.efi"`;
+- `linux-lts.preset` declares:
+  - `ALL_kver="/boot/vmlinuz-linux-lts"`;
+  - `PRESETS=('default')`;
+  - `default_uki="/boot/EFI/Linux/arch-linux-lts.efi"`;
+- relevant live ALPM hooks include:
+  - `/usr/share/libalpm/hooks/90-mkinitcpio-install.hook` with action `/usr/share/libalpm/scripts/mkinitcpio install`;
+  - `/usr/share/libalpm/hooks/60-mkinitcpio-remove.hook` with action `/usr/share/libalpm/scripts/mkinitcpio remove`;
+  - `/usr/share/libalpm/hooks/zz-sbctl.hook` with action `/usr/bin/sbctl sign-all -g`;
+- the current `/boot/EFI/Linux/arch-linux.efi` is not owned by any pacman package, consistent with a generated boot artifact rather than a package payload.
+
+This proves that the current kernel preset explicitly targets the live UKI path and that a Secure Boot signing hook exists. It does not yet prove the exact ALPM trigger relationship/order between UKI generation and signing.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1105,11 +1130,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for Wi-Fi boot-policy recoverability.
+UKI build/signing provenance is partially mapped.
 
-The local boot-time Wi-Fi policy is proven local-only and not exactly recoverable from the known dotfiles repository.
+The live mkinitcpio preset explicitly targets `/boot/EFI/Linux/arch-linux.efi`, and an ALPM hook exists for `sbctl sign-all -g`.
 
-The next selected boundary is boot-artifact provenance: the machine is already proven to boot directly from `/boot/EFI/Linux/arch-linux.efi` as a systemd-stub UKI, but the current mechanism that builds/updates that UKI and its signing ownership have not yet been classified.
+The remaining discriminator is the exact package-hook trigger/action relationship and ownership for the mkinitcpio install hook and sbctl signing hook, so their pipeline ordering can be classified without inference.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1169,12 +1194,14 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Begin bounded read-only discovery of current UKI build/update provenance.
+Inspect only the two relevant live ALPM hooks:
+- `/usr/share/libalpm/hooks/90-mkinitcpio-install.hook`;
+- `/usr/share/libalpm/hooks/zz-sbctl.hook`.
 
-First identify only the installed kernel preset/build mechanism and the current package hooks that mention UKI generation or signing.
+Capture their complete Trigger/Action definitions and pacman ownership.
 
-Do not regenerate, sign, reinstall, or modify the UKI.
+Do not execute either hook, regenerate the UKI, sign anything, or inspect Secure Boot private keys.
 
 ## PROOF EXPECTED
 
-Enough evidence to determine which mechanism is responsible for producing/updating `/boot/EFI/Linux/arch-linux.efi`, and whether Secure Boot signing is integrated into that pipeline or handled separately.
+Enough evidence to determine what package transactions trigger UKI generation and signing, and whether signing is a separate post-transaction stage after mkinitcpio generation.
