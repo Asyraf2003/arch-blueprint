@@ -1590,7 +1590,26 @@ Canonical repository search found no persisted current live proof for battery/AC
 
 This boundary is selected next because battery/AC state is a daily-use hardware-specific laptop path with direct lifecycle and recoverability value. It outranks inactive Bluetooth and cosmetic desktop features.
 
-First obtain only the current kernel `power_supply` topology and UPower device mapping. Do not inspect battery health history, charge thresholds, vendor WMI controls, TLP/power-profiles tuning, or alter charging behavior during Discovery.
+Latest live topology proof selects the current battery/AC power path:
+- kernel `power_supply` exposes `AC0` as `Mains`, online;
+- kernel `power_supply` exposes `BAT0` as `Battery`, currently `Charging`;
+- kernel `power_supply` exposes two USB-C sources under `USBC000:00`: source `001` online and source `002` offline, both using driver/module `ucsi_acpi`;
+- `AC0` is on ACPI device `ACPI0003:00` with driver `ac`;
+- `BAT0` is on ACPI device `PNP0C0A:00` with driver `battery`;
+- the probe printed literal `module: module` for the ACPI `ac` and `battery` drivers; these are not valid module identities and must not be treated as ownership facts;
+- UPower enumerates `battery_BAT0`, `line_power_AC0`, and both USB-C source devices;
+- UPower native paths match the kernel power-supply names exactly;
+- UPower identifies BAT0 as `ASUSTeK` / `ASUS Battery`, charging, and reports AC0 plus USB-C source 001 online while source 002 is offline.
+
+Therefore the live user-space topology is proven as:
+
+```text
+ACPI AC0 + ACPI BAT0 + USB-C UCSI sources
+→ kernel power_supply
+→ UPower device mapping
+```
+
+Remaining ownership discriminators are narrow: determine whether `ac`, `battery`, and `ucsi_acpi` are module-backed in the running kernel and, where a module file exists, its package owner; also prove the running UPower daemon/service package owner. Battery-health metrics, charge thresholds, vendor WMI controls, and power-profile tuning remain out of scope.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1660,13 +1679,14 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active battery/AC → kernel power_supply → UPower boundary, obtain only the minimum live topology proof:
-- enumerate current `/sys/class/power_supply/*` devices with type, status/online state, sysfs device ancestry, and bound driver/module where available;
-- enumerate UPower devices and show the native-path/model/state fields for battery and line-power devices only.
+For the active battery/AC → kernel power_supply → UPower boundary, resolve only final ownership:
+- query `modinfo -n` for kernel drivers/modules `ac`, `battery`, and `ucsi_acpi`; if a real module file exists, resolve its pacman owner; if the driver is built in, record that instead;
+- identify the currently running `upowerd` executable and package owner;
+- identify `upower.service` fragment ownership if the unit exists.
 
-Stop after this topology proof. Package ownership or vendor-specific controls should be inspected only if the actual live branch leaves a material gap.
+Stop after these ownership results. If all active components are classified, close this boundary.
 
-Do not change charge thresholds, invoke vendor WMI controls, tune power profiles, or inspect long battery-health history during this step.
+Do not inspect battery-health history, cycle count, charge thresholds, ASUS WMI controls, TLP, power-profiles-daemon, or change charging behavior.
 
 ## PROOF EXPECTED
 
