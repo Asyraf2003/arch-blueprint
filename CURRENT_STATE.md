@@ -1419,7 +1419,26 @@ Repository evidence already proves NetworkManager ownership and the local Wi-Fi 
 
 This boundary is selected next because Wi-Fi is a daily-use hardware-specific path with high causal and recoverability value, while the higher-level NetworkManager policy is already mapped and should not be re-probed.
 
-The first live probe should identify only the current wireless controller/interface, kernel driver/module, and NetworkManager device relationship. Firmware internals, regulatory settings, roaming policy, power-save tuning, DNS, and throughput are branch-dependent and must not be inspected preemptively.
+The first live topology probe has selected the active Wi-Fi branch:
+- PCI controller `62:00.0` is MediaTek MT7922 802.11ax `[14c3:0616]`;
+- the bound kernel driver/module is `mt7921e`;
+- the wireless interface is `wlp98s0` and its sysfs device resolves to PCI `62:00.0`;
+- the interface driver and module both resolve to `mt7921e`;
+- NetworkManager sees `wlp98s0` as Wi-Fi and currently connected via connection `Wifi jauh`;
+- NetworkManager also exposes `p2p-dev-wlp98s0` as a disconnected Wi-Fi P2P device;
+- the `pcilib` label permission warning did not prevent controller/driver identification and is not a blocker.
+
+Therefore the active Wi-Fi path is proven at this granularity as:
+
+```text
+MediaTek MT7922 PCIe
+→ mt7921e kernel driver/module
+→ wlp98s0
+→ NetworkManager
+→ active connection `Wifi jauh`
+```
+
+Remaining ownership discriminator: resolve the live `mt7921e` module file to its installed package owner. Do not inspect firmware, regulatory domain, powersave, DNS, roaming, or throughput unless a later symptom makes those layers causal.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1489,13 +1508,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active Wi-Fi hardware → kernel → NetworkManager boundary, obtain only the minimum live topology proof:
-- current wireless PCI/USB controller and bound kernel driver/module;
-- current wireless network interface name and kernel driver backing it;
-- NetworkManager's relationship to that interface.
+For the active Wi-Fi hardware → kernel → NetworkManager boundary, resolve only the kernel-module ownership discriminator:
+- live filesystem path of `mt7921e`;
+- pacman package owner of that exact module file.
 
-Do not re-probe already-closed NetworkManager service ownership or Wi-Fi boot/login policy.
-Do not inspect firmware logs, regulatory domain, power-save tuning, DNS, roaming, or throughput until this topology selects a relevant branch.
+Current running kernel identity is already proven as `6.18.52-1-lts`; do not re-probe it without a new staleness reason.
+
+Stop after this result. If the module is package-owned as expected, evaluate whether the Wi-Fi hardware → kernel → NetworkManager ownership boundary is already sufficient to close.
+
+Do not inspect firmware logs, regulatory domain, power-save tuning, DNS, roaming, throughput, or deferred P2 findings unless later evidence makes them causal.
 
 ## PROOF EXPECTED
 
