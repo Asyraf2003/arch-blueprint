@@ -1609,7 +1609,17 @@ ACPI AC0 + ACPI BAT0 + USB-C UCSI sources
 → UPower device mapping
 ```
 
-Remaining ownership discriminators are narrow: determine whether `ac`, `battery`, and `ucsi_acpi` are module-backed in the running kernel and, where a module file exists, its package owner; also prove the running UPower daemon/service package owner. Battery-health metrics, charge thresholds, vendor WMI controls, and power-profile tuning remain out of scope.
+Latest ownership proof resolves the kernel side and service unit:
+- `modinfo -n ac` reports `(builtin)`; there is no separate module file;
+- `modinfo -n battery` reports `(builtin)`; there is no separate module file;
+- `ucsi_acpi` resolves to `/usr/lib/modules/6.18.52-1-lts/kernel/drivers/usb/typec/ucsi/ucsi_acpi.ko.zst`, owned by `linux-lts 6.18.52-1`;
+- `upower.service` is active/running with MainPID 1612;
+- its fragment `/usr/lib/systemd/system/upower.service` is owned by `upower 1.91.4-1`;
+- unprivileged resolution of `/proc/1612/exe` returned an empty result, so the daemon executable path/package owner is still a GAP rather than assumed.
+
+Because `ac` and `battery` are built into the already-proven running `linux-lts 6.18.52-1` kernel, they do not require separate module-file package ownership. One discriminator remains: identify the daemon executable from the service definition/effective ExecStart and resolve that path to its pacman package owner.
+
+Battery-health metrics, charge thresholds, vendor WMI controls, and power-profile tuning remain out of scope.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1679,14 +1689,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active battery/AC → kernel power_supply → UPower boundary, resolve only final ownership:
-- query `modinfo -n` for kernel drivers/modules `ac`, `battery`, and `ucsi_acpi`; if a real module file exists, resolve its pacman owner; if the driver is built in, record that instead;
-- identify the currently running `upowerd` executable and package owner;
-- identify `upower.service` fragment ownership if the unit exists.
+For the active battery/AC → kernel power_supply → UPower boundary, resolve only the final daemon ownership discriminator:
+- read the effective `ExecStart` of `upower.service`;
+- extract the executable path and resolve its pacman owner.
 
-Stop after these ownership results. If all active components are classified, close this boundary.
+Stop after this result. If the executable is package-owned by `upower`, close the boundary.
 
-Do not inspect battery-health history, cycle count, charge thresholds, ASUS WMI controls, TLP, power-profiles-daemon, or change charging behavior.
+Do not inspect battery health, cycle count, charge thresholds, ASUS WMI controls, TLP, power-profiles-daemon, or charging behavior.
 
 ## PROOF EXPECTED
 
