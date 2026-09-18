@@ -1632,7 +1632,26 @@ Repository evidence shows `zram-generator` in the explicit package inventory and
 
 This boundary is selected next because zram is part of the active memory-pressure/swap path and therefore has higher system-level value than optional Bluetooth or cosmetic brightness controls.
 
-First obtain only the current zram device geometry/compression, active swap view, generated swap-unit source, and any local generator configuration. Do not tune compression algorithm, swappiness, memory limits, or recreate the device during Discovery.
+Latest live topology/persistence proof selects the active zram branch:
+- `/dev/zram0` is the only active swap device, size `4G`, used `0B`, priority `100`;
+- `zramctl` reports algorithm `zstd`, disk size `4G`, mountpoint `[SWAP]`;
+- `dev-zram0.swap` is loaded/active from generated fragment `/run/systemd/generator/dev-zram0.swap` and maps `What=/dev/zram0`;
+- `systemd-zram-setup@zram0.service` is loaded and exited successfully from `/usr/lib/systemd/system/systemd-zram-setup@.service`;
+- its effective ExecStart invokes `/usr/lib/systemd/system-generators/zram-generator --setup-device zram0`;
+- the only discovered effective generator config is local `/etc/systemd/zram-generator.conf`, containing section `[zram0]` and no explicit options.
+
+Therefore the active path is proven as:
+
+```text
+local /etc/systemd/zram-generator.conf
+→ zram-generator
+→ generated /run/systemd/generator/dev-zram0.swap
+→ systemd-zram-setup@zram0.service
+→ /dev/zram0
+→ active swap (4G, zstd, priority 100)
+```
+
+Do not infer which default formula produced 4G or which layer selected zstd until upstream/package semantics are needed for a decision. Remaining ownership proof is narrow: kernel `zram` component, generator executable, setup unit, and local config ownership.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1702,15 +1721,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active zram → swap activation → generator/config ownership boundary, obtain only the minimum live topology and persistence proof:
-- current swap devices and priority;
-- current zram size, algorithm, and usage;
-- `dev-zram0.swap` runtime fragment/source and active state if present;
-- current zram-generator configuration files under `/etc/systemd` or `/usr/lib/systemd` that actually exist.
+For the active zram → swap activation → generator/config ownership boundary, resolve only final ownership:
+- `zram` kernel module file/package ownership, or record built-in status;
+- package owner of `/usr/lib/systemd/system-generators/zram-generator`;
+- package owner of `/usr/lib/systemd/system/systemd-zram-setup@.service`;
+- whether `/etc/systemd/zram-generator.conf` is package-owned or local persistent state.
 
-Stop after this proof. Package ownership should be resolved only for the active generator/config path that these results reveal.
-
-Do not change zram size, compression algorithm, swappiness, swap priority, or recreate swap during this step.
+Stop after these ownership results. If all components are classified, close this boundary. Do not inspect default-size formulas or tune zram unless a later decision requires semantics rather than ownership.
 
 ## PROOF EXPECTED
 
