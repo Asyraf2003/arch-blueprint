@@ -150,6 +150,14 @@ The trailing `NO_GETTY_PRESET_RULE` fallback text from the probe is not treated 
 
 Historical identity of whoever created the symlink is not required for the current ownership decision.
 
+### Default-target discriminator
+Latest live proof:
+- `/etc/systemd/system/default.target` is absent;
+- effective default target from `systemctl get-default` is `graphical.target`.
+
+Therefore the persistent local `/etc` policy branch is not active.
+The next valid branch is systemd fallback resolution outside `/etc`.
+
 ### Closed systemd target-chain boundary
 Latest live proof:
 - `graphical.target` is loaded/active/static and requires `multi-user.target`;
@@ -384,40 +392,25 @@ Historical `arch-blueprint` references also mention files that are absent from c
 
 ## GAP
 
-Closed sufficiently for current Discovery:
-- TTY1 login ownership;
-- TTY1 persistent activation ownership;
-- direct systemd target chain from `graphical.target` to `getty.target`.
+Current active gap:
 
-The proven path now reaches:
-
-```text
-current default target = graphical.target
-→ package-owned systemd target chain
-→ persistent /etc getty@tty1 enablement
-→ agetty/login/PAM
-→ Bash
-→ manual startx
-→ Openbox
-```
-
-Next active boundary:
-
-Classify ownership of the default-target selection itself.
+Resolve the source of the effective default target when no local `/etc/systemd/system/default.target` exists.
 
 Need only:
-- whether `/etc/systemd/system/default.target` exists and what kind of object it is;
-- if it is a symlink, its target;
-- whether that persistent object is package-owned or local state;
-- whether the resolved target matches the already-proven `systemctl get-default = graphical.target`.
+- whether `/run/systemd/system/default.target` exists;
+- whether `/usr/lib/systemd/system/default.target` exists;
+- the link target/resolved path for whichever exists;
+- package ownership of that object.
 
-Do not descend into initramfs, kernel command line, or bootloader until default-target ownership is closed.
+These probes are read-only, independent, and all serve the same fallback-resolution decision, so they should be batched.
+
+Do not inspect bootloader, kernel command line, or generator internals unless neither `/run` nor `/usr/lib` explains the effective default target.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The next causal boundary is known: persistent/default systemd target selection.
+The branch is known: fallback default-target resolution outside /etc.
 
 ## DECISIONS
 
@@ -452,37 +445,47 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Run one read-only default-target ownership batch:
+Run one read-only fallback-resolution batch:
 
 ```bash
-printf '%s\n' '=== DEFAULT TARGET OBJECT ==='
-path='/etc/systemd/system/default.target'
+for path in \
+  /run/systemd/system/default.target \
+  /usr/lib/systemd/system/default.target
+do
+  echo "=== $path ==="
 
-if [[ -e "$path" || -L "$path" ]]; then
-  ls -ld "$path"
-  printf 'TYPE='
-  stat -c '%F' "$path"
-  printf 'LINK_TARGET='
-  readlink "$path" 2>/dev/null || true
-  printf 'RESOLVED='
-  readlink -f "$path" 2>/dev/null || true
-  pacman -Qo "$path" 2>&1 || true
-else
-  echo 'DEFAULT_TARGET_OBJECT=absent'
-fi
+  if [[ -e "$path" || -L "$path" ]]; then
+    ls -ld "$path"
 
-printf '\n%s\n' '=== EFFECTIVE DEFAULT TARGET ==='
+    printf 'TYPE='
+    stat -c '%F' "$path"
+
+    printf 'LINK_TARGET='
+    readlink "$path" 2>/dev/null || true
+
+    printf 'RESOLVED='
+    readlink -f "$path" 2>/dev/null || true
+
+    pacman -Qo "$path" 2>&1 || true
+  else
+    echo 'ABSENT'
+  fi
+
+  echo
+done
+
+printf '%s\n' '=== EFFECTIVE DEFAULT TARGET ==='
 systemctl get-default
 ```
 
 Stop after the complete batch.
 
 Branch rule:
-- local `/etc` symlink to `graphical.target` → classify as persistent local systemd policy and close this boundary;
-- package-owned object → classify package ownership;
-- absent object with effective default still resolved → follow only the systemd fallback mechanism next;
-- mismatch between object target and `systemctl get-default` → classify CONFLICT and find the smallest discriminator.
+- `/run` object exists → follow runtime/generated ownership only;
+- otherwise `/usr/lib` object exists and resolves to `graphical.target` → close default-target ownership as package fallback;
+- neither exists → only then inspect systemd fallback/generator behavior;
+- object target disagrees with `systemctl get-default` → CONFLICT.
 
 ## PROOF EXPECTED
 
-The default-target object type/link/ownership plus effective default target.
+The complete `/run` and `/usr/lib` default-target object/ownership output plus effective default target.
