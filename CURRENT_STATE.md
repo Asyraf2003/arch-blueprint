@@ -723,6 +723,34 @@ Therefore Howdy state is split between:
 
 Biometric model contents must not be printed or committed during Discovery.
 
+### Howdy live-state metadata and ownership
+Latest live metadata proof:
+- `/etc/howdy/config.ini`
+  - regular file;
+  - `root:root`;
+  - mode `0644`;
+  - size 4014 bytes;
+  - owned by `howdy-git r592.d3ab993-1`;
+  - already proven modified from the package baseline;
+- `/etc/howdy/models`
+  - directory;
+  - `root:root`;
+  - mode `0755`;
+  - not owned by any pacman package;
+- `/etc/howdy/models/asyraf.dat`
+  - regular file;
+  - `root:root`;
+  - mode `0644`;
+  - size 2814 bytes;
+  - not owned by any pacman package.
+
+Therefore Howdy persistence is now classified as:
+- package implementation under `/usr`;
+- package-owned but locally modified machine configuration at `/etc/howdy/config.ini`;
+- local unowned enrolled biometric state under `/etc/howdy/models/asyraf.dat`.
+
+Because the enrolled model file is mode `0644` and its immediate directory is mode `0755`, a local-readability security question is now open. Do not infer effective readability until ancestor traversal and another local account's access are proven.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -954,14 +982,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-Howdy implementation layout, modified-config status, and enrolled-model path are now known.
+Howdy persistence ownership is now mapped sufficiently.
 
-The remaining persistence discriminator is metadata/ownership for the live state itself:
-- `/etc/howdy/config.ini`;
-- `/etc/howdy/models`;
-- the current user's enrolled model file, if present.
+A security-relevant access-control discriminator is open because the enrolled biometric model is `root:root` mode `0644` under a mode `0755` immediate directory.
 
-Do not read biometric model contents.
+Effective readability by another local account is not yet proven because ancestor traversal and account-specific access have not been checked.
 
 ## DECISIONS
 
@@ -996,13 +1021,10 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Classify only metadata/ownership of the live Howdy state:
-- `/etc/howdy/config.ini`;
-- `/etc/howdy/models`;
-- `/etc/howdy/models/asyraf.dat` if present.
+Resolve only the effective local-readability question for `/etc/howdy/models/asyraf.dat`.
 
-Capture existence, owner/group, mode, file type, and pacman ownership. Do not print file contents, hashes, biometric data, snapshots, or logs.
+Check path traversal permissions and whether the known `guest` account can read the file using access tests only. Do not print, hash, copy, or parse biometric contents.
 
 ## PROOF EXPECTED
 
-Enough evidence to separate package-owned-but-modified configuration from local enrolled biometric state and close the Howdy persistence boundary without exposing sensitive model contents.
+Enough evidence to classify the model as effectively private to root versus readable by another local account, so the issue can be assigned the correct priority without guessing.
