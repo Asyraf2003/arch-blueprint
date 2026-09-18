@@ -2056,6 +2056,90 @@ Important non-decisions:
 
 Existing GREEN remains contract. No secret content is to be printed, copied, committed, exported, rotated, re-enrolled, or otherwise mutated during Architecture Planning.
 
+### Architecture Planning Boundary 4 — system-level desired-state ownership
+
+Status: DECISION PENDING.
+
+Prior contracts reused:
+- Git/repository is canonical desired-state owner for selected operator-authored configuration;
+- live filesystem is deployed/runtime state;
+- deployment semantics are materialized one-way and explicit;
+- generated/runtime, secrets/private, package-owned, and native security state remain distinct ownership classes;
+- existing GREEN remains contract.
+
+Persisted system-level evidence:
+- local unowned operator/system-policy files exist, including:
+  - `/etc/systemd/system/wifi-off-at-boot.service`;
+  - `/etc/pam.d/browser-auth`;
+  - `/etc/sudoers.d/arch-drive-sync`;
+  - `/etc/systemd/zram-generator.conf`;
+  - `/etc/X11/xorg.conf.d/30-touchpad.conf`;
+  - `/usr/local/libexec/arch-drive-sync`;
+- package-owned files with intentional local modifications also exist:
+  - `/etc/pam.d/login` is owned by `util-linux` but carries proven local Howdy/GNOME-Keyring policy lines;
+  - `/etc/howdy/config.ini` is package-owned by `howdy-git` and locally modified;
+- generated/persistent activation state also exists:
+  - e.g. `/etc/systemd/system/getty.target.wants/getty@tty1.service` is a local persistent symlink consistent with package install/preset semantics;
+- generated boot artifacts and security/runtime state already have separate native owners and are outside this boundary;
+- direct historical `dotfiles` search found no tracked source for `wifi-off-at-boot`, `browser-auth`, `arch-drive-sync`, `zram-generator.conf`, package-modified PAM/login policy, or Howdy config; `30-touchpad.conf` appears only as documentation/reference, not tracked source.
+
+Architectural distinction required:
+
+1. **Operator-authored local system desired state**
+   Files/policies whose content is directly authored as operator intent and is not package payload.
+   These are candidates for Git-canonical ownership.
+
+2. **Package-owned but locally modified configuration**
+   The package remains owner of the base file/schema/lifecycle.
+   Operator intent exists only as a local delta/override relative to that package-owned baseline.
+   Canonical ownership must not pretend the whole package payload is operator-owned merely because it was edited.
+
+3. **Generated activation/artifact state**
+   Symlinks, generated units/artifacts, caches, and similar outputs produced from package/install/runtime semantics are not canonical merely because they persist under `/etc` or another persistent path.
+
+Architectural pressure:
+- ownership: current system policy is fragmented across unowned local files, package-owned modified files, and generated state;
+- coupling: high for PAM/authentication and sudo/systemd policy; moderate elsewhere;
+- recovery cost: meaningful because several behavior-bearing root-owned files have no tracked source;
+- reproducibility value: high for operator-authored policy, but whole-file reproducibility is dangerous for package-owned modified files whose upstream baseline can change;
+- rollback value: high, especially for auth/service policy, but rollback must preserve package compatibility;
+- reconciliation burden: blindly copying full package-owned files would create hidden package-vs-Git dual ownership;
+- hardware specificity: some files are host-specific (touchpad/zram/laptop policy), but specificity alone does not remove operator ownership;
+- abstraction pressure: enough to require system-level canonical semantics, but not yet enough to justify replacing Arch package/systemd ownership with NixOS.
+
+Candidate ownership models:
+
+A. **Keep system-level local policy live-only/manual**
+   - package ownership remains simple;
+   - no additional system-config deployment layer;
+   - but the proven recoverability/source-authority gap for local system policy remains.
+
+B. **Split canonical ownership by native owner**
+   - operator-authored unowned system policy becomes Git-canonical desired state;
+   - package-owned modified files keep the package as base owner, while Git-canonical state represents only operator intent/delta/override semantics;
+   - generated activation/artifact state remains generated and is reconstructed from its owning mechanism rather than stored as canonical payload;
+   - exact representation of deltas, host-specific values, deployment commands, validation, and rollback tooling remain undecided.
+
+C. **Move system configuration under a declarative system manager/Nix-style owner**
+   - a higher-level engine becomes owner of much of `/etc`, package/service intent, and generated system state;
+   - potentially strong reproducibility/rollback;
+   - currently introduces dominant system-level ownership and would trigger the project's NixOS/base-evaluation threshold rather than being treated as a casual local helper.
+
+Current evidence favors B because it fixes the proven source-of-truth/recovery problem while respecting native package and generated-state ownership instead of flattening all persistent files into one Git domain.
+
+Important non-decisions:
+- exact repository layout;
+- whether user and system desired state share a repository;
+- full-file vs patch/drop-in/template representation for any package-owned modified config;
+- host-profile mechanism;
+- sudo/root deployment mechanism;
+- validation tooling;
+- rollback implementation;
+- package installation/service-enable representation;
+- any migration or cleanup.
+
+No live system file may be copied, rewritten, moved, symlinked, patched, enabled, disabled, or otherwise reconciled during Architecture Planning.
+
 ## DECISIONS
 
 - Operator decision: Broad Discovery is CLOSED.
@@ -2104,13 +2188,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Boundary 3 is CLOSED as a private-state ownership-policy decision.
+Architecture Planning Boundary 4 is at an operator decision gate about system-level desired-state ownership:
 
-Select Architecture Planning Boundary 4 around operator-owned system-level desired state under paths such as `/etc` and `/usr/local`, while keeping package-owned state, generated security state, secrets/private state, and runtime/generated state separate.
+- A — keep system-level local policy live-only/manual;
+- B — split by native owner: Git-canonical for operator-authored local system desired state; package-owned modified files retain package baseline ownership with canonical operator delta/override intent; generated activation/artifact state remains generated;
+- C — move system configuration toward a declarative system-manager/Nix-style ownership model, which would be treated as evidence to evaluate the base OS rather than a minor local helper.
 
-Reuse persisted Discovery evidence first. Targeted read-only discovery is allowed only if a missing ownership fact can change the system-level desired-state decision.
+Current evidence favors B.
 
-No live mutation is authorized.
+This decision establishes ownership semantics only. It does not select repository layout, patch/drop-in format, host profiles, privileged deployment, validation, rollback, package/service representation, or any migration mechanism.
 
 ## PROOF EXPECTED
 
