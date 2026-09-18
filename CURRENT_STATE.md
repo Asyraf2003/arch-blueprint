@@ -1253,6 +1253,34 @@ Therefore the fallback artifact is identified as systemd-boot, but its embedded 
 
 This is version drift, not proof of failure. The fallback binary remains previously proven sbctl-registered and signed.
 
+### Workflow correction: UEFI fallback boundary was already sufficient
+Operator workflow challenge triggered a canonical review.
+
+Relevant doctrine:
+- collect only minimum evidence needed to close a GAP;
+- a check must have decision value;
+- stop advancing when a boundary is closed;
+- P2/P3 findings do not interrupt Discovery.
+
+For the active UEFI/NVRAM recoverability boundary, sufficient live evidence had already been obtained before the latest paired-copy probe:
+- standard fallback path `/boot/EFI/BOOT/BOOTX64.EFI` exists;
+- it is a valid x86-64 EFI application;
+- it is registered in sbctl and signed;
+- embedded identity proves it is systemd-boot.
+
+That is sufficient to establish that the ESP contains a signed standard fallback loader path independent of the existing NVRAM entry.
+
+The later probe of `/boot/EFI/systemd/systemd-bootx64.efi` was optional context but no longer required by that decision boundary. Continuing deeper into copy provenance/version reconciliation would be premature branch expansion / overengineering during Discovery.
+
+Latest optional evidence, retained without widening scope:
+- `/boot/EFI/systemd/systemd-bootx64.efi` exists;
+- it embeds systemd-boot `261.2-1-arch`;
+- it is sbctl-registered and signed;
+- it is not byte-identical to `/boot/EFI/BOOT/BOOTX64.EFI`;
+- installed package `systemd 261.3-1` provides a newer source binary.
+
+The 261.2 vs 261.3 mismatch is a non-blocking drift observation only; no failure is proven. Record/defer as P2 rather than opening another investigation.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1278,9 +1306,13 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-The UEFI fallback artifact is now identified as systemd-boot `261.2-1-arch`, while the installed systemd package provides `261.3-1`.
+None active for the UEFI/NVRAM fallback boundary.
 
-The remaining discriminator is whether the ESP also contains the canonical `EFI/systemd/systemd-bootx64.efi` copy and whether that copy matches the fallback artifact. This determines whether the observed state resembles a normal systemd-boot installation/update layout or an isolated/manual fallback copy.
+The ESP contains a signed standard fallback systemd-boot path, so loss of the current firmware NVRAM entry does not leave the disk without a standard fallback EFI loader path.
+
+End-to-end fallback boot success has not been destructively tested and is not required for current Discovery.
+
+The observed systemd-boot 261.2 vs installed systemd 261.3 version drift is P2 and deferred.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1336,19 +1368,16 @@ Preserve unless explicitly reconsidered:
 - Stale historical documentation references: P2, deferred.
 - Howdy enrolled biometric descriptor file is readable by local `guest`: P2 security/privacy defect, deferred; no write/bypass capability proven.
 - sbctl Secure Boot signing keys are local generated state with no repository-backed or Drive-Sync-backed recovery path proven: P2 recoverability dependency, deferred.
+- systemd-boot fallback copies embed 261.2-1-arch while installed systemd is 261.3-1: P2 version drift observation, deferred; no boot failure proven.
 
 No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Inspect only the expected systemd-boot ESP layout:
-- whether `/boot/EFI/systemd/systemd-bootx64.efi` exists;
-- if present, whether it is byte-identical to `/boot/EFI/BOOT/BOOTX64.EFI`;
-- embedded version of that ESP copy;
-- sbctl registration/signature state.
+Return to the broader Discovery checkpoint and select the next unresolved decision boundary by project value.
 
-Do not update systemd-boot, copy EFI binaries, or alter NVRAM.
+Do not continue systemd-boot copy/version provenance unless a later recovery or boot decision makes it causal.
 
 ## PROOF EXPECTED
 
-Enough evidence to classify whether the fallback binary is part of a normal paired systemd-boot ESP installation and whether both ESP copies are consistently signed/versioned.
+The next probe must close a currently material ownership/recoverability/causal boundary and must be skipped if its result cannot alter a decision, risk class, or proof.
