@@ -1309,11 +1309,29 @@ No specific active GAP remains at this checkpoint.
 ### Active graphical hardware → X session ownership boundary
 Broader Discovery resumed after the UEFI/NVRAM fallback boundary closed.
 
-Repository-only evidence is insufficient to prove the current live graphical ownership path. Historical repository evidence shows that `xorg-xinit` and `xf86-video-amdgpu` were explicitly installed at an earlier snapshot and that `/etc/X11` existed, but historical package/config inventories do not prove the active X server, current kernel GPU binding, current X driver/provider, or whether any local Xorg override currently participates.
+Repository-only evidence was insufficient to prove the current live graphical ownership path. Historical repository evidence shows that `xorg-xinit` and `xf86-video-amdgpu` were explicitly installed at an earlier snapshot and that `/etc/X11` existed, but historical package/config inventories do not prove current live use.
 
-This boundary is selected next because it sits directly on the GREEN `startx` → Openbox path, is hardware-specific, and has high causal/ownership value without requiring cleanup or architecture work.
+Latest live proof selects the current branch:
+- active X server process is `/usr/lib/Xorg -nolisten tcp :0 vt1 -keeptty ...`, running as `asyraf` on `tty1`;
+- active display controller is AMD/ATI Krackan2 `[1002:1902]`;
+- kernel driver in use is `amdgpu`;
+- the running X session exposes exactly one RandR provider, named `modesetting`, with Source/Sink Output and Offload capabilities.
 
-Do not inventory all X11 configuration preemptively. First obtain only enough live evidence to identify the active server and GPU/driver ownership; further config inspection is branch-dependent.
+Therefore the live graphical stack is currently proven at this granularity as:
+
+```text
+AMD Krackan2 GPU
+→ kernel amdgpu driver
+→ active /usr/lib/Xorg server
+→ RandR provider: modesetting
+→ existing Openbox session
+```
+
+The historical presence of `xf86-video-amdgpu` does not prove it is the active Xorg DDX in this session; current provider evidence instead selects the `modesetting` branch.
+
+Remaining discriminator for this boundary: determine whether the active `modesetting` Xorg path is explicitly selected by local Xorg configuration or is the server's automatic/default device-driver selection, and record package ownership of `/usr/lib/Xorg`.
+
+Do not inventory unrelated X11 configuration, Mesa/Vulkan, firmware, or monitor state.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1383,15 +1401,11 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Close the active graphical hardware → X session ownership boundary only up to the next genuine branch.
+For the active graphical hardware → X session boundary, obtain only the remaining ownership/selection discriminator:
+- package ownership of `/usr/lib/Xorg`;
+- whether local `/etc/X11` configuration explicitly selects an Xorg device driver/provider relevant to the active GPU.
 
-Minimum first live evidence should identify:
-- the active X server process used by the current `startx` session;
-- the kernel driver bound to the active GPU;
-- the X provider/driver visible to the running X session;
-- package ownership of the active X server executable.
-
-Do not inspect all `/etc/X11` state until those results show which configuration branch is relevant.
+Do not inspect unrelated X11 state. Stop after this discriminator because its result determines whether any Xorg log/module probe is still necessary.
 
 Do not continue systemd-boot copy/version provenance unless a later recovery or boot decision makes it causal.
 
