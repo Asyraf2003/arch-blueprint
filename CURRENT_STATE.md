@@ -2357,6 +2357,107 @@ Important non-decisions:
 
 No unit may be enabled, disabled, masked, unmasked, started, stopped, restarted, reloaded, or rewritten during Architecture Planning.
 
+### Architecture Planning Boundary 7 — recovery and rollback semantics
+
+Status: DECISION PENDING.
+
+Prior contracts reused:
+- Git/repository is canonical for operator-authored desired state;
+- live filesystem is materialized deployed/runtime state;
+- package/runtime/generated/security state retains native ownership;
+- package intent, service lifecycle intent, private state, and generated state are distinct ownership classes;
+- existing GREEN remains contract;
+- current P2 findings remain deferred and must not become implementation side quests.
+
+Persisted recovery evidence:
+- several behavior-bearing user/session and system-policy files were proven not exactly recoverable from historical dotfiles state, which motivated canonical desired-state ownership;
+- historical `dot` tooling demonstrated limited link/rollback mechanics, but it is not active ownership and its symlink model was not selected;
+- Drive Sync is an independent component whose proven implementation copies `/home/asyraf` to an rclone remote; its last observed service state is failed and remains a deferred P2;
+- Drive Sync does not cover system-local state such as `/var/lib/sbctl`;
+- sbctl signing capability depends on generated cryptographic state under `/var/lib/sbctl`, for which no repository/Drive-Sync recovery path is currently proven;
+- LUKS2 has a password-type slot alongside TPM2 enrollment, proving one independent recovery path exists at that boundary;
+- UEFI has a signed fallback artifact, though version drift is recorded as P2;
+- package, generated boot, credential, biometric, and runtime states already have different native lifecycles and cannot safely share one rollback semantic.
+
+Recovery classes that must remain distinct:
+
+1. **Desired-state history / rollback**
+   - Git history can represent prior operator intent for canonical configuration/policy.
+   - Selecting an earlier desired revision is not itself a live rollback until deployment/reconstruction occurs.
+
+2. **Deployment rollback**
+   - Materialized live configuration may require restoring a previously deployed known-good state or redeploying a prior canonical revision.
+   - Exact deployment rollback mechanism remains undecided.
+
+3. **Package/software recovery**
+   - pacman/native managers own installed package state.
+   - Reinstalling/reconstructing desired package intent is distinct from exact package-version rollback.
+   - Exact version rollback/pinning remains a separate concern.
+
+4. **Generated artifact reconstruction**
+   - artifacts such as systemd-generated state or UKIs should normally be reconstructed from owning inputs/mechanisms rather than treated as canonical backup payload.
+
+5. **Generated security identity / credential recovery**
+   - sbctl keys, authentication enrollment, credentials, biometric state, and similar native-owner state require boundary-specific recovery, backup/export, re-enrollment, or regeneration according to lifecycle and threat model.
+   - Git desired-state rollback is not a substitute.
+
+6. **User/data backup**
+   - personal/project/user data backup is a durability concern distinct from configuration desired-state recovery.
+   - Drive Sync may participate in data backup, but its existence does not make it the owner of system recovery.
+
+7. **Boot/lockout escape paths**
+   - recovery paths such as LUKS password access or UEFI fallback are operational escape mechanisms, not configuration source-of-truth.
+
+Architectural pressure:
+- recovery cost: high enough to require explicit semantics because no single mechanism covers all ownership classes;
+- rollback value: high for operator-authored config, but differs materially for packages, generated artifacts, and security identity;
+- coupling: a global rollback mechanism could accidentally couple independent native lifecycles;
+- reconciliation burden: one universal snapshot/restore model would either duplicate native ownership or restore stale/generated/security state blindly;
+- reproducibility value: strongest for operator intent and reconstructible inputs, weaker or actively dangerous for opaque/native identity state;
+- abstraction pressure: substantial enough to define a recovery architecture, but current evidence favors composition of native recovery mechanisms over one system-wide transactional owner.
+
+Candidate recovery models:
+
+A. **Unified machine backup/snapshot as primary recovery model**
+   - treat a broad filesystem/system snapshot as the principal rollback/recovery mechanism;
+   - simple mental model at first glance;
+   - conflates desired intent, runtime state, generated artifacts, package state, credentials, and personal data;
+   - risks restoring stale or incompatible native-owned state and weakens ownership clarity.
+
+B. **Layered recovery by ownership/lifecycle**
+   - Git history owns desired-state history;
+   - materialized deployment gets an explicit deployment rollback/redeploy path;
+   - pacman/native managers reconstruct package state from canonical intent, with exact-version rollback handled only when separately required;
+   - generated artifacts are regenerated from canonical/native inputs;
+   - generated credentials/keys/enrollment use boundary-specific recovery/re-enrollment semantics;
+   - personal/data backup remains a separate durability layer;
+   - boot/lockout recovery paths remain operational escape mechanisms;
+   - no requirement for a reconciliation daemon or global transactional engine.
+
+C. **System-wide generation/snapshot ownership**
+   - adopt a system model where complete machine generations provide coordinated rollback/reconstruction;
+   - can strongly unify rollback and reproducibility;
+   - would make generation/transactional ownership a dominant system concern and therefore triggers explicit NixOS/base-OS evaluation rather than being added casually on top of Arch.
+
+Current evidence favors B because the already-proven ownership classes have genuinely different lifecycles, and preserving those boundaries minimizes false ownership while still giving operator-controlled desired state a strong recovery path.
+
+Important non-decisions:
+- backup products or destinations;
+- Drive Sync redesign or P2 repair;
+- Git branch/tag/release workflow;
+- deployment rollback implementation;
+- snapshot filesystem/tool choice;
+- exact pacman rollback/version policy;
+- sbctl key backup/export/escrow;
+- Howdy/credential recovery mechanism;
+- disaster-recovery media;
+- restore-test cadence;
+- retention policy;
+- RPO/RTO targets;
+- migration or hardening.
+
+No backup, restore, snapshot, export, re-enrollment, package rollback, boot mutation, Drive Sync repair, or credential/key operation is authorized during Architecture Planning.
+
 ## DECISIONS
 
 - Operator decision: Broad Discovery is CLOSED.
@@ -2405,11 +2506,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Boundary 6 is CLOSED as a service lifecycle ownership decision.
+Architecture Planning Boundary 7 is at an operator decision gate about recovery/rollback semantics:
 
-Select the next Architecture Planning boundary from the project goal and cross-boundary pressure already established, rather than from an arbitrary list of undecided implementation details.
+- A — use a broad unified machine backup/snapshot as the primary recovery model;
+- B — use layered recovery by ownership/lifecycle: Git desired-state history, explicit deployment rollback/redeploy, native package reconstruction/rollback, regeneration of generated artifacts, boundary-specific security-state recovery, separate user/data backup, and separate boot/lockout escape paths;
+- C — move toward a system-wide generation/transactional recovery owner, which would trigger explicit base-OS/NixOS evaluation.
 
-No live mutation is authorized.
+Current evidence favors B.
+
+This decision defines recovery semantics only. It does not choose backup tools, snapshot technology, retention, rollback commands, key backup, Drive Sync repair, restore cadence, or disaster-recovery implementation.
 
 ## PROOF EXPECTED
 
