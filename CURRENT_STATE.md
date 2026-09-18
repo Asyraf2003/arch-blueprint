@@ -456,6 +456,20 @@ boot reaches multi-user.target
 
 This is an explicit local policy layered on package-owned NetworkManager, not an unknown service mutation.
 
+### Persistent enabled user-unit inventory
+Latest live proof for operator `asyraf` enumerates seven enabled persistent user-level unit files:
+- `wireplumber.service` — enabled, preset enabled;
+- `xdg-user-dirs.service` — enabled, preset enabled;
+- `gnome-keyring-daemon.socket` — enabled, preset enabled;
+- `p11-kit-server.socket` — enabled, preset enabled;
+- `pipewire-pulse.socket` — enabled, preset enabled;
+- `pipewire.socket` — enabled, preset enabled;
+- `ssh-agent.socket` — enabled, preset enabled.
+
+Previously persisted proof already classifies `ssh-agent.socket` as package-owned by `openssh 10.5p1-1`; do not re-probe its ownership.
+
+This inventory proves enablement state only. Ownership of the other six effective fragments remains unresolved.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -687,11 +701,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for persistent system-level service ownership.
+Persistent system-level service ownership is closed sufficiently.
 
-The only local enabled system unit, `wifi-off-at-boot.service`, is now fully classified together with its matching TTY-login Wi-Fi-on policy.
+The enabled persistent user-unit set is now known. `ssh-agent.socket` ownership is already proven and reusable.
 
-The next selected branch is persistent user-level service ownership, because user units participate directly in the proven login/session environment and several user services are already known to exist.
+For the remaining six enabled user units, the unresolved facts are effective fragment path, any live drop-in override, and package ownership versus local/custom state.
 
 ## DECISIONS
 
@@ -726,12 +740,18 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Begin bounded read-only discovery of persistent user-level unit enablement for operator `asyraf`.
+Classify ownership only for the six enabled user units whose effective fragment ownership is not already persisted:
+- `wireplumber.service`;
+- `xdg-user-dirs.service`;
+- `gnome-keyring-daemon.socket`;
+- `p11-kit-server.socket`;
+- `pipewire-pulse.socket`;
+- `pipewire.socket`.
 
-Enumerate only enabled user-level service/socket/timer/path unit files. Reuse already-proven ownership/state facts for units such as `ssh-agent.socket` when they appear; do not re-probe them merely because they are listed again.
+Use one bounded read-only batch to obtain effective `FragmentPath`, `DropInPaths`, and package ownership of each fragment.
 
-Do not enable, disable, restart, stop, mask, or clean user units.
+Do not re-probe `ssh-agent.socket`; its ownership is already proven.
 
 ## PROOF EXPECTED
 
-A current enabled persistent user-unit inventory sufficient to classify which entries are already known package-owned and which represent unresolved local/custom ownership.
+For each of the six unresolved user units: effective fragment path, whether a drop-in exists, and package owner or explicit local/unowned classification.
