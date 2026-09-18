@@ -1000,6 +1000,32 @@ The systemd user environment contained:
 
 No current symptom makes the missing variable a blocker, so it is not an active investigation target.
 
+### Closed Openbox live-config persistence boundary
+Latest live proof for behavior-bearing Openbox configuration:
+
+- `~/.config/openbox/rc.xml`
+  - live blob: `919c3f55b78958ef758ec4c56d2016f50b0cdee2`;
+  - live path is not inside a Git working tree;
+  - historical `dotfiles/openbox/rc.xml` worktree blob: `cc4c35706fdc9a7a168a015823eae6707b6e9881`;
+  - that repository path is currently modified/uncommitted;
+  - the exact live blob is not present anywhere in reachable `dotfiles` repository history.
+
+- `~/.config/openbox/autostart`
+  - live blob: `8179c88e2656a2e983497a0e449ddfbed958fdd7`;
+  - live path is not inside a Git working tree;
+  - historical `dotfiles/openbox/autostart` worktree blob: `333c97e83d5197eccd29e35c99c2bd54fb109b8d`;
+  - that repository path is clean;
+  - the exact live blob is not present anywhere in reachable `dotfiles` repository history.
+
+Therefore the current behavior-bearing live Openbox `rc.xml` and `autostart` are local-only source state and are not exactly recoverable from current reachable `dotfiles` history.
+
+For `rc.xml`, three distinct states currently exist:
+1. live `~/.config/openbox/rc.xml`;
+2. uncommitted `dotfiles/openbox/rc.xml` worktree content;
+3. committed repository history.
+
+This is a recoverability/source-of-truth fact only. Do not normalize, copy, reset, or commit during Discovery without an explicit operator decision.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1025,9 +1051,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for Howdy persistence/biometric-state ownership.
+None active for Openbox live-config persistence.
 
-The next selected boundary is current Openbox configuration persistence because `rc.xml` and `autostart` are already proven behavior-bearing regular live files that differ from their historical repository counterparts. Their current source-of-truth/recoverability status must be classified before broader desktop discovery.
+The current behavior-bearing `rc.xml` and `autostart` are proven local-only state and not exactly recoverable from reachable `dotfiles` history.
+
+The next selected boundary is Bash login/startup configuration persistence because `~/.bash_profile` and `~/.bashrc` are already proven causal to the TTY login/session path, differ from historical repository equivalents, and currently carry behavior such as the local-TTY Wi-Fi hook, PATH composition, SSH agent selection, zoxide/fzf initialization, and NVM initialization.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1087,16 +1115,21 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Classify persistence/source-of-truth for the behavior-bearing live Openbox files already proven to differ from historical repository copies:
-- `~/.config/openbox/rc.xml`;
-- `~/.config/openbox/autostart`.
+Classify persistence/source-of-truth for the already-proven behavior-bearing Bash startup files:
+- `~/.bash_profile`;
+- `~/.bashrc`.
 
-Reuse the already-proven fact that `environment` matches its historical repository counterpart; do not re-probe it.
+Reuse the existing behavioral diff and dependency proofs. Do not re-open shell behavior or package ownership.
 
-Determine only whether the two live files are Git-backed/symlinked elsewhere or are local-only state, and whether their exact current contents exist in the known `dotfiles` repository.
+Determine only:
+- exact live blob identity;
+- historical `dotfiles` worktree blob/status for the corresponding shell files;
+- whether each live blob exists anywhere in reachable `dotfiles` history.
 
-Do not edit, normalize, or copy Openbox configuration.
+Use `rg` for text search and `fd` for file discovery when applicable.
+
+Do not edit, copy, reset, or commit shell configuration.
 
 ## PROOF EXPECTED
 
-Enough evidence to classify recoverability/source-of-truth for current Openbox keybinding and autostart behavior without reopening already-proven behavioral diffs.
+Enough evidence to classify whether current TTY/login shell behavior is repository-recoverable or local-only, without repeating already-proven shell semantics.
