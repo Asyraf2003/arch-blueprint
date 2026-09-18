@@ -2359,7 +2359,7 @@ No unit may be enabled, disabled, masked, unmasked, started, stopped, restarted,
 
 ### Architecture Planning Boundary 7 — recovery and rollback semantics
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Prior contracts reused:
 - Git/repository is canonical for operator-authored desired state;
@@ -2441,6 +2441,23 @@ C. **System-wide generation/snapshot ownership**
 
 Current evidence favors B because the already-proven ownership classes have genuinely different lifecycles, and preserving those boundaries minimizes false ownership while still giving operator-controlled desired state a strong recovery path.
 
+Operator decision:
+- recovery is layered by ownership/lifecycle; there is no universal recovery/restore mechanism as the primary architecture semantic;
+- ROLLBACK means returning to a known-good prior state after change/regression, while RECOVERY means restoring required capability/state after loss, corruption, lockout, or failure;
+- Git history provides revision/source recovery for operator desired state but is not itself live-system rollback;
+- materialized deployed configuration is recovered by redeploying canonical desired state; deployment rollback semantics remain undecided;
+- package/runtime software is reconstructed through native package/tool managers from canonical operator intent; exact-version rollback is required only when a concrete boundary justifies it;
+- generated artifacts/state should be regenerated from authoritative inputs through their owning mechanisms when possible and are not automatically backup payload;
+- credentials, cryptographic keys, authentication enrollment, and biometric state require boundary-specific recovery based on lifecycle and threat model, not ordinary config rollback;
+- personal/user data has a separate backup/recovery layer and is distinct from system desired-state reconstruction;
+- boot/authentication/lockout recovery uses separate operational escape paths and is not desired-state rollback;
+- rollback strength need not be equal across all layers; recovery requirement, acceptable loss, security impact, and recovery cost are determined per boundary;
+- system-wide generations are not selected; if coordinated generations/atomic rollback becomes a dominant cross-boundary requirement, that is architectural pressure to evaluate NixOS/base OS rather than automatically layering Nix onto Arch;
+- backup destination/product, snapshots, Drive Sync redesign, retention, RPO/RTO, restore testing, Git release/tag strategy, deployment rollback implementation, package-version rollback, sbctl/key recovery, credential/Howdy recovery, and disaster-recovery media remain undecided;
+- no backup redesign, snapshot, key export, rollback test, package downgrade, or other recovery-related mutation is authorized during Architecture Planning;
+- existing GREEN remains contract.
+
+
 Important non-decisions:
 - backup products or destinations;
 - Drive Sync redesign or P2 repair;
@@ -2506,15 +2523,11 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Architecture Planning Boundary 7 is at an operator decision gate about recovery/rollback semantics:
+Boundary 7 is CLOSED as layered rollback/recovery semantics.
 
-- A — use a broad unified machine backup/snapshot as the primary recovery model;
-- B — use layered recovery by ownership/lifecycle: Git desired-state history, explicit deployment rollback/redeploy, native package reconstruction/rollback, regeneration of generated artifacts, boundary-specific security-state recovery, separate user/data backup, and separate boot/lockout escape paths;
-- C — move toward a system-wide generation/transactional recovery owner, which would trigger explicit base-OS/NixOS evaluation.
+Before opening Boundary 8, classify the remaining unresolved architecture concerns by decision value rather than counting every deferred implementation detail. The next boundary must still be architecture-level, not implementation/schema/tool selection.
 
-Current evidence favors B.
-
-This decision defines recovery semantics only. It does not choose backup tools, snapshot technology, retention, rollback commands, key backup, Drive Sync repair, restore cadence, or disaster-recovery implementation.
+No live mutation is authorized.
 
 ## PROOF EXPECTED
 
