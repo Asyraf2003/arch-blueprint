@@ -339,6 +339,35 @@ Root has two distinct proven roles that must not be conflated:
 
 The extra `-p.service` / `LoadState.service`-style output in the probe was caused by option placement after `--`; it is command-parsing noise, not evidence of real services and does not invalidate the already-returned `-.mount` fields.
 
+### Closed system software ownership-layer boundary
+Latest live proof:
+- `pacman` resolves to `/usr/bin/pacman`;
+- installed pacman version is `7.1.0.r9.g54d9411-2`;
+- `yay` resolves to `/usr/bin/yay`;
+- `paru`, `pikaur`, and `trizen` are absent from PATH;
+- `nix`, `nix-env`, and `nix-store` are absent from PATH;
+- `flatpak`, `snap`, and `brew` are absent from PATH;
+- alternate roots `/nix`, `/var/lib/flatpak`, `/var/lib/snapd`, `/snap`, and `/home/linuxbrew/.linuxbrew` are absent;
+- current pacman foreign-package set is:
+  - `brave-bin 1:1.95.102-1`;
+  - `chatgpt-debug 26.915.31029-1`;
+  - `chatgpt-desktop 26.915.31029-1`;
+  - `debtap 3.6.3-1`;
+  - `howdy-git r592.d3ab993-1`;
+  - `pamtester 0.1.2-4`;
+  - `pamtester-debug 0.1.2-4`;
+  - `python-dlib 20.0.1-2`;
+  - `python-inquirerpy 0.3.4-6`;
+  - `waydroid-script-git 1:r189.d5289cf-1`;
+  - `yay 13.0.1-1`.
+
+Therefore the currently proven system-level software ownership model is:
+- Arch/pacman is the native package database and system package ownership layer;
+- yay/AUR contributes foreign packages that are still installed and tracked through pacman;
+- no current Nix, Flatpak, Snap, or Homebrew system ownership layer is present.
+
+This is current-state evidence only. It does not decide whether Nix should later be introduced, nor whether any foreign package should be removed.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -570,13 +599,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-Storage topology and mount persistence are closed sufficiently.
+None active for system-level package ownership mechanisms.
 
-The next selected Discovery branch is system software/package ownership.
+Arch/pacman plus yay-managed foreign packages are the only currently proven system package layers. Nix, Flatpak, Snap, and Homebrew are absent from the live system evidence.
 
-The exact active ownership layers are not yet known. Historical package manifests prove only prior state and may be stale. Discovery must determine which package-management/install layers currently own system software before assessing Arch-native vs assisted ownership or reconciliation burden.
-
-This branch is intentionally limited to ownership mechanisms first. Do not expand into package cleanup, orphan removal, upgrade policy, package counts, or individual-package justification until the active ownership layers are proven.
+The next selected branch is system service ownership. The goal is not to audit every unit, but to identify which persistent enabled system services are part of the machine's operating contract and whether they are package-owned, locally defined, or generated.
 
 ## DECISIONS
 
@@ -611,17 +638,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Begin bounded read-only discovery of the current system software/package ownership layers.
+Begin bounded read-only discovery of persistent system service ownership.
 
-First identify which system-level package/install mechanisms are actually present now and capture the current pacman foreign-package boundary. Historical `core/packages/*` files are reference evidence only and must not be treated as live package state.
+First enumerate only enabled system-level unit files that survive reboot, excluding user units. This is a discovery inventory step, not a health audit and not a request to inspect every active/static unit.
 
-Do not clean, remove, install, update, or justify individual packages in this step.
+Do not enable, disable, restart, stop, mask, or clean any service.
 
 ## PROOF EXPECTED
 
-Enough current live evidence to classify the active system software ownership mechanisms, especially:
-- native pacman ownership;
-- whether an AUR/helper layer is currently present;
-- whether Nix is currently installed/active as a software ownership layer;
-- whether another common system package layer is present;
-- the current pacman foreign-package set as the boundary between repository-native and foreign packages.
+A current list of enabled persistent system unit files sufficient to choose the next service-ownership discriminator without opening unrelated runtime/static dependencies.
