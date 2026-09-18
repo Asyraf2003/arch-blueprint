@@ -1200,6 +1200,15 @@ Classification:
 - no active operational failure is present;
 - record as P2 recoverability risk/dependency, deferred during Discovery.
 
+### Closed LUKS keyslot/recovery topology boundary
+Latest live proof from `systemd-cryptenroll /dev/nvme0n1p2`:
+- slot `0`: `password`;
+- slot `2`: `tpm2`.
+
+Therefore the encrypted root container is not structurally dependent on TPM2 alone: an independent password-type LUKS2 keyslot exists alongside the TPM2 enrollment.
+
+This proves the presence of a non-TPM recovery path at the keyslot topology level. It does not prove that the operator has recently tested or remembers the password credential, and no credential was entered or exposed during Discovery.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1225,11 +1234,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for the known sbctl ownership/recovery boundary.
+None active for LUKS keyslot/recovery topology.
 
-Current Secure Boot signing capability depends on local generated key material under `/var/lib/sbctl`. No repository-backed or Drive-Sync-backed recovery path is proven, while any external/off-machine backup remains unknown.
+The root LUKS2 container has both a password slot and a TPM2 slot, so TPM2 is not the sole unlock mechanism.
 
-The next selected high-value recovery boundary is LUKS unlock/recovery state. Root storage already depends on LUKS2 and TPM2 enrollment; the current keyslot/token topology and presence of a non-TPM recovery path must be classified without exposing credentials.
+The next selected boot-recoverability boundary is UEFI boot-entry dependence: the machine is already proven to boot directly from the UKI via a firmware NVRAM entry, but whether a standard removable-media fallback path exists on the ESP has not yet been classified.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1290,15 +1299,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Classify only the LUKS2 keyslot/token topology for the existing root encrypted container.
+Classify only whether the ESP contains a standard UEFI removable-media fallback boot path in addition to the already-proven NVRAM entry.
 
-Reuse the already-proven root device and TPM2 enrollment facts. Do not unlock, enroll, wipe, rotate, or expose any passphrase/key material.
+Reuse the already-proven direct UKI/NVRAM boot facts. Do not rewrite firmware entries or copy EFI binaries.
 
-Determine:
-- enabled LUKS2 keyslots;
-- token types and which keyslots they reference;
-- whether a non-TPM keyslot exists as a potential recovery path.
+Inspect only the current ESP path topology under `/boot/EFI`, especially `/boot/EFI/BOOT/BOOTX64.EFI` if present, plus package ownership of any fallback binary.
 
 ## PROOF EXPECTED
 
-Enough metadata evidence to determine whether root-disk recovery depends solely on TPM2 or whether an independent LUKS keyslot is present, without testing credentials.
+Enough evidence to determine whether loss/reset of the firmware NVRAM boot entry still leaves a standard fallback EFI boot path on disk.
