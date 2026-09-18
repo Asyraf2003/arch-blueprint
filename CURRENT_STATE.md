@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: ARCHITECTURE PLANNING
-Status: ACTIVE CHECKPOINT
+Status: SYNTHESIS READY FOR OPERATOR REVIEW
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -19,6 +19,8 @@ Canonical method and authority rules:
 ## PHASE
 
 ARCHITECTURE PLANNING.
+
+Final synthesis is complete and awaiting operator review. Boundaries 1–10 are CLOSED; implementation remains unauthorized.
 
 Broad Discovery is CLOSED by explicit operator decision.
 
@@ -2675,7 +2677,7 @@ No Nix installation, toolchain migration, project manifest rewrite, containeriza
 
 ### Architecture Planning Boundary 10 — base-OS pressure checkpoint
 
-Status: DECISION PENDING.
+Status: DECIDED — A.
 
 Purpose:
 Evaluate accumulated architecture pressure from Boundaries 1–9. This is not a distro feature comparison and must not be decided by counting how many concerns a distro can declaratively express.
@@ -2774,6 +2776,20 @@ C. **Open a bounded source-oriented/Gentoo base evaluation before implementation
 
 Current evidence strongly favors A.
 
+Operator decision:
+- retain Arch as the target base for Personal Arch v2 under current evidence and architecture pressure;
+- this is not `Arch forever` and is not justified merely by migration cost or incumbency;
+- Arch remains target base while native ownership plus bounded/local abstractions remain the lower-complexity architecture;
+- Nix remains eligible for bounded/local problems when concrete evidence justifies it;
+- source-level/Gentoo-like mechanisms remain eligible for bounded build, patching, or hardware-specialization problems when concrete evidence justifies them;
+- reopen the NixOS/base checkpoint only when accumulated pressure becomes system-wide, such as broad Nix ownership, significant pacman/Nix dual-ownership burden, multiple boundaries requiring declarative generation/convergence, coordinated generations/rollback becoming dominant, or custom system-wide dependency/reconciliation/generation machinery substantially duplicating a declarative OS;
+- reopen source-oriented/Gentoo base evaluation only when repeated source patching, compile-time customization, hardware-specific build specialization, or custom dependency/build composition becomes a dominant system concern;
+- one local Nix use, one dev shell, one custom package, or one source patch is insufficient by itself to reopen the base decision;
+- base re-evaluation is triggered by accumulated architectural pressure, not feature curiosity or distro preference;
+- Boundaries 1–10 are CLOSED;
+- no migration or live mutation is authorized before final synthesis review and explicit implementation approval.
+
+
 Choosing A does not declare Arch permanently immutable. It closes the current base-selection checkpoint for this architecture version under current evidence. Re-evaluation remains evidence-triggered rather than preference-triggered.
 
 Important non-decisions that remain implementation planning rather than base-selection questions:
@@ -2790,12 +2806,412 @@ Important non-decisions that remain implementation planning rather than base-sel
 
 No distro migration, Nix installation, source-based rebuild, package change, or live-system mutation is authorized during Architecture Planning.
 
+## FINAL ARCHITECTURE SYNTHESIS
+
+Status: COMPLETE — READY FOR OPERATOR REVIEW.
+Architecture Planning Boundaries 1–10 are CLOSED.
+Implementation is NOT authorized.
+
+### Target architecture
+
+Personal Arch v2 remains an Arch-based, native-owner-centric system.
+
+The governing ownership flow is:
+
+```text
+operator-approved intent
+        |
+        v
+Git canonical desired state
+        |
+        | explicit materialized deployment
+        v
+live deployed configuration
+        |
+        +--> native package/runtime owners
+        +--> systemd/native activation
+        +--> generated/native state
+        +--> observed runtime behavior
+```
+
+Canonical source does not attempt to own all live bytes. It owns operator intent only where the architecture has explicitly assigned canonical ownership.
+
+### Ownership model
+
+| State / concern | Canonical or authority owner | Live/runtime owner |
+| --- | --- | --- |
+| User-session desired configuration and behavior-bearing user scripts | Git canonical desired state | Materialized live files/processes |
+| Operator-authored local system policy | Git canonical operator intent | Native subsystem + materialized live system config |
+| Package-owned locally modified config | Package/upstream owns baseline; Git owns operator intent relative to baseline | Package/native subsystem + live config |
+| Machine software/capability requirement | Git canonical operator intent | pacman/native package manager |
+| AUR/foreign Arch package | Git may own desired presence/provenance intent | pacman package database/lifecycle after installation |
+| Explicit service lifecycle policy | Git canonical operator intent | systemd/native activation machinery |
+| Package/vendor service baseline | package/vendor/systemd preset semantics | systemd |
+| Project dependencies | project-native manifests/lockfiles | Composer/npm/Go/Gradle/equivalent project lifecycle |
+| Development toolchain/runtime | operator intent only when useful | native host/user manager such as pacman/NVM/equivalent |
+| Private human-authored desired config | protected canonical source is allowed | materialized/native consumer state |
+| Generated credentials, crypto keys, auth enrollment, biometric state | native application/system lifecycle | native application/system lifecycle |
+| Generated artifacts / activation output | authoritative inputs + owning generator | owning generator/mechanism |
+| Runtime/session/cache/ephemeral state | non-canonical by default | runtime owner |
+| Personal/user data | separate data-ownership/backup domain | applications/filesystem |
+| Base OS | Arch for this architecture version | Arch/pacman/systemd/native Linux mechanisms |
+
+### Canonical, deployed, generated, and runtime boundaries
+
+The architecture distinguishes:
+
+```text
+CANONICAL DESIRED STATE
+operator-approved intent
+        |
+        | explicit deployment
+        v
+DEPLOYED STATE
+materialized configuration intentionally applied
+        |
+        +--> may later diverge through experiment/native behavior
+        v
+OBSERVED LIVE STATE
+evidence of what the machine currently does
+```
+
+Generated state is separate:
+
+```text
+authoritative input / operator intent
+        |
+        v
+native generator/mechanism
+        |
+        v
+generated artifact/state
+```
+
+Generated output is not canonical merely because it persists on disk.
+
+### Secrets/private-state classes
+
+Sensitivity alone does not create one ownership domain.
+
+1. **Private human-authored desired configuration**
+   - may use a protected canonical source because it expresses operator intent.
+
+2. **Generated credentials / cryptographic keys / authentication enrollment / biometric state**
+   - remain owned by the native lifecycle that creates and consumes them;
+   - recovery is boundary-specific and threat-model-aware;
+   - reproducibility does not imply converting them into ordinary canonical config.
+
+3. **Sensitive runtime/generated/ephemeral state**
+   - remains runtime-only unless concrete evidence later establishes a different persistence/recovery requirement.
+
+Storage, encryption, private-repository choice, escrow, export, and backup implementation remain undecided.
+
+### Package, service, and project ownership
+
+Package presence and service lifecycle remain separate.
+
+```text
+Git package/capability intent
+        |
+        v
+pacman / native manager
+        |
+        v
+installed package/runtime state
+```
+
+AUR changes provenance/installation path, not the installed Arch package owner.
+
+```text
+Git explicit lifecycle intent
+        |
+        v
+systemd/native activation semantics
+        |
+        v
+generated enablement + runtime state
+```
+
+Package/vendor defaults need not be redundantly copied into canonical state.
+
+Manual/on-demand lifecycle is valid. Existing TTY → manual `startx` → Openbox remains an explicit GREEN contract.
+
+Project dependencies remain project-owned:
+
+```text
+project repository
+├─ Composer
+├─ npm/package manifests
+├─ Go modules
+└─ Gradle/equivalent
+```
+
+Nix is not the default development-environment owner. It remains eligible for a future project-local boundary when concrete environment-management pressure is proven.
+
+### Change promotion and drift semantics
+
+Two change origins are valid:
+
+```text
+canonical-first
+canonical candidate
+→ boundary-appropriate validation
+→ explicit deployment
+→ live proof
+→ accepted deployed state
+```
+
+```text
+live-first
+live experiment
+→ observe/test
+→ candidate
+→ review against intent
+→ explicit operator promotion
+→ canonical desired state
+→ later deployment follows canonical semantics
+```
+
+Hard rules:
+- live change != canonical intent;
+- successful experiment != canonical intent;
+- GREEN != automatic promotion;
+- no automatic reverse synchronization;
+- no continuous reconciliation;
+- drift detection is read-only/observational;
+- byte difference != automatically semantic drift;
+- package/generated/native-owner change is not drift unless it violates canonical operator intent.
+
+Validation is proportional to risk/blast radius. Authentication, PAM, boot, encryption, and similar lockout-critical boundaries require stronger proof than ordinary desktop preference.
+
+### Rollback and recovery semantics
+
+ROLLBACK:
+return to a known-good prior state after a change/regression.
+
+RECOVERY:
+restore required capability/state after loss, corruption, lockout, or failure.
+
+The architecture uses layered recovery:
+
+| Layer | Recovery / rollback semantic |
+| --- | --- |
+| Operator desired state | Git revision/source history |
+| Materialized config | redeploy canonical desired state; exact rollback implementation deferred |
+| Packages/toolchains | reconstruct via native manager from canonical intent; exact-version rollback only when justified |
+| Generated artifacts | regenerate from authoritative inputs through owning mechanism |
+| Credentials/keys/enrollment/biometric state | boundary-specific recovery/re-enrollment/export/backup according to lifecycle and threat model |
+| Personal/user data | separate backup/recovery layer |
+| Boot/auth lockout | separate operational escape/recovery paths |
+
+No requirement exists that every layer have equal rollback strength.
+
+### Explicit non-goals
+
+The target architecture does NOT currently aim for:
+- full-machine declarative ownership;
+- byte-for-byte reproduction of all live state;
+- Git ownership of package databases, caches, generated artifacts, credentials, or runtime state;
+- automatic reverse synchronization from live state;
+- continuous reconciliation/convergence;
+- universal snapshot/restore as primary recovery semantics;
+- coordinated whole-system generations as a default requirement;
+- Nix as a default package, system-config, or development-environment owner;
+- source-based rebuilding as a default system ownership model;
+- automatic service activation from package presence;
+- conversion of manual/on-demand workflows into automatic lifecycle for uniformity;
+- mechanically promoting the installed package database into desired state;
+- cleaning or normalizing historical/live drift merely because it exists;
+- resolving deferred P2 findings as side effects of architecture migration.
+
+### Base-OS reopen criteria
+
+Arch remains target base while native ownership + bounded abstractions remain lower-complexity.
+
+Open a NixOS/base evaluation only on **accumulated** pressure such as:
+- Nix ownership becoming broad/system-wide;
+- pacman/Nix dual ownership becoming a significant operational burden;
+- multiple important boundaries requiring declarative generation/convergence;
+- coordinated generations/atomic rollback becoming a dominant requirement;
+- custom system-wide dependency/reconciliation/generation machinery substantially duplicating declarative-OS responsibilities.
+
+Open a source-oriented/Gentoo-style base evaluation only on accumulated pressure such as:
+- repeated source patching becoming normal operation;
+- compile-time customization becoming system-wide;
+- hardware-specific build specialization becoming dominant;
+- custom dependency/build composition becoming a broad system concern.
+
+One local Nix environment, one dev shell, one custom package, or one source patch is insufficient by itself.
+
+### Implementation boundaries
+
+These are implementation boundaries, not authorization to implement and not selections of specific tooling.
+
+**I1 — Canonical representation and repository boundary**
+- decide repository topology;
+- decide public/private separation;
+- decide host-specific vs portable representation;
+- decide representation of operator intent for user config, system config, package/capability intent, and service lifecycle intent;
+- preserve native package/generated/security ownership semantics.
+
+**I2 — Observation, validation, and deployed-state boundary**
+- define how canonical, last intentionally deployed, and observed live state can be distinguished;
+- define boundary-appropriate validation;
+- define read-only drift observation;
+- no continuous reconciliation.
+
+**I3 — Materialized deployment boundary**
+- implement explicit canonical → live materialization;
+- preserve canonical/live identity separation;
+- define conflict/preflight behavior and privileged vs unprivileged application;
+- no reverse synchronization;
+- exact tool/mechanism remains undecided until implementation design.
+
+**I4 — Promotion workflow boundary**
+- implement explicit canonical-first and live-first promotion workflow;
+- promotion remains operator-controlled;
+- validation and promotion remain distinct from deployment.
+
+**I5 — Desired-state migration boundary**
+- migrate only operator-approved desired state;
+- separate low-risk user/session state from higher-risk system/auth/boot policy;
+- do not import package/generated/runtime state merely because it exists;
+- do not reactivate historical dotfiles/profile behavior by default.
+
+**I6 — Package and service intent boundary**
+- establish current operator package/capability intent without cloning the installed dependency closure;
+- establish explicit service lifecycle intent only where operator policy exists;
+- preserve pacman/systemd native execution semantics.
+
+**I7 — Private-state and recovery boundary**
+- choose protected handling only for private human-authored desired config;
+- design recovery separately for native security identity/credentials/keys/enrollment;
+- keep personal/user data backup separate from system desired-state reconstruction.
+
+**I8 — Historical-state retirement boundary**
+- decommission or reclassify historical dotfiles/migration artifacts only after new canonical ownership and recovery proofs are GREEN;
+- cleanup is last, not a prerequisite.
+
+### Ordered migration plan
+
+No stage below is authorized until operator approves this synthesis and the implementation direction.
+
+**Stage 0 — Operator architecture review**
+- approve/revise this synthesis;
+- confirm implementation may begin;
+- no mutation.
+
+**Stage 1 — Representation decisions**
+- resolve I1 decisions only: repository topology, private/public boundary, host-specific representation, intent representation;
+- preserve current live system untouched;
+- proof: every selected representation maps to an already-decided owner and does not create duplicate ownership.
+
+**Stage 2 — Read-only proof layer**
+- implement I2 before deployment mutation;
+- establish read-only comparison/validation capable of distinguishing canonical, deployed expectation, and observed live state at the selected pilot boundary;
+- proof: observation has no side effects and does not classify native/package/generated differences as drift without operator intent.
+
+**Stage 3 — Deployment mechanism in non-destructive mode**
+- implement I3 semantics with dry-run/preflight or equivalent non-mutating proof first;
+- prove canonical → live direction, conflict behavior, privilege boundary, and absence of reverse sync;
+- rollback path for the pilot must be explicit before first live apply.
+
+**Stage 4 — Low-risk desired-state pilot**
+- migrate one bounded, low-blast-radius operator-owned configuration slice;
+- apply one slice only;
+- prove expected behavior, exact ownership, rollback feasibility, and preservation of unrelated GREEN;
+- only after GREEN may the same mechanism be trusted for another slice.
+
+**Stage 5 — Session and system desired-state migration**
+- migrate user-session behavior-bearing state in bounded slices;
+- then migrate operator-authored system policy using native-owner semantics;
+- package-owned modified files require subsystem-appropriate representation and compatibility proof;
+- authentication/boot/lockout-critical state is last within this stage and requires stronger independent recovery/escape proof before mutation.
+
+**Stage 6 — Package and service intent migration**
+- establish operator-approved package/capability intent;
+- establish explicit lifecycle intent without copying package presets or current runtime snapshots;
+- prove pacman/systemd remain native owners;
+- no pruning/removal merely because a package/unit is absent from initial canonical intent unless separately approved.
+
+**Stage 7 — Private/recovery implementation**
+- implement only the recovery/private-state mechanisms explicitly approved per boundary;
+- do not collapse credentials/keys/enrollment into ordinary config management;
+- keep data backup independent;
+- deferred P2 findings remain separate unless explicitly promoted into this stage.
+
+**Stage 8 — Reconstruction and retirement proof**
+- perform bounded restore/rebuild/redeploy proofs appropriate to each ownership class;
+- verify existing GREEN and recovery gates;
+- only after proofs pass may historical dotfiles/migration artifacts be cleaned, archived, or retired;
+- cleanup failure must not endanger the proven new architecture.
+
+### Proof and rollback gates before mutation
+
+Every live-mutation slice must pass all applicable gates.
+
+**G1 — Ownership gate**
+- exact boundary and owner are known;
+- intended semantic change is explicit;
+- unrelated abnormalities/P2 are excluded.
+
+**G2 — Candidate gate**
+- candidate desired state is explicit;
+- boundary-appropriate syntax/semantic/native validation passes;
+- secret/security state is not accidentally absorbed into the wrong ownership class.
+
+**G3 — Rollback/recovery gate**
+- rollback target or recovery path is known before mutation;
+- the rollback strength is appropriate to the boundary;
+- boot/authentication/lockout-critical changes require an independent escape/recovery path before apply.
+
+**G4 — Preflight gate**
+- expected live delta is observable before mutation where technically possible;
+- conflicts or unrelated live drift cause STOP rather than implicit overwrite/reconciliation.
+
+**G5 — Bounded apply gate**
+- mutate one causal slice at a time;
+- do not combine independent high-risk migrations merely for convenience.
+
+**G6 — Live proof gate**
+- prove the intended behavior and ownership after mutation;
+- prove preserved GREEN relevant to the slice;
+- observed success alone does not authorize unrelated promotion or cleanup.
+
+**G7 — Failure gate**
+- if proof fails, STOP;
+- classify the failure;
+- rollback/recover the current slice using its predeclared path;
+- do not continue to later migration slices.
+
+**G8 — Checkpoint gate**
+- persist decision-bearing proof and accepted deployed state before advancing;
+- only operator-approved behavior becomes canonical desired state.
+
+### Final planning conclusion
+
+Under current evidence, Personal Arch v2 is an Arch-native ownership architecture with Git-canonical operator intent layered above native Linux/package/application lifecycles.
+
+It intentionally chooses:
+- explicit ownership over total declarativity;
+- materialized deployment over source/runtime identity;
+- explicit promotion over reverse sync;
+- observational drift over continuous reconciliation;
+- layered recovery over universal restore;
+- native project/tool/package/service owners over broad cross-cutting abstraction;
+- evidence-triggered Nix/source-level use over default adoption.
+
+This synthesis satisfies the Architecture Planning phase-exit content requirement: it provides an evidence-backed target ownership model and an ordered implementation plan with proof/rollback gates.
+
+Phase transition to implementation is still BLOCKED pending explicit operator review/approval.
+
 ## DECISIONS
 
+- Operator decision: Architecture Planning Boundaries 1–10 are CLOSED; final synthesis is complete and pending operator review.
 - Operator decision: Broad Discovery is CLOSED.
 - Operator decision: current phase is Architecture Planning.
 - Operator decision: all currently recorded P2 findings remain deferred and must not become automatic side quests.
-- Operator decision: Arch is the incumbent/preferred base because it is the existing GREEN live system, but it is not locked.
+- Operator decision: Arch is the target base for Personal Arch v2 under current evidence; this is not `Arch forever`, and the base checkpoint reopens only on accumulated architectural pressure.
 - Operator decision: Nix/NixOS and Gentoo/source-level mechanisms may be considered only at concrete evidence-backed boundaries.
 - Operator decision: do not perform distro feature-matching or raw boundary counting.
 - Operator decision: assess boundaries by ownership, coupling, state complexity, recovery cost, reproducibility value, rollback value, reconciliation burden, hardware specificity, experiment frequency, and abstraction pressure.
@@ -2804,7 +3220,7 @@ No distro migration, Nix installation, source-based rebuild, package change, or 
 - Operator decision: dominant Nix system concern, significant dual ownership, or self-built system-wide reconciliation/generation machinery is evidence to evaluate NixOS as a base.
 - Operator decision: Broad Discovery closure does not prohibit targeted minimum discovery for a planning GAP/UNKNOWN-GAP; after that discovery, return to the same planning boundary.
 - Operator decision: Existing GREEN remains a contract.
-- Current architecture direction: Arch incumbent/preferred but not locked; local Nix only when justified per concrete boundary; evaluate NixOS only if Nix becomes a dominant system concern or dual/reconciliation ownership becomes significant; source-level mechanisms only for concrete specialization needs.
+- Current architecture direction: Arch target base for this architecture version; local Nix/source-level mechanisms remain eligible only for bounded evidence-backed problems; reopen base selection only on accumulated system-wide pressure.
 - Live state outranks historical project material for actual-state questions.
 - Operator decisions own intent/policy.
 - Official Arch/upstream sources own upstream behavior/capability questions.
@@ -2838,18 +3254,33 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Architecture Planning Boundary 10 is at the base-OS decision gate:
+STOP FOR OPERATOR REVIEW.
 
-- A — retain Arch as the target base for this architecture version; keep Nix/source-level mechanisms eligible only as future evidence-backed local tools, with base re-evaluation triggered by accumulated pressure;
-- B — open a bounded NixOS base evaluation before implementation;
-- C — open a bounded source-oriented/Gentoo base evaluation before implementation.
+Final Architecture Synthesis is complete and Boundaries 1–10 are CLOSED.
 
-Current evidence strongly favors A because Boundaries 1–9 consistently selected native ownership, explicit local intent, layered recovery, no continuous reconciliation, no broad Nix ownership, and no dominant source-build specialization.
+No new architecture boundary is currently known to be required.
+Do not begin implementation, migration, cleanup, P2 hardening, Nix installation, repository normalization, or live-system mutation.
 
-After Boundary 10 is decided, no new architecture boundary is currently known to be required. The next step is final architecture synthesis and an ordered implementation plan with rollback/proof gates. Implementation still requires explicit operator approval after synthesis.
+The operator must first:
+1. review/approve or revise the final synthesis;
+2. explicitly authorize transition from Architecture Planning into implementation planning/execution;
+3. approve the first implementation boundary/slice and its rollback/proof gates.
+
+Until that approval, the current live GREEN system remains unchanged.
 
 ## PROOF EXPECTED
 
-The next planning output must identify one concrete decision-bearing boundary, show the persisted evidence that makes it architecturally relevant, and explain why its selected candidate set is sufficient without distro feature-matching or completeness work.
+For operator review, verify that the synthesis:
+- faithfully represents Boundary 1–10 decisions;
+- preserves canonical/deployed/generated/runtime ownership separation;
+- does not smuggle in unapproved tooling or repository layout;
+- keeps secrets/security state in lifecycle-appropriate ownership;
+- preserves pacman/systemd/project-native ownership;
+- keeps recovery and rollback distinct and layered;
+- preserves explicit two-origin promotion semantics without reverse sync;
+- retains Arch based on current accumulated pressure while preserving evidence-triggered reopen criteria;
+- orders implementation so read-only observation, validation, and rollback proof precede live mutation;
+- preserves all existing GREEN and deferred P2 boundaries unless explicitly reconsidered.
 
-If a targeted discovery probe becomes necessary, its result must be capable of changing that boundary decision; otherwise the probe is unauthorized.
+No CLI/live proof is required at this checkpoint because no live state has been changed.
+
