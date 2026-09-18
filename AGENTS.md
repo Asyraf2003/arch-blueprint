@@ -1,6 +1,6 @@
 # AGENTS.md — Personal Arch v2
 
-Read `PROJECT_DOCTRINE.md` before doing any project work.
+Read `PROJECT_DOCTRINE.md` and `CURRENT_STATE.md` before doing any project work.
 
 This file is the operational entry point for AI agents and future sessions.
 If chat history conflicts with current live evidence or the doctrine, stop and classify the conflict instead of guessing.
@@ -23,6 +23,76 @@ If chat history conflicts with current live evidence or the doctrine, stop and c
 14. When repository content is directly accessible, inspect it yourself rather than asking the operator to paste it.
 15. Ask the operator when an intent/policy decision is unresolved. Do not substitute internet consensus or model preference.
 16. Think several steps ahead, but execute only up to the next unresolved decision boundary.
+17. A check must have decision value. If its result cannot change the next branch, risk class, proof, or decision, skip it.
+18. Step-by-step means one decision boundary at a time, not one shell command at a time.
+
+## Canonical execution workflow
+
+Use this flow unless evidence proves a different causal topology is required:
+
+```text
+START
+  ↓
+read PROJECT_DOCTRINE.md
+  ↓
+read CURRENT_STATE.md
+  ↓
+identify current GOAL + PHASE + checkpoint
+  ↓
+classify epistemic state
+  ├─ FACT        → use it
+  ├─ CONFLICT    → find minimum discriminator
+  ├─ GAP         → collect minimum missing evidence
+  └─ UNKNOWN-GAP → broad read-only discovery until causal boundary appears
+  ↓
+identify decision owner
+  ├─ actual state       → live machine / live repository
+  ├─ operator intent    → operator
+  └─ upstream behavior  → official Arch/upstream source
+  ↓
+choose probes with decision value
+  ↓
+batch independent read-only probes
+  ↓
+DECISION BRANCH?
+  ├─ yes → STOP, evaluate, return unresolved policy to operator if needed
+  └─ no  → continue safe sequence only if prerequisites and direction are proven
+  ↓
+mutation justified and authorized?
+  ├─ no  → remain in Discovery
+  └─ yes → smallest change with bounded blast radius
+  ↓
+PROOF
+  ↓
+GREEN or classify failure
+  ↓
+update CURRENT_STATE.md only when the checkpoint materially changed
+  ↓
+NEXT VALID STEP
+```
+
+## Anti-drift rules
+
+Never silently change:
+- the project goal;
+- the current phase;
+- operator policy;
+- GREEN contracts;
+- source-of-truth hierarchy;
+- an unresolved branch into an assumed decision.
+
+Never use:
+- generic best practice;
+- popularity;
+- internet consensus;
+- a cleaner-looking architecture;
+- a distro feature;
+as authority to override project intent.
+
+If a previous operator decision appears to conflict with the current goal:
+`CONFLICT → explain consequence → ask operator`.
+
+Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
@@ -48,19 +118,9 @@ Gentoo-style source/build awareness is diagnostic/specialization knowledge, not 
 
 The hypothesis may be rejected when evidence warrants it.
 
-## Session startup fact
-
-Current graphical-session path is operator-controlled:
-
-`TTY login → manual startx → xinit → ~/.xinitrc → openbox-session-start → openbox-session → Openbox`
-
-Drive Sync is an independent component.
-The Openbox session may switch it on/off as lifecycle policy, but does not own it.
-
 ## Output discipline
 
 For technical work, prefer:
-
 - FACT
 - CONFLICT
 - GAP / UNKNOWN-GAP
