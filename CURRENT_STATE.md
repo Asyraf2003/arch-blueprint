@@ -231,6 +231,35 @@ UEFI firmware
 
 This does not yet prove which initrd implementation/process performs the pre-switch-root userspace handoff. Do not infer mkinitcpio hook composition, initrd PID 1 implementation, LUKS unlock actor, or TPM policy details until separately proven.
 
+### Closed initrd-to-host PID 1 handoff boundary
+Latest current-boot journal proof, filtered to PID 1:
+- `systemd[1]` reaches `Initrd Root Device`, `Initrd Root File System`, `Initrd File Systems`, and `Initrd Default Target`;
+- `systemd[1]` runs/stops initrd-specific services including `initrd-parse-etc.service`, `initrd-cleanup.service`, and `initrd-udevadm-cleanup-db.service`;
+- the same PID 1 reaches `Switch Root` and logs `Starting Switch Root...`;
+- after the transition, host-side `systemd[1]` continues under hostname `zenbook`;
+- host-side conditions that require `/etc/initrd-release` are then skipped, consistent with having left the initrd environment.
+
+Therefore the pre-switch-root userspace owner is proven as systemd PID 1 in the initrd environment, and systemd performs the transition into the already-proven host systemd PID 1.
+
+The boot handoff is now sufficiently mapped for current Discovery as:
+
+```text
+UEFI firmware
+→ direct UKI EFI entry
+→ systemd-stub UKI
+→ kernel
+→ systemd PID 1 in initrd userspace
+→ Switch Root
+→ host /usr/lib/systemd/systemd as PID 1
+→ systemd target chain
+→ TTY1/login
+→ Bash
+→ manual startx
+→ Openbox
+```
+
+No deeper UKI extraction, initramfs file inspection, LUKS actor tracing, TPM PCR policy analysis, or Secure Boot key analysis is required for this already-closed handoff boundary unless a later decision makes one of those details causal.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -462,12 +491,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-The coarse firmware → UKI → kernel/initrd → switch-root → host PID 1 path is now proven.
+None active at this checkpoint.
 
-The remaining directly adjacent unknown is narrower:
-- which initrd implementation/process owns the pre-switch-root userspace handoff into the already-proven host systemd PID 1.
+The firmware → UKI → kernel → systemd-initrd → switch-root → host systemd PID 1 handoff is now sufficiently proven for current Discovery.
 
-Do not expand into LUKS internals, TPM policy, Secure Boot key management, bootloader configuration, or initramfs build policy unless that evidence becomes causal to this handoff decision.
+A new UNKNOWN-GAP must not be invented merely to keep probing. The next branch must be selected from an actual unmapped ownership boundary that can affect the project goal or a concrete future decision.
 
 ## DECISIONS
 
@@ -502,12 +530,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Resolve only the remaining initrd handoff discriminator immediately before host PID 1.
+The active boot-to-session causal chain is closed sufficiently at this checkpoint.
 
-Use the smallest read-only proof that can identify the initrd userspace implementation/process responsible for the pre-switch-root phase.
+Do not continue probing deeper into the boot stack merely for completeness.
 
-Do not re-probe firmware, Secure Boot, the UKI path, kernel command line, initrd presence/timing, or host PID 1 ownership already persisted above.
+Before opening another Discovery branch, identify the next actual ownership boundary that remains unmapped and has decision value for the project goal. Reuse all persisted evidence above; do not re-probe closed boot/session boundaries.
 
 ## PROOF EXPECTED
 
-A concrete initrd userspace identity/handoff record tied to the current boot, sufficient to classify what owns the pre-switch-root transition into host systemd PID 1.
+For the next branch, first establish a concrete unmapped boundary or decision need. Only then collect the minimum live evidence needed for that boundary.
