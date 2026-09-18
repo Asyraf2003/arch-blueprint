@@ -158,6 +158,17 @@ Latest live proof:
 Therefore the persistent local `/etc` policy branch is not active.
 The next valid branch is systemd fallback resolution outside `/etc`.
 
+### Closed default-target ownership boundary
+Latest live proof:
+- `/etc/systemd/system/default.target` is absent;
+- `/run/systemd/system/default.target` is absent;
+- `/usr/lib/systemd/system/default.target` exists as a symlink to `graphical.target`;
+- it resolves to `/usr/lib/systemd/system/graphical.target`;
+- the fallback symlink is owned by `systemd 261.3-1`;
+- `systemctl get-default` reports `graphical.target`.
+
+Therefore the effective default target is currently selected by the package-owned systemd fallback, with no persistent local override and no runtime override.
+
 ### Closed systemd target-chain boundary
 Latest live proof:
 - `graphical.target` is loaded/active/static and requires `multi-user.target`;
@@ -392,25 +403,43 @@ Historical `arch-blueprint` references also mention files that are absent from c
 
 ## GAP
 
-Current active gap:
+Closed sufficiently for current Discovery:
+- TTY1 login ownership;
+- TTY1 persistent activation ownership;
+- direct systemd target chain from `graphical.target` to `getty.target`;
+- default-target ownership.
 
-Resolve the source of the effective default target when no local `/etc/systemd/system/default.target` exists.
+The proven vertical path now includes:
+
+```text
+package-owned systemd default.target fallback
+→ graphical.target
+→ multi-user.target
+→ getty.target
+→ persistent /etc getty@tty1 enablement
+→ agetty/login/PAM
+→ Bash
+→ manual startx
+→ Openbox
+```
+
+Next active boundary:
+
+Identify the live system manager at PID 1 and its executable/package ownership.
 
 Need only:
-- whether `/run/systemd/system/default.target` exists;
-- whether `/usr/lib/systemd/system/default.target` exists;
-- the link target/resolved path for whichever exists;
-- package ownership of that object.
+- PID 1 executable;
+- PID 1 command line;
+- package ownership of that executable;
+- resolution of the conventional init entry point if present.
 
-These probes are read-only, independent, and all serve the same fallback-resolution decision, so they should be batched.
-
-Do not inspect bootloader, kernel command line, or generator internals unless neither `/run` nor `/usr/lib` explains the effective default target.
+Do not inspect kernel command line, initramfs, or bootloader until PID 1 ownership is closed.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The branch is known: fallback default-target resolution outside /etc.
+The next causal boundary is known: live PID 1 system-manager identity and ownership.
 
 ## DECISIONS
 
@@ -445,47 +474,36 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Run one read-only fallback-resolution batch:
+Run one read-only PID 1 ownership batch:
 
 ```bash
-for path in \
-  /run/systemd/system/default.target \
-  /usr/lib/systemd/system/default.target
-do
-  echo "=== $path ==="
+printf '%s\n' '=== PID 1 IDENTITY ==='
+ps -p 1 -o pid=,comm=,args=
 
+printf '\n%s\n' '=== PID 1 EXECUTABLE ==='
+pid1="$(readlink -f /proc/1/exe)"
+printf 'PID1_EXE=%s\n' "$pid1"
+pacman -Qo "$pid1" 2>&1 || true
+
+printf '\n%s\n' '=== PID 1 CMDLINE ==='
+tr '\0' ' ' < /proc/1/cmdline
+printf '\n'
+
+printf '\n%s\n' '=== CONVENTIONAL INIT ENTRY ==='
+for path in /sbin/init /usr/sbin/init; do
   if [[ -e "$path" || -L "$path" ]]; then
-    ls -ld "$path"
-
-    printf 'TYPE='
-    stat -c '%F' "$path"
-
-    printf 'LINK_TARGET='
-    readlink "$path" 2>/dev/null || true
-
-    printf 'RESOLVED='
-    readlink -f "$path" 2>/dev/null || true
-
-    pacman -Qo "$path" 2>&1 || true
-  else
-    echo 'ABSENT'
+    printf '%s -> %s\n' "$path" "$(readlink -f "$path")"
   fi
-
-  echo
 done
-
-printf '%s\n' '=== EFFECTIVE DEFAULT TARGET ==='
-systemctl get-default
 ```
 
 Stop after the complete batch.
 
 Branch rule:
-- `/run` object exists → follow runtime/generated ownership only;
-- otherwise `/usr/lib` object exists and resolves to `graphical.target` → close default-target ownership as package fallback;
-- neither exists → only then inspect systemd fallback/generator behavior;
-- object target disagrees with `systemctl get-default` → CONFLICT.
+- PID 1 resolves to a package-owned systemd executable with no unexpected wrapper → close PID 1 ownership;
+- wrapper/custom executable appears → follow only that custom branch;
+- package ownership is missing → classify CONFLICT/GAP before descending further.
 
 ## PROOF EXPECTED
 
-The complete `/run` and `/usr/lib` default-target object/ownership output plus effective default target.
+PID 1 process identity, executable path/package owner, command line, and conventional init-entry resolution.
