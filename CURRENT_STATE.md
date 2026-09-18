@@ -1047,6 +1047,17 @@ Therefore current TTY/login-shell behavior carried by `~/.bash_profile` and `~/.
 
 This does not authorize copying, normalizing, or committing those files during Discovery.
 
+### Closed Git configuration persistence boundary
+Latest live proof for `~/.gitconfig`:
+- live blob: `964cac479b0b6b547368ad57ab16b52487c7fb97`;
+- historical `dotfiles/git/gitconfig` worktree blob: `21c269c8e3db929f88ef56888d76282295433676`;
+- repository path is clean;
+- exact live blob is not present anywhere in reachable `dotfiles` history.
+
+Therefore the current Git identity and GitHub/gist credential-helper configuration carried by live `~/.gitconfig` is local-only state and is not exactly recoverable from current reachable `dotfiles` history.
+
+Previously proven Git semantics and package ownership remain valid and must not be re-probed without a staleness or causal reason.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1072,11 +1083,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for Bash startup persistence.
+None active for Git configuration persistence.
 
-The current behavior-bearing `~/.bash_profile` and `~/.bashrc` are proven local-only state and not exactly recoverable from reachable `dotfiles` history.
+Live `~/.gitconfig` is proven local-only state and is not exactly recoverable from reachable `dotfiles` history.
 
-The next selected boundary is Git credential/config persistence because live `~/.gitconfig` is already proven behavior-bearing, differs from the historical repository version, and directly controls identity plus GitHub/gist credential-helper execution through package-owned `gh`.
+The next selected boundary is Alacritty configuration persistence because live `~/.config/alacritty/alacritty.toml` is already proven to be a behavior-bearing regular file, differs from its historical repository counterpart, and its runtime configuration semantics are already closed sufficiently.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1136,17 +1147,17 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Classify persistence/source-of-truth for the already-proven behavior-bearing live `~/.gitconfig`.
+Classify persistence/source-of-truth for the already-proven behavior-bearing live Alacritty config `~/.config/alacritty/alacritty.toml`.
 
-Reuse the existing Git semantics and `gh` ownership proof. Do not re-read credentials or re-run effective Git configuration.
+Reuse the existing semantic comparison. Do not re-read or re-diff the config.
 
 Determine only:
 - exact live blob identity;
-- historical `dotfiles/git/gitconfig` worktree blob/status;
+- corresponding historical `dotfiles` worktree blob/status;
 - whether the exact live blob exists anywhere in reachable `dotfiles` history.
 
-Do not inspect credential contents, edit, copy, reset, or commit Git configuration.
+Do not edit, copy, reset, or commit Alacritty configuration.
 
 ## PROOF EXPECTED
 
-Enough evidence to classify whether current Git identity/credential-helper behavior is exactly repository-recoverable or local-only.
+Enough evidence to classify whether the current terminal appearance/configuration is exactly repository-recoverable or local-only.
