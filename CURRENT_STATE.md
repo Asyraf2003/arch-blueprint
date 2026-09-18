@@ -569,6 +569,31 @@ Combined with the live fragments under `~/.config/systemd/user/`, both Drive Syn
 
 The direct execution/activation contents of those local unit files remain the only unresolved part of this boundary.
 
+### Drive Sync execution and timer boundary
+Latest live unit-content proof:
+- `drive-sync.service` is a oneshot user service with:
+  `ExecStart=/usr/bin/sudo -n /usr/local/libexec/arch-drive-sync`;
+- `drive-sync.timer` is a user timer with:
+  - `OnActiveSec=5s`;
+  - `OnUnitInactiveSec=1min`;
+  - `AccuracySec=5s`;
+  - `Unit=drive-sync.service`;
+  - `WantedBy=timers.target`.
+
+Therefore the timer/service relationship is:
+
+```text
+timers.target
+→ drive-sync.timer
+→ 5s after activation, then ~1min after each service becomes inactive
+→ drive-sync.service
+→ /usr/bin/sudo -n /usr/local/libexec/arch-drive-sync
+```
+
+The user service delegates execution across a privilege boundary via non-interactive sudo. The direct executable ownership of `/usr/local/libexec/arch-drive-sync` and the sudo authorization that permits this invocation are not yet classified.
+
+Do not debug the known P2 service failure from this evidence alone.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -800,11 +825,14 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-The Drive Sync unit ownership and persistence-source relationship is now known:
-- both unit files are local under `~/.config/systemd/user`;
-- no tracked source for either unit definition was found in the known project repositories.
+The Drive Sync unit persistence and timer/service relationship are now known.
 
-Only the unit contents remain unresolved for this boundary: the service execution target and timer activation relationship.
+One causal ownership boundary remains:
+- `drive-sync.service` crosses from the user service into root execution via `/usr/bin/sudo -n /usr/local/libexec/arch-drive-sync`.
+
+The unresolved facts are:
+- persistence/ownership source of `/usr/local/libexec/arch-drive-sync`;
+- the sudo policy that authorizes this exact non-interactive execution path.
 
 The failed runtime state remains P2 and is not an active debugging target.
 
@@ -841,15 +869,17 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Read only the two already-proven local Drive Sync unit files:
-- `~/.config/systemd/user/drive-sync.service`;
-- `~/.config/systemd/user/drive-sync.timer`.
+Resolve only the Drive Sync privilege/executable ownership boundary opened by the service ExecStart.
 
-Do not debug the P2 failure, inspect logs, restart units, or expand into unrelated sync configuration.
+First reuse directly accessible repository evidence to determine whether `arch-drive-sync` or its sudo policy is tracked in known repositories.
+
+Then request only the minimum live read-only evidence that cannot be established remotely.
+
+Do not inspect Drive Sync logs or debug the P2 runtime failure yet.
 
 ## PROOF EXPECTED
 
-Enough content to identify:
-- the direct executable/path invoked by `drive-sync.service`;
-- timer scheduling/activation relationship;
-- whether the service execution target opens one further ownership discriminator.
+Enough evidence to classify:
+- whether `/usr/local/libexec/arch-drive-sync` is package-owned, repository-tracked, or local-only;
+- which sudoers rule permits the exact non-interactive execution path;
+- whether either opens a further ownership discriminator.
