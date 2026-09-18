@@ -133,6 +133,23 @@ Therefore the Bash startup dependency boundary is sufficiently mapped for Discov
 - SSH agent → OpenSSH package + user units;
 - Node toolchain → user-local NVM installation.
 
+### Git and Alacritty live-vs-historical comparison
+Latest live proof:
+- live `~/.gitconfig` is a regular file and differs behaviorally from historical `dotfiles/git/gitconfig`;
+- Git identity name changed from historical `Asyraf2003` to live `Asyraf`; email is unchanged;
+- the historical `[include] path = ~/.config/git/local.gitconfig` is absent from the live file;
+- live GitHub and gist credentials delegate directly to `!/usr/bin/gh auth git-credential`;
+- historical repository documentation says `~/.config/git/local.gitconfig` was intended as local-only state containing GitHub CLI credential-helper and `safe.directory` configuration; this is historical evidence only.
+
+Alacritty:
+- live `~/.config/alacritty` is a real directory, not a symlink;
+- live `alacritty.toml` is a regular user-owned file;
+- historical config explicitly defined Shift+Return and JetBrainsMono font families;
+- live config contains only `[font] size = 6.0` and `[colors.primary] background = "#000000"`;
+- no include/import/delegation is visible in the live Alacritty config.
+
+Therefore Alacritty ownership is self-contained sufficiently for current Discovery and requires no deeper dependency probe.
+
 ### Openbox live-vs-historical comparison
 - `environment` is identical to the historical dotfiles version.
 - `rc.xml` differs behaviorally:
@@ -195,27 +212,26 @@ Historical `arch-blueprint` references also mention files that are absent from c
 
 ## GAP
 
-The Bash login/startup boundary is closed sufficiently for current Discovery.
+Closed:
+- Bash login/startup boundary;
+- Alacritty live config boundary.
 
-Remaining already-proven user-configuration candidates from the current checkpoint:
-- live `~/.gitconfig` is a regular file already proven to differ from its historical dotfiles equivalent;
-- live `~/.config/alacritty/alacritty.toml` is a regular file, while historical dotfiles material contains an Alacritty config and previously claimed symlink ownership.
+Remaining active gap:
 
-Current active gap:
+Git live behavior delegates GitHub credential lookup to `/usr/bin/gh auth git-credential`, while the historical local include was removed from the live `.gitconfig`.
 
-Determine the live-vs-historical behavioral relationship for Git and Alacritty only.
+Need only:
+- package ownership of the live `gh` binary;
+- effective Git config origin for identity, credential helpers, include path, and `safe.directory`;
+- existence and targeted non-secret keys of historical/local `~/.config/git/local.gitconfig`, if that file still exists.
 
-The historical repository paths are proven:
-- `dotfiles/git/gitconfig`;
-- `dotfiles/alacritty/alacritty.toml`.
-
-Do not widen into other historical dotfiles components unless these results expose a relevant dependency or decision boundary.
+This is one read-only Git ownership decision. Do not inspect GitHub tokens or credentials.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The next causal boundary is known: remaining already-proven live user configuration for Git and Alacritty.
+The only remaining causal boundary from the already-proven user-config candidates is Git credential/config ownership.
 
 ## DECISIONS
 
@@ -250,31 +266,39 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Run one read-only batch for Git and Alacritty:
+Run one read-only Git batch:
 
 ```bash
-printf '%s\n' '=== GITCONFIG DIFF ==='
-diff -u \
-  "$HOME/projects/arch/dotfiles/git/gitconfig" \
-  "$HOME/.gitconfig" || true
+printf '%s\n' '=== GH OWNERSHIP ==='
+gh_path="$(command -v gh 2>/dev/null || true)"
+printf 'GH_PATH=%s\n' "$gh_path"
+if [[ -n "$gh_path" ]]; then
+  pacman -Qo "$gh_path" 2>&1 || true
+fi
 
-printf '\n%s\n' '=== ALACRITTY PATH ==='
-ls -ld "$HOME/.config/alacritty" 2>&1 || true
-readlink -f "$HOME/.config/alacritty" 2>/dev/null || true
-ls -l "$HOME/.config/alacritty/alacritty.toml" 2>&1 || true
+printf '\n%s\n' '=== EFFECTIVE GIT CONFIG ORIGINS ==='
+git config --global --show-origin --get-regexp \
+  '^(user\.(name|email)|credential\..*\.helper|include\.path|safe\.directory)$' \
+  2>&1 || true
 
-printf '\n%s\n' '=== ALACRITTY DIFF ==='
-diff -u \
-  "$HOME/projects/arch/dotfiles/alacritty/alacritty.toml" \
-  "$HOME/.config/alacritty/alacritty.toml" || true
+printf '\n%s\n' '=== LOCAL GITCONFIG RESIDUE ==='
+local_git="$HOME/.config/git/local.gitconfig"
+if [[ -f "$local_git" ]]; then
+  printf 'LOCAL_GITCONFIG=present\n'
+  git config --file "$local_git" --get-regexp \
+    '^(user\.(name|email)|credential\..*\.helper|include\.path|safe\.directory)$' \
+    2>&1 || true
+else
+  printf 'LOCAL_GITCONFIG=absent\n'
+fi
 ```
 
 Stop after the complete batch.
 
-Do not inspect Git credential helpers, local include files, fonts, terminal packages, or other dependencies yet. Only follow a deeper branch if this batch proves that such a dependency is part of the live behavior.
+Do not run `gh auth token`, inspect credential stores, or dump unrelated Git config. The proof must remain non-secret and limited to ownership/effective configuration.
 
 ## PROOF EXPECTED
 
-The complete Git diff, Alacritty path proof, and Alacritty diff above.
+The complete output of the Git batch above.
 
-The next decision must classify whether either file delegates to another live boundary or whether its ownership is already self-contained.
+If `gh` ownership and effective config origin are unambiguous, close the Git user-config boundary.
