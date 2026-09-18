@@ -1609,17 +1609,30 @@ ACPI AC0 + ACPI BAT0 + USB-C UCSI sources
 → UPower device mapping
 ```
 
-Latest ownership proof resolves the kernel side and service unit:
-- `modinfo -n ac` reports `(builtin)`; there is no separate module file;
-- `modinfo -n battery` reports `(builtin)`; there is no separate module file;
-- `ucsi_acpi` resolves to `/usr/lib/modules/6.18.52-1-lts/kernel/drivers/usb/typec/ucsi/ucsi_acpi.ko.zst`, owned by `linux-lts 6.18.52-1`;
-- `upower.service` is active/running with MainPID 1612;
-- its fragment `/usr/lib/systemd/system/upower.service` is owned by `upower 1.91.4-1`;
-- unprivileged resolution of `/proc/1612/exe` returned an empty result, so the daemon executable path/package owner is still a GAP rather than assumed.
+Latest daemon ownership proof closes the final power-supply discriminator:
+- effective `upower.service` ExecStart is `/usr/lib/upowerd`;
+- `/usr/lib/upowerd` is owned by `upower 1.91.4-1`.
 
-Because `ac` and `battery` are built into the already-proven running `linux-lts 6.18.52-1` kernel, they do not require separate module-file package ownership. One discriminator remains: identify the daemon executable from the service definition/effective ExecStart and resolve that path to its pacman package owner.
+Therefore the battery/AC → kernel `power_supply` → UPower boundary is CLOSED sufficiently for current Discovery:
 
-Battery-health metrics, charge thresholds, vendor WMI controls, and power-profile tuning remain out of scope.
+```text
+ACPI AC0 (`ac`, built into running linux-lts)
++ ACPI BAT0 (`battery`, built into running linux-lts)
++ USB-C UCSI sources (`ucsi_acpi` → linux-lts)
+→ kernel power_supply
+→ upower.service / /usr/lib/upowerd → upower 1.91.4-1
+```
+
+Battery-health metrics, cycle count, charge thresholds, ASUS WMI controls, TLP, and power-profile tuning remain branch-dependent and are not required for this closed ownership boundary.
+
+### Active zram → swap activation → generator/config ownership boundary
+Broader Discovery resumed after the battery/AC → UPower boundary closed.
+
+Repository evidence shows `zram-generator` in the explicit package inventory and historical storage evidence includes `zram0`, but direct repository search found no persisted current policy file such as `zram-generator.conf`, no current compression/size proof, and no current activation-owner mapping.
+
+This boundary is selected next because zram is part of the active memory-pressure/swap path and therefore has higher system-level value than optional Bluetooth or cosmetic brightness controls.
+
+First obtain only the current zram device geometry/compression, active swap view, generated swap-unit source, and any local generator configuration. Do not tune compression algorithm, swappiness, memory limits, or recreate the device during Discovery.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1689,13 +1702,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active battery/AC → kernel power_supply → UPower boundary, resolve only the final daemon ownership discriminator:
-- read the effective `ExecStart` of `upower.service`;
-- extract the executable path and resolve its pacman owner.
+For the active zram → swap activation → generator/config ownership boundary, obtain only the minimum live topology and persistence proof:
+- current swap devices and priority;
+- current zram size, algorithm, and usage;
+- `dev-zram0.swap` runtime fragment/source and active state if present;
+- current zram-generator configuration files under `/etc/systemd` or `/usr/lib/systemd` that actually exist.
 
-Stop after this result. If the executable is package-owned by `upower`, close the boundary.
+Stop after this proof. Package ownership should be resolved only for the active generator/config path that these results reveal.
 
-Do not inspect battery health, cycle count, charge thresholds, ASUS WMI controls, TLP, power-profiles-daemon, or charging behavior.
+Do not change zram size, compression algorithm, swappiness, swap priority, or recreate swap during this step.
 
 ## PROOF EXPECTED
 
