@@ -671,6 +671,25 @@ Openbox lifecycle hook
 
 Drive Sync remains an independent component. Its previously observed failed runtime state remains P2 and is not a Discovery blocker.
 
+### Authentication-policy persistence boundary
+Repository evidence was checked directly after the PAM/login and application-launch authentication paths had already been proven live.
+
+Current proven local policy state:
+- `/etc/pam.d/login` is package-owned by `util-linux 2.42.3-1` but differs from the exact package baseline by the already-proven local Howdy and GNOME Keyring PAM extension lines;
+- `/etc/pam.d/browser-auth` is a local unowned PAM service used by `secure-launch`;
+- `pam_howdy.so` itself is package-owned by foreign package `howdy-git`;
+- GNOME Keyring PAM module is package-owned by `gnome-keyring`.
+
+Direct repository search found:
+- no tracked `pam_howdy.so` policy source in the historical `dotfiles` repository;
+- no tracked `browser-auth` service definition there;
+- no tracked `pam_gnome_keyring.so` policy source there;
+- matching terms in `arch-blueprint` are evidence/documentation only.
+
+Therefore the current authentication policy customization under `/etc/pam.d` is live local state rather than repository-backed configuration.
+
+This is a recoverability fact, not authorization to move or rewrite PAM files during Discovery.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -902,11 +921,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for Drive Sync ownership.
+Drive Sync ownership is closed sufficiently.
 
-Its lifecycle hook, user scripts/units, sudo boundary, privileged wrapper, package-owned executables, and protected root config are sufficiently classified for current Discovery.
+The selected active branch is authentication persistence/ownership because local PAM policy is already proven causal to both TTY login and application-launch authentication.
 
-The failed runtime state remains P2 and is explicitly deferred.
+The PAM policy source relationship is now classified as local-only. The next unresolved boundary is the Howdy implementation state behind `pam_howdy.so`: which package-managed files provide the implementation and which local configuration/model paths carry machine/operator-specific state.
 
 ## DECISIONS
 
@@ -941,12 +960,14 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Drive Sync ownership is closed sufficiently. Do not debug its P2 runtime failure merely to continue Discovery.
+Map only the Howdy implementation/configuration persistence boundary already opened by the proven PAM paths.
 
-Select the next actual unmapped ownership boundary with decision value for vertical operator control, recoverability, or permanent complexity.
+Use bounded read-only discovery to identify:
+- package-provided Howdy implementation/config paths;
+- live machine-specific Howdy configuration and enrolled-model storage paths, without printing biometric model contents.
 
-Reuse all closed boot, storage, package, system-unit, user-unit, custom-script, and Drive Sync evidence. Do not reopen those branches without a valid staleness or causal reason.
+Do not test face authentication, modify models, re-enroll, or change PAM policy.
 
 ## PROOF EXPECTED
 
-A concrete next ownership boundary and the minimum evidence needed to classify it.
+Enough live evidence to separate package-owned Howdy implementation from local machine/operator-specific configuration/model state and identify whether another persistence boundary remains.
