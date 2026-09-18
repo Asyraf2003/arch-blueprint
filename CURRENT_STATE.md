@@ -118,6 +118,21 @@ Latest live proof:
 - `~/.nvm/nvm.sh` and `~/.nvm/bash_completion` are present.
 - Observed NVM checkout commit: `f0b0c6b`.
 
+### Closed Bash dependency boundary
+Latest live proof closes the remaining direct Bash dependency gaps:
+- `/usr/bin/ssh-agent` is owned by `openssh 10.5p1-1`.
+- `/usr/lib/systemd/user/ssh-agent.socket` is owned by the same `openssh` package and is enabled/active.
+- `/usr/lib/systemd/user/ssh-agent.service` is owned by the same `openssh` package and is active; its unit-file state is `indirect`.
+- NVM reports version `0.40.7`; the checkout HEAD is tagged `v0.40.7`.
+- NVM current/default Node is `v24.20.0`.
+- live `node`, `npm`, and `npx` resolve inside `~/.nvm/versions/node/v24.20.0/` and are not owned by pacman packages.
+
+Therefore the Bash startup dependency boundary is sufficiently mapped for Discovery:
+- Wi-Fi hook → NetworkManager package/service;
+- zoxide/fzf → pacman packages;
+- SSH agent → OpenSSH package + user units;
+- Node toolchain → user-local NVM installation.
+
 ### Openbox live-vs-historical comparison
 - `environment` is identical to the historical dotfiles version.
 - `rc.xml` differs behaviorally:
@@ -180,28 +195,27 @@ Historical `arch-blueprint` references also mention files that are absent from c
 
 ## GAP
 
-Closed direct Bash dependency ownership:
-- NetworkManager/`nmcli` is package/service-owned.
-- `zoxide` is package-owned.
-- `fzf` is package-owned.
+The Bash login/startup boundary is closed sufficiently for current Discovery.
 
-Remaining active Bash dependency gaps are narrow:
+Remaining already-proven user-configuration candidates from the current checkpoint:
+- live `~/.gitconfig` is a regular file already proven to differ from its historical dotfiles equivalent;
+- live `~/.config/alacritty/alacritty.toml` is a regular file, while historical dotfiles material contains an Alacritty config and previously claimed symlink ownership.
 
-1. SSH agent:
-   - runtime socket and service activity are proven;
-   - package/file ownership of the actual `ssh-agent.socket` / `ssh-agent.service` implementation is not yet proven.
+Current active gap:
 
-2. NVM:
-   - `~/.nvm` is proven user-local Git state;
-   - the active NVM version/tag and whether the current `node` / `npm` resolution actually comes from NVM are not yet proven.
+Determine the live-vs-historical behavioral relationship for Git and Alacritty only.
 
-These two probes are read-only, independent, and serve the same ownership classification, so they must be batched in one operator round trip.
+The historical repository paths are proven:
+- `dotfiles/git/gitconfig`;
+- `dotfiles/alacritty/alacritty.toml`.
+
+Do not widen into other historical dotfiles components unless these results expose a relevant dependency or decision boundary.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The remaining causal boundaries are known: OpenSSH agent unit ownership and NVM runtime ownership.
+The next causal boundary is known: remaining already-proven live user configuration for Git and Alacritty.
 
 ## DECISIONS
 
@@ -236,65 +250,31 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Run one read-only batch for the two remaining Bash dependency boundaries:
+Run one read-only batch for Git and Alacritty:
 
 ```bash
-printf '%s\n' '=== OPENSSH AGENT OWNERSHIP ==='
-command -v ssh-agent || true
-agent_bin="$(command -v ssh-agent 2>/dev/null || true)"
-if [[ -n "$agent_bin" ]]; then
-  pacman -Qo "$agent_bin" 2>&1 || true
-fi
+printf '%s\n' '=== GITCONFIG DIFF ==='
+diff -u \
+  "$HOME/projects/arch/dotfiles/git/gitconfig" \
+  "$HOME/.gitconfig" || true
 
-for unit in ssh-agent.socket ssh-agent.service; do
-  echo "--- $unit ---"
-  systemctl --user show "$unit" \
-    -p LoadState \
-    -p ActiveState \
-    -p UnitFileState \
-    -p FragmentPath
-  fragment="$(systemctl --user show "$unit" -p FragmentPath --value)"
-  if [[ -n "$fragment" && -e "$fragment" ]]; then
-    pacman -Qo "$fragment" 2>&1 || true
-  fi
-done
+printf '\n%s\n' '=== ALACRITTY PATH ==='
+ls -ld "$HOME/.config/alacritty" 2>&1 || true
+readlink -f "$HOME/.config/alacritty" 2>/dev/null || true
+ls -l "$HOME/.config/alacritty/alacritty.toml" 2>&1 || true
 
-printf '\n%s\n' '=== NVM RUNTIME OWNERSHIP ==='
-if [[ -s "$HOME/.nvm/nvm.sh" ]]; then
-  # shellcheck disable=SC1090
-  . "$HOME/.nvm/nvm.sh"
-fi
-
-printf 'NVM_VERSION='
-nvm --version 2>&1 || true
-
-printf 'NVM_CURRENT='
-nvm current 2>&1 || true
-
-printf 'NVM_DEFAULT='
-nvm alias default 2>&1 || true
-
-printf 'NVM_GIT_TAG='
-git -C "$HOME/.nvm" describe --tags --exact-match HEAD 2>/dev/null || \
-  git -C "$HOME/.nvm" describe --tags --always 2>/dev/null || true
-
-for cmd in node npm npx; do
-  echo "--- $cmd ---"
-  path="$(command -v "$cmd" 2>/dev/null || true)"
-  printf 'PATH=%s\n' "$path"
-  if [[ -n "$path" ]]; then
-    printf 'REALPATH=%s\n' "$(readlink -f "$path")"
-    pacman -Qo "$(readlink -f "$path")" 2>&1 || true
-  fi
-done
+printf '\n%s\n' '=== ALACRITTY DIFF ==='
+diff -u \
+  "$HOME/projects/arch/dotfiles/alacritty/alacritty.toml" \
+  "$HOME/.config/alacritty/alacritty.toml" || true
 ```
 
 Stop after the complete batch.
 
-Do not inspect GCR/GPG agent configuration unless evidence shows the live `SSH_AUTH_SOCK` path depends on them. Do not inspect deeper NVM internals unless the runtime proof leaves ownership ambiguous.
+Do not inspect Git credential helpers, local include files, fonts, terminal packages, or other dependencies yet. Only follow a deeper branch if this batch proves that such a dependency is part of the live behavior.
 
 ## PROOF EXPECTED
 
-The complete OpenSSH-agent ownership and NVM-runtime output above.
+The complete Git diff, Alacritty path proof, and Alacritty diff above.
 
-The next decision should close the Bash dependency boundary if both owners become unambiguous; otherwise only the ambiguous branch gets one deeper discriminator.
+The next decision must classify whether either file delegates to another live boundary or whether its ownership is already self-contained.
