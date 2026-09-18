@@ -1337,7 +1337,12 @@ Latest follow-up live proof:
 
 Therefore Xorg server package ownership is closed, while GPU-driver selection remains the only active discriminator.
 
-Remaining discriminator for this boundary: determine whether any local Xorg configuration explicitly selects `amdgpu`, `modesetting`, or a GPU `Device`/`BusID` section. If none exists, the next branch may require one runtime/log proof of automatic modesetting selection.
+Latest local-config discriminator:
+- the only existing `.conf` file under `/etc/X11` is `/etc/X11/xorg.conf.d/30-touchpad.conf`;
+- targeted search found no GPU/display `Device` section, no `Driver "amdgpu"`, no `Driver "modesetting"`, and no `BusID` directive;
+- therefore no local Xorg GPU/display driver-selection policy is present in the currently visible `/etc/X11` configuration set.
+
+This closes the local-policy branch. One runtime/log proof remains necessary to distinguish actual Xorg autoselection from merely observing the RandR provider name.
 
 Do not inventory unrelated X11 configuration, Mesa/Vulkan, firmware, input devices, or monitor state.
 
@@ -1409,11 +1414,11 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active graphical hardware → X session boundary, run one corrected local-config discriminator that cannot confuse an absent path with a negative result:
-- list existing `.conf` files under `/etc/X11`;
-- search only those existing files for GPU/display-relevant `Device`, `Driver "amdgpu"`, `Driver "modesetting"`, or `BusID` directives.
+For the active graphical hardware → X session boundary, obtain one runtime/log proof that identifies which Xorg display driver was actually selected for the current session and whether it was autoconfigured.
 
-Stop after that result. If no GPU/display directive exists, decide whether one runtime/log proof is still necessary; do not pre-run it.
+Search only current Xorg log candidates; do not inspect unrelated X11 state.
+
+Stop after this proof. If the runtime log confirms `modesetting` autoselection, this boundary can close.
 
 Do not continue systemd-boot copy/version provenance unless a later recovery or boot decision makes it causal.
 
