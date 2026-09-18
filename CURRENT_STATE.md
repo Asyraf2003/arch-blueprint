@@ -1563,9 +1563,34 @@ The follow-up shell loop incorrectly reported `NOT_EXPOSED` for the first three 
 
 Official current systemd documentation states that an unset/empty `HandleLidSwitchExternalPower=` is ignored, so `HandleLidSwitch=` remains the applicable action unless the docked/multi-display condition selects `HandleLidSwitchDocked=`. It also documents the default `LidSwitchIgnoreInhibited=yes` when no override is configured. Treat that as upstream behavior combined with the proven absence of a local override, not as a separately exposed live D-Bus property.
 
-One causal discriminator remains before closure: prove that `/dev/input/event0` is tagged by udev as a `power-switch`, because logind only watches lid/key input devices carrying that tag.
+Latest udev proof closes the final causal discriminator:
+- `/dev/input/event0` has `ID_INPUT=1` and `ID_INPUT_SWITCH=1`;
+- both `TAGS` and `CURRENT_TAGS` contain `power-switch`.
 
-Do not trigger suspend, close the lid for testing, inspect ACPI tables, or modify power policy during Discovery.
+Therefore the lid/power-event → systemd-logind → suspend-policy boundary is CLOSED sufficiently for current Discovery:
+
+```text
+ACPI Lid Switch (`PNP0C0D:00`)
+→ /dev/input/event0
+→ udev `power-switch` tag
+→ package-owned systemd-logind
+→ HandleLidSwitch=suspend
+→ HandleLidSwitchDocked=ignore
+→ no explicit external-power override
+```
+
+Current sleep inhibitors from NetworkManager and UPower are delay-mode `sleep` inhibitors, not lid-switch ownership overrides. No physical lid-close or forced-suspend test is required for current Discovery.
+
+Do not inspect ACPI tables, kernel button internals, or power tuning unless a later symptom makes them causal.
+
+### Active battery/AC → kernel power_supply → UPower boundary
+Broader Discovery resumed after the lid/power lifecycle boundary closed.
+
+Canonical repository search found no persisted current live proof for battery/AC power-supply devices or UPower's mapping of them. UPower is already observed as an active sleep-delay inhibitor, so it is part of the current laptop power path rather than a speculative package inventory item.
+
+This boundary is selected next because battery/AC state is a daily-use hardware-specific laptop path with direct lifecycle and recoverability value. It outranks inactive Bluetooth and cosmetic desktop features.
+
+First obtain only the current kernel `power_supply` topology and UPower device mapping. Do not inspect battery health history, charge thresholds, vendor WMI controls, TLP/power-profiles tuning, or alter charging behavior during Discovery.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1635,12 +1660,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active lid/power-event → session policy → suspend boundary, resolve only the final causal discriminator:
-- inspect udev properties/tags for `/dev/input/event0` and determine whether it carries the `power-switch` tag expected by systemd-logind.
+For the active battery/AC → kernel power_supply → UPower boundary, obtain only the minimum live topology proof:
+- enumerate current `/sys/class/power_supply/*` devices with type, status/online state, sysfs device ancestry, and bound driver/module where available;
+- enumerate UPower devices and show the native-path/model/state fields for battery and line-power devices only.
 
-Stop after this result. If the tag is present, this boundary can close non-destructively; do not physically close the lid or invoke suspend merely to prove already-determined policy.
+Stop after this topology proof. Package ownership or vendor-specific controls should be inspected only if the actual live branch leaves a material gap.
 
-Do not inspect ACPI tables, kernel button internals, or power tuning unless a later symptom makes them causal.
+Do not change charge thresholds, invoke vendor WMI controls, tune power profiles, or inspect long battery-health history during this step.
 
 ## PROOF EXPECTED
 
