@@ -2582,7 +2582,7 @@ No current live drift may be reconciled, imported, overwritten, or promoted duri
 
 ### Architecture Planning Boundary 9 — development and experimental environment ownership
 
-Status: DECISION PENDING.
+Status: DECIDED — A.
 
 Prior contracts reused:
 - project dependencies remain project-owned and are not automatically promoted into machine package intent;
@@ -2646,6 +2646,20 @@ C. **Broad Nix ownership for development software/toolchains**
 
 Current evidence favors A. This is not a rejection of Nix: it means no current concrete development boundary has crossed the threshold needed to make Nix part of the target architecture. A future project may reopen a local Nix boundary with targeted evidence.
 
+Operator decision:
+- project-native mechanisms remain owners of project dependencies, including Composer, npm/package manifests, Go modules, Gradle, and equivalent project-native owners;
+- toolchain/runtime envelopes currently remain owned by appropriate native host/user managers and must not be conflated with project dependency ownership;
+- machine packages continue to follow Boundary 5 and native package ownership; project toolchain needs do not automatically redefine machine package architecture;
+- Nix is NOT selected as the default development-environment owner at this time because current evidence shows heterogeneous stacks but not a recurring environment-management problem that justifies added abstraction;
+- Nix remains an eligible local abstraction for a targeted project boundary when concrete evidence shows incompatible toolchains/versions, fragile system dependencies, expensive reconstruction, host-state contamination, native-manager collisions, difficult disposable experimentation, recurring setup reproducibility problems, or CI/deployment parity problems;
+- reopening a local Nix evaluation for one project does not reopen the base-OS decision or make Nix the default for unrelated projects;
+- if Nix later solves multiple local boundaries and grows into a broad developer-environment concern, that accumulation becomes abstraction pressure at the base-OS checkpoint;
+- heterogeneity alone is insufficient evidence for abstraction;
+- toolchain pinning, PHP/Node/Go/JDK version management, Android SDK management, development databases, containers, CI environment, per-project environment representation, and future Nix dev-shell implementation remain undecided;
+- no Nix installation, flake/dev-shell creation, NVM/toolchain replacement, or project-environment mutation is authorized during Architecture Planning;
+- existing GREEN remains contract.
+
+
 Important non-decisions:
 - exact per-project environment documentation/schema;
 - toolchain pinning policy;
@@ -2707,15 +2721,16 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Architecture Planning Boundary 9 is at an operator decision gate about development/experimental environment ownership:
+Boundary 9 is CLOSED as development/experimental environment ownership.
 
-- A — keep project-native dependency ownership plus native host/user toolchain managers; do not select a Nix role yet, but allow a future project-local Nix boundary when concrete evidence justifies it;
-- B — make Nix a default approved project-environment envelope across projects while keeping project dependency manifests native;
-- C — move broad development software/toolchain ownership into Nix.
+Open Architecture Planning Boundary 10 as the base-OS pressure checkpoint.
 
-Current evidence favors A because current project manifests already own dependencies clearly and no concrete recurring environment conflict/recovery failure has yet justified permanent Nix machinery.
+Boundary 10 must not compare distro feature lists. It must aggregate the actual architecture pressure produced by Boundaries 1–9 and decide whether:
+- Arch remains the preferred/incumbent base with local/native ownership semantics;
+- evidence justifies a bounded evaluation of NixOS as a base because Nix/system-wide generation/reconciliation has become a dominant concern;
+- evidence justifies a source-oriented/Gentoo-style base evaluation because source/build/hardware specialization has become dominant.
 
-After Boundary 9, Boundary 10 is the accumulated base-OS pressure checkpoint, followed by final architecture synthesis.
+No live mutation is authorized.
 
 ## PROOF EXPECTED
 
