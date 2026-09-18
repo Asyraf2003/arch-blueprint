@@ -1372,6 +1372,17 @@ Xorg's current log also reports DRM on kernel `6.18.52-1-lts`, whereas an earlie
 
 Do not inventory unrelated X11 configuration, Mesa/Vulkan, firmware, input devices, or monitor state.
 
+### Active audio hardware → kernel/ALSA → PipeWire boundary
+Broader Discovery resumed after the graphical hardware → X session boundary closed.
+
+Repository evidence currently proves only the higher-level user-audio service baseline: PipeWire/PipeWire-Pulse are active/socket-activated and WirePlumber is active/enabled/package-owned. Historical `docs/20-audio.md` also records PipeWire/WirePlumber and `sof-firmware`, but it does not prove the current live hardware, kernel audio driver, ALSA card topology, or PipeWire device/node mapping.
+
+Direct repository search found no current persisted evidence for `snd_*` driver ownership, SOF runtime topology, CS35L41 participation, or `wpctl` device/node state.
+
+This boundary is selected next because audio is a hardware-specific daily-use path with high ownership and recoverability value, while its current lower layers remain unmapped. Do not treat historical package presence as live ownership proof and do not debug audio defects or clean packages during this Discovery boundary.
+
+The first live probe should identify only the current audio controllers/kernel drivers, ALSA cards/modules, and PipeWire-visible devices/nodes. Further codec/firmware/amplifier inspection is branch-dependent.
+
 None active for the UEFI/NVRAM fallback boundary.
 
 The ESP contains a signed standard fallback systemd-boot path, so loss of the current firmware NVRAM entry does not leave the disk without a standard fallback EFI loader path.
@@ -1440,11 +1451,16 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Return to the broader Discovery checkpoint and select the next unresolved decision boundary by project value.
+Close the active audio hardware → kernel/ALSA → PipeWire boundary only up to the next genuine branch.
 
-Do not continue graphical/Xorg probing unless a later decision makes it causal.
-Do not investigate the observed kernel-version difference unless it can alter a later decision, branch, risk classification, or proof requirement.
-Do not continue systemd-boot copy/version provenance unless a later recovery or boot decision makes it causal.
+Minimum first live evidence should identify:
+- current PCI audio controllers and kernel drivers;
+- current ALSA cards and owning kernel modules;
+- current PipeWire/WirePlumber-visible audio devices, sinks, and sources.
+
+Do not inspect codec internals, SOF firmware logs, CS35L41 controls, ALSA UCM files, or WirePlumber policy files until this first topology proof shows which branch is relevant.
+
+Do not investigate deferred P2 findings or the kernel-version difference unless later evidence makes them causal.
 
 ## PROOF EXPECTED
 
