@@ -1889,7 +1889,7 @@ No targeted discovery is currently required for this decision: the ownership, di
 
 ### Architecture Planning Boundary 2 — deployment semantics for Git-canonical user-session state
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Boundary 1 contract reused:
 - Git/repository owns canonical desired state for selected behavior-bearing user-session files/scripts;
@@ -1939,6 +1939,17 @@ C. **Managed generated deployment (for example Nix/Home Manager)**
    - introduces another ownership/reconciliation layer whose cost is not currently justified by this boundary's low-to-moderate state complexity.
 
 Current evidence favors B at the semantic level because it preserves canonical/runtime separation while avoiding a second declarative ownership engine. This does not authorize or select any script, copy command, installer framework, symlink conversion, or migration procedure.
+
+Operator decision:
+- semantic contract is `Git canonical desired state → explicit deployment → live deployed/runtime state`;
+- canonical desired state and runtime state are not the same identity;
+- automatic reverse synchronization from live back to canonical is forbidden;
+- runtime drift may exist technically but is not authoritative state;
+- later architecture must be able to distinguish desired from deployed state without requiring a reconciliation daemon/engine;
+- this decision does not select `cp`, `install`, `rsync`, any deployment tool, script/Makefile/`dot v2`, drift-detection mechanism, promotion workflow, rollback implementation, or repository layout;
+- historical `dot link` remains evidence/reference only and is not reactivated;
+- existing GREEN remains contract and no live-system mutation is authorized.
+
 
 Explicit exclusions from Boundary 2:
 - secrets/private state;
@@ -2001,15 +2012,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Architecture Planning Boundary 2 is at an operator decision gate about deployment semantics only:
+Boundary 2 is CLOSED as a deployment-semantics decision.
 
-- A — direct symlink/pointer deployment from canonical Git content;
-- B — materialized one-way deployment: Git desired state is explicitly applied into separate live runtime files, with no reverse sync; exact tool remains undecided;
-- C — managed generated deployment such as Nix/Home Manager for this boundary.
+Select Architecture Planning Boundary 3 around ownership and handling of secrets/private state so the Git-canonical user-session model does not accidentally absorb credentials, keys, machine-private data, or generated authentication state.
 
-Current evidence favors B because it best preserves the Boundary 1 canonical-vs-runtime ownership separation without adding a second declarative ownership system.
+Reuse persisted Discovery evidence first. Open only targeted repository/live discovery if a missing fact can change the private-state ownership decision.
 
-Do not implement, relink, copy, reconcile, or migrate any live file. Persist the operator decision first.
+No live mutation is authorized.
 
 ## PROOF EXPECTED
 
