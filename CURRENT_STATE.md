@@ -1025,11 +1025,33 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-Howdy persistence ownership and guest readability are proven.
+None active for Howdy persistence/biometric-state ownership.
 
-The installed implementation now proves that the per-user JSON model contains a `data` field that is loaded directly into Howdy's known face-encoding set for authentication comparison.
+The next selected boundary is current Openbox configuration persistence because `rc.xml` and `autostart` are already proven behavior-bearing regular live files that differ from their historical repository counterparts. Their current source-of-truth/recoverability status must be classified before broader desktop discovery.
 
-The remaining discriminator is exactly what enrollment writes into `insert_model["data"]` before serializing the model file.
+### Closed Howdy biometric-state semantics
+Latest live package-code proof closes the semantic discriminator:
+- `face_encoder` is instantiated with `dlib.face_recognition_model_v1(...)`;
+- enrollment computes:
+  `face_encoder.compute_face_descriptor(frame, face_landmark, 1)`;
+- the resulting face descriptor is converted with `.tolist()`;
+- that value is appended to `insert_model["data"]`;
+- the model list is then serialized with `json.dump(...)`;
+- authentication later loads each model's `data` into its known `encodings` set.
+
+Therefore `/etc/howdy/models/asyraf.dat` contains serialized face-recognition descriptors/templates used directly by Howdy authentication.
+
+Combined with prior access proof:
+- the file is `root:root` mode `0644`;
+- all ancestors are traversable;
+- the local `guest` account can read it.
+
+Classification:
+- confidentiality exposure of enrolled biometric authentication state is proven;
+- write access, model tampering, replay, or authentication bypass are not proven;
+- under the project interrupt model this is P2: a real non-blocking security/privacy defect, recorded and deferred rather than interrupting Discovery.
+
+Howdy implementation, persistence, and enrolled-model ownership are now closed sufficiently for current Discovery.
 
 ## DECISIONS
 
@@ -1059,15 +1081,22 @@ Preserve unless explicitly reconsidered:
 
 - Drive Sync failed state: P2, deferred.
 - Stale historical documentation references: P2, deferred.
+- Howdy enrolled biometric descriptor file is readable by local `guest`: P2 security/privacy defect, deferred; no write/bypass capability proven.
 
 No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Inspect only the continuation of package-owned `/usr/lib/howdy/cli/add.py` where `insert_model["data"]` is populated and the JSON model is written.
+Classify persistence/source-of-truth for the behavior-bearing live Openbox files already proven to differ from historical repository copies:
+- `~/.config/openbox/rc.xml`;
+- `~/.config/openbox/autostart`.
 
-Do not read the enrolled `/etc/howdy/models/asyraf.dat` file itself.
+Reuse the already-proven fact that `environment` matches its historical repository counterpart; do not re-probe it.
+
+Determine only whether the two live files are Git-backed/symlinked elsewhere or are local-only state, and whether their exact current contents exist in the known `dotfiles` repository.
+
+Do not edit, normalize, or copy Openbox configuration.
 
 ## PROOF EXPECTED
 
-Enough code evidence to identify the exact face-derived value stored in `data`, after which the guest-readability finding can be classified without speculation.
+Enough evidence to classify recoverability/source-of-truth for current Openbox keybinding and autostart behavior without reopening already-proven behavioral diffs.
