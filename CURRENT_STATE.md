@@ -1,6 +1,6 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-09-18
+Updated: 2026-09-19
 Phase: ARCHITECTURE PLANNING
 Status: ACTIVE CHECKPOINT
 
@@ -1823,9 +1823,7 @@ No remaining unmapped subsystem is currently proven to be necessary for the next
 Classification:
 - broad hardware/peripheral expansion: `premature / redundant` unless tied to a concrete next decision;
 - current technical GAP blocking phase progression: none proven;
-- current unresolved boundary: operator policy decision on whether to end broad Discovery and begin a bounded decision/planning phase.
-
-Do not change `Phase: DISCOVERY` until the operator explicitly authorizes the phase transition.
+- former unresolved boundary was the operator policy decision on whether to end broad Discovery and begin a bounded decision/planning phase; this was RESOLVED by the operator on 2026-09-19 in favor of ending broad Discovery and entering Architecture Planning.
 
 ## DECISIONS
 
@@ -1841,12 +1839,12 @@ Do not change `Phase: DISCOVERY` until the operator explicitly authorizes the ph
 - Operator decision: dominant Nix system concern, significant dual ownership, or self-built system-wide reconciliation/generation machinery is evidence to evaluate NixOS as a base.
 - Operator decision: Broad Discovery closure does not prohibit targeted minimum discovery for a planning GAP/UNKNOWN-GAP; after that discovery, return to the same planning boundary.
 - Operator decision: Existing GREEN remains a contract.
-- Current working hypothesis: Arch-native, Nix-assisted, Gentoo-aware.
+- Current architecture direction: Arch incumbent/preferred but not locked; local Nix only when justified per concrete boundary; evaluate NixOS only if Nix becomes a dominant system concern or dual/reconciliation ownership becomes significant; source-level mechanisms only for concrete specialization needs.
 - Live state outranks historical project material for actual-state questions.
 - Operator decisions own intent/policy.
 - Official Arch/upstream sources own upstream behavior/capability questions.
 - Generic best practice does not override project goal.
-- No dotfiles v2 during current Discovery phase.
+- No dotfiles v2 during Architecture Planning unless a later explicit boundary decision and operator approval require it.
 - Drive Sync is independent; Openbox only invokes its lifecycle switch.
 - Manual `startx` is intentional current operator workflow.
 - Openbox keybindings may delegate application-launch authentication to `secure-launch`; this does not make Openbox the owner of PAM/Howdy.
@@ -1858,7 +1856,7 @@ Preserve unless explicitly reconsidered:
 - Arch live base is working.
 - Manual TTY → `startx` → Openbox flow works.
 - Current Openbox session works.
-- Current application-launch authentication path is part of the observed live behavior and must not be normalized away during Discovery.
+- Current application-launch authentication path is part of existing GREEN and must not be normalized away during Architecture Planning without an explicit boundary decision.
 - PipeWire/WirePlumber/portal services are currently active.
 - Existing live user environment behavior should not be normalized merely to match historical dotfiles.
 - `PROJECT_DOCTRINE.md` and `AGENTS.md` are canonical and synchronized to the local `arch-blueprint` checkout.
