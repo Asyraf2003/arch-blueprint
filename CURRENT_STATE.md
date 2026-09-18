@@ -69,6 +69,22 @@ Official Arch package metadata confirms:
 
 Do not infer that `pam_howdy.so` is the only local modification until the exact package baseline is diffed.
 
+### Exact login PAM diff
+Exact package baseline for `util-linux 2.42.3-1` was acquired from the matching Arch package archive and diffed against live `/etc/pam.d/login`.
+
+The live file differs from the package baseline by exactly three lines:
+- `auth sufficient pam_howdy.so`;
+- `auth optional pam_gnome_keyring.so`;
+- `session optional pam_gnome_keyring.so auto_start`.
+
+No other behavioral difference was observed in the login PAM file.
+
+Therefore:
+- the package-default `system-local-login` structure remains intact;
+- TTY1 login has two explicit local PAM extensions: Howdy face authentication and GNOME Keyring integration;
+- `pam_howdy.so` ownership is already proven as `howdy-git`;
+- GNOME Keyring PAM module ownership remains the only missing ownership fact for this branch.
+
 ### TTY1 package-integrity discriminator
 Latest proof:
 - `/usr/bin/agetty` is owned by `util-linux 2.42.3-1`;
@@ -297,24 +313,30 @@ Historical `arch-blueprint` references also mention files that are absent from c
 
 ## GAP
 
-Current active gap remains exactly one file:
+TTY1 login ownership is almost fully mapped.
 
-`/etc/pam.d/login` is package-owned but locally modified relative to `util-linux 2.42.3-1`.
+Known:
+- getty unit → systemd package;
+- agetty/login binary/login PAM baseline → util-linux package;
+- no TTY1 systemd drop-in override;
+- live login PAM differs from package baseline by exactly:
+  - Howdy authentication;
+  - GNOME Keyring auth/session integration;
+- Howdy PAM module → `howdy-git`.
 
-The live content is known. The exact package baseline is still missing because the package archive was absent from the local pacman cache.
+Remaining fact:
+- live package ownership of `pam_gnome_keyring.so`.
 
-Need only:
-- obtain the exact `util-linux 2.42.3-1` package archive without installing it;
-- extract `etc/pam.d/login` to temporary storage;
-- diff package baseline against live file.
+After that, the TTY1 login boundary can be classified as:
+package-owned login path + explicit local PAM policy extensions.
 
-No other PAM file is in scope unless this diff proves a dependency branch that matters to TTY login.
+No deeper inspection of `system-local-login` is justified by the local diff because that include is unchanged from the package baseline.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The remaining discriminator is exactly the modified login PAM file versus its package baseline.
+The only remaining ownership discriminator is the live GNOME Keyring PAM module.
 
 ## DECISIONS
 
@@ -349,46 +371,32 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Acquire the exact package baseline into temporary storage and diff only the login PAM file.
-
-Use one guarded sequence:
+Prove only the GNOME Keyring PAM module ownership:
 
 ```bash
-set -e
+printf '%s\n' '=== GNOME KEYRING PAM OWNER ==='
 
-installed="$(pacman -Q util-linux | awk '{print $2}')"
-url="$(pacman -Sp --print-format '%l' util-linux | head -n1)"
+module="$(
+  find /usr/lib/security /usr/lib \
+    -maxdepth 2 \
+    \( -type f -o -type l \) \
+    -name 'pam_gnome_keyring.so' \
+    -print -quit 2>/dev/null
+)"
 
-printf '%s\n' '=== BASELINE PACKAGE URL ==='
-printf 'INSTALLED=%s\nURL=%s\n' "$installed" "$url"
-
-case "$url" in
-  *"/util-linux-$installed-"*.pkg.tar.zst) ;;
-  *)
-    echo 'STOP: repo package URL does not match installed util-linux version'
-    exit 1
-    ;;
-esac
-
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
-
-curl -fL "$url" -o "$tmp/util-linux.pkg.tar.zst"
-
-bsdtar -xOf "$tmp/util-linux.pkg.tar.zst" etc/pam.d/login \
-  > "$tmp/login.package"
-
-printf '\n%s\n' '=== PACKAGE LOGIN PAM ==='
-cat "$tmp/login.package"
-
-printf '\n%s\n' '=== LOGIN PAM DIFF ==='
-diff -u "$tmp/login.package" /etc/pam.d/login || true
+if [[ -z "$module" ]]; then
+  echo 'PAM_GNOME_KEYRING_NOT_FOUND'
+else
+  printf 'PATH=%s\n' "$module"
+  printf 'REALPATH=%s\n' "$(readlink -f "$module")"
+  pacman -Qo "$(readlink -f "$module")" 2>&1 || true
+fi
 ```
 
-Stop after the complete output.
+Stop after this output.
 
-The guard prevents comparing against a different repository version. The download and extraction are temporary evidence collection only; nothing is installed or changed under `/etc`.
+If package ownership is proven, close the TTY1 login ownership boundary. If the module is missing or unowned, follow only that conflict.
 
 ## PROOF EXPECTED
 
-The exact package URL/version guard output, package login PAM content, and live-vs-package diff.
+The GNOME Keyring PAM module path and package ownership, or a missing/unowned result.
