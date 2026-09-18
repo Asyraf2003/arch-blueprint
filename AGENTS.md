@@ -227,27 +227,45 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-DISCOVERY.
+ARCHITECTURE PLANNING.
+
+Broad Discovery is CLOSED.
 
 Primary task:
-map the actual personal computing system and its ownership boundaries with minimum sufficient evidence.
+convert persisted live-system evidence into explicit ownership/architecture decisions one concrete boundary at a time.
+
+Do not perform distro feature-matching or choose a platform by counting managed boundaries.
+
+For each boundary, assess only decision-relevant aspects of:
+- ownership;
+- coupling;
+- state complexity;
+- recovery cost;
+- reproducibility value;
+- rollback value;
+- reconciliation burden;
+- hardware specificity;
+- experiment frequency;
+- abstraction pressure.
+
+Current direction:
+- Arch is the existing GREEN incumbent and preferred base while abstraction remains local and ownership cost remains low.
+- Nix is allowed as a local boundary mechanism when it solves a proven problem better.
+- Significant Nix dual ownership, dominant Nix system concern, or self-built system-wide reconciliation/generation machinery is evidence to evaluate NixOS as a base.
+- Gentoo/source-level awareness is for concrete build/patch/specialization needs, not a default ownership model.
+- Existing GREEN remains a contract.
+- P2 findings remain recorded/deferred and must not become side quests.
+
+If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Not current tasks:
-cleanup, refactor, migration, distro selection, reproducibility redesign, or architecture implementation.
+implementation, cleanup, refactor, migration, P2 hardening, live-system normalization, dotfiles v2, package/service ownership mutation, or speculative abstraction.
 
-## Current known system direction
-
-Working hypothesis:
-
-> Arch-native, Nix-assisted, Gentoo-aware.
-
-Linux primitives remain the primary mental model.
-
-Arch is the live base.
-Nix is a boundary capability when justified.
-Gentoo-style source/build awareness is diagnostic/specialization knowledge, not a mandate to increase build complexity.
-
-The hypothesis may be rejected when evidence warrants it.
+Stop when:
+- operator policy is required;
+- evidence is insufficient and targeted discovery is needed;
+- a candidate would cross into live mutation;
+- the current boundary is decided/deferred and the next boundary has not yet been selected from planning evidence.
 
 ## Output discipline
 
