@@ -1026,6 +1026,27 @@ For `rc.xml`, three distinct states currently exist:
 
 This is a recoverability/source-of-truth fact only. Do not normalize, copy, reset, or commit during Discovery without an explicit operator decision.
 
+### Closed Bash startup persistence boundary
+Latest live proof for the behavior-bearing Bash startup files:
+
+- `~/.bash_profile`
+  - live blob: `03fc512e010117bbb41b4ed1780e11d49a5ef227`;
+  - historical `dotfiles/shell/bash_profile` worktree blob: `fbca55073796ad27bc83a9270702f6e638ac04d2`;
+  - repository path is clean;
+  - exact live blob is not present anywhere in reachable `dotfiles` history.
+
+- `~/.bashrc`
+  - live blob: `3c39ca00a1a7cd55c71fd76a47fe4a4139f522f5`;
+  - historical `dotfiles/shell/bashrc` worktree blob: `ae852df537df18cdac045657bbca458d22d778b7`;
+  - repository path is clean;
+  - exact live blob is not present anywhere in reachable `dotfiles` history.
+
+- `$HOME` is not itself a Git working tree.
+
+Therefore current TTY/login-shell behavior carried by `~/.bash_profile` and `~/.bashrc` is local-only state and is not exactly recoverable from current reachable `dotfiles` history.
+
+This does not authorize copying, normalizing, or committing those files during Discovery.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1051,11 +1072,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for Openbox live-config persistence.
+None active for Bash startup persistence.
 
-The current behavior-bearing `rc.xml` and `autostart` are proven local-only state and not exactly recoverable from reachable `dotfiles` history.
+The current behavior-bearing `~/.bash_profile` and `~/.bashrc` are proven local-only state and not exactly recoverable from reachable `dotfiles` history.
 
-The next selected boundary is Bash login/startup configuration persistence because `~/.bash_profile` and `~/.bashrc` are already proven causal to the TTY login/session path, differ from historical repository equivalents, and currently carry behavior such as the local-TTY Wi-Fi hook, PATH composition, SSH agent selection, zoxide/fzf initialization, and NVM initialization.
+The next selected boundary is Git credential/config persistence because live `~/.gitconfig` is already proven behavior-bearing, differs from the historical repository version, and directly controls identity plus GitHub/gist credential-helper execution through package-owned `gh`.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1115,21 +1136,17 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Classify persistence/source-of-truth for the already-proven behavior-bearing Bash startup files:
-- `~/.bash_profile`;
-- `~/.bashrc`.
+Classify persistence/source-of-truth for the already-proven behavior-bearing live `~/.gitconfig`.
 
-Reuse the existing behavioral diff and dependency proofs. Do not re-open shell behavior or package ownership.
+Reuse the existing Git semantics and `gh` ownership proof. Do not re-read credentials or re-run effective Git configuration.
 
 Determine only:
 - exact live blob identity;
-- historical `dotfiles` worktree blob/status for the corresponding shell files;
-- whether each live blob exists anywhere in reachable `dotfiles` history.
+- historical `dotfiles/git/gitconfig` worktree blob/status;
+- whether the exact live blob exists anywhere in reachable `dotfiles` history.
 
-Use `rg` for text search and `fd` for file discovery when applicable.
-
-Do not edit, copy, reset, or commit shell configuration.
+Do not inspect credential contents, edit, copy, reset, or commit Git configuration.
 
 ## PROOF EXPECTED
 
-Enough evidence to classify whether current TTY/login shell behavior is repository-recoverable or local-only, without repeating already-proven shell semantics.
+Enough evidence to classify whether current Git identity/credential-helper behavior is exactly repository-recoverable or local-only.
