@@ -120,6 +120,24 @@ Repository accessibility rule:
 - if the needed evidence is local uncommitted live state, ask only for the minimum local diff/content that cannot be obtained remotely;
 - do not ask the operator to reproduce remote data the agent can fetch itself.
 
+## CLI evidence persistence
+
+Live CLI proof that materially changes FACT, closes a GAP/CONFLICT, selects a branch, establishes ownership, changes risk classification, or defines the next valid step must be summarized into `CURRENT_STATE.md`.
+
+Persist the decision-bearing result, not every raw terminal line.
+
+Record enough detail that a future session can reuse the proof without rerunning the same command, including as applicable:
+- exact path/unit/component;
+- observed relationship or behavior;
+- package/version owner;
+- local-vs-package/custom classification;
+- branch selected or boundary closed;
+- any unresolved discriminator that remains.
+
+Raw CLI output belongs in chat unless exact text is itself required as continuing evidence.
+
+A future session must not re-run a persisted probe merely because it did not personally execute it. Re-probe only when the existing evidence could plausibly be stale and a changed result could alter the next decision, branch, risk class, or proof requirement.
+
 ## Workflow challenge handling
 
 If the operator interrupts to ask whether the work is drifting, overengineering, batching too much, batching too little, or violating the agreed workflow:
