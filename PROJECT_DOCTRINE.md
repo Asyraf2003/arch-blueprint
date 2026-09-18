@@ -63,9 +63,13 @@ Understand the system through Linux primitives first:
 
 Abstractions are allowed when they remove real recurring complexity without hiding ownership that still matters to the operator.
 
-### Current working hypothesis
+### Current architecture direction
 
-> Arch-native, Nix-assisted, Gentoo-aware.
+Arch is the incumbent/preferred live base because it is existing GREEN, but it is not locked.
+
+Nix may be introduced only at concrete boundaries where it materially improves ownership/reproducibility/recovery without excessive reconciliation burden. NixOS becomes a base candidate only if Nix grows into a dominant system concern, creates significant dual ownership, or system-wide reconciliation/generation machinery would otherwise be recreated manually.
+
+Gentoo/source-level mechanisms remain available for concrete build, patching, or hardware-specialization needs; they are not a default system-ownership mandate.
 
 This is a hypothesis, not identity.
 
