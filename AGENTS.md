@@ -227,12 +227,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-ARCHITECTURE PLANNING.
+ARCHITECTURE PLANNING — FINAL SYNTHESIS COMPLETE, PENDING OPERATOR REVIEW.
 
-Broad Discovery is CLOSED.
+Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED.
 
 Primary task:
-convert persisted live-system evidence into explicit ownership/architecture decisions one concrete boundary at a time.
+protect the completed synthesis from scope drift and wait for explicit operator review/approval before transitioning into implementation.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -249,23 +249,27 @@ For each boundary, assess only decision-relevant aspects of:
 - abstraction pressure.
 
 Current direction:
-- Arch is the existing GREEN incumbent and preferred base while abstraction remains local and ownership cost remains low.
-- Nix is allowed as a local boundary mechanism when it solves a proven problem better.
-- Significant Nix dual ownership, dominant Nix system concern, or self-built system-wide reconciliation/generation machinery is evidence to evaluate NixOS as a base.
-- Gentoo/source-level awareness is for concrete build/patch/specialization needs, not a default ownership model.
+- Arch is the target base for this Personal Arch v2 architecture version under current evidence, not an `Arch forever` identity.
+- Git owns operator-approved desired intent; deployment is explicit and materialized; native package/system/application mechanisms retain their lifecycle ownership.
+- Nix is allowed only as a bounded local mechanism when concrete evidence justifies it; accumulated broad/system-wide pressure is required to reopen NixOS/base evaluation.
+- Gentoo/source-level mechanisms remain bounded tools for concrete build/patch/specialization needs; accumulated source/build pressure is required to reopen a source-oriented base evaluation.
+- Continuous reconciliation and automatic live→canonical reverse sync are not part of the target architecture.
 - Existing GREEN remains a contract.
 - P2 findings remain recorded/deferred and must not become side quests.
 
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Not current tasks:
-implementation, cleanup, refactor, migration, P2 hardening, live-system normalization, dotfiles v2, package/service ownership mutation, or speculative abstraction.
+implementation, cleanup, refactor, migration, P2 hardening, live-system normalization, dotfiles v2, package/service ownership mutation, speculative abstraction, or opening additional architecture boundaries without new decision-relevant evidence.
 
-Stop when:
-- operator policy is required;
-- evidence is insufficient and targeted discovery is needed;
-- a candidate would cross into live mutation;
-- the current boundary is decided/deferred and the next boundary has not yet been selected from planning evidence.
+Stop now for operator review.
+
+Do not begin implementation until the operator explicitly:
+- approves or revises the final synthesis;
+- authorizes transition into implementation;
+- approves the first implementation slice and its rollback/proof gates.
+
+If review exposes a real decision-relevant GAP/CONFLICT, reopen only that bounded planning question. Do not invent Boundary 11 merely because implementation details remain undecided.
 
 ## Output discipline
 
