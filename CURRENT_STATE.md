@@ -559,6 +559,16 @@ This ownership classification does not change the previously persisted policy de
 - Openbox may invoke `ds on/off` as a lifecycle hook;
 - the known failed service state remains P2 and is not debugged merely because ownership is now known.
 
+### Drive Sync unit source persistence
+Direct repository search after live ownership classification found:
+- no tracked `drive-sync.service` definition in `Asyraf2003/dotfiles`;
+- no tracked `drive-sync.timer` definition in `Asyraf2003/dotfiles`;
+- `arch-blueprint` contains only evidence/documentation references to those unit names, not executable unit-source copies.
+
+Combined with the live fragments under `~/.config/systemd/user/`, both Drive Sync unit definitions are currently local-only persistent state.
+
+The direct execution/activation contents of those local unit files remain the only unresolved part of this boundary.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -790,9 +800,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-The Drive Sync unit ownership mechanism is now known: both user units are local persistent files under `~/.config/systemd/user`.
+The Drive Sync unit ownership and persistence-source relationship is now known:
+- both unit files are local under `~/.config/systemd/user`;
+- no tracked source for either unit definition was found in the known project repositories.
 
-The remaining Drive Sync persistence boundary is whether those unit definitions themselves have a tracked source elsewhere in the known repositories, and what executable/path the service actually delegates to.
+Only the unit contents remain unresolved for this boundary: the service execution target and timer activation relationship.
 
 The failed runtime state remains P2 and is not an active debugging target.
 
@@ -829,15 +841,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Determine the persistence/source relationship and direct execution boundary of Drive Sync without debugging its P2 failure.
+Read only the two already-proven local Drive Sync unit files:
+- `~/.config/systemd/user/drive-sync.service`;
+- `~/.config/systemd/user/drive-sync.timer`.
 
-First reuse directly accessible repository evidence to check whether `drive-sync.service` and `drive-sync.timer` definitions are tracked anywhere in the known project repositories.
-
-Only if repository evidence cannot establish the live unit contents/execution target, request the minimum local read-only content needed.
+Do not debug the P2 failure, inspect logs, restart units, or expand into unrelated sync configuration.
 
 ## PROOF EXPECTED
 
-Enough evidence to classify:
-- whether the Drive Sync unit definitions have a tracked source or are local-only;
-- what executable/path `drive-sync.service` directly executes;
-- whether that executable opens another ownership discriminator.
+Enough content to identify:
+- the direct executable/path invoked by `drive-sync.service`;
+- timer scheduling/activation relationship;
+- whether the service execution target opens one further ownership discriminator.
