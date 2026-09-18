@@ -1732,7 +1732,26 @@ ASUS firmware/platform hotkeys
 → local Openbox keybinding policy (not yet mapped)
 ```
 
-Remaining topology discriminators are narrow: identify event6 kernel driver/module ancestry and enumerate only live Openbox XF86/media/Fn-related bindings. Do not alter Fn-lock state, remap keys, or inspect unrelated keyboard devices.
+Latest live proof selects the ASUS hotkey kernel branch and exposes the relevant Openbox handlers:
+- `/dev/input/event6` ancestry reaches platform device `/sys/devices/platform/asus-nb-wmi`;
+- bound driver is `asus-nb-wmi`;
+- backing kernel module is `asus_wmi`;
+- live Openbox config contains bindings for `F21`, `XF86AudioMute`, `XF86AudioLowerVolume`, `XF86AudioRaiseVolume`, `XF86MonBrightnessDown`, `XF86MonBrightnessUp`, `XF86AudioMicMute`, `XF86AudioNext`, `XF86AudioPause`, `XF86AudioPlay`, and `XF86AudioPrev`;
+- visible commands prove `wpctl` handles sink/source audio controls, `brightnessctl` handles display brightness, and `playerctl` handles media transport;
+- the captured context did not include the actual command inside the `F21` binding, so its semantics remain a GAP and must not be inferred.
+
+Combined with the already-proven Xorg evidence, the current partial path is:
+
+```text
+ASUS platform hotkeys
+→ asus-nb-wmi / asus_wmi
+→ /dev/input/event6 (`Asus WMI hotkeys`)
+→ libinput / Xorg
+→ local Openbox keybinding policy
+→ wpctl / brightnessctl / playerctl handlers
+```
+
+Remaining proof is narrow: package ownership of `asus_wmi`, `wpctl`, and `playerctl`, plus exact content of the F21 binding. `brightnessctl` ownership and local rc.xml ownership are already proven and must not be re-probed.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1802,13 +1821,14 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active ASUS hotkey → kernel input → Xorg/libinput → Openbox boundary, obtain only the missing live evidence:
-- walk `/dev/input/event6` sysfs ancestry until real bound driver/module identities are found;
-- list only XF86/media/Fn-related keybind declarations and commands from live `~/.config/openbox/rc.xml`.
+For the active ASUS hotkey → kernel input → Xorg/libinput → Openbox boundary, resolve only the remaining discriminators:
+- package owner of the live `asus_wmi` module;
+- package owners of the actual `wpctl` and `playerctl` handler executables;
+- exact live Openbox `F21` binding body, without changing or triggering it.
 
-Reuse the already-proven Xorg fact that `Asus WMI hotkeys` is `/dev/input/event6` and uses `libinput`; do not re-probe it.
+Reuse existing proof for libinput, brightnessctl, and local rc.xml ownership. Stop after these results.
 
-Stop after these results. Do not change Fn-lock state, remap keys, inspect firmware tables, or test unrelated keyboard devices.
+Do not press/test F21 merely to identify it, change Fn-lock state, remap keys, or inspect firmware tables.
 
 ## PROOF EXPECTED
 
