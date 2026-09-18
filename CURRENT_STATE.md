@@ -187,6 +187,18 @@ graphical.target
 
 Other dependencies observed in the same targets, including `display-manager.service` and `wifi-off-at-boot.service`, are not owners of the proven TTY1 path. They do not open a branch unless later evidence makes them causal to a current decision or blocker.
 
+### PID 1 live identity
+Latest live proof:
+- PID 1 is `systemd`;
+- observed command line:
+  `/usr/lib/systemd/systemd --switched-root --system --deserialize=55`;
+- `/sbin/init` resolves to `/usr/lib/systemd/systemd`;
+- `/usr/sbin/init` resolves to `/usr/lib/systemd/systemd`.
+
+The attempted `readlink -f /proc/1/exe` probe returned an empty result in that shell, so package ownership of the live PID 1 executable was not established by that probe.
+
+Do not rerun the already-proven identity/cmdline/init-entry checks. Only the missing executable/package ownership discriminator remains for this boundary.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -409,37 +421,18 @@ Closed sufficiently for current Discovery:
 - direct systemd target chain from `graphical.target` to `getty.target`;
 - default-target ownership.
 
-The proven vertical path now includes:
+Current active gap:
+- PID 1 identity is proven as systemd;
+- PID 1 cmdline and conventional init-entry resolution are proven;
+- live package ownership of the PID 1 executable is still unproven because the `/proc/1/exe` readlink probe returned empty.
 
-```text
-package-owned systemd default.target fallback
-→ graphical.target
-→ multi-user.target
-→ getty.target
-→ persistent /etc getty@tty1 enablement
-→ agetty/login/PAM
-→ Bash
-→ manual startx
-→ Openbox
-```
-
-Next active boundary:
-
-Identify the live system manager at PID 1 and its executable/package ownership.
-
-Need only:
-- PID 1 executable;
-- PID 1 command line;
-- package ownership of that executable;
-- resolution of the conventional init entry point if present.
-
-Do not inspect kernel command line, initramfs, or bootloader until PID 1 ownership is closed.
+Only that missing ownership discriminator remains before closing the PID 1 boundary.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The next causal boundary is known: live PID 1 system-manager identity and ownership.
+The PID 1 boundary is known; only executable/package ownership remains unresolved.
 
 ## DECISIONS
 
@@ -474,36 +467,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Run one read-only PID 1 ownership batch:
+Resolve only the missing live PID 1 executable/package ownership discriminator.
 
-```bash
-printf '%s\n' '=== PID 1 IDENTITY ==='
-ps -p 1 -o pid=,comm=,args=
+Do not re-run PID 1 identity, cmdline, or init-entry probes already persisted above.
 
-printf '\n%s\n' '=== PID 1 EXECUTABLE ==='
-pid1="$(readlink -f /proc/1/exe)"
-printf 'PID1_EXE=%s\n' "$pid1"
-pacman -Qo "$pid1" 2>&1 || true
-
-printf '\n%s\n' '=== PID 1 CMDLINE ==='
-tr '\0' ' ' < /proc/1/cmdline
-printf '\n'
-
-printf '\n%s\n' '=== CONVENTIONAL INIT ENTRY ==='
-for path in /sbin/init /usr/sbin/init; do
-  if [[ -e "$path" || -L "$path" ]]; then
-    printf '%s -> %s\n' "$path" "$(readlink -f "$path")"
-  fi
-done
-```
-
-Stop after the complete batch.
-
-Branch rule:
-- PID 1 resolves to a package-owned systemd executable with no unexpected wrapper → close PID 1 ownership;
-- wrapper/custom executable appears → follow only that custom branch;
-- package ownership is missing → classify CONFLICT/GAP before descending further.
+Use the smallest read-only proof that can establish ownership of the running PID 1 executable.
 
 ## PROOF EXPECTED
 
-PID 1 process identity, executable path/package owner, command line, and conventional init-entry resolution.
+A live executable path for PID 1 plus package ownership, or a concrete reason that the path cannot be resolved from the current permission/runtime context.
