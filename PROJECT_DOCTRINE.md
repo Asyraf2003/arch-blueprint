@@ -268,31 +268,128 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-During DISCOVERY:
+Current phase: ARCHITECTURE PLANNING.
 
-Do not:
+Broad Discovery is CLOSED. This does not forbid future discovery. It means broad machine-wide expansion is no longer authorized by default.
 
-- clean;
+### Architecture Planning objective
+
+Transform proven live ownership/recoverability evidence into explicit boundary decisions while preserving existing GREEN and minimizing permanent complexity.
+
+Planning is not distro feature-matching and is not a raw count of how many boundaries a tool can manage.
+
+For each concrete boundary, reason from:
+
+- ownership;
+- coupling;
+- state complexity;
+- recovery cost;
+- reproducibility value;
+- rollback value;
+- reconciliation burden;
+- hardware specificity;
+- experiment frequency;
+- abstraction pressure.
+
+Use qualitative reasoning. A numeric score is optional and must never replace the causal explanation.
+
+### Planning workflow
+
+For one decision-bearing boundary at a time:
+
+1. **Boundary statement**
+   - name the concrete live boundary;
+   - state current owner(s), current GREEN behavior, and relevant persisted evidence;
+   - state why this boundary matters architecturally.
+
+2. **Pressure assessment**
+   - assess only the dimensions above that can change the decision;
+   - distinguish intrinsic complexity from complexity introduced by an abstraction layer;
+   - do not reward a mechanism merely for being declarative.
+
+3. **Candidate ownership models**
+   Consider only candidates justified by that boundary:
+   - preserve Arch-native ownership;
+   - add a local Nix boundary;
+   - use source/build-level control where patching or specialization requires it;
+   - preserve intentional local/generated/secret state outside declarative ownership;
+   - evaluate a base-OS change only when cross-boundary evidence justifies it.
+
+4. **Decision gate**
+   Prefer the least permanent machinery that satisfies the proven need.
+   - Arch remains the incumbent/preferred base while added abstraction stays local and ownership cost stays low.
+   - Nix may enter locally when it materially improves a concrete boundary.
+   - If Nix becomes a dominant system concern, creates significant dual ownership, or planning starts inventing system-wide reconciliation/generation machinery, treat that as evidence to evaluate NixOS as the base instead of recreating it badly on top of Arch.
+   - Gentoo/source-level mechanisms are considered only where source/build specialization has concrete value; they are not a mandate for source-based system ownership.
+
+5. **Cross-boundary coherence check**
+   Before accepting a boundary decision, check whether it:
+   - duplicates ownership;
+   - creates bidirectional reconciliation;
+   - weakens rollback or recovery;
+   - introduces hidden coupling;
+   - converts stable local state into unnecessary abstraction;
+   - creates a system-wide concern from a local problem.
+
+6. **Decision record**
+   Persist:
+   - FACT;
+   - relevant GAP/UNKNOWN-GAP;
+   - options actually considered;
+   - decision and owner;
+   - rationale;
+   - preserved GREEN;
+   - rollback expectation;
+   - proof required before any later implementation.
+
+7. **Planning progression**
+   Continue to the next decision-bearing boundary only after the current one is decided or explicitly deferred.
+
+### Targeted discovery escape hatch
+
+If Architecture Planning reaches a GAP or UNKNOWN-GAP whose answer can change the boundary decision:
+
+```text
+planning boundary
+→ GAP / UNKNOWN-GAP
+→ minimum targeted read-only discovery
+→ persist decision-bearing proof
+→ return to the same planning boundary
+```
+
+Do not reopen broad Discovery.
+Do not inspect adjacent subsystems unless they become causal to the same decision.
+If the missing fact cannot change the decision, do not probe it.
+
+### Mutation gate
+
+During ARCHITECTURE PLANNING, do not:
+
+- implement;
+- clean up;
 - refactor;
+- harden deferred P2 findings;
+- normalize live state;
 - migrate;
-- create a new architecture;
+- introduce Nix;
 - create dotfiles v2;
-- choose Arch vs NixOS;
-- rewrite ownership;
-- normalize the machine;
-- implement speculative improvements.
+- alter package/service ownership;
+- mutate the live system merely to test an architecture idea.
 
-Do:
+Mutation becomes eligible only after:
+1. the relevant boundary decision is explicit;
+2. the operator approves the implementation direction;
+3. rollback/proof requirements are known.
 
-- inspect;
-- prove;
-- map actual ownership;
-- identify boundaries;
-- identify conflicts;
-- identify decision points;
-- record only what is necessary to preserve continuity.
+Existing GREEN remains a contract throughout planning.
 
-Architecture is a result of discovery, not its starting assumption.
+### Phase exit
+
+Architecture Planning ends only when the operator has an evidence-backed target ownership model and an ordered implementation plan with rollback/proof gates.
+
+Implementation must not begin merely because one boundary has an obvious-looking solution.
+
+Architecture is a result of evidence and operator decisions, not distro ideology.
 
 ---
 
@@ -324,12 +421,14 @@ Implementation-specific status belongs with the implementation or boundary it de
 ## 8. CURRENT KNOWN DECISIONS
 
 - Live base: Arch Linux.
-- Current working hypothesis: Arch-native, Nix-assisted, Gentoo-aware.
+- Broad Discovery is CLOSED; current phase is Architecture Planning.
+- Arch is the incumbent/preferred base, not a locked final decision.
+- Nix/NixOS and Gentoo/source-level mechanisms may be considered only at concrete evidence-backed boundaries.
 - Dotfiles are historical/reference unless live evidence proves active ownership for a specific path.
 - Operator manually runs `startx` from TTY to enter the graphical Openbox session.
 - Drive Sync is an independent component.
 - Openbox/startx may invoke the Drive Sync on/off switch as a lifecycle policy hook, but Openbox does not own Drive Sync.
 - Existing working behavior remains GREEN unless explicitly changed.
-- No dotfiles v2 is justified during current Discovery phase.
+- No dotfiles v2, cleanup, migration, hardening, or live mutation is authorized during Architecture Planning unless a later explicit boundary decision and operator approval require it.
 
 These decisions may change only through explicit evidence-backed reconsideration with operator approval.
