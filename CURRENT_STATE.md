@@ -54,6 +54,18 @@ Latest live proof:
 
 The previous `systemctl show` invocation became a stopped shell job after printing the needed fields. This did not invalidate the fields already printed and is not currently a workflow blocker.
 
+### TTY1 package-integrity discriminator
+Latest proof:
+- `/usr/bin/agetty` is owned by `util-linux 2.42.3-1`;
+- `getty@tty1.service` has no live drop-in override (`DropInPaths=`);
+- `/etc/pam.d/login` is package-owned by `util-linux 2.42.3-1`, but package integrity reports:
+  - modification-time mismatch;
+  - size mismatch;
+  - SHA256 checksum mismatch.
+
+Therefore TTY1 cannot yet be classified as fully package-default at the PAM boundary.
+The only active branch is the modified `/etc/pam.d/login` file.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -270,33 +282,22 @@ Historical `arch-blueprint` references also mention files that are absent from c
 
 ## GAP
 
-Closed sufficiently for current Discovery:
-- Bash login/startup boundary;
-- Alacritty live config boundary;
-- Git user-config boundary;
-- Openbox live-vs-historical config drift;
-- Neovim active working-tree drift classification;
-- active `openbox/xinitrc` preservation into remote dotfiles.
+Current active gap is narrow:
 
-Current TTY1 boundary is nearly closed.
+`/etc/pam.d/login` is package-owned but locally modified relative to `util-linux 2.42.3-1`.
 
-Known:
-- base getty unit is package-owned by systemd;
-- login binary and login PAM file are package-owned by util-linux;
-- getty invokes `/usr/bin/agetty`.
+Need to determine only:
+- the live PAM behavior in that file;
+- the package baseline for the same file;
+- the behavioral diff between them.
 
-Remaining discriminators only:
-- package ownership of `/usr/bin/agetty`;
-- whether `getty@tty1.service` has any live drop-in override;
-- whether the package-owned login PAM file reports a local integrity mismatch.
-
-Do not broaden into other TTYs, bootloader, kernel command line, or full PAM includes unless one of these discriminators opens that branch.
+Do not inspect other PAM files/includes unless the diff proves that the local modification delegates to a new boundary that matters to TTY login.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The remaining TTY1 discriminators are known and bounded.
+The remaining discriminator is exactly the modified login PAM file versus its package baseline.
 
 ## DECISIONS
 
@@ -331,28 +332,41 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Run one read-only discriminator batch:
+Run one read-only discriminator that prints the live file and, when available, extracts the package baseline from the local pacman cache:
 
 ```bash
-printf '%s\n' '=== AGETTY OWNER ==='
-pacman -Qo /usr/bin/agetty 2>&1 || true
+printf '%s\n' '=== LIVE LOGIN PAM ==='
+sed -n '1,220p' /etc/pam.d/login
 
-printf '\n%s\n' '=== TTY1 DROP-INS ==='
-systemctl --no-pager show getty@tty1.service -p DropInPaths
+printf '\n%s\n' '=== PACKAGE BASELINE ==='
+pkg="$(find /var/cache/pacman/pkg -maxdepth 1 -type f \
+  -name 'util-linux-2.42.3-1-*.pkg.tar.zst' \
+  -print -quit 2>/dev/null)"
 
-printf '\n%s\n' '=== LOGIN PAM INTEGRITY ==='
-LC_ALL=C pacman -Qkk util-linux 2>&1 \
-  | grep -F '/etc/pam.d/login' \
-  || echo 'LOGIN_PAM_INTEGRITY=NO_MISMATCH_REPORTED'
+if [[ -n "$pkg" ]]; then
+  printf 'PACKAGE_ARCHIVE=%s\n' "$pkg"
+
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+
+  bsdtar -xOf "$pkg" etc/pam.d/login > "$tmp/login.package"
+
+  cat "$tmp/login.package"
+
+  printf '\n%s\n' '=== LOGIN PAM DIFF ==='
+  diff -u "$tmp/login.package" /etc/pam.d/login || true
+else
+  echo 'PACKAGE_ARCHIVE=NOT_FOUND'
+fi
 ```
 
-Stop after the complete batch.
+Stop after the complete output.
 
 Branch rule:
-- if `DropInPaths=` is empty and no PAM mismatch is reported, close the TTY1 login boundary as package/service-owned;
-- if a drop-in path exists, inspect only that drop-in next;
-- if PAM integrity reports a mismatch for `/etc/pam.d/login`, inspect only that file's live-vs-package behavior next.
+- package archive found → use the behavioral diff directly;
+- package archive absent → STOP; choose the next minimum method to obtain the package baseline;
+- do not inspect other PAM files in advance.
 
 ## PROOF EXPECTED
 
-The complete three-part discriminator output above.
+The live login PAM content plus package-baseline diff, or `PACKAGE_ARCHIVE=NOT_FOUND`.
