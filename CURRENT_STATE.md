@@ -1381,7 +1381,20 @@ Direct repository search found no current persisted evidence for `snd_*` driver 
 
 This boundary is selected next because audio is a hardware-specific daily-use path with high ownership and recoverability value, while its current lower layers remain unmapped. Do not treat historical package presence as live ownership proof and do not debug audio defects or clean packages during this Discovery boundary.
 
-The first live probe should identify only the current audio controllers/kernel drivers, ALSA cards/modules, and PipeWire-visible devices/nodes. Further codec/firmware/amplifier inspection is branch-dependent.
+The first live topology probe has now selected the active branch:
+- PCI audio controller `63:00.1` is AMD Radeon High Definition Audio `[1002:1640]`, using kernel driver/module `snd_hda_intel`;
+- PCI audio controller `63:00.6` is AMD Ryzen HD Audio `[1022:15e3]`, using kernel driver/module `snd_hda_intel`;
+- ALSA exposes exactly two cards, both `HDA-Intel`, backed by `snd_hda_intel`;
+- PipeWire/WirePlumber exposes both controllers as ALSA devices;
+- the active/default audio sink is `Ryzen HD Audio Controller Analog Stereo`;
+- the active/default audio source is `Ryzen HD Audio Controller Analog Stereo`;
+- the Radeon controller is visible as an ALSA device but has no sink/source in the captured topology.
+
+Therefore the current desktop analog-audio path is selected as the Ryzen HD Audio branch. The `pcilib` label permission warning did not prevent controller/driver identification and is not an audio blocker.
+
+Remaining ownership discriminator: resolve the live `snd_hda_intel` module path to its installed package owner. This is required because the current kernel package identity cannot be safely inferred from historical kernel observations.
+
+Do not inspect codec internals, SOF firmware logs, CS35L41 controls, UCM, or WirePlumber policy unless module ownership or a later symptom makes those layers causal.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1451,16 +1464,14 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Close the active audio hardware → kernel/ALSA → PipeWire boundary only up to the next genuine branch.
+For the active audio boundary, resolve only the kernel-module ownership discriminator:
+- current running kernel release;
+- live filesystem path of `snd_hda_intel`;
+- pacman package owner of that exact module file.
 
-Minimum first live evidence should identify:
-- current PCI audio controllers and kernel drivers;
-- current ALSA cards and owning kernel modules;
-- current PipeWire/WirePlumber-visible audio devices, sinks, and sources.
+Stop after this result. If the module is package-owned as expected, evaluate whether the audio hardware → ALSA → PipeWire ownership boundary is already sufficient to close; do not preemptively inspect codecs, firmware, amplifiers, UCM, or policy files.
 
-Do not inspect codec internals, SOF firmware logs, CS35L41 controls, ALSA UCM files, or WirePlumber policy files until this first topology proof shows which branch is relevant.
-
-Do not investigate deferred P2 findings or the kernel-version difference unless later evidence makes them causal.
+Do not investigate deferred P2 findings unless later evidence makes them causal.
 
 ## PROOF EXPECTED
 
