@@ -1058,6 +1058,18 @@ Therefore the current Git identity and GitHub/gist credential-helper configurati
 
 Previously proven Git semantics and package ownership remain valid and must not be re-probed without a staleness or causal reason.
 
+### Closed Alacritty configuration persistence boundary
+Latest live proof for `~/.config/alacritty/alacritty.toml`:
+- live blob: `03c56f8816f8981a7d5b8f4673d1de8a198c31a8`;
+- historical `dotfiles/alacritty/alacritty.toml` worktree blob: `2bf5eee888e59e4d25926c12de14756bee2b69fc`;
+- repository path is clean;
+- live config directory is not inside a Git working tree;
+- exact live blob is not present anywhere in reachable `dotfiles` history.
+
+Therefore current Alacritty configuration is local-only state and is not exactly recoverable from current reachable `dotfiles` history.
+
+Previously proven Alacritty semantics remain closed and must not be re-probed without a valid reason.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1083,11 +1095,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for Git configuration persistence.
+None active for Alacritty configuration persistence.
 
-Live `~/.gitconfig` is proven local-only state and is not exactly recoverable from reachable `dotfiles` history.
+Live `~/.config/alacritty/alacritty.toml` is proven local-only state and is not exactly recoverable from reachable `dotfiles` history.
 
-The next selected boundary is Alacritty configuration persistence because live `~/.config/alacritty/alacritty.toml` is already proven to be a behavior-bearing regular file, differs from its historical repository counterpart, and its runtime configuration semantics are already closed sufficiently.
+The next selected boundary is recoverability of the already-proven local system Wi-Fi policy unit `/etc/systemd/system/wifi-off-at-boot.service`. Its behavior and ownership are known, but whether its exact current definition exists in known repository history has not yet been classified.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1147,17 +1159,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Classify persistence/source-of-truth for the already-proven behavior-bearing live Alacritty config `~/.config/alacritty/alacritty.toml`.
+Classify recoverability/source-of-truth for the already-proven local system unit `/etc/systemd/system/wifi-off-at-boot.service`.
 
-Reuse the existing semantic comparison. Do not re-read or re-diff the config.
+First reuse directly accessible repository evidence to check whether that unit definition exists anywhere in the known repositories. If not, request only the minimum live blob/history evidence needed.
 
-Determine only:
-- exact live blob identity;
-- corresponding historical `dotfiles` worktree blob/status;
-- whether the exact live blob exists anywhere in reachable `dotfiles` history.
-
-Do not edit, copy, reset, or commit Alacritty configuration.
+Do not edit, copy, enable, disable, or rewrite the unit.
 
 ## PROOF EXPECTED
 
-Enough evidence to classify whether the current terminal appearance/configuration is exactly repository-recoverable or local-only.
+Enough evidence to classify whether the current boot-time Wi-Fi policy is repository-recoverable or local-only.
