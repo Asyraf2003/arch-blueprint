@@ -1964,6 +1964,84 @@ GREEN to preserve:
 - live files remain untouched throughout Architecture Planning;
 - historical repo drift is not reconciled during this phase.
 
+### Architecture Planning Boundary 3 — secrets/private state ownership
+
+Status: DECISION PENDING.
+
+Boundary contracts reused:
+- Git/repository owns canonical desired state for selected non-secret user-session configuration/scripts;
+- live filesystem is deployed/runtime state;
+- deployment semantics are materialized one-way: canonical desired state → explicit deployment → live runtime;
+- automatic reverse synchronization is forbidden;
+- secrets/private, generated/runtime, and package-owned state remain separate concerns.
+
+Persisted evidence relevant to this boundary:
+- GitHub/gist authentication is delegated by live Git config to package-owned `gh auth git-credential`; the credential material itself is not represented as Git config source;
+- GNOME Keyring is package-owned and active as a credential/runtime facility;
+- root-only `/root/.config/rclone/rclone.conf` exists as local private config, mode `0600`, and was intentionally not read;
+- Howdy enrollment state at `/etc/howdy/models/asyraf.dat` is local generated biometric/authentication state used directly by Howdy;
+- sbctl signing capability depends on generated local state under `/var/lib/sbctl`, including private key material;
+- historical dotfiles documentation described a separate private overlay/repository, but current live use of that historical mechanism is not established as authoritative by Discovery;
+- current P2 findings about Howdy model readability and sbctl recovery remain deferred and do not authorize hardening here.
+
+State-class distinction:
+
+1. **Private desired configuration**
+   Human-authored configuration that is intended to be reproducible but contains machine/private values.
+   Examples may include private shell fragments or private service configuration, but inclusion must be proven per item.
+
+2. **Generated credentials / authentication / cryptographic state**
+   State created or managed by an application/security subsystem whose identity or lifecycle is not equivalent to source configuration.
+   Proven examples include:
+   - GitHub CLI credential storage path/behavior as delegated through `gh`;
+   - GNOME Keyring-held credentials;
+   - Howdy enrolled biometric model data;
+   - sbctl signing keys/state.
+
+3. **Sensitive runtime/generated data**
+   Logs, sessions, caches, ephemeral tokens, sockets, and similar state remain runtime data unless a specific boundary proves otherwise.
+
+Architectural pressure:
+- ownership: private desired config and generated credentials have fundamentally different owners/lifecycles;
+- recovery: desired private config benefits from canonical source, while generated credentials often require export/backup/re-enrollment rather than source deployment;
+- reproducibility: high for private desired config, intentionally limited for machine/user identity credentials;
+- rollback: source revision is meaningful for desired config but may be unsafe or invalid for rotated credentials/keys;
+- coupling: credential stores are coupled to applications/security subsystems and should not be impersonated by the dotfiles deployment layer;
+- reconciliation burden: treating all private state as Git-managed would create false ownership and likely secret-handling machinery;
+- abstraction pressure: sufficient to require an explicit classification policy, not sufficient to mandate SOPS/age/Nix secrets or another secret-management platform.
+
+Candidate ownership policies:
+
+A. **All private state remains local/manual**
+   - no private canonical desired-state repository;
+   - lowest machinery;
+   - weak reproducibility for genuinely desired private configuration.
+
+B. **Split ownership by state class**
+   - private human-authored desired configuration may have a separate protected canonical source when justified;
+   - generated credentials/authentication/cryptographic state remain owned by their native application/system boundary;
+   - those generated states use boundary-specific backup/export/re-enrollment/recovery semantics rather than normal config deployment;
+   - sensitive runtime/generated data remains non-canonical runtime state.
+   - exact storage, encryption, repository, backup, and deployment mechanisms remain undecided.
+
+C. **Unified secrets/declarative management layer**
+   - use a secrets engine such as encrypted declarative files integrated with Nix or another manager;
+   - could centralize desired secret material;
+   - introduces significant abstraction and risks taking ownership of state whose native application lifecycle is already meaningful.
+
+Current evidence favors B because it preserves correct ownership boundaries without forcing generated security identity into Git-style configuration semantics.
+
+Important non-decisions:
+- whether a separate private Git repository will exist;
+- whether private desired config is encrypted at rest;
+- whether SOPS/age/pass/Bitwarden/etc. is used;
+- backup/export method for sbctl, Howdy, GH credentials, keyrings, SSH/GPG keys, or rclone config;
+- repository layout;
+- deployment tool;
+- any P2 hardening.
+
+Existing GREEN remains contract. No secret content is to be printed, copied, committed, exported, rotated, re-enrolled, or otherwise mutated during Architecture Planning.
+
 ## DECISIONS
 
 - Operator decision: Broad Discovery is CLOSED.
@@ -2012,13 +2090,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Boundary 2 is CLOSED as a deployment-semantics decision.
+Architecture Planning Boundary 3 is at an operator decision gate about private-state ownership policy:
 
-Select Architecture Planning Boundary 3 around ownership and handling of secrets/private state so the Git-canonical user-session model does not accidentally absorb credentials, keys, machine-private data, or generated authentication state.
+- A — keep all private state local/manual, with no canonical private desired-state source;
+- B — split by state class: private human-authored desired configuration may have protected canonical source; generated credentials/authentication/cryptographic state remain native-owner state with boundary-specific recovery semantics; runtime/generated sensitive data remains non-canonical;
+- C — introduce a unified secrets/declarative management layer for private state.
 
-Reuse persisted Discovery evidence first. Open only targeted repository/live discovery if a missing fact can change the private-state ownership decision.
+Current evidence favors B.
 
-No live mutation is authorized.
+This decision is classification/ownership only. Do not select encryption tooling, a private repository, backup/export workflow, or mutate any secret-bearing live state yet.
 
 ## PROOF EXPECTED
 
