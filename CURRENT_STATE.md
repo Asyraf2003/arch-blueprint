@@ -1511,7 +1511,28 @@ ASUP1415:00 093A:300C Touchpad
 → Xorg input device id 10
 ```
 
-Remaining discriminators for this boundary are now narrow: identify the actual kernel driver/module from the device ancestry, and verify that the live Xorg device is in fact using the local `libinput` policy rather than merely sharing the same device name.
+Latest live ancestry/runtime proof closes the topology and effective-policy discriminators:
+- event13 ancestry reaches HID device `0018:093A:300C.0001`, bound to driver `hid-multitouch` / module `hid_multitouch`;
+- its parent I²C HID device `i2c-ASUP1415:00` is bound to `i2c_hid_acpi` / module `i2c_hid_acpi`;
+- the lower platform controller reports driver `i2c_designware`, but the probe did not yield a valid module identity there; this lower controller module is not required for the current touchpad ownership decision unless later evidence makes it causal;
+- `/etc/X11/xorg.conf.d/30-touchpad.conf` matches product `ASUP1415:00 093A:300C Touchpad`, requires `MatchIsTouchpad "on"`, selects `Driver "libinput"`, and sets tapping on;
+- current Xorg log proves the touchpad applies both the package catchall InputClass and the local `ASUS Zenbook UM3406GA Touchpad` InputClass;
+- Xorg then reports `Using input driver 'libinput'` for the touchpad, opens `/dev/input/event13`, identifies it as a touchpad, applies `Option "Tapping" "on"`, and creates XInput device id 10;
+- the additional `/dev/input/mouse1` attempt fails and is not the active touchpad device path.
+
+Therefore the live touchpad path is now proven as:
+
+```text
+ASUP1415:00 093A:300C touchpad
+→ i2c_hid_acpi
+→ hid_multitouch
+→ /dev/input/event13
+→ libinput
+→ Xorg InputClass + local 30-touchpad.conf
+→ XInput id 10
+```
+
+Remaining ownership proof is narrow: package ownership of the two actual kernel modules, the Xorg libinput driver module, and the local touchpad config file. Do not chase the lower `i2c_designware` module unless one of these ownership results leaves a real gap.
 
 Do not tune gestures, acceleration, tapping, scrolling, palm rejection, or inspect unrelated external input devices.
 
@@ -1583,13 +1604,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active internal touchpad → kernel input → libinput → Xorg boundary, resolve only the two remaining discriminators:
-- walk the `/dev/input/event13` sysfs ancestry until a real bound kernel driver/module is found;
-- inspect only the matching local touchpad Xorg stanza and the current Xorg log lines for `ASUP1415:00 093A:300C Touchpad` to prove the effective X input driver.
+For the active internal touchpad → kernel input → libinput → Xorg boundary, resolve only final ownership:
+- package owner of the live `hid_multitouch` module file;
+- package owner of the live `i2c_hid_acpi` module file;
+- package owner of `/usr/lib/xorg/modules/input/libinput_drv.so` if present;
+- whether `/etc/X11/xorg.conf.d/30-touchpad.conf` is package-owned or local persistent state.
 
-Stop after those results. Package ownership should be resolved only for the actual module/driver paths revealed by this step.
-
-Do not change input settings or inspect unrelated devices.
+Stop after these ownership results. If all active components are classified, close the touchpad boundary. Do not inspect `i2c_designware`, gesture tuning, or unrelated input devices unless a real ownership gap remains.
 
 ## PROOF EXPECTED
 
