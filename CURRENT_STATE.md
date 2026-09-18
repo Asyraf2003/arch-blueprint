@@ -418,6 +418,44 @@ Combined with previously persisted ownership for `getty@.service`, the entire si
 
 No enabled unit in this bounded inventory has a live drop-in override.
 
+### Closed local Wi-Fi boot/login policy boundary
+Latest live proof for the only local enabled system unit:
+- `wifi-off-at-boot.service` is a local unit at `/etc/systemd/system/wifi-off-at-boot.service`;
+- it declares:
+  - `After=NetworkManager.service`;
+  - `Before=getty.target`;
+  - `Requires=NetworkManager.service`;
+  - `Type=oneshot`;
+  - `ExecStart=/usr/bin/nmcli radio wifi off`;
+  - `RemainAfterExit=yes`;
+  - `WantedBy=multi-user.target`;
+- effective runtime state is:
+  - `ActiveState=active`;
+  - `SubState=exited`;
+  - `UnitFileState=enabled`;
+  - `Type=oneshot`;
+  - `RemainAfterExit=yes`;
+- therefore active/exited is consistent with the declared one-shot + remain-after-exit design;
+- `/usr/bin/nmcli` ownership was already proven earlier as `networkmanager 1.58.1-1` and must not be re-probed.
+
+Combined with the already-proven Bash login behavior:
+- local TTY login sources `~/.bash_profile`;
+- that profile runs `nmcli radio wifi on` when `tty` matches `/dev/tty*`.
+
+Therefore the current Wi-Fi lifecycle policy is sufficiently mapped as:
+
+```text
+boot reaches multi-user.target
+→ local wifi-off-at-boot.service
+→ NetworkManager required
+→ nmcli radio wifi off
+→ getty.target / TTY login
+→ Bash login profile
+→ nmcli radio wifi on for local TTY
+```
+
+This is an explicit local policy layered on package-owned NetworkManager, not an unknown service mutation.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -649,11 +687,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-The enabled persistent system-unit ownership set is fully classified.
+None active for persistent system-level service ownership.
 
-Only one enabled unit is local persistent state: `wifi-off-at-boot.service`.
+The only local enabled system unit, `wifi-off-at-boot.service`, is now fully classified together with its matching TTY-login Wi-Fi-on policy.
 
-Its ownership mechanism is known, but its actual responsibility, execution target, and activation relationship are not yet mapped. That is the only active service-ownership branch.
+The next selected branch is persistent user-level service ownership, because user units participate directly in the proven login/session environment and several user services are already known to exist.
 
 ## DECISIONS
 
@@ -688,16 +726,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Inspect only the local persistent unit `wifi-off-at-boot.service` to determine its actual responsibility and activation relationship.
+Begin bounded read-only discovery of persistent user-level unit enablement for operator `asyraf`.
 
-Read the unit content and current systemd-resolved execution/enablement metadata. Do not inspect unrelated package-owned enabled units again.
+Enumerate only enabled user-level service/socket/timer/path unit files. Reuse already-proven ownership/state facts for units such as `ssh-agent.socket` when they appear; do not re-probe them merely because they are listed again.
 
-Do not mutate, disable, rewrite, or judge whether the unit should exist yet.
+Do not enable, disable, restart, stop, mask, or clean user units.
 
 ## PROOF EXPECTED
 
-Enough evidence to identify:
-- what the local unit executes;
-- its ordering/activation relationship;
-- whether it is currently active or one-shot/inactive by design;
-- the next ownership discriminator, if its ExecStart delegates to another executable.
+A current enabled persistent user-unit inventory sufficient to classify which entries are already known package-owned and which represent unresolved local/custom ownership.
