@@ -1217,6 +1217,19 @@ Therefore the ESP contains the standard x86_64 UEFI removable-media fallback pat
 
 This alone does not yet prove what binary it is, whether it is the same UKI as `/boot/EFI/Linux/arch-linux.efi`, whether it is package-owned/generated, or whether it is currently signed.
 
+### UEFI fallback artifact identity, partial
+Latest live proof for `/boot/EFI/BOOT/BOOTX64.EFI`:
+- it exists at the standard x86_64 UEFI fallback path;
+- it is not byte-identical to `/boot/EFI/Linux/arch-linux.efi`;
+- file type is a PE32+ x86-64 EFI application;
+- no pacman package owns the live fallback file;
+- it is registered in sbctl's enrolled-file inventory;
+- `sbctl verify` reports it is signed.
+
+Therefore the fallback path is a distinct signed EFI artifact, not merely a duplicate of the default Arch UKI.
+
+Its producer/identity remains unproven.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1242,9 +1255,9 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-A standard UEFI fallback pathname exists at `/boot/EFI/BOOT/BOOTX64.EFI`.
+The UEFI fallback artifact is proven distinct from the default Arch UKI, unowned by pacman at its live ESP path, sbctl-registered, and signed.
 
-The remaining discriminator is the identity/ownership/signature of that binary: whether it is the same current UKI, another generated boot artifact, or a package-provided EFI loader.
+The remaining discriminator is its producer/identity: whether it is a copied package EFI loader (for example systemd-boot), another generated binary, or some other local artifact.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1305,14 +1318,10 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Identify only the existing `/boot/EFI/BOOT/BOOTX64.EFI` binary:
-- whether it is byte-identical to the current default UKI;
-- package ownership;
-- file type;
-- sbctl signature verification and registration state.
+First use directly accessible repository evidence to search for references to `BOOTX64.EFI`, `EFI/BOOT`, or creation/copying of the UEFI fallback artifact.
 
-Do not rewrite, copy, reinstall, or sign EFI binaries.
+If repository evidence does not identify the producer, compare the live fallback binary against installed package-provided EFI loader candidates without modifying anything.
 
 ## PROOF EXPECTED
 
-Enough evidence to determine what the standard fallback path actually boots and whether that fallback artifact is currently trusted under the active Secure Boot state.
+Enough evidence to identify the producer/loader represented by the current fallback EFI artifact and close whether firmware-entry loss leaves an independently discoverable boot path.
