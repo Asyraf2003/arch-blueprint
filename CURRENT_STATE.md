@@ -507,6 +507,40 @@ Combined with previously persisted proof for `ssh-agent.socket` owned by `openss
 
 No local/custom enabled user-unit state was found in this bounded inventory.
 
+### Closed custom causal-path executable persistence boundary
+Latest live proof for the three already-known custom user executables:
+
+- `~/.local/bin/openbox-session-start`
+  - exact path: `/home/asyraf/.local/bin/openbox-session-start`;
+  - regular executable file, not a symlink;
+  - Bash script;
+  - resolves to itself;
+  - not inside a Git working tree.
+
+- `~/.local/bin/secure-launch`
+  - exact path: `/home/asyraf/.local/bin/secure-launch`;
+  - regular executable file, not a symlink;
+  - Bash script;
+  - resolves to itself;
+  - not inside a Git working tree.
+
+- `ds`
+  - resolves in PATH to `/home/asyraf/.local/bin/ds`;
+  - regular executable file, not a symlink;
+  - Bash script;
+  - resolves to itself;
+  - not inside a Git working tree.
+
+Direct repository search performed before requesting live CLI found:
+- no tracked source for `secure-launch` in the historical `dotfiles` repository;
+- `openbox-session-start` appears there only as a reference from `openbox/xinitrc`, not as the script source;
+- `ds on` appears only in historical/reference documentation, not as a tracked `ds` executable source;
+- `arch-blueprint` contains evidence references, not executable source copies.
+
+Therefore the current persistence/source-of-truth for all three behavior-bearing scripts is local filesystem state under `~/.local/bin`.
+
+This classification does not authorize moving, committing, refactoring, or redesigning them during Discovery.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -738,11 +772,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for persistent system-level or user-level unit ownership.
+None active for persistence ownership of the three known custom causal-path user executables.
 
-All enabled persistent user units are package-owned with no live drop-in overrides.
+All three are proven local-only filesystem state under `~/.local/bin`, with no tracked executable source found in the current canonical/historical repositories checked.
 
-The next selected branch is custom user executable ownership, because the proven login/session/application paths already depend on user-local executables such as `~/.local/bin/openbox-session-start`, `~/.local/bin/secure-launch`, and `ds`. Their persistence/source-of-truth relationship is not yet fully mapped.
+The next unresolved boundary inside this same causal area is the Drive Sync implementation that `ds` controls. This is already known to be an independent component and P2 when failed; discovery may map its ownership without treating the failed state as an interrupt.
 
 ## DECISIONS
 
@@ -777,21 +811,18 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Begin bounded read-only discovery of custom user executables that already participate in proven causal paths.
+Map only the ownership of the independent Drive Sync component already referenced by `ds`.
 
-Start only with the known path-bearing commands:
-- `~/.local/bin/openbox-session-start`;
-- `~/.local/bin/secure-launch`;
-- the resolved executable for `ds`.
+Identify the effective user-unit fragments for:
+- `drive-sync.service`;
+- `drive-sync.timer`;
 
-Determine for each:
-- exact live path;
-- file/symlink identity;
-- whether it is tracked by the canonical/historical repositories already known to the project;
-- whether its current persistence/source-of-truth is only local state.
+and classify fragment path, drop-ins, and package ownership versus local/unowned state.
 
-Do not inventory all of `~/.local/bin` yet. Do not refactor or move scripts.
+Do not debug the known failed service state yet; it remains P2 and deferred unless ownership discovery reveals a P0/P1 issue.
+
+Do not inspect unrelated local scripts or user units.
 
 ## PROOF EXPECTED
 
-Enough evidence to classify the persistence/ownership source of these already-proven custom executables without expanding into unrelated local scripts.
+For `drive-sync.service` and `drive-sync.timer`: effective fragment path, drop-in state, and package owner or explicit local/unowned classification.
