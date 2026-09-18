@@ -383,6 +383,41 @@ This inventory proves persistent enablement state only. A preset value of `disab
 
 Previously proven evidence already classifies `getty@.service` as package-owned by `systemd 261.3-1`; do not re-probe that unit merely to repeat ownership proof.
 
+### Closed enabled system-unit ownership classification
+Latest live proof classifies the five previously unresolved enabled units:
+
+- `NetworkManager-dispatcher.service`
+  - fragment: `/usr/lib/systemd/system/NetworkManager-dispatcher.service`;
+  - no drop-ins;
+  - owned by `networkmanager 1.58.1-1`.
+
+- `NetworkManager.service`
+  - fragment: `/usr/lib/systemd/system/NetworkManager.service`;
+  - no drop-ins;
+  - owned by `networkmanager 1.58.1-1`.
+
+- `systemd-timesyncd.service`
+  - fragment: `/usr/lib/systemd/system/systemd-timesyncd.service`;
+  - no drop-ins;
+  - owned by `systemd 261.3-1`.
+
+- `wifi-off-at-boot.service`
+  - fragment: `/etc/systemd/system/wifi-off-at-boot.service`;
+  - no drop-ins;
+  - no pacman package owns the fragment;
+  - therefore this is current local persistent system state.
+
+- `systemd-userdbd.socket`
+  - fragment: `/usr/lib/systemd/system/systemd-userdbd.socket`;
+  - no drop-ins;
+  - owned by `systemd 261.3-1`.
+
+Combined with previously persisted ownership for `getty@.service`, the entire six-unit enabled persistent inventory is now classified:
+- package-owned: `getty@.service`, `NetworkManager-dispatcher.service`, `NetworkManager.service`, `systemd-timesyncd.service`, `systemd-userdbd.socket`;
+- local/unowned: `wifi-off-at-boot.service`.
+
+No enabled unit in this bounded inventory has a live drop-in override.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -614,16 +649,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-The persistent enabled system-unit set is now known, but ownership classification is incomplete.
+The enabled persistent system-unit ownership set is fully classified.
 
-`getty@.service` is already proven package-owned by systemd and must be reused.
+Only one enabled unit is local persistent state: `wifi-off-at-boot.service`.
 
-For the remaining enabled units, the missing facts are:
-- effective fragment path;
-- any live drop-in override;
-- package ownership of the effective fragment, or proof that it is local/unowned.
-
-Do not infer local/custom ownership from preset state alone.
+Its ownership mechanism is known, but its actual responsibility, execution target, and activation relationship are not yet mapped. That is the only active service-ownership branch.
 
 ## DECISIONS
 
@@ -658,17 +688,16 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Classify ownership only for the five enabled units whose effective unit-file ownership is not already persisted:
-- `NetworkManager-dispatcher.service`;
-- `NetworkManager.service`;
-- `systemd-timesyncd.service`;
-- `wifi-off-at-boot.service`;
-- `systemd-userdbd.socket`.
+Inspect only the local persistent unit `wifi-off-at-boot.service` to determine its actual responsibility and activation relationship.
 
-Use one bounded read-only batch to obtain effective `FragmentPath`, `DropInPaths`, and package ownership of each fragment when package-managed.
+Read the unit content and current systemd-resolved execution/enablement metadata. Do not inspect unrelated package-owned enabled units again.
 
-Do not re-probe `getty@.service`; its ownership is already proven.
+Do not mutate, disable, rewrite, or judge whether the unit should exist yet.
 
 ## PROOF EXPECTED
 
-For each of the five units: effective fragment path, whether a drop-in exists, and package owner or explicit unowned/local classification.
+Enough evidence to identify:
+- what the local unit executes;
+- its ordering/activation relationship;
+- whether it is currently active or one-shot/inactive by design;
+- the next ownership discriminator, if its ExecStart delegates to another executable.
