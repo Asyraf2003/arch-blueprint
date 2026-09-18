@@ -368,6 +368,21 @@ Therefore the currently proven system-level software ownership model is:
 
 This is current-state evidence only. It does not decide whether Nix should later be introduced, nor whether any foreign package should be removed.
 
+### Persistent enabled system-unit inventory
+Latest live proof enumerated enabled persistent system-level service/socket/timer/path unit files:
+- `getty@.service` — enabled, preset enabled;
+- `NetworkManager-dispatcher.service` — enabled, preset disabled;
+- `NetworkManager.service` — enabled, preset disabled;
+- `systemd-timesyncd.service` — enabled, preset enabled;
+- `wifi-off-at-boot.service` — enabled, preset disabled;
+- `systemd-userdbd.socket` — enabled, preset enabled.
+
+Exactly six unit files matched this bounded inventory.
+
+This inventory proves persistent enablement state only. A preset value of `disabled` does not by itself prove that a unit is locally defined or locally modified.
+
+Previously proven evidence already classifies `getty@.service` as package-owned by `systemd 261.3-1`; do not re-probe that unit merely to repeat ownership proof.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -599,11 +614,16 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for system-level package ownership mechanisms.
+The persistent enabled system-unit set is now known, but ownership classification is incomplete.
 
-Arch/pacman plus yay-managed foreign packages are the only currently proven system package layers. Nix, Flatpak, Snap, and Homebrew are absent from the live system evidence.
+`getty@.service` is already proven package-owned by systemd and must be reused.
 
-The next selected branch is system service ownership. The goal is not to audit every unit, but to identify which persistent enabled system services are part of the machine's operating contract and whether they are package-owned, locally defined, or generated.
+For the remaining enabled units, the missing facts are:
+- effective fragment path;
+- any live drop-in override;
+- package ownership of the effective fragment, or proof that it is local/unowned.
+
+Do not infer local/custom ownership from preset state alone.
 
 ## DECISIONS
 
@@ -638,12 +658,17 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Begin bounded read-only discovery of persistent system service ownership.
+Classify ownership only for the five enabled units whose effective unit-file ownership is not already persisted:
+- `NetworkManager-dispatcher.service`;
+- `NetworkManager.service`;
+- `systemd-timesyncd.service`;
+- `wifi-off-at-boot.service`;
+- `systemd-userdbd.socket`.
 
-First enumerate only enabled system-level unit files that survive reboot, excluding user units. This is a discovery inventory step, not a health audit and not a request to inspect every active/static unit.
+Use one bounded read-only batch to obtain effective `FragmentPath`, `DropInPaths`, and package ownership of each fragment when package-managed.
 
-Do not enable, disable, restart, stop, mask, or clean any service.
+Do not re-probe `getty@.service`; its ownership is already proven.
 
 ## PROOF EXPECTED
 
-A current list of enabled persistent system unit files sufficient to choose the next service-ownership discriminator without opening unrelated runtime/static dependencies.
+For each of the five units: effective fragment path, whether a drop-in exists, and package owner or explicit unowned/local classification.
