@@ -1697,7 +1697,42 @@ internal eDP panel
 → live Openbox XF86MonBrightnessDown/Up keybinds
 ```
 
-Remaining ownership proof is narrow: package owner of the live `amdgpu` module and `brightnessctl` executable, plus classification of the live Openbox rc.xml as local/user state rather than package-owned system state. Do not inspect unrelated LED devices or keyboard hotkeys.
+Latest ownership proof closes the remaining display-backlight discriminators:
+- `amdgpu` resolves to `/usr/lib/modules/6.18.52-1-lts/kernel/drivers/gpu/drm/amd/amdgpu/amdgpu.ko.zst`, owned by `linux-lts 6.18.52-1`;
+- `/usr/bin/brightnessctl` is owned by `brightnessctl 0.5.1-3`;
+- live `~/.config/openbox/rc.xml` is not owned by any pacman package and is local user state.
+
+Therefore the display backlight → kernel sysfs → brightnessctl → local Openbox control boundary is CLOSED sufficiently for current Discovery:
+
+```text
+internal eDP panel
+→ amdgpu_bl1
+→ linux-lts `amdgpu`
+→ brightnessctl 0.5.1-3
+→ local ~/.config/openbox/rc.xml
+→ XF86MonBrightnessDown / XF86MonBrightnessUp
+```
+
+No LED-class, Fn-key, ASUS WMI, or brightness-tuning deep-dive is justified from this closed boundary alone.
+
+### Active ASUS hotkey → kernel input → Xorg/libinput → Openbox boundary
+Broader Discovery resumed after the display-backlight boundary closed.
+
+Canonical search found no persisted dedicated ASUS hotkey/Fn-key mapping. However, current-session Xorg evidence already captured `Asus WMI hotkeys` on `/dev/input/event6`, with Xorg applying the package `libinput keyboard catchall` and using input driver `libinput`. This evidence should be reused rather than re-probed.
+
+This boundary is selected next because it is a daily-use laptop control path feeding the already-active Openbox user-control layer, and it has higher current value than optional/on-demand Bluetooth.
+
+Known partial path:
+
+```text
+ASUS firmware/platform hotkeys
+→ /dev/input/event6 (`Asus WMI hotkeys`)
+→ libinput
+→ Xorg
+→ local Openbox keybinding policy (not yet mapped)
+```
+
+Remaining topology discriminators are narrow: identify event6 kernel driver/module ancestry and enumerate only live Openbox XF86/media/Fn-related bindings. Do not alter Fn-lock state, remap keys, or inspect unrelated keyboard devices.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1767,14 +1802,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active display backlight → kernel sysfs → brightnessctl → local Openbox control boundary, resolve only final ownership:
-- resolve the live `amdgpu` module file and pacman owner;
-- resolve the `brightnessctl` executable and pacman owner;
-- classify `~/.config/openbox/rc.xml` as package-owned or local user state without modifying it.
+For the active ASUS hotkey → kernel input → Xorg/libinput → Openbox boundary, obtain only the missing live evidence:
+- walk `/dev/input/event6` sysfs ancestry until real bound driver/module identities are found;
+- list only XF86/media/Fn-related keybind declarations and commands from live `~/.config/openbox/rc.xml`.
 
-Stop after these ownership results. If all components are classified, close this boundary.
+Reuse the already-proven Xorg fact that `Asus WMI hotkeys` is `/dev/input/event6` and uses `libinput`; do not re-probe it.
 
-Do not change brightness, inspect LED-class devices, or expand into unrelated Fn-key handling unless a real gap remains.
+Stop after these results. Do not change Fn-lock state, remap keys, inspect firmware tables, or test unrelated keyboard devices.
 
 ## PROOF EXPECTED
 
