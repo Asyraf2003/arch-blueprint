@@ -1551,7 +1551,19 @@ Latest non-destructive live proof selects the current lid/power branch:
 - the effective config source view shows no uncommented local `HandleLidSwitch*` or `LidSwitchIgnoreInhibited` override in `/etc/systemd/logind.conf`;
 - current inhibitors are NetworkManager and UPower, both for `sleep` in `delay` mode; no captured inhibitor claims `handle-lid-switch`.
 
-Therefore the active ownership branch is ACPI lid input → package-owned systemd-logind, with no currently observed local lid-policy override or lid-specific inhibitor. One discriminator remains: read logind's effective runtime lid-policy properties directly rather than inferring defaults from commented config text.
+Therefore the active ownership branch is ACPI lid input → package-owned systemd-logind, with no currently observed local lid-policy override or lid-specific inhibitor.
+
+Latest D-Bus introspection exposes the runtime lid properties directly:
+- `.HandleLidSwitch = "suspend"`;
+- `.HandleLidSwitchDocked = "ignore"`;
+- `.HandleLidSwitchExternalPower = ""` (no explicit external-power action);
+- `LidSwitchIgnoreInhibited` is not exposed as a Manager D-Bus property in this build.
+
+The follow-up shell loop incorrectly reported `NOT_EXPOSED` for the first three properties because its regex failed to account for the leading `.` printed by `busctl introspect`; those false negatives are discarded. The introspection values themselves are valid evidence.
+
+Official current systemd documentation states that an unset/empty `HandleLidSwitchExternalPower=` is ignored, so `HandleLidSwitch=` remains the applicable action unless the docked/multi-display condition selects `HandleLidSwitchDocked=`. It also documents the default `LidSwitchIgnoreInhibited=yes` when no override is configured. Treat that as upstream behavior combined with the proven absence of a local override, not as a separately exposed live D-Bus property.
+
+One causal discriminator remains before closure: prove that `/dev/input/event0` is tagged by udev as a `power-switch`, because logind only watches lid/key input devices carrying that tag.
 
 Do not trigger suspend, close the lid for testing, inspect ACPI tables, or modify power policy during Discovery.
 
@@ -1623,15 +1635,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active lid/power-event → session policy → suspend boundary, obtain only logind's effective runtime lid-policy properties over D-Bus:
-- `HandleLidSwitch`;
-- `HandleLidSwitchExternalPower`;
-- `HandleLidSwitchDocked`;
-- `LidSwitchIgnoreInhibited`.
+For the active lid/power-event → session policy → suspend boundary, resolve only the final causal discriminator:
+- inspect udev properties/tags for `/dev/input/event0` and determine whether it carries the `power-switch` tag expected by systemd-logind.
 
-Stop after these values. If they are readable and no local override/lid-specific inhibitor exists, evaluate whether this boundary is sufficiently closed without physically triggering suspend.
+Stop after this result. If the tag is present, this boundary can close non-destructively; do not physically close the lid or invoke suspend merely to prove already-determined policy.
 
-Do not close the lid as a test, invoke suspend, inspect ACPI firmware tables, or tune power settings.
+Do not inspect ACPI tables, kernel button internals, or power tuning unless a later symptom makes them causal.
 
 ## PROOF EXPECTED
 
