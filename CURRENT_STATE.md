@@ -54,6 +54,21 @@ Latest live proof:
 
 The previous `systemctl show` invocation became a stopped shell job after printing the needed fields. This did not invalidate the fields already printed and is not currently a workflow blocker.
 
+### Live login PAM content
+Live `/etc/pam.d/login` currently contains:
+- `pam_nologin.so` as requisite;
+- custom-looking `auth sufficient pam_howdy.so`;
+- `system-local-login` includes for auth/account/session/password;
+- optional GNOME Keyring auth/session hooks.
+
+The local pacman cache did not contain the exact `util-linux 2.42.3-1` package archive, so the package baseline could not yet be extracted locally.
+
+Official Arch package metadata confirms:
+- installed/current package version relevant to this checkpoint is `util-linux 2.42.3-1`;
+- `etc/pam.d/login` is shipped by that package.
+
+Do not infer that `pam_howdy.so` is the only local modification until the exact package baseline is diffed.
+
 ### TTY1 package-integrity discriminator
 Latest proof:
 - `/usr/bin/agetty` is owned by `util-linux 2.42.3-1`;
@@ -282,16 +297,18 @@ Historical `arch-blueprint` references also mention files that are absent from c
 
 ## GAP
 
-Current active gap is narrow:
+Current active gap remains exactly one file:
 
 `/etc/pam.d/login` is package-owned but locally modified relative to `util-linux 2.42.3-1`.
 
-Need to determine only:
-- the live PAM behavior in that file;
-- the package baseline for the same file;
-- the behavioral diff between them.
+The live content is known. The exact package baseline is still missing because the package archive was absent from the local pacman cache.
 
-Do not inspect other PAM files/includes unless the diff proves that the local modification delegates to a new boundary that matters to TTY login.
+Need only:
+- obtain the exact `util-linux 2.42.3-1` package archive without installing it;
+- extract `etc/pam.d/login` to temporary storage;
+- diff package baseline against live file.
+
+No other PAM file is in scope unless this diff proves a dependency branch that matters to TTY login.
 
 ## UNKNOWN-GAP
 
@@ -332,41 +349,46 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Run one read-only discriminator that prints the live file and, when available, extracts the package baseline from the local pacman cache:
+Acquire the exact package baseline into temporary storage and diff only the login PAM file.
+
+Use one guarded sequence:
 
 ```bash
-printf '%s\n' '=== LIVE LOGIN PAM ==='
-sed -n '1,220p' /etc/pam.d/login
+set -e
 
-printf '\n%s\n' '=== PACKAGE BASELINE ==='
-pkg="$(find /var/cache/pacman/pkg -maxdepth 1 -type f \
-  -name 'util-linux-2.42.3-1-*.pkg.tar.zst' \
-  -print -quit 2>/dev/null)"
+installed="$(pacman -Q util-linux | awk '{print $2}')"
+url="$(pacman -Sp --print-format '%l' util-linux | head -n1)"
 
-if [[ -n "$pkg" ]]; then
-  printf 'PACKAGE_ARCHIVE=%s\n' "$pkg"
+printf '%s\n' '=== BASELINE PACKAGE URL ==='
+printf 'INSTALLED=%s\nURL=%s\n' "$installed" "$url"
 
-  tmp="$(mktemp -d)"
-  trap 'rm -rf "$tmp"' EXIT
+case "$url" in
+  *"/util-linux-$installed-"*.pkg.tar.zst) ;;
+  *)
+    echo 'STOP: repo package URL does not match installed util-linux version'
+    exit 1
+    ;;
+esac
 
-  bsdtar -xOf "$pkg" etc/pam.d/login > "$tmp/login.package"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
 
-  cat "$tmp/login.package"
+curl -fL "$url" -o "$tmp/util-linux.pkg.tar.zst"
 
-  printf '\n%s\n' '=== LOGIN PAM DIFF ==='
-  diff -u "$tmp/login.package" /etc/pam.d/login || true
-else
-  echo 'PACKAGE_ARCHIVE=NOT_FOUND'
-fi
+bsdtar -xOf "$tmp/util-linux.pkg.tar.zst" etc/pam.d/login \
+  > "$tmp/login.package"
+
+printf '\n%s\n' '=== PACKAGE LOGIN PAM ==='
+cat "$tmp/login.package"
+
+printf '\n%s\n' '=== LOGIN PAM DIFF ==='
+diff -u "$tmp/login.package" /etc/pam.d/login || true
 ```
 
 Stop after the complete output.
 
-Branch rule:
-- package archive found → use the behavioral diff directly;
-- package archive absent → STOP; choose the next minimum method to obtain the package baseline;
-- do not inspect other PAM files in advance.
+The guard prevents comparing against a different repository version. The download and extraction are temporary evidence collection only; nothing is installed or changed under `/etc`.
 
 ## PROOF EXPECTED
 
-The live login PAM content plus package-baseline diff, or `PACKAGE_ARCHIVE=NOT_FOUND`.
+The exact package URL/version guard output, package login PAM content, and live-vs-package diff.
