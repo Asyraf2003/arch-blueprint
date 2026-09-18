@@ -2477,7 +2477,7 @@ No backup, restore, snapshot, export, re-enrollment, package rollback, boot muta
 
 ### Architecture Planning Boundary 8 — change promotion, drift, and validation semantics
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Why this boundary is required:
 - Boundary 1 established Git/repository as canonical desired state;
@@ -2538,6 +2538,25 @@ C. **Continuous reconciliation/enforcement**
    - not justified by current evidence.
 
 Current evidence favors B because it preserves safe live experimentation while keeping canonical ownership explicit and preventing accidental reverse synchronization.
+
+Operator decision:
+- architecture uses an explicit two-origin change workflow without automatic reverse synchronization or continuous reconciliation;
+- canonical-first path: canonical candidate → boundary-appropriate validation → explicit deployment → live proof → accepted deployed state;
+- live-first path: live experiment → observe/test → candidate → review against canonical/current intent → explicit operator promotion → canonical desired state → subsequent deployment again follows canonical-source semantics;
+- live-first experimentation is valid for troubleshooting, hardware discovery, experimentation, and cases where correct behavior cannot be known before real testing;
+- live change is not canonical intent; successful experiment is not canonical intent; GREEN is not automatic promotion;
+- promotion requires explicit operator approval that the behavior becomes desired state;
+- no live → automatic reverse sync → canonical path is allowed, and no background mechanism may silently redefine observed state as desired state;
+- drift detection is observational/read-only; detection is not reconciliation;
+- drift is meaningful only against state/intent within canonical ownership and must be judged by boundary semantics, not raw byte difference;
+- package/generated/native-owned changes are not drift merely because they differ from earlier snapshots;
+- validation is boundary-specific and proportional to risk/blast radius; security/boot/authentication boundaries require stronger proof than ordinary desktop preference;
+- validation mechanism itself remains undecided;
+- continuous reconciliation is not part of current architecture; if system-wide continuous convergence becomes a dominant cross-boundary concern, that is new abstraction pressure for base-OS/NixOS evaluation;
+- hash/semantic drift representation, drift tooling, promotion tooling, Git branch/tag/PR workflow, CI, validation suite, deployment implementation, scheduled drift checks, and migration of existing drift remain undecided;
+- no current drift reconciliation, live→canonical copying, promotion tooling, deployment tooling, or cleanup is authorized during Architecture Planning;
+- existing GREEN remains contract.
+
 
 Cross-boundary rules under B:
 - live change is FACT/observed state until explicitly promoted;
@@ -2609,20 +2628,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Architecture Planning Boundary 8 is at an operator decision gate about change-promotion and drift semantics:
+Boundary 8 is CLOSED as change-promotion/drift/validation semantics.
 
-- A — canonical-first only: every managed change must originate in canonical source before live application;
-- B — explicit two-origin workflow without reverse sync: canonical-first changes are valid, live-first experiments are valid candidate state, but promotion into canonical source is always explicit and validated; drift detection is observational/on-demand or checkpoint-based rather than continuously reconciled;
-- C — continuous reconciliation/enforcement toward canonical state.
+Select Architecture Planning Boundary 9 around development and experimental environment ownership. Evaluate whether current project/toolchain needs justify any local Nix role, while keeping project dependencies project-owned and avoiding promotion of experimental tooling into machine-wide ownership without evidence.
 
-Current evidence favors B.
+Reuse persisted Discovery and repository evidence first. Targeted read-only discovery is allowed only if a missing fact can change the environment-ownership decision.
 
-After Boundary 8, the currently visible remaining Architecture Planning path is:
-- Boundary 9 — development/experimental environment ownership and whether any concrete local Nix role is justified;
-- Boundary 10 — accumulated base-OS pressure checkpoint: retain Arch vs evaluate NixOS/source-level base implications;
-- final synthesis gate — consolidate target ownership architecture and ordered implementation/rollback/proof plan.
-
-This count is evidence-based, not permanently fixed: a targeted GAP may split a boundary, while a concern that proves implementation-only will not become a new architecture boundary.
+No live mutation is authorized.
 
 ## PROOF EXPECTED
 
