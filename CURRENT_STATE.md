@@ -2580,6 +2580,85 @@ Important non-decisions:
 
 No current live drift may be reconciled, imported, overwritten, or promoted during Architecture Planning.
 
+### Architecture Planning Boundary 9 — development and experimental environment ownership
+
+Status: DECISION PENDING.
+
+Prior contracts reused:
+- project dependencies remain project-owned and are not automatically promoted into machine package intent;
+- machine package/capability intent is canonical but native package/tool managers retain runtime ownership;
+- safe live experimentation is valid, but promotion to canonical desired state is explicit;
+- Nix may enter only at a concrete boundary where it materially improves ownership/reproducibility/recovery enough to justify its reconciliation cost;
+- broad Nix package/system ownership is not currently selected.
+
+Targeted project-manifest evidence:
+- `Asyraf2003/GlassPos` has project-local Composer dependency ownership through `composer.json`, including PHP `^8.2`;
+- `Asyraf2003/schoolai` has Composer ownership plus npm/Vite dependency ownership through `composer.json` and `package.json`, including PHP `^8.3`;
+- `Asyraf2003/meawpos-api` has Go module ownership through `go.mod`, including Go language version `1.26.2`;
+- `Asyraf2003/kotlin-hyperpos` has Gradle/Kotlin/Android plugin ownership through Gradle files;
+- current machine evidence separately shows a user-local NVM-owned Node runtime;
+- repository search across the accessible user repositories found no current `flake.nix`, `shell.nix`, `.tool-versions`, `mise.toml`, devcontainer definition, Dockerfile, or common Compose file acting as a project-environment owner.
+
+Architectural distinctions required:
+
+1. **Project dependency graph**
+   - Composer/npm/Go modules/Gradle and equivalent project-native manifests own project dependency intent.
+   - Their lockfiles/native resolution state remain project lifecycle concerns.
+
+2. **Toolchain/environment envelope**
+   - runtime/compiler/interpreter versions, SDKs, system libraries, external services, and environment variables needed to execute the project are a distinct boundary from project dependency graphs.
+   - ownership may remain with host/native tool managers when requirements are simple and compatible.
+
+3. **Experimental environment**
+   - temporary or project-specific tooling must not be promoted automatically into machine package intent.
+   - environment isolation is valuable only when it removes real conflict, reproducibility, or experimentation cost.
+
+4. **Local Nix role**
+   - Nix is eligible only as a project-local environment envelope when a concrete project proves meaningful need for isolation, conflicting versions, reproducible system dependencies, disposable experimentation, or environment composition that native project/tool managers do not handle cleanly.
+   - using Nix for a project does not automatically transfer project dependencies, machine packages, system services, or host configuration to Nix ownership.
+
+Architectural pressure:
+- ownership: current project dependencies already have clear native owners;
+- coupling: project manifests are local to projects and currently avoid system-wide ownership;
+- reproducibility value: project dependency manifests already provide meaningful reproducibility, while full environment reproducibility is not yet proven deficient;
+- experiment frequency: development work changes frequently, making isolation potentially valuable in selected cases;
+- reconciliation burden: adopting Nix as a default environment owner would add a new toolchain/PATH/environment layer across projects without a proven current need;
+- state complexity: current evidence spans PHP/Node/Go/Kotlin stacks, but heterogeneity alone is not proof that native managers are failing;
+- abstraction pressure: local Nix is plausible as a future per-project capability, but no current concrete project boundary proves it necessary.
+
+Candidate ownership models:
+
+A. **Project-native + native host/user toolchain ownership; no selected Nix role yet**
+   - project manifests own project dependencies;
+   - pacman/native user-local managers own host toolchains/runtime trees;
+   - environment requirements may be documented/canonicalized per project using native semantics;
+   - Nix remains an allowed future candidate only when a concrete project exposes a decision-relevant environment problem;
+   - no permanent Nix layer is introduced merely because multiple languages exist.
+
+B. **Nix as a default approved project-environment envelope**
+   - project dependency manifests remain native, but Nix dev shells/environments become the normal outer environment mechanism;
+   - improves reproducibility/isolation consistency;
+   - introduces an additional environment owner across projects before current evidence demonstrates recurring conflicts or reconstruction failures.
+
+C. **Broad Nix ownership for development software/toolchains**
+   - move substantial developer runtimes/tools from pacman/NVM/native managers into Nix;
+   - creates broad package/toolchain dual ownership and approaches the project's base-OS evaluation threshold.
+
+Current evidence favors A. This is not a rejection of Nix: it means no current concrete development boundary has crossed the threshold needed to make Nix part of the target architecture. A future project may reopen a local Nix boundary with targeted evidence.
+
+Important non-decisions:
+- exact per-project environment documentation/schema;
+- toolchain pinning policy;
+- PHP/Node/Go/JDK/Android SDK version-manager choices;
+- database/service development environment;
+- container use;
+- local Nix implementation for a future project;
+- CI environment;
+- project secrets;
+- migration of existing projects.
+
+No Nix installation, toolchain migration, project manifest rewrite, containerization, package change, or development-environment mutation is authorized during Architecture Planning.
+
 ## DECISIONS
 
 - Operator decision: Broad Discovery is CLOSED.
@@ -2628,13 +2707,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Boundary 8 is CLOSED as change-promotion/drift/validation semantics.
+Architecture Planning Boundary 9 is at an operator decision gate about development/experimental environment ownership:
 
-Select Architecture Planning Boundary 9 around development and experimental environment ownership. Evaluate whether current project/toolchain needs justify any local Nix role, while keeping project dependencies project-owned and avoiding promotion of experimental tooling into machine-wide ownership without evidence.
+- A — keep project-native dependency ownership plus native host/user toolchain managers; do not select a Nix role yet, but allow a future project-local Nix boundary when concrete evidence justifies it;
+- B — make Nix a default approved project-environment envelope across projects while keeping project dependency manifests native;
+- C — move broad development software/toolchain ownership into Nix.
 
-Reuse persisted Discovery and repository evidence first. Targeted read-only discovery is allowed only if a missing fact can change the environment-ownership decision.
+Current evidence favors A because current project manifests already own dependencies clearly and no concrete recurring environment conflict/recovery failure has yet justified permanent Nix machinery.
 
-No live mutation is authorized.
+After Boundary 9, Boundary 10 is the accumulated base-OS pressure checkpoint, followed by final architecture synthesis.
 
 ## PROOF EXPECTED
 
