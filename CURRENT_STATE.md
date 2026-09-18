@@ -86,13 +86,56 @@ There is no hidden automatic `startx` trigger in the proven path.
 - `dot` command was not present in PATH during live proof.
 
 ### Openbox live-vs-historical comparison
-Latest discriminator:
-- `rc.xml` → DIFFERS from historical dotfiles version.
-- `autostart` → DIFFERS from historical dotfiles version.
-- `environment` → IDENTICAL to historical dotfiles version.
+- `environment` is identical to the historical dotfiles version.
+- `rc.xml` differs behaviorally:
+  - Brave, Chromium, Steam, Telegram, and WhatsApp are delegated to `~/.local/bin/secure-launch` instead of being launched directly.
+  - ChatGPT has a live keybinding that also delegates to `secure-launch`.
+- `autostart` differs behaviorally:
+  - live autostart runs `dbus-update-activation-environment --systemd --all`;
+  - live autostart runs `thunar --daemon`;
+  - live autostart sets wallpaper through `feh`;
+  - historical explicit startup of PipeWire/WirePlumber/PipeWire Pulse and GTK portal is absent from live autostart.
 
-This does not make dotfiles canonical.
-It only establishes per-file relationship.
+This does not make historical dotfiles canonical.
+It establishes the current behavioral drift only.
+
+### Application-launch authentication boundary
+Live `~/.local/bin/secure-launch` is a custom executable used by Openbox keybindings.
+
+Its proven behavior:
+- select an allowlisted application command;
+- try `pamtester browser-auth "$USER" authenticate`;
+- if that fails, collect the user password through `rofi`;
+- authenticate the password through `pamtester system-auth`;
+- execute the selected application only after successful authentication.
+
+The custom PAM service `/etc/pam.d/browser-auth`:
+- is not owned by any pacman package;
+- uses `pam_howdy.so` as `sufficient`;
+- falls through to `system-auth`.
+
+`/usr/lib/security/pam_howdy.so` is owned by `howdy-git r592.d3ab993-1`.
+
+No `secure-launch`, `browser-auth`, or `pam_howdy.so` reference was found in the checked `arch-blueprint` or historical `dotfiles` repositories.
+
+Openbox therefore owns the keybinding/delegation point, not the face-recognition implementation.
+
+### Session services displaced from historical Openbox autostart
+At the latest live proof:
+- `pipewire.service` active; triggered by `pipewire.socket`;
+- `pipewire-pulse.service` active; triggered by `pipewire-pulse.socket`;
+- `wireplumber.service` active and enabled;
+- `xdg-desktop-portal.service` active;
+- `xdg-desktop-portal-gtk.service` active.
+
+The systemd user environment contained:
+- `DBUS_SESSION_BUS_ADDRESS`;
+- `DISPLAY=:0`;
+- `XAUTHORITY=/home/asyraf/.Xauthority`.
+
+`XDG_CURRENT_DESKTOP` was not present in that proof.
+
+No current symptom makes the missing variable a blocker, so it is not an active investigation target.
 
 ## CONFLICT
 
@@ -104,21 +147,22 @@ Historical `arch-blueprint` references also mention files that are absent from c
 
 ## GAP
 
-Current active Discovery gap:
+The Openbox behavioral-drift gap is closed sufficiently for Discovery:
+- application-launch policy delegates to the independent `secure-launch` / PAM / Howdy boundary;
+- session audio/portal services remain active under systemd user ownership rather than requiring the historical explicit autostart commands;
+- live Openbox autostart directly owns only the currently observed session-environment propagation, Thunar daemon launch, and wallpaper launch.
 
-Determine the behavioral drift in:
-- live `~/.config/openbox/rc.xml` versus historical `dotfiles/openbox/rc.xml`;
-- live `~/.config/openbox/autostart` versus historical `dotfiles/openbox/autostart`.
+Next adjacent gap:
 
-The purpose is NOT cleanup.
-The purpose is to discover current Openbox ownership/evolution and the next relevant dependency boundary.
+Determine whether Bash is the configured login shell for the operator before treating live `~/.bash_profile` and `~/.bashrc` as part of the proven TTY → manual `startx` causal path.
 
-`environment` does not need further comparison now because it is already proven identical.
+Do not diff or analyze those files until the login shell is proven.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
-The current causal boundary is known: active Openbox user configuration.
+
+The next discriminator is known: configured operator login shell.
 
 ## DECISIONS
 
@@ -130,6 +174,8 @@ The current causal boundary is known: active Openbox user configuration.
 - No dotfiles v2 during current Discovery phase.
 - Drive Sync is independent; Openbox only invokes its lifecycle switch.
 - Manual `startx` is intentional current operator workflow.
+- Openbox keybindings may delegate application-launch authentication to `secure-launch`; this does not make Openbox the owner of PAM/Howdy.
+- Do not restore historical Openbox autostart commands merely because they are absent from the live file while the corresponding services remain active elsewhere.
 
 ## GREEN
 
@@ -137,6 +183,8 @@ Preserve unless explicitly reconsidered:
 - Arch live base is working.
 - Manual TTY → `startx` → Openbox flow works.
 - Current Openbox session works.
+- Current application-launch authentication path is part of the observed live behavior and must not be normalized away during Discovery.
+- PipeWire/WirePlumber/portal services are currently active.
 - Existing live user environment behavior should not be normalized merely to match historical dotfiles.
 - `PROJECT_DOCTRINE.md` and `AGENTS.md` are canonical and synchronized to the local `arch-blueprint` checkout.
 
@@ -149,21 +197,19 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Read-only diff of ONLY the two Openbox files already proven to differ:
+Prove the configured login shell only:
 
 ```bash
-diff -u   "$HOME/projects/arch/dotfiles/openbox/rc.xml"   "$HOME/.config/openbox/rc.xml" || true
-
-printf '\n=== AUTOSTART DIFF ===\n'
-
-diff -u   "$HOME/projects/arch/dotfiles/openbox/autostart"   "$HOME/.config/openbox/autostart" || true
+printf '%s\n' '=== LOGIN SHELL ==='
+getent passwd "$USER" | awk -F: '{print "USER=" $1 "\nLOGIN_SHELL=" $7}'
 ```
 
 Stop after this output.
-Do not fix or normalize either side.
+
+If the configured login shell is Bash, the next branch may inspect the already-known live-vs-historical Bash startup-file drift.
+
+If it is not Bash, do not inspect Bash startup files as though they were proven owners of the TTY login path.
 
 ## PROOF EXPECTED
 
-The two diffs above.
-
-The next decision must be based on what behavioral ownership/dependencies those diffs reveal.
+The `LOGIN_SHELL` output above.
