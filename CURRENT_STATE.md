@@ -1536,6 +1536,15 @@ Remaining ownership proof is narrow: package ownership of the two actual kernel 
 
 Do not tune gestures, acceleration, tapping, scrolling, palm rejection, or inspect unrelated external input devices.
 
+### Active lid/power-event → session policy → suspend boundary
+Broader Discovery resumed after the internal touchpad boundary closed.
+
+Repository search found no current persisted live proof for lid-switch ownership, systemd-logind lid policy, active sleep inhibitors, or the current suspend path. Historical `docs/10-services-baseline.md` mentions `acpid.service`, but the already-proven current enabled-system-unit inventory does not include `acpid.service`; therefore that historical note must not be treated as current live ownership.
+
+This boundary is selected next because lid/power handling is a hardware-specific laptop lifecycle path with high causal and recoverability value. It outranks inactive Bluetooth and generic peripheral inventory.
+
+First obtain only enough live evidence to identify the current lid input device, active logind service/policy, and any active inhibitor that can override lid handling. Do not trigger suspend, close the lid for testing, or modify power policy during Discovery.
+
 None active for the UEFI/NVRAM fallback boundary.
 
 The ESP contains a signed standard fallback systemd-boot path, so loss of the current firmware NVRAM entry does not leave the disk without a standard fallback EFI loader path.
@@ -1604,13 +1613,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active internal touchpad → kernel input → libinput → Xorg boundary, resolve only final ownership:
-- package owner of the live `hid_multitouch` module file;
-- package owner of the live `i2c_hid_acpi` module file;
-- package owner of `/usr/lib/xorg/modules/input/libinput_drv.so` if present;
-- whether `/etc/X11/xorg.conf.d/30-touchpad.conf` is package-owned or local persistent state.
+For the active lid/power-event → session policy → suspend boundary, obtain only the minimum non-destructive live proof:
+- identify the kernel input device(s) named `Lid Switch` and their sysfs ancestry;
+- record `systemd-logind.service` active state, fragment path, and package ownership;
+- read the effective lid-related logind configuration;
+- list current sleep/lid inhibitors.
 
-Stop after these ownership results. If all active components are classified, close the touchpad boundary. Do not inspect `i2c_designware`, gesture tuning, or unrelated input devices unless a real ownership gap remains.
+Stop after this proof. Do not trigger suspend, close the lid as a test, inspect firmware ACPI tables, or tune power-management settings until these results select a real branch.
 
 ## PROOF EXPECTED
 
