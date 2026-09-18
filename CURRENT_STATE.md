@@ -2673,6 +2673,123 @@ Important non-decisions:
 
 No Nix installation, toolchain migration, project manifest rewrite, containerization, package change, or development-environment mutation is authorized during Architecture Planning.
 
+### Architecture Planning Boundary 10 — base-OS pressure checkpoint
+
+Status: DECISION PENDING.
+
+Purpose:
+Evaluate accumulated architecture pressure from Boundaries 1–9. This is not a distro feature comparison and must not be decided by counting how many concerns a distro can declaratively express.
+
+Accumulated decisions and pressure:
+
+1. **Canonical desired state**
+   - Git/repository owns operator-authored desired state.
+   - No system-wide configuration engine has been selected.
+
+2. **Deployment**
+   - desired state is materialized explicitly into separate live/runtime state;
+   - no direct source/runtime identity is required;
+   - no automatic reverse synchronization or reconciliation daemon is selected.
+
+3. **Private/security state**
+   - ownership is split by native lifecycle;
+   - generated credentials, keys, authentication enrollment, and biometric state remain native-owner state rather than being pulled into one declarative secrets domain.
+
+4. **System configuration**
+   - operator-authored local policy may be Git-canonical;
+   - package/upstream remains owner of package baselines;
+   - generated state remains generator-owned;
+   - native override/drop-in semantics are preferred when they actually exist.
+
+5. **Software/packages**
+   - pacman remains the native Arch package owner/executor;
+   - AUR provenance does not create a second installed-package owner;
+   - Nix is not a broad package owner;
+   - user-local toolchain managers keep their native runtime ownership.
+
+6. **Service lifecycle**
+   - systemd/package presets/defaults remain native baseline;
+   - Git owns only explicit operator lifecycle intent;
+   - generated activation/runtime state remains systemd-owned;
+   - manual/on-demand workflows are valid and preserved.
+
+7. **Recovery**
+   - recovery/rollback is layered by ownership/lifecycle;
+   - no universal snapshot/generation owner is selected;
+   - coordinated whole-system generations are not currently a dominant requirement.
+
+8. **Change promotion/drift**
+   - canonical-first and live-first experimentation are both valid;
+   - promotion is explicit;
+   - drift detection is observational rather than continuously reconciled;
+   - no system-wide convergence engine is selected.
+
+9. **Development environments**
+   - project dependencies stay project-native;
+   - native host/user toolchain managers remain current owners;
+   - Nix is eligible only for a future project-local boundary with concrete evidence;
+   - heterogeneity alone did not justify a default Nix environment layer.
+
+Base-pressure assessment using project criteria:
+
+- **ownership:** current target model aligns naturally with Arch/pacman/systemd/native subsystem ownership and does not require a competing global owner;
+- **coupling:** added architecture is intentionally local and boundary-specific rather than cross-system;
+- **state complexity:** canonical operator intent is much smaller than total live/package/runtime state and does not currently need whole-machine generation semantics;
+- **recovery cost:** layered recovery is accepted; lack of atomic whole-system rollback is not currently proven to be a blocking recurring cost;
+- **reproducibility value:** high where operator intent matters, but the project explicitly does not require total machine state to be declaratively reproduced;
+- **rollback value:** important but boundary-specific; coordinated global generations are not selected as a requirement;
+- **reconciliation burden:** current decisions deliberately avoid dual ownership and background convergence; introducing Nix broadly now would increase rather than reduce reconciliation burden;
+- **hardware specificity:** laptop-specific behavior is mostly handled through native kernel/systemd/Xorg/package boundaries and does not currently require source-level distro ownership;
+- **experiment frequency:** live-first experimentation remains important, and current architecture supports it without a global declarative controller;
+- **abstraction pressure:** insufficient for NixOS or a source-based base at present.
+
+NixOS threshold check:
+- Nix has NOT become a dominant system concern;
+- significant pacman/Nix dual ownership does NOT exist;
+- no broad Nix development-environment ownership exists;
+- no custom system-wide reconciliation/generation machinery has been selected;
+- continuous convergence and coordinated whole-system generations are explicitly not current requirements.
+
+Gentoo/source-level threshold check:
+- source/build specialization is NOT a dominant cross-boundary concern;
+- current hardware-specific paths are functioning through existing native kernel/package mechanisms;
+- no repeated patch/USE/build-flag/source customization requirement is proven to justify source-based base ownership.
+
+Candidate base decisions:
+
+A. **Retain Arch as target base**
+   - Arch remains incumbent/preferred base for the target architecture;
+   - pacman/systemd/native subsystem lifecycle remain primary system owners;
+   - Git-canonical operator intent and explicit materialized deployment are layered above those native owners;
+   - local Nix and source-level mechanisms remain eligible future boundary tools when concrete evidence justifies them;
+   - base-OS decision may be reopened only when accumulated architecture pressure materially changes.
+
+B. **Open a bounded NixOS base evaluation before implementation**
+   - justified only if current planning already demonstrates dominant need for system-wide generations, convergence, Nix ownership, or coordination;
+   - current evidence does not demonstrate that threshold.
+
+C. **Open a bounded source-oriented/Gentoo base evaluation before implementation**
+   - justified only if source/build/hardware specialization is already a dominant concern;
+   - current evidence does not demonstrate that threshold.
+
+Current evidence strongly favors A.
+
+Choosing A does not declare Arch permanently immutable. It closes the current base-selection checkpoint for this architecture version under current evidence. Re-evaluation remains evidence-triggered rather than preference-triggered.
+
+Important non-decisions that remain implementation planning rather than base-selection questions:
+- repository layout;
+- deployment tooling;
+- drift tooling;
+- validation suites;
+- package/capability manifest representation;
+- privileged deployment;
+- rollback implementation;
+- recovery tooling;
+- per-boundary private-state recovery;
+- exact migration sequence.
+
+No distro migration, Nix installation, source-based rebuild, package change, or live-system mutation is authorized during Architecture Planning.
+
 ## DECISIONS
 
 - Operator decision: Broad Discovery is CLOSED.
@@ -2721,16 +2838,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Boundary 9 is CLOSED as development/experimental environment ownership.
+Architecture Planning Boundary 10 is at the base-OS decision gate:
 
-Open Architecture Planning Boundary 10 as the base-OS pressure checkpoint.
+- A — retain Arch as the target base for this architecture version; keep Nix/source-level mechanisms eligible only as future evidence-backed local tools, with base re-evaluation triggered by accumulated pressure;
+- B — open a bounded NixOS base evaluation before implementation;
+- C — open a bounded source-oriented/Gentoo base evaluation before implementation.
 
-Boundary 10 must not compare distro feature lists. It must aggregate the actual architecture pressure produced by Boundaries 1–9 and decide whether:
-- Arch remains the preferred/incumbent base with local/native ownership semantics;
-- evidence justifies a bounded evaluation of NixOS as a base because Nix/system-wide generation/reconciliation has become a dominant concern;
-- evidence justifies a source-oriented/Gentoo-style base evaluation because source/build/hardware specialization has become dominant.
+Current evidence strongly favors A because Boundaries 1–9 consistently selected native ownership, explicit local intent, layered recovery, no continuous reconciliation, no broad Nix ownership, and no dominant source-build specialization.
 
-No live mutation is authorized.
+After Boundary 10 is decided, no new architecture boundary is currently known to be required. The next step is final architecture synthesis and an ordered implementation plan with rollback/proof gates. Implementation still requires explicit operator approval after synthesis.
 
 ## PROOF EXPECTED
 
