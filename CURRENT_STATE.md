@@ -1802,6 +1802,27 @@ Classification:
 
 Howdy implementation, persistence, and enrolled-model ownership are now closed sufficiently for current Discovery.
 
+### Discovery sufficiency checkpoint
+Method review against `PROJECT_DOCTRINE.md` and `AGENTS.md` finds broad Discovery has reached minimum sufficient evidence for the next architectural decision.
+
+Evidence basis:
+- boot entry, initrd handoff, PID 1, target chain, TTY/login, Bash/startx, and Openbox ownership are mapped sufficiently;
+- root storage/mount persistence and zram swap activation are mapped sufficiently;
+- package/software ownership layers and enabled system/user unit ownership are classified;
+- local Wi-Fi lifecycle policy and Wi-Fi hardware path are mapped;
+- graphical GPU/Xorg, audio, camera/Howdy, touchpad, lid/suspend policy, battery/AC/UPower, display backlight, and ASUS hotkey paths are mapped sufficiently;
+- application-launch authentication and key local persistence/recoverability boundaries are mapped;
+- current unresolved findings are P2/deferred, with no P0/P1 blocker open.
+
+No remaining unmapped subsystem is currently proven to be necessary for the next architecture decision. Bluetooth, deeper Fn-label mapping, battery-health/tuning, ACPI internals, and similar optional branches would be completeness work unless a later decision or symptom makes them causal.
+
+Classification:
+- broad hardware/peripheral expansion: `premature / redundant` unless tied to a concrete next decision;
+- current technical GAP blocking phase progression: none proven;
+- current unresolved boundary: operator policy decision on whether to end broad Discovery and begin a bounded decision/planning phase.
+
+Do not change `Phase: DISCOVERY` until the operator explicitly authorizes the phase transition.
+
 ## DECISIONS
 
 - Current working hypothesis: Arch-native, Nix-assisted, Gentoo-aware.
@@ -1838,11 +1859,11 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Do not automatically open another hardware/peripheral boundary. Perform a Discovery sufficiency review against `PROJECT_DOCTRINE.md`, `AGENTS.md`, the closed boundaries in this file, and current P2 interrupts.
+STOP broad technical probing. The next boundary is an operator policy decision:
+- remain in DISCOVERY only if the operator names a concrete unresolved subsystem/decision whose evidence can change the architecture decision; or
+- explicitly end broad DISCOVERY and move to a bounded planning/decision phase using the evidence already persisted here.
 
-The next decision is whether current evidence is already sufficient to end broad Discovery and move to a bounded decision/planning phase, or whether one material architectural boundary remains genuinely decision-relevant. Optional/on-demand subsystems such as Bluetooth must not be opened merely because they are unmapped.
-
-No additional live CLI probe is authorized until that sufficiency review identifies a concrete GAP whose result could alter the next architectural decision.
+No further live CLI probe is justified before that decision. Optional/on-demand subsystems must not be opened for completeness alone.
 
 ## PROOF EXPECTED
 
