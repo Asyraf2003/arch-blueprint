@@ -202,6 +202,35 @@ Therefore the live PID 1 executable and package ownership are proven and this bo
 
 The earlier unprivileged `readlink -f /proc/1/exe` empty result is superseded only for this discriminator; the already-proven identity/cmdline/init-entry facts remain valid and must not be re-probed without a new staleness reason.
 
+### Closed coarse pre-PID1 boot-entry boundary
+Latest live proof:
+- firmware reports UEFI 2.90 on x64;
+- Secure Boot is enabled;
+- TPM2 support is present;
+- `bootctl status` reports a measured UKI and measured OS;
+- current stub is `systemd-stub 261.3-1-arch`;
+- current stub path is `/EFI/Linux/arch-linux.efi` on the ESP;
+- the active EFI boot entry `Arch Linux UKI Direct` points directly to that same UKI;
+- the default Boot Loader Specification Type #2 entry is `arch-linux.efi`, version `7.2.6-arch2-1`;
+- the effective kernel command line is:
+  `rd.luks.name=e0ce7874-422c-47a1-be1d-01c22e05b022=cryptroot root=/dev/mapper/cryptroot rw rd.luks.options=e0ce7874-422c-47a1-be1d-01c22e05b022=tpm2-device=auto`;
+- `systemd-analyze time` reports a distinct initrd phase of 3.944s before userspace;
+- the already-proven host PID 1 command line contains `--switched-root`.
+
+Therefore the currently booted path is proven at coarse granularity as:
+
+```text
+UEFI firmware
+→ direct EFI boot entry
+→ /EFI/Linux/arch-linux.efi
+→ systemd-stub UKI
+→ kernel + initrd phase
+→ switch-root
+→ host /usr/lib/systemd/systemd as PID 1
+```
+
+This does not yet prove which initrd implementation/process performs the pre-switch-root userspace handoff. Do not infer mkinitcpio hook composition, initrd PID 1 implementation, LUKS unlock actor, or TPM policy details until separately proven.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -433,9 +462,12 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-The directly adjacent pre-PID1 boot handoff has not yet been mapped sufficiently in this canonical handoff.
+The coarse firmware → UKI → kernel/initrd → switch-root → host PID 1 path is now proven.
 
-The relevant boundary is known only at a coarse level: determine how the currently booted kernel/userspace path reaches the proven systemd PID 1 without assuming the bootloader, initramfs, UKI, encryption, or firmware chain from historical knowledge.
+The remaining directly adjacent unknown is narrower:
+- which initrd implementation/process owns the pre-switch-root userspace handoff into the already-proven host systemd PID 1.
+
+Do not expand into LUKS internals, TPM policy, Secure Boot key management, bootloader configuration, or initramfs build policy unless that evidence becomes causal to this handoff decision.
 
 ## DECISIONS
 
@@ -470,12 +502,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Remain in Discovery and map only the directly adjacent pre-PID1 boot handoff.
+Resolve only the remaining initrd handoff discriminator immediately before host PID 1.
 
-Start with a bounded read-only discovery probe that can reveal the currently booted kernel command line and boot/initramfs metadata without assuming the bootloader, UKI, encryption, or firmware path.
+Use the smallest read-only proof that can identify the initrd userspace implementation/process responsible for the pre-switch-root phase.
 
-Do not re-probe the now-closed PID 1 identity/package boundary.
+Do not re-probe firmware, Secure Boot, the UKI path, kernel command line, initrd presence/timing, or host PID 1 ownership already persisted above.
 
 ## PROOF EXPECTED
 
-Enough live boot metadata to identify the next causal boundary immediately before the proven systemd PID 1, or to show which single discriminator is still missing before that boundary can be classified.
+A concrete initrd userspace identity/handoff record tied to the current boot, sufficient to classify what owns the pre-switch-root transition into host systemd PID 1.
