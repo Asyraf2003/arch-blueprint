@@ -781,6 +781,19 @@ Therefore the enrolled `.dat` file is JSON-backed application state used directl
 
 Its exact serialized fields and whether they contain biometric embeddings/templates are not yet proven. Do not inspect the enrolled file itself; inspect only package-owned implementation code.
 
+### Howdy enrolled-model JSON semantics, partial
+Latest live package-code proof:
+- `cli/add.py` constructs each enrolled model record as:
+  - `time`;
+  - `label`;
+  - `id`;
+  - `data` initialized as an empty list;
+- `compare.py` loads the per-user JSON file and, for every model, executes:
+  `encodings += model["data"]`;
+- therefore the `data` field from the enrolled JSON file is directly consumed as the known-encoding set for face comparison/authentication.
+
+This proves that the guest-readable file contains authentication-relevant model data, but the exact values serialized into `data` are not yet proven from the captured code slice because the enrollment code that populates and writes `insert_model["data"]` was not included.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -1014,9 +1027,9 @@ No specific active GAP remains at this checkpoint.
 
 Howdy persistence ownership and guest readability are proven.
 
-The installed implementation shows that the enrolled `.dat` file is JSON-backed state loaded directly by Howdy's authentication comparison path.
+The installed implementation now proves that the per-user JSON model contains a `data` field that is loaded directly into Howdy's known face-encoding set for authentication comparison.
 
-The remaining discriminator is the exact structure written/read by `add.py` and `compare.py`: whether biometric encodings/templates are serialized there or only non-sensitive metadata.
+The remaining discriminator is exactly what enrollment writes into `insert_model["data"]` before serializing the model file.
 
 ## DECISIONS
 
@@ -1051,12 +1064,10 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Inspect only the minimal package-owned implementation slices that create and consume the enrolled model:
-- relevant section of `/usr/lib/howdy/cli/add.py`;
-- relevant section of `/usr/lib/howdy/compare.py`.
+Inspect only the continuation of package-owned `/usr/lib/howdy/cli/add.py` where `insert_model["data"]` is populated and the JSON model is written.
 
-Do not read `/etc/howdy/models/asyraf.dat` itself.
+Do not read the enrolled `/etc/howdy/models/asyraf.dat` file itself.
 
 ## PROOF EXPECTED
 
-Enough code evidence to identify the fields serialized into the per-user JSON model file and which of those fields participate in face matching, so the local-readability finding can be classified without guessing.
+Enough code evidence to identify the exact face-derived value stored in `data`, after which the guest-readability finding can be classified without speculation.
