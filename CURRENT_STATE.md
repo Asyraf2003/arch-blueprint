@@ -163,6 +163,23 @@ Therefore Git ownership is self-contained sufficiently for current Discovery:
 - GitHub credential-helper execution delegates to the package-owned GitHub CLI;
 - the historical local include no longer participates in current live global Git configuration.
 
+### Active dotfiles working-tree drift
+Latest local working-tree proof for the two paths directly live-owned through symlinks:
+
+- `openbox/xinitrc`:
+  - mode changed from `100644` to `100755`;
+  - historical repository behavior: `exec openbox-session`;
+  - current local/live behavior: `exec "$HOME/.local/bin/openbox-session-start"`;
+  - because live `~/.xinitrc` symlinks to this working-tree file, this drift is behavior-bearing and directly part of the proven TTY → `startx` → Openbox path;
+  - it is not incidental hygiene drift.
+
+- `nvim/lazy-lock.json`:
+  - this is the only changed path under `nvim`;
+  - the observed change is confined to the plugin lock/version state;
+  - no behavior-bearing Neovim config file is currently proven modified.
+
+No additional `git status` probe is needed for these already-proven facts.
+
 ### Openbox live-vs-historical comparison
 - `environment` is identical to the historical dotfiles version.
 - `rc.xml` differs behaviorally:
@@ -229,30 +246,24 @@ Closed sufficiently for current Discovery:
 - Bash login/startup boundary;
 - Alacritty live config boundary;
 - Git user-config boundary;
-- Openbox live-vs-historical user-config drift already mapped.
+- Openbox live-vs-historical config drift;
+- Neovim active working-tree drift classification.
 
-Next active ownership boundary is already proven from live state:
+Current unresolved item is not a discovery-data gap; it is an operator policy/continuity decision:
 
-- `~/.xinitrc` is a symlink into `~/projects/arch/dotfiles/openbox/xinitrc`;
-- `~/.config/nvim` is a symlink into `~/projects/arch/dotfiles/nvim`.
+`openbox/xinitrc` is a live-owned symlink target whose local behavior differs from the remote/historical dotfiles version. The live change is already GREEN and behavior-bearing.
 
-These are different from historical/reference-only dotfiles paths because the live machine directly dereferences these working-tree paths.
+Decision required before mutation:
+- preserve the current live `openbox/xinitrc` behavior into the dotfiles repository now; or
+- leave the local live drift uncommitted while Discovery continues.
 
-At the last repository proof, local changes included:
-- `openbox/xinitrc`;
-- `nvim/lazy-lock.json`.
-
-Current active gap:
-
-Determine the local working-tree drift for ONLY those two active dotfiles-owned boundaries and classify whether the changes alter behavior/ownership or are incidental generated/version-lock drift.
-
-Do not inspect unrelated modified `openbox/rc.xml` in the dotfiles repository as though it owns the live Openbox rc.xml; live rc.xml is already proven to be a separate regular file.
+Do not commit/push/reset/normalize this path until the operator chooses.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The causal boundary is known: local working-tree drift on the two dotfiles paths that are directly live-owned through symlinks.
+The relevant state is known. The next boundary is a policy/continuity decision, not additional discovery.
 
 ## DECISIONS
 
@@ -287,32 +298,21 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Run one read-only batch from the local dotfiles working tree for ONLY the two active live-owned paths:
+Operator policy decision only.
 
-```bash
-cd "$HOME/projects/arch/dotfiles" || exit 1
+No additional CLI probe is currently justified.
 
-printf '%s\n' '=== ACTIVE DOTFILES STATUS ==='
-git status --short -- openbox/xinitrc nvim
+Choose whether the current live `openbox/xinitrc` behavior should be preserved into the dotfiles repository now.
 
-printf '\n%s\n' '=== XINITRC LOCAL DIFF ==='
-git diff -- openbox/xinitrc
+Important execution constraint:
+- the active change currently exists as uncommitted local working-tree state on the operator's machine;
+- remote repository writes by an agent do not automatically commit or clean that local working tree;
+- recreating the same change remotely first can create unnecessary pull/reconciliation friction against the dirty local path.
 
-printf '\n%s\n' '=== NVIM LOCAL DIFF SUMMARY ==='
-git diff --stat -- nvim
+If preservation is chosen, prefer committing/pushing the already-existing local change from the operator's checkout, then verify the remote commit directly.
 
-printf '\n%s\n' '=== NVIM CHANGED PATHS ==='
-git status --short -- nvim
-```
-
-Stop after the complete batch.
-
-Do not dump the full Neovim tree yet. If the Nvim result shows only generated/version-lock drift, a targeted discriminator may be enough; if other behavior-bearing config files are changed, the next branch must follow only those files.
+If defer is chosen, preserve the dirty live state and continue Discovery without treating it as a defect.
 
 ## PROOF EXPECTED
 
-The complete output of the active-dotfiles batch above.
-
-The next decision must classify:
-- whether `openbox/xinitrc` local drift changes the proven graphical-session path;
-- whether Neovim drift is only lock/version state or includes behavior-bearing configuration.
+No proof until the operator decision is made.
