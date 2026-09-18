@@ -470,6 +470,43 @@ Previously persisted proof already classifies `ssh-agent.socket` as package-owne
 
 This inventory proves enablement state only. Ownership of the other six effective fragments remains unresolved.
 
+### Closed persistent user-unit ownership classification
+Latest live proof classifies the six previously unresolved enabled user units:
+
+- `wireplumber.service`
+  - fragment: `/usr/lib/systemd/user/wireplumber.service`;
+  - no drop-ins;
+  - owned by `wireplumber 0.5.17-1`.
+
+- `xdg-user-dirs.service`
+  - fragment: `/usr/lib/systemd/user/xdg-user-dirs.service`;
+  - no drop-ins;
+  - owned by `xdg-user-dirs 0.20-1`.
+
+- `gnome-keyring-daemon.socket`
+  - fragment: `/usr/lib/systemd/user/gnome-keyring-daemon.socket`;
+  - no drop-ins;
+  - owned by `gnome-keyring 1:50.0-1`.
+
+- `p11-kit-server.socket`
+  - fragment: `/usr/lib/systemd/user/p11-kit-server.socket`;
+  - no drop-ins;
+  - owned by `p11-kit 0.26.5-1`.
+
+- `pipewire-pulse.socket`
+  - fragment: `/usr/lib/systemd/user/pipewire-pulse.socket`;
+  - no drop-ins;
+  - owned by `pipewire-pulse 1:1.6.8-1`.
+
+- `pipewire.socket`
+  - fragment: `/usr/lib/systemd/user/pipewire.socket`;
+  - no drop-ins;
+  - owned by `pipewire 1:1.6.8-1`.
+
+Combined with previously persisted proof for `ssh-agent.socket` owned by `openssh 10.5p1-1`, all seven enabled persistent user units are package-owned and none has a live drop-in override.
+
+No local/custom enabled user-unit state was found in this bounded inventory.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -701,11 +738,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-Persistent system-level service ownership is closed sufficiently.
+None active for persistent system-level or user-level unit ownership.
 
-The enabled persistent user-unit set is now known. `ssh-agent.socket` ownership is already proven and reusable.
+All enabled persistent user units are package-owned with no live drop-in overrides.
 
-For the remaining six enabled user units, the unresolved facts are effective fragment path, any live drop-in override, and package ownership versus local/custom state.
+The next selected branch is custom user executable ownership, because the proven login/session/application paths already depend on user-local executables such as `~/.local/bin/openbox-session-start`, `~/.local/bin/secure-launch`, and `ds`. Their persistence/source-of-truth relationship is not yet fully mapped.
 
 ## DECISIONS
 
@@ -740,18 +777,21 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Classify ownership only for the six enabled user units whose effective fragment ownership is not already persisted:
-- `wireplumber.service`;
-- `xdg-user-dirs.service`;
-- `gnome-keyring-daemon.socket`;
-- `p11-kit-server.socket`;
-- `pipewire-pulse.socket`;
-- `pipewire.socket`.
+Begin bounded read-only discovery of custom user executables that already participate in proven causal paths.
 
-Use one bounded read-only batch to obtain effective `FragmentPath`, `DropInPaths`, and package ownership of each fragment.
+Start only with the known path-bearing commands:
+- `~/.local/bin/openbox-session-start`;
+- `~/.local/bin/secure-launch`;
+- the resolved executable for `ds`.
 
-Do not re-probe `ssh-agent.socket`; its ownership is already proven.
+Determine for each:
+- exact live path;
+- file/symlink identity;
+- whether it is tracked by the canonical/historical repositories already known to the project;
+- whether its current persistence/source-of-truth is only local state.
+
+Do not inventory all of `~/.local/bin` yet. Do not refactor or move scripts.
 
 ## PROOF EXPECTED
 
-For each of the six unresolved user units: effective fragment path, whether a drop-in exists, and package owner or explicit local/unowned classification.
+Enough evidence to classify the persistence/ownership source of these already-proven custom executables without expanding into unrelated local scripts.
