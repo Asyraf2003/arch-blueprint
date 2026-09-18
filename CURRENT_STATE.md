@@ -150,6 +150,24 @@ The trailing `NO_GETTY_PRESET_RULE` fallback text from the probe is not treated 
 
 Historical identity of whoever created the symlink is not required for the current ownership decision.
 
+### Closed systemd target-chain boundary
+Latest live proof:
+- `graphical.target` is loaded/active/static and requires `multi-user.target`;
+- `multi-user.target` is loaded/active/static and wants `getty.target`;
+- `getty.target` is `WantedBy=multi-user.target`;
+- live fragments for `graphical.target`, `multi-user.target`, and `getty.target` are all under `/usr/lib/systemd/system/` and owned by `systemd 261.3-1`.
+
+Therefore the direct target chain that reaches TTY1 is package-owned and unambiguous:
+
+```text
+graphical.target
+→ requires multi-user.target
+→ wants getty.target
+→ wants getty@tty1.service
+```
+
+Other dependencies observed in the same targets, including `display-manager.service` and `wifi-off-at-boot.service`, are not owners of the proven TTY1 path. They do not open a branch unless later evidence makes them causal to a current decision or blocker.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -368,35 +386,38 @@ Historical `arch-blueprint` references also mention files that are absent from c
 
 Closed sufficiently for current Discovery:
 - TTY1 login ownership;
-- TTY1 persistent activation ownership.
+- TTY1 persistent activation ownership;
+- direct systemd target chain from `graphical.target` to `getty.target`.
 
-The proven vertical path now includes:
+The proven path now reaches:
 
 ```text
-graphical.target (current default target)
-→ systemd target graph
-→ getty.target
-→ persistent /etc enablement of getty@tty1
-→ agetty
-→ login + PAM extensions
+current default target = graphical.target
+→ package-owned systemd target chain
+→ persistent /etc getty@tty1 enablement
+→ agetty/login/PAM
 → Bash
 → manual startx
 → Openbox
 ```
 
-Current active gap:
+Next active boundary:
 
-Determine the target-chain ownership between the current default `graphical.target` and `getty.target`.
+Classify ownership of the default-target selection itself.
 
-Need only the direct dependency relationships that establish how the current default target reaches the getty layer.
+Need only:
+- whether `/etc/systemd/system/default.target` exists and what kind of object it is;
+- if it is a symlink, its target;
+- whether that persistent object is package-owned or local state;
+- whether the resolved target matches the already-proven `systemctl get-default = graphical.target`.
 
-Do not descend into kernel/initramfs/bootloader until the systemd target chain is closed.
+Do not descend into initramfs, kernel command line, or bootloader until default-target ownership is closed.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The next causal boundary is known: systemd target-chain ownership between graphical.target and getty.target.
+The next causal boundary is known: persistent/default systemd target selection.
 
 ## DECISIONS
 
@@ -431,51 +452,37 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Run one read-only target-chain batch:
+Run one read-only default-target ownership batch:
 
 ```bash
-printf '%s\n' '=== GRAPHICAL TARGET ==='
-systemctl --no-pager show graphical.target \
-  -p LoadState \
-  -p ActiveState \
-  -p UnitFileState \
-  -p FragmentPath \
-  -p Wants \
-  -p Requires
+printf '%s\n' '=== DEFAULT TARGET OBJECT ==='
+path='/etc/systemd/system/default.target'
 
-printf '\n%s\n' '=== MULTI-USER TARGET ==='
-systemctl --no-pager show multi-user.target \
-  -p LoadState \
-  -p ActiveState \
-  -p UnitFileState \
-  -p FragmentPath \
-  -p Wants \
-  -p Requires
+if [[ -e "$path" || -L "$path" ]]; then
+  ls -ld "$path"
+  printf 'TYPE='
+  stat -c '%F' "$path"
+  printf 'LINK_TARGET='
+  readlink "$path" 2>/dev/null || true
+  printf 'RESOLVED='
+  readlink -f "$path" 2>/dev/null || true
+  pacman -Qo "$path" 2>&1 || true
+else
+  echo 'DEFAULT_TARGET_OBJECT=absent'
+fi
 
-printf '\n%s\n' '=== GETTY TARGET RELATION ==='
-systemctl --no-pager show getty.target \
-  -p WantedBy \
-  -p RequiredBy \
-  -p Before \
-  -p After
-
-printf '\n%s\n' '=== TARGET FILE OWNERS ==='
-for unit in graphical.target multi-user.target getty.target; do
-  fragment="$(systemctl show "$unit" -p FragmentPath --value)"
-  echo "--- $unit ---"
-  printf 'FRAGMENT=%s\n' "$fragment"
-  if [[ -n "$fragment" && -e "$fragment" ]]; then
-    pacman -Qo "$fragment" 2>&1 || true
-  fi
-done
+printf '\n%s\n' '=== EFFECTIVE DEFAULT TARGET ==='
+systemctl get-default
 ```
 
 Stop after the complete batch.
 
 Branch rule:
-- if the direct target graph is package-owned and unambiguous, close the systemd target-chain boundary;
-- if a custom target fragment/drop-in appears, follow only that custom branch.
+- local `/etc` symlink to `graphical.target` → classify as persistent local systemd policy and close this boundary;
+- package-owned object → classify package ownership;
+- absent object with effective default still resolved → follow only the systemd fallback mechanism next;
+- mismatch between object target and `systemctl get-default` → classify CONFLICT and find the smallest discriminator.
 
 ## PROOF EXPECTED
 
-The graphical, multi-user, and getty target relationships plus package ownership of their live fragments.
+The default-target object type/link/ownership plus effective default target.
