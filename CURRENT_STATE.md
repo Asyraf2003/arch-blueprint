@@ -1329,9 +1329,17 @@ AMD Krackan2 GPU
 
 The historical presence of `xf86-video-amdgpu` does not prove it is the active Xorg DDX in this session; current provider evidence instead selects the `modesetting` branch.
 
-Remaining discriminator for this boundary: determine whether the active `modesetting` Xorg path is explicitly selected by local Xorg configuration or is the server's automatic/default device-driver selection, and record package ownership of `/usr/lib/Xorg`.
+Latest follow-up live proof:
+- `/usr/lib/Xorg` is owned by `xorg-server 21.1.24-1`;
+- the targeted local Xorg search returned `/etc/X11/xorg.conf.d/30-touchpad.conf` with `Driver "libinput"`;
+- that match concerns the input-device boundary, not the GPU/display Device section;
+- the same command also printed `NO_LOCAL_DEVICE_DRIVER_DIRECTIVE`, but this fallback is not valid negative evidence because `rg` had already emitted a real match and may have returned non-zero due to one searched path being absent.
 
-Do not inventory unrelated X11 configuration, Mesa/Vulkan, firmware, or monitor state.
+Therefore Xorg server package ownership is closed, while GPU-driver selection remains the only active discriminator.
+
+Remaining discriminator for this boundary: determine whether any local Xorg configuration explicitly selects `amdgpu`, `modesetting`, or a GPU `Device`/`BusID` section. If none exists, the next branch may require one runtime/log proof of automatic modesetting selection.
+
+Do not inventory unrelated X11 configuration, Mesa/Vulkan, firmware, input devices, or monitor state.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1401,11 +1409,11 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active graphical hardware → X session boundary, obtain only the remaining ownership/selection discriminator:
-- package ownership of `/usr/lib/Xorg`;
-- whether local `/etc/X11` configuration explicitly selects an Xorg device driver/provider relevant to the active GPU.
+For the active graphical hardware → X session boundary, run one corrected local-config discriminator that cannot confuse an absent path with a negative result:
+- list existing `.conf` files under `/etc/X11`;
+- search only those existing files for GPU/display-relevant `Device`, `Driver "amdgpu"`, `Driver "modesetting"`, or `BusID` directives.
 
-Do not inspect unrelated X11 state. Stop after this discriminator because its result determines whether any Xorg log/module probe is still necessary.
+Stop after that result. If no GPU/display directive exists, decide whether one runtime/log proof is still necessary; do not pre-run it.
 
 Do not continue systemd-boot copy/version provenance unless a later recovery or boot decision makes it causal.
 
