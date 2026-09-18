@@ -2260,6 +2260,90 @@ Important non-decisions:
 
 No package installation, removal, upgrade, downgrade, pruning, profile migration, service change, or Nix installation is authorized during Architecture Planning.
 
+### Architecture Planning Boundary 6 — service activation and lifecycle ownership
+
+Status: DECISION PENDING.
+
+Prior contracts reused:
+- package presence and service activation are separate boundaries;
+- canonical source owns operator intent, not package/runtime databases;
+- package-owned files keep package/native baseline ownership;
+- generated activation state is not canonical merely because it persists;
+- existing GREEN remains contract.
+
+Persisted live evidence demonstrates multiple activation classes:
+- package-owned units enabled consistently with package/system preset policy, such as `getty@.service` and `systemd-timesyncd.service`;
+- package-owned units enabled despite preset-disabled metadata, such as `NetworkManager.service` and `NetworkManager-dispatcher.service`;
+- an operator-authored local enabled unit, `wifi-off-at-boot.service`, whose lifecycle is explicit local policy;
+- package-owned user sockets/services using socket or user-manager activation, including PipeWire, GNOME Keyring, p11-kit, and OpenSSH agent units;
+- local Drive Sync user service/timer definitions with their own lifecycle; its failed runtime state remains a deferred P2 and is not debugged here;
+- manual TTY → `startx` remains intentional GREEN and is not to be converted into an automatically started display/session service merely for uniformity.
+
+Architectural distinctions required:
+
+1. **Package/native activation baseline**
+   Unit install metadata, vendor presets, socket activation, dependency activation, and package-native defaults remain part of the package/systemd ownership model.
+   Canonical operator state must not duplicate these defaults merely because they are observable.
+
+2. **Operator activation intent**
+   Explicit operator policy that a service/socket/timer should be enabled, disabled, masked, or intentionally left manual/on-demand is eligible for canonical desired-state ownership.
+
+3. **Generated activation state**
+   Enablement symlinks, dependency-generated runtime units, and similar artifacts are outputs of systemd/package semantics, not canonical payload.
+   Canonical source stores the operator intent/input needed to reconstruct them when that intent exists.
+
+4. **Runtime state**
+   Active/inactive/failed/running/exited is runtime state, not automatically desired state.
+   A service being active now does not by itself mean canonical intent should require it active continuously.
+
+5. **Manual/on-demand lifecycle**
+   Intentional manual launch, socket activation, timer activation, application-triggered lifecycle, or explicit on-demand service use are first-class policies and must not be normalized into “enabled at boot”.
+
+Architectural pressure:
+- ownership: systemd already provides the native activation engine and package units/presets already define a baseline;
+- coupling: activation decisions can strongly affect boot, networking, authentication, audio, and user session behavior;
+- recovery value: high for explicit operator deviations/policies; low for serializing raw current runtime state;
+- reproducibility value: high when canonical state captures operator lifecycle intent rather than generated symlinks;
+- rollback value: meaningful but should operate on intent and native systemd semantics, not restore opaque runtime snapshots;
+- reconciliation burden: canonizing every observed enabled/active unit would create noisy ownership over package defaults and runtime effects;
+- abstraction pressure: enough to model explicit service policy, not enough to replace systemd with a higher-level reconciliation engine.
+
+Candidate ownership models:
+
+A. **Live/systemd-only service policy**
+   - systemd/package presets/manual actions remain the only activation source;
+   - no canonical operator service-intent representation;
+   - lowest machinery, but explicit custom lifecycle policy is harder to recover/review.
+
+B. **Git-canonical operator activation intent + native systemd execution**
+   - package/vendor preset/default/dependency behavior remains native baseline;
+   - canonical source records explicit operator lifecycle intent only where there is meaningful policy: enable/disable/mask/manual/on-demand/timer/socket expectations as appropriate;
+   - systemd remains the executor/owner of generated enablement links and runtime state;
+   - raw current active/enabled inventory is not automatically promoted into canonical intent;
+   - service policy remains independent from package-presence intent;
+   - exact representation, commands, ordering, validation, failure handling, and rollback implementation remain undecided.
+
+C. **Higher-level declarative service manager**
+   - service enablement/lifecycle broadly generated from another system-level declarative owner;
+   - may improve holistic generation/rollback;
+   - creates system-wide ownership pressure and approaches the project's NixOS/base-evaluation threshold.
+
+Current evidence favors B because it captures the operator-specific lifecycle policies already proven on the machine while preserving systemd/package-native activation semantics and avoiding runtime-state canonization.
+
+Important non-decisions:
+- which exact services are operator-required;
+- whether package-default behavior should ever be redundantly asserted;
+- representation/schema for enable/disable/manual/on-demand intent;
+- boot ordering representation;
+- service start/stop during deployment;
+- failure policy;
+- health checks;
+- restart policy changes;
+- validation/rollback tooling;
+- migration from current enablement state.
+
+No unit may be enabled, disabled, masked, unmasked, started, stopped, restarted, reloaded, or rewritten during Architecture Planning.
+
 ## DECISIONS
 
 - Operator decision: Broad Discovery is CLOSED.
@@ -2308,11 +2392,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Boundary 5 is CLOSED as a software/package desired-state ownership decision.
+Architecture Planning Boundary 6 is at an operator decision gate about service activation/lifecycle ownership:
 
-Select Architecture Planning Boundary 6 around service activation/lifecycle ownership. Package presence must remain separate from enable/start/stop policy, and service activation intent must distinguish package defaults/presets, operator policy, generated activation, and on-demand/manual lifecycle.
+- A — keep service activation policy live/systemd-only with no canonical operator intent;
+- B — Git-canonical explicit operator lifecycle intent, while package presets/defaults/dependencies remain native baseline and systemd owns generated activation/runtime state;
+- C — move broad service lifecycle ownership under a higher-level declarative system manager.
 
-Reuse persisted Discovery evidence first. No live mutation is authorized.
+Current evidence favors B.
+
+This decision does not select the exact service set, representation/schema, deployment commands, start/stop behavior, health checks, ordering, validation, rollback, or migration procedure.
 
 ## PROOF EXPECTED
 
