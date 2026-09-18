@@ -621,6 +621,31 @@ user drive-sync.service
 
 The executable itself is local-only state. Package ownership of the sudoers policy file and the direct dependencies invoked by the script are not yet classified.
 
+### Drive Sync local sudo policy and privileged script contents
+Latest live proof:
+- `/etc/sudoers.d/arch-drive-sync` is not owned by any pacman package, so the sudo authorization file is local persistent system state;
+- `/usr/local/libexec/arch-drive-sync` contains a small privileged Bash wrapper that:
+  - enables strict shell mode;
+  - opens `/run/lock/arch-drive-sync.lock`;
+  - uses `flock -n 9` to prevent concurrent runs;
+  - then replaces itself with:
+    `/usr/bin/rclone copy /home/asyraf ArchBackupCrypt:home --config /root/.config/rclone/rclone.conf --links --create-empty-src-dirs --stats 30s --stats-one-line`.
+
+Therefore the immediate Drive Sync dependency boundary is now explicit:
+
+```text
+user drive-sync.service
+→ local exact sudo NOPASSWD rule
+→ local root-owned arch-drive-sync wrapper
+   ├─ flock lock at /run/lock/arch-drive-sync.lock
+   └─ /usr/bin/rclone
+      ├─ source: /home/asyraf
+      ├─ destination remote: ArchBackupCrypt:home
+      └─ config: /root/.config/rclone/rclone.conf
+```
+
+The rclone configuration may contain secrets and must not be printed or committed merely for Discovery.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -852,11 +877,12 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-The Drive Sync privilege path is now known through the local root-owned `/usr/local/libexec/arch-drive-sync` script and an effective exact NOPASSWD sudo rule.
+The Drive Sync local privilege policy and wrapper implementation are now known.
 
-Two narrow ownership facts remain before this component can be closed for Discovery:
-- package/local ownership of `/etc/sudoers.d/arch-drive-sync`;
-- the direct command/dependency boundary inside `/usr/local/libexec/arch-drive-sync`.
+Only immediate dependency ownership remains before closing the component for Discovery:
+- ownership of the `flock` executable used by the wrapper;
+- ownership of `/usr/bin/rclone`;
+- existence/permissions classification of `/root/.config/rclone/rclone.conf` without reading secret contents.
 
 The failed runtime state remains P2 and is not an active debugging target.
 
@@ -893,12 +919,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Close the remaining Drive Sync ownership boundary with one bounded read-only step:
-- classify package ownership of `/etc/sudoers.d/arch-drive-sync`;
-- read `/usr/local/libexec/arch-drive-sync` to identify only its direct executable/config dependencies.
+Close only the immediate Drive Sync dependency ownership boundary.
 
-Do not execute the script, inspect logs, or debug the P2 failure.
+Classify:
+- the resolved `flock` executable and package owner;
+- `/usr/bin/rclone` package owner;
+- existence, ownership, and permissions of `/root/.config/rclone/rclone.conf`.
+
+Do not print the rclone config contents or remote credentials. Do not execute the sync or inspect its failure logs.
 
 ## PROOF EXPECTED
 
-Enough evidence to classify the sudo policy file as package-owned or local, and to identify the immediate dependencies invoked by the privileged Drive Sync script so the next causal boundary can be selected without guessing.
+Enough evidence to determine whether the wrapper delegates only to package-owned executables plus a protected local root configuration file, or whether another ownership mechanism remains.
