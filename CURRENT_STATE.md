@@ -1827,7 +1827,7 @@ Classification:
 
 ### Architecture Planning Boundary 1 — user-session behavior source-of-truth & recovery
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Concrete boundary:
 - behavior-bearing user/session configuration and custom user executables that participate directly in the current GREEN TTY → startx → Openbox workflow;
@@ -1867,6 +1867,16 @@ Decision logic:
 - C may provide stronger declarative composition/rollback, but would introduce a new ownership layer and dual-system reconciliation burden that is not yet justified by the observed complexity of these mostly small text/script files.
 
 Current evidence therefore favors B as the least permanent machinery that solves the proven problem. This is an architecture recommendation only; implementation is not authorized until the operator decides.
+
+Operator decision:
+- Git/repository is the canonical source for desired-state user-session configuration and behavior-bearing user scripts;
+- the live filesystem is deployed/runtime state, not canonical desired state;
+- this decision establishes ownership only and does **not** select a deployment mechanism;
+- `simple one-way deployment` remains only a preferred minimal implementation hypothesis, not part of the contract;
+- canonical ownership, deployment mechanism, generated/runtime state, secrets/private state, and package-owned state must remain distinct architecture concerns;
+- existing GREEN remains contract;
+- no copying, symlinking, cleanup, drift reconciliation, repo normalization, or migration is authorized during Architecture Planning.
+
 
 GREEN to preserve:
 - manual TTY → startx → Openbox workflow;
@@ -1925,15 +1935,11 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Architecture Planning Boundary 1 is at an operator decision gate:
+Boundary 1 is CLOSED as an ownership-policy decision.
 
-- A — preserve live-filesystem ownership with documentation/backups only;
-- B — choose Arch-native + Git-backed canonical ownership for selected behavior-bearing user/session files/scripts, using simple one-way deployment/recovery semantics and no general reconciliation framework;
-- C — introduce a local Nix/Home-Manager-style ownership boundary for this user-session configuration.
+Select Architecture Planning Boundary 2 around the deployment-mechanism boundary for Git-canonical user-session desired state, while keeping generated/runtime, secrets/private, and package-owned state separate.
 
-Current evidence favors B because it closes the proven recovery/source-authority gap with less permanent machinery and lower reconciliation burden than C.
-
-Do not implement any option yet. Persist the operator decision first, then continue to the next architecture boundary.
+Before comparing deployment candidates, reuse persisted evidence and inspect only existing repository deployment/bootstrap mechanisms whose presence could materially change the candidate set. Do not mutate the live system or historical repository.
 
 ## PROOF EXPECTED
 
