@@ -1966,7 +1966,7 @@ GREEN to preserve:
 
 ### Architecture Planning Boundary 3 — secrets/private state ownership
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Boundary contracts reused:
 - Git/repository owns canonical desired state for selected non-secret user-session configuration/scripts;
@@ -2031,6 +2031,20 @@ C. **Unified secrets/declarative management layer**
 
 Current evidence favors B because it preserves correct ownership boundaries without forcing generated security identity into Git-style configuration semantics.
 
+Operator decision:
+- split ownership by state class and lifecycle;
+- private human-authored desired configuration may have a protected canonical source because it is operator-intent state;
+- generated credentials, cryptographic keys, authentication enrollment, and biometric state remain owned by the native application/system lifecycle that creates and consumes them;
+- reproducibility does not imply moving generated security identity into canonical config;
+- when recovery is needed for generated security state, recovery is designed per boundary according to lifecycle and threat model;
+- sensitive runtime/generated/ephemeral state remains runtime-only unless later evidence justifies different persistence/recovery semantics;
+- sensitivity alone does not define an ownership domain;
+- this decision defines ownership semantics only, not storage or secret-management implementation;
+- private repository, encryption, SOPS/age, password manager, backup/export, key escrow/recovery, exact repository layout, and deployment mechanism for private desired config remain undecided;
+- no secret/credential/key/model may be read, moved, copied, regenerated, exported, or re-enrolled during Architecture Planning;
+- existing GREEN remains contract.
+
+
 Important non-decisions:
 - whether a separate private Git repository will exist;
 - whether private desired config is encrypted at rest;
@@ -2090,15 +2104,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Architecture Planning Boundary 3 is at an operator decision gate about private-state ownership policy:
+Boundary 3 is CLOSED as a private-state ownership-policy decision.
 
-- A — keep all private state local/manual, with no canonical private desired-state source;
-- B — split by state class: private human-authored desired configuration may have protected canonical source; generated credentials/authentication/cryptographic state remain native-owner state with boundary-specific recovery semantics; runtime/generated sensitive data remains non-canonical;
-- C — introduce a unified secrets/declarative management layer for private state.
+Select Architecture Planning Boundary 4 around operator-owned system-level desired state under paths such as `/etc` and `/usr/local`, while keeping package-owned state, generated security state, secrets/private state, and runtime/generated state separate.
 
-Current evidence favors B.
+Reuse persisted Discovery evidence first. Targeted read-only discovery is allowed only if a missing ownership fact can change the system-level desired-state decision.
 
-This decision is classification/ownership only. Do not select encryption tooling, a private repository, backup/export workflow, or mutate any secret-bearing live state yet.
+No live mutation is authorized.
 
 ## PROOF EXPECTED
 
