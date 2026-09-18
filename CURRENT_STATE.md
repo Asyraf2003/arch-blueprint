@@ -570,11 +570,13 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for storage topology or mount persistence.
+Storage topology and mount persistence are closed sufficiently.
 
-The physical disk → ESP/LUKS partition → mapper → root filesystem topology is proven, and both host-side root and boot mount units are proven as systemd-generated from local `/etc/fstab`.
+The next selected Discovery branch is system software/package ownership.
 
-Do not deepen into encryption policy, TPM enrollment, filesystem tuning, or mount-option optimization unless one of those becomes causal to a concrete decision.
+The exact active ownership layers are not yet known. Historical package manifests prove only prior state and may be stale. Discovery must determine which package-management/install layers currently own system software before assessing Arch-native vs assisted ownership or reconciliation burden.
+
+This branch is intentionally limited to ownership mechanisms first. Do not expand into package cleanup, orphan removal, upgrade policy, package counts, or individual-package justification until the active ownership layers are proven.
 
 ## DECISIONS
 
@@ -609,12 +611,17 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-The boot/session/storage causal path is closed sufficiently at this checkpoint.
+Begin bounded read-only discovery of the current system software/package ownership layers.
 
-Select the next actual unmapped ownership boundary with decision value for the project goal before requesting more CLI.
+First identify which system-level package/install mechanisms are actually present now and capture the current pacman foreign-package boundary. Historical `core/packages/*` files are reference evidence only and must not be treated as live package state.
 
-Prefer a boundary that materially affects vertical operator control, recoverability, or permanent ownership complexity. Do not reopen closed boot, session, storage-topology, or mount-persistence evidence without a valid staleness reason.
+Do not clean, remove, install, update, or justify individual packages in this step.
 
 ## PROOF EXPECTED
 
-A concrete next ownership boundary and the minimum live evidence needed to classify it.
+Enough current live evidence to classify the active system software ownership mechanisms, especially:
+- native pacman ownership;
+- whether an AUR/helper layer is currently present;
+- whether Nix is currently installed/active as a software ownership layer;
+- whether another common system package layer is present;
+- the current pacman foreign-package set as the boundary between repository-native and foreign packages.
