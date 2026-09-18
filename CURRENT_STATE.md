@@ -704,6 +704,25 @@ This proves implementation/config installation layout, but not whether the live 
 
 Do not infer user biometric-model storage from package names or generic Howdy defaults until the installed path-resolution code is inspected.
 
+### Howdy live configuration and enrolled-model path
+Latest live proof:
+- pacman backup metadata reports `/etc/howdy/config.ini [modified]`, proving the live Howdy configuration differs from the packaged baseline;
+- installed package path-resolution code defines:
+  - config directory: `/etc/howdy`;
+  - config file: `/etc/howdy/config.ini`;
+  - package DLib data: `/usr/share/dlib-data`;
+  - enrolled user-model directory: `/etc/howdy/models`;
+  - enrolled user model path: `/etc/howdy/models/<user>.dat`;
+  - log path: `/var/log/howdy`;
+  - snapshot directory under `/var/log/howdy/snapshots`.
+
+Therefore Howdy state is split between:
+- package-owned implementation/model data under `/usr`;
+- a package-installed but locally modified machine configuration at `/etc/howdy/config.ini`;
+- enrolled biometric state under `/etc/howdy/models/<user>.dat`.
+
+Biometric model contents must not be printed or committed during Discovery.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -935,13 +954,14 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-Authentication policy persistence is local-only and Howdy implementation layout is now package-mapped.
+Howdy implementation layout, modified-config status, and enrolled-model path are now known.
 
-Two narrow Howdy state facts remain:
-- whether live `/etc/howdy/config.ini` differs from the packaged baseline;
-- the actual enrolled-user/model storage path selected by the installed Howdy implementation.
+The remaining persistence discriminator is metadata/ownership for the live state itself:
+- `/etc/howdy/config.ini`;
+- `/etc/howdy/models`;
+- the current user's enrolled model file, if present.
 
-Do not inspect biometric model contents.
+Do not read biometric model contents.
 
 ## DECISIONS
 
@@ -976,12 +996,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Close the remaining Howdy persistence discriminator with bounded read-only evidence:
-- use pacman package metadata to determine whether `/etc/howdy/config.ini` is modified from the package baseline;
-- inspect only the installed Howdy path-resolution implementation needed to locate enrolled model/state storage.
+Classify only metadata/ownership of the live Howdy state:
+- `/etc/howdy/config.ini`;
+- `/etc/howdy/models`;
+- `/etc/howdy/models/asyraf.dat` if present.
 
-Do not print biometric model contents, test face authentication, modify models, or re-enroll.
+Capture existence, owner/group, mode, file type, and pacman ownership. Do not print file contents, hashes, biometric data, snapshots, or logs.
 
 ## PROOF EXPECTED
 
-Enough evidence to classify live Howdy config as package-default versus locally modified, and to identify the exact path used for enrolled user/model state.
+Enough evidence to separate package-owned-but-modified configuration from local enrolled biometric state and close the Howdy persistence boundary without exposing sensitive model contents.
