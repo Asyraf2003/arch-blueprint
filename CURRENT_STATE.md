@@ -1159,6 +1159,13 @@ Therefore the live default Arch UKI is generated through the mkinitcpio preset p
 
 This closes current UKI build/signing provenance sufficiently for Discovery.
 
+### sbctl state path discovery
+Latest live path discovery found:
+- package/support assets under `/usr/share/*` and pacman metadata under `/var/lib/pacman/local/sbctl-0.18-2/`;
+- persistent sbctl state directory at `/var/lib/sbctl/`.
+
+This identifies the live Secure Boot signing-state boundary. No key contents were read, hashed, copied, or exported.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1184,11 +1191,9 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for current UKI generation/signing provenance.
+Secure Boot signing-state storage is now localized to `/var/lib/sbctl/`.
 
-The next selected boot boundary is Secure Boot signing-key persistence/recoverability. The machine depends on sbctl-managed signing state, but the storage ownership and repository/backup status of that signing material have not yet been classified.
-
-Only metadata/path ownership is needed; private key contents must not be read or printed.
+The remaining discriminator is metadata ownership/recoverability of files beneath that directory: which paths are generated local state, their owner/mode, and whether any are package-owned. Private key contents must not be read, hashed, copied, or exported.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1248,13 +1253,14 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Classify only the persistence/ownership boundary for sbctl Secure Boot signing material:
-- locate sbctl's current key/database files or directories;
-- record path ownership, file ownership, mode, and package ownership where applicable;
-- determine whether those paths are local-only versus tracked in known repositories.
+Inspect only metadata below `/var/lib/sbctl/`:
+- path/type;
+- owner/group;
+- mode;
+- package ownership.
 
-Do not read, hash, copy, export, or print private key contents.
+Do not read, hash, copy, export, or print file contents.
 
 ## PROOF EXPECTED
 
-Enough evidence to determine whether Secure Boot signing capability depends on local-only key material and therefore represents a recoverability dependency.
+Enough metadata evidence to classify which Secure Boot signing files are package payload versus generated local state, and whether signing capability depends on local-only key material.
