@@ -1543,7 +1543,17 @@ Repository search found no current persisted live proof for lid-switch ownership
 
 This boundary is selected next because lid/power handling is a hardware-specific laptop lifecycle path with high causal and recoverability value. It outranks inactive Bluetooth and generic peripheral inventory.
 
-First obtain only enough live evidence to identify the current lid input device, active logind service/policy, and any active inhibitor that can override lid handling. Do not trigger suspend, close the lid for testing, or modify power policy during Discovery.
+Latest non-destructive live proof selects the current lid/power branch:
+- `/dev/input/event0` is named `Lid Switch`;
+- its sysfs ancestry is ACPI-based under `PNP0C0D:00`, with driver `button`, parent embedded-controller node `PNP0C09:00` using driver `ec`;
+- the probe's `module: module` strings are not valid kernel-module identities and must not be promoted to ownership facts;
+- `systemd-logind.service` is active/running from `/usr/lib/systemd/system/systemd-logind.service`, owned by `systemd 261.3-1`;
+- the effective config source view shows no uncommented local `HandleLidSwitch*` or `LidSwitchIgnoreInhibited` override in `/etc/systemd/logind.conf`;
+- current inhibitors are NetworkManager and UPower, both for `sleep` in `delay` mode; no captured inhibitor claims `handle-lid-switch`.
+
+Therefore the active ownership branch is ACPI lid input → package-owned systemd-logind, with no currently observed local lid-policy override or lid-specific inhibitor. One discriminator remains: read logind's effective runtime lid-policy properties directly rather than inferring defaults from commented config text.
+
+Do not trigger suspend, close the lid for testing, inspect ACPI tables, or modify power policy during Discovery.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1613,13 +1623,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active lid/power-event → session policy → suspend boundary, obtain only the minimum non-destructive live proof:
-- identify the kernel input device(s) named `Lid Switch` and their sysfs ancestry;
-- record `systemd-logind.service` active state, fragment path, and package ownership;
-- read the effective lid-related logind configuration;
-- list current sleep/lid inhibitors.
+For the active lid/power-event → session policy → suspend boundary, obtain only logind's effective runtime lid-policy properties over D-Bus:
+- `HandleLidSwitch`;
+- `HandleLidSwitchExternalPower`;
+- `HandleLidSwitchDocked`;
+- `LidSwitchIgnoreInhibited`.
 
-Stop after this proof. Do not trigger suspend, close the lid as a test, inspect firmware ACPI tables, or tune power-management settings until these results select a real branch.
+Stop after these values. If they are readable and no local override/lid-specific inhibitor exists, evaluate whether this boundary is sufficiently closed without physically triggering suspend.
+
+Do not close the lid as a test, invoke suspend, inspect ACPI firmware tables, or tune power settings.
 
 ## PROOF EXPECTED
 
