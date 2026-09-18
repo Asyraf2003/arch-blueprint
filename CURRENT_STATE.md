@@ -1,11 +1,11 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-09-18
-Phase: DISCOVERY
+Phase: ARCHITECTURE PLANNING
 Status: ACTIVE CHECKPOINT
 
 This file is the current operational handoff.
-It records only evidence and decisions needed to continue Discovery.
+It records only evidence and decisions needed to continue Architecture Planning.
 Historical material belongs elsewhere.
 
 ## GOAL
@@ -18,9 +18,13 @@ Canonical method and authority rules:
 
 ## PHASE
 
-DISCOVERY.
+ARCHITECTURE PLANNING.
 
-Do not clean, refactor, migrate, create dotfiles v2, choose Arch/NixOS, or implement speculative architecture.
+Broad Discovery is CLOSED by explicit operator decision.
+
+Do not implement, clean, refactor, migrate, harden deferred P2 findings, create dotfiles v2, introduce Nix, or mutate the live system during planning unless a later explicit boundary decision and operator approval require implementation.
+
+Targeted read-only discovery may temporarily reopen only a concrete decision-bearing boundary when planning exposes a GAP/UNKNOWN-GAP that can change that decision.
 
 ## FACT
 
@@ -1825,6 +1829,18 @@ Do not change `Phase: DISCOVERY` until the operator explicitly authorizes the ph
 
 ## DECISIONS
 
+- Operator decision: Broad Discovery is CLOSED.
+- Operator decision: current phase is Architecture Planning.
+- Operator decision: all currently recorded P2 findings remain deferred and must not become automatic side quests.
+- Operator decision: Arch is the incumbent/preferred base because it is the existing GREEN live system, but it is not locked.
+- Operator decision: Nix/NixOS and Gentoo/source-level mechanisms may be considered only at concrete evidence-backed boundaries.
+- Operator decision: do not perform distro feature-matching or raw boundary counting.
+- Operator decision: assess boundaries by ownership, coupling, state complexity, recovery cost, reproducibility value, rollback value, reconciliation burden, hardware specificity, experiment frequency, and abstraction pressure.
+- Operator decision: keep Arch as base while abstraction remains local and ownership cost remains low.
+- Operator decision: local Nix is allowed when it materially improves a concrete boundary.
+- Operator decision: dominant Nix system concern, significant dual ownership, or self-built system-wide reconciliation/generation machinery is evidence to evaluate NixOS as a base.
+- Operator decision: Broad Discovery closure does not prohibit targeted minimum discovery for a planning GAP/UNKNOWN-GAP; after that discovery, return to the same planning boundary.
+- Operator decision: Existing GREEN remains a contract.
 - Current working hypothesis: Arch-native, Nix-assisted, Gentoo-aware.
 - Live state outranks historical project material for actual-state questions.
 - Operator decisions own intent/policy.
@@ -1859,12 +1875,21 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-STOP broad technical probing. The next boundary is an operator policy decision:
-- remain in DISCOVERY only if the operator names a concrete unresolved subsystem/decision whose evidence can change the architecture decision; or
-- explicitly end broad DISCOVERY and move to a bounded planning/decision phase using the evidence already persisted here.
+Architecture Planning workflow is now the active workflow.
 
-No further live CLI probe is justified before that decision. Optional/on-demand subsystems must not be opened for completeness alone.
+Before selecting any implementation:
+1. derive the first decision-bearing architecture boundary from persisted Discovery evidence;
+2. state current ownership and GREEN contract;
+3. assess only decision-relevant architectural pressures;
+4. compare only justified ownership models for that boundary;
+5. run targeted read-only discovery only if a missing fact can change the decision;
+6. stop for operator policy when required;
+7. persist the boundary decision before advancing.
+
+No live mutation is authorized during this step.
 
 ## PROOF EXPECTED
 
-The next probe must close a currently material ownership/recoverability/causal boundary and must be skipped if its result cannot alter a decision, risk class, or proof.
+The next planning output must identify one concrete decision-bearing boundary, show the persisted evidence that makes it architecturally relevant, and explain why its selected candidate set is sufficient without distro feature-matching or completeness work.
+
+If a targeted discovery probe becomes necessary, its result must be capable of changing that boundary decision; otherwise the probe is unauthorized.
