@@ -770,6 +770,17 @@ What is proven:
 
 This is a real security/privacy finding and must not be dismissed as cosmetic permission drift.
 
+### Howdy enrolled-model implementation references
+Latest live code-reference proof:
+- `/usr/lib/howdy/cli/add.py` references `paths_factory.user_model_path(user)` while creating/enrolling a model;
+- `/usr/lib/howdy/compare.py` loads that path with `json.load(...)` for authentication comparison;
+- `/usr/lib/howdy/cli/test.py` also loads it with `json.load(...)`;
+- list/remove/clear commands operate on the same per-user path.
+
+Therefore the enrolled `.dat` file is JSON-backed application state used directly by Howdy's comparison/authentication path.
+
+Its exact serialized fields and whether they contain biometric embeddings/templates are not yet proven. Do not inspect the enrolled file itself; inspect only package-owned implementation code.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -1001,11 +1012,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-Howdy persistence ownership is mapped sufficiently, and local readability of the enrolled model by `guest` is proven.
+Howdy persistence ownership and guest readability are proven.
 
-The remaining discriminator is the security meaning of the `.dat` file in this installed Howdy version: whether it contains enrolled face embeddings/templates or some less-sensitive metadata.
+The installed implementation shows that the enrolled `.dat` file is JSON-backed state loaded directly by Howdy's authentication comparison path.
 
-Do not inspect the biometric file contents itself. Determine format/semantics from package implementation code instead.
+The remaining discriminator is the exact structure written/read by `add.py` and `compare.py`: whether biometric encodings/templates are serialized there or only non-sensitive metadata.
 
 ## DECISIONS
 
@@ -1040,10 +1051,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Determine only the semantic sensitivity of the Howdy enrolled `.dat` model from the installed package implementation.
+Inspect only the minimal package-owned implementation slices that create and consume the enrolled model:
+- relevant section of `/usr/lib/howdy/cli/add.py`;
+- relevant section of `/usr/lib/howdy/compare.py`.
 
-Inspect package-owned code paths that create/load `user_model_path(...)` and identify what object/data is serialized there. Do not read, deserialize, copy, hash, or print `/etc/howdy/models/asyraf.dat`.
+Do not read `/etc/howdy/models/asyraf.dat` itself.
 
 ## PROOF EXPECTED
 
-Enough implementation evidence to classify whether the world-readable file contains enrolled biometric templates/embeddings versus non-sensitive metadata, so the finding can be assigned P1/P2 without speculation.
+Enough code evidence to identify the fields serialized into the per-user JSON model file and which of those fields participate in face matching, so the local-readability finding can be classified without guessing.
