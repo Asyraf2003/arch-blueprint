@@ -85,6 +85,25 @@ There is no hidden automatic `startx` trigger in the proven path.
 - `~/.bashrc`, `~/.bash_profile`, `~/.gitconfig` are regular live files and differ from their historical dotfiles equivalents.
 - `dot` command was not present in PATH during live proof.
 
+### Bash login/startup boundary
+- The configured login shell for operator `asyraf` is `/bin/bash`.
+- Therefore live `~/.bash_profile` and the `~/.bashrc` it sources are part of the proven local TTY login path before the operator manually runs `startx`.
+- Live `~/.bash_profile` differs from historical `dotfiles/shell/bash_profile` by adding a local-TTY Wi-Fi hook:
+  - when `tty` matches `/dev/tty*`, it runs `nmcli radio wifi on`;
+  - failure is intentionally ignored with `|| true`.
+- Live `~/.bashrc` no longer loads the historical modular dotfiles Bash framework.
+- Its directly observed live responsibilities are:
+  - interactive-shell guard;
+  - `ls` and `grep` aliases;
+  - prompt;
+  - prepend `~/bin` and `~/.local/bin` to `PATH`;
+  - initialize `zoxide`;
+  - initialize `fzf`;
+  - set `SSH_AUTH_SOCK=$XDG_RUNTIME_DIR/ssh-agent.socket`;
+  - initialize NVM from `~/.nvm`.
+
+These are behavioral facts from the live-vs-historical diff. They do not imply that the historical modular Bash layout should be restored.
+
 ### Openbox live-vs-historical comparison
 - `environment` is identical to the historical dotfiles version.
 - `rc.xml` differs behaviorally:
@@ -152,17 +171,25 @@ The Openbox behavioral-drift gap is closed sufficiently for Discovery:
 - session audio/portal services remain active under systemd user ownership rather than requiring the historical explicit autostart commands;
 - live Openbox autostart directly owns only the currently observed session-environment propagation, Thunar daemon launch, and wallpaper launch.
 
-Next adjacent gap:
+The Bash login-shell discriminator is also closed:
+- `/bin/bash` is the configured operator login shell;
+- live `~/.bash_profile` and `~/.bashrc` are therefore causally relevant to local TTY login.
 
-Determine whether Bash is the configured login shell for the operator before treating live `~/.bash_profile` and `~/.bashrc` as part of the proven TTY → manual `startx` causal path.
+Current active gap:
 
-Do not diff or analyze those files until the login shell is proven.
+Map the ownership of the direct external dependencies already visible in the live Bash startup behavior:
+- NetworkManager/`nmcli` for the login Wi-Fi hook;
+- `zoxide` and `fzf`;
+- the runtime SSH-agent socket named by `SSH_AUTH_SOCK`;
+- the user-local NVM installation.
+
+These probes are already known, read-only, independent, and serve the same ownership decision. They must be batched in one operator round trip rather than serialized.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The next discriminator is known: configured operator login shell.
+The causal boundary is known: direct dependencies invoked or referenced by the live Bash startup files.
 
 ## DECISIONS
 
@@ -197,19 +224,61 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Prove the configured login shell only:
+Run one read-only batch for all currently-known direct Bash dependencies:
 
 ```bash
-printf '%s\n' '=== LOGIN SHELL ==='
-getent passwd "$USER" | awk -F: '{print "USER=" $1 "\nLOGIN_SHELL=" $7}'
+printf '%s\n' '=== WIFI LOGIN HOOK ==='
+command -v nmcli || true
+pacman -Qo "$(command -v nmcli)" 2>&1 || true
+systemctl show NetworkManager.service \
+  -p LoadState -p ActiveState -p UnitFileState -p FragmentPath
+nmcli radio wifi 2>&1 || true
+
+printf '\n%s\n' '=== ZOXIDE + FZF ==='
+for cmd in zoxide fzf; do
+  echo "--- $cmd ---"
+  path="$(command -v "$cmd" 2>/dev/null || true)"
+  if [[ -n "$path" ]]; then
+    printf 'PATH=%s\n' "$path"
+    pacman -Qo "$path" 2>&1 || true
+  else
+    echo 'NOT_FOUND'
+  fi
+done
+
+printf '\n%s\n' '=== SSH AGENT BOUNDARY ==='
+printf 'XDG_RUNTIME_DIR=%s\n' "$XDG_RUNTIME_DIR"
+printf 'SSH_AUTH_SOCK=%s\n' "$SSH_AUTH_SOCK"
+ls -l "$XDG_RUNTIME_DIR/ssh-agent.socket" 2>&1 || true
+systemctl --user list-unit-files --no-pager \
+  | grep -E 'gcr.*ssh|ssh-agent' || true
+systemctl --user list-units --all --no-pager \
+  | grep -E 'gcr.*ssh|ssh-agent' || true
+
+printf '\n%s\n' '=== NVM BOUNDARY ==='
+printf 'NVM_DIR=%s\n' "$HOME/.nvm"
+ls -ld "$HOME/.nvm" 2>&1 || true
+readlink -f "$HOME/.nvm" 2>/dev/null || true
+for f in nvm.sh bash_completion; do
+  if [[ -s "$HOME/.nvm/$f" ]]; then
+    printf '%s=present\n' "$f"
+  else
+    printf '%s=missing\n' "$f"
+  fi
+done
+if git -C "$HOME/.nvm" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  git -C "$HOME/.nvm" remote -v
+  printf 'NVM_COMMIT='
+  git -C "$HOME/.nvm" rev-parse --short HEAD
+fi
 ```
 
-Stop after this output.
+Stop after the whole batch.
 
-If the configured login shell is Bash, the next branch may inspect the already-known live-vs-historical Bash startup-file drift.
-
-If it is not Bash, do not inspect Bash startup files as though they were proven owners of the TTY login path.
+Do not inspect deeper configuration for any one dependency until this batch is evaluated. A deeper probe is justified only if one result opens a new decision branch.
 
 ## PROOF EXPECTED
 
-The `LOGIN_SHELL` output above.
+The complete output of the batched Wi-Fi, zoxide/fzf, SSH-agent, and NVM ownership probes above.
+
+The next decision must classify which of these are already package/service-owned boundaries and which, if any, require one deeper discriminator.
