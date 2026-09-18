@@ -1239,6 +1239,20 @@ Any hits in `arch-blueprint` are current evidence text, not a producer definitio
 
 Therefore repository evidence cannot identify the live fallback binary's producer; identification must come from the live binary and installed package-provided EFI candidates.
 
+### UEFI fallback identified as systemd-boot with version drift
+Latest live binary evidence:
+- `/boot/EFI/BOOT/BOOTX64.EFI` embeds:
+  - `LoaderInfo: systemd-boot 261.2-1-arch`;
+  - `ID=systemd-boot`;
+- installed package-provided x86_64 candidate:
+  - `/usr/lib/systemd/boot/efi/systemd-bootx64.efi`;
+  - owned by `systemd 261.3-1`;
+  - same EFI application architecture/class.
+
+Therefore the fallback artifact is identified as systemd-boot, but its embedded version (`261.2-1-arch`) is older than the currently installed systemd package source (`261.3-1`).
+
+This is version drift, not proof of failure. The fallback binary remains previously proven sbctl-registered and signed.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1264,9 +1278,9 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-The UEFI fallback artifact is proven distinct from the default Arch UKI, unowned by pacman at its live ESP path, sbctl-registered, and signed.
+The UEFI fallback artifact is now identified as systemd-boot `261.2-1-arch`, while the installed systemd package provides `261.3-1`.
 
-The remaining discriminator is its producer/identity: whether it is a copied package EFI loader (for example systemd-boot), another generated binary, or some other local artifact.
+The remaining discriminator is whether the ESP also contains the canonical `EFI/systemd/systemd-bootx64.efi` copy and whether that copy matches the fallback artifact. This determines whether the observed state resembles a normal systemd-boot installation/update layout or an isolated/manual fallback copy.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1327,10 +1341,14 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Identify the live fallback binary from read-only binary metadata and installed package-provided EFI candidates.
+Inspect only the expected systemd-boot ESP layout:
+- whether `/boot/EFI/systemd/systemd-bootx64.efi` exists;
+- if present, whether it is byte-identical to `/boot/EFI/BOOT/BOOTX64.EFI`;
+- embedded version of that ESP copy;
+- sbctl registration/signature state.
 
-Use embedded identification strings and enumerate likely systemd EFI binaries with package ownership. Do not copy, rewrite, install, or sign anything.
+Do not update systemd-boot, copy EFI binaries, or alter NVRAM.
 
 ## PROOF EXPECTED
 
-Enough evidence to determine whether `/boot/EFI/BOOT/BOOTX64.EFI` is a systemd boot loader/stub or another EFI implementation, and identify the installed package that provides its source implementation.
+Enough evidence to classify whether the fallback binary is part of a normal paired systemd-boot ESP installation and whether both ESP copies are consistently signed/versioned.
