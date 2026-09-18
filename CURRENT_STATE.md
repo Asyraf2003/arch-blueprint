@@ -541,6 +541,24 @@ Therefore the current persistence/source-of-truth for all three behavior-bearing
 
 This classification does not authorize moving, committing, refactoring, or redesigning them during Discovery.
 
+### Drive Sync user-unit ownership
+Latest live proof:
+- `drive-sync.service`
+  - fragment: `/home/asyraf/.config/systemd/user/drive-sync.service`;
+  - no drop-ins;
+  - no pacman package owns the fragment;
+- `drive-sync.timer`
+  - fragment: `/home/asyraf/.config/systemd/user/drive-sync.timer`;
+  - no drop-ins;
+  - no pacman package owns the fragment.
+
+Therefore both Drive Sync user units are local persistent user configuration, not package-owned units.
+
+This ownership classification does not change the previously persisted policy decision:
+- Drive Sync is an independent component;
+- Openbox may invoke `ds on/off` as a lifecycle hook;
+- the known failed service state remains P2 and is not debugged merely because ownership is now known.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -772,11 +790,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for persistence ownership of the three known custom causal-path user executables.
+The Drive Sync unit ownership mechanism is now known: both user units are local persistent files under `~/.config/systemd/user`.
 
-All three are proven local-only filesystem state under `~/.local/bin`, with no tracked executable source found in the current canonical/historical repositories checked.
+The remaining Drive Sync persistence boundary is whether those unit definitions themselves have a tracked source elsewhere in the known repositories, and what executable/path the service actually delegates to.
 
-The next unresolved boundary inside this same causal area is the Drive Sync implementation that `ds` controls. This is already known to be an independent component and P2 when failed; discovery may map its ownership without treating the failed state as an interrupt.
+The failed runtime state remains P2 and is not an active debugging target.
 
 ## DECISIONS
 
@@ -811,18 +829,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Map only the ownership of the independent Drive Sync component already referenced by `ds`.
+Determine the persistence/source relationship and direct execution boundary of Drive Sync without debugging its P2 failure.
 
-Identify the effective user-unit fragments for:
-- `drive-sync.service`;
-- `drive-sync.timer`;
+First reuse directly accessible repository evidence to check whether `drive-sync.service` and `drive-sync.timer` definitions are tracked anywhere in the known project repositories.
 
-and classify fragment path, drop-ins, and package ownership versus local/unowned state.
-
-Do not debug the known failed service state yet; it remains P2 and deferred unless ownership discovery reveals a P0/P1 issue.
-
-Do not inspect unrelated local scripts or user units.
+Only if repository evidence cannot establish the live unit contents/execution target, request the minimum local read-only content needed.
 
 ## PROOF EXPECTED
 
-For `drive-sync.service` and `drive-sync.timer`: effective fragment path, drop-in state, and package owner or explicit local/unowned classification.
+Enough evidence to classify:
+- whether the Drive Sync unit definitions have a tracked source or are local-only;
+- what executable/path `drive-sync.service` directly executes;
+- whether that executable opens another ownership discriminator.
