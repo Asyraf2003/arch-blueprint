@@ -1887,6 +1887,72 @@ GREEN to preserve:
 
 No targeted discovery is currently required for this decision: the ownership, divergence, and recoverability facts needed to distinguish A/B/C are already persisted.
 
+### Architecture Planning Boundary 2 — deployment semantics for Git-canonical user-session state
+
+Status: DECISION PENDING.
+
+Boundary 1 contract reused:
+- Git/repository owns canonical desired state for selected behavior-bearing user-session files/scripts;
+- live filesystem is deployed/runtime state;
+- deployment mechanism remains undecided;
+- generated/runtime, secrets/private, and package-owned state remain separate concerns.
+
+Targeted repository discovery:
+- historical `Asyraf2003/dotfiles` contains `bin/dot`;
+- `dot link` implements direct symlink deployment for selected user paths including `~/bin`, Git config, Neovim, tmux, Alacritty, Openbox config, and `~/.xinitrc`;
+- link-changing operations default to dry-run and require explicit `--apply`;
+- its rollback mechanism records created links under XDG state and removes only links it created;
+- it refuses an existing non-symlink target rather than overwriting it;
+- the tool defaults to `DOTFILES_DIR=$HOME/.dotfiles` and expected branch `sync-origin-main`;
+- current Discovery evidence says live `dot` is absent from PATH, current behavior-bearing files are regular live files rather than those historical symlinks, and the known historical repository is `~/projects/arch/dotfiles`;
+- therefore the historical `dot link` mechanism is evidence/candidate design, not current active deployment ownership.
+
+Architectural pressure:
+- ownership separation: Boundary 1 explicitly distinguishes canonical desired state from deployed/runtime state;
+- coupling: direct symlinks collapse source and runtime into the same inode/content path and make live edits immediate source-tree edits;
+- recovery: both symlink and materialized deployment can recover from Git, but materialized deployment can preserve a clearer pre-apply decision gate;
+- rollback: symlink deployment obtains source rollback by changing Git state; materialized deployment requires explicit redeploy after selecting a prior canonical revision;
+- drift: symlink deployment suppresses source/runtime content drift by construction; materialized deployment permits drift and therefore needs an explicit detect/apply policy;
+- experiment frequency: user-session config changes often enough that accidental source/runtime coupling matters;
+- state complexity: the relevant files are mostly small text/scripts, so a general declarative state engine is not yet required;
+- reconciliation burden: bidirectional sync is explicitly undesirable; any accepted model must keep canonical flow one-way from Git desired state to live runtime;
+- abstraction pressure: enough to require explicit deployment semantics, not enough to justify a second system-wide ownership layer.
+
+Candidate deployment semantics:
+
+A. **Direct pointer deployment (symlinks)**
+   - live path points directly into canonical repository content;
+   - historical `dot link` demonstrates this model;
+   - low deployment machinery and near-zero content drift;
+   - but desired/runtime separation becomes weak because editing live content mutates canonical working-tree content immediately.
+
+B. **Materialized one-way deployment**
+   - canonical repository content is explicitly applied/materialized into separate live files;
+   - no reverse synchronization from live to canonical;
+   - deployment must be explicit and observable, with conflict/diff checks before mutation;
+   - preserves the Boundary 1 distinction between desired state and runtime state;
+   - exact implementation tool/script is deliberately NOT selected by this decision.
+
+C. **Managed generated deployment (for example Nix/Home Manager)**
+   - a declarative engine materializes or links runtime state from declarations;
+   - provides stronger generation/rollback machinery;
+   - introduces another ownership/reconciliation layer whose cost is not currently justified by this boundary's low-to-moderate state complexity.
+
+Current evidence favors B at the semantic level because it preserves canonical/runtime separation while avoiding a second declarative ownership engine. This does not authorize or select any script, copy command, installer framework, symlink conversion, or migration procedure.
+
+Explicit exclusions from Boundary 2:
+- secrets/private state;
+- package-owned files;
+- generated caches/session/runtime data;
+- system-level local state;
+- exact repository layout;
+- exact deployment command/tool implementation.
+
+GREEN to preserve:
+- all current live session behavior;
+- live files remain untouched throughout Architecture Planning;
+- historical repo drift is not reconciled during this phase.
+
 ## DECISIONS
 
 - Operator decision: Broad Discovery is CLOSED.
@@ -1935,11 +2001,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Boundary 1 is CLOSED as an ownership-policy decision.
+Architecture Planning Boundary 2 is at an operator decision gate about deployment semantics only:
 
-Select Architecture Planning Boundary 2 around the deployment-mechanism boundary for Git-canonical user-session desired state, while keeping generated/runtime, secrets/private, and package-owned state separate.
+- A — direct symlink/pointer deployment from canonical Git content;
+- B — materialized one-way deployment: Git desired state is explicitly applied into separate live runtime files, with no reverse sync; exact tool remains undecided;
+- C — managed generated deployment such as Nix/Home Manager for this boundary.
 
-Before comparing deployment candidates, reuse persisted evidence and inspect only existing repository deployment/bootstrap mechanisms whose presence could materially change the candidate set. Do not mutate the live system or historical repository.
+Current evidence favors B because it best preserves the Boundary 1 canonical-vs-runtime ownership separation without adding a second declarative ownership system.
+
+Do not implement, relink, copy, reconcile, or migrate any live file. Persist the operator decision first.
 
 ## PROOF EXPECTED
 
