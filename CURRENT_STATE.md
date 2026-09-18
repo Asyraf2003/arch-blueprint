@@ -1463,7 +1463,17 @@ The earlier PipeWire topology probe incidentally showed multiple `USB2.0 FHD UVC
 
 This boundary is selected next because it is a hardware-specific dependency of an existing GREEN authentication path and therefore has higher causal value than inactive Bluetooth or generic peripheral inventory.
 
-First obtain only the current V4L2 node → hardware/driver mapping and Howdy's configured camera device path. Do not tune Howdy, inspect image quality, change exposure, or enumerate unrelated multimedia policy.
+Latest live topology proof selects the camera branch used by authentication:
+- `/dev/video0` and `/dev/video1` are named `USB2.0 FHD UVC WebCam: USB2.0 F`, both on USB interface `1-1:1.0`, driver/module `uvcvideo`;
+- `/dev/video2` and `/dev/video3` are named `USB2.0 FHD UVC WebCam: USB2.0 I`, both on USB interface `1-1:1.2`, driver/module `uvcvideo`;
+- live Howdy configuration `/etc/howdy/config.ini` sets `device_path = /dev/video2`;
+- therefore the Howdy authentication camera path selects `/dev/video2`, which maps to USB interface `1-1:1.2` and kernel module `uvcvideo`.
+
+The `F`/`I` suffixes are recorded only as device-reported names; do not infer their physical function beyond what the live mapping proves unless later evidence requires it.
+
+Remaining ownership discriminator: resolve the live `uvcvideo` module file to its installed package owner. Howdy package/PAM ownership is already closed and must not be re-probed.
+
+Do not tune Howdy, inspect image quality, change exposure, or enumerate unrelated multimedia policy.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1533,13 +1543,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active camera hardware → kernel/V4L2 → Howdy boundary, obtain only the minimum live topology proof:
-- enumerate existing `/sys/class/video4linux/video*` nodes with their kernel device path, reported name, and bound driver/module where available;
-- read only Howdy's configured camera/video device selector from its live configuration.
+For the active camera hardware → kernel/V4L2 → Howdy boundary, resolve only the kernel-module ownership discriminator:
+- live filesystem path of `uvcvideo`;
+- pacman package owner of that exact module file.
 
-Stop after this result. The mapping will determine whether any package-ownership or IR-specific discriminator is still required.
+Current running kernel identity is already proven as `6.18.52-1-lts`; do not re-probe it without a new staleness reason.
 
-Do not change Howdy configuration, camera exposure, resolution, infrared controls, or multimedia policy during Discovery.
+Stop after this result. If `uvcvideo` is package-owned as expected, evaluate whether this camera authentication boundary is already sufficient to close.
+
+Do not inspect exposure, infrared controls, frame quality, libcamera policy, Howdy tuning, or unrelated video nodes unless later evidence makes them causal.
 
 ## PROOF EXPECTED
 
