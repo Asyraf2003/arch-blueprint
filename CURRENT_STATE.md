@@ -1678,7 +1678,26 @@ Repository evidence shows `brightnessctl` in the explicit package inventory, but
 
 This boundary is selected next because display brightness is a daily-use built-in laptop hardware path and therefore has higher current value than optional/on-demand Bluetooth. The goal is only to identify ownership and the effective control chain, not to tune brightness behavior.
 
-First obtain the current backlight sysfs device(s), their driver/module ancestry, brightnessctl mapping, and only the live Openbox references that invoke brightness control. Do not change brightness during Discovery.
+Latest live topology proof selects the active display-backlight branch:
+- `/sys/class/backlight` exposes a single display backlight device, `amdgpu_bl1`;
+- its type is `raw`, current requested brightness is `60000`, actual brightness `13518`, maximum `400000`;
+- its device path is under DRM connector `card1-eDP-1` on PCI GPU `63:00.0`;
+- nearest bound kernel driver/module is `amdgpu`;
+- `brightnessctl --list` maps display backlight device `amdgpu_bl1` and reports the same current/max values (15% requested brightness);
+- the additional LED-class devices listed by brightnessctl are not part of the display-backlight path and do not open branches;
+- live `~/.config/openbox/rc.xml` binds `XF86MonBrightnessDown` to `brightnessctl set 5%-` and `XF86MonBrightnessUp` to `brightnessctl set +5%`.
+
+Therefore the active display-brightness control path is proven as:
+
+```text
+internal eDP panel
+→ amdgpu_bl1 sysfs backlight
+→ amdgpu kernel driver
+→ brightnessctl
+→ live Openbox XF86MonBrightnessDown/Up keybinds
+```
+
+Remaining ownership proof is narrow: package owner of the live `amdgpu` module and `brightnessctl` executable, plus classification of the live Openbox rc.xml as local/user state rather than package-owned system state. Do not inspect unrelated LED devices or keyboard hotkeys.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1748,14 +1767,14 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active display backlight → kernel sysfs → brightnessctl → local control boundary, obtain only the minimum read-only topology proof:
-- enumerate `/sys/class/backlight/*` with type, current/max brightness, device ancestry, and nearest real driver/module;
-- show `brightnessctl` device listing without changing brightness;
-- search the live Openbox config for `brightnessctl` or backlight-related commands only.
+For the active display backlight → kernel sysfs → brightnessctl → local Openbox control boundary, resolve only final ownership:
+- resolve the live `amdgpu` module file and pacman owner;
+- resolve the `brightnessctl` executable and pacman owner;
+- classify `~/.config/openbox/rc.xml` as package-owned or local user state without modifying it.
 
-Stop after this result. Package ownership should be resolved only for the actual active kernel/tool path revealed by the topology.
+Stop after these ownership results. If all components are classified, close this boundary.
 
-Do not change brightness values, create udev rules, alter permissions, or inspect unrelated keyboard hotkeys during this step.
+Do not change brightness, inspect LED-class devices, or expand into unrelated Fn-key handling unless a real gap remains.
 
 ## PROOF EXPECTED
 
