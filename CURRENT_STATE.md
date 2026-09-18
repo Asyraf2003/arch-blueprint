@@ -26,7 +26,7 @@ Do not clean, refactor, migrate, create dotfiles v2, choose Arch/NixOS, or imple
 
 ### Live base
 - Arch Linux.
-- Kernel observed: `7.2.6-arch2-1`.
+- Current running kernel: `6.18.52-1-lts` (owned by `linux-lts 6.18.52-1`).
 - ASUS Zenbook 14 UM3406GA.
 - Openbox is the active graphical window manager.
 
@@ -1438,7 +1438,32 @@ MediaTek MT7922 PCIe
 → active connection `Wifi jauh`
 ```
 
-Remaining ownership discriminator: resolve the live `mt7921e` module file to its installed package owner. Do not inspect firmware, regulatory domain, powersave, DNS, roaming, or throughput unless a later symptom makes those layers causal.
+Latest module-ownership proof closes the remaining Wi-Fi discriminator:
+- `mt7921e` resolves to `/usr/lib/modules/6.18.52-1-lts/kernel/drivers/net/wireless/mediatek/mt76/mt7921/mt7921e.ko.zst`;
+- that exact module file is owned by `linux-lts 6.18.52-1`.
+
+Therefore the Wi-Fi hardware → kernel → NetworkManager ownership boundary is CLOSED sufficiently for current Discovery:
+
+```text
+MediaTek MT7922 PCIe
+→ linux-lts `mt7921e`
+→ wlp98s0
+→ package-owned NetworkManager
+→ active connection `Wifi jauh`
+```
+
+No firmware/regulatory/powersave/DNS/roaming/throughput deep-dive is justified without a later causal symptom.
+
+### Active camera hardware → kernel/V4L2 → Howdy boundary
+Broader Discovery resumed after the Wi-Fi ownership boundary closed.
+
+Repository evidence already closes Howdy's PAM/package/model semantics, but direct repository search found no persisted live evidence for `/dev/video*`, `uvcvideo`, infrared-camera identity, or the camera device path selected by Howdy.
+
+The earlier PipeWire topology probe incidentally showed multiple `USB2.0 FHD UVC WebCam` V4L2/libcamera devices. That proves camera objects are visible to the multimedia stack, but it does not establish which physical/video node and kernel driver participate in Howdy authentication.
+
+This boundary is selected next because it is a hardware-specific dependency of an existing GREEN authentication path and therefore has higher causal value than inactive Bluetooth or generic peripheral inventory.
+
+First obtain only the current V4L2 node → hardware/driver mapping and Howdy's configured camera device path. Do not tune Howdy, inspect image quality, change exposure, or enumerate unrelated multimedia policy.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1508,15 +1533,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active Wi-Fi hardware → kernel → NetworkManager boundary, resolve only the kernel-module ownership discriminator:
-- live filesystem path of `mt7921e`;
-- pacman package owner of that exact module file.
+For the active camera hardware → kernel/V4L2 → Howdy boundary, obtain only the minimum live topology proof:
+- enumerate existing `/sys/class/video4linux/video*` nodes with their kernel device path, reported name, and bound driver/module where available;
+- read only Howdy's configured camera/video device selector from its live configuration.
 
-Current running kernel identity is already proven as `6.18.52-1-lts`; do not re-probe it without a new staleness reason.
+Stop after this result. The mapping will determine whether any package-ownership or IR-specific discriminator is still required.
 
-Stop after this result. If the module is package-owned as expected, evaluate whether the Wi-Fi hardware → kernel → NetworkManager ownership boundary is already sufficient to close.
-
-Do not inspect firmware logs, regulatory domain, power-save tuning, DNS, roaming, throughput, or deferred P2 findings unless later evidence makes them causal.
+Do not change Howdy configuration, camera exposure, resolution, infrared controls, or multimedia policy during Discovery.
 
 ## PROOF EXPECTED
 
