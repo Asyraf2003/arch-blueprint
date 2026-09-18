@@ -1494,7 +1494,26 @@ Repository evidence proves that the only live Xorg configuration file under `/et
 
 This boundary is selected next because it is a daily-use hardware path with an explicit local Xorg policy already present. Mapping the hardware below that policy has higher immediate ownership value than inactive Bluetooth or generic battery inventory.
 
-First obtain only enough live evidence to identify the internal touchpad event device, its sysfs/kernel relationship, and the corresponding libinput/Xorg-visible device. Do not tune gestures, acceleration, tapping, scrolling, or inspect unrelated external input devices.
+Latest live topology proof selects the internal touchpad branch:
+- kernel input node is `/dev/input/event13`;
+- device-reported name is `ASUP1415:00 093A:300C Touchpad`;
+- sysfs path is `/sys/devices/platform/AMDI0010:02/i2c-2/i2c-ASUP1415:00/0018:093A:300C.0001/input/input16`;
+- libinput identifies the same device as `i2c:093a:300c`, seat0, with pointer+gesture capability;
+- Xorg exposes the same named touchpad as pointer device id 10;
+- the first sysfs driver probe returned the literal basename `driver` and no module at the event-node level; this is not sufficient to identify the actual kernel transport/input driver and must not be promoted to FACT.
+
+Therefore the live user-space path is proven as:
+
+```text
+ASUP1415:00 093A:300C Touchpad
+→ /dev/input/event13
+→ libinput
+→ Xorg input device id 10
+```
+
+Remaining discriminators for this boundary are now narrow: identify the actual kernel driver/module from the device ancestry, and verify that the live Xorg device is in fact using the local `libinput` policy rather than merely sharing the same device name.
+
+Do not tune gestures, acceleration, tapping, scrolling, palm rejection, or inspect unrelated external input devices.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1564,15 +1583,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active internal touchpad → kernel input → libinput → Xorg boundary, obtain only the minimum live topology proof:
-- identify event node(s) whose kernel-reported name contains `Touchpad`;
-- record their sysfs device path and bound driver/module where available;
-- show the matching device block from `libinput list-devices`;
-- show the matching Xorg input device from `xinput` if that tool is installed.
+For the active internal touchpad → kernel input → libinput → Xorg boundary, resolve only the two remaining discriminators:
+- walk the `/dev/input/event13` sysfs ancestry until a real bound kernel driver/module is found;
+- inspect only the matching local touchpad Xorg stanza and the current Xorg log lines for `ASUP1415:00 093A:300C Touchpad` to prove the effective X input driver.
 
-Stop after this topology proof. Package ownership and local policy details should only be probed after the actual live branch is identified.
+Stop after those results. Package ownership should be resolved only for the actual module/driver paths revealed by this step.
 
-Do not inspect or change gesture, acceleration, tapping, scroll, palm rejection, or unrelated external input-device settings during this step.
+Do not change input settings or inspect unrelated devices.
 
 ## PROOF EXPECTED
 
