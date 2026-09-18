@@ -1144,6 +1144,21 @@ Combined with live hook evidence, package transactions that trigger both hooks e
 
 Current artifact-specific registration/signature state for `/boot/EFI/Linux/arch-linux.efi` remains to be proven live.
 
+### Closed current UKI signing state
+Latest live proof:
+- `/usr/bin/sbctl` is owned by `sbctl 0.18-2`;
+- `sbctl status` reports:
+  - sbctl installed;
+  - Setup Mode disabled;
+  - Secure Boot enabled;
+  - vendor keys: Microsoft;
+- `/boot/EFI/Linux/arch-linux.efi` appears in sbctl's enrolled-file inventory;
+- `sbctl verify /boot/EFI/Linux/arch-linux.efi` reports the current UKI is signed.
+
+Therefore the live default Arch UKI is generated through the mkinitcpio preset pipeline, then covered by the separate sbctl PostTransaction signing stage, and the current artifact is recognized as signed under the active sbctl/Secure Boot state.
+
+This closes current UKI build/signing provenance sufficiently for Discovery.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1169,14 +1184,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-UKI generation/signing pipeline provenance is closed sufficiently at the package-transaction level.
+None active for current UKI generation/signing provenance.
 
-The only active boot-artifact discriminator is live sbctl state for `/boot/EFI/Linux/arch-linux.efi`:
-- whether Secure Boot is recognized by sbctl;
-- whether this UKI is registered in sbctl's signing inventory;
-- whether this exact current artifact verifies against the configured db signing key.
+The next selected boot boundary is Secure Boot signing-key persistence/recoverability. The machine depends on sbctl-managed signing state, but the storage ownership and repository/backup status of that signing material have not yet been classified.
 
-No private-key inspection is required.
+Only metadata/path ownership is needed; private key contents must not be read or printed.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1236,14 +1248,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Verify only the current sbctl state for the live UKI:
-- sbctl Secure Boot/status summary;
-- whether `/boot/EFI/Linux/arch-linux.efi` appears in sbctl's enrolled-file inventory;
-- signature verification for that exact UKI;
-- package ownership of the sbctl executable.
+Classify only the persistence/ownership boundary for sbctl Secure Boot signing material:
+- locate sbctl's current key/database files or directories;
+- record path ownership, file ownership, mode, and package ownership where applicable;
+- determine whether those paths are local-only versus tracked in known repositories.
 
-Do not regenerate, re-sign, enroll keys, or print private key/certificate contents.
+Do not read, hash, copy, export, or print private key contents.
 
 ## PROOF EXPECTED
 
-Enough live evidence to close whether the currently booted UKI artifact is part of sbctl-managed signing state and is signed by the configured db key.
+Enough evidence to determine whether Secure Boot signing capability depends on local-only key material and therefore represents a recoverability dependency.
