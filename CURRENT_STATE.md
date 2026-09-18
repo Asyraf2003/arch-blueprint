@@ -2058,7 +2058,7 @@ Existing GREEN remains contract. No secret content is to be printed, copied, com
 
 ### Architecture Planning Boundary 4 — system-level desired-state ownership
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Prior contracts reused:
 - Git/repository is canonical desired-state owner for selected operator-authored configuration;
@@ -2127,6 +2127,18 @@ C. **Move system configuration under a declarative system manager/Nix-style owne
 
 Current evidence favors B because it fixes the proven source-of-truth/recovery problem while respecting native package and generated-state ownership instead of flattening all persistent files into one Git domain.
 
+Operator decision:
+- operator-authored local system desired state uses Git as canonical source for operator intent;
+- for package-owned but locally modified configuration, the package/upstream remains owner of the baseline while canonical state owns only operator intent relative to that baseline;
+- a resulting live file does not become wholly operator-owned merely because it contains local modification;
+- canonical representation for package-owned configuration is not assumed to be a literal patch/delta; exact representation is deferred and must be chosen per subsystem based on native extension mechanisms, compatibility, validation, and recovery requirements;
+- prefer a native override/drop-in mechanism when the subsystem actually provides an appropriate one, but do not assume every subsystem does;
+- generated/activation/artifact state remains owned by its generator/mechanism; canonical state stores operator-controlled input/intent needed for reconstruction when applicable, not generated output merely because it persists on disk;
+- repository layout, repository count, patch/drop-in/template/full-file representation, compatibility guards, host profiles, privileged deployment, package installation ownership, service enablement semantics, validation, rollback, and migration remain undecided;
+- no mutation of `/etc`, `/usr/local`, PAM, systemd units, sudoers, Howdy, boot artifacts, or generated state is authorized;
+- existing GREEN remains contract.
+
+
 Important non-decisions:
 - exact repository layout;
 - whether user and system desired state share a repository;
@@ -2188,15 +2200,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Architecture Planning Boundary 4 is at an operator decision gate about system-level desired-state ownership:
+Boundary 4 is CLOSED as a system-level ownership-semantics decision.
 
-- A — keep system-level local policy live-only/manual;
-- B — split by native owner: Git-canonical for operator-authored local system desired state; package-owned modified files retain package baseline ownership with canonical operator delta/override intent; generated activation/artifact state remains generated;
-- C — move system configuration toward a declarative system-manager/Nix-style ownership model, which would be treated as evidence to evaluate the base OS rather than a minor local helper.
+Select Architecture Planning Boundary 5 around software/package desired-state ownership: distinguish canonical operator package intent from native package-manager ownership, foreign/AUR packages, and user-local language/toolchain managers before deciding whether Nix has any justified local role.
 
-Current evidence favors B.
+Reuse persisted Discovery and repository evidence first. Targeted read-only discovery is allowed only if a missing fact can change the package-ownership decision.
 
-This decision establishes ownership semantics only. It does not select repository layout, patch/drop-in format, host profiles, privileged deployment, validation, rollback, package/service representation, or any migration mechanism.
+No live mutation is authorized.
 
 ## PROOF EXPECTED
 
