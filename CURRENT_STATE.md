@@ -128,6 +128,28 @@ Latest live proof:
 This selects the persistent `/etc` branch.
 Runtime/generated `/run` activation is not the owner of TTY1 in the proven live path.
 
+### Closed TTY1 persistent activation boundary
+Latest proof:
+- persistent link:
+  `/etc/systemd/system/getty.target.wants/getty@tty1.service -> /usr/lib/systemd/system/getty@.service`;
+- the link itself is not owned by any pacman package, so it is local persistent system state;
+- package unit `getty@.service` declares:
+  - `WantedBy=getty.target`;
+  - `DefaultInstance=tty1`;
+  - `Alias=autovt@.service`;
+- system preset policy contains:
+  `/usr/lib/systemd/system-preset/90-systemd.preset: enable getty@.service`.
+
+Therefore the live TTY1 activation is:
+- persisted under `/etc`;
+- not itself a package file;
+- structurally consistent with the package unit install relationship;
+- consistent with systemd preset policy.
+
+The trailing `NO_GETTY_PRESET_RULE` fallback text from the probe is not treated as evidence because a concrete matching preset line was already returned.
+
+Historical identity of whoever created the symlink is not required for the current ownership decision.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -344,27 +366,37 @@ Historical `arch-blueprint` references also mention files that are absent from c
 
 ## GAP
 
+Closed sufficiently for current Discovery:
+- TTY1 login ownership;
+- TTY1 persistent activation ownership.
+
+The proven vertical path now includes:
+
+```text
+graphical.target (current default target)
+→ systemd target graph
+→ getty.target
+→ persistent /etc enablement of getty@tty1
+→ agetty
+→ login + PAM extensions
+→ Bash
+→ manual startx
+→ Openbox
+```
+
 Current active gap:
 
-Classify the persistent TTY1 enablement under `/etc`.
+Determine the target-chain ownership between the current default `graphical.target` and `getty.target`.
 
-Need only:
-- whether the live symlink itself is package-owned or local persistent state;
-- whether `getty@.service` declares the corresponding `WantedBy=getty.target` install relationship;
-- whether live system preset policy contains a matching getty enable/disable rule.
+Need only the direct dependency relationships that establish how the current default target reaches the getty layer.
 
-This determines the current ownership model:
-- package-owned artifact;
-- local persistent enablement consistent with package/system preset policy;
-- or local persistent enablement outside preset policy.
-
-Historical creator identity is not assumed to be recoverable from these facts and is not required unless it changes the next architectural decision.
+Do not descend into kernel/initramfs/bootloader until the systemd target chain is closed.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The persistent activation path is known; only its ownership/policy classification remains.
+The next causal boundary is known: systemd target-chain ownership between graphical.target and getty.target.
 
 ## DECISIONS
 
@@ -399,28 +431,51 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Run one read-only persistent-activation batch:
+Run one read-only target-chain batch:
 
 ```bash
-printf '%s\n' '=== TTY1 ENABLEMENT LINK OWNER ==='
-link='/etc/systemd/system/getty.target.wants/getty@tty1.service'
-ls -l "$link"
-pacman -Qo "$link" 2>&1 || true
+printf '%s\n' '=== GRAPHICAL TARGET ==='
+systemctl --no-pager show graphical.target \
+  -p LoadState \
+  -p ActiveState \
+  -p UnitFileState \
+  -p FragmentPath \
+  -p Wants \
+  -p Requires
 
-printf '\n%s\n' '=== GETTY INSTALL RELATION ==='
-sed -n '/^\[Install\]/,$p' /usr/lib/systemd/system/getty@.service
+printf '\n%s\n' '=== MULTI-USER TARGET ==='
+systemctl --no-pager show multi-user.target \
+  -p LoadState \
+  -p ActiveState \
+  -p UnitFileState \
+  -p FragmentPath \
+  -p Wants \
+  -p Requires
 
-printf '\n%s\n' '=== GETTY PRESET POLICY ==='
-grep -RnsE '^[[:space:]]*(enable|disable)[[:space:]]+getty@([.]service|tty1[.]service)' \
-  /etc/systemd/system-preset \
-  /usr/lib/systemd/system-preset \
-  2>/dev/null || echo 'NO_GETTY_PRESET_RULE'
+printf '\n%s\n' '=== GETTY TARGET RELATION ==='
+systemctl --no-pager show getty.target \
+  -p WantedBy \
+  -p RequiredBy \
+  -p Before \
+  -p After
+
+printf '\n%s\n' '=== TARGET FILE OWNERS ==='
+for unit in graphical.target multi-user.target getty.target; do
+  fragment="$(systemctl show "$unit" -p FragmentPath --value)"
+  echo "--- $unit ---"
+  printf 'FRAGMENT=%s\n' "$fragment"
+  if [[ -n "$fragment" && -e "$fragment" ]]; then
+    pacman -Qo "$fragment" 2>&1 || true
+  fi
+done
 ```
 
 Stop after the complete batch.
 
-Do not inspect logs or try to reconstruct who historically ran `systemctl enable` unless this ownership classification leaves a decision-relevant conflict.
+Branch rule:
+- if the direct target graph is package-owned and unambiguous, close the systemd target-chain boundary;
+- if a custom target fragment/drop-in appears, follow only that custom branch.
 
 ## PROOF EXPECTED
 
-The symlink ownership result, `[Install]` relation, and matching preset-policy lines.
+The graphical, multi-user, and getty target relationships plus package ownership of their live fragments.
