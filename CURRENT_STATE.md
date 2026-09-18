@@ -1825,6 +1825,58 @@ Classification:
 - current technical GAP blocking phase progression: none proven;
 - former unresolved boundary was the operator policy decision on whether to end broad Discovery and begin a bounded decision/planning phase; this was RESOLVED by the operator on 2026-09-19 in favor of ending broad Discovery and entering Architecture Planning.
 
+### Architecture Planning Boundary 1 — user-session behavior source-of-truth & recovery
+
+Status: DECISION PENDING.
+
+Concrete boundary:
+- behavior-bearing user/session configuration and custom user executables that participate directly in the current GREEN TTY → startx → Openbox workflow;
+- current proven members include live Openbox config, Bash startup config, Alacritty config, and custom scripts under `~/.local/bin`;
+- Git global config is adjacent user-state but has lower coupling to session startup and should not force the ownership model for the entire boundary.
+
+Persisted evidence:
+- live Openbox `rc.xml` and `autostart` are local-only and are not exactly recoverable from reachable historical dotfiles history;
+- live `~/.bash_profile` and `~/.bashrc` are local-only relative to the historical dotfiles repository and contain behavior used by the current login/session path;
+- live Alacritty config is local-only relative to reachable historical dotfiles history;
+- `~/.local/bin/openbox-session-start`, `secure-launch`, and `ds` are behavior-bearing local scripts and are not tracked as source in the known repositories;
+- historical dotfiles are explicitly not authoritative for live state;
+- current live behavior is GREEN and must not be normalized merely to match repository history.
+
+Architectural pressure assessment:
+- ownership: fragmented between live filesystem and historical repository; source authority is not singular;
+- coupling: moderate, because Openbox/Bash/session-start scripts delegate to each other and to package-owned tools;
+- state complexity: low-to-moderate; most state is small text/script configuration rather than opaque database state;
+- recovery cost: meaningful, because several exact live behavior-bearing files cannot currently be reconstructed from tracked source;
+- reproducibility value: high for these behavior-bearing files/scripts;
+- rollback value: high if previous known-good text/script revisions are available;
+- reconciliation burden: currently high conceptually because live and repository states can diverge with no declared reconciliation owner;
+- hardware specificity: low for most user-session config, except individual commands/policies may be laptop-specific;
+- experiment frequency: moderate; Openbox/config/scripts are actively edited during workstation evolution;
+- abstraction pressure: real, but not yet proven to require a second package/config ownership system.
+
+Candidate ownership models:
+A. Preserve live-filesystem ownership with documentation/backups only.
+B. Arch-native + Git-backed canonical source for selected behavior-bearing files/scripts, with deliberately simple one-way deployment/recovery semantics and no general reconciliation framework.
+C. Introduce a local Nix/Home-Manager-style ownership boundary for this user-session configuration.
+
+Current evidence does not justify a base-OS decision from this boundary alone.
+
+Decision logic:
+- A minimizes machinery but leaves the already-proven exact-recovery/source-authority problem largely intact.
+- B directly addresses the proven recovery/source-authority problem while keeping the abstraction local and primitive.
+- C may provide stronger declarative composition/rollback, but would introduce a new ownership layer and dual-system reconciliation burden that is not yet justified by the observed complexity of these mostly small text/script files.
+
+Current evidence therefore favors B as the least permanent machinery that solves the proven problem. This is an architecture recommendation only; implementation is not authorized until the operator decides.
+
+GREEN to preserve:
+- manual TTY → startx → Openbox workflow;
+- current live Openbox behavior;
+- current Bash startup behavior;
+- current application-launch authentication behavior delegated through `secure-launch`;
+- existing package-owned dependencies.
+
+No targeted discovery is currently required for this decision: the ownership, divergence, and recoverability facts needed to distinguish A/B/C are already persisted.
+
 ## DECISIONS
 
 - Operator decision: Broad Discovery is CLOSED.
@@ -1873,18 +1925,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Architecture Planning workflow is now the active workflow.
+Architecture Planning Boundary 1 is at an operator decision gate:
 
-Before selecting any implementation:
-1. derive the first decision-bearing architecture boundary from persisted Discovery evidence;
-2. state current ownership and GREEN contract;
-3. assess only decision-relevant architectural pressures;
-4. compare only justified ownership models for that boundary;
-5. run targeted read-only discovery only if a missing fact can change the decision;
-6. stop for operator policy when required;
-7. persist the boundary decision before advancing.
+- A — preserve live-filesystem ownership with documentation/backups only;
+- B — choose Arch-native + Git-backed canonical ownership for selected behavior-bearing user/session files/scripts, using simple one-way deployment/recovery semantics and no general reconciliation framework;
+- C — introduce a local Nix/Home-Manager-style ownership boundary for this user-session configuration.
 
-No live mutation is authorized during this step.
+Current evidence favors B because it closes the proven recovery/source-authority gap with less permanent machinery and lower reconciliation burden than C.
+
+Do not implement any option yet. Persist the operator decision first, then continue to the next architecture boundary.
 
 ## PROOF EXPECTED
 
