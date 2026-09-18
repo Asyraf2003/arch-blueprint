@@ -44,6 +44,16 @@ At the last proof:
 
 Do not reset, discard, overwrite, clean, or commit these changes merely for hygiene.
 
+### TTY1 login boundary
+Latest live proof:
+- `getty@tty1.service` is loaded, active, enabled;
+- its base fragment is `/usr/lib/systemd/system/getty@.service`, owned by `systemd 261.3-1`;
+- its observed `ExecStart` invokes `/usr/bin/agetty`;
+- `/usr/bin/login` is owned by `util-linux 2.42.3-1`;
+- `/etc/pam.d/login` exists and is owned by `util-linux 2.42.3-1`.
+
+The previous `systemctl show` invocation became a stopped shell job after printing the needed fields. This did not invalidate the fields already printed and is not currently a workflow blocker.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -268,26 +278,25 @@ Closed sufficiently for current Discovery:
 - Neovim active working-tree drift classification;
 - active `openbox/xinitrc` preservation into remote dotfiles.
 
-Known non-blocking local drift remains:
-- `nvim/lazy-lock.json` modified: classified as plugin/version-lock drift for current Discovery;
-- historical `dotfiles/openbox/rc.xml` modified locally, but live `~/.config/openbox/rc.xml` is already proven to be a separate regular file, so this repository change is not treated as the live Openbox owner.
+Current TTY1 boundary is nearly closed.
 
-Next active discovery boundary:
+Known:
+- base getty unit is package-owned by systemd;
+- login binary and login PAM file are package-owned by util-linux;
+- getty invokes `/usr/bin/agetty`.
 
-Move one layer downward from the already-proven operator TTY login path and identify who owns TTY1 login itself.
+Remaining discriminators only:
+- package ownership of `/usr/bin/agetty`;
+- whether `getty@tty1.service` has any live drop-in override;
+- whether the package-owned login PAM file reports a local integrity mismatch.
 
-Need only the live owner/state for:
-- `getty@tty1.service`;
-- the login binary invoked by that unit;
-- the PAM service file used by login, if directly referenced by the login program/package boundary.
-
-Do not broaden into the full boot chain yet. This step only establishes the TTY login ownership boundary immediately below the already-proven Bash login shell.
+Do not broaden into other TTYs, bootloader, kernel command line, or full PAM includes unless one of these discriminators opens that branch.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The next causal boundary is known: TTY1 login ownership immediately below the proven Bash login shell.
+The remaining TTY1 discriminators are known and bounded.
 
 ## DECISIONS
 
@@ -322,44 +331,28 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Run one read-only batch for the TTY1 login boundary:
+Run one read-only discriminator batch:
 
 ```bash
-printf '%s\n' '=== TTY1 GETTY OWNER ==='
-systemctl show getty@tty1.service \
-  -p LoadState \
-  -p ActiveState \
-  -p UnitFileState \
-  -p FragmentPath \
-  -p ExecStart
+printf '%s\n' '=== AGETTY OWNER ==='
+pacman -Qo /usr/bin/agetty 2>&1 || true
 
-fragment="$(systemctl show getty@tty1.service -p FragmentPath --value)"
-if [[ -n "$fragment" && -e "$fragment" ]]; then
-  pacman -Qo "$fragment" 2>&1 || true
-fi
+printf '\n%s\n' '=== TTY1 DROP-INS ==='
+systemctl --no-pager show getty@tty1.service -p DropInPaths
 
-printf '\n%s\n' '=== LOGIN BINARY OWNER ==='
-login_bin="$(command -v login 2>/dev/null || true)"
-printf 'LOGIN_BIN=%s\n' "$login_bin"
-if [[ -n "$login_bin" ]]; then
-  pacman -Qo "$login_bin" 2>&1 || true
-fi
-
-printf '\n%s\n' '=== LOGIN PAM OWNER ==='
-if [[ -e /etc/pam.d/login ]]; then
-  ls -l /etc/pam.d/login
-  pacman -Qo /etc/pam.d/login 2>&1 || true
-else
-  echo 'LOGIN_PAM=absent'
-fi
+printf '\n%s\n' '=== LOGIN PAM INTEGRITY ==='
+LC_ALL=C pacman -Qkk util-linux 2>&1 \
+  | grep -F '/etc/pam.d/login' \
+  || echo 'LOGIN_PAM_INTEGRITY=NO_MISMATCH_REPORTED'
 ```
 
 Stop after the complete batch.
 
-Do not inspect other gettys, display managers, kernel command line, bootloader, or full PAM includes yet. Follow only what this boundary proves.
+Branch rule:
+- if `DropInPaths=` is empty and no PAM mismatch is reported, close the TTY1 login boundary as package/service-owned;
+- if a drop-in path exists, inspect only that drop-in next;
+- if PAM integrity reports a mismatch for `/etc/pam.d/login`, inspect only that file's live-vs-package behavior next.
 
 ## PROOF EXPECTED
 
-The complete TTY1 getty, login binary, and login PAM ownership output above.
-
-The next decision should establish whether TTY1 login is fully package/service-owned or whether a custom override/config introduces another live boundary.
+The complete three-part discriminator output above.
