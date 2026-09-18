@@ -2475,6 +2475,92 @@ Important non-decisions:
 
 No backup, restore, snapshot, export, re-enrollment, package rollback, boot mutation, Drive Sync repair, or credential/key operation is authorized during Architecture Planning.
 
+### Architecture Planning Boundary 8 — change promotion, drift, and validation semantics
+
+Status: DECISION PENDING.
+
+Why this boundary is required:
+- Boundary 1 established Git/repository as canonical desired state;
+- Boundary 2 established materialized one-way deployment and explicitly allows runtime drift technically while denying it authoritative status;
+- the project goal includes safe experimentation, inspectability, recoverability, and low reconciliation burden;
+- therefore Architecture Planning must define how experimental/live change, canonical intent, deployed state, drift, and validation relate before choosing deployment tooling.
+
+Required state distinctions:
+
+1. **Canonical desired state**
+   - operator-approved intent in canonical source;
+   - authoritative for managed desired-state boundaries.
+
+2. **Deployed state**
+   - the materialized state last intentionally applied from canonical intent;
+   - may diverge later because of manual experimentation, package behavior, local edits, or runtime effects.
+
+3. **Observed live state**
+   - what currently exists/behaves on the machine;
+   - evidence, not automatically desired state.
+
+4. **Candidate change**
+   - a proposed or experimental change not yet accepted as canonical intent.
+
+5. **Drift**
+   - a meaningful difference between canonical/deployed expectation and observed live state within a boundary that canonical architecture actually owns;
+   - differences in package-native/generated/runtime state are not automatically drift if they do not violate explicit operator intent.
+
+Architectural pressure:
+- safe experimentation: live experiments must be possible without silently rewriting canonical source;
+- ownership clarity: no automatic reverse synchronization from live to canonical;
+- recovery: canonical source must remain a known operator-approved reference rather than absorbing accidental live state;
+- inspectability: operator needs to distinguish expected deployment from current live behavior;
+- reconciliation burden: continuous enforcement/daemon-style reconciliation is explicitly not required by current architecture;
+- rollback: a failed candidate change should be rejectable without redefining canonical intent;
+- experiment frequency: user/session and development configuration can change often enough that a promotion model matters;
+- abstraction pressure: sufficient for explicit promotion/validation semantics, not for a continuous reconciliation engine.
+
+Candidate change-flow models:
+
+A. **Canonical-first only**
+   - all managed changes must be authored in canonical source before live application;
+   - strong source discipline;
+   - weak fit for exploratory troubleshooting/experimentation where live testing is often the evidence source.
+
+B. **Explicit bidirectional workflow without automatic reverse sync**
+   - canonical-first changes are allowed;
+   - live-first experiments are also allowed as candidate state;
+   - a live experiment becomes canonical only through an explicit operator promotion/reconstruction step after review/validation;
+   - canonical state never updates automatically from live;
+   - drift detection is read-only/observational and may be invoked on demand or at bounded checkpoints, not continuously reconciled;
+   - validation is boundary-specific and must prove required behavior/ownership before promotion or deployment is accepted;
+   - exact diff tool, promotion command, validation suite, and metadata format remain undecided.
+
+C. **Continuous reconciliation/enforcement**
+   - an agent/daemon continuously converges live state toward canonical desired state;
+   - reduces unmanaged drift but creates persistent machinery, can interfere with deliberate experiments, and increases reconciliation burden;
+   - not justified by current evidence.
+
+Current evidence favors B because it preserves safe live experimentation while keeping canonical ownership explicit and preventing accidental reverse synchronization.
+
+Cross-boundary rules under B:
+- live change is FACT/observed state until explicitly promoted;
+- successful runtime behavior alone does not make a change canonical;
+- canonical source may intentionally lag an experiment while evaluation is in progress;
+- drift is only actionable within an owned boundary and only relative to explicit intent;
+- package/upstream changes that remain compatible with operator intent are not drift merely because bytes differ;
+- promotion and deployment are separate actions conceptually;
+- validation requirements may differ by boundary and are not required to have equal strength.
+
+Important non-decisions:
+- exact drift-detection tool or algorithm;
+- whether hashes, semantic comparisons, package queries, or subsystem-native checks are used;
+- exact promotion command/workflow;
+- staging branches/tags/PRs;
+- CI;
+- deployment implementation;
+- validation command suites;
+- automatic scheduling of drift checks;
+- migration of current drift.
+
+No current live drift may be reconciled, imported, overwritten, or promoted during Architecture Planning.
+
 ## DECISIONS
 
 - Operator decision: Broad Discovery is CLOSED.
@@ -2523,11 +2609,20 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Boundary 7 is CLOSED as layered rollback/recovery semantics.
+Architecture Planning Boundary 8 is at an operator decision gate about change-promotion and drift semantics:
 
-Before opening Boundary 8, classify the remaining unresolved architecture concerns by decision value rather than counting every deferred implementation detail. The next boundary must still be architecture-level, not implementation/schema/tool selection.
+- A — canonical-first only: every managed change must originate in canonical source before live application;
+- B — explicit two-origin workflow without reverse sync: canonical-first changes are valid, live-first experiments are valid candidate state, but promotion into canonical source is always explicit and validated; drift detection is observational/on-demand or checkpoint-based rather than continuously reconciled;
+- C — continuous reconciliation/enforcement toward canonical state.
 
-No live mutation is authorized.
+Current evidence favors B.
+
+After Boundary 8, the currently visible remaining Architecture Planning path is:
+- Boundary 9 — development/experimental environment ownership and whether any concrete local Nix role is justified;
+- Boundary 10 — accumulated base-OS pressure checkpoint: retain Arch vs evaluate NixOS/source-level base implications;
+- final synthesis gate — consolidate target ownership architecture and ordered implementation/rollback/proof plan.
+
+This count is evidence-based, not permanently fixed: a targeted GAP may split a boundary, while a concern that proves implementation-only will not become a new architecture boundary.
 
 ## PROOF EXPECTED
 
