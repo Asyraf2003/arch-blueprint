@@ -1070,6 +1070,16 @@ Therefore current Alacritty configuration is local-only state and is not exactly
 
 Previously proven Alacritty semantics remain closed and must not be re-probed without a valid reason.
 
+### Closed Wi-Fi boot-policy recoverability boundary
+Latest live proof:
+- `/etc/systemd/system/wifi-off-at-boot.service` live blob is `53ee507fc4a43ad4fb85a00959fd0328fddbc499`;
+- direct repository search found no tracked source for this unit in `Asyraf2003/dotfiles`;
+- the exact live blob is not present anywhere in reachable `dotfiles` history.
+
+Therefore the current boot-time Wi-Fi-off policy is local-only system state and is not exactly recoverable from the known dotfiles repository.
+
+Its behavior and lifecycle relationship were already proven earlier and remain closed.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1095,11 +1105,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active for Alacritty configuration persistence.
+None active for Wi-Fi boot-policy recoverability.
 
-Live `~/.config/alacritty/alacritty.toml` is proven local-only state and is not exactly recoverable from reachable `dotfiles` history.
+The local boot-time Wi-Fi policy is proven local-only and not exactly recoverable from the known dotfiles repository.
 
-The next selected boundary is recoverability of the already-proven local system Wi-Fi policy unit `/etc/systemd/system/wifi-off-at-boot.service`. Its behavior and ownership are known, but whether its exact current definition exists in known repository history has not yet been classified.
+The next selected boundary is boot-artifact provenance: the machine is already proven to boot directly from `/boot/EFI/Linux/arch-linux.efi` as a systemd-stub UKI, but the current mechanism that builds/updates that UKI and its signing ownership have not yet been classified.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1159,12 +1169,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Classify recoverability/source-of-truth for the already-proven local system unit `/etc/systemd/system/wifi-off-at-boot.service`.
+Begin bounded read-only discovery of current UKI build/update provenance.
 
-First reuse directly accessible repository evidence to check whether that unit definition exists anywhere in the known repositories. If not, request only the minimum live blob/history evidence needed.
+First identify only the installed kernel preset/build mechanism and the current package hooks that mention UKI generation or signing.
 
-Do not edit, copy, enable, disable, or rewrite the unit.
+Do not regenerate, sign, reinstall, or modify the UKI.
 
 ## PROOF EXPECTED
 
-Enough evidence to classify whether the current boot-time Wi-Fi policy is repository-recoverable or local-only.
+Enough evidence to determine which mechanism is responsible for producing/updating `/boot/EFI/Linux/arch-linux.efi`, and whether Secure Boot signing is integrated into that pipeline or handled separately.
