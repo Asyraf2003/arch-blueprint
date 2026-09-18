@@ -646,6 +646,31 @@ user drive-sync.service
 
 The rclone configuration may contain secrets and must not be printed or committed merely for Discovery.
 
+### Closed Drive Sync dependency ownership boundary
+Latest live proof:
+- `flock` resolves to `/usr/bin/flock` and is owned by `util-linux 2.42.3-1`;
+- `/usr/bin/rclone` is owned by `rclone 1.75.1-1`;
+- `/root/.config/rclone/rclone.conf` exists as a regular file;
+- the rclone config is owned by `root:root`;
+- permissions are `0600`;
+- config contents were intentionally not read because only metadata was required for ownership classification.
+
+Therefore the Drive Sync implementation boundary is sufficiently mapped for current Discovery:
+
+```text
+Openbox lifecycle hook
+→ ~/.local/bin/ds                         [local-only user script]
+→ drive-sync.timer / drive-sync.service [local-only user units]
+→ sudo -n                               [package executable]
+→ /etc/sudoers.d/arch-drive-sync        [local system policy]
+→ /usr/local/libexec/arch-drive-sync    [local root-owned script]
+   ├─ /usr/bin/flock                     [util-linux package]
+   └─ /usr/bin/rclone                    [rclone package]
+      └─ /root/.config/rclone/rclone.conf [local root-only config, mode 0600]
+```
+
+Drive Sync remains an independent component. Its previously observed failed runtime state remains P2 and is not a Discovery blocker.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -877,14 +902,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-The Drive Sync local privilege policy and wrapper implementation are now known.
+None active for Drive Sync ownership.
 
-Only immediate dependency ownership remains before closing the component for Discovery:
-- ownership of the `flock` executable used by the wrapper;
-- ownership of `/usr/bin/rclone`;
-- existence/permissions classification of `/root/.config/rclone/rclone.conf` without reading secret contents.
+Its lifecycle hook, user scripts/units, sudo boundary, privileged wrapper, package-owned executables, and protected root config are sufficiently classified for current Discovery.
 
-The failed runtime state remains P2 and is not an active debugging target.
+The failed runtime state remains P2 and is explicitly deferred.
 
 ## DECISIONS
 
@@ -919,15 +941,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Close only the immediate Drive Sync dependency ownership boundary.
+Drive Sync ownership is closed sufficiently. Do not debug its P2 runtime failure merely to continue Discovery.
 
-Classify:
-- the resolved `flock` executable and package owner;
-- `/usr/bin/rclone` package owner;
-- existence, ownership, and permissions of `/root/.config/rclone/rclone.conf`.
+Select the next actual unmapped ownership boundary with decision value for vertical operator control, recoverability, or permanent complexity.
 
-Do not print the rclone config contents or remote credentials. Do not execute the sync or inspect its failure logs.
+Reuse all closed boot, storage, package, system-unit, user-unit, custom-script, and Drive Sync evidence. Do not reopen those branches without a valid staleness or causal reason.
 
 ## PROOF EXPECTED
 
-Enough evidence to determine whether the wrapper delegates only to package-owned executables plus a protected local root configuration file, or whether another ownership mechanism remains.
+A concrete next ownership boundary and the minimum evidence needed to classify it.
