@@ -1392,9 +1392,34 @@ The first live topology probe has now selected the active branch:
 
 Therefore the current desktop analog-audio path is selected as the Ryzen HD Audio branch. The `pcilib` label permission warning did not prevent controller/driver identification and is not an audio blocker.
 
-Remaining ownership discriminator: resolve the live `snd_hda_intel` module path to its installed package owner. This is required because the current kernel package identity cannot be safely inferred from historical kernel observations.
+Latest module-ownership proof closes the remaining audio discriminator:
+- running kernel: `6.18.52-1-lts`;
+- `snd_hda_intel` resolves to `/usr/lib/modules/6.18.52-1-lts/kernel/sound/hda/controllers/snd-hda-intel.ko.zst`;
+- that exact module file is owned by `linux-lts 6.18.52-1`.
 
-Do not inspect codec internals, SOF firmware logs, CS35L41 controls, UCM, or WirePlumber policy unless module ownership or a later symptom makes those layers causal.
+Therefore the audio hardware → kernel/ALSA → PipeWire/WirePlumber ownership boundary is CLOSED sufficiently for current Discovery:
+
+```text
+AMD Radeon HDA + AMD Ryzen HD Audio
+→ linux-lts `snd_hda_intel`
+→ ALSA HDA-Intel cards
+→ PipeWire ALSA devices
+→ WirePlumber policy/session layer
+→ active Ryzen Analog Stereo sink/source
+```
+
+No codec/SOF/CS35L41/UCM/policy deep-dive is justified without a later causal symptom.
+
+The prior canonical `7.2.6-arch2-1` kernel observation is now stale for current-runtime questions; current live kernel ownership is `linux-lts 6.18.52-1`. This supersedes the older kernel fact only where current runtime identity matters.
+
+### Active Wi-Fi hardware → kernel → NetworkManager boundary
+Broader Discovery resumed after the audio ownership boundary closed.
+
+Repository evidence already proves NetworkManager ownership and the local Wi-Fi boot/login policy, but direct repository search found no persisted live proof for the wireless hardware identity, current kernel Wi-Fi driver/module, or the mapping of that device into NetworkManager.
+
+This boundary is selected next because Wi-Fi is a daily-use hardware-specific path with high causal and recoverability value, while the higher-level NetworkManager policy is already mapped and should not be re-probed.
+
+The first live probe should identify only the current wireless controller/interface, kernel driver/module, and NetworkManager device relationship. Firmware internals, regulatory settings, roaming policy, power-save tuning, DNS, and throughput are branch-dependent and must not be inspected preemptively.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1464,14 +1489,13 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active audio boundary, resolve only the kernel-module ownership discriminator:
-- current running kernel release;
-- live filesystem path of `snd_hda_intel`;
-- pacman package owner of that exact module file.
+For the active Wi-Fi hardware → kernel → NetworkManager boundary, obtain only the minimum live topology proof:
+- current wireless PCI/USB controller and bound kernel driver/module;
+- current wireless network interface name and kernel driver backing it;
+- NetworkManager's relationship to that interface.
 
-Stop after this result. If the module is package-owned as expected, evaluate whether the audio hardware → ALSA → PipeWire ownership boundary is already sufficient to close; do not preemptively inspect codecs, firmware, amplifiers, UCM, or policy files.
-
-Do not investigate deferred P2 findings unless later evidence makes them causal.
+Do not re-probe already-closed NetworkManager service ownership or Wi-Fi boot/login policy.
+Do not inspect firmware logs, regulatory domain, power-save tuning, DNS, roaming, or throughput until this topology selects a relevant branch.
 
 ## PROOF EXPECTED
 
