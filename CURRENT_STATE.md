@@ -1751,7 +1751,24 @@ ASUS platform hotkeys
 → wpctl / brightnessctl / playerctl handlers
 ```
 
-Remaining proof is narrow: package ownership of `asus_wmi`, `wpctl`, and `playerctl`, plus exact content of the F21 binding. `brightnessctl` ownership and local rc.xml ownership are already proven and must not be re-probed.
+Latest ownership/semantics proof closes the remaining ASUS hotkey discriminators:
+- `asus_wmi` resolves to `/usr/lib/modules/6.18.52-1-lts/kernel/drivers/platform/x86/asus-wmi.ko.zst`, owned by `linux-lts 6.18.52-1`;
+- `/usr/bin/wpctl` is owned by `wireplumber 0.5.17-1`;
+- `/usr/bin/playerctl` is owned by `playerctl 2.4.1-5`;
+- the exact live `F21` binding executes `wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle`, the same sink-mute action used by the explicit `XF86AudioMute` binding.
+
+Therefore the ASUS hotkey → kernel input → Xorg/libinput → Openbox control boundary is CLOSED sufficiently for current Discovery:
+
+```text
+ASUS platform hotkeys
+→ linux-lts `asus_wmi`
+→ /dev/input/event6 (`Asus WMI hotkeys`)
+→ libinput / Xorg
+→ local ~/.config/openbox/rc.xml
+→ wpctl / brightnessctl / playerctl package-backed handlers
+```
+
+`F21` is proven only as a key symbol bound to sink mute in the live Openbox config. No physical-key/Fn-label mapping is inferred. Fn-lock state, firmware tables, and unrelated keyboard devices remain outside this closed boundary.
 
 None active for the UEFI/NVRAM fallback boundary.
 
@@ -1821,14 +1838,11 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-For the active ASUS hotkey → kernel input → Xorg/libinput → Openbox boundary, resolve only the remaining discriminators:
-- package owner of the live `asus_wmi` module;
-- package owners of the actual `wpctl` and `playerctl` handler executables;
-- exact live Openbox `F21` binding body, without changing or triggering it.
+Do not automatically open another hardware/peripheral boundary. Perform a Discovery sufficiency review against `PROJECT_DOCTRINE.md`, `AGENTS.md`, the closed boundaries in this file, and current P2 interrupts.
 
-Reuse existing proof for libinput, brightnessctl, and local rc.xml ownership. Stop after these results.
+The next decision is whether current evidence is already sufficient to end broad Discovery and move to a bounded decision/planning phase, or whether one material architectural boundary remains genuinely decision-relevant. Optional/on-demand subsystems such as Bluetooth must not be opened merely because they are unmapped.
 
-Do not press/test F21 merely to identify it, change Fn-lock state, remap keys, or inspect firmware tables.
+No additional live CLI probe is authorized until that sufficiency review identifies a concrete GAP whose result could alter the next architectural decision.
 
 ## PROOF EXPECTED
 
