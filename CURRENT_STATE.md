@@ -260,6 +260,51 @@ UEFI firmware
 
 No deeper UKI extraction, initramfs file inspection, LUKS actor tracing, TPM PCR policy analysis, or Secure Boot key analysis is required for this already-closed handoff boundary unless a later decision makes one of those details causal.
 
+### Closed root storage topology boundary
+Latest live proof:
+- root mount:
+  - target `/`;
+  - source `/dev/mapper/cryptroot`;
+  - filesystem `ext4`;
+  - options include `rw,relatime`;
+- boot mount:
+  - target `/boot`;
+  - source `/dev/nvme0n1p1`;
+  - filesystem `vfat`;
+- physical system disk is `/dev/nvme0n1`, size 953.9G;
+- `/dev/nvme0n1p1`:
+  - partition size 1G;
+  - FAT32/vfat;
+  - filesystem UUID `5B7C-A058`;
+  - PARTUUID `9fd2632d-0b83-4ca6-a085-dc570b7aa1be`;
+  - mounted at `/boot`;
+- `/dev/nvme0n1p2`:
+  - partition size 952.9G;
+  - encrypted container, version 2;
+  - UUID `e0ce7874-422c-47a1-be1d-01c22e05b022`;
+  - PARTUUID `a3266f30-3124-4907-a0b8-e287354a5a79`;
+  - backs mapper `cryptroot`;
+- `/dev/mapper/cryptroot`:
+  - ext4 filesystem;
+  - UUID `07fff0bd-c618-4f9b-8bd1-c5e823167da4`;
+  - mounted as `/`;
+- the encrypted-partition UUID exactly matches the already-proven kernel command-line `rd.luks.name=...` UUID;
+- the ESP PARTUUID exactly matches the already-proven `bootctl status` current-stub/ESP partition.
+
+Therefore the current system storage topology is proven as:
+
+```text
+/dev/nvme0n1
+├─ nvme0n1p1  1G FAT32/vfat
+│  └─ /boot (ESP, direct UKI source)
+└─ nvme0n1p2  952.9G encrypted container v2
+   └─ /dev/mapper/cryptroot
+      └─ ext4
+         └─ /
+```
+
+The concurrently visible `/dev/sda` Ventoy device and `zram0` swap device are not part of this root/boot ownership path and do not open a Discovery branch by themselves.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -491,11 +536,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-None active at this checkpoint.
+None active for storage topology itself.
 
-The firmware → UKI → kernel → systemd-initrd → switch-root → host systemd PID 1 handoff is now sufficiently proven for current Discovery.
+The physical disk → ESP/LUKS partition → mapper → root filesystem relationship is sufficiently proven.
 
-A new UNKNOWN-GAP must not be invented merely to keep probing. The next branch must be selected from an actual unmapped ownership boundary that can affect the project goal or a concrete future decision.
+The next adjacent unresolved boundary is persistence/activation ownership for these mounts: which live configuration or generated unit causes the current `/boot` mount and whether root persistence is owned only by the kernel/initrd path or also by local filesystem configuration.
 
 ## DECISIONS
 
@@ -530,12 +575,14 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-The active boot-to-session causal chain is closed sufficiently at this checkpoint.
+Resolve only the storage mount persistence/activation boundary adjacent to the now-proven topology.
 
-Do not continue probing deeper into the boot stack merely for completeness.
+Inspect the current live filesystem configuration and generated mount ownership sufficiently to determine:
+- what persists the `/boot` mount;
+- whether `/` has a local filesystem-config entry in addition to its already-proven kernel/initrd root path.
 
-Before opening another Discovery branch, identify the next actual ownership boundary that remains unmapped and has decision value for the project goal. Reuse all persisted evidence above; do not re-probe closed boot/session boundaries.
+Do not re-probe block topology, UKI/ESP identity, encrypted-partition UUIDs, or root mapper topology already persisted above.
 
 ## PROOF EXPECTED
 
-For the next branch, first establish a concrete unmapped boundary or decision need. Only then collect the minimum live evidence needed for that boundary.
+A current live persistence source for `/boot` and a classification of whether root mount persistence is also represented in local filesystem configuration, without mutating mounts or configuration.
