@@ -2154,7 +2154,7 @@ No live system file may be copied, rewritten, moved, symlinked, patched, enabled
 
 ### Architecture Planning Boundary 5 — software/package desired-state ownership
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Prior contracts reused:
 - Arch is the incumbent/preferred GREEN base, but not locked;
@@ -2231,6 +2231,20 @@ C. **Split machine packages between pacman and Nix**
 
 Current evidence favors B. It preserves Arch's native package ownership while making rebuild intent canonical without canonizing package-manager runtime state or adding a second broad package owner.
 
+Operator decision:
+- Git/repository owns canonical operator intent for required machine software/capabilities;
+- pacman remains owner of installed Arch package state and dependency lifecycle;
+- AUR/foreign provenance may alter installation path/risk classification, but resulting Arch package state remains in the pacman package database/lifecycle and does not create a second conceptual package owner;
+- user-local toolchain managers such as NVM retain ownership of installed runtime/version trees; canonical state may record operator requirement/version/channel intent where useful;
+- project dependencies remain project-owned and are not promoted automatically into machine package intent;
+- package presence and service activation remain separate architecture boundaries;
+- canonical package intent must not be generated mechanically from the entire installed package database; transitive/dependency/runtime packages are not direct desired state merely because they are installed;
+- exact package/capability manifest, package-vs-capability representation, profiles/categories, version pinning, install implementation, pruning/removal semantics, AUR helper, host-specific sets, service activation, project development environment, local Nix for future development boundaries, and migration from historical manifests remain undecided;
+- historical package profiles/manifests remain reference evidence and are not reactivated or regenerated from live package state during Architecture Planning;
+- Nix is not a broad package owner; future local Nix use must be justified per concrete boundary, and broad dual-ownership pressure becomes evidence for base-OS evaluation;
+- existing GREEN remains contract.
+
+
 Important non-decisions:
 - exact package list;
 - package profiles/categories;
@@ -2294,15 +2308,11 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Architecture Planning Boundary 5 is at an operator decision gate about software/package desired-state ownership:
+Boundary 5 is CLOSED as a software/package desired-state ownership decision.
 
-- A — keep package intent manual/live; native package/tool managers own installed state with no canonical desired package declaration;
-- B — Git-canonical operator package/capability intent, while pacman remains native Arch package owner/executor, AUR intent is separately classified where relevant, and user-local toolchain managers retain their native lifecycle;
-- C — introduce Nix as a broad second machine-package owner alongside pacman.
+Select Architecture Planning Boundary 6 around service activation/lifecycle ownership. Package presence must remain separate from enable/start/stop policy, and service activation intent must distinguish package defaults/presets, operator policy, generated activation, and on-demand/manual lifecycle.
 
-Current evidence favors B.
-
-This decision does not select package manifests/profiles, versions, install/removal tooling, service activation policy, project dev environments, or any migration procedure.
+Reuse persisted Discovery evidence first. No live mutation is authorized.
 
 ## PROOF EXPECTED
 
