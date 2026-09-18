@@ -1166,6 +1166,25 @@ Latest live path discovery found:
 
 This identifies the live Secure Boot signing-state boundary. No key contents were read, hashed, copied, or exported.
 
+### Closed sbctl local-state ownership/access boundary
+Latest live metadata proof for `/var/lib/sbctl/`:
+- `/var/lib/sbctl` itself is unowned by pacman and `root:root` mode `0755`;
+- `GUID`, `bundles.json`, and `files.json` are unowned local files;
+- `keys/PK`, `keys/KEK`, and `keys/db` are unowned local directories;
+- private signing-key files:
+  - `PK/PK.key`;
+  - `KEK/KEK.key`;
+  - `db/db.key`;
+  are each `root:root` mode `0400`;
+- corresponding PEM files are also `root:root` mode `0400`;
+- none of these sbctl state/key paths is owned by a pacman package.
+
+Therefore current Secure Boot signing capability depends on generated local sbctl state under `/var/lib/sbctl`, including root-readable-only private key material.
+
+No key contents were read, hashed, copied, or exported.
+
+The permissions observed do not indicate a local confidentiality exposure analogous to the Howdy model finding.
+
 ## CONFLICT
 
 Historical dotfiles documentation states several symlinks/config ownership relationships that are not true on the current live machine.
@@ -1191,9 +1210,11 @@ No specific active GAP remains at this checkpoint.
 
 ## UNKNOWN-GAP
 
-Secure Boot signing-state storage is now localized to `/var/lib/sbctl/`.
+sbctl local-state ownership and access are closed sufficiently.
 
-The remaining discriminator is metadata ownership/recoverability of files beneath that directory: which paths are generated local state, their owner/mode, and whether any are package-owned. Private key contents must not be read, hashed, copied, or exported.
+Current Secure Boot signing capability depends on generated local key material under `/var/lib/sbctl`.
+
+Recoverability outside the live filesystem is not yet proven. The already-mapped Drive Sync component copies only `/home/asyraf`, so it does not cover `/var/lib/sbctl`; whether another backup mechanism covers this state is not currently proven.
 
 ### Closed Howdy biometric-state semantics
 Latest live package-code proof closes the semantic discriminator:
@@ -1253,14 +1274,12 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Inspect only metadata below `/var/lib/sbctl/`:
-- path/type;
-- owner/group;
-- mode;
-- package ownership.
+Before asking for more live CLI, use directly accessible repository evidence to determine whether any known recovery/backup definition references `/var/lib/sbctl` or sbctl key state.
 
-Do not read, hash, copy, export, or print file contents.
+Do not search for or expose key contents. Search only path/config references.
+
+If no repository-backed recovery path exists, classify Secure Boot key recoverability as an unresolved local-state dependency rather than inventing a backup.
 
 ## PROOF EXPECTED
 
-Enough metadata evidence to classify which Secure Boot signing files are package payload versus generated local state, and whether signing capability depends on local-only key material.
+Enough evidence to state what recovery coverage is known versus unknown for sbctl signing state, without touching private key material.
