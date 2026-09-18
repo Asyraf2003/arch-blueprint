@@ -117,6 +117,17 @@ Latest proof:
 Therefore TTY1 cannot yet be classified as fully package-default at the PAM boundary.
 The only active branch is the modified `/etc/pam.d/login` file.
 
+### TTY1 activation boundary
+Latest live proof:
+- `getty@tty1.service` is `WantedBy=getty.target`;
+- `getty.target` is loaded, active, static, and currently wants `getty@tty1.service`;
+- the activation link is persistent:
+  `/etc/systemd/system/getty.target.wants/getty@tty1.service -> /usr/lib/systemd/system/getty@.service`;
+- current default target is `graphical.target`.
+
+This selects the persistent `/etc` branch.
+Runtime/generated `/run` activation is not the owner of TTY1 in the proven live path.
+
 ### Graphical session startup
 Operator-controlled startup is proven:
 
@@ -333,28 +344,27 @@ Historical `arch-blueprint` references also mention files that are absent from c
 
 ## GAP
 
-Closed sufficiently for current Discovery:
-- user/session path from Bash through Openbox and application-launch boundaries;
-- active xinitrc preservation;
-- Git/Alacritty/Neovim user-config classification;
-- TTY1 login ownership, including its local Howdy and GNOME Keyring PAM policy extensions.
+Current active gap:
 
-Next active boundary:
+Classify the persistent TTY1 enablement under `/etc`.
 
-Determine the live activation owner immediately below `getty@tty1.service`:
-- which target/unit pulls TTY1 getty in;
-- whether that relationship is persistent configuration under `/etc`, runtime/generated state under `/run`, or package-default wiring;
-- what the current system default target is.
+Need only:
+- whether the live symlink itself is package-owned or local persistent state;
+- whether `getty@.service` declares the corresponding `WantedBy=getty.target` install relationship;
+- whether live system preset policy contains a matching getty enable/disable rule.
 
-This is the next vertical layer below the proven TTY login path.
+This determines the current ownership model:
+- package-owned artifact;
+- local persistent enablement consistent with package/system preset policy;
+- or local persistent enablement outside preset policy.
 
-Do not descend into bootloader, initramfs, kernel command line, or firmware yet.
+Historical creator identity is not assumed to be recoverable from these facts and is not required unless it changes the next architectural decision.
 
 ## UNKNOWN-GAP
 
 None required at this checkpoint.
 
-The next causal boundary is known: systemd system activation of TTY1 getty.
+The persistent activation path is known; only its ownership/policy classification remains.
 
 ## DECISIONS
 
@@ -389,50 +399,28 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Run one read-only activation batch:
+Run one read-only persistent-activation batch:
 
 ```bash
-printf '%s\n' '=== TTY1 ACTIVATION RELATION ==='
-systemctl --no-pager show getty@tty1.service \
-  -p WantedBy \
-  -p RequiredBy \
-  -p Before \
-  -p After
+printf '%s\n' '=== TTY1 ENABLEMENT LINK OWNER ==='
+link='/etc/systemd/system/getty.target.wants/getty@tty1.service'
+ls -l "$link"
+pacman -Qo "$link" 2>&1 || true
 
-printf '\n%s\n' '=== GETTY TARGET STATE ==='
-systemctl --no-pager show getty.target \
-  -p LoadState \
-  -p ActiveState \
-  -p UnitFileState \
-  -p FragmentPath \
-  -p Wants \
-  -p Requires
+printf '\n%s\n' '=== GETTY INSTALL RELATION ==='
+sed -n '/^\[Install\]/,$p' /usr/lib/systemd/system/getty@.service
 
-printf '\n%s\n' '=== TTY1 ACTIVATION LINKS ==='
-find \
-  /etc/systemd/system \
-  /run/systemd/system \
-  /run/systemd/generator \
-  /run/systemd/generator.early \
-  /run/systemd/generator.late \
-  -maxdepth 4 \
-  -type l \
-  -path '*getty.target.wants*' \
-  -name 'getty@tty1.service' \
-  -printf '%p -> %l\n' 2>/dev/null || true
-
-printf '\n%s\n' '=== DEFAULT TARGET ==='
-systemctl get-default
-readlink -f /etc/systemd/system/default.target 2>/dev/null || true
+printf '\n%s\n' '=== GETTY PRESET POLICY ==='
+grep -RnsE '^[[:space:]]*(enable|disable)[[:space:]]+getty@([.]service|tty1[.]service)' \
+  /etc/systemd/system-preset \
+  /usr/lib/systemd/system-preset \
+  2>/dev/null || echo 'NO_GETTY_PRESET_RULE'
 ```
 
 Stop after the complete batch.
 
-Branch rule:
-- persistent `/etc` activation → inspect only that persistent ownership;
-- generated/runtime `/run` activation → identify the generator/owner next;
-- package-default relationship with no custom activation → close this boundary and descend one layer further.
+Do not inspect logs or try to reconstruct who historically ran `systemctl enable` unless this ownership classification leaves a decision-relevant conflict.
 
 ## PROOF EXPECTED
 
-The complete activation relation, getty.target state, activation-link locations, and default-target output above.
+The symlink ownership result, `[Install]` relation, and matching preset-policy lines.
