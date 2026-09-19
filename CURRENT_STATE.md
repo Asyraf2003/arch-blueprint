@@ -113,14 +113,17 @@ FACT:
 - `/etc/kernel/cmdline` supplies the current LUKS root mapping and TPM2 auto-unlock option;
 - `/etc/mkinitcpio.conf.d` is empty; `/etc/kernel/install.conf` and `/etc/kernel/uki.conf` are absent;
 - `/boot/loader/loader.conf` contains no active non-comment settings;
-- sbctl file database currently tracks and reports signed: `/boot/EFI/BOOT/BOOTX64.EFI`, `/boot/EFI/Linux/arch-linux.efi`, `/boot/EFI/systemd/systemd-bootx64.efi`, and `/boot/vmlinuz-linux`;
-- `sbctl verify` additionally proved signed: `/boot/EFI/Linux/arch-linux-kms-backup.efi`, `/boot/EFI/Linux/arch-linux-lts.efi`, and `/boot/vmlinuz-linux-lts`;
+- sbctl file database tracks signed `/boot/EFI/BOOT/BOOTX64.EFI`, `/boot/EFI/Linux/arch-linux.efi`, `/boot/EFI/systemd/systemd-bootx64.efi`, and `/boot/vmlinuz-linux`;
+- `sbctl verify` additionally proves signed `/boot/EFI/Linux/arch-linux-kms-backup.efi`, `/boot/EFI/Linux/arch-linux-lts.efi`, and `/boot/vmlinuz-linux-lts`;
 - enrolled Secure Boot key sets include operator PK/KEK/db plus Microsoft additions;
-- sbctl config uses file-based signing keys under `/var/lib/sbctl/keys/{PK,KEK,db}`, GUID at `/var/lib/sbctl/GUID`, and files database at `/var/lib/sbctl/files.json`;
-- sbctl package installs lifecycle integration at `/usr/lib/initcpio/post/sbctl`, `/usr/lib/kernel/install.d/91-sbctl.install`, `/usr/lib/kernel/postinst.d/91-sbctl.install`, and `/usr/share/libalpm/hooks/zz-sbctl.hook`;
-- live hook candidates relevant to this machine include mkinitcpio install/remove hooks plus sbctl initcpio/libalpm hooks;
-- `pacman -Qo` reports that `linux.preset`, `linux-lts.preset`, and `linux-lts.preset.pre-uki-ab` are not directly package-owned files;
-- `linux-lts.preset.pre-uki-ab` still looks historical, but package non-ownership alone does not prove it is inactive residue;
+- sbctl uses file-based private signing keys under `/var/lib/sbctl/keys/{PK,KEK,db}`, GUID at `/var/lib/sbctl/GUID`, and file database at `/var/lib/sbctl/files.json`;
+- mkinitcpio post hook `/usr/lib/initcpio/post/sbctl` chooses the generated UKI when present and signs it with `sbctl sign`;
+- kernel-install/postinst sbctl integration signs added kernel/UKI artifacts when those native paths are used;
+- pacman hook `zz-sbctl.hook` runs `sbctl sign-all -g` PostTransaction for boot/kernel/EFI-relevant package path changes;
+- pacman mkinitcpio hooks regenerate/remove initramfs/UKI artifacts around relevant package transactions;
+- therefore the current automatic signing lifecycle is native package/mkinitcpio/sbctl integration, not a project-owned custom signing framework;
+- `linux-lts.preset.pre-uki-ab` is older than the current `linux-lts.preset`, differs only by pre-UKI image output versus current UKI output, has no discovered textual references under `/etc`, `/usr/lib`, or `/usr/share`, and is not package-owned;
+- package non-ownership plus no references strongly indicate historical backup state, but one final preset-discovery discriminator is required before classifying it CLOSED as residue;
 - repository boot documentation is stale: `docs/60-boot-baseline.md`, `docs/62-storage-baseline.md`, `docs/42-etc-mkinitcpio.md`, the boot row in `docs/map.md`, and the old mkinitcpio snapshot describe superseded non-encrypted/GRUB state;
 - historical repository material does not override current live proof.
 
@@ -128,8 +131,7 @@ CONFLICT:
 - repository boot reconstruction material conflicts with current live state; authority is resolved in favor of current live evidence, but the repository has not yet been corrected/canonicalized for reconstruction.
 
 GAP:
-- prove the exact sbctl automatic signing path after UKI/kernel regeneration by reading the installed lifecycle hook contents;
-- classify `linux-lts.preset.pre-uki-ab` as active input or historical residue;
+- prove the mkinitcpio preset discovery rule sufficiently to close `linux-lts.preset.pre-uki-ab` as historical residue;
 - prove whether the Secure Boot private signing material has an explicit off-machine recovery source sufficient for fresh reconstruction.
 
 UNKNOWN-GAP:
@@ -148,30 +150,30 @@ These remain P2 and are not permission to interrupt the reconstruction-readiness
 
 The current user-config canonicalization/deployment batch remains closed.
 
-Boot reconstruction pipeline is now mostly identified:
+Boot generation/signing pipeline is now identified:
 - firmware directly boots `/EFI/Linux/arch-linux.efi`;
 - mkinitcpio generates linux and linux-lts UKIs from the current preset files;
 - initramfs uses systemd + `sd-encrypt`;
 - `/etc/kernel/cmdline` carries the LUKS root UUID mapping and TPM2 auto-unlock option;
 - Secure Boot is enabled with operator PK/KEK/db keys plus Microsoft additions;
-- sbctl verifies the current UKIs, kernels, systemd-boot EFI binary, and fallback EFI binary as signed;
-- sbctl stores file-based private signing keys under `/var/lib/sbctl/keys` and has installed mkinitcpio/kernel/libalpm lifecycle integration;
+- mkinitcpio post-generation invokes sbctl signing for generated UKI/kernel output;
+- sbctl package hooks also provide kernel-install/postinst integration and PostTransaction `sign-all -g`;
+- current UKIs/kernels/systemd-boot/fallback EFI artifacts are proven signed;
 - systemd-boot files exist as available/fallback ESP state rather than the observed active boot path.
 
 Remaining boot decision-bearing gaps:
-1. exact automatic signing hook behavior after regeneration;
-2. classification of `linux-lts.preset.pre-uki-ab`;
-3. off-machine recovery source for Secure Boot private signing material.
+1. final classification of `linux-lts.preset.pre-uki-ab`;
+2. off-machine recovery source for Secure Boot private signing material.
 
 No live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Read the installed sbctl lifecycle hook bodies and inspect the historical-looking preset metadata/content relationship.
+Read the installed mkinitcpio preset-discovery logic only far enough to establish whether files not ending in `.preset` can participate automatically.
 
-Do not regenerate UKIs, rotate/enroll keys, delete firmware entries, or clean preset files during discovery.
+Then return the remaining off-machine signing-key recovery question to the operator because that recovery source cannot be inferred from the live machine.
 
-After the automatic signing path and preset classification are established, return the remaining off-machine signing-key recovery question to the operator because that is recovery-policy state, not something the live machine can prove by itself.
+Do not regenerate UKIs, rotate/enroll keys, delete firmware entries, or clean historical files during discovery.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
