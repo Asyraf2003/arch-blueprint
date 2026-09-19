@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX_SESSION_START STAGE 5 MUTATION GATE READY — EXPLICIT OPERATOR APPROVAL REQUIRED
+Status: OPENBOX_SESSION_START APPLY REPORTED PASS — INDEPENDENT CLOSURE PROOF REQUIRED
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5312,25 +5312,48 @@ Residual race limit:
 
 All required pre-apply evidence for this concrete slice is now available.
 
+
+## STAGE 5 OPENBOX_SESSION_START APPLY EXECUTION REPORT
+
+Operator executed the prepared openbox-session-start apply command.
+
+Reported output:
+- `apply=PASS`;
+- `post_apply_proof=PASS`;
+- `receipt=UPDATED`.
+
+This proves the slice-specific wrapper completed its internal success path with:
+- reviewed canonical identity binding;
+- reviewed live identity/mode binding;
+- desired executable mode `0755`;
+- bounded rollback protection;
+- post-apply hash/mode/`bash -n` proof before receipt update.
+
+The slice is not yet CLOSED because independent post-apply closure proof remains required.
+
+Required closure proof:
+- canonical / receipt / live all MATCH;
+- live SHA-256 remains `bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
+- live mode/size remain `0755` / `188`;
+- receipt is a regular non-symlink with only the deployed SHA-256 plus newline;
+- consumed rollback artifact `rollback.pending.CYTDO3` is absent;
+- `bash -n ~/.local/bin/openbox-session-start` still PASS;
+- closure must not deliberately execute the script, Openbox, or Drive Sync.
+
+No further live mutation is needed or authorized for closure.
+
 ## NEXT STEP
 
-Stage 5 openbox-session-start mutation gate is READY but NOT YET APPROVED.
+Run one independent read-only openbox-session-start closure batch.
 
-Exact proposed apply command:
-
-`bash pilot/openbox-session-start.sh apply --expect-canonical sha256:bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe --expect-live sha256:bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe --expect-mode 755 --rollback /home/asyraf/.local/state/personal-arch-v2/openbox-session-start/rollback.pending.CYTDO3`
-
-Do not execute until the operator explicitly approves this exact live mutation.
+Do not execute `~/.local/bin/openbox-session-start`, do not start/stop Drive Sync, and do not advance to `~/.xinitrc` until closure is evaluated.
 
 ## PROOF EXPECTED
 
-After explicit approval and successful apply:
-- wrapper reports `apply=PASS`, `post_apply_proof=PASS`, `receipt=UPDATED`;
-- independent observation reports canonical / receipt / live all MATCH;
-- live mode remains `0755`, size `188`;
-- receipt contains only the deployed SHA-256 plus newline;
+The slice becomes GREEN / CLOSED only if:
+- canonical / receipt / live all MATCH;
+- live SHA-256 remains `bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
+- mode remains `0755`, size `188`;
+- receipt contains only that deployed identity;
 - consumed rollback artifact is absent;
-- `bash -n ~/.local/bin/openbox-session-start` passes;
-- closure does not deliberately execute Openbox or Drive Sync.
-
-If apply exits nonzero, do not advance later slices; inspect exact failure/rollback evidence first.
+- fresh `bash -n` on the live script passes.
