@@ -3396,6 +3396,18 @@ C. **Snapshot-first**
 Recommendation: A.
 
 Operator decision:
+- the required receipt semantics retain only the latest successful intentional-deployment checkpoint;
+- Git remains owner of desired-state history; receipt is not a deployment history system;
+- a failed deployment attempt MUST NOT replace or advance the latest successful deployment receipt;
+- if last successful receipt = X and approved canonical desired = Y but deployment Y fails, then last successful deployment remains X and observed live is whatever evidence actually proves after failure;
+- failed-attempt diagnostics may exist as transient/logging evidence but are not a successful deployment checkpoint and their retention/history is not an architecture requirement;
+- receipt update must not claim success before deployment plus all required proof gates succeed;
+- exact atomic replacement mechanism remains undecided;
+- receipt path/schema, target/slice granularity, atomic replacement implementation, failed-attempt diagnostic handling, and first-deployment UX remain undecided;
+- no receipt storage is created now;
+- existing GREEN remains contract.
+
+Operator decision:
 - use Alacritty as the initial low-blast-radius pilot;
 - Alacritty is only a proving boundary for desired/deployed/observed semantics and deployment workflow;
 - this selection grants no special architectural ownership to Alacritty and does not authorize generalizing the pilot mechanism before it proves useful;
@@ -3457,6 +3469,27 @@ C. **Capability-first abstraction**
    - model software primarily as semantic capabilities with provider mapping/resolution for most requirements.
 
 Recommendation: B.
+
+Operator decision:
+- before the first successful Personal Arch v2 deployment, last-intentionally-deployed status is explicitly absent / NO-RECEIPT;
+- valid state is canonical desired = X, last intentionally deployed = NONE, observed live = Y;
+- do not bootstrap or fabricate a receipt from current live state;
+- do not treat a canonical revision as implicitly deployed;
+- existing live GREEN remains valid as observed state and migration-input evidence, but its provenance is not a Personal Arch v2 deployment;
+- first-deployment UX/command and no-receipt presentation remain undecided;
+- no receipt or baseline is created now;
+- existing GREEN remains contract.
+
+Operator decision:
+- use layered content + semantic observation;
+- exact-content comparison produces FACT about identity/divergence: canonical content == observed content or canonical content != observed content;
+- content difference does not automatically become semantic/behavioral drift;
+- semantic interpretation is boundary-specific and uses native meaning/validation only when decision-relevant;
+- do not build a generic semantic normalization/parser engine;
+- for simple boundaries such as Alacritty, exact identity remains useful deployment/comparison evidence even though semantic drift is a separate classification;
+- hash algorithm, comparison/diff tooling, native semantic validators, reporting format, and exact receipt evidence fields remain undecided;
+- no live comparison is run now;
+- existing GREEN remains contract.
 
 Operator decision:
 - use an explicit generated deployment receipt/checkpoint to distinguish canonical desired, last intentionally deployed, and observed live state;
@@ -3650,7 +3683,7 @@ No receipt is created now.
 
 ### Implementation Planning Stage 2 Decision 8 — observed-state comparison semantics
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Exact scope:
 Define how read-only observation distinguishes exact source/content difference from semantic drift for canonical-owned native files, beginning with the Alacritty pilot. This does not choose a diff/hash/parser tool.
@@ -3691,7 +3724,7 @@ No live comparison is run now.
 
 ### Implementation Planning Stage 2 Decision 9 — state before the first deployment receipt
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Exact scope:
 Define provenance semantics before Personal Arch v2 has ever intentionally deployed a managed target and therefore no deployment receipt exists.
@@ -3724,7 +3757,7 @@ No receipt or baseline is created now.
 
 ### Implementation Planning Stage 2 Decision 10 — deployment receipt retention semantics
 
-Status: DECISION PENDING.
+Status: DECIDED — A.
 
 Exact scope:
 Decide whether generated deployment receipts are only a latest-known deployment checkpoint or become their own historical event store. This does not choose path/schema/storage implementation.
@@ -3813,30 +3846,11 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Stage 2 independent decision batch:
+Stage 2 Decisions 8–10 are CLOSED.
 
-- Decision 8 — observed-state comparison semantics:
-  - A exact-content-only;
-  - B layered exact-content facts + separately evaluated boundary-native semantic drift;
-  - C semantic-only normalized comparison.
-  - Recommendation: B.
+Derive the next independent Stage 2 batch from the closed Alacritty pilot, layered comparison semantics, NO-RECEIPT bootstrap state, and latest-successful receipt semantics.
 
-- Decision 9 — state before first deployment receipt:
-  - A synthesize a receipt from current live state;
-  - B explicit NO-RECEIPT / provenance-unknown until first successful Personal Arch v2 deployment;
-  - C treat canonical revision as implicitly deployed.
-  - Recommendation: B.
-
-- Decision 10 — deployment receipt retention:
-  - A latest successful deployment checkpoint only;
-  - B append-only deployment receipt history;
-  - C ephemeral receipt discarded after deployment.
-  - Recommendation: A.
-
-Validation layering is not an additional operator gate: prior decisions already require boundary-specific/risk-proportional candidate validation before apply and live proof after apply. Exact validators/commands remain implementation details of the selected pilot.
-
-No live comparison, receipt creation, config readback, or mutation is authorized by this batch.
-
+Do not mutate the live machine.
 ## PROOF EXPECTED
 
 Selections must preserve:
