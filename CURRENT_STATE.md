@@ -3396,6 +3396,15 @@ C. **Snapshot-first**
 Recommendation: A.
 
 Operator decision:
+- use a minimal deterministic file materializer as the deployment mechanism class;
+- canonical native payload → explicit deterministic materialization → live native target;
+- preflight, rollback capture, proof, and receipt surround the mutation;
+- do not generalize the pilot into tree-sync/config-management machinery until multiple concrete slices prove the same need;
+- exact materialization primitive, wrapper/tool language, canonical/target path schema, metadata declaration format, multi-file behavior, and later privileged deployment path remain undecided implementation details;
+- no file is deployed now;
+- existing GREEN remains contract.
+
+Operator decision:
 - the required receipt semantics retain only the latest successful intentional-deployment checkpoint;
 - Git remains owner of desired-state history; receipt is not a deployment history system;
 - a failed deployment attempt MUST NOT replace or advance the latest successful deployment receipt;
@@ -3469,6 +3478,32 @@ C. **Capability-first abstraction**
    - model software primarily as semantic capabilities with provider mapping/resolution for most requirements.
 
 Recommendation: B.
+
+Operator decision:
+- use bounded pre-apply rollback capture;
+- before first mutation, capture the exact pre-apply target state required to restore existing GREEN;
+- capture only metadata genuinely required for faithful restoration;
+- validate that the rollback capture is usable before mutation is authorized;
+- rollback capture is generated/transient recovery state, not canonical desired state, not deployment receipt, not a general backup system, and not justification for whole-system snapshots;
+- for first deployment canonical=Y, receipt=NONE, live GREEN=X, rollback capture must allow restoration to the relevant pre-apply X if materialization or required proof fails;
+- successful receipt update occurs ONLY AFTER successful materialization plus required live proof;
+- if apply or proof fails, previous successful receipt remains unchanged, rollback/recovery path is used according to failure semantics, and Y must not be claimed successfully deployed;
+- direction remains canonical → live; automatic reverse sync remains forbidden;
+- exact materialization primitive, wrapper/tool language, identity/hash algorithm, precondition implementation, rollback capture path/format/retention, restore primitive, receipt path/schema, and validation/proof commands remain undecided implementation details;
+- no rollback artifact is created now;
+- existing GREEN remains contract.
+
+Operator decision:
+- use a fail-closed optimistic precondition;
+- preflight must capture identity of the live target state actually reviewed;
+- apply may mutate only if the relevant target precondition still holds;
+- if the target changes after review: STOP → re-observe → re-review → explicit approval/apply again;
+- never overwrite a changed target silently;
+- the precondition is scoped only to state causally relevant to the deployment target; unrelated changes outside the target must not block deployment without a causal reason;
+- no persistent lock, daemon, or continuous enforcement is required;
+- exact identity/hash algorithm, precondition implementation, CLI UX, preflight/apply command shape, and filesystem race-handling primitive remain undecided implementation details;
+- no lock or precondition state is created now;
+- existing GREEN remains contract.
 
 Operator decision:
 - observer must distinguish explicit three-state relations: canonical desired ↔ latest successful deployed, latest successful deployed ↔ observed live, and canonical desired ↔ observed live;
@@ -3984,7 +4019,7 @@ These are not Stage 2 operator-policy gates and must be resolved only when causa
 
 ### Implementation Planning Stage 3 Decision 14 — deployment mechanism class
 
-Status: DECISION PENDING.
+Status: DECIDED — A.
 
 Exact scope:
 Select the mechanism class for canonical → live materialization of the Alacritty pilot. This decides architectural shape, not the exact command/tool implementation.
@@ -4026,7 +4061,7 @@ No file is deployed now.
 
 ### Implementation Planning Stage 3 Decision 15 — preflight conflict / stale-observation policy
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Exact scope:
 Define what happens if the live target changes between read-only preflight/review and apply, or otherwise differs from the live precondition the apply was approved against.
@@ -4066,7 +4101,7 @@ No lock or precondition state is created now.
 
 ### Implementation Planning Stage 3 Decision 16 — pilot rollback capture semantics
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Exact scope:
 Define what rollback material must exist before the first live Alacritty apply, especially because first deployment has NO-RECEIPT and current GREEN live content may not yet exist in canonical history.
@@ -4158,34 +4193,11 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Stage 3 independent decision batch:
+Stage 3 Decisions 14–16 are CLOSED.
 
-- Decision 14 — deployment mechanism class:
-  - A minimal deterministic one-way file materializer;
-  - B tree synchronization as primary model;
-  - C generalized config-management/reconciliation engine.
-  - Recommendation: A.
-
-- Decision 15 — preflight conflict/stale-observation policy:
-  - A last-writer-wins overwrite;
-  - B fail-closed optimistic precondition: apply only if live still matches the reviewed preflight state;
-  - C persistent lock/enforcement.
-  - Recommendation: B.
-
-- Decision 16 — pilot rollback capture semantics:
-  - A canonical-history-only rollback;
-  - B bounded pre-apply capture of the exact current managed target state needed for restoration;
-  - C whole-system snapshot before deployment.
-  - Recommendation: B.
-
-Deterministic consequences that are NOT separate gates:
-- successful receipt update occurs only after apply plus required live proof succeed;
-- failed apply/proof never advances the successful receipt;
-- deployment direction remains canonical → live only;
-- reverse sync remains forbidden.
+Evaluate whether any unresolved decision-bearing Stage 3 semantics remain before a complete non-mutating pilot implementation design can be derived. Do not create gates for primitive/tool syntax, hashing, receipt schema/path, validator command, rollback artifact path/format, or other deterministic implementation details unless a real branch changes ownership, safety, rollback, or proof semantics.
 
 No live mutation is authorized.
-
 ## PROOF EXPECTED
 
 Selections must preserve:
