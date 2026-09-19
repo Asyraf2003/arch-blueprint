@@ -198,11 +198,14 @@ Do not:
 
 ## PROOF EXPECTED FOR THIS SLICE
 
-The next checkpoint should be one of:
-- sufficient dependency classification to present the genuine promotion-intent gate for the validated candidate; or
-- one precise remaining dependency GAP whose answer can change that gate.
+The next checkpoint must prove:
+- canonical `desired/host/zenbook/openbox/rc.xml` is the exact approved candidate SHA-256 `4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889`, mode `0644`, and XML-valid;
+- the canonical payload is committed/fetched back from `main`;
+- bounded `pilot/openbox-rcxml.sh` reuses the proven regular-file deployment class with only slice-specific path/mode/XML-validation changes;
+- wrapper syntax/validation/observe/preflight pass on the actual machine;
+- live mutation remains blocked until rollback preparation is proven and explicit apply approval is given.
 
-Any later implementation proof must be anchored to candidate SHA-256 `4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889`, not the rejected live baseline.
+All implementation proof is anchored to the approved candidate identity above, never the rejected exact-current live baseline.
 
 ## HANDOFF MAINTENANCE RULE
 
