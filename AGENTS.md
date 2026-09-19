@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX ENVIRONMENT INTENTIONALLY UNMANAGED / INERT; OPENBOX AUTOSTART READ-ONLY CAPTURE NEXT.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX AUTOSTART CAPTURE PASS; DIRECT DEPENDENCY OWNERSHIP GAP.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty, Bashrc, Bash-profile, openbox-session-start, and xinitrc slices without generalizing them into framework machinery. Openbox `environment` is intentionally unmanaged/inert under current evidence: no canonical payload, wrapper, receipt, rollback, mutation, or mode normalization. Next selected behavior-bearing sibling is `~/.config/openbox/autostart`; refresh only its exact current live content/metadata, shell validity, direct command surface, and comparison to historical reference. Keep rc.xml, secure-launch, PAM/auth, and unrelated historical drift out of scope.
+preserve the closed GREEN Alacritty, Bashrc, Bash-profile, openbox-session-start, and xinitrc slices without generalizing them into framework machinery. Openbox autostart exact capture is PASS and differs behaviorally from historical reference. Exact-current payload is host-scoped because of a literal `/home/asyraf/...` wallpaper path. Next prove only direct command package ownership plus wallpaper asset existence/identity; do not descend into command internals or widen into rc.xml/auth.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
