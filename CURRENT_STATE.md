@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: BASH_PROFILE APPLY REPORTED PASS — INDEPENDENT CLOSURE PROOF REQUIRED
+Status: BASH_PROFILE GREEN / CLOSED — NEXT STAGE 5 USER-SESSION SLICE SELECTION
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4994,6 +4994,40 @@ Required closure proof:
 - closure must not deliberately toggle Wi-Fi state merely to prove the hook.
 
 No further live mutation is needed or authorized for closure.
+
+
+## STAGE 5 BASH_PROFILE FINAL CLOSURE
+
+Status: GREEN / CLOSED.
+
+Independent actual-machine post-apply proof:
+- canonical identity: `sha256:f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
+- receipt identity: same SHA-256;
+- live identity: same SHA-256;
+- `canonical_vs_receipt=MATCH`;
+- `receipt_vs_live=MATCH`;
+- `canonical_vs_live=MATCH`;
+- live target mode: `0644`;
+- live target size: `195` bytes;
+- receipt type: regular non-symlink;
+- receipt mode: `0600`;
+- receipt size: `65` bytes;
+- receipt content: only the deployed SHA-256 identity plus newline;
+- consumed rollback artifact `rollback.pending.X0p56Z`: ABSENT.
+
+Fresh login + interactive Bash proof with stdin detached from a TTY:
+- child login shell initialized successfully;
+- `$HOME/bin` remained present in PATH through sourced Bashrc;
+- `/home/asyraf/.local/bin` remained present in PATH;
+- `SSH_AUTH_SOCK` remained `${XDG_RUNTIME_DIR}/ssh-agent.socket`;
+- NVM remained available;
+- because the proof shell had no local TTY, the Wi-Fi enable branch was not deliberately triggered.
+
+Conclusion:
+- the Bash-profile Stage 5 slice is GREEN / CLOSED;
+- approved login-shell intent is now canonical and deployed;
+- existing GREEN behavior was preserved;
+- no historical-dotfiles behavior was reintroduced.
 
 ## NEXT STEP
 
