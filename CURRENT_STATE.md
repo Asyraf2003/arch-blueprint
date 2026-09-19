@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: BASH_PROFILE STAGE 5 MUTATION GATE READY — EXPLICIT OPERATOR APPROVAL REQUIRED
+Status: BASH_PROFILE APPLY REPORTED PASS — INDEPENDENT CLOSURE PROOF REQUIRED
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4969,24 +4969,44 @@ Closure after successful apply remains independent:
 
 All required pre-apply evidence for this concrete Bash-profile slice is now available.
 
+
+## STAGE 5 BASH_PROFILE APPLY EXECUTION REPORT
+
+Operator executed the prepared Bash-profile apply command.
+
+Reported output:
+- `apply=PASS`;
+- `post_apply_proof=PASS`;
+- `receipt=UPDATED`.
+
+This proves the Bash-profile wrapper completed its internal success path with the corrected reviewed-canonical + reviewed-live fail-closed semantics.
+
+The Bash-profile slice is not yet CLOSED because independent post-apply closure proof remains required.
+
+Required closure proof:
+- canonical / receipt / live all MATCH;
+- live SHA-256 remains `f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
+- live mode/size remain `0644` / `195`;
+- receipt is a regular non-symlink with only the deployed SHA-256 plus newline;
+- consumed rollback artifact `rollback.pending.X0p56Z` is absent;
+- a fresh login-shell-safe child Bash initializes successfully;
+- sourcing through `~/.bash_profile` still results in the already-GREEN Bashrc environment being present;
+- closure must not deliberately toggle Wi-Fi state merely to prove the hook.
+
+No further live mutation is needed or authorized for closure.
+
 ## NEXT STEP
 
-Stage 5 Bash-profile mutation gate is READY but NOT YET APPROVED.
+Run one independent read-only Bash-profile closure batch.
 
-Exact proposed apply command:
-
-`bash pilot/bash-profile.sh apply --expect-canonical sha256:f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea --expect-live sha256:f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea --expect-mode 644 --rollback /home/asyraf/.local/state/personal-arch-v2/bash-profile/rollback.pending.X0p56Z`
-
-Do not execute until the operator explicitly approves this exact live mutation.
+Do not mutate `~/.bash_profile` or advance another Stage 5 slice until closure is evaluated.
 
 ## PROOF EXPECTED
 
-After explicit approval and successful apply:
-- wrapper reports `apply=PASS`, `post_apply_proof=PASS`, `receipt=UPDATED`;
-- independent observation reports canonical / receipt / live all MATCH;
-- live mode remains `0644`, size `195`;
-- receipt contains only the deployed SHA-256 plus newline;
+Bash-profile becomes GREEN / CLOSED only if:
+- canonical / receipt / live all MATCH;
+- live SHA-256 remains `f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
+- mode remains `0644`, size `195`;
+- receipt contains only that deployed identity;
 - consumed rollback artifact is absent;
-- fresh non-destructive login-shell/child-shell proof confirms shell initialization and Bashrc sourcing remain GREEN without deliberately toggling Wi-Fi state.
-
-If apply exits nonzero, do not advance later slices; inspect exact failure/rollback evidence first.
+- fresh login-shell-safe Bash initialization preserves the already-GREEN Bashrc-derived environment.
