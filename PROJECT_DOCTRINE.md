@@ -276,9 +276,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — OPENBOX_SESSION_START GREEN / CLOSED; XINITRC READ-ONLY CAPTURE / VALIDATION NEXT.
+Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — XINITRC CAPTURE / VALIDATION PASS; EXPLICIT PROMOTION INTENT GATE.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot, Stage 5 `~/.bashrc`, Stage 5 `~/.bash_profile`, and Stage 5 `~/.local/bin/openbox-session-start` are GREEN / CLOSED. Dependency ordering now returns to the delegating parent `~/.xinitrc`; only bounded read-only symlink/resolved-content capture and validation are currently authorized.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot, Stage 5 `~/.bashrc`, Stage 5 `~/.bash_profile`, and Stage 5 `~/.local/bin/openbox-session-start` are GREEN / CLOSED. Live `~/.xinitrc` capture/validation is PASS: it is a symlink to historical dotfiles whose resolved 79-byte payload only delegates to the now-GREEN child. The remaining gate is explicit promotion intent; eventual deployment must materialize a regular file rather than preserve symlink identity.
 
 ### Architecture Planning objective
 
