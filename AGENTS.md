@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX AUTOSTART CAPTURE PASS; DIRECT DEPENDENCY OWNERSHIP GAP.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX AUTOSTART DEPENDENCY BOUNDARY CLOSED; EXPLICIT PROMOTION INTENT GATE.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty, Bashrc, Bash-profile, openbox-session-start, and xinitrc slices without generalizing them into framework machinery. Openbox autostart exact capture is PASS and differs behaviorally from historical reference. Exact-current payload is host-scoped because of a literal `/home/asyraf/...` wallpaper path. Next prove only direct command package ownership plus wallpaper asset existence/identity; do not descend into command internals or widen into rc.xml/auth.
+preserve the closed GREEN Alacritty, Bashrc, Bash-profile, openbox-session-start, and xinitrc slices without generalizing them into framework machinery. Openbox autostart dependency boundary is CLOSED: all active commands are package-owned and the literal wallpaper is an external personal-data dependency. Stop at the genuine A/B promotion-intent gate for the exact current host-scoped payload; do not normalize the path, restore historical startup behavior, absorb the wallpaper asset, or widen into rc.xml/auth.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
