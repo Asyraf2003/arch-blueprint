@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: XINITRC ACTUAL-MACHINE PREFLIGHT PASS — CONCRETE SYMLINK-STATE ROLLBACK PREPARATION NEXT
+Status: XINITRC STAGE 5 MUTATION GATE READY — EXPLICIT OPERATOR APPROVAL REQUIRED
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5563,34 +5563,88 @@ Interpretation:
 - the symlink target is part of the reviewed precondition and must remain stable until mutation;
 - no technical GAP/CONFLICT remains before concrete symlink-state rollback preparation.
 
+
+## STAGE 5 XINITRC CONCRETE SYMLINK-STATE ROLLBACK CHECKPOINT
+
+Status: PASS; MUTATION GATE READY.
+
+Actual-machine rollback preparation proof:
+- rollback artifact: `/home/asyraf/.local/state/personal-arch-v2/xinitrc/rollback.pending.lsJTdU`;
+- rollback type: `SYMLINK`;
+- rollback link target: `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`;
+- rollback resolved identity: `sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
+- rollback resolved mode: `0755`;
+- live type after capture: `SYMLINK`;
+- live exact link target after capture: unchanged;
+- live resolved identity after capture: unchanged;
+- live resolved mode after capture: unchanged at `0755`.
+
+The exact prepared artifact above is the artifact that apply must consume.
+
+Proposed mutation semantics:
+- live target: `/home/asyraf/.xinitrc`;
+- reviewed canonical identity: `sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
+- reviewed pre-apply target type: `SYMLINK`;
+- reviewed exact symlink target: `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`;
+- reviewed resolved identity: same SHA-256;
+- reviewed resolved mode: `0755`;
+- desired post-apply target type: `REGULAR_NON_SYMLINK`;
+- desired post-apply mode: `0755`;
+- expected content/behavior delta: none;
+- expected ownership/materialization delta: intentional symlink → regular materialized file.
+
+Apply safety semantics:
+- validate exact canonical candidate;
+- recheck canonical identity;
+- verify exact reviewed symlink target string;
+- verify resolved content SHA-256 and mode;
+- validate exact rollback artifact;
+- stage the canonical payload in the target directory as mode `0755`;
+- immediately recheck canonical + complete symlink precondition;
+- replace symlink using same-directory staged regular file + `mv -fT`;
+- post-apply proof requires regular non-symlink target, exact canonical hash, mode `0755`, and `bash -n` PASS;
+- receipt advances only after post-apply proof PASS.
+
+Rollback semantics:
+- rollback only runs if the post-materialization target still equals the exact candidate regular file and mode;
+- before recreating the old symlink, rollback verifies the historical target path still resolves to the captured hash/mode;
+- rollback then recreates the exact original symlink target and verifies link identity + resolved content/mode;
+- if the external historical target changed, rollback fails closed rather than claiming successful restoration;
+- successful apply consumes/removes the rollback artifact;
+- historical dotfiles themselves are not modified.
+
+Independent closure after successful apply must prove:
+- canonical / receipt / live content all MATCH;
+- live type is `REGULAR_NON_SYMLINK`;
+- live mode/size are `0755` / `79`;
+- live `bash -n` PASS;
+- receipt contains only deployed SHA-256 plus newline;
+- consumed rollback artifact is absent;
+- `readlink ~/.xinitrc` no longer returns the historical-dotfiles target;
+- historical target file remains present and unchanged, but is no longer the live dependency for xinitrc.
+
+Residual concurrency limit remains the already-approved bounded optimistic precondition model; no persistent lock/daemon is added.
+
 ## NEXT STEP
 
-Prepare one concrete rollback artifact from the reviewed xinitrc symlink pre-state.
+Stage 5 xinitrc ownership/materialization mutation gate is READY but NOT YET APPROVED.
 
-This step may write only bounded generated recovery metadata under:
-`/home/asyraf/.local/state/personal-arch-v2/xinitrc`
+Exact proposed apply command:
 
-It must not mutate:
-- `~/.xinitrc`;
-- the historical dotfiles target;
-- Openbox config;
-- Drive Sync state.
+`bash pilot/xinitrc.sh apply --expect-canonical sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364 --expect-link-target /home/asyraf/projects/arch/dotfiles/openbox/xinitrc --expect-resolved sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364 --expect-resolved-mode 755 --rollback /home/asyraf/.local/state/personal-arch-v2/xinitrc/rollback.pending.lsJTdU`
 
-Use the reviewed precondition:
-- exact link target: `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`;
-- resolved SHA-256: `sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
-- resolved mode: `0755`.
-
-After rollback preparation, STOP before `apply` and present the exact xinitrc live-mutation packet.
+Do not execute until the operator explicitly approves this exact live mutation.
 
 ## PROOF EXPECTED
 
-Rollback-preparation output must prove:
-- exact rollback artifact path;
-- rollback type is `SYMLINK`;
-- exact rollback link target equals the reviewed historical-dotfiles path;
-- rollback resolved identity equals the reviewed SHA-256;
-- rollback resolved mode is `0755`;
-- live type remains `SYMLINK` after capture;
-- live exact link target remains unchanged;
-- live resolved identity/mode remain unchanged.
+After explicit approval and successful apply:
+- wrapper reports `apply=PASS`, `post_apply_proof=PASS`, `receipt=UPDATED`;
+- independent observation reports canonical / receipt / live content all MATCH;
+- live type is `REGULAR_NON_SYMLINK`;
+- live mode remains `0755`, size `79`;
+- live Bash syntax PASS;
+- receipt contains only deployed SHA-256 plus newline;
+- consumed rollback artifact is absent;
+- historical dotfiles target remains untouched and is no longer the live xinitrc dependency.
+
+If apply exits nonzero, do not advance later slices; inspect exact failure/rollback evidence first.
