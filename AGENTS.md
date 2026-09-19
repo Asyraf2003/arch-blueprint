@@ -254,7 +254,7 @@ This file defines stable agent behavior only.
 If `CURRENT_STATE.md` contains historical sections that conflict with its top checkpoint, treat that as a handoff defect: stop, classify the conflict, and repair the handoff before advancing. Do not guess from older prose.
 
 Current architecture invariants remain:
-- Arch is the target base under current evidence, not an `Arch forever` identity;
+- Arch is the fixed base for the Personal Arch v2 baseline/reconstruction project; do not reopen base-OS selection unless the operator explicitly starts that separate decision;
 - Git is authoritative for operator-approved desired intent;
 - explicit materialization is one-way canonical → live;
 - native package/system/application mechanisms retain lifecycle ownership;

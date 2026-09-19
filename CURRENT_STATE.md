@@ -47,7 +47,7 @@ Canonical method and authority:
 
 ## CURRENT ARCHITECTURE INVARIANTS
 
-- Arch is the target base under current evidence, not an `Arch forever` identity.
+- Arch is the fixed base for Personal Arch v2 baseline/reconstruction. Do not reopen base-OS selection inside this project unless the operator explicitly requests that separate decision.
 - `arch-blueprint` is canonical for operator-approved desired intent and project doctrine.
 - historical `dotfiles` is reference only unless active ownership is proven for a path.
 - canonical desired state and deployed live state are distinct.

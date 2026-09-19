@@ -456,7 +456,7 @@ For one decision-bearing boundary at a time:
 4. **Decision gate**
    Prefer the least permanent machinery that satisfies the proven need.
    - Arch remains the actual base and native lifecycle owner.
-   - Nix-inspired means generation/switch/rollback/portability semantics, not a requirement to install Nix or evaluate NixOS.
+   - Nix-inspired means generation/switch/rollback/portability semantics, not a requirement to install or adopt Nix tooling.
    - Gentoo-inspired means bounded specialization, not a requirement to install Gentoo or source-build the whole system.
    - Keep stock/previous-GREEN fallback where a replaceable experimental or specialized adapter justifies it.
    - Do not invent an experimental/specialization layer for a stable single-path boundary merely because the pattern exists.
