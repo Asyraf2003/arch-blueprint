@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX AUTOSTART GREEN / CLOSED — RC.XML DEPENDENCY-AWARE READ-ONLY DISCOVERY NEXT
+Status: OPENBOX RC.XML PROMOTED / CANONICAL — DEPLOYMENT WRAPPER NEXT
 
 This file is the **single current operational handoff**.
 It is intentionally compact. Completed chronology belongs to Git history, not to an ever-growing current-state transcript.
@@ -164,7 +164,7 @@ CONFLICT:
 - none currently blocking this boundary.
 
 GAP:
-- promotion intent is closed; exact candidate bytes currently exist only on the operator machine at `/tmp/rc.xml.candidate` and must be imported losslessly into the canonical repo before the deployment wrapper can be validated against the promoted payload.
+- canonical promotion is complete; bounded rc.xml deployment wrapper has not yet been built/validated against the promoted payload.
 
 UNKNOWN-GAP:
 - none. Do not reopen broad Discovery.
@@ -182,13 +182,13 @@ Do not harden or clean these while the selected rc.xml boundary remains valid.
 
 ## NEXT VALID STEP
 
-Continue from the validated candidate, not from exact-current live rc.xml.
+Canonical promotion is complete on remote `main` at commit `0fb36062fa3fb41dc8f1f79c3bbd8af7cc20bdec`.
 
-1. import the exact approved `/tmp/rc.xml.candidate` bytes into `desired/host/zenbook/openbox/rc.xml` with hash preserved exactly;
-2. then build the bounded `pilot/openbox-rcxml.sh` deployment path by reusing the proven regular-file deployment class, with XML validation via `xmllint --noout`, target `~/.config/openbox/rc.xml`, desired mode `0644`, and slice-specific state/temporary names;
-3. validate canonical identity and wrapper behavior read-only before any live mutation;
+1. build bounded `pilot/openbox-rcxml.sh` by reusing the proven regular-file deployment class;
+2. use canonical `desired/host/zenbook/openbox/rc.xml`, target `~/.config/openbox/rc.xml`, desired mode `0644`, XML validation via `xmllint --noout`, and slice-specific state/temporary names;
+3. validate wrapper syntax plus canonical validation/observe/preflight on the actual machine before rollback preparation;
 4. preserve external dependency boundaries without absorbing them into rc.xml ownership;
-5. no live rc.xml mutation is authorized before rollback/preflight/apply/proof gates and explicit mutation approval.
+5. no live rc.xml mutation is authorized before rollback preparation is proven and explicit apply approval is given.
 
 Do not:
 - mutate rc.xml, secure-launch, PAM/auth/Howdy, or historical dotfiles;
@@ -198,9 +198,11 @@ Do not:
 
 ## PROOF EXPECTED FOR THIS SLICE
 
+Canonical promotion proof is complete:
+- remote `main` commit `0fb36062fa3fb41dc8f1f79c3bbd8af7cc20bdec` adds `desired/host/zenbook/openbox/rc.xml`;
+- remote Git blob `e15a4aad888977ae4de239209083de4e7c4cacaf` matches the staged blob previously proven to have SHA-256 `4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889`, mode `100644`, and valid XML.
+
 The next checkpoint must prove:
-- canonical `desired/host/zenbook/openbox/rc.xml` is the exact approved candidate SHA-256 `4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889`, mode `0644`, and XML-valid;
-- the canonical payload is committed/fetched back from `main`;
 - bounded `pilot/openbox-rcxml.sh` reuses the proven regular-file deployment class with only slice-specific path/mode/XML-validation changes;
 - wrapper syntax/validation/observe/preflight pass on the actual machine;
 - live mutation remains blocked until rollback preparation is proven and explicit apply approval is given.
