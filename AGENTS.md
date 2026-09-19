@@ -266,6 +266,16 @@ Before any live mutation, require explicit approval of the concrete implementati
 
 If implementation planning exposes a real decision-relevant GAP/CONFLICT, investigate only that bounded question. Do not reopen broad Discovery or invent new architecture boundaries merely because implementation details remain undecided.
 
+## Implementation-planning batching rule
+
+- Batch decision gates by dependency graph, not one decision per conversation.
+- Present together every evidence-sufficient, independent, non-mutating gate that preserves existing GREEN.
+- If decision B depends on decision A, close A first, then emit the full next independent batch.
+- A GAP/CONFLICT/UNKNOWN-GAP blocks only its dependent branch; unrelated independent decisions may continue.
+- Do not create operator gates for semantics already implied by closed architecture decisions, deterministic consequences, or premature implementation details.
+- After an operator answers a batch, persist all decisions, update the planning state, and immediately derive the next valid independent batch.
+- Live mutation and irreversible/high-blast-radius changes still require explicit operator approval and applicable proof/rollback gates.
+
 ## Output discipline
 
 For technical work, prefer:
