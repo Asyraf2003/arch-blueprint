@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX ENVIRONMENT REFRESH PASS — MANAGEMENT INTENT GATE
+Status: OPENBOX ENVIRONMENT INTENTIONALLY UNMANAGED / INERT — OPENBOX AUTOSTART READ-ONLY CAPTURE NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5859,21 +5859,70 @@ Overengineering guard:
 - do not create a canonical payload, wrapper, receipt, or rollback mechanism merely because the file exists;
 - management is justified only if the operator wants this inactive template itself to be an intentional recoverable state.
 
+
+## STAGE 5 OPENBOX ENVIRONMENT MANAGEMENT DECISION
+
+Status: INTENTIONALLY UNMANAGED / INERT UNDER CURRENT EVIDENCE.
+
+Operator decision: B.
+
+Rationale:
+- current file carries no active desired behavior;
+- no active environment assignment needs reconstruction;
+- mere file existence does not justify canonical ownership;
+- Personal Arch v2 canonical state represents operator intent, not every byte present in `$HOME`;
+- managing this file now would introduce canonical payload, materialization, receipt, rollback, validation, and lifecycle machinery without a proven requirement.
+
+Consequences:
+- do not create a canonical payload;
+- do not create a deployment wrapper/materializer entry;
+- do not create a receipt;
+- do not create rollback state;
+- do not mutate the live file;
+- do not mutate the historical file;
+- do not normalize mode;
+- observed executable mode `0755` is not a decision boundary because the file is intentionally unmanaged;
+- current live state remains preserved exactly as-is.
+
+Reopen condition:
+- reopen only if new evidence shows `~/.config/openbox/environment` gains active behavior or becomes a real dependency of desired session state.
+
+This decision closes the environment slice without deployment work.
+
+### Next behavior-bearing Openbox sibling
+
+Selected next slice: `~/.config/openbox/autostart`.
+
+Rationale:
+- it is behavior-bearing and participates directly in graphical-session startup;
+- prior evidence shows live behavior differs from historical reference;
+- known live responsibilities include systemd/DBus environment propagation, Thunar daemon startup, and wallpaper setup;
+- unlike `rc.xml`, it is not currently known to depend on the custom `secure-launch → PAM/auth` chain;
+- therefore autostart is the next lower-risk behavior-bearing sibling in the dependency graph.
+
+Known prior evidence is useful but predates recent Stage 5 work, so exact current live bytes/hash/mode/size and direct command surface must be refreshed before classification.
+
 ## NEXT STEP
 
-Genuine management-intent decision for `~/.config/openbox/environment`:
+Run one bounded read-only capture/validation batch for live `~/.config/openbox/autostart`.
 
-- A — manage the exact current inactive template as Personal Arch v2 desired state. This would intentionally preserve the exact 379-byte content; desired metadata would still require a separate explicit mode decision because current `0755` is not behaviorally required by any active line.
-- B — leave this inactive template unmanaged in Personal Arch v2. Preserve current live file unchanged for now, create no canonical payload/wrapper/receipt, and move to the next behavior-bearing Openbox sibling.
+Required immediate evidence:
+- target type;
+- exact SHA-256;
+- mode/size;
+- exact bytes;
+- shell syntax validity;
+- current live direct command surface;
+- exact comparison with the historical `dotfiles/openbox/autostart` reference.
 
-No live mutation occurs from either decision.
+Do not mutate autostart.
+Do not touch `rc.xml`, `secure-launch`, PAM/auth, historical working-tree state, or unrelated Openbox settings.
 
 ## PROOF EXPECTED
 
-If A:
-- establish exact canonical payload and an explicit desired-mode decision before deployment planning.
-
-If B:
-- record the file as intentionally unmanaged/inert under current evidence;
-- preserve the live file unchanged;
-- advance to the next behavior-bearing Openbox sibling without creating deployment machinery for it.
+The capture must establish:
+- whether live autostart is still a regular local file;
+- exact current content identity and metadata;
+- whether current live content still differs from historical reference;
+- which direct commands/dependencies are actually present now;
+- whether any literal host/user/hardware identity affects portable-vs-host representation classification.
