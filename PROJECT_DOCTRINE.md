@@ -276,9 +276,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — BASH_PROFILE APPLY REPORTED PASS; INDEPENDENT CLOSURE PROOF REQUIRED.
+Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — BASH_PROFILE GREEN / CLOSED; OPENBOX_SESSION_START READ-ONLY CAPTURE / VALIDATION NEXT.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot and Stage 5 `~/.bashrc` are GREEN / CLOSED. `~/.bash_profile` exact-live promotion is operator-approved and its corrected wrapper has completed apply with internal post-apply proof PASS and receipt update. Independent closure proof remains before the slice may be marked GREEN / CLOSED.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot, Stage 5 `~/.bashrc`, and Stage 5 `~/.bash_profile` are GREEN / CLOSED. Dependency ordering now selects `~/.local/bin/openbox-session-start` before `~/.xinitrc`, because xinitrc delegates to that local-only behavior-bearing script. Only bounded read-only capture/validation is currently authorized.
 
 ### Architecture Planning objective
 
