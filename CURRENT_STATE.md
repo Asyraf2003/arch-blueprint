@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: IMPLEMENTATION PLANNING
-Status: ALACRITTY CORRECTED PILOT SYNCED + SYNTAX PASS — CONCRETE ROLLBACK PREP PROOF NEXT
+Status: ALACRITTY STAGE 4 MUTATION GATE READY — EXPLICIT OPERATOR APPROVAL REQUIRED
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4389,25 +4389,57 @@ Actual-machine proof:
 
 Therefore the corrected rollback-gate implementation is now the code that will be used for the remaining pilot proof. No live Alacritty target mutation occurred during this sync/syntax step.
 
+
+## ALACRITTY CONCRETE ROLLBACK PREPARATION CHECKPOINT
+
+Status: PASS; STAGE 4 MUTATION GATE READY.
+
+Actual-machine rollback preparation proof:
+- rollback artifact: `/home/asyraf/.local/state/personal-arch-v2/alacritty/rollback.pending.anPYGb`;
+- rollback content identity: `sha256:8812bdb3318ee9d4bdf9338c94e24ca1a46ad6a492b347bf89abfbfb61b1efe8`;
+- rollback target mode: `0644`;
+- live identity after capture: unchanged at `sha256:8812bdb3318ee9d4bdf9338c94e24ca1a46ad6a492b347bf89abfbfb61b1efe8`;
+- live mode after capture: unchanged at `0644`.
+
+This concrete artifact is the exact artifact that the corrected `apply` command must consume. Apply validates the artifact against the reviewed SHA-256 and mode before any target mutation.
+
+Stage 4 proposed mutation semantics:
+- target: `/home/asyraf/.config/alacritty/alacritty.toml`;
+- before content: SHA-256 `8812bdb3318ee9d4bdf9338c94e24ca1a46ad6a492b347bf89abfbfb61b1efe8`;
+- after desired content: identical SHA-256;
+- before/after mode: `0644`;
+- expected semantic/content delta: none;
+- mutation is nevertheless real because the materializer stages canonical content and atomically replaces the target path;
+- post-apply proof requires exact target SHA-256 equality, mode `0644`, and Alacritty native validation PASS;
+- only after post-apply proof PASS may the latest-successful receipt be atomically written;
+- receipt content is the exact deployed SHA-256 hex only, with no payload;
+- if post-apply proof or receipt update fails, bounded rollback is attempted from the prepared artifact;
+- if rollback succeeds, the artifact is removed; if rollback fails, the artifact path is retained/reported for recovery;
+- successful apply removes the consumed rollback artifact.
+
+All pre-apply gates required by the current pilot contract are now proven. The only remaining gate is explicit operator approval of this exact Stage 4 mutation.
+
 ## NEXT STEP
 
-The corrected pilot is synced and syntax-valid on the actual machine.
+Stage 4 mutation gate is READY but NOT YET APPROVED.
 
-Next exact step is to prepare the concrete bounded rollback artifact from the reviewed live state, still without mutating `~/.config/alacritty/alacritty.toml`.
+Exact proposed apply command:
 
-Use the reviewed precondition:
-- SHA-256: `8812bdb3318ee9d4bdf9338c94e24ca1a46ad6a492b347bf89abfbfb61b1efe8`;
-- mode: `0644`.
+`bash pilot/alacritty.sh apply --expect-live sha256:8812bdb3318ee9d4bdf9338c94e24ca1a46ad6a492b347bf89abfbfb61b1efe8 --expect-mode 644 --rollback /home/asyraf/.local/state/personal-arch-v2/alacritty/rollback.pending.anPYGb`
 
-Run only `prepare-rollback`. STOP after its proof output. Do not run `apply`.
+Do not execute this command until the operator explicitly approves this exact Stage 4 mutation.
 
 ## PROOF EXPECTED
 
-The rollback-preparation output must prove:
-- one concrete rollback artifact path under the bounded state root;
-- rollback content identity equals the reviewed live SHA-256;
-- rollback mode is `0644`;
-- live identity after capture remains unchanged;
-- live mode after capture remains `0644`.
+After explicit approval and apply execution:
+- `apply=PASS`;
+- `post_apply_proof=PASS`;
+- `receipt=UPDATED`;
+- subsequent read-only observation must report canonical / receipt / live all MATCH;
+- receipt must contain the deployed SHA-256 identity and no payload;
+- consumed rollback artifact must no longer remain after successful completion.
 
-After that proof, the Stage 4 mutation packet can be fully specified and returned to the operator for explicit approval.
+If apply exits nonzero:
+- do not claim deployment success;
+- retain the previous successful-receipt semantics (currently NO_RECEIPT unless evidence changes);
+- inspect the exact failure/rollback output before any next action.
