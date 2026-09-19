@@ -1,0 +1,10 @@
+#
+# ~/.bash_profile
+#
+
+[[ -f ~/.bashrc ]] && . ~/.bashrc
+
+# Enable Wi-Fi after local TTY login
+if [[ "$(tty 2>/dev/null)" == /dev/tty* ]]; then
+    nmcli radio wifi on >/dev/null 2>&1 || true
+fi
