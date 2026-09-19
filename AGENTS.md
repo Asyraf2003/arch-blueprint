@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX AUTOSTART MUTATION GATE READY; EXPLICIT OPERATOR APPROVAL REQUIRED.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX AUTOSTART APPLY REPORTED PASS; INDEPENDENT CLOSURE PROOF REQUIRED.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty, Bashrc, Bash-profile, openbox-session-start, and xinitrc slices without generalizing them into framework machinery. Openbox autostart preflight and concrete rollback preparation are PASS. Stop at the exact live-mutation approval gate. Wallpaper remains external personal-data state; keep rc.xml/auth out of scope until autostart closes.
+preserve the closed GREEN Alacritty, Bashrc, Bash-profile, openbox-session-start, and xinitrc slices without generalizing them into framework machinery. Openbox autostart apply reports PASS with receipt update. Run only independent read-only closure proof before marking autostart GREEN / CLOSED or advancing to rc.xml/auth.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
