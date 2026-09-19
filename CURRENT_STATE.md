@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: IMPLEMENTATION PLANNING
-Status: STAGE 3 — DEPLOYMENT MECHANISM PLANNING
+Status: STAGE 3 PLANNING CLOSED — NON-MUTATING PILOT IMPLEMENTATION DESIGN NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -22,9 +22,9 @@ IMPLEMENTATION PLANNING.
 
 Final synthesis has been operator-approved. Architecture Planning Boundaries 1–10 are CLOSED.
 
-Broad Discovery remains CLOSED. Stage 1 — Representation Decisions is CLOSED. Stage 2 — Read-only Observation / Validation Planning is CLOSED. The current task is Stage 3 — Deployment Mechanism Planning.
+Broad Discovery remains CLOSED. Stage 1 — Representation Decisions is CLOSED. Stage 2 — Read-only Observation / Validation Planning is CLOSED. Stage 3 — Deployment Mechanism Planning is CLOSED. The next task is non-mutating Stage 3 pilot implementation design/build before any Stage 4 live apply.
 
-Stage 3 planning remains non-mutating until a concrete pilot implementation slice, rollback/recovery path, preflight behavior, and proof gates are explicitly approved. No live-system mutation is authorized yet.
+Stage 3 planning is complete. Non-mutating pilot implementation design/build may proceed in the canonical repository, but no live target mutation is authorized. The first Stage 4 live apply remains blocked until dry-run/preflight, rollback usability, validation/proof commands, and concrete mutation approval are ready.
 
 Targeted read-only discovery may temporarily reopen only a concrete decision-bearing boundary when planning exposes a GAP/UNKNOWN-GAP that can change that decision.
 
@@ -4141,6 +4141,49 @@ Still undecided:
 No rollback artifact is created now.
 
 
+## STAGE 3 PLANNING COMPLETION
+
+Status: CLOSED.
+
+Closed contracts:
+- Decision 14: use a minimal deterministic one-way file materializer; canonical native payload → explicit deterministic materialization → live native target;
+- Decision 15: use fail-closed optimistic preconditions scoped to the causally relevant target state; stale reviewed state causes STOP/re-observe/re-review;
+- Decision 16: use bounded pre-apply rollback capture sufficient to faithfully restore the pre-apply GREEN target; capture must be validated usable before mutation.
+
+Deterministic consequences:
+- preflight, rollback capture, materialization, live proof, and receipt are separate semantic steps around one bounded target mutation;
+- deployment direction is canonical → live only;
+- automatic reverse synchronization is forbidden;
+- failed apply or failed required proof never advances the latest successful receipt;
+- successful receipt update occurs only after materialization and required live proof succeed;
+- unrelated state outside the deployment target cannot invalidate preconditions without a causal reason;
+- no persistent lock, daemon, continuous enforcement, tree-sync default, generalized configuration-management engine, or whole-system snapshot is required.
+
+Stage 3 planning exit criterion is satisfied:
+- deployment mechanism class is selected;
+- stale-live/conflict semantics are selected;
+- rollback semantics before first mutation are selected;
+- success/failure receipt ordering is already determined by prior contracts;
+- directionality and reverse-sync prohibition are explicit;
+- no unresolved operator-policy branch is required to design the non-mutating Alacritty pilot implementation.
+
+Intentionally carried implementation details:
+- exact materialization primitive and atomic filesystem operation;
+- wrapper/tool language, if any;
+- canonical Alacritty path and target metadata representation;
+- exact content-ID/hash primitive;
+- precondition implementation and race-handling primitive;
+- Alacritty native syntax/semantic validator command;
+- dry-run/reporting format and exit codes;
+- rollback capture path/format/metadata/retention and restore primitive;
+- receipt path/schema/serialization and exact atomic replacement implementation;
+- failed-attempt diagnostics;
+- first-deployment UX;
+- later multi-file and privileged-system deployment mechanisms.
+
+These are implementation-design choices. They must be derived using primitive-first, minimum sufficient machinery, official/native behavior where needed, and the closed proof/rollback contracts. They are not additional operator policy gates unless a concrete choice changes ownership, blast radius, rollback, recovery, or proof semantics.
+
+
 ## DECISIONS
 
 - Operator workflow decision: Implementation Planning decision gates are batched by dependency graph; independent evidence-sufficient non-mutating gates should be presented together, while dependent gates wait for prerequisites.
@@ -4193,18 +4236,35 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Stage 3 Decisions 14–16 are CLOSED.
+Stage 3 planning is CLOSED. There is no further independent operator-decision batch required before the Alacritty pilot can be designed.
 
-Evaluate whether any unresolved decision-bearing Stage 3 semantics remain before a complete non-mutating pilot implementation design can be derived. Do not create gates for primitive/tool syntax, hashing, receipt schema/path, validator command, rollback artifact path/format, or other deterministic implementation details unless a real branch changes ownership, safety, rollback, or proof semantics.
+Next exact goal: non-mutating pilot implementation design/build.
 
-No live mutation is authorized.
+Design/build in the canonical repository the smallest Alacritty pilot mechanism that can:
+1. represent the explicitly promoted canonical native Alacritty payload without using historical dotfiles as authority;
+2. observe canonical / latest-successful-receipt / live relations read-only;
+3. validate the canonical candidate using boundary-native validation where available;
+4. perform a dry-run/preflight that reports the exact target delta without mutation;
+5. bind apply to the reviewed live-target precondition;
+6. prepare and validate a bounded rollback capture before mutation;
+7. materialize canonical → live deterministically when later authorized;
+8. run required live proof;
+9. update the latest-successful receipt only after apply + proof succeed;
+10. preserve the previous successful receipt and execute the declared rollback path on failure.
+
+Implementation-detail choices should be selected by primitive-first reasoning rather than new operator gates unless a choice materially changes ownership, blast radius, rollback/recovery, or proof semantics.
+
+Stage 4 live pilot is NOT authorized yet.
+
 ## PROOF EXPECTED
 
-Selections must preserve:
-- materialized canonical/live separation;
-- no symlink identity or continuous reconciliation;
-- no overwrite of unreviewed intervening live changes;
-- rollback path exists before first mutation;
-- failed attempts preserve the previous successful receipt;
-- exact tool choice remains proportional to the pilot rather than becoming a premature framework;
-- existing GREEN unchanged.
+Before asking for the first live mutation approval, the non-mutating pilot design/build must prove:
+- no command in dry-run/preflight mutates the managed live target;
+- exact canonical → target direction is explicit;
+- the reviewed live precondition is captured and checked fail-closed;
+- rollback capture can be created and validated before apply;
+- candidate validation and post-apply proof are concrete and boundary-appropriate;
+- receipt success ordering cannot advance on failed apply/proof;
+- receipt stores no payload or secret values;
+- implementation does not depend on historical dotfiles authority;
+- existing GREEN remains unchanged during design/dry-run proof.
