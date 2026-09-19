@@ -276,9 +276,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — BASH_PROFILE MUTATION GATE READY; EXPLICIT OPERATOR APPROVAL REQUIRED.
+Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — BASH_PROFILE APPLY REPORTED PASS; INDEPENDENT CLOSURE PROOF REQUIRED.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot and Stage 5 `~/.bashrc` are GREEN / CLOSED. `~/.bash_profile` exact-live promotion is operator-approved and persisted as portable desired intent. Its corrected slice-specific wrapper passes actual-machine preflight, and the concrete rollback artifact is prepared and verified. The only remaining gate for this slice is explicit operator approval of the exact live mutation.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot and Stage 5 `~/.bashrc` are GREEN / CLOSED. `~/.bash_profile` exact-live promotion is operator-approved and its corrected wrapper has completed apply with internal post-apply proof PASS and receipt update. Independent closure proof remains before the slice may be marked GREEN / CLOSED.
 
 ### Architecture Planning objective
 
