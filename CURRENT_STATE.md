@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: XINITRC CORRECTED WRAPPER PROVEN — MUTATION GATE READY
+Status: XINITRC APPLY REPORTED PASS — INDEPENDENT CLOSURE PROOF REQUIRED
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5732,19 +5732,54 @@ Conclusion:
 
 The original mutation packet is therefore valid again.
 
-## NEXT STEP
 
-Retry the already-approved xinitrc materialization mutation using the unchanged reviewed identities and the existing rollback artifact:
+## STAGE 5 XINITRC APPLY EXECUTION REPORT
 
-`bash pilot/xinitrc.sh apply --expect-canonical sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364 --expect-link-target /home/asyraf/projects/arch/dotfiles/openbox/xinitrc --expect-resolved sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364 --expect-resolved-mode 755 --rollback /home/asyraf/.local/state/personal-arch-v2/xinitrc/rollback.pending.lsJTdU`
+Operator retried the already-approved xinitrc materialization mutation after the argument-forwarding fix.
 
-This is the same operator-approved ownership/materialization transition; only the wrapper forwarding defect was corrected.
-
-## PROOF EXPECTED
-
-Successful retry should report:
+Reported output:
 - `apply=PASS`;
 - `post_apply_proof=PASS`;
 - `receipt=UPDATED`.
 
-Then run independent closure before marking xinitrc GREEN / CLOSED.
+Internal success-path implications:
+- reviewed canonical identity was accepted;
+- reviewed symlink target + resolved hash/mode precondition was accepted;
+- prepared rollback artifact was accepted;
+- staged candidate materialized successfully;
+- post-apply proof accepted target type/content/mode/syntax;
+- receipt update completed.
+
+This is not yet independent closure.
+
+Required independent closure:
+- canonical / receipt / live content all MATCH;
+- live `~/.xinitrc` is a regular non-symlink;
+- live mode is `0755`;
+- live size is `79` bytes;
+- live SHA-256 is `2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
+- `bash -n ~/.xinitrc` PASS;
+- receipt is regular non-symlink, mode `0600`, size `65`, and contains only deployed SHA-256 plus newline;
+- consumed rollback artifact `rollback.pending.lsJTdU` is absent;
+- `readlink ~/.xinitrc` returns no historical-dotfiles target;
+- historical file `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc` remains present and unchanged at the reviewed SHA-256/mode, proving it was not mutated during ownership transition.
+
+No further live mutation is required for closure.
+
+## NEXT STEP
+
+Run one independent read-only xinitrc closure batch.
+
+Do not mutate xinitrc, historical dotfiles, Openbox config, or Drive Sync.
+Do not advance to the next slice until closure is evaluated.
+
+## PROOF EXPECTED
+
+The slice becomes GREEN / CLOSED only if:
+- canonical / receipt / live content all MATCH;
+- live type is `REGULAR_NON_SYMLINK`;
+- mode/size are `0755` / `79`;
+- live Bash syntax PASS;
+- receipt metadata/content are valid;
+- consumed rollback artifact is absent;
+- historical-dotfiles target remains unchanged but is no longer the live xinitrc dependency.
