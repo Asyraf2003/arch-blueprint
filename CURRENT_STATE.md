@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: XINITRC CAPTURE / VALIDATION PASS — EXPLICIT PROMOTION INTENT GATE
+Status: XINITRC PROMOTED + SYMLINK-AWARE BOUNDED WRAPPER BUILT — ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5450,27 +5450,113 @@ Promotion boundary:
 - operator approval is still required for exact payload + executable intent;
 - promotion itself does not mutate the live symlink.
 
+
+## STAGE 5 XINITRC PROMOTION / IMPLEMENTATION CHECKPOINT
+
+Status: PROMOTED; SYMLINK-AWARE BOUNDED WRAPPER BUILT; LIVE TARGET UNCHANGED.
+
+Operator promotion decision:
+- exact current resolved 79-byte xinitrc payload is approved unchanged as portable desired intent;
+- approved canonical content is:
+```bash
+# Minimal TTY to Openbox session
+exec "$HOME/.local/bin/openbox-session-start"
+```
+- exact payload bytes and current behavior are preserved;
+- desired materialized target mode is `0755`;
+- delegated `openbox-session-start` dependency is already GREEN / CLOSED.
+
+Content / behavior contract:
+- no payload rewrite;
+- no reformatting;
+- no added abstraction;
+- no startup-policy change.
+
+Identity / ownership contract:
+- current live `~/.xinitrc` is a symlink to `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`;
+- that symlink identity is not desired Personal Arch v2 state;
+- successful deployment must produce a regular non-symlink materialized `~/.xinitrc`;
+- historical dotfiles cease to be the live dependency for this slice after successful deployment;
+- symlink → regular-file transition is intentional ownership/materialization change, not behavior drift;
+- historical dotfiles are not cleaned up as part of this slice.
+
+Canonical payload:
+- path: `desired/portable/openbox/xinitrc`;
+- size: `79` bytes;
+- SHA-256: `2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
+- Git blob: `b888fbdab5709868c25fe362a5733bee5ed4b383`;
+- promotion commit: `fb753c737b97e2d6a65948ecbe48471b9c8bf7b5`;
+- fetch-back content is byte-for-byte identical to the approved resolved live payload.
+
+Bounded deployment wrapper:
+- path: `pilot/xinitrc.sh`;
+- initial wrapper commit: `06478c74e189c69279ed5c719ba5df385b5cb48d`;
+- observer fail-clean correction commit: `ea23b3943f13c1bb74aa6c94132d7d55367c35b0`;
+- desired target type: regular non-symlink;
+- desired target mode: `0755`;
+- candidate/native validation: `bash -n`;
+- generated state root: `${XDG_STATE_HOME:-$HOME/.local/state}/personal-arch-v2/xinitrc`.
+
+Symlink-aware precondition / rollback semantics:
+- preflight and apply bind the reviewed exact symlink target string;
+- they also bind the reviewed resolved content SHA-256 and resolved mode;
+- apply additionally binds the reviewed canonical SHA-256;
+- immediate pre-materialization checks revalidate canonical identity and the complete reviewed symlink state;
+- successful materialization stages a regular `0755` candidate in the target directory and replaces the symlink via `mv -fT`;
+- post-apply proof requires regular non-symlink target type, exact canonical content hash, mode `0755`, and `bash -n` PASS;
+- receipt advances only after successful post-apply proof.
+
+Rollback fidelity for the current symlink pre-state:
+- rollback artifact records pre-apply type `SYMLINK`, exact symlink target, resolved SHA-256, and resolved mode;
+- rollback does NOT copy, rewrite, or own the historical-dotfiles target file;
+- before restoring the symlink, rollback verifies the external target path still represents the captured resolved content/mode;
+- rollback then recreates the exact symlink identity and verifies the restored link target plus resolved content/mode;
+- if the external historical target itself changed concurrently, rollback fails closed rather than pretending the pre-apply behavior was restored;
+- this is a bounded slice-specific mechanism, not a generic symlink-management framework.
+
+Known residual concurrency limit remains:
+- the design is optimistic/fail-closed with final rechecks immediately before mutation;
+- it is not a kernel-level CAS against an uncooperative writer in the tiny check→rename window;
+- no persistent lock or daemon is introduced.
+
+Epistemic state:
+- FACT: promotion payload, desired mode/type, delegated dependency, and symlink-aware rollback semantics are defined;
+- FACT: historical dotfiles remain reference-only and are not mutated by this deployment mechanism;
+- GAP: the new wrapper has not yet been exercised on the actual machine; local checkout sync, wrapper `bash -n`, validate/observe/preflight, and exact symlink-precondition output are still required;
+- CONFLICT: none;
+- UNKNOWN-GAP: none.
+
 ## NEXT STEP
 
-A genuine operator promotion decision is required for the current xinitrc payload.
+Synchronize the local canonical checkout only if clean and fast-forwardable, then run actual-machine read-only proof for `pilot/xinitrc.sh`.
 
-Decision:
-- A — promote the exact current 79-byte resolved xinitrc unchanged as portable operator-approved desired intent, with desired materialized target mode `0755`. Preserve exact bytes and current delegation behavior. The later deployment will replace live `~/.xinitrc` symlink identity with a regular materialized file while keeping the same payload semantics.
-- B — do not promote exact current payload unchanged; desired xinitrc behavior/content must change before canonicalization.
+Required batch:
+- local sync safety proof;
+- wrapper `bash -n`;
+- canonical SHA-256 and size;
+- `validate`;
+- `observe`;
+- `preflight`.
 
-No live mutation is authorized by either decision.
-
-Do not import other historical-dotfiles content, redesign startx/session startup, or touch Openbox rc/autostart at this gate.
+Do not run `prepare-rollback` or `apply` until this read-only proof is evaluated.
+Do not mutate the current symlink, historical dotfiles target, Openbox rc/autostart, or Drive Sync.
 
 ## PROOF EXPECTED
 
-If A:
-- canonical payload is byte-for-byte identical to the resolved live content;
-- canonical SHA-256 equals `2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
-- desired materialized target mode is `0755`;
-- representation is portable under current evidence;
-- canonical content is independent from historical-dotfiles ownership;
-- no live mutation occurs during promotion.
+Expected if live state has not changed:
+- checkout fast-forwards cleanly;
+- wrapper syntax PASS;
+- canonical identity equals `sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
+- canonical size `79`;
+- candidate validation PASS;
+- receipt `NO_RECEIPT`;
+- live type `SYMLINK`;
+- live exact link target remains `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`;
+- live resolved content identity matches canonical;
+- live resolved mode is `0755`;
+- desired target type is `REGULAR_NON_SYMLINK`;
+- desired target mode is `0755`;
+- materialization state reports the intentional symlink transition;
+- expected content delta is empty.
 
-If B:
-- establish only the exact operator-requested semantic delta before creating a canonical candidate.
+If these PASS, the next deterministic step is concrete symlink-state rollback preparation, followed by the explicit live-mutation approval gate.
