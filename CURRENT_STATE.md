@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: BASH_PROFILE ACTUAL-MACHINE PREFLIGHT PASS — CONCRETE ROLLBACK PREPARATION NEXT
+Status: BASH_PROFILE STAGE 5 MUTATION GATE READY — EXPLICIT OPERATOR APPROVAL REQUIRED
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4929,26 +4929,64 @@ Interpretation:
 - corrected wrapper semantics bind both reviewed canonical identity and reviewed live identity;
 - no technical GAP/CONFLICT remains before concrete rollback preparation.
 
+
+## STAGE 5 BASH_PROFILE CONCRETE ROLLBACK CHECKPOINT
+
+Status: PASS; MUTATION GATE READY.
+
+Actual-machine rollback preparation proof:
+- rollback artifact: `/home/asyraf/.local/state/personal-arch-v2/bash-profile/rollback.pending.X0p56Z`;
+- rollback content identity: `sha256:f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
+- rollback mode: `0644`;
+- live identity after capture: unchanged at `sha256:f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
+- live mode after capture: unchanged at `0644`.
+
+The exact prepared artifact above is the artifact that apply must consume.
+
+Proposed mutation semantics:
+- target: `/home/asyraf/.bash_profile`;
+- reviewed canonical identity: `sha256:f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
+- reviewed live identity: same SHA-256;
+- reviewed live mode: `0644`;
+- expected content/semantic delta: none;
+- apply remains a real filesystem replacement via same-directory staged file + `mv -fT`;
+- apply checks reviewed canonical identity after validation and again immediately before materialization;
+- apply checks reviewed live content/mode before materialization;
+- apply validates the exact supplied rollback artifact before mutation;
+- staged candidate must match the reviewed canonical identity;
+- internal post-apply proof requires exact target SHA-256, preserved mode, and `bash -n` PASS;
+- receipt advances only after post-apply proof PASS;
+- proof/receipt failure triggers bounded rollback;
+- rollback restore refuses overwrite unless target content and mode still equal the just-materialized candidate;
+- successful apply removes the consumed rollback artifact.
+
+Closure after successful apply remains independent:
+- canonical / receipt / live must all MATCH;
+- live mode/size must remain `0644` / `195`;
+- receipt must contain only the deployed SHA-256 plus newline;
+- consumed rollback artifact must be absent;
+- a fresh login-shell-safe behavioral proof must verify that the file still sources `~/.bashrc` and does not block shell initialization. The Wi-Fi hook must not be force-tested by changing radio state merely for proof.
+
+All required pre-apply evidence for this concrete Bash-profile slice is now available.
+
 ## NEXT STEP
 
-Prepare one concrete rollback artifact from the reviewed Bash-profile live state.
+Stage 5 Bash-profile mutation gate is READY but NOT YET APPROVED.
 
-This step may write only bounded generated recovery state under:
-`/home/asyraf/.local/state/personal-arch-v2/bash-profile`
+Exact proposed apply command:
 
-It must not mutate `~/.bash_profile`.
+`bash pilot/bash-profile.sh apply --expect-canonical sha256:f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea --expect-live sha256:f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea --expect-mode 644 --rollback /home/asyraf/.local/state/personal-arch-v2/bash-profile/rollback.pending.X0p56Z`
 
-Use the reviewed live precondition:
-- SHA-256: `sha256:f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
-- mode: `0644`.
-
-After rollback preparation, STOP before `apply` and present the exact Stage 5 Bash-profile mutation packet. The apply packet must include the reviewed canonical SHA-256 as well as the reviewed live SHA-256/mode and exact rollback artifact.
+Do not execute until the operator explicitly approves this exact live mutation.
 
 ## PROOF EXPECTED
 
-Rollback-preparation output must prove:
-- exact rollback artifact path;
-- rollback content identity equals the reviewed live SHA-256;
-- rollback mode is `0644`;
-- live identity after capture remains unchanged;
-- live mode after capture remains `0644`.
+After explicit approval and successful apply:
+- wrapper reports `apply=PASS`, `post_apply_proof=PASS`, `receipt=UPDATED`;
+- independent observation reports canonical / receipt / live all MATCH;
+- live mode remains `0644`, size `195`;
+- receipt contains only the deployed SHA-256 plus newline;
+- consumed rollback artifact is absent;
+- fresh non-destructive login-shell/child-shell proof confirms shell initialization and Bashrc sourcing remain GREEN without deliberately toggling Wi-Fi state.
+
+If apply exits nonzero, do not advance later slices; inspect exact failure/rollback evidence first.
