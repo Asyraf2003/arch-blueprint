@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX_SESSION_START ACTUAL-MACHINE PREFLIGHT PASS — CONCRETE ROLLBACK PREPARATION NEXT
+Status: OPENBOX_SESSION_START STAGE 5 MUTATION GATE READY — EXPLICIT OPERATOR APPROVAL REQUIRED
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5264,26 +5264,73 @@ Interpretation:
 - no Drive Sync state was changed or debugged;
 - no technical GAP/CONFLICT remains before concrete rollback preparation.
 
+
+## STAGE 5 OPENBOX_SESSION_START CONCRETE ROLLBACK CHECKPOINT
+
+Status: PASS; MUTATION GATE READY.
+
+Actual-machine rollback preparation proof:
+- rollback artifact: `/home/asyraf/.local/state/personal-arch-v2/openbox-session-start/rollback.pending.CYTDO3`;
+- rollback content identity: `sha256:bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
+- rollback mode: `0755`;
+- live identity after capture: unchanged at `sha256:bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
+- live mode after capture: unchanged at `0755`.
+
+The exact prepared artifact above is the artifact that apply must consume.
+
+Proposed mutation semantics:
+- target: `/home/asyraf/.local/bin/openbox-session-start`;
+- reviewed canonical identity: `sha256:bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
+- reviewed live identity: same SHA-256;
+- reviewed live mode: `0755`;
+- desired target mode: `0755`;
+- expected content/semantic/mode delta: none;
+- apply remains a real filesystem replacement via same-directory staged file + `mv -fT`;
+- apply checks reviewed canonical identity after validation and immediately before materialization;
+- apply checks reviewed live content/mode before materialization;
+- staged candidate must match the reviewed canonical identity;
+- staged and successful target mode must equal desired `0755`;
+- apply validates the exact supplied rollback artifact before mutation;
+- internal post-apply proof requires exact target SHA-256, desired mode `0755`, and `bash -n` PASS;
+- receipt advances only after post-apply proof PASS;
+- proof/receipt failure triggers bounded rollback;
+- rollback restores exact pre-apply content+mode and refuses overwrite unless the post-materialization target still equals the candidate content+desired mode;
+- successful apply removes the consumed rollback artifact.
+
+Independent closure after successful apply must additionally prove:
+- canonical / receipt / live all MATCH;
+- live mode remains `0755`, size `188`;
+- receipt contains only the deployed SHA-256 plus newline;
+- consumed rollback artifact is absent;
+- exact script bytes still parse with `bash -n`;
+- do NOT execute `openbox-session-start` merely as closure proof, because that would invoke Drive Sync lifecycle and Openbox; runtime session behavior is already existing GREEN and will be exercised naturally by the next real graphical session.
+
+Residual race limit:
+- the wrapper still uses bounded optimistic precondition with final recheck immediately before atomic rename;
+- it is not a kernel-level hash compare-and-swap against an uncooperative concurrent writer;
+- no persistent lock/daemon is introduced.
+
+All required pre-apply evidence for this concrete slice is now available.
+
 ## NEXT STEP
 
-Prepare one concrete rollback artifact from the reviewed `openbox-session-start` live state.
+Stage 5 openbox-session-start mutation gate is READY but NOT YET APPROVED.
 
-This step may write only bounded generated recovery state under:
-`/home/asyraf/.local/state/personal-arch-v2/openbox-session-start`
+Exact proposed apply command:
 
-It must not mutate or execute `~/.local/bin/openbox-session-start`.
+`bash pilot/openbox-session-start.sh apply --expect-canonical sha256:bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe --expect-live sha256:bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe --expect-mode 755 --rollback /home/asyraf/.local/state/personal-arch-v2/openbox-session-start/rollback.pending.CYTDO3`
 
-Use the reviewed live precondition:
-- SHA-256: `sha256:bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
-- mode: `0755`.
-
-After rollback preparation, STOP before `apply` and present the exact Stage 5 openbox-session-start mutation packet, binding reviewed canonical identity, reviewed live identity/mode, desired mode 0755, and the exact rollback artifact.
+Do not execute until the operator explicitly approves this exact live mutation.
 
 ## PROOF EXPECTED
 
-Rollback-preparation output must prove:
-- exact rollback artifact path;
-- rollback content identity equals the reviewed live SHA-256;
-- rollback mode is `0755`;
-- live identity after capture remains unchanged;
-- live mode after capture remains `0755`.
+After explicit approval and successful apply:
+- wrapper reports `apply=PASS`, `post_apply_proof=PASS`, `receipt=UPDATED`;
+- independent observation reports canonical / receipt / live all MATCH;
+- live mode remains `0755`, size `188`;
+- receipt contains only the deployed SHA-256 plus newline;
+- consumed rollback artifact is absent;
+- `bash -n ~/.local/bin/openbox-session-start` passes;
+- closure does not deliberately execute Openbox or Drive Sync.
+
+If apply exits nonzero, do not advance later slices; inspect exact failure/rollback evidence first.
