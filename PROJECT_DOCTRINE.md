@@ -276,9 +276,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — BASH_PROFILE GREEN / CLOSED; OPENBOX_SESSION_START READ-ONLY CAPTURE / VALIDATION NEXT.
+Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — OPENBOX_SESSION_START CAPTURE / VALIDATION PASS; ONE DIRECT-DEPENDENCY OWNERSHIP GAP.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot, Stage 5 `~/.bashrc`, and Stage 5 `~/.bash_profile` are GREEN / CLOSED. Dependency ordering now selects `~/.local/bin/openbox-session-start` before `~/.xinitrc`, because xinitrc delegates to that local-only behavior-bearing script. Only bounded read-only capture/validation is currently authorized.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot, Stage 5 `~/.bashrc`, and Stage 5 `~/.bash_profile` are GREEN / CLOSED. `~/.local/bin/openbox-session-start` exact capture/validation is PASS. Its Drive Sync hook remains an external independent-component boundary; one narrow GAP remains: persist actual package ownership of `/usr/bin/openbox-session` before promotion.
 
 ### Architecture Planning objective
 
