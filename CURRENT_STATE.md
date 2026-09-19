@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: IMPLEMENTATION PLANNING
-Status: ALACRITTY ACTUAL-MACHINE PREFLIGHT PASS — ACTUAL ROLLBACK CAPTURE PROOF REQUIRED BEFORE STAGE 4 APPROVAL
+Status: ALACRITTY ACTUAL-MACHINE PREFLIGHT PASS — PILOT ROLLBACK GATE CORRECTED; LOCAL SYNC / ROLLBACK PREP PROOF NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4359,37 +4359,49 @@ Remaining mutation-gate GAP:
 
 The next step must prepare and verify that bounded rollback capture without modifying the managed Alacritty target, then STOP and present the exact Stage 4 apply packet for explicit operator approval.
 
+
+### Pilot proof-semantics correction after preflight
+
+The actual-machine preflight exposed one implementation gap in the first pilot version:
+- preflight reported target mode `0644`, but the apply precondition was previously bound only to content SHA-256;
+- the mutation gate also requires a concrete rollback artifact/path proven usable before approval, while the first apply implementation created its rollback artifact internally only after apply started.
+
+These are proof-semantics gaps, not new architecture decisions.
+
+The pilot was corrected in canonical Git:
+- commit: `b7c694a6e6719f22f00e145573f51fbe87aeef97`;
+- script blob: `ea6851e80b4e5eb0927a2f6d4f86175ea5ba4987`;
+- preflight now exposes both `apply_precondition_sha256` and `apply_precondition_mode`;
+- new `prepare-rollback --expect-live ... --expect-mode ...` creates and validates the concrete bounded rollback artifact without modifying the managed Alacritty target;
+- `apply` now requires the reviewed SHA-256, reviewed mode, and exact prepared rollback artifact path;
+- apply rejects a stale content identity OR stale mode before materialization;
+- apply no longer silently substitutes a newly-created rollback artifact for the artifact reviewed at the mutation gate.
+
+This remains pilot-specific and does not add a generic backup/config-management framework.
+
 ## NEXT STEP
 
-Actual-machine validate / observe / preflight are PASS.
+Actual-machine validate / observe / preflight are PASS. The canonical pilot has now been tightened so the reviewed rollback artifact and target mode are part of the apply gate.
 
-Do NOT run `apply` yet.
+Do NOT run `apply`.
 
-One concrete mutation-gate prerequisite remains: instantiate a bounded rollback capture from the reviewed live target and prove that exact artifact is usable without changing `~/.config/alacritty/alacritty.toml`.
+Next dependency step:
+1. fast-forward the clean local canonical checkout to the corrected pilot;
+2. prove the corrected script parses on the actual machine with `bash -n`.
 
-The capture must be bound to the reviewed live identity:
-`sha256:8812bdb3318ee9d4bdf9338c94e24ca1a46ad6a492b347bf89abfbfb61b1efe8`
-
-After the rollback artifact exists and is proven byte-identical with mode `0644`, STOP and present the final Stage 4 mutation packet:
-- live target path;
-- empty expected content delta;
-- canonical candidate validation PASS;
-- exact reviewed live precondition;
-- exact rollback artifact path;
-- rollback usability proof;
-- exact materialization primitive;
-- post-apply proof;
-- receipt ordering/failure semantics;
-- exact apply command.
+Only after that syntax proof may the concrete rollback artifact be prepared.
 
 Stage 4 target mutation remains NOT authorized.
 
 ## PROOF EXPECTED
 
-Before asking for Stage 4 apply approval, remaining proof is only:
-- actual rollback artifact exists under the declared bounded state root;
-- rollback content SHA-256 equals the reviewed live precondition;
-- rollback metadata records target mode `0644`;
-- managed live target remains unchanged after capture.
+For the immediate next step:
+- local HEAD reaches the corrected canonical pilot;
+- worktree remains clean;
+- `bash -n pilot/alacritty.sh` exits successfully.
 
-All other pre-apply gates are now proven on the actual machine.
+After that, the remaining pre-approval proof is:
+- run `prepare-rollback` against the reviewed SHA-256 and mode `0644`;
+- exact rollback artifact path is returned;
+- rollback content and mode are proven identical to the reviewed live state;
+- managed Alacritty target remains unchanged.
