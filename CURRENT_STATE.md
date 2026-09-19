@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-09-20
-Phase: RECONSTRUCTION READINESS — boot boundary canonicalized
-Status: BOOT REPOSITORY MODEL ALIGNED / RESUME READ-ONLY RESTORE-GAP AUDIT
+Phase: RECONSTRUCTION READINESS — package boundary selected
+Status: ACTIVE READ-ONLY SLICE / PACKAGE RECONSTRUCTION INTENT NOT CANONICAL
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -95,22 +95,24 @@ The secure-launch/PAM/Howdy boundary remains closed for this slice unless new ca
 
 FACT:
 - project architecture and bounded deployment semantics remain closed sufficiently to continue toward reconstruction proof;
-- the current managed user-config boundaries remain GREEN/CLOSED;
-- boot reconstruction discovery established the current direct-UKI + Secure Boot + LUKS/TPM2 model;
-- repository boot guidance is now canonicalized to that proven model;
-- historical GRUB and pre-UKI material is explicitly retained only as reference evidence where it still has provenance value;
-- `core/etc-snapshots/00-baseline/` is explicitly classified as evidence/reference rather than a blind restore source;
-- Secure Boot PK/KEK/db are regenerable security state for clean reconstruction; exact old key identity is not required;
-- LUKS recovery passphrase remains an off-machine recovery input and is not stored in Git.
+- managed user-config boundaries remain GREEN/CLOSED;
+- boot reconstruction guidance is canonicalized to the proven direct-UKI + Secure Boot + LUKS/TPM2 model;
+- package reconstruction is now the next prerequisite boundary because services and user environment depend on the package set;
+- repository package evidence exists only as point-in-time files under `core/packages/`;
+- `core/packages/pacman.explicit.txt`, `pacman.foreign.txt`, and `orphans.txt` were captured in commit `32b3764c` on 2026-01-18 and have not been refreshed since;
+- the old explicit-package snapshot is internally stale against newer repo decisions: it still lists `cheese`, `nitrogen`, and `xwinwrap-git`, while `docs/70-home-manifest.md` records those packages as REMOVED;
+- `docs/map.md` currently has no package-reconstruction boundary;
+- therefore the old package snapshots are historical evidence, not authoritative fresh-install intent.
 
 CONFLICT:
-- none blocking the boot boundary.
+- historical package snapshots conflict with newer repository decisions and cannot be used as a blind install manifest.
 
 GAP:
-- reconstruction readiness of the remaining mapped baseline has not yet been independently audited to the same standard.
+- obtain the current live explicitly installed native package set, current explicitly installed foreign package set, and current orphan set;
+- classify the resulting package state into reconstruction intent versus historical/local/optional state before creating any canonical package manifest.
 
 UNKNOWN-GAP:
-- none at the routing level. Resume read-only audit from existing mapped repository boundaries before requesting new live discovery.
+- none at the package routing level. Current live package inventory is the minimum discriminator.
 
 ## DEFERRED / INTERRUPTS
 
@@ -123,32 +125,26 @@ These remain P2 and are not permission to interrupt the reconstruction-readiness
 
 ## EXACT CURRENT CHECKPOINT
 
-The user-config deployment batch remains closed.
+The user-config and boot reconstruction boundaries remain closed/canonicalized.
 
-The boot reconstruction boundary is now canonicalized in repository guidance:
-- active path: firmware → direct UKI;
-- ESP: `/boot`;
-- mkinitcpio: systemd + `sd-encrypt` + UKI presets;
-- signing: native sbctl/mkinitcpio/kernel/pacman integration;
-- Secure Boot: enabled, with fresh reconstruction allowed to create a new PK/KEK/db hierarchy;
-- machine-specific/generated boot artifacts are not canonical copy targets;
-- historical GRUB/pre-UKI state is reference evidence only.
+Package reconstruction is the active read-only slice.
 
-No live mutation is authorized by this checkpoint.
+Current repository package files are historical evidence from 2026-01-18 and are not safe fresh-install input. At least three entries in the old explicit snapshot are already proven removed by newer repository decisions.
+
+No package installation/removal or other live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Resume the read-only reconstruction-readiness audit from `docs/map.md`.
+Collect the current live package inventory needed to replace the stale snapshot model:
 
-Use repository content first and select the next concrete reconstruction gap by:
-- prerequisite/dependency order;
-- information gain;
-- blast radius;
-- whether the gap can actually prevent clean reconstruction.
+1. explicitly installed native/repository packages;
+2. explicitly installed foreign/AUR/third-party packages;
+3. current orphan packages.
 
-Do not reopen the closed boot or user-config boundaries without new causal evidence.
-Do not choose the next component merely by filename order.
-Request operator CLI only for live facts that cannot be established from repository/history.
+After that evidence is available, compare it against existing repository decisions and classify the minimum package reconstruction intent.
+
+Do not install/remove packages during this discovery.
+Do not promote every currently installed package to canonical intent merely because it is present.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
