@@ -98,27 +98,37 @@ FACT:
 - the current `desired/` inventory contains seven managed payloads and the current `pilot/` inventory contains seven corresponding bounded implementations;
 - those managed user-config boundaries are GREEN/CLOSED on the current machine;
 - Openbox `environment` remains intentionally unmanaged and CLOSED under current evidence;
-- reconstruction-readiness routing found the boot boundary as the first concrete causal gap;
+- reconstruction-readiness routing selected the boot boundary because repository restore guidance described the wrong boot architecture;
 - current live boot is UEFI with Secure Boot enabled;
 - current booted path is direct UKI: firmware BootCurrent `0001` → `/EFI/Linux/arch-linux.efi`;
 - current stub is systemd-stub `261.3-1-arch`;
 - ESP is mounted at `/boot` on `/dev/nvme0n1p1` (vfat);
-- `bootctl` reports Measured UKI and Measured OS as enabled/present;
-- systemd-boot `261.2-1-arch` binaries exist on the ESP at `/EFI/systemd/systemd-bootx64.efi` and fallback `/EFI/BOOT/BOOTX64.EFI`, but they were not the active boot path in the observed boot;
-- firmware entry `Boot0002 GRUB` remains as historical/residual NVRAM state and does not define the current boot path;
-- repository boot documentation is stale: `docs/60-boot-baseline.md`, `docs/62-storage-baseline.md`, and the boot row in `docs/map.md` still describe GRUB / Secure Boot disabled;
-- historical repository material does not override the current live boot proof.
+- `bootctl` reports Measured UKI and Measured OS;
+- systemd-boot `261.2-1-arch` binaries exist on the ESP as available/fallback loader state, not the observed active boot path;
+- firmware entry `Boot0002 GRUB` is residual/historical state and does not define the current boot path;
+- current packages relevant to the observed path are systemd `261.3-1`, mkinitcpio `42-1`, sbctl `0.18-2`, linux `7.2.6.arch2-1`, and linux-lts `6.18.52-1`;
+- current `/etc/mkinitcpio.conf` uses systemd initramfs with `sd-encrypt`: `HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)`;
+- `/etc/mkinitcpio.d/linux.preset` generates the default UKI at `/boot/EFI/Linux/arch-linux.efi`;
+- `/etc/mkinitcpio.d/linux-lts.preset` generates the default UKI at `/boot/EFI/Linux/arch-linux-lts.efi`;
+- `/etc/mkinitcpio.conf.d` contains no files;
+- `/etc/kernel/cmdline` supplies the current LUKS root mapping and TPM2 auto-unlock option;
+- `/etc/kernel/install.conf` and `/etc/kernel/uki.conf` are absent;
+- `/boot/loader/loader.conf` contains no active non-comment settings;
+- an additional `/etc/mkinitcpio.d/linux-lts.preset.pre-uki-ab` exists and resembles historical pre-UKI state, but its lifecycle relevance is not yet proven;
+- `sbctl list-files` and `sbctl verify` require root because access to `/var/lib/sbctl/keys/db/db.key` was denied as the user;
+- repository boot documentation is stale: `docs/60-boot-baseline.md`, `docs/62-storage-baseline.md`, `docs/42-etc-mkinitcpio.md`, the boot row in `docs/map.md`, and the old mkinitcpio snapshot describe superseded non-encrypted/GRUB state;
+- historical repository material does not override current live proof.
 
 CONFLICT:
-- the repository boot reconstruction model conflicts with current live state; authority is resolved in favor of current live evidence, but the repository has not yet been corrected/canonicalized for reconstruction.
+- repository boot reconstruction material conflicts with current live state; authority is resolved in favor of current live evidence, but the repository has not yet been corrected/canonicalized for reconstruction.
 
 GAP:
-- identify the minimum current inputs that generate and recover the direct-UKI + Secure-Boot + TPM2-aware boot path on fresh Arch;
-- classify which boot artifacts are operator-authored intent, native/generated state, and security recovery inputs;
-- determine the required off-machine recovery treatment for Secure Boot signing material before claiming boot reconstruction readiness.
+- prove the Secure Boot signing lifecycle and which EFI/UKI files are currently registered/signed;
+- prove whether Secure Boot private signing material has an explicit off-machine recovery source sufficient for fresh reconstruction;
+- classify `linux-lts.preset.pre-uki-ab` as active input or historical residue before deciding whether it belongs in reconstruction intent.
 
 UNKNOWN-GAP:
-- none at the boot routing level. Continue targeted read-only discovery inside the boot generation/recovery boundary only.
+- none at the boot routing level. Continue targeted read-only discovery inside the boot generation/security-recovery boundary only.
 
 ## DEFERRED / INTERRUPTS
 
@@ -133,33 +143,27 @@ These remain P2 and are not permission to interrupt the reconstruction-readiness
 
 The current user-config canonicalization/deployment batch remains closed.
 
-Reconstruction-readiness audit selected the boot boundary because current repository restore guidance would reconstruct the wrong boot architecture.
+Boot reconstruction pipeline is now mostly identified:
+- firmware directly boots `/EFI/Linux/arch-linux.efi`;
+- mkinitcpio owns UKI generation through the current linux/linux-lts preset files;
+- initramfs uses systemd + `sd-encrypt`;
+- `/etc/kernel/cmdline` carries the LUKS root UUID mapping and TPM2 auto-unlock option;
+- Secure Boot is enabled;
+- systemd-boot files exist as available/fallback ESP state rather than the observed active boot path.
 
-Current live boot proof:
-- Secure Boot enabled;
-- direct UKI boot is active at `/EFI/Linux/arch-linux.efi`;
-- ESP is `/boot`;
-- systemd-stub `261.3-1-arch` is the current stub;
-- systemd-boot `261.2-1-arch` exists on the ESP as available/fallback loader state, not the observed active path;
-- GRUB documentation and residual firmware entry are historical and do not own the current boot lifecycle.
+The remaining decision-bearing boot gap is security/recovery ownership plus classification of one historical-looking preset artifact.
 
 No live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Continue targeted read-only discovery of the current boot generation and recovery pipeline.
+Continue targeted read-only discovery for:
+1. sbctl managed/signed EFI state and signing-key metadata under root privileges;
+2. ownership/lifecycle relevance of `/etc/mkinitcpio.d/linux-lts.preset.pre-uki-ab`.
 
-Use repository content first. Request live CLI only for facts that cannot be established from the repository.
+Do not regenerate UKIs, rotate keys, enroll keys, delete GRUB/NVRAM entries, or clean historical files during discovery.
 
-The next decision must establish the smallest sufficient reconstruction set for:
-- UKI generation;
-- kernel command line and LUKS/TPM2 boot parameters;
-- Secure Boot signing ownership and recoverability;
-- firmware/ESP loader installation and fallback behavior;
-- generated versus canonical artifacts.
-
-Do not repair stale boot docs by guessing the generation pipeline from the observed final artifacts.
-Do not reopen unrelated baseline boundaries.
+Once those two facts are resolved, classify the minimum fresh-Arch boot reconstruction inputs and then repair stale repository documentation/canonical state.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
