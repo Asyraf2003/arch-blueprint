@@ -276,9 +276,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — XINITRC PROMOTED + SYMLINK-AWARE BOUNDED WRAPPER BUILT; ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT.
+Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — XINITRC ACTUAL-MACHINE PREFLIGHT PASS; CONCRETE SYMLINK-STATE ROLLBACK PREPARATION NEXT.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot, Stage 5 `~/.bashrc`, Stage 5 `~/.bash_profile`, and Stage 5 `~/.local/bin/openbox-session-start` are GREEN / CLOSED. Live `~/.xinitrc` exact resolved payload is operator-approved as portable desired intent with desired materialized mode 0755. A slice-specific symlink-aware wrapper is built so rollback can faithfully restore the reviewed pre-apply symlink identity while successful deployment transitions ownership to a regular materialized file. Actual-machine read-only proof is next.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot, Stage 5 `~/.bashrc`, Stage 5 `~/.bash_profile`, and Stage 5 `~/.local/bin/openbox-session-start` are GREEN / CLOSED. `~/.xinitrc` actual-machine preflight is PASS: content matches canonical, current live identity is the reviewed historical-dotfiles symlink, and desired post-state is a regular materialized 0755 file. The next deterministic step is concrete symlink-state rollback preparation, then explicit mutation approval.
 
 ### Architecture Planning objective
 
