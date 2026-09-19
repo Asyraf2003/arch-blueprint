@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: IMPLEMENTATION PLANNING
-Status: ALACRITTY STAGE 4 APPLY REPORTED PASS — INDEPENDENT POST-APPLY OBSERVATION REQUIRED
+Status: ALACRITTY PILOT GREEN / CLOSED — NEXT SLICE NOT YET SELECTED
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4439,19 +4439,53 @@ The deployment is not yet declared fully CLOSED from external observation alone.
 
 No further mutation is authorized or needed for this closure step.
 
+
+## ALACRITTY PILOT FINAL CLOSURE
+
+Status: GREEN / CLOSED.
+
+Independent actual-machine post-apply proof:
+- canonical identity: `sha256:8812bdb3318ee9d4bdf9338c94e24ca1a46ad6a492b347bf89abfbfb61b1efe8`;
+- receipt identity: same SHA-256;
+- live identity: same SHA-256;
+- `canonical_vs_receipt=MATCH`;
+- `receipt_vs_live=MATCH`;
+- `canonical_vs_live=MATCH`;
+- live target mode: `0644`;
+- live target size: `59` bytes;
+- receipt type: regular non-symlink;
+- receipt mode: `0600`;
+- receipt size: `65` bytes, exactly 64 hexadecimal SHA-256 characters plus newline;
+- receipt content: only the deployed SHA-256 identity;
+- consumed rollback artifact `rollback.pending.anPYGb`: ABSENT.
+
+Closure conclusion:
+- the first concrete canonical → live deployment completed successfully;
+- the exact desired payload remained unchanged from the pre-apply GREEN live content;
+- bounded rollback preparation was proven before mutation and its artifact was consumed after success;
+- post-apply native validation passed;
+- latest-successful receipt advanced only after proof PASS;
+- independent observation confirmed canonical / receipt / live convergence;
+- the Alacritty pilot is proven only for this concrete one-file slice.
+
+Do not generalize this proof into a tree-sync engine, generic config-management layer, continuous reconciliation mechanism, or universal deployment abstraction. Any reuse must be justified by a second concrete slice demonstrating the same need.
+
 ## NEXT STEP
 
-Run one independent read-only post-apply closure batch.
+The Alacritty pilot is GREEN / CLOSED.
 
-Required proof:
-1. `observe` reports canonical / receipt / live all MATCH;
-2. target SHA-256 remains the deployed identity;
-3. target mode remains `0644`;
-4. receipt contains exactly the deployed SHA-256 identity and no payload;
-5. the consumed rollback artifact `rollback.pending.anPYGb` is absent.
+There is no remaining corrective action inside this slice.
 
-Do not perform any further mutation during this closure proof.
+The next workflow boundary is slice selection. Do not choose, migrate, or mutate another component automatically. The next slice must be selected explicitly based on a concrete operator goal or an unresolved causal need, while preserving:
+- existing GREEN as contract;
+- minimum sufficient evidence;
+- native ownership;
+- explicit canonical intent;
+- bounded preflight / rollback / proof;
+- no generalization from one successful pilot alone.
 
 ## PROOF EXPECTED
 
-If all five checks PASS, the Alacritty pilot deployment can be marked GREEN/CLOSED and its mechanism becomes proven for this one concrete slice only. Do not generalize beyond this slice without another concrete case.
+For Alacritty: none remaining. Closure proof is complete.
+
+For any future slice: define the exact goal and boundary first, then classify FACT / CONFLICT / GAP / UNKNOWN-GAP before designing or mutating anything.
