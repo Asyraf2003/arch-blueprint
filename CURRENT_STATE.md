@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: XINITRC APPLY REPORTED PASS — INDEPENDENT CLOSURE PROOF REQUIRED
+Status: XINITRC GREEN / CLOSED — OPENBOX ENVIRONMENT READ-ONLY REFRESH NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5766,20 +5766,74 @@ Required independent closure:
 
 No further live mutation is required for closure.
 
+
+## STAGE 5 XINITRC FINAL CLOSURE
+
+Status: GREEN / CLOSED.
+
+Independent actual-machine closure proof:
+- canonical identity: `sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
+- receipt identity: same SHA-256;
+- live content identity: same SHA-256;
+- `canonical_vs_receipt=MATCH`;
+- `receipt_vs_live=MATCH`;
+- `canonical_vs_live_content=MATCH`;
+- `materialization_state=DESIRED`;
+- live target type: `REGULAR_NON_SYMLINK`;
+- live mode: `0755`;
+- live size: `79` bytes;
+- live `bash -n`: PASS;
+- `readlink ~/.xinitrc`: no link target;
+- receipt type: regular non-symlink;
+- receipt mode: `0600`;
+- receipt size: `65` bytes;
+- receipt content: only deployed SHA-256 plus newline;
+- consumed rollback artifact `rollback.pending.lsJTdU`: ABSENT;
+- historical reference file remains a regular non-symlink at the same SHA-256, mode `0755`, size `79`.
+
+Conclusion:
+- xinitrc ownership/materialization transition completed exactly as approved;
+- content and behavior remained unchanged;
+- live xinitrc is now independent of the historical dotfiles symlink;
+- historical dotfiles were not modified by the transition;
+- `~/.xinitrc` is canonical, deployed, and independently proven.
+
+### Next Stage 5 branch selection
+
+The graphical-session dependency position now reaches Openbox-managed user configuration.
+
+Known sibling paths:
+- `~/.config/openbox/environment`;
+- `~/.config/openbox/autostart`;
+- `~/.config/openbox/rc.xml`.
+
+Selection: `~/.config/openbox/environment` first.
+
+Rationale:
+- it is an independent Openbox session configuration sibling;
+- prior persisted evidence says its live content was identical to the historical dotfiles reference;
+- unlike `rc.xml`, it is not currently known to delegate into the local-only `secure-launch` authentication path;
+- `rc.xml` is intentionally deferred until its direct local auth-launch dependency boundary is handled or explicitly classified;
+- `autostart` remains a separate sibling with behavior-bearing process startup and will follow its own evidence;
+- choosing environment first reduces blast radius without changing dependency semantics or reopening broad discovery.
+
+Epistemic state for the environment slice:
+- FACT: live path was previously proven regular and identical to historical reference;
+- GAP: exact current bytes/hash/mode/size and current equality to the historical reference need a bounded refresh because prior proof predates recent Stage 5 work;
+- CONFLICT: none;
+- UNKNOWN-GAP: none.
+
 ## NEXT STEP
 
-Run one independent read-only xinitrc closure batch.
+Refresh only the live Openbox `environment` slice:
+- target type;
+- exact SHA-256;
+- mode/size;
+- exact bytes;
+- compare to the historical `dotfiles/openbox/environment` reference.
 
-Do not mutate xinitrc, historical dotfiles, Openbox config, or Drive Sync.
-Do not advance to the next slice until closure is evaluated.
+Do not touch `autostart`, `rc.xml`, `secure-launch`, PAM/auth, or historical-dotfiles working-tree state.
 
 ## PROOF EXPECTED
 
-The slice becomes GREEN / CLOSED only if:
-- canonical / receipt / live content all MATCH;
-- live type is `REGULAR_NON_SYMLINK`;
-- mode/size are `0755` / `79`;
-- live Bash syntax PASS;
-- receipt metadata/content are valid;
-- consumed rollback artifact is absent;
-- historical-dotfiles target remains unchanged but is no longer the live xinitrc dependency.
+The refresh must establish whether the current live environment file still exactly equals the historical reference and whether it contains any direct dependency or host-specific identity that changes its representation classification.
