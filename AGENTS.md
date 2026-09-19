@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; XINITRC CAPTURE / VALIDATION PASS; EXPLICIT PROMOTION INTENT GATE.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; XINITRC PROMOTED + SYMLINK-AWARE BOUNDED WRAPPER BUILT; ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty, Bashrc, Bash-profile, and openbox-session-start slices without generalizing them into framework machinery. Live `~/.xinitrc` symlink/resolved payload capture is complete. Stop only at the genuine operator promotion-intent gate; historical dotfiles remain reference-only and no live mutation is authorized.
+preserve the closed GREEN Alacritty, Bashrc, Bash-profile, and openbox-session-start slices without generalizing them into framework machinery. `~/.xinitrc` exact payload is promoted with desired materialized mode 0755, and a slice-specific symlink-aware wrapper is built. Next obtain clean local sync plus actual-machine read-only syntax/validate/observe/preflight proof. Historical dotfiles remain reference-only and must not be mutated.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -262,7 +262,7 @@ Current direction:
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Current task:
-Stage 5 live `~/.xinitrc` capture is PASS: symlink to `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`, resolved regular file mode 0755, size 79, SHA-256 `2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`, Bash syntax PASS. Exact payload only execs `$HOME/.local/bin/openbox-session-start`, which is GREEN / CLOSED. Await explicit A/B promotion intent; if A, later deployment must replace symlink identity with a regular materialized file per the already-closed deployment decision. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
+Stage 5 `~/.xinitrc` exact payload is promoted at `desired/portable/openbox/xinitrc`, SHA-256 `2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`, desired materialized mode 0755. `pilot/xinitrc.sh` is intentionally symlink-aware: reviewed pre-state binds exact symlink target + resolved hash/mode; rollback restores that symlink identity, while successful apply must produce a regular non-symlink file. Next: safe local sync + actual-machine read-only proof. Do not prepare rollback/apply or mutate historical dotfiles yet. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
 
 Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
 
