@@ -276,9 +276,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — OPENBOX_SESSION_START MUTATION GATE READY; EXPLICIT OPERATOR APPROVAL REQUIRED.
+Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — OPENBOX_SESSION_START APPLY REPORTED PASS; INDEPENDENT CLOSURE PROOF REQUIRED.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot, Stage 5 `~/.bashrc`, and Stage 5 `~/.bash_profile` are GREEN / CLOSED. `~/.local/bin/openbox-session-start` exact-live promotion is operator-approved as portable desired intent with mode 0755 preserved as explicit slice intent. Actual-machine preflight and concrete rollback preparation are PASS. The only remaining gate for this slice is explicit operator approval of the exact live mutation.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot, Stage 5 `~/.bashrc`, and Stage 5 `~/.bash_profile` are GREEN / CLOSED. `~/.local/bin/openbox-session-start` apply reports PASS with post-apply proof PASS and receipt update. Independent closure proof remains before the slice may be marked GREEN / CLOSED.
 
 ### Architecture Planning objective
 
