@@ -3266,6 +3266,87 @@ Important non-decisions:
 
 No repository content migration or live-system mutation is authorized by this decision alone.
 
+### Implementation Planning Stage 1 Decision 2 — portable vs host-specific desired-state representation
+
+Status: DECISION PENDING.
+
+Prior contract:
+- `arch-blueprint` [PRIVATE] is the single canonical repository;
+- single-repository ownership does not imply one undifferentiated configuration class;
+- native/generated/runtime/security state remains outside ordinary canonical desired-state ownership.
+
+Persisted evidence shows both portable and host-bound operator intent:
+
+Portable or potentially portable examples:
+- user-session behavior such as shell/Openbox/Alacritty configuration and behavior-bearing user scripts, except where an individual setting explicitly depends on this machine;
+- package/capability intent that is not hardware-specific;
+- explicit service lifecycle policy whose semantics are operator-wide rather than tied to a device identity;
+- project-independent operator workflow conventions.
+
+Host-specific examples already proven on the current ASUS Zenbook:
+- touchpad policy tied to the ASUS device identity/path and libinput/Xorg boundary;
+- ASUS WMI hotkey behavior and laptop-specific control paths;
+- display-backlight device behavior;
+- hardware-specific audio/camera dependencies;
+- boot/storage/LUKS/TPM/Secure-Boot topology;
+- machine identity/hostname and any configuration whose correctness depends on this host's hardware, partitioning, firmware, or local system identity.
+
+Historical repository material also demonstrates that some prior files mixed portable workstation behavior with machine-local assumptions. Historical material is reference only and must not define the new representation by inertia.
+
+Required semantics:
+
+1. **Portable operator intent**
+   - state whose intended semantics are not proven to depend on one physical host;
+   - may be reused on another compatible Arch machine without pretending hardware/runtime identity is identical.
+
+2. **Host-specific operator intent**
+   - state whose correctness or desired behavior depends on a particular host identity, hardware topology, boot/storage layout, device path/identity, or host-only policy;
+   - must be represented explicitly as host-scoped intent rather than hidden inside generic portable state.
+
+3. **Native/generated/runtime state**
+   - remains outside both categories when ownership belongs to a native generator/application/runtime lifecycle;
+   - host specificity alone does not make generated state canonical.
+
+Architectural pressure:
+- portability value: meaningful because the project explicitly targets recovery/reconstruction and future implementation changes;
+- hardware specificity: real and already proven across several laptop boundaries;
+- ownership clarity: implicit host assumptions inside generic config would make reconstruction on another machine ambiguous;
+- permanent complexity: building a generalized multi-host abstraction framework is not justified because only one active host is currently proven;
+- recovery: explicit host scoping helps distinguish reusable operator intent from hardware-bound reconstruction steps;
+- reconciliation burden: one repo with explicit host scoping avoids cross-repo coordination.
+
+Candidates:
+
+A. **Treat all canonical desired state as current-host state**
+   - simplest representation for one machine;
+   - portable reuse is incidental;
+   - weak distinction between reusable intent and host-bound assumptions;
+   - future reconstruction on another machine would require rediscovery of which parts were actually portable.
+
+B. **Portable-by-default with explicit host-specific scope**
+   - canonical desired state is portable/shared when no concrete host dependency is proven;
+   - host-bound intent is explicitly scoped to the relevant host;
+   - host-specific scope is used only where evidence requires it, not as a blanket wrapper around everything;
+   - exact directory/profile/template mechanism remains undecided;
+   - no requirement for generic multi-host templating or inheritance machinery.
+
+C. **Generalized multi-host abstraction now**
+   - introduce parameterized host profiles/templates/conditional composition as a first-class framework before multiple host requirements exist;
+   - highest abstraction cost and current evidence does not justify it.
+
+Current evidence favors B because it makes real hardware/identity coupling visible without inventing a generalized fleet-management framework for a single operator machine.
+
+Important non-decisions:
+- exact host identifier/name in repository structure;
+- directory layout;
+- overlay/inheritance mechanism;
+- templates/variables;
+- whether any particular existing file is split or duplicated;
+- deployment resolution logic;
+- future second-host support.
+
+No live file migration, templating, host-profile generation, symlink creation, deployment, or historical cleanup is authorized by this decision.
+
 ## DECISIONS
 
 - Operator decision: final synthesis approved; transition into Implementation Planning authorized.
@@ -3317,17 +3398,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Stage 1 Decision 1 is CLOSED.
+Stage 1 Decision 2 — portable vs host-specific desired-state representation:
 
-Open Stage 1 Decision 2 around portable vs host-specific desired-state representation inside the single canonical `arch-blueprint` repository.
+- A — treat all canonical desired state as current-host state and defer portability classification;
+- B — portable-by-default, with explicit host-specific scope only where concrete host/hardware/identity dependency exists; do not introduce generalized multi-host templating yet;
+- C — introduce generalized multi-host profile/template abstraction now.
 
-This decision must establish representation semantics only:
-- what belongs to portable operator intent;
-- what belongs to host-specific operator intent;
-- what must remain outside canonical desired-state representation because it is generated/runtime/native-owned;
-- whether host specificity is represented explicitly or inferred implicitly.
+Current evidence favors B.
 
-Do not choose deployment tooling or migrate files yet.
+This decision establishes representation semantics only. It does not select directory layout, host-profile syntax, templating, inheritance, deployment resolution, or migrate any live/historical files.
 
 ## PROOF EXPECTED
 
