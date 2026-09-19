@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX AUTOSTART APPLY REPORTED PASS; INDEPENDENT CLOSURE PROOF REQUIRED.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX AUTOSTART GREEN / CLOSED; RC.XML DEPENDENCY-AWARE READ-ONLY DISCOVERY NEXT.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty, Bashrc, Bash-profile, openbox-session-start, and xinitrc slices without generalizing them into framework machinery. Openbox autostart apply reports PASS with receipt update. Run only independent read-only closure proof before marking autostart GREEN / CLOSED or advancing to rc.xml/auth.
+preserve the closed GREEN Alacritty, Bashrc, Bash-profile, openbox-session-start, xinitrc, and Openbox autostart slices without generalizing them into framework machinery. Next selected slice is live `~/.config/openbox/rc.xml`. Refresh only exact live identity and direct active keybinding command surface, reuse persisted secure-launch/PAM/Howdy evidence, and discover only the minimum dependency fact needed for an rc.xml promotion decision. No rc.xml/auth mutation.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
