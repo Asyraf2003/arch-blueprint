@@ -227,12 +227,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-IMPLEMENTATION PLANNING — STAGE 3 PLANNING CLOSED; ALACRITTY ACTUAL-MACHINE PREFLIGHT PASS; CONCRETE ROLLBACK PREP PROOF NEXT.
+IMPLEMENTATION PLANNING — STAGE 4 ALACRITTY MUTATION GATE READY; EXPLICIT OPERATOR APPROVAL REQUIRED.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the built bounded Alacritty pilot mechanism and byte-identical canonical payload. Actual-machine validate/observe/preflight are PASS. Sync and syntax-prove the corrected rollback-gate implementation, then prepare and verify the concrete rollback artifact before any Stage 4 target mutation approval.
+preserve the built bounded Alacritty pilot mechanism and byte-identical canonical payload. Actual-machine validate/observe/preflight and concrete rollback preparation are PASS. Do not run apply until the operator explicitly approves the exact Stage 4 mutation packet.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -260,7 +260,7 @@ Current direction:
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Current task:
-Stage 3 planning is CLOSED, the Alacritty pilot is built, exact-current-live canonical promotion is complete, and actual-machine validate/observe/preflight are PASS. The next step is local sync + bash syntax proof of the corrected rollback gate, followed by concrete rollback preparation/verification. Do not run apply before explicit Stage 4 mutation approval. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the approved Alacritty boundary. Stage 4 live apply remains blocked pending explicit mutation approval after actual-machine preflight and rollback/proof readiness.
+All Alacritty pre-apply proof gates are satisfied, including the exact prepared rollback artifact. The next and only valid branch is explicit operator approval or rejection of the exact Stage 4 apply command. Do not mutate the live target without that approval. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the approved Alacritty boundary. Stage 4 live apply remains blocked pending explicit mutation approval after actual-machine preflight and rollback/proof readiness.
 
 Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
 
