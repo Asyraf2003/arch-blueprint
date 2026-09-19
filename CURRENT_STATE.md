@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: BASHRC ACTUAL-MACHINE PREFLIGHT PASS — CONCRETE ROLLBACK PREPARATION NEXT
+Status: BASHRC STAGE 5 MUTATION GATE READY — EXPLICIT OPERATOR APPROVAL REQUIRED
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4660,26 +4660,70 @@ Interpretation:
 - NO_RECEIPT remains distinct from observed canonical/live convergence;
 - no technical discovery GAP or CONFLICT remains before concrete rollback preparation.
 
+
+## STAGE 5 BASHRC CONCRETE ROLLBACK CHECKPOINT
+
+Status: PASS; MUTATION GATE READY.
+
+Actual-machine rollback preparation proof:
+- rollback artifact: `/home/asyraf/.local/state/personal-arch-v2/bashrc/rollback.pending.QML95Q`;
+- rollback content identity: `sha256:8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`;
+- rollback mode: `0644`;
+- live identity after capture: unchanged at `sha256:8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`;
+- live mode after capture: unchanged at `0644`.
+
+The exact prepared artifact above is the artifact that apply must consume.
+
+Proposed mutation semantics:
+- target: `/home/asyraf/.bashrc`;
+- current reviewed content: SHA-256 `8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`;
+- canonical desired content: identical SHA-256;
+- current/reviewed mode: `0644`;
+- expected semantic/content delta: none;
+- materialization is still a real filesystem replacement via same-directory staged file + `mv -fT`;
+- apply refuses stale content identity or stale mode before materialization;
+- apply validates the exact supplied rollback artifact before mutation;
+- internal post-apply proof requires target SHA-256 equality, mode `0644`, and `bash -n` PASS;
+- latest-successful receipt advances only after internal post-apply proof PASS;
+- post-proof or receipt failure triggers bounded rollback from the prepared artifact;
+- successful apply removes the consumed rollback artifact.
+
+Independent closure proof after successful apply must additionally verify behavior relevant to the current Bashrc contract in a fresh interactive child Bash:
+- shell reaches interactive initialization successfully;
+- `~/.local/bin` and `~/bin` remain present in PATH;
+- `SSH_AUTH_SOCK` resolves to `${XDG_RUNTIME_DIR}/ssh-agent.socket`;
+- NVM remains loadable/present according to the current file semantics;
+- zoxide/fzf initialization does not prevent shell startup;
+- canonical / receipt / live all MATCH;
+- consumed rollback artifact is absent.
+
+Residual implementation limit inherited from the proven one-file primitive:
+- the implementation performs an immediate pre-rename identity/mode recheck followed by atomic rename;
+- there is no kernel-level content-hash compare-and-swap predicate across that tiny interval;
+- an uncooperative concurrent writer could theoretically change the target between recheck and rename;
+- no persistent lock/daemon is introduced because that would widen architecture and still would not constrain uncooperative writers;
+- this is bounded optimistic precondition semantics, not mathematically perfect CAS.
+
+All required pre-apply evidence for this concrete Bashrc slice is now available. No unrelated Stage 5 slice may be mutated as part of this approval.
+
 ## NEXT STEP
 
-Prepare one concrete rollback artifact from the reviewed Bashrc live state.
+Stage 5 Bashrc mutation gate is READY but NOT YET APPROVED.
 
-This step may write only bounded generated recovery state under:
-`/home/asyraf/.local/state/personal-arch-v2/bashrc`
+Exact proposed apply command:
 
-It must not mutate `~/.bashrc`.
+`bash pilot/bashrc.sh apply --expect-live sha256:8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967 --expect-mode 644 --rollback /home/asyraf/.local/state/personal-arch-v2/bashrc/rollback.pending.QML95Q`
 
-Use the reviewed precondition:
-- SHA-256: `sha256:8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`;
-- mode: `0644`.
-
-After rollback preparation, STOP before `apply` and present the exact Stage 5 Bashrc mutation packet for explicit operator approval.
+Do not execute until the operator explicitly approves this exact live mutation.
 
 ## PROOF EXPECTED
 
-Rollback-preparation output must prove:
-- exact rollback artifact path;
-- rollback content identity equals the reviewed live SHA-256;
-- rollback mode is `0644`;
-- live identity after capture remains unchanged;
-- live mode after capture remains `0644`.
+After explicit approval and successful apply:
+- wrapper reports `apply=PASS`, `post_apply_proof=PASS`, `receipt=UPDATED`;
+- independent observation reports canonical / receipt / live all MATCH;
+- live mode remains `0644`;
+- receipt contains only the deployed SHA-256 plus newline;
+- consumed rollback artifact is absent;
+- fresh interactive child Bash proves the relevant existing GREEN shell environment still initializes as intended.
+
+If apply exits nonzero, do not advance the receipt or later slices; inspect exact failure/rollback evidence first.
