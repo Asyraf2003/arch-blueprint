@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; XINITRC CORRECTED WRAPPER PROVEN; MUTATION GATE READY.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; XINITRC APPLY REPORTED PASS; INDEPENDENT CLOSURE PROOF REQUIRED.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty, Bashrc, Bash-profile, and openbox-session-start slices without generalizing them into framework machinery. The xinitrc wrapper fix is synchronized and proven on the actual machine; existing rollback artifact and reviewed live symlink remain unchanged. The original ownership/materialization mutation packet is valid again. After successful retry, require independent closure before marking xinitrc GREEN / CLOSED.
+preserve the closed GREEN Alacritty, Bashrc, Bash-profile, and openbox-session-start slices without generalizing them into framework machinery. The corrected xinitrc apply now reports PASS with receipt update. Run only independent read-only closure proof before marking xinitrc GREEN / CLOSED or advancing to another slice.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
