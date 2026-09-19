@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: IMPLEMENTATION PLANNING
-Status: ALACRITTY CANONICAL PAYLOAD PROMOTED — ACTUAL-MACHINE READ-ONLY VALIDATE / OBSERVE / PREFLIGHT NEXT
+Status: ALACRITTY ACTUAL-MACHINE PREFLIGHT PASS — ACTUAL ROLLBACK CAPTURE PROOF REQUIRED BEFORE STAGE 4 APPROVAL
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4327,46 +4327,69 @@ Preserve unless explicitly reconsidered:
 
 No P0/P1 blocker currently open.
 
+
+## ALACRITTY ACTUAL-MACHINE READ-ONLY PREFLIGHT CHECKPOINT
+
+Status: PASS; MANAGED LIVE TARGET UNCHANGED.
+
+Actual-machine proof after canonical promotion:
+- candidate validation: PASS;
+- canonical identity: `sha256:8812bdb3318ee9d4bdf9338c94e24ca1a46ad6a492b347bf89abfbfb61b1efe8`;
+- observed live identity: same SHA-256;
+- latest successful receipt: `NO_RECEIPT`;
+- canonical ↔ live: MATCH;
+- canonical ↔ receipt: NO_RECEIPT;
+- receipt ↔ live: NO_RECEIPT;
+- reviewed apply precondition: `sha256:8812bdb3318ee9d4bdf9338c94e24ca1a46ad6a492b347bf89abfbfb61b1efe8`;
+- target mode to preserve: `0644`;
+- expected content delta: empty;
+- rollback state root: `/home/asyraf/.local/state/personal-arch-v2/alacritty`;
+- receipt path: `/home/asyraf/.local/state/personal-arch-v2/alacritty/latest-successful.sha256`.
+
+Interpretation:
+- the first Stage 4 deployment does not propose a semantic/content change;
+- its purpose is to perform the first intentional canonical → live deployment event under the new mechanism and establish the first successful deployment receipt;
+- even with identical bytes, apply still performs a filesystem replacement of the target, so it remains a real live mutation and still requires the full mutation gate;
+- NO-RECEIPT remains epistemically distinct from current canonical/live convergence.
+
+Remaining mutation-gate GAP:
+- no actual-machine rollback artifact has yet been instantiated from the reviewed live target;
+- therefore no exact rollback artifact path exists yet and actual-machine usability of that concrete capture has not yet been proven;
+- sandbox proof of the rollback algorithm is insufficient to claim the concrete live rollback artifact is ready.
+
+The next step must prepare and verify that bounded rollback capture without modifying the managed Alacritty target, then STOP and present the exact Stage 4 apply packet for explicit operator approval.
+
 ## NEXT STEP
 
-Exact-live canonical promotion is COMPLETE.
+Actual-machine validate / observe / preflight are PASS.
 
-Current canonical payload:
-- path: `desired/portable/alacritty/alacritty.toml`;
-- size: `59` bytes;
-- SHA-256: `8812bdb3318ee9d4bdf9338c94e24ca1a46ad6a492b347bf89abfbfb61b1efe8`;
-- Git blob: `03c56f8816f8981a7d5b8f4673d1de8a198c31a8`;
-- source: operator-approved exact live capture, unchanged.
+Do NOT run `apply` yet.
 
-Next safe dependency-graph batch is actual-machine READ-ONLY proof:
-1. update the local canonical checkout so it contains the promoted payload and current pilot script;
-2. run `bash pilot/alacritty.sh validate`;
-3. run `bash pilot/alacritty.sh observe`;
-4. run `bash pilot/alacritty.sh preflight`.
+One concrete mutation-gate prerequisite remains: instantiate a bounded rollback capture from the reviewed live target and prove that exact artifact is usable without changing `~/.config/alacritty/alacritty.toml`.
 
-The validation/observation/preflight commands are non-mutating with respect to the managed live target. Their outputs jointly establish the candidate's native acceptance, three-state relation, exact current delta, and reviewed live precondition.
+The capture must be bound to the reviewed live identity:
+`sha256:8812bdb3318ee9d4bdf9338c94e24ca1a46ad6a492b347bf89abfbfb61b1efe8`
 
-STOP after this batch. Do not run `apply`.
+After the rollback artifact exists and is proven byte-identical with mode `0644`, STOP and present the final Stage 4 mutation packet:
+- live target path;
+- empty expected content delta;
+- canonical candidate validation PASS;
+- exact reviewed live precondition;
+- exact rollback artifact path;
+- rollback usability proof;
+- exact materialization primitive;
+- post-apply proof;
+- receipt ordering/failure semantics;
+- exact apply command.
 
-Stage 4 live mutation remains NOT authorized.
+Stage 4 target mutation remains NOT authorized.
 
 ## PROOF EXPECTED
 
-Before asking for the first live target mutation approval, remaining proof is:
-- local canonical checkout contains the promoted payload and current pilot implementation;
-- actual-machine native candidate validation PASS;
-- actual-machine read-only observation reports canonical / receipt / live relations;
-- actual-machine preflight reports exact target delta and reviewed live precondition without mutating the target;
-- exact rollback state path/content+mode semantics are shown for that reviewed precondition;
-- exact Stage 4 apply command is presented but not executed.
+Before asking for Stage 4 apply approval, remaining proof is only:
+- actual rollback artifact exists under the declared bounded state root;
+- rollback content SHA-256 equals the reviewed live precondition;
+- rollback metadata records target mode `0644`;
+- managed live target remains unchanged after capture.
 
-Already proven:
-- exact post-approval live capture was regular non-symlink, mode 0644, 59 bytes;
-- Base64 capture SHA-256 equals the operator-reported live SHA-256;
-- canonical payload fetch-back is byte-for-byte identical by size and SHA-256;
-- stale reviewed precondition fails closed in sandbox;
-- rollback capture validation precedes mutation;
-- post-apply proof failure restores prior content+mode when the just-materialized candidate is still the live content;
-- failed proof does not advance receipt;
-- successful receipt update occurs only after materialization + proof PASS;
-- receipt stores exact content identity only, not payload.
+All other pre-apply gates are now proven on the actual machine.
