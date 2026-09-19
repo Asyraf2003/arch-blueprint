@@ -276,9 +276,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — BASH_PROFILE PROMOTED + BOUNDED WRAPPER BUILT; ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT.
+Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — BASH_PROFILE ACTUAL-MACHINE PREFLIGHT PASS; CONCRETE ROLLBACK PREPARATION NEXT.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot and Stage 5 `~/.bashrc` are GREEN / CLOSED. `~/.bash_profile` exact-live promotion is operator-approved and persisted as portable desired intent. A Bash-profile-specific bounded wrapper is built using corrected fail-closed semantics that bind reviewed canonical identity and reviewed live identity. The next step is actual-machine read-only sync/syntax/validate/observe/preflight.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot and Stage 5 `~/.bashrc` are GREEN / CLOSED. `~/.bash_profile` exact-live promotion is operator-approved and persisted as portable desired intent. Its corrected slice-specific wrapper passes actual-machine syntax/validate/observe/preflight with canonical/live MATCH and zero delta. The next deterministic step is concrete rollback preparation, then explicit mutation approval.
 
 ### Architecture Planning objective
 
