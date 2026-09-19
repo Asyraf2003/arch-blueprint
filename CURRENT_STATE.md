@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: BASH_PROFILE READ-ONLY CAPTURE / VALIDATION PASS — EXPLICIT PROMOTION INTENT GATE
+Status: BASH_PROFILE PROMOTED + BOUNDED WRAPPER BUILT — LOCAL SYNC / ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4838,26 +4838,94 @@ Promotion boundary:
 - therefore whether this exact current Wi-Fi-on-login + Bashrc-source behavior becomes desired canonical intent remains an operator-controlled policy decision;
 - this is a genuine intent gate, not workflow scheduling.
 
+
+## STAGE 5 BASH_PROFILE PROMOTION / IMPLEMENTATION CHECKPOINT
+
+Status: PROMOTED; BOUNDED WRAPPER BUILT; LIVE TARGET UNCHANGED.
+
+Operator promotion decision:
+- exact current live 195-byte `~/.bash_profile` is approved unchanged as portable desired intent;
+- approved behavior: source `~/.bashrc` when present; on local TTY attempt `nmcli radio wifi on`; preserve non-blocking `|| true` failure semantics;
+- preserve exact validated bytes;
+- no cleanup, reformat, comment change, Wi-Fi semantic change, failure-policy change, historical-dotfiles import, abstraction, or generalization;
+- portability may be reopened only if future evidence proves dependency/capability incompatibility on another host.
+
+Canonical payload:
+- path: `desired/portable/bash/bash_profile`;
+- exact size: `195` bytes;
+- SHA-256: `f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
+- Git blob: `03fc512e010117bbb41b4ed1780e11d49a5ef227`;
+- that Git blob matches the previously persisted live Git-blob identity from Discovery;
+- promotion commit: `810eea2d39ab3d266ae60d1a0b3cb1961605ebc3`.
+
+Bounded wrapper:
+- path: `pilot/bash-profile.sh`;
+- wrapper Git blob: `9c22255fd339d5dd0c8b19683b93cff08bce6a82`;
+- wrapper creation commit: `8c9215fe43a70a67e5278f22caaf6bd054ecf9d0`;
+- target: `~/.bash_profile`;
+- generated state root: `${XDG_STATE_HOME:-$HOME/.local/state}/personal-arch-v2/bash-profile`;
+- candidate/native validation: `bash -n`;
+- deployment remains one regular user file, same-directory staging + atomic rename, bounded rollback, latest-successful receipt;
+- no generic materializer, tree sync, daemon, or reconciliation engine was introduced.
+
+### Fail-closed mechanism correction before third slice
+
+During Bash-profile wrapper construction, code review exposed a concrete proof-semantics gap in the previous slice-specific wrappers:
+- reviewed live target SHA-256/mode were bound to apply;
+- reviewed canonical candidate SHA-256 was not supplied as an apply precondition;
+- therefore a valid but changed canonical payload between review and apply could have been deployed without re-review;
+- rollback restore guard checked candidate content identity but not candidate mode.
+
+This is causal to explicit-review semantics and Decision 15, not optional hardening.
+
+Minimal correction applied to future-use wrappers:
+- `apply` now requires `--expect-canonical sha256:<HEX>` in addition to reviewed live SHA-256/mode and rollback artifact;
+- canonical identity is checked after validation and again immediately before materialization;
+- staged content must match the reviewed canonical identity;
+- rollback restore guard now checks both candidate content identity and candidate mode before overwrite;
+- corrected `pilot/alacritty.sh` commit: `ee0c0435264966d32e2a2f5c3bbfcb0d984562bd`;
+- corrected `pilot/bashrc.sh` commit: `db9ccde568adb7881f4a98b61a7239efbb63a71d`;
+- `pilot/bash-profile.sh` was created from the corrected semantics.
+
+Previously CLOSED Alacritty/Bashrc deployments remain valid:
+- their independent closure proofs established the final live identities exactly matched their approved canonical identities;
+- this correction changes future fail-closed apply semantics, not the already-proven final state;
+- no closed live target was mutated by this correction.
+
+Epistemic state:
+- FACT: Bash-profile candidate bytes/representation/promotion are closed;
+- FACT: future-use one-file wrapper semantics now bind both reviewed canonical and reviewed live state;
+- GAP: local checkout has not yet synchronized these new commits and actual-machine wrapper syntax/validate/observe/preflight have not yet run;
+- CONFLICT: none;
+- UNKNOWN-GAP: none.
+
 ## NEXT STEP
 
-A genuine operator promotion decision is required for the selected `~/.bash_profile` slice.
+Synchronize the local canonical checkout only if clean and fast-forwardable, then run actual-machine read-only proof for the Bash-profile wrapper.
 
-Decision:
-- A — promote the exact current live 195-byte `~/.bash_profile` unchanged as portable operator-approved desired intent. Preserve exact bytes; no cleanup, normalization, comment correction, behavioral change, or historical-dotfiles import.
-- B — do not promote the exact current live file unchanged; desired login-shell behavior/content must change before canonicalization.
+Required batch:
+- local sync safety proof;
+- `bash -n pilot/bash-profile.sh`;
+- canonical SHA-256/mode/size;
+- `validate`;
+- `observe`;
+- `preflight`.
 
-No live mutation is authorized by either decision.
+Do not run `prepare-rollback` or `apply` until this read-only proof is evaluated.
 
-If A is selected, canonical promotion is byte-for-byte and the workflow continues autonomously into Bash-profile-specific validation/deployment planning.
-If B is selected, only the explicitly requested semantic delta is designed before canonicalization.
+No live `~/.bash_profile` mutation is authorized yet.
 
 ## PROOF EXPECTED
 
-If A:
-- canonical payload is byte-for-byte identical to the captured live file;
-- canonical SHA-256 equals `f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
-- canonical representation is portable;
-- no live mutation occurs during promotion.
+Expected if live state has not changed:
+- local checkout fast-forwards cleanly;
+- wrapper syntax PASS;
+- canonical identity equals `sha256:f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
+- canonical size `195`, mode `0644`;
+- candidate validation PASS;
+- receipt `NO_RECEIPT`;
+- canonical/live MATCH;
+- preflight mode `0644`;
+- expected content delta empty.
 
-If B:
-- exact operator-requested semantic delta is established before canonical payload creation.
+If these PASS, the next deterministic step is concrete rollback preparation, followed by the explicit Bash-profile mutation approval gate.
