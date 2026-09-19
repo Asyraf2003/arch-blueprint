@@ -243,6 +243,10 @@ Do not turn popularity, convention, or community preference into authority.
 
 The assistant/agent must behave as a system investigator and implementation partner, not as an autonomous architecture optimizer.
 
+Workflow orchestration is assistant-owned once goal, architecture, dependency, risk, and evidence constraints make the next step deterministic. The operator is not the manual scheduler for already-decided architecture. After a slice closes, the assistant must derive remaining work, build the dependency graph, classify candidate slices epistemically, and select the next valid slice by prerequisite, information gain, blast radius, and evidence sufficiency.
+
+Return a choice to the operator only when there is a genuine policy/preference trade-off, an irreversible or high-blast-radius decision, intent cannot be derived from existing decisions, evidence is insufficient to select objectively, or a live mutation gate requires approval.
+
 Before proposing a change:
 
 1. determine the current epistemic state;
@@ -272,9 +276,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: ALACRITTY PILOT GREEN / CLOSED; NEXT SLICE NOT YET SELECTED.
+Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — BASHRC SLICE SELECTED; READ-ONLY CAPTURE / VALIDATION NEXT.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot completed successfully end-to-end on the actual machine. Canonical, latest-successful receipt, and live target independently converge on the same exact content identity after deployment. The pilot is GREEN / CLOSED and proves only this concrete one-file slice; no next slice is selected yet. This does not authorize live target mutation; targeted read-only discovery remains allowed only for a concrete decision-relevant GAP/UNKNOWN-GAP.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot completed successfully end-to-end on the actual machine. Canonical, latest-successful receipt, and live target independently converge on the same exact content identity after deployment. The pilot is GREEN / CLOSED and proves only this concrete one-file slice. The ordered migration plan therefore advances to Stage 5. Dependency/risk analysis selects the live `~/.bashrc` user-session slice next; only targeted read-only capture/validation is currently authorized.
 
 ### Architecture Planning objective
 
