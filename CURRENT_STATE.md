@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: IMPLEMENTATION PLANNING
-Status: STAGE 1 — REPRESENTATION DECISIONS
+Status: STAGE 2 — READ-ONLY OBSERVATION / VALIDATION PLANNING
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -22,9 +22,9 @@ IMPLEMENTATION PLANNING.
 
 Final synthesis has been operator-approved. Architecture Planning Boundaries 1–10 are CLOSED.
 
-Broad Discovery remains CLOSED. The current task is Stage 1 — Representation Decisions.
+Broad Discovery remains CLOSED. Stage 1 — Representation Decisions is CLOSED. The current task is Stage 2 — Read-only Observation / Validation Planning.
 
-Stage 1 is non-mutating. No live-system implementation/migration is authorized until a concrete implementation slice has explicit ownership, representation, rollback/recovery, preflight, and proof gates approved.
+Stage 2 planning remains non-mutating. Read-only tooling/design may be planned, but no live-system implementation/migration is authorized until a concrete implementation slice has explicit ownership, representation, rollback/recovery, preflight, and proof gates approved.
 
 Targeted read-only discovery may temporarily reopen only a concrete decision-bearing boundary when planning exposes a GAP/UNKNOWN-GAP that can change that decision.
 
@@ -3513,14 +3513,126 @@ Still undecided:
 No secret is read, moved, copied, exported, or committed.
 
 
+## STAGE 1 COMPLETION
+
+Status: CLOSED.
+
+Closed representation decisions:
+- Decision 1: single private canonical repository = `arch-blueprint`;
+- Decision 2: portable-by-default only where no concrete host dependency exists; explicit host scope is evidence-earned;
+- Decision 3: native-source-first for operator-owned files/scripts;
+- Decision 4: minimal hybrid package/capability representation;
+- Decision 5: canonical structure/intent for secret-bearing human-authored config while actual secret values remain external until a protection mechanism is selected.
+
+No additional Stage 1 operator gate is currently justified.
+
+The following remain intentionally deferred because they are implementation details or depend on concrete later slices:
+- exact directory names/layout;
+- target-path metadata syntax;
+- file owner/group/mode metadata representation;
+- host overlay/inheritance syntax and collision resolution;
+- package/capability manifest syntax;
+- secret storage/encryption/injection mechanism;
+- public export workflow;
+- deployment/promotion tooling.
+
+Derived constraints that do not require another operator decision:
+- desired-state content and observational evidence/snapshots must remain semantically distinguishable even when stored in the same repository;
+- evidence/snapshots do not become desired state by location or existence;
+- generated/runtime/native-security state remains outside ordinary canonical desired-state payload;
+- representation details must be chosen only when a concrete implementation slice makes them causal.
+
+
+### Implementation Planning Stage 2 Decision 6 — initial pilot boundary
+
+Status: DECISION PENDING.
+
+Exact scope:
+Select the first low-risk managed boundary used to prove read-only canonical/deployed/live observation and later non-destructive deployment semantics. This selects a pilot only; it does not migrate the file now.
+
+Relevant FACT:
+- live Alacritty configuration is behavior-bearing, user-owned/local state and was proven not exactly recoverable from historical repository state;
+- live Bash startup files are behavior-bearing but affect every interactive/login shell and initialize multiple dependencies;
+- live Openbox configuration is behavior-bearing but directly controls the graphical session, keybindings, and session workflow;
+- Stage 4 requires a low-blast-radius pilot before broader session/system migration.
+
+Options:
+A. **Alacritty configuration pilot**
+   - ordinary user config;
+   - low blast radius relative to shell/session/auth/boot boundaries;
+   - native-source representation is straightforward;
+   - failure does not prevent TTY login or Openbox startup.
+B. **Bash startup pilot**
+   - highly visible and easy to test;
+   - larger blast radius because it affects shell startup and current NVM/SSH/fzf/zoxide behavior.
+C. **Openbox configuration pilot**
+   - directly representative of the desktop desired-state problem;
+   - larger blast radius because it affects the active graphical session and keybindings.
+
+Recommendation: A.
+
+Consequence:
+Alacritty becomes the first concrete boundary for Stage 2 observation/validation design and later Stage 3/4 dry-run/pilot work. This does not make Alacritty special in the final architecture.
+
+Still undecided:
+- exact canonical repository path;
+- comparison algorithm;
+- validation commands;
+- deployment mechanism;
+- rollback implementation;
+- migration of the current live Alacritty config.
+
+No live file is read/written by this decision beyond already-persisted evidence.
+
+### Implementation Planning Stage 2 Decision 7 — deployed-state checkpoint semantics
+
+Status: DECISION PENDING.
+
+Exact scope:
+Define how the system distinguishes `canonical desired`, `last intentionally deployed`, and `observed live` state after deployment exists. This decides semantics, not storage path or tooling.
+
+Relevant FACT:
+- Boundary 2 requires canonical and runtime state to remain separate identities;
+- Boundary 8 allows live drift/experimentation and forbids automatic reverse sync;
+- final synthesis explicitly requires Stage 2 to distinguish canonical, last intentionally deployed, and observed live state;
+- deriving `last deployed` from current live state would collapse deployed and observed state after any live-first experiment.
+
+Options:
+A. **Two-state only: canonical vs current live**
+   - simplest;
+   - cannot distinguish intentional deployment from later live experimentation/drift.
+B. **Explicit deployment receipt/checkpoint**
+   - successful deployment records a generated, non-canonical receipt/checkpoint identifying what canonical revision/state was intentionally applied and enough boundary-specific proof data to compare later;
+   - receipt is generated deployment state, not operator desired state;
+   - exact location/format/content remains implementation-specific.
+C. **Git automatically records deployed state**
+   - deployment mutates canonical history/metadata automatically to record live deployment;
+   - couples runtime deployment back into canonical source and risks violating one-way ownership semantics.
+
+Recommendation: B.
+
+Consequence:
+The architecture can later answer three separate questions: what is desired, what was intentionally applied, and what exists now, without reverse-syncing live state into Git.
+
+Still undecided:
+- receipt location;
+- schema;
+- whether it stores revision IDs, semantic hashes, per-target proof, or a subset;
+- retention/history;
+- comparison tooling;
+- behavior before the first deployment receipt exists.
+
+No receipt is created now.
+
+
 ## DECISIONS
 
 - Operator workflow decision: Implementation Planning decision gates are batched by dependency graph; independent evidence-sufficient non-mutating gates should be presented together, while dependent gates wait for prerequisites.
 - Operator decision: final synthesis approved; transition into Implementation Planning authorized.
 - Operator decision: Stage 1 representation planning may proceed; this is not blanket authorization for live mutation.
-- Operator decision: Architecture Planning Boundaries 1–10 are CLOSED; final synthesis is complete and pending operator review.
+- Operator decision: Architecture Planning Boundaries 1–10 are CLOSED; final synthesis was approved; Implementation Planning is active.
 - Operator decision: Broad Discovery is CLOSED.
-- Operator decision: current phase is Architecture Planning.
+- Operator decision: current phase is Implementation Planning.
 - Operator decision: all currently recorded P2 findings remain deferred and must not become automatic side quests.
 - Operator decision: Arch is the target base for Personal Arch v2 under current evidence; this is not `Arch forever`, and the base checkpoint reopens only on accumulated architectural pressure.
 - Operator decision: Nix/NixOS and Gentoo/source-level mechanisms may be considered only at concrete evidence-backed boundaries.
@@ -3536,7 +3648,7 @@ No secret is read, moved, copied, exported, or committed.
 - Operator decisions own intent/policy.
 - Official Arch/upstream sources own upstream behavior/capability questions.
 - Generic best practice does not override project goal.
-- No dotfiles v2 during Architecture Planning unless a later explicit boundary decision and operator approval require it.
+- No dotfiles-v2/config-management framework is selected by default; implementation machinery requires evidence-backed planning and operator approval.
 - Drive Sync is independent; Openbox only invokes its lifecycle switch.
 - Manual `startx` is intentional current operator workflow.
 - Openbox keybindings may delegate application-launch authentication to `secure-launch`; this does not make Openbox the owner of PAM/Howdy.
@@ -3565,18 +3677,32 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Stage 1 Decisions 2–5 are CLOSED.
+Stage 1 is CLOSED. Stage 2 independent planning batch:
 
-Derive the next independent evidence-sufficient representation batch from the dependency graph. Do not reopen Decisions 1–5, do not select deployment tooling, and do not mutate the live system.
+- Decision 6 — initial pilot boundary:
+  - A Alacritty;
+  - B Bash startup;
+  - C Openbox.
+  - Recommendation: A.
+
+- Decision 7 — deployed-state checkpoint semantics:
+  - A canonical vs live only;
+  - B explicit generated deployment receipt/checkpoint separating last-intentionally-deployed from canonical and observed live;
+  - C automatically record deployment state back into Git.
+  - Recommendation: B.
+
+These decisions are independent, evidence-sufficient, non-mutating, and preserve existing GREEN.
+
+After Decision 6, boundary-specific Stage 2 validation/comparison choices may become dependent on the selected pilot and must not be preselected now.
+
+No live mutation is authorized.
+
 ## PROOF EXPECTED
 
-For this batch, operator selections must preserve:
-- Decision 1 single canonical private repo;
-- canonical/live identity separation;
-- package/system/native lifecycle ownership;
-- explicit portable vs host-specific semantics without premature fleet abstraction;
-- no promotion of evidence/snapshots/runtime/generated/security identity into ordinary desired state;
-- no deployment-tool selection;
-- existing GREEN unchanged.
-
-After the batch is answered, persist all decisions and derive the next independent Stage 1 batch from their dependency graph.
+Stage 2 planning must preserve:
+- canonical/deployed/observed separation;
+- no automatic reverse synchronization;
+- generated deployment receipts are not canonical desired state;
+- pilot blast radius is low enough that later failure cannot lock out the operator or break boot/authentication;
+- validation remains boundary-specific and proportional;
+- no live mutation before an explicitly approved later slice.
