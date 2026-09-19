@@ -272,9 +272,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: IMPLEMENTATION PLANNING — STAGE 3 PLANNING CLOSED; NON-MUTATING ALACRITTY PILOT BUILT; CANONICAL PAYLOAD PROMOTION / READ-ONLY PREFLIGHT NEXT.
+Current phase: IMPLEMENTATION PLANNING — STAGE 3 PLANNING CLOSED; NON-MUTATING ALACRITTY PILOT BUILT; EXACT-LIVE PROMOTION APPROVED; READ-ONLY CAPTURE / PREFLIGHT NEXT.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded non-mutating Alacritty pilot mechanism has been built in the canonical repository. The next decision boundary is explicit canonical Alacritty payload promotion, followed by read-only validation/observation/preflight. This does not authorize live target mutation; targeted read-only discovery remains allowed only for a concrete decision-relevant GAP/UNKNOWN-GAP.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded non-mutating Alacritty pilot mechanism has been built in the canonical repository. Exact-current-live Alacritty promotion is operator-approved; the next step is read-only capture of those exact live bytes, then canonical materialization and read-only validation/observation/preflight. This does not authorize live target mutation; targeted read-only discovery remains allowed only for a concrete decision-relevant GAP/UNKNOWN-GAP.
 
 ### Architecture Planning objective
 
@@ -427,7 +427,7 @@ Implementation-specific status belongs with the implementation or boundary it de
 ## 8. CURRENT KNOWN DECISIONS
 
 - Live base: Arch Linux.
-- Broad Discovery is CLOSED; Architecture Planning Boundaries 1–10 are CLOSED; final synthesis is approved; Implementation Planning Stages 1–3 planning are CLOSED; the bounded non-mutating Alacritty pilot is built; explicit canonical payload promotion and read-only preflight are next.
+- Broad Discovery is CLOSED; Architecture Planning Boundaries 1–10 are CLOSED; final synthesis is approved; Implementation Planning Stages 1–3 planning are CLOSED; the bounded non-mutating Alacritty pilot is built; exact-current-live promotion is approved; read-only capture/canonicalization and preflight are next.
 - Arch is the target base for this Personal Arch v2 architecture version under current evidence; base selection remains reopenable only on accumulated architectural pressure.
 - Nix/NixOS and Gentoo/source-level mechanisms may be considered only at concrete evidence-backed boundaries.
 - Dotfiles are historical/reference unless live evidence proves active ownership for a specific path.
