@@ -128,7 +128,8 @@ observe() {
     if mode=$(live_content_mode 2>/dev/null); then
         printf 'live_content_mode=%s\n' "$mode"
     else
-        printf 'live_content_mode=UNAVAILABLE\n'
+        mode=UNAVAILABLE
+        printf 'live_content_mode=%s\n' "$mode"
     fi
 
     case "$receipt" in
