@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX_SESSION_START MUTATION GATE READY; EXPLICIT OPERATOR APPROVAL REQUIRED.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX_SESSION_START APPLY REPORTED PASS; INDEPENDENT CLOSURE PROOF REQUIRED.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty, Bashrc, and Bash-profile slices without generalizing them into framework machinery. Current `~/.local/bin/openbox-session-start` preflight and concrete rollback preparation are PASS. Stop at the exact live-mutation approval gate; keep Drive Sync external and do not advance xinitrc yet.
+preserve the closed GREEN Alacritty, Bashrc, and Bash-profile slices without generalizing them into framework machinery. Current `~/.local/bin/openbox-session-start` apply reports PASS with receipt update. Next run only independent read-only closure proof; keep Drive Sync external and do not advance xinitrc until this slice closes.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -262,7 +262,7 @@ Current direction:
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Current task:
-Stage 5 `~/.local/bin/openbox-session-start` mutation gate is READY. Concrete rollback artifact `/home/asyraf/.local/state/personal-arch-v2/openbox-session-start/rollback.pending.CYTDO3` is verified against reviewed SHA-256 and mode 0755, with live unchanged after capture. Await explicit approval for the exact apply command binding reviewed canonical + live identities and desired mode 0755. After success, run independent closure without executing Openbox/Drive Sync. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
+Stage 5 `~/.local/bin/openbox-session-start` apply reports `apply=PASS`, `post_apply_proof=PASS`, `receipt=UPDATED`. Independent closure remains required: canonical/receipt/live MATCH, live mode 0755 and size 188 preserved, receipt valid, consumed rollback absent, and fresh `bash -n` PASS. Do not execute the session wrapper, Openbox, or Drive Sync merely for closure. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
 
 Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
 
