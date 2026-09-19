@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-09-19
-Phase: IMPLEMENTATION PLANNING
-Status: ALACRITTY PILOT GREEN / CLOSED — NEXT SLICE NOT YET SELECTED
+Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
+Status: BASHRC SLICE SELECTED — READ-ONLY CAPTURE / VALIDATION NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4470,22 +4470,87 @@ Closure conclusion:
 
 Do not generalize this proof into a tree-sync engine, generic config-management layer, continuous reconciliation mechanism, or universal deployment abstraction. Any reuse must be justified by a second concrete slice demonstrating the same need.
 
+
+## STAGE 5 ORCHESTRATION CHECKPOINT
+
+Operator policy update:
+- workflow orchestration is assistant-owned when the next valid step can be derived from project goal, closed architecture decisions, dependency graph, risk, and evidence;
+- the operator is not the manual scheduler for deterministic workflow progression;
+- operator decision gates remain only for genuine policy/preference trade-offs, insufficient evidence, irreversible/high-blast-radius decisions, or explicit live-mutation approval.
+
+Current position:
+- Architecture Planning Boundaries 1–10: CLOSED;
+- Implementation Planning Stages 1–3: CLOSED;
+- Stage 4 low-risk Alacritty pilot: GREEN / CLOSED;
+- ordered migration plan therefore advances to Stage 5.
+
+Stage 5 dependency ordering currently supported by evidence:
+```text
+TTY login
+→ ~/.bash_profile
+   → sources ~/.bashrc
+→ operator manually runs startx
+→ ~/.xinitrc
+→ ~/.local/bin/openbox-session-start
+→ Openbox
+   ├─ rc.xml
+   │  └─ ~/.local/bin/secure-launch for selected application launches
+   └─ autostart
+
+Drive Sync remains an independent component even where session startup invokes its lifecycle hook.
+Higher-risk system/auth/boot policy follows user-session desired-state slices.
+```
+
+Candidate next-slice classification:
+- `~/.bashrc`: FACT-rich, direct dependency ownership CLOSED, local-only behavior-bearing user state, no secret/generated ownership currently proven, syntax validation available with Bash, child-shell behavioral proof possible, user-space rollback; selected.
+- `~/.bash_profile`: valid Stage 5 candidate but depends on `~/.bashrc`; defer until bashrc is GREEN.
+- `~/.xinitrc` / `openbox-session-start`: behavior-bearing and important but downstream of shell/login state; end-to-end proof can affect graphical-session startup; defer.
+- Openbox `rc.xml` / `autostart`: behavior-bearing but broader session blast radius and delegated dependencies; defer until earlier startup layers are canonical/recoverable.
+- `secure-launch`: depends on custom PAM/authentication behavior and is therefore a higher-risk user-session sub-boundary; defer behind simpler session slices.
+- Drive Sync: independent component with a known P2 failed runtime state and a privilege boundary; not selected merely because Openbox references its hook.
+- system/auth/boot policy: explicitly later within Stage 5 and higher risk.
+
+Selected next slice:
+- `~/.bashrc`.
+
+Epistemic state for selected slice:
+- FACT: configured login shell is Bash; live `~/.bash_profile` sources `~/.bashrc`; live `~/.bashrc` is a regular local-only behavior-bearing file and differs from historical dotfiles; its known direct dependencies (zoxide, fzf, OpenSSH ssh-agent socket/service, NVM checkout/runtime) have already been classified; historical modular Bash must not be restored automatically.
+- FACT: prior persisted live Git blob was `3c39ca00a1a7cd55c71fd76a47fe4a4139f522f5`, but this is historical evidence and is not assumed current for promotion/deployment.
+- GAP: exact current live bytes, current SHA-256, current mode/size, and current syntax-validity after the latest project activity are not yet captured for this Stage 5 slice.
+- CONFLICT: none currently.
+- UNKNOWN-GAP: none currently.
+
+Minimum discovery:
+- verify current target remains a regular non-symlink file;
+- capture exact SHA-256, mode, size, and exact bytes losslessly;
+- run `bash -n` against the current live file.
+No wider shell audit is justified before these results.
+
 ## NEXT STEP
 
-The Alacritty pilot is GREEN / CLOSED.
+Run one bounded read-only capture/validation batch for the selected Stage 5 `~/.bashrc` slice.
 
-There is no remaining corrective action inside this slice.
+Do not promote, normalize, rewrite, or deploy the file yet.
 
-The next workflow boundary is slice selection. Do not choose, migrate, or mutate another component automatically. The next slice must be selected explicitly based on a concrete operator goal or an unresolved causal need, while preserving:
-- existing GREEN as contract;
-- minimum sufficient evidence;
-- native ownership;
-- explicit canonical intent;
-- bounded preflight / rollback / proof;
-- no generalization from one successful pilot alone.
+The batch must establish:
+- target type;
+- exact current SHA-256;
+- mode and size;
+- exact bytes in lossless form;
+- Bash syntax validity.
+
+After this evidence:
+- inspect the exact candidate against already-known ownership/dependency facts;
+- classify whether promotion intent is deterministically implied or whether a genuine operator policy gate exists;
+- design only the minimum slice-specific validation/rollback/preflight needed;
+- stop before any live mutation.
 
 ## PROOF EXPECTED
 
-For Alacritty: none remaining. Closure proof is complete.
+Immediate proof:
+- `~/.bashrc` is still a regular non-symlink;
+- exact current identity and metadata are known;
+- exact bytes are captured without normalization;
+- `bash -n ~/.bashrc` passes or returns a concrete syntax failure.
 
-For any future slice: define the exact goal and boundary first, then classify FACT / CONFLICT / GAP / UNKNOWN-GAP before designing or mutating anything.
+No other Stage 5 slice should advance until this dependency result is evaluated.
