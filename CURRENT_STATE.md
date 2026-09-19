@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: BASHRC READ-ONLY CAPTURE / VALIDATION PASS — EXPLICIT PROMOTION INTENT GATE
+Status: BASHRC PROMOTED + BOUNDED WRAPPER BUILT — LOCAL SYNC / ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4567,25 +4567,91 @@ Promotion gate:
 - Therefore orchestration policy cannot infer canonical intent merely from current GREEN.
 - This is a genuine operator-intent gate, not a scheduling question.
 
+
+## STAGE 5 BASHRC PROMOTION / IMPLEMENTATION CHECKPOINT
+
+Status: PROMOTED; BOUNDED NON-MUTATING WRAPPER BUILT; LIVE TARGET UNCHANGED.
+
+Operator promotion decision:
+- exact current live `~/.bashrc` bytes are approved as canonical desired intent unchanged;
+- preserve exact validated bytes;
+- candidate is host-scoped because it contains literal `/home/asyraf/.local/bin`;
+- do not rewrite that literal to `$HOME/.local/bin`;
+- do not cleanup, normalize, reformat, correct comments, or change behavior;
+- do not source content from historical dotfiles;
+- future portability improvement is a separate candidate change with its own validation/proof.
+
+Canonical payload:
+- path: `desired/host/zenbook/bash/bashrc`;
+- source: exact post-approval live capture;
+- size: `619` bytes;
+- SHA-256: `8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`;
+- Git blob: `3c39ca00a1a7cd55c71fd76a47fe4a4139f522f5`;
+- the canonical Git blob exactly matches the previously persisted live Git-blob identity from Discovery;
+- promotion commit: `1748605dd2cd02359f679b0ad10d475eccbff381`.
+
+Host-scope representation detail:
+- `zenbook` is used as the concrete host scope for this file because current intent contains a literal operator/host identity path;
+- this is a single concrete host directory, not a profile/overlay/inheritance framework;
+- no generalized multi-host mechanism was introduced.
+
+Bounded deployment wrapper:
+- path: `pilot/bashrc.sh`;
+- wrapper commit: `405fca9439b3ee31872921e5671345309aa39e66`;
+- wrapper Git blob: `7d71aa45b0e221f89be29b35a919b50b0960a6d6`;
+- managed live target: `~/.bashrc`;
+- generated state root: `${XDG_STATE_HOME:-$HOME/.local/state}/personal-arch-v2/bashrc`;
+- latest-successful receipt: `latest-successful.sha256`;
+- candidate/native validation: `bash -n -- <candidate>`;
+- apply precondition covers exact live SHA-256 and mode;
+- rollback artifact is prepared/validated before apply and must be supplied back to apply;
+- materialization remains same-directory staged file + `mv -fT`;
+- post-apply proof requires exact target SHA-256, preserved mode, and `bash -n` PASS;
+- receipt advances only after post-apply proof PASS;
+- failed proof/receipt update triggers bounded rollback;
+- no reverse sync, daemon, continuous reconciliation, tree sync, generic manifest, multi-file abstraction, or generic materializer was added.
+
+Why reusing the primitive class is justified:
+- this is the second concrete regular user-owned one-file slice requiring the same canonical/deployed/observed distinction, optimistic precondition, bounded rollback, explicit materialization, and latest-successful receipt semantics;
+- only the slice-specific canonical path, target path, state root, staging names, and native validator differ;
+- reuse is implemented as a bounded Bash-specific wrapper rather than extracting a generic framework;
+- a second concrete example proves the primitive class is reusable, but still does not prove a need for generalized config-management machinery.
+
+Sandbox proof for `pilot/bashrc.sh`:
+- wrapper `bash -n`: PASS;
+- candidate validation: PASS;
+- first observation: canonical/live MATCH with NO_RECEIPT;
+- preflight: PASS with zero expected content delta and reviewed SHA-256 + mode;
+- rollback preparation: PASS and live state unchanged;
+- successful sandbox apply: `apply=PASS`, `post_apply_proof=PASS`, `receipt=UPDATED`;
+- independent post-apply sandbox observation: canonical / receipt / live all MATCH;
+- successful sandbox apply preserved mode `0644`;
+- receipt contained only the deployed SHA-256 plus newline;
+- consumed rollback artifact was absent after success.
+
+No actual `~/.bashrc` mutation occurred during promotion, wrapper construction, or sandbox proof.
+
 ## NEXT STEP
 
-A genuine operator promotion decision is required for the selected `~/.bashrc` slice.
+The Bashrc promotion and bounded wrapper implementation are complete in canonical Git.
 
-Decision:
-- A — promote the exact current live 619-byte `~/.bashrc` unchanged as operator-approved desired intent. Because the exact bytes contain the literal identity-bound path `/home/asyraf/.local/bin`, the canonical candidate will be host-scoped. No cleanup, normalization, portability rewrite, comment correction, or behavior change occurs during this promotion.
-- B — do not promote the exact current live file unchanged; desired Bash behavior/content must change before canonicalization.
+Next dependency step:
+1. verify/synchronize the local canonical checkout to the current remote state without overwriting local work;
+2. prove `pilot/bashrc.sh` parses on the actual machine;
+3. run actual-machine read-only `validate`, `observe`, and `preflight`.
 
-This gate exists because the closed architecture explicitly forbids treating GREEN live state as canonical intent automatically.
+Do not run `prepare-rollback` or `apply` before that actual-machine read-only proof is evaluated.
 
-No live mutation is authorized by either decision. If A is selected, the next step is canonical byte-for-byte materialization plus slice-specific read-only validation/design. If B is selected, only the requested behavior delta is designed before canonicalization.
+No live `~/.bashrc` mutation is authorized yet.
 
 ## PROOF EXPECTED
 
-If A:
-- canonical payload is byte-for-byte identical to the captured live file;
-- canonical SHA-256 equals `8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`;
-- host scope is explicit without adding a generalized multi-host framework;
-- no live mutation occurs during promotion.
+Immediate proof:
+- local canonical checkout contains the promoted host-scoped payload and Bashrc wrapper;
+- local worktree remains clean or any local divergence is classified before synchronization;
+- `bash -n pilot/bashrc.sh` PASS;
+- actual-machine candidate validation PASS;
+- actual-machine observer reports canonical / receipt / live relations;
+- actual-machine preflight reports exact current SHA-256 + mode and expected delta.
 
-If B:
-- exact operator-requested semantic delta is established before any canonical payload is created.
+If canonical and live remain byte-identical with NO_RECEIPT, the next deterministic step is concrete rollback preparation, followed by the explicit Stage 5 Bashrc mutation approval gate.
