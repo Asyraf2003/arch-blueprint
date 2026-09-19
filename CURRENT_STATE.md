@@ -136,8 +136,11 @@ Bounded candidate:
 Remaining direct candidate dependencies observed:
 - all remaining bare executables checked from the captured command surface resolve under `/usr/bin`;
 - local direct paths `/home/asyraf/bin/android`, `/home/asyraf/bin/ss`, and `/home/asyraf/.config/rofi/emoji-grid.rasi` exist as regular files;
-- historical dotfiles contains references to the Android command, screenshot command, and emoji theme path, but no canonical source for those local payloads was found in `arch-blueprint`;
-- these dependency references do not authorize absorbing their payloads into the rc.xml slice.
+- neither `/home/asyraf/bin` nor `/home/asyraf/.config/rofi` is inside a Git worktree;
+- none of those three files is owned by a pacman package;
+- repository search found no canonical source for those local payloads in `arch-blueprint`; historical dotfiles only references them from rc.xml;
+- they are therefore current local-only external dependencies of the rc.xml candidate under present evidence;
+- this classification does not promote or absorb those dependency payloads into the rc.xml slice.
 
 The candidate is therefore distinct from the current live file. Any later promotion, canonical hash, preflight, rollback, deployment, or receipt proof must use the candidate identity above, not the rejected exact-current live identity.
 
@@ -156,7 +159,7 @@ CONFLICT:
 - none currently blocking this boundary.
 
 GAP:
-- determine whether the remaining direct local-path dependencies require any additional ownership/persistence fact before the rc.xml candidate promotion-intent gate.
+- no technical dependency GAP currently blocks the rc.xml candidate promotion-intent decision.
 
 UNKNOWN-GAP:
 - none. Do not reopen broad Discovery.
@@ -176,11 +179,10 @@ Do not harden or clean these while the selected rc.xml boundary remains valid.
 
 Continue from the validated candidate, not from exact-current live rc.xml.
 
-1. classify only the remaining direct local-path dependencies whose ownership/persistence can change the promotion decision;
-2. reuse persisted secure-launch/PAM/Howdy facts;
+1. present the operator promotion-intent gate for candidate SHA-256 `4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889`;
+2. preserve secure-launch/auth and the three local-only direct-path dependencies as explicit external/dependent boundaries rather than absorbing them into rc.xml ownership;
 3. do not re-run the rejected exact-current hash/deployment path;
-4. if no decision-bearing dependency GAP remains, present the operator promotion-intent gate for candidate SHA-256 `4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889`;
-5. no live rc.xml mutation is authorized before the normal ownership/candidate/rollback/preflight/apply/proof gates and explicit mutation approval.
+4. no live rc.xml mutation is authorized before the normal ownership/candidate/rollback/preflight/apply/proof gates and explicit mutation approval.
 
 Do not:
 - mutate rc.xml, secure-launch, PAM/auth/Howdy, or historical dotfiles;
