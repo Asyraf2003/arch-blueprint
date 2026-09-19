@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: IMPLEMENTATION PLANNING
-Status: STAGE 3 PLANNING CLOSED — NON-MUTATING PILOT IMPLEMENTATION DESIGN NEXT
+Status: NON-MUTATING ALACRITTY PILOT BUILT — CANONICAL PAYLOAD PROMOTION / READ-ONLY PREFLIGHT NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -22,9 +22,9 @@ IMPLEMENTATION PLANNING.
 
 Final synthesis has been operator-approved. Architecture Planning Boundaries 1–10 are CLOSED.
 
-Broad Discovery remains CLOSED. Stage 1 — Representation Decisions is CLOSED. Stage 2 — Read-only Observation / Validation Planning is CLOSED. Stage 3 — Deployment Mechanism Planning is CLOSED. The next task is non-mutating Stage 3 pilot implementation design/build before any Stage 4 live apply.
+Broad Discovery remains CLOSED. Stage 1 — Representation Decisions is CLOSED. Stage 2 — Read-only Observation / Validation Planning is CLOSED. Stage 3 — Deployment Mechanism Planning is CLOSED. The bounded non-mutating Alacritty pilot mechanism is now built in the canonical repository. The next decision boundary is explicit canonical payload promotion, followed by read-only live preflight. Stage 4 live apply has not begun.
 
-Stage 3 planning is complete. Non-mutating pilot implementation design/build may proceed in the canonical repository, but no live target mutation is authorized. The first Stage 4 live apply remains blocked until dry-run/preflight, rollback usability, validation/proof commands, and concrete mutation approval are ready.
+Stage 3 planning is complete. The non-mutating pilot implementation has been built in the canonical repository, but no live target mutation is authorized. The first Stage 4 live apply remains blocked until an operator-approved canonical payload exists and its live read-only validation/preflight produces the exact reviewed target precondition, delta, rollback path, and proof plan.
 
 Targeted read-only discovery may temporarily reopen only a concrete decision-bearing boundary when planning exposes a GAP/UNKNOWN-GAP that can change that decision.
 
@@ -4184,6 +4184,89 @@ Intentionally carried implementation details:
 These are implementation-design choices. They must be derived using primitive-first, minimum sufficient machinery, official/native behavior where needed, and the closed proof/rollback contracts. They are not additional operator policy gates unless a concrete choice changes ownership, blast radius, rollback, recovery, or proof semantics.
 
 
+
+## NON-MUTATING ALACRITTY PILOT IMPLEMENTATION CHECKPOINT
+
+Status: BUILT IN CANONICAL REPOSITORY; LIVE TARGET UNTOUCHED.
+
+### FACT
+
+Canonical implementation:
+- pilot implementation path: `pilot/alacritty.sh`;
+- repository commit carrying the current implementation: `991c377a3176819c6e998c07299ee0c81aaf3142`;
+- current Git blob SHA for the script: `98c0b40dceb1403a81bd8a80f302943ec2ca0111`;
+- canonical native payload path selected by primitive-first implementation detail: `desired/portable/alacritty/alacritty.toml`;
+- that canonical payload file is intentionally ABSENT at this checkpoint because no explicit operator promotion of live Alacritty bytes has occurred;
+- managed live target remains `~/.config/alacritty/alacritty.toml`;
+- generated state root is `${XDG_STATE_HOME:-$HOME/.local/state}/personal-arch-v2/alacritty`;
+- latest-successful receipt is exactly one SHA-256 content identity at `latest-successful.sha256`; it stores no payload, secret value, or deployment history;
+- rollback capture is a per-attempt generated directory under the same state root, containing only pre-apply target content plus its existing mode;
+- target mode is preserved rather than introducing a new mode policy during the pilot.
+
+Implementation semantics:
+- exact content identity uses SHA-256 through `sha256sum`;
+- `observe` distinguishes canonical, NO-RECEIPT/receipt, and observed-live identities plus all three pairwise relations;
+- candidate validation uses Alacritty's native documented dry-run migration path: `alacritty migrate --dry-run --config-file <candidate>`;
+- `preflight` is read-only with respect to the managed target and reports candidate validation, canonical/live identities, exact apply precondition, preserved target mode, generated-state paths, and unified target delta;
+- `apply` requires the exact reviewed `sha256:<HEX>` live precondition as an argument;
+- the live identity is checked before rollback capture, after validated rollback capture, and again immediately before same-directory materialization;
+- deterministic materialization stages canonical content in the target directory and uses `mv -fT` for the final filesystem replacement;
+- required post-apply proof is exact live SHA-256 equality plus the same boundary-native Alacritty validation against the live target;
+- receipt replacement happens only after materialization and post-apply proof PASS;
+- proof failure or receipt-update failure attempts bounded rollback before any successful result is reported;
+- rollback itself refuses to overwrite a post-materialization target whose content no longer equals the just-materialized candidate;
+- no reverse sync, tree sync, daemon, continuous reconciliation, generic manifest engine, multi-file abstraction, host-overlay system, or absent-target deployment path was added.
+
+Current pilot intentionally relies on the already-proven live boundary that the Alacritty target exists as a regular user-owned file. Supporting arbitrary absent/non-regular targets would add scope not required by this pilot.
+
+### NON-MUTATING / SANDBOX PROOF
+
+Proof was executed only against temporary sandbox paths, never against the operator's live Alacritty target:
+- `bash -n`: PASS;
+- first-deployment observation represented NO-RECEIPT distinctly and reported canonical/live divergence;
+- preflight produced the reviewed live SHA-256 precondition and unified delta while the sandbox target hash remained unchanged and no receipt was created;
+- simulated intervening live change caused apply to fail closed at the stale-precondition gate before materialization and without creating a receipt;
+- simulated post-apply Alacritty-proof failure triggered rollback PASS, restored the exact pre-apply content hash and file mode, and left receipt absent;
+- successful sandbox apply produced live content exactly equal to canonical, preserved the pre-apply file mode, wrote the receipt only after proof PASS, and subsequent observation reported all three relations MATCH;
+- ShellCheck was not available in the execution sandbox, so no ShellCheck PASS is claimed.
+
+The tested sandbox source Git blob SHA was compared against the canonical GitHub copy after transfer; the final repository script blob is `98c0b40dceb1403a81bd8a80f302943ec2ca0111`.
+
+### GAP
+
+One genuine operator-owned gap remains before live read-only preflight:
+- no exact canonical Alacritty payload has been explicitly promoted yet.
+
+Persisted live evidence says the current GREEN live Alacritty file is a migration-input candidate and is self-contained, but observed GREEN is not equivalent to desired intent. The exact live bytes therefore must not be reconstructed from summaries or copied into canonical automatically.
+
+The actual installed Alacritty binary has also not yet been run against a canonical candidate in this implementation checkpoint; the selected validator is supported by upstream CLI documentation, while actual-machine acceptance will be proven by the later read-only validation/preflight.
+
+### GREEN
+
+No command from this implementation session mutated:
+- `~/.config/alacritty/alacritty.toml`;
+- any live deployment receipt;
+- any live rollback state.
+
+Only the canonical Git repository was changed.
+
+### DECISION / DERIVED IMPLEMENTATION DETAILS
+
+No new operator-policy gate was introduced.
+
+The following implementation details were derived directly from closed contracts:
+- Bash wrapper, because the pilot is one regular user file and existing base primitives suffice;
+- SHA-256 exact content identity;
+- canonical portable path because no Alacritty host dependency is proven;
+- XDG user-state location for generated receipt/rollback state;
+- latest-successful receipt represented by one target-scoped hash file;
+- same-directory staged file plus atomic rename for deterministic materialization;
+- preserve current live mode rather than inventing target metadata policy;
+- bounded content+mode rollback for this proven user-owned regular-file boundary.
+
+These choices do not change ownership, blast radius, rollback semantics, security policy, or proof semantics and therefore do not require an additional operator decision.
+
+
 ## DECISIONS
 
 - Operator workflow decision: Implementation Planning decision gates are batched by dependency graph; independent evidence-sufficient non-mutating gates should be presented together, while dependent gates wait for prerequisites.
@@ -4236,35 +4319,51 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Stage 3 planning is CLOSED. There is no further independent operator-decision batch required before the Alacritty pilot can be designed.
+The pilot mechanism is built and Stage 4 live apply is still NOT authorized.
 
-Next exact goal: non-mutating pilot implementation design/build.
+Next genuine decision boundary: explicit canonical-payload promotion for Alacritty.
 
-Design/build in the canonical repository the smallest Alacritty pilot mechanism that can:
-1. represent the explicitly promoted canonical native Alacritty payload without using historical dotfiles as authority;
-2. observe canonical / latest-successful-receipt / live relations read-only;
-3. validate the canonical candidate using boundary-native validation where available;
-4. perform a dry-run/preflight that reports the exact target delta without mutation;
-5. bind apply to the reviewed live-target precondition;
-6. prepare and validate a bounded rollback capture before mutation;
-7. materialize canonical → live deterministically when later authorized;
-8. run required live proof;
-9. update the latest-successful receipt only after apply + proof succeed;
-10. preserve the previous successful receipt and execute the declared rollback path on failure.
+Current canonical state:
+- `desired/portable/alacritty/alacritty.toml` = ABSENT;
+- latest successful Personal Arch v2 deployment receipt = not created by this implementation session;
+- observed live Alacritty remains the previously proven GREEN migration-input candidate.
 
-Implementation-detail choices should be selected by primitive-first reasoning rather than new operator gates unless a choice materially changes ownership, blast radius, rollback/recovery, or proof semantics.
+Do not run live preflight until exact operator-approved canonical bytes exist.
 
-Stage 4 live pilot is NOT authorized yet.
+Once promotion is explicit and the canonical file exists, the next safe batch is read-only:
+1. `bash pilot/alacritty.sh validate`;
+2. `bash pilot/alacritty.sh observe`;
+3. `bash pilot/alacritty.sh preflight`.
+
+These may be batched because they are read-only, independently relevant to the same mutation gate, and no result of one determines whether another should exist.
+
+After that batch, STOP before `apply` and present the concrete Stage 4 mutation packet:
+- target path;
+- exact before/after content delta;
+- validated canonical identity;
+- reviewed live SHA-256 precondition;
+- preserved target mode;
+- exact generated rollback path semantics;
+- proof that rollback capture logic is usable;
+- post-apply validation/proof command;
+- receipt success/failure ordering;
+- exact apply command bound to the reviewed precondition.
 
 ## PROOF EXPECTED
 
-Before asking for the first live mutation approval, the non-mutating pilot design/build must prove:
-- no command in dry-run/preflight mutates the managed live target;
-- exact canonical → target direction is explicit;
-- the reviewed live precondition is captured and checked fail-closed;
-- rollback capture can be created and validated before apply;
-- candidate validation and post-apply proof are concrete and boundary-appropriate;
-- receipt success ordering cannot advance on failed apply/proof;
-- receipt stores no payload or secret values;
-- implementation does not depend on historical dotfiles authority;
-- existing GREEN remains unchanged during design/dry-run proof.
+Before asking for the first live target mutation approval, remaining proof is:
+- exact operator-approved canonical Alacritty payload exists in the canonical repository;
+- actual-machine native candidate validation PASS;
+- actual-machine read-only observation reports canonical / receipt / live relations;
+- actual-machine preflight reports exact target delta and reviewed live precondition without mutating the target;
+- proposed rollback state path and content+mode capture semantics are shown for that exact precondition;
+- exact Stage 4 apply command is presented but not executed.
+
+Already proven in sandbox:
+- stale reviewed precondition fails closed;
+- rollback capture validation precedes mutation;
+- post-apply proof failure restores prior content+mode when the just-materialized candidate is still the live content;
+- failed proof does not advance receipt;
+- successful receipt update occurs only after materialization + proof PASS;
+- receipt stores exact content identity only, not payload;
+- existing live GREEN was untouched by design/build proof.
