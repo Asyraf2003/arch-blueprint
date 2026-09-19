@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: XINITRC GREEN / CLOSED — OPENBOX ENVIRONMENT READ-ONLY REFRESH NEXT
+Status: OPENBOX ENVIRONMENT REFRESH PASS — MANAGEMENT INTENT GATE
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5823,17 +5823,57 @@ Epistemic state for the environment slice:
 - CONFLICT: none;
 - UNKNOWN-GAP: none.
 
+
+## STAGE 5 OPENBOX ENVIRONMENT REFRESH CHECKPOINT
+
+Status: READ-ONLY REFRESH PASS; LIVE TARGET UNCHANGED.
+
+Actual-machine proof:
+- live path: `~/.config/openbox/environment`;
+- live type: regular non-symlink;
+- live SHA-256: `d31b90687e1a9cf10fe83cbfbffd1542f0f06d5d285c4414ab34fdba8ec84b5c`;
+- live mode: `0755`;
+- live size: `379` bytes;
+- local historical reference has the same SHA-256, mode, and size;
+- live vs local historical reference: IDENTICAL;
+- remote historical reference blob previously fetched: `3311bd6feb066f30c9fc0e4904d25e507c52d34e`;
+- remote historical reference exact size: `379` bytes;
+- no active non-comment/non-blank lines exist.
+
+Exact known content is an Openbox environment template consisting only of comments. It contains no active environment assignment.
+
+Classification:
+- no current behavior-bearing dependency is present in this file;
+- no host-specific identity or secret is present;
+- the literal `$HOME` occurrence is only explanatory comment text;
+- current mode `0755` is observed live state, but no current active behavior requires executability;
+- historical equality proves reference provenance, not a requirement to promote the file into Personal Arch v2.
+
+Epistemic state:
+- FACT: exact current identity, metadata, historical equality, and absence of active content are known;
+- CONFLICT: none;
+- UNKNOWN-GAP: none;
+- GAP: operator policy is required only on whether this inactive file should be managed as desired state at all.
+
+Overengineering guard:
+- do not create a canonical payload, wrapper, receipt, or rollback mechanism merely because the file exists;
+- management is justified only if the operator wants this inactive template itself to be an intentional recoverable state.
+
 ## NEXT STEP
 
-Refresh only the live Openbox `environment` slice:
-- target type;
-- exact SHA-256;
-- mode/size;
-- exact bytes;
-- compare to the historical `dotfiles/openbox/environment` reference.
+Genuine management-intent decision for `~/.config/openbox/environment`:
 
-Do not touch `autostart`, `rc.xml`, `secure-launch`, PAM/auth, or historical-dotfiles working-tree state.
+- A — manage the exact current inactive template as Personal Arch v2 desired state. This would intentionally preserve the exact 379-byte content; desired metadata would still require a separate explicit mode decision because current `0755` is not behaviorally required by any active line.
+- B — leave this inactive template unmanaged in Personal Arch v2. Preserve current live file unchanged for now, create no canonical payload/wrapper/receipt, and move to the next behavior-bearing Openbox sibling.
+
+No live mutation occurs from either decision.
 
 ## PROOF EXPECTED
 
-The refresh must establish whether the current live environment file still exactly equals the historical reference and whether it contains any direct dependency or host-specific identity that changes its representation classification.
+If A:
+- establish exact canonical payload and an explicit desired-mode decision before deployment planning.
+
+If B:
+- record the file as intentionally unmanaged/inert under current evidence;
+- preserve the live file unchanged;
+- advance to the next behavior-bearing Openbox sibling without creating deployment machinery for it.
