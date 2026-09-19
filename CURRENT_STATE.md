@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX_SESSION_START DEPENDENCY BOUNDARY CLOSED — EXPLICIT PROMOTION INTENT GATE
+Status: OPENBOX_SESSION_START PROMOTED + BOUNDED WRAPPER BUILT — LOCAL SYNC / ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5171,25 +5171,95 @@ Promotion boundary:
 
 This is a genuine operator-intent gate.
 
+
+## STAGE 5 OPENBOX_SESSION_START PROMOTION / IMPLEMENTATION CHECKPOINT
+
+Status: PROMOTED; BOUNDED WRAPPER BUILT; LIVE TARGET UNCHANGED.
+
+Operator promotion decision:
+- exact current 188-byte `~/.local/bin/openbox-session-start` is approved unchanged as portable desired intent;
+- exact live bytes remain the baseline;
+- executable mode `0755` is explicitly approved as desired intent;
+- accepted behavior:
+  - `ds on` before Openbox;
+  - failure of `ds on` does not automatically abort startup under current no-`set -e` semantics;
+  - `/usr/bin/openbox-session` remains the session executable;
+  - traps remain `EXIT HUP INT TERM`;
+  - cleanup attempts `ds off`;
+  - cleanup failure remains ignored;
+  - Openbox exit status remains propagated;
+- no shell hardening, fail-closed redesign, cleanup change, reformatting, abstraction/generalization, or historical import is part of this promotion;
+- future failure-policy change requires a separate evidence-backed candidate/proof cycle.
+
+Canonical payload:
+- path: `desired/portable/openbox/openbox-session-start`;
+- exact size: `188` bytes;
+- SHA-256: `bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
+- Git blob: `09856061e292b1da61bcfc88c44333e9f1d033b9`;
+- promotion commit: `2b96c0b88b38c1aaa3c3d151f0a0cd6fa0f3ad84`;
+- fetch-back content is byte-for-byte identical to the approved live capture.
+
+Executable-mode representation:
+- GitHub file creation stores the payload content itself without using repository file-mode machinery as the deployment authority;
+- because `0755` is part of this slice's approved desired intent, the slice-specific wrapper carries `DESIRED_MODE=755`;
+- successful materialization must produce target mode `0755`;
+- rollback still restores the exact pre-apply mode captured from live state;
+- this is slice-specific metadata in the wrapper, not a generic target-metadata schema or host abstraction.
+
+Bounded wrapper:
+- path: `pilot/openbox-session-start.sh`;
+- wrapper creation commit: `f89fb943a194e66683907d8c86d036efd0c1ab11`;
+- wrapper Git blob: `c87e0f44925fd367ce1f27c1915fe26a2769d899`;
+- managed target: `~/.local/bin/openbox-session-start`;
+- generated state root: `${XDG_STATE_HOME:-$HOME/.local/state}/personal-arch-v2/openbox-session-start`;
+- candidate/native validation: `bash -n`;
+- apply binds reviewed canonical identity, reviewed live identity, reviewed live mode, and exact rollback artifact;
+- canonical identity is checked before staging and immediately before materialization;
+- staged candidate must equal the reviewed canonical identity;
+- successful target mode must equal desired `0755`;
+- proof/receipt failure uses bounded rollback;
+- rollback restore requires post-materialization candidate content+mode to still match before overwrite;
+- no generic materializer, multi-file engine, tree sync, daemon, or reconciliation engine was introduced.
+
+Dependency boundary remains:
+- `ds` is an independent Drive Sync interface, not absorbed into this slice;
+- `/usr/bin/openbox-session` is package-owned by `openbox 3.6.1-14`;
+- no deeper Drive Sync debugging is authorized by this promotion.
+
+Epistemic state:
+- FACT: promotion content, desired executable mode, direct dependencies, and bounded deployment semantics are known;
+- GAP: local checkout has not yet synchronized the promotion/wrapper, and actual-machine wrapper syntax/validate/observe/preflight have not yet run;
+- CONFLICT: none;
+- UNKNOWN-GAP: none.
+
 ## NEXT STEP
 
-A genuine operator promotion decision is required for `~/.local/bin/openbox-session-start`.
+Synchronize the local canonical checkout only if clean and fast-forwardable, then run actual-machine read-only proof for `pilot/openbox-session-start.sh`.
 
-Decision:
-- A — promote the exact current 188-byte executable unchanged as portable operator-approved desired intent, preserving exact bytes and mode semantics. No cleanup, shell-hardening, trap changes, Drive Sync redesign, error-policy change, comment change, historical import, or abstraction/generalization.
-- B — do not promote exact live unchanged; desired session-wrapper behavior must change before canonicalization.
+Required batch:
+- local sync safety proof;
+- wrapper `bash -n`;
+- canonical SHA-256 and size;
+- `validate`;
+- `observe`;
+- `preflight`.
 
-No live mutation is authorized by either decision.
+Do not execute `openbox-session-start` itself.
+Do not run `prepare-rollback` or `apply` until this read-only proof is evaluated.
+Do not debug Drive Sync or capture `~/.xinitrc` yet.
 
 ## PROOF EXPECTED
 
-If A:
-- canonical payload is byte-for-byte identical to the captured live script;
-- SHA-256 remains `bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
-- executable intent is preserved;
-- representation is portable under current evidence;
-- Drive Sync remains an independent component boundary;
-- no live mutation occurs during promotion.
+Expected if live state has not changed:
+- local checkout fast-forwards cleanly;
+- wrapper syntax PASS;
+- canonical identity equals `sha256:bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
+- canonical size is `188` bytes;
+- candidate validation PASS;
+- receipt `NO_RECEIPT`;
+- canonical/live MATCH;
+- reviewed live mode `0755`;
+- desired target mode `0755`;
+- expected content delta empty.
 
-If B:
-- establish only the exact operator-requested semantic delta before creating a canonical candidate.
+If these PASS, the next deterministic step is concrete rollback preparation followed by the explicit live-mutation approval gate.
