@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: IMPLEMENTATION PLANNING
-Status: NON-MUTATING ALACRITTY PILOT BUILT — CANONICAL PAYLOAD PROMOTION / READ-ONLY PREFLIGHT NEXT
+Status: ALACRITTY PROMOTION APPROVED — EXACT LIVE CAPTURE REQUIRED BEFORE CANONICAL MATERIALIZATION
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4196,7 +4196,9 @@ Canonical implementation:
 - repository commit carrying the current implementation: `991c377a3176819c6e998c07299ee0c81aaf3142`;
 - current Git blob SHA for the script: `98c0b40dceb1403a81bd8a80f302943ec2ca0111`;
 - canonical native payload path selected by primitive-first implementation detail: `desired/portable/alacritty/alacritty.toml`;
-- that canonical payload file is intentionally ABSENT at this checkpoint because no explicit operator promotion of live Alacritty bytes has occurred;
+- operator explicitly approved promotion policy A on 2026-09-19: exact current live Alacritty bytes, unchanged, are the desired canonical candidate;
+- promotion forbids cleanup, normalization, reformatting, modernization, or setting changes;
+- the canonical payload file remains ABSENT only because the exact current live bytes have not yet been captured into this session/repository; summaries or historical dotfiles must not be used to reconstruct them;
 - managed live target remains `~/.config/alacritty/alacritty.toml`;
 - generated state root is `${XDG_STATE_HOME:-$HOME/.local/state}/personal-arch-v2/alacritty`;
 - latest-successful receipt is exactly one SHA-256 content identity at `latest-successful.sha256`; it stores no payload, secret value, or deployment history;
@@ -4234,12 +4236,20 @@ The tested sandbox source Git blob SHA was compared against the canonical GitHub
 
 ### GAP
 
-One genuine operator-owned gap remains before live read-only preflight:
-- no exact canonical Alacritty payload has been explicitly promoted yet.
+The operator-owned promotion policy gate is CLOSED.
 
-Persisted live evidence says the current GREEN live Alacritty file is a migration-input candidate and is self-contained, but observed GREEN is not equivalent to desired intent. The exact live bytes therefore must not be reconstructed from summaries or copied into canonical automatically.
+One evidence gap remains before canonical materialization:
+- the exact current bytes of `~/.config/alacritty/alacritty.toml` must be captured read-only from the live machine after this approval.
 
-The actual installed Alacritty binary has also not yet been run against a canonical candidate in this implementation checkpoint; the selected validator is supported by upstream CLI documentation, while actual-machine acceptance will be proven by the later read-only validation/preflight.
+The persisted historical live summary and prior Git blob identity are insufficient to reconstruct exact current bytes safely. Therefore the repository must not synthesize the canonical payload from summaries or historical dotfiles.
+
+Promotion semantics are now:
+- before approval: observed live GREEN → migration-input candidate;
+- after approval: exact live content captured from the current target → operator-approved canonical desired candidate;
+- if the live target changes before capture, the newly captured exact current live content is the candidate because the approval explicitly targets current live bytes unchanged;
+- once that exact capture is materialized into canonical, later live changes are handled by the existing fail-closed precondition semantics and do not reverse-sync into canonical.
+
+The actual installed Alacritty binary has also not yet been run against the resulting canonical candidate; that remains part of the subsequent read-only validation/preflight batch.
 
 ### GREEN
 
@@ -4319,40 +4329,31 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-The pilot mechanism is built and Stage 4 live apply is still NOT authorized.
+Promotion policy A is APPROVED and persisted.
 
-Next genuine decision boundary: explicit canonical-payload promotion for Alacritty.
+Next exact step is read-only capture of the current live Alacritty target bytes and identity. This is required because the canonical repository does not contain the exact live payload and the assistant has no direct access to the operator's local filesystem.
 
-Current canonical state:
-- `desired/portable/alacritty/alacritty.toml` = ABSENT;
-- latest successful Personal Arch v2 deployment receipt = not created by this implementation session;
-- observed live Alacritty remains the previously proven GREEN migration-input candidate.
+Required capture must establish in one bounded read-only step:
+- target still exists as the expected regular non-symlink file;
+- SHA-256 exact content identity;
+- current file mode;
+- exact file bytes in a lossless transport form.
 
-Do not run live preflight until exact operator-approved canonical bytes exist.
+After that evidence is returned:
+1. verify the capture internally;
+2. create `desired/portable/alacritty/alacritty.toml` byte-for-byte with no normalization;
+3. verify canonical SHA-256 equals captured live SHA-256;
+4. persist the capture/promotion proof;
+5. run the actual-machine read-only `validate` / `observe` / `preflight` batch;
+6. STOP before Stage 4 `apply` and present the mutation packet for explicit approval.
 
-Once promotion is explicit and the canonical file exists, the next safe batch is read-only:
-1. `bash pilot/alacritty.sh validate`;
-2. `bash pilot/alacritty.sh observe`;
-3. `bash pilot/alacritty.sh preflight`.
-
-These may be batched because they are read-only, independently relevant to the same mutation gate, and no result of one determines whether another should exist.
-
-After that batch, STOP before `apply` and present the concrete Stage 4 mutation packet:
-- target path;
-- exact before/after content delta;
-- validated canonical identity;
-- reviewed live SHA-256 precondition;
-- preserved target mode;
-- exact generated rollback path semantics;
-- proof that rollback capture logic is usable;
-- post-apply validation/proof command;
-- receipt success/failure ordering;
-- exact apply command bound to the reviewed precondition.
+Stage 4 live mutation remains NOT authorized.
 
 ## PROOF EXPECTED
 
 Before asking for the first live target mutation approval, remaining proof is:
-- exact operator-approved canonical Alacritty payload exists in the canonical repository;
+- exact current live Alacritty bytes are captured after promotion approval;
+- canonical payload is created byte-for-byte from that capture with identical SHA-256;
 - actual-machine native candidate validation PASS;
 - actual-machine read-only observation reports canonical / receipt / live relations;
 - actual-machine preflight reports exact target delta and reviewed live precondition without mutating the target;
