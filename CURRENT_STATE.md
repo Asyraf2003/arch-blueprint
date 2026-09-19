@@ -121,7 +121,12 @@ Operator decision:
 - dead `W-e → kfmclient openProfile filemanagement` is classified as stale defect and must not be promoted;
 - `kfmclient` does not resolve in live PATH;
 - working `W-f → thunar` remains preserved;
-- no unrelated cleanup, reformat, normalization, or binding changes are authorized.
+- exact validated candidate SHA-256 `4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889` is APPROVED for promotion as HOST-SCOPED desired intent for `zenbook`;
+- approved desired mode is `0644`;
+- literal `/home/asyraf/...` paths remain unchanged and are the reason this representation is host-scoped;
+- `secure-launch`, `/home/asyraf/bin/android`, `/home/asyraf/bin/ss`, and `/home/asyraf/.config/rofi/emoji-grid.rasi` remain external dependency boundaries;
+- no abstraction/template to `$HOME`, cleanup, normalization, reformatting, keybinding redesign, or unrelated dependency promotion is authorized;
+- removal of dead `W-e` is the only approved behavior/content change.
 
 Bounded candidate:
 - source baseline was rechecked against the reviewed live SHA-256 before candidate creation;
@@ -159,7 +164,7 @@ CONFLICT:
 - none currently blocking this boundary.
 
 GAP:
-- no technical dependency GAP currently blocks the rc.xml candidate promotion-intent decision.
+- promotion intent is closed; exact candidate bytes currently exist only on the operator machine at `/tmp/rc.xml.candidate` and must be imported losslessly into the canonical repo before the deployment wrapper can be validated against the promoted payload.
 
 UNKNOWN-GAP:
 - none. Do not reopen broad Discovery.
@@ -179,10 +184,11 @@ Do not harden or clean these while the selected rc.xml boundary remains valid.
 
 Continue from the validated candidate, not from exact-current live rc.xml.
 
-1. present the operator promotion-intent gate for candidate SHA-256 `4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889`;
-2. preserve secure-launch/auth and the three local-only direct-path dependencies as explicit external/dependent boundaries rather than absorbing them into rc.xml ownership;
-3. do not re-run the rejected exact-current hash/deployment path;
-4. no live rc.xml mutation is authorized before the normal ownership/candidate/rollback/preflight/apply/proof gates and explicit mutation approval.
+1. import the exact approved `/tmp/rc.xml.candidate` bytes into `desired/host/zenbook/openbox/rc.xml` with hash preserved exactly;
+2. then build the bounded `pilot/openbox-rcxml.sh` deployment path by reusing the proven regular-file deployment class, with XML validation via `xmllint --noout`, target `~/.config/openbox/rc.xml`, desired mode `0644`, and slice-specific state/temporary names;
+3. validate canonical identity and wrapper behavior read-only before any live mutation;
+4. preserve external dependency boundaries without absorbing them into rc.xml ownership;
+5. no live rc.xml mutation is authorized before rollback/preflight/apply/proof gates and explicit mutation approval.
 
 Do not:
 - mutate rc.xml, secure-launch, PAM/auth/Howdy, or historical dotfiles;
