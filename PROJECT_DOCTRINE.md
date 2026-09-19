@@ -272,9 +272,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: IMPLEMENTATION PLANNING — STAGE 2 READ-ONLY OBSERVATION / VALIDATION PLANNING.
+Current phase: IMPLEMENTATION PLANNING — STAGE 3 DEPLOYMENT MECHANISM PLANNING.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stage 1 — Representation Decisions is CLOSED. Stage 2 — Read-only Observation / Validation Planning is active. This does not authorize live mutation; targeted read-only discovery remains allowed only for a concrete decision-relevant GAP/UNKNOWN-GAP.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1 and 2 are CLOSED. Stage 3 — Deployment Mechanism Planning is active. This does not authorize live mutation; targeted read-only discovery remains allowed only for a concrete decision-relevant GAP/UNKNOWN-GAP.
 
 ### Architecture Planning objective
 
@@ -427,7 +427,7 @@ Implementation-specific status belongs with the implementation or boundary it de
 ## 8. CURRENT KNOWN DECISIONS
 
 - Live base: Arch Linux.
-- Broad Discovery is CLOSED; Architecture Planning Boundaries 1–10 are CLOSED; final synthesis is approved; Implementation Planning Stage 1 is CLOSED and Stage 2 is active.
+- Broad Discovery is CLOSED; Architecture Planning Boundaries 1–10 are CLOSED; final synthesis is approved; Implementation Planning Stages 1 and 2 are CLOSED and Stage 3 is active.
 - Arch is the target base for this Personal Arch v2 architecture version under current evidence; base selection remains reopenable only on accumulated architectural pressure.
 - Nix/NixOS and Gentoo/source-level mechanisms may be considered only at concrete evidence-backed boundaries.
 - Dotfiles are historical/reference unless live evidence proves active ownership for a specific path.
