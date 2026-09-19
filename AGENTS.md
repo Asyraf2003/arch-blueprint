@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; BASH_PROFILE PROMOTED + BOUNDED WRAPPER BUILT; ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; BASH_PROFILE ACTUAL-MACHINE PREFLIGHT PASS; CONCRETE ROLLBACK PREPARATION NEXT.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty and Bashrc slices without generalizing them into framework machinery. Current `~/.bash_profile` exact-live promotion is complete as portable intent; a slice-specific corrected wrapper is built. Next obtain clean local sync plus actual-machine read-only syntax/validate/observe/preflight proof before rollback preparation or mutation.
+preserve the closed GREEN Alacritty and Bashrc slices without generalizing them into framework machinery. Current `~/.bash_profile` actual-machine preflight is PASS with corrected canonical/live binding semantics. Next prepare the exact rollback artifact, then stop at the explicit Bash-profile mutation approval gate.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -262,7 +262,7 @@ Current direction:
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Current task:
-Stage 5 `~/.bashrc` is GREEN / CLOSED. `~/.bash_profile` exact-live promotion is approved at `desired/portable/bash/bash_profile`, SHA-256 `f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`. `pilot/bash-profile.sh` is slice-specific and uses corrected apply semantics requiring both reviewed canonical and live identities. Next: safe local sync + actual-machine read-only proof. Do not run prepare-rollback or apply yet. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
+Stage 5 `~/.bash_profile` actual-machine preflight is PASS: canonical/live MATCH at SHA-256 `f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`, mode 0644, zero delta, NO_RECEIPT, corrected wrapper syntax/validation PASS. Next: prepare the concrete rollback artifact from the reviewed live state. Do not run apply before explicit mutation approval. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
 
 Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
 
