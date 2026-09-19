@@ -3794,6 +3794,128 @@ Still undecided:
 No receipt storage is created now.
 
 
+### Implementation Planning Stage 2 Decision 11 — initial canonical candidate provenance
+
+Status: DECISION PENDING.
+
+Exact scope:
+Choose the provenance policy for the first canonical Alacritty candidate. This decides what source is eligible to become the initial desired-state candidate; it does not copy or promote anything now.
+
+Relevant FACT:
+- current live Alacritty is GREEN, self-contained, user-owned, and not exactly recoverable from historical dotfiles;
+- historical dotfiles Alacritty content differs and is explicitly non-authoritative;
+- Boundary 8 permits live-first experimentation/migration input but requires explicit operator promotion before observed state becomes canonical intent;
+- existing GREEN must not be normalized merely to match historical repository state.
+
+Options:
+A. **Historical-source bootstrap**
+   - use historical dotfiles Alacritty content as the initial canonical candidate;
+   - conflicts with current authority hierarchy unless the operator explicitly chooses to restore historical behavior.
+B. **Current-live-as-candidate, explicit promotion required**
+   - treat current live Alacritty content/behavior as migration-input evidence and the default source for constructing the initial candidate;
+   - it remains observed/candidate state until explicitly reviewed/promoted;
+   - no automatic copy/live-to-canonical synchronization is implied.
+C. **Redesign from scratch before pilot**
+   - create new desired Alacritty behavior independent of both current live and historical state;
+   - increases change surface before the deployment mechanism itself has been proven.
+
+Recommendation: B.
+
+Consequence:
+The pilot preserves current GREEN behavior by default while remaining epistemically correct: current live is not canonical until an explicit promotion step accepts it.
+
+Still undecided:
+- exact canonical file/path;
+- exact content capture/review procedure;
+- whether any current setting is intentionally changed before first deployment;
+- promotion command/tool.
+
+No live Alacritty file is copied, read back, edited, or promoted now.
+
+### Implementation Planning Stage 2 Decision 12 — minimal successful-receipt identity
+
+Status: DECISION PENDING.
+
+Exact scope:
+Define the minimum identity semantics a successful deployment receipt must carry so later observation can know what content was intentionally deployed. This does not choose hash algorithm, schema, path, or storage implementation.
+
+Relevant FACT:
+- receipt must be minimal and evidence-oriented;
+- Git owns desired-state history;
+- Decision 8 keeps exact content identity useful as deployment/comparison evidence;
+- one Git revision may contain changes for multiple managed targets, so repository revision alone does not necessarily identify the exact deployed target content;
+- receipt must not store secret values or become a snapshot/history database.
+
+Options:
+A. **Canonical revision identity only**
+   - record only the canonical Git revision associated with deployment;
+   - simple, but weak for identifying exact per-target content in partial/sliced deployments.
+B. **Exact deployed-content identity + optional canonical revision context**
+   - receipt must identify the exact intentionally deployed content for its managed unit without storing the content itself;
+   - canonical Git revision may be included as useful provenance/context but is not sufficient by itself;
+   - exact identity mechanism remains undecided.
+C. **Full deployed-content snapshot in receipt**
+   - store the deployed source payload inside receipt state;
+   - duplicates canonical content and pushes receipt toward a secondary state database.
+
+Recommendation: B.
+
+Consequence:
+Receipt can later distinguish `this exact content was intentionally deployed` without duplicating Git or storing the file/secret payload.
+
+Still undecided:
+- hash/content-ID algorithm;
+- receipt schema/path;
+- whether Git revision context is mandatory or optional in implementation;
+- target/slice granularity;
+- file metadata identity fields.
+
+No receipt is created now.
+
+### Implementation Planning Stage 2 Decision 13 — three-state observation relation model
+
+Status: DECISION PENDING.
+
+Exact scope:
+Define which relations the read-only observer must distinguish among canonical desired, latest successful deployment receipt, and observed live. This is semantic output, not UI/tooling.
+
+Relevant FACT:
+- Decision 7 established three distinct state classes;
+- Decision 9 permits canonical=X, receipt=NONE, live=Y before first deployment;
+- live-first experimentation permits canonical=X, receipt=X, live=Y;
+- canonical intent may change after deployment, yielding canonical=Y, receipt=X, live=X before the next deployment;
+- collapsing these cases into a single `drift/no-drift` bit loses decision-relevant provenance.
+
+Options:
+A. **Canonical-vs-live only**
+   - observer reports whether current live matches current desired state;
+   - cannot distinguish pending desired change from post-deployment live divergence.
+B. **Explicit three-state relations**
+   - observer distinguishes at minimum:
+     - canonical vs latest successful deployed identity;
+     - latest successful deployed identity vs observed live;
+     - canonical vs observed live as current convergence observation;
+   - NO-RECEIPT remains an explicit state rather than fabricated equality;
+   - semantic labels remain boundary-specific where exact-content relations do not establish behavior.
+C. **Generalized state graph/event model**
+   - represent arbitrary historical states/transitions and deployment events;
+   - exceeds the current minimal receipt/checkpoint requirement.
+
+Recommendation: B.
+
+Consequence:
+The observer can tell apart `desired changed but live still equals last deployment`, `live changed after deployment`, `never deployed`, and `currently converged` without creating a reconciliation engine.
+
+Still undecided:
+- report labels/UX;
+- exit codes;
+- serialization format;
+- exact content-ID comparison implementation;
+- semantic drift messages.
+
+No observer is executed or implemented now.
+
+
 ## DECISIONS
 
 - Operator workflow decision: Implementation Planning decision gates are batched by dependency graph; independent evidence-sufficient non-mutating gates should be presented together, while dependent gates wait for prerequisites.
@@ -3846,17 +3968,38 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Stage 2 Decisions 8–10 are CLOSED.
+Stage 2 independent decision batch:
 
-Derive the next independent Stage 2 batch from the closed Alacritty pilot, layered comparison semantics, NO-RECEIPT bootstrap state, and latest-successful receipt semantics.
+- Decision 11 — initial canonical candidate provenance for Alacritty:
+  - A historical dotfiles source;
+  - B current live as migration-input candidate, with explicit promotion required;
+  - C redesign from scratch before pilot.
+  - Recommendation: B.
 
-Do not mutate the live machine.
+- Decision 12 — minimal successful-receipt identity:
+  - A canonical Git revision only;
+  - B exact deployed-content identity plus optional canonical revision context, without storing content itself;
+  - C full deployed-content snapshot in receipt.
+  - Recommendation: B.
+
+- Decision 13 — three-state observation relation model:
+  - A canonical-vs-live only;
+  - B explicit canonical↔deployed, deployed↔live, and canonical↔live relations with NO-RECEIPT as a real state;
+  - C generalized state/event graph.
+  - Recommendation: B.
+
+These three gates are independent, evidence-sufficient, non-mutating, and preserve existing GREEN.
+
+Do not create additional gates for validator command choice, hash algorithm, report formatting, exit codes, receipt path/schema, or target/slice granularity yet; those remain implementation details or depend on the later deployment-unit decision.
+
+No live mutation or live-to-canonical copy is authorized.
+
 ## PROOF EXPECTED
 
 Selections must preserve:
-- desired / last-intentionally-deployed / observed-live separation;
-- no fabricated deployment provenance;
-- no reverse synchronization;
-- receipt remains generated minimal evidence, not canonical intent or generalized history/reconciliation storage;
-- exact content difference remains distinguishable from semantic drift;
-- existing GREEN unchanged.
+- current live GREEN as observed evidence, not automatic canonical intent;
+- historical dotfiles remain non-authoritative;
+- receipt remains minimal generated deployment evidence;
+- desired/deployed/observed provenance remains distinguishable;
+- no fabricated receipt, reverse sync, generalized history database, or reconciliation engine;
+- no live mutation.
