@@ -3207,7 +3207,7 @@ Phase transition to implementation is still BLOCKED pending explicit operator re
 
 ### Implementation Planning Stage 1 Decision 1 — canonical repository topology
 
-Status: DECISION PENDING.
+Status: DECIDED — A.
 
 Persisted repository evidence:
 - `Asyraf2003/arch-blueprint` exists, is private, and is already the canonical project repository for doctrine/current-state decisions;
@@ -3242,6 +3242,18 @@ C. **Three canonical repositories**
    - current empty `dotfiles-private` and current project goal do not provide evidence requiring this complexity.
 
 Current evidence favors A because the existing canonical repo is already private and capable of holding operator-intent representations, while credentials/native security state remain excluded by ownership semantics rather than merely hidden by repository privacy.
+
+Operator decision:
+- `arch-blueprint` [PRIVATE] is the single canonical repository for operator-authored desired state in Personal Arch v2;
+- it owns canonical architecture, operator-authored system intent, operator-authored user-session intent, package/capability intent, service/lifecycle intent, and private human-authored desired configuration when that configuration is genuinely operator intent;
+- `dotfiles` [PUBLIC] remains historical/reference, is not canonical, and its old machinery must not be reactivated automatically; it may later be evaluated only as a derived/publication output if a concrete public-portable-dotfiles requirement exists;
+- `dotfiles-private` [PRIVATE] is not canonical and remains unused unless a future concrete ownership/security/distribution/lifecycle requirement justifies a separate repository;
+- single canonical repository does NOT mean repository ownership of all machine state;
+- Boundary 3–7 ownership remains intact: generated credentials, cryptographic key material, authentication/biometric enrollment, package databases, generated systemd state, runtime state, project dependencies, personal data backups, and native application-owned generated state remain outside ordinary canonical repository ownership;
+- repository splitting requires a concrete ownership, security, publication, access-control, or lifecycle reason; categorization alone is insufficient;
+- no files may now be moved from `dotfiles`, historical machinery deleted/archived, `dotfiles-private` populated, symlinks created, config deployed, or live state reconciled;
+- existing GREEN remains contract.
+
 
 Important non-decisions:
 - exact directory layout inside the selected repository;
@@ -3305,15 +3317,17 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Stage 1 Decision 1 — canonical repository topology:
+Stage 1 Decision 1 is CLOSED.
 
-- A — use the existing private `arch-blueprint` repository as the single canonical desired-state repository; keep public `dotfiles` historical/reference or future derived publication only, and leave `dotfiles-private` unused unless later evidence requires it;
-- B — split canonical ownership between private `arch-blueprint` and a bounded public portable-user-config subset in `dotfiles`;
-- C — use three canonical repositories: architecture/system, public portable user config, and private overlay.
+Open Stage 1 Decision 2 around portable vs host-specific desired-state representation inside the single canonical `arch-blueprint` repository.
 
-Current evidence favors A because it minimizes permanent source-of-truth/reconciliation machinery and does not weaken the lifecycle separation already established for credentials/generated security state.
+This decision must establish representation semantics only:
+- what belongs to portable operator intent;
+- what belongs to host-specific operator intent;
+- what must remain outside canonical desired-state representation because it is generated/runtime/native-owned;
+- whether host specificity is represented explicitly or inferred implicitly.
 
-This is a representation decision only. No repository migration, copying, cleanup, deployment, or live mutation follows until the operator selects a branch.
+Do not choose deployment tooling or migrate files yet.
 
 ## PROOF EXPECTED
 
