@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: IMPLEMENTATION PLANNING
-Status: ALACRITTY STAGE 4 MUTATION GATE READY — EXPLICIT OPERATOR APPROVAL REQUIRED
+Status: ALACRITTY STAGE 4 APPLY REPORTED PASS — INDEPENDENT POST-APPLY OBSERVATION REQUIRED
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4419,27 +4419,39 @@ Stage 4 proposed mutation semantics:
 
 All pre-apply gates required by the current pilot contract are now proven. The only remaining gate is explicit operator approval of this exact Stage 4 mutation.
 
+
+## ALACRITTY STAGE 4 APPLY EXECUTION REPORT
+
+Operator executed the prepared Stage 4 apply command.
+
+Reported command output:
+- `apply=PASS`;
+- `post_apply_proof=PASS`;
+- `receipt=UPDATED`.
+
+This proves the pilot wrapper completed its internal success path, including internal post-apply proof and receipt update, according to the executed implementation.
+
+The deployment is not yet declared fully CLOSED from external observation alone. One independent read-only closure batch remains to verify:
+- canonical / receipt / live all MATCH;
+- receipt contains only the deployed SHA-256;
+- target mode remains `0644`;
+- the consumed rollback artifact no longer exists.
+
+No further mutation is authorized or needed for this closure step.
+
 ## NEXT STEP
 
-Stage 4 mutation gate is READY but NOT YET APPROVED.
+Run one independent read-only post-apply closure batch.
 
-Exact proposed apply command:
+Required proof:
+1. `observe` reports canonical / receipt / live all MATCH;
+2. target SHA-256 remains the deployed identity;
+3. target mode remains `0644`;
+4. receipt contains exactly the deployed SHA-256 identity and no payload;
+5. the consumed rollback artifact `rollback.pending.anPYGb` is absent.
 
-`bash pilot/alacritty.sh apply --expect-live sha256:8812bdb3318ee9d4bdf9338c94e24ca1a46ad6a492b347bf89abfbfb61b1efe8 --expect-mode 644 --rollback /home/asyraf/.local/state/personal-arch-v2/alacritty/rollback.pending.anPYGb`
-
-Do not execute this command until the operator explicitly approves this exact Stage 4 mutation.
+Do not perform any further mutation during this closure proof.
 
 ## PROOF EXPECTED
 
-After explicit approval and apply execution:
-- `apply=PASS`;
-- `post_apply_proof=PASS`;
-- `receipt=UPDATED`;
-- subsequent read-only observation must report canonical / receipt / live all MATCH;
-- receipt must contain the deployed SHA-256 identity and no payload;
-- consumed rollback artifact must no longer remain after successful completion.
-
-If apply exits nonzero:
-- do not claim deployment success;
-- retain the previous successful-receipt semantics (currently NO_RECEIPT unless evidence changes);
-- inspect the exact failure/rollback output before any next action.
+If all five checks PASS, the Alacritty pilot deployment can be marked GREEN/CLOSED and its mechanism becomes proven for this one concrete slice only. Do not generalize beyond this slice without another concrete case.
