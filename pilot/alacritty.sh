@@ -216,10 +216,10 @@ apply_candidate() {
 usage() {
     cat <<'USAGE'
 Usage:
-  pilot/alacritty.sh observe
-  pilot/alacritty.sh validate
-  pilot/alacritty.sh preflight
-  pilot/alacritty.sh apply --expect-live sha256:<HEX>
+  bash pilot/alacritty.sh observe
+  bash pilot/alacritty.sh validate
+  bash pilot/alacritty.sh preflight
+  bash pilot/alacritty.sh apply --expect-live sha256:<HEX>
 
 observe, validate, and preflight do not mutate the managed live target.
 apply mutates the live target and MUST NOT run without explicit Stage 4 operator approval.
