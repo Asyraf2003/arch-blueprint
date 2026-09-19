@@ -3982,6 +3982,130 @@ Intentionally carried implementation details:
 These are not Stage 2 operator-policy gates and must be resolved only when causal in the appropriate implementation design.
 
 
+### Implementation Planning Stage 3 Decision 14 — deployment mechanism class
+
+Status: DECISION PENDING.
+
+Exact scope:
+Select the mechanism class for canonical → live materialization of the Alacritty pilot. This decides architectural shape, not the exact command/tool implementation.
+
+Relevant FACT:
+- Boundary 2 requires explicit materialized deployment and separate canonical/live identity;
+- symlink/source-runtime identity was rejected by architecture;
+- continuous reconciliation/config-management engines were not selected;
+- Alacritty pilot is one ordinary user-owned native config file;
+- the project goal prefers the least permanent machinery satisfying the proven need.
+
+Options:
+A. **Minimal deterministic file materializer**
+   - explicit one-way canonical → target materialization for managed file slices;
+   - native file content remains the payload;
+   - preflight, rollback capture, apply, proof, and receipt semantics are layered around the operation;
+   - exact underlying primitive (`install`, copy+rename, another standard primitive, or a small wrapper) remains implementation detail.
+B. **Tree synchronization mechanism as primary deployment model**
+   - synchronize broader directory trees from canonical to live;
+   - convenient for many files but increases accidental-scope/overwrite pressure for the single-file pilot.
+C. **General configuration-management/reconciliation engine**
+   - introduce a generalized deployment framework/controller now;
+   - exceeds current evidence and conflicts with the no-continuous-reconciliation direction.
+
+Recommendation: A.
+
+Consequence:
+The pilot proves the smallest reusable materialization contract without prematurely choosing a broad config-management framework. Generalization is earned only after multiple slices prove the same need.
+
+Still undecided:
+- exact command/tool;
+- wrapper language, if any;
+- canonical/target path schema;
+- metadata declaration format;
+- multi-file batching implementation;
+- privileged deployment path for later system files.
+
+No file is deployed now.
+
+### Implementation Planning Stage 3 Decision 15 — preflight conflict / stale-observation policy
+
+Status: DECISION PENDING.
+
+Exact scope:
+Define what happens if the live target changes between read-only preflight/review and apply, or otherwise differs from the live precondition the apply was approved against.
+
+Relevant FACT:
+- live-first experimentation is valid;
+- automatic reverse sync is forbidden;
+- G4 requires unexpected live conflict to STOP rather than be implicitly overwritten;
+- current live may diverge from canonical for legitimate reasons;
+- blindly overwriting a newly changed live file would destroy unreviewed candidate state.
+
+Options:
+A. **Last-writer-wins overwrite**
+   - deployment writes canonical content regardless of intervening live changes.
+B. **Fail-closed optimistic precondition**
+   - preflight records/derives the exact live precondition identity it inspected;
+   - apply proceeds only if the target still matches that approved precondition (or an explicitly defined expected absence);
+   - if live changed after preflight, STOP and re-observe/review;
+   - no lock daemon or background reconciliation is required.
+C. **Persistent lock/managed-state enforcement**
+   - lock or continuously guard managed files against live changes;
+   - conflicts with allowed live-first experimentation and adds permanent machinery.
+
+Recommendation: B.
+
+Consequence:
+A reviewed canonical delta cannot silently overwrite a live experiment/change that appeared after review. The system behaves like optimistic concurrency rather than reconciliation.
+
+Still undecided:
+- exact precondition identity algorithm;
+- time window between preflight and apply;
+- CLI UX when conflict occurs;
+- whether preflight/apply are one command or two phases;
+- filesystem race-handling primitive.
+
+No lock or precondition state is created now.
+
+### Implementation Planning Stage 3 Decision 16 — pilot rollback capture semantics
+
+Status: DECISION PENDING.
+
+Exact scope:
+Define what rollback material must exist before the first live Alacritty apply, especially because first deployment has NO-RECEIPT and current GREEN live content may not yet exist in canonical history.
+
+Relevant FACT:
+- G3 requires rollback/recovery path before mutation;
+- first deployment explicitly has NO-RECEIPT;
+- current live Alacritty is GREEN observed state but is not automatically canonical;
+- Git history alone cannot guarantee restoration of the exact pre-apply live file on the first deployment;
+- whole-system snapshot semantics were rejected as the primary recovery model.
+
+Options:
+A. **Canonical-history-only rollback**
+   - rollback always redeploys a prior Git revision;
+   - insufficient for the first pilot if the exact pre-apply GREEN state is not yet canonical.
+B. **Bounded pre-apply rollback capture**
+   - before mutation, capture the exact current managed target state needed to restore the slice if apply/proof fails;
+   - rollback capture is generated/transient recovery state, not canonical desired state and not a generalized backup system;
+   - for a single regular user config file, capture only the target content plus metadata actually required for correct restoration;
+   - retention after a successful proof/checkpoint is an implementation detail unless later recovery requirements justify more.
+C. **Whole-filesystem/system snapshot before every deployment**
+   - strongest blanket rollback but far beyond pilot blast radius and layered-recovery policy.
+
+Recommendation: B.
+
+Consequence:
+The first pilot can restore the exact pre-apply GREEN target even before Personal Arch v2 has any successful deployment receipt, without inventing global snapshot machinery.
+
+Still undecided:
+- rollback artifact path/format;
+- exact metadata fields;
+- retention after successful proof;
+- cleanup timing;
+- restoration command;
+- rollback behavior once a prior successful canonical/deployed state exists.
+
+No rollback artifact is created now.
+
+
 ## DECISIONS
 
 - Operator workflow decision: Implementation Planning decision gates are batched by dependency graph; independent evidence-sufficient non-mutating gates should be presented together, while dependent gates wait for prerequisites.
@@ -4034,29 +4158,41 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Stage 2 is CLOSED.
+Stage 3 independent decision batch:
 
-Enter Stage 3 — Deployment Mechanism Planning.
+- Decision 14 — deployment mechanism class:
+  - A minimal deterministic one-way file materializer;
+  - B tree synchronization as primary model;
+  - C generalized config-management/reconciliation engine.
+  - Recommendation: A.
 
-Stage 3 exact goal:
-- define explicit canonical → live materialization semantics for the Alacritty pilot;
-- define non-destructive dry-run/preflight behavior before any live apply;
-- define conflict handling and directionality so no live → canonical reverse sync occurs;
-- define pilot rollback path before first mutation;
-- define successful receipt update timing only after required live proof passes;
-- choose the least permanent deployment machinery that satisfies these contracts.
+- Decision 15 — preflight conflict/stale-observation policy:
+  - A last-writer-wins overwrite;
+  - B fail-closed optimistic precondition: apply only if live still matches the reviewed preflight state;
+  - C persistent lock/enforcement.
+  - Recommendation: B.
 
-Use dependency-graph batching. Present every independent evidence-sufficient non-mutating Stage 3 decision together.
+- Decision 16 — pilot rollback capture semantics:
+  - A canonical-history-only rollback;
+  - B bounded pre-apply capture of the exact current managed target state needed for restoration;
+  - C whole-system snapshot before deployment.
+  - Recommendation: B.
+
+Deterministic consequences that are NOT separate gates:
+- successful receipt update occurs only after apply plus required live proof succeed;
+- failed apply/proof never advances the successful receipt;
+- deployment direction remains canonical → live only;
+- reverse sync remains forbidden.
 
 No live mutation is authorized.
 
 ## PROOF EXPECTED
 
-Before any Stage 3 implementation or Stage 4 live pilot, prove in planning that:
-- direction is canonical → live only;
-- dry-run/preflight can expose expected delta without mutation;
-- unrelated live drift/conflict causes STOP rather than implicit overwrite;
-- rollback target/path exists before apply;
-- failed deployment cannot advance successful receipt;
-- successful receipt is updated only after deployment and required live proof succeed;
-- current GREEN remains preserved.
+Selections must preserve:
+- materialized canonical/live separation;
+- no symlink identity or continuous reconciliation;
+- no overwrite of unreviewed intervening live changes;
+- rollback path exists before first mutation;
+- failed attempts preserve the previous successful receipt;
+- exact tool choice remains proportional to the pilot rather than becoming a premature framework;
+- existing GREEN unchanged.
