@@ -3648,6 +3648,119 @@ Still undecided:
 No receipt is created now.
 
 
+### Implementation Planning Stage 2 Decision 8 — observed-state comparison semantics
+
+Status: DECISION PENDING.
+
+Exact scope:
+Define how read-only observation distinguishes exact source/content difference from semantic drift for canonical-owned native files, beginning with the Alacritty pilot. This does not choose a diff/hash/parser tool.
+
+Relevant FACT:
+- Boundary 8 already states byte difference does not automatically equal semantic drift;
+- Decision 3 selected native-source-first representation;
+- the Alacritty pilot is a fully operator-owned native TOML file with no proven include/import/delegation;
+- deployment receipts need enough evidence to identify intentional deployed content, while live observation must remain capable of reporting later divergence.
+
+Options:
+A. **Exact-content-only comparison**
+   - byte/hash identity is the sole drift criterion;
+   - simple, but conflates harmless textual differences with semantic drift.
+B. **Layered content + semantic observation**
+   - exact content identity/difference may be recorded as factual content state;
+   - semantic drift is evaluated separately using boundary-native meaning/validation when decision-relevant;
+   - an exact-content mismatch is not silently ignored, but it is not automatically labeled behavioral/semantic drift;
+   - no generic semantic-normalization engine is implied.
+C. **Semantic-only normalized comparison**
+   - ignore exact content identity and compare only normalized/effective semantics;
+   - loses simple source/deployment identity and requires stronger parser/normalization machinery.
+
+Recommendation: B.
+
+Consequence:
+For the pilot, observation can say `content differs` without pretending that the machine behavior necessarily differs. Deployment identity can still use exact content evidence where useful, while semantic validation remains boundary-specific.
+
+Still undecided:
+- hash algorithm;
+- diff tool;
+- parser/native validator;
+- semantic normalization rules, if any;
+- display/report format;
+- exact receipt evidence fields.
+
+No live comparison is run now.
+
+### Implementation Planning Stage 2 Decision 9 — state before the first deployment receipt
+
+Status: DECISION PENDING.
+
+Exact scope:
+Define provenance semantics before Personal Arch v2 has ever intentionally deployed a managed target and therefore no deployment receipt exists.
+
+Relevant FACT:
+- current live Alacritty config predates the new deployment architecture;
+- current live behavior is evidence/observed state and is GREEN, but there is no Personal Arch v2 deployment event proving it was intentionally applied from canonical desired state;
+- Decision 7 says a receipt proves an intentional deployment event/state and must not be synthesized from observation.
+
+Options:
+A. **Bootstrap receipt from current live state**
+   - mark the observed live config as last deployed without an actual deployment event.
+B. **Explicit NO-RECEIPT / provenance-unknown state**
+   - canonical may exist and live may be observed, but `last intentionally deployed by Personal Arch v2` is unknown/absent until the first successful intentional deployment;
+   - current GREEN may be used as migration evidence/candidate, not retroactively labeled deployed.
+C. **Treat current canonical revision as implicitly deployed**
+   - assumes deployment provenance from desired state without a deployment event.
+
+Recommendation: B.
+
+Consequence:
+The first migration remains epistemically honest: existing live state is preserved as observed GREEN, but the system does not fabricate deployment history.
+
+Still undecided:
+- UI/wording for the no-receipt state;
+- how first deployment preflight presents current-live vs canonical candidate;
+- exact migration/bootstrap command.
+
+No receipt or baseline is created now.
+
+### Implementation Planning Stage 2 Decision 10 — deployment receipt retention semantics
+
+Status: DECISION PENDING.
+
+Exact scope:
+Decide whether generated deployment receipts are only a latest-known deployment checkpoint or become their own historical event store. This does not choose path/schema/storage implementation.
+
+Relevant FACT:
+- Git already owns canonical desired-state history;
+- Decision 7 requires receipt to remain minimal/evidence-oriented and explicitly rejects a generalized deployment history/database without a concrete requirement;
+- rollback/recovery semantics are layered and do not require receipt history to replace Git history.
+
+Options:
+A. **Latest successful deployment checkpoint only**
+   - architecture requires only the latest valid intentional-deployment evidence for the managed boundary/slice;
+   - older receipt history is not a required architectural capability;
+   - exact replacement/atomic-write mechanism is deferred.
+B. **Append-only deployment receipt history**
+   - retain every deployment event as a separate history stream;
+   - provides richer audit data but duplicates part of Git/change history and adds state management.
+C. **Ephemeral receipt**
+   - receipt exists only during deployment and is discarded afterward;
+   - fails to preserve the `last intentionally deployed` distinction for later drift observation.
+
+Recommendation: A.
+
+Consequence:
+Receipt remains a checkpoint, not a second history database. Git continues to own desired-state history; the receipt only anchors the latest known intentional deployment for later comparison.
+
+Still undecided:
+- receipt path;
+- schema;
+- atomic replacement strategy;
+- whether one logical receipt covers one target, one slice, or another bounded unit;
+- retention of temporary/failed-attempt diagnostics.
+
+No receipt storage is created now.
+
+
 ## DECISIONS
 
 - Operator workflow decision: Implementation Planning decision gates are batched by dependency graph; independent evidence-sufficient non-mutating gates should be presented together, while dependent gates wait for prerequisites.
@@ -3700,15 +3813,36 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Stage 2 Decisions 6–7 are CLOSED.
+Stage 2 independent decision batch:
 
-Derive the next independent Stage 2 planning batch from the Alacritty pilot and deployment-receipt semantics. Do not read or mutate live Alacritty unless a concrete read-only GAP requires it and persisted evidence is insufficient.
+- Decision 8 — observed-state comparison semantics:
+  - A exact-content-only;
+  - B layered exact-content facts + separately evaluated boundary-native semantic drift;
+  - C semantic-only normalized comparison.
+  - Recommendation: B.
+
+- Decision 9 — state before first deployment receipt:
+  - A synthesize a receipt from current live state;
+  - B explicit NO-RECEIPT / provenance-unknown until first successful Personal Arch v2 deployment;
+  - C treat canonical revision as implicitly deployed.
+  - Recommendation: B.
+
+- Decision 10 — deployment receipt retention:
+  - A latest successful deployment checkpoint only;
+  - B append-only deployment receipt history;
+  - C ephemeral receipt discarded after deployment.
+  - Recommendation: A.
+
+Validation layering is not an additional operator gate: prior decisions already require boundary-specific/risk-proportional candidate validation before apply and live proof after apply. Exact validators/commands remain implementation details of the selected pilot.
+
+No live comparison, receipt creation, config readback, or mutation is authorized by this batch.
+
 ## PROOF EXPECTED
 
-Stage 2 planning must preserve:
-- canonical/deployed/observed separation;
-- no automatic reverse synchronization;
-- generated deployment receipts are not canonical desired state;
-- pilot blast radius is low enough that later failure cannot lock out the operator or break boot/authentication;
-- validation remains boundary-specific and proportional;
-- no live mutation before an explicitly approved later slice.
+Selections must preserve:
+- desired / last-intentionally-deployed / observed-live separation;
+- no fabricated deployment provenance;
+- no reverse synchronization;
+- receipt remains generated minimal evidence, not canonical intent or generalized history/reconciliation storage;
+- exact content difference remains distinguishable from semantic drift;
+- existing GREEN unchanged.
