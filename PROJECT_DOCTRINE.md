@@ -272,9 +272,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: ARCHITECTURE PLANNING — FINAL SYNTHESIS COMPLETE, PENDING OPERATOR REVIEW.
+Current phase: IMPLEMENTATION PLANNING — STAGE 1 REPRESENTATION DECISIONS.
 
-Architecture Planning Boundaries 1–10 are CLOSED. Broad Discovery is CLOSED. This does not forbid future targeted discovery when a concrete decision-relevant GAP/UNKNOWN-GAP appears, but no further broad machine-wide expansion is authorized by default.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning has begun at Stage 1 — Representation Decisions. This does not authorize live mutation; targeted read-only discovery remains allowed only for a concrete decision-relevant GAP/UNKNOWN-GAP.
 
 ### Architecture Planning objective
 
@@ -393,7 +393,7 @@ Architecture Planning ends only when the operator has an evidence-backed target 
 
 Implementation must not begin merely because one boundary has an obvious-looking solution.
 
-For the current Personal Arch v2 checkpoint, the phase-exit content requirement has been satisfied by the final synthesis and ordered implementation plan with rollback/proof gates. Actual phase transition into implementation remains blocked until explicit operator review/approval.
+For the current Personal Arch v2 checkpoint, the Architecture Planning phase-exit content requirement has been satisfied and the operator has approved transition into Implementation Planning. Live implementation remains gated per slice: ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure handling, and checkpoint requirements must be explicit before mutation.
 
 Architecture is a result of evidence and operator decisions, not distro ideology.
 
@@ -427,7 +427,7 @@ Implementation-specific status belongs with the implementation or boundary it de
 ## 8. CURRENT KNOWN DECISIONS
 
 - Live base: Arch Linux.
-- Broad Discovery is CLOSED; Architecture Planning Boundaries 1–10 are CLOSED and final synthesis is pending operator review.
+- Broad Discovery is CLOSED; Architecture Planning Boundaries 1–10 are CLOSED; final synthesis is approved; current phase is Implementation Planning Stage 1.
 - Arch is the target base for this Personal Arch v2 architecture version under current evidence; base selection remains reopenable only on accumulated architectural pressure.
 - Nix/NixOS and Gentoo/source-level mechanisms may be considered only at concrete evidence-backed boundaries.
 - Dotfiles are historical/reference unless live evidence proves active ownership for a specific path.
@@ -436,7 +436,7 @@ Implementation-specific status belongs with the implementation or boundary it de
 - Openbox/startx may invoke the Drive Sync on/off switch as a lifecycle policy hook, but Openbox does not own Drive Sync.
 - Existing working behavior remains GREEN unless explicitly changed.
 - Final synthesis defines Git-canonical operator intent, explicit materialized deployment, native package/system/application ownership, layered recovery, and explicit two-origin promotion without continuous reconciliation.
-- Implementation remains unauthorized until operator review approves transition and the first implementation slice with rollback/proof gates.
+- Implementation Planning is authorized. Live mutation is still unauthorized until the first concrete implementation slice and its rollback/proof gates are explicitly approved.
 - No dotfiles v2, cleanup, migration, hardening, or live mutation is authorized during Architecture Planning unless a later explicit boundary decision and operator approval require it.
 
 These decisions may change only through explicit evidence-backed reconsideration with operator approval.
