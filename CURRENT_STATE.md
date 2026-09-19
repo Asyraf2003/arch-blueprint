@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX ENVIRONMENT INTENTIONALLY UNMANAGED / INERT — OPENBOX AUTOSTART READ-ONLY CAPTURE NEXT
+Status: OPENBOX AUTOSTART CAPTURE PASS — DIRECT DEPENDENCY OWNERSHIP GAP
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5911,27 +5911,69 @@ Known historical remote reference for comparison:
 
 Known prior evidence is useful but predates recent Stage 5 work, so exact current live bytes/hash/mode/size and direct command surface must be refreshed before classification.
 
+
+## STAGE 5 OPENBOX AUTOSTART CAPTURE CHECKPOINT
+
+Status: READ-ONLY CAPTURE PASS; LIVE TARGET UNCHANGED.
+
+Actual-machine proof:
+- live path: `~/.config/openbox/autostart`;
+- target type: regular non-symlink;
+- SHA-256: `7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92`;
+- mode: `0755`;
+- size: `685` bytes;
+- `bash -n`: PASS;
+- exact bytes were captured losslessly as Base64;
+- live differs from both local and remote historical `dotfiles/openbox/autostart` reference;
+- historical reference remains SHA-256 `c512494725b84f70ed6b29e94c256ef1cc694432c2e451a7ffdd138bf68c4333`, mode `0755`, size `166`.
+
+Current active command surface only:
+1. `dbus-update-activation-environment --systemd --all &`
+2. `thunar --daemon &`
+3. `feh --no-fehbg --bg-fill '/home/asyraf/downloads/Telegram Desktop/Pure OLED Black.png' &`
+
+All other captured lines are comments/blank lines.
+
+Representation classification:
+- current exact payload contains a literal operator-home absolute wallpaper path;
+- therefore exact-current representation is a HOST-SCOPED candidate under current evidence;
+- this classification does not imply the wallpaper asset itself is canonical or managed;
+- no normalization to `$HOME`, XDG paths, or another wallpaper location is authorized during capture.
+
+Historical drift:
+- historical autostart explicitly started PipeWire/WirePlumber/PipeWire Pulse, exported `XDG_CURRENT_DESKTOP=GNOME`, and started the GTK portal;
+- none of those active lines are present in current live autostart;
+- do not restore historical behavior merely because it is tracked.
+
+Epistemic state:
+- FACT: exact live content identity/metadata/syntax and active command surface are known;
+- FACT: exact-current candidate is host-scoped due to the literal wallpaper path;
+- FACT: live and historical references differ behaviorally;
+- CONFLICT: none;
+- GAP: package/native ownership of the three active executable commands is not yet refreshed for this slice;
+- GAP: the literal wallpaper asset's current existence/type/identity is not yet proven;
+- UNKNOWN-GAP: none.
+
+Only those direct dependencies are decision-relevant before a promotion-intent gate. Do not inspect daemon internals, portal internals, Thunar settings, wallpaper history, or unrelated Openbox configuration.
+
 ## NEXT STEP
 
-Run one bounded read-only capture/validation batch for live `~/.config/openbox/autostart`.
+Run one bounded read-only direct-dependency batch for the active autostart commands and literal wallpaper asset.
 
-Required immediate evidence:
-- target type;
-- exact SHA-256;
-- mode/size;
-- exact bytes;
-- shell syntax validity;
-- current live direct command surface;
-- exact comparison with the historical `dotfiles/openbox/autostart` reference.
+Required evidence:
+- resolve each active command from PATH;
+- prove package ownership for each resolved executable;
+- prove wallpaper asset existence/type, SHA-256, mode, and size.
 
-Do not mutate autostart.
-Do not touch `rc.xml`, `secure-launch`, PAM/auth, historical working-tree state, or unrelated Openbox settings.
+Do not execute any of the commands.
+Do not inspect their internal configuration.
+Do not touch rc.xml, secure-launch, PAM/auth, historical dotfiles, or wallpaper content beyond identity/metadata.
 
 ## PROOF EXPECTED
 
-The capture must establish:
-- whether live autostart is still a regular local file;
-- exact current content identity and metadata;
-- whether current live content still differs from historical reference;
-- which direct commands/dependencies are actually present now;
-- whether any literal host/user/hardware identity affects portable-vs-host representation classification.
+The batch should establish whether:
+- all three active executables are package/native-owned;
+- the exact wallpaper asset currently exists as a regular file;
+- no additional direct local-only dependency blocks promotion classification.
+
+If those facts close cleanly, the next step is the explicit autostart promotion-intent gate for the exact host-scoped current payload.
