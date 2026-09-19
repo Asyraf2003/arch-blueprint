@@ -3396,6 +3396,14 @@ C. **Snapshot-first**
 Recommendation: A.
 
 Operator decision:
+- use Alacritty as the initial low-blast-radius pilot;
+- Alacritty is only a proving boundary for desired/deployed/observed semantics and deployment workflow;
+- this selection grants no special architectural ownership to Alacritty and does not authorize generalizing the pilot mechanism before it proves useful;
+- do not migrate or modify the live Alacritty configuration now;
+- exact canonical path, comparison algorithm, validation commands, deployment mechanism, rollback implementation, and migration of current live Alacritty config remain undecided;
+- existing GREEN remains contract.
+
+Operator decision:
 - canonicalize human-authored structure/intent while keeping actual secret values external until a protection mechanism is explicitly selected;
 - a private repository is not treated as a secret vault;
 - do not commit plaintext secret values to Git history merely because the repository is private;
@@ -3449,6 +3457,21 @@ C. **Capability-first abstraction**
    - model software primarily as semantic capabilities with provider mapping/resolution for most requirements.
 
 Recommendation: B.
+
+Operator decision:
+- use an explicit generated deployment receipt/checkpoint to distinguish canonical desired, last intentionally deployed, and observed live state;
+- canonical desired answers what the operator currently wants;
+- deployment receipt answers what was last intentionally deployed;
+- observed live answers what currently exists/effectively runs;
+- deployment receipt is generated deployment state, not canonical desired state;
+- receipt must remain minimal and evidence-oriented; do not turn it into a generalized deployment database, reconciliation state store, or history system without a concrete requirement;
+- Git remains owner of canonical desired-state history;
+- receipt must not write back canonical intent automatically, become reverse sync, store secret values, take ownership of native runtime/generated state, or be treated as proof that current live still equals deployed state;
+- receipt proves only enough about an intentional deployment event/state for later comparison;
+- live-first experiment remains valid: canonical=X, last intentionally deployed=X, observed live=Y, with Y remaining observed/candidate until explicit promotion;
+- exact receipt path, schema, revision/hash identity, per-target evidence, retention, and behavior before first receipt remain undecided;
+- no receipt is created now;
+- existing GREEN remains contract.
 
 Operator decision:
 - use a minimal hybrid representation;
@@ -3545,7 +3568,7 @@ Derived constraints that do not require another operator decision:
 
 ### Implementation Planning Stage 2 Decision 6 — initial pilot boundary
 
-Status: DECISION PENDING.
+Status: DECIDED — A.
 
 Exact scope:
 Select the first low-risk managed boundary used to prove read-only canonical/deployed/live observation and later non-destructive deployment semantics. This selects a pilot only; it does not migrate the file now.
@@ -3586,7 +3609,7 @@ No live file is read/written by this decision beyond already-persisted evidence.
 
 ### Implementation Planning Stage 2 Decision 7 — deployed-state checkpoint semantics
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Exact scope:
 Define how the system distinguishes `canonical desired`, `last intentionally deployed`, and `observed live` state after deployment exists. This decides semantics, not storage path or tooling.
@@ -3677,26 +3700,9 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Stage 1 is CLOSED. Stage 2 independent planning batch:
+Stage 2 Decisions 6–7 are CLOSED.
 
-- Decision 6 — initial pilot boundary:
-  - A Alacritty;
-  - B Bash startup;
-  - C Openbox.
-  - Recommendation: A.
-
-- Decision 7 — deployed-state checkpoint semantics:
-  - A canonical vs live only;
-  - B explicit generated deployment receipt/checkpoint separating last-intentionally-deployed from canonical and observed live;
-  - C automatically record deployment state back into Git.
-  - Recommendation: B.
-
-These decisions are independent, evidence-sufficient, non-mutating, and preserve existing GREEN.
-
-After Decision 6, boundary-specific Stage 2 validation/comparison choices may become dependent on the selected pilot and must not be preselected now.
-
-No live mutation is authorized.
-
+Derive the next independent Stage 2 planning batch from the Alacritty pilot and deployment-receipt semantics. Do not read or mutate live Alacritty unless a concrete read-only GAP requires it and persisted evidence is insufficient.
 ## PROOF EXPECTED
 
 Stage 2 planning must preserve:
