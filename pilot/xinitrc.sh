@@ -457,7 +457,7 @@ case ${1:-} in
             && ${8:-} == --expect-resolved-mode && $9 =~ ^[0-7]{3,4}$ \
             && ${10:-} == --rollback && -n ${11:-} ]] \
             || { usage >&2; exit 64; }
-        apply_candidate "$3" "$5" "$7" "$9" "$11"
+        apply_candidate "$3" "$5" "$7" "$9" "${11}"
         ;;
     *)
         usage >&2
