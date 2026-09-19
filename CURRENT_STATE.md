@@ -2806,6 +2806,20 @@ Important non-decisions that remain implementation planning rather than base-sel
 
 No distro migration, Nix installation, source-based rebuild, package change, or live-system mutation is authorized during Architecture Planning.
 
+## IMPLEMENTATION PLANNING BATCHING RULE
+
+Decision gates are batched by dependency graph.
+
+Batch all decisions whose evidence is sufficient, which are independent of each other, require no targeted discovery, perform no live mutation, and preserve existing GREEN.
+
+Do not create gates for semantics already implied by Boundaries 1–10, for premature implementation details, or for choices that can be derived deterministically from prior decisions.
+
+If a decision depends on another decision's result, close the prerequisite first and then emit the full next independent batch.
+
+A GAP/CONFLICT/UNKNOWN-GAP blocks only the affected branch; unrelated independent decisions may continue.
+
+Operator approval remains mandatory before live mutation and for irreversible/high-blast-radius choices.
+
 ## FINAL ARCHITECTURE SYNTHESIS
 
 Status: COMPLETE — READY FOR OPERATOR REVIEW.
@@ -3347,8 +3361,125 @@ Important non-decisions:
 
 No live file migration, templating, host-profile generation, symlink creation, deployment, or historical cleanup is authorized by this decision.
 
+### Implementation Planning Stage 1 Decision 3 — operator-owned file/script source representation
+
+Status: DECISION PENDING.
+
+Exact scope:
+Fully operator-authored, canonical-eligible text configuration and behavior-bearing scripts in user or system scope. This excludes package-owned baselines, generated/runtime state, credentials/keys/enrollment, and project dependencies.
+
+Relevant FACT:
+- Boundary 1/4 assigns Git ownership to operator-authored desired state;
+- Boundary 2 requires canonical and live state to remain separate identities;
+- current behavior-bearing examples are ordinary text/XML/TOML/shell/systemd-style source files/scripts;
+- no evidence currently requires a general config-generation DSL.
+
+Options:
+A. **Native-source-first**
+   - store intended file/script content in its native source form by default;
+   - use templates/generation only for a concrete boundary that proves a need;
+   - metadata such as target path/ownership/validation may be represented separately later.
+B. **Generated-manifest-first**
+   - represent settings primarily in a higher-level manifest and generate native files.
+C. **Snapshot-first**
+   - preserve live file trees/snapshots as canonical payload and derive desired state from them.
+
+Recommendation: A.
+
+Consequence:
+Keeps operator intent inspectable in the same language/format consumed by the native subsystem and avoids inventing a generator for simple files. It does not select deployment tooling or repository paths.
+
+Still undecided:
+- exact directory layout;
+- target-path metadata format;
+- templating mechanism for boundaries that later prove it necessary;
+- file ownership/mode metadata representation;
+- deployment tool.
+
+No live file copying or migration is authorized.
+
+### Implementation Planning Stage 1 Decision 4 — package/capability intent representation
+
+Status: DECISION PENDING.
+
+Exact scope:
+How canonical machine software intent expresses direct operator requirements. It does not define the package list, install tool, version policy, profiles, or removal behavior.
+
+Relevant FACT:
+- pacman remains the installed-package owner;
+- canonical intent must not be generated from the whole installed package DB;
+- AUR is provenance/install-path distinction, not a second installed-package owner;
+- historical profile machinery is reference only;
+- current evidence does not prove a need for a general capability resolver.
+
+Options:
+A. **Package-name-only**
+   - every direct requirement is represented as a concrete package name.
+B. **Minimal hybrid**
+   - concrete package requirement is the default;
+   - use an explicit semantic capability only where the operator requirement is genuinely provider-independent or multiple interchangeable providers matter;
+   - capability records must bind to a concrete native implementation before deployment.
+C. **Capability-first abstraction**
+   - model software primarily as semantic capabilities with provider mapping/resolution for most requirements.
+
+Recommendation: B.
+
+Consequence:
+Preserves direct pacman/AUR reconstruction where the package itself is the intent, while avoiding hard-coding a package name when the actual requirement is a provider-independent capability. No generalized dependency/profile engine is introduced.
+
+Still undecided:
+- exact manifest syntax;
+- actual desired package/capability set;
+- AUR helper;
+- version pinning;
+- host-specific package sets;
+- pruning/removal semantics;
+- installation implementation.
+
+No package state is changed.
+
+### Implementation Planning Stage 1 Decision 5 — secret-bearing human-authored desired configuration
+
+Status: DECISION PENDING.
+
+Exact scope:
+Human-authored desired configuration that is operator-owned but contains secret-bearing values. This does NOT include generated credentials, cryptographic keys, authentication enrollment, biometric state, or native credential-store data, which remain native-owner state.
+
+Relevant FACT:
+- arch-blueprint is private but repository privacy does not redefine lifecycle ownership;
+- Boundary 3 allows protected canonical source for human-authored private desired config but left storage/encryption implementation undecided;
+- no secret-management mechanism has yet been justified or selected.
+
+Options:
+A. **Structure/intent canonical, secret value external until a protection mechanism is explicitly selected**
+   - canonical source may contain non-secret structure, placeholders/references, and required semantics;
+   - actual secret-bearing values are not committed as ordinary plaintext merely because the repo is private;
+   - exact secure storage/encryption mechanism remains a later bounded decision.
+B. **Plaintext secret-bearing values allowed in the private canonical repo**
+   - lowest implementation complexity;
+   - repository compromise/history becomes direct secret exposure.
+C. **Require an encrypted-secret format now**
+   - choose encrypted canonical secret payloads as part of Stage 1;
+   - forces secret-management machinery before a concrete mechanism/threat-model decision.
+
+Recommendation: A.
+
+Consequence:
+Preserves canonical intent without prematurely selecting SOPS/age/password-manager machinery and without treating a private Git repo as a credential vault.
+
+Still undecided:
+- encryption/secret manager;
+- value injection/materialization method;
+- rotation;
+- escrow/recovery;
+- which concrete configs actually contain secret-bearing values.
+
+No secret is read, moved, copied, exported, or committed.
+
+
 ## DECISIONS
 
+- Operator workflow decision: Implementation Planning decision gates are batched by dependency graph; independent evidence-sufficient non-mutating gates should be presented together, while dependent gates wait for prerequisites.
 - Operator decision: final synthesis approved; transition into Implementation Planning authorized.
 - Operator decision: Stage 1 representation planning may proceed; this is not blanket authorization for live mutation.
 - Operator decision: Architecture Planning Boundaries 1–10 are CLOSED; final synthesis is complete and pending operator review.
@@ -3398,25 +3529,51 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Stage 1 Decision 2 — portable vs host-specific desired-state representation:
+Stage 1 independent decision batch:
 
-- A — treat all canonical desired state as current-host state and defer portability classification;
-- B — portable-by-default, with explicit host-specific scope only where concrete host/hardware/identity dependency exists; do not introduce generalized multi-host templating yet;
-- C — introduce generalized multi-host profile/template abstraction now.
+- Decision 2 — portable vs host-specific desired-state representation:
+  - A current-host-only;
+  - B portable-by-default with explicit host-specific scope;
+  - C generalized multi-host abstraction now.
+  - Recommendation: B.
 
-Current evidence favors B.
+- Decision 3 — operator-owned file/script source representation:
+  - A native-source-first;
+  - B generated-manifest-first;
+  - C snapshot-first.
+  - Recommendation: A.
 
-This decision establishes representation semantics only. It does not select directory layout, host-profile syntax, templating, inheritance, deployment resolution, or migrate any live/historical files.
+- Decision 4 — package/capability intent representation:
+  - A package-name-only;
+  - B minimal hybrid: package by default, semantic capability only when genuinely provider-independent;
+  - C capability-first abstraction.
+  - Recommendation: B.
+
+- Decision 5 — secret-bearing human-authored desired configuration:
+  - A canonicalize structure/intent while keeping secret values external until a protection mechanism is selected;
+  - B allow plaintext secret values in the private canonical repo;
+  - C require encrypted-secret canonical format now.
+  - Recommendation: A.
+
+These four gates are independent under the already-closed Decision 1 and require no targeted discovery or live mutation.
+
+Do not create separate operator gates for the following because they are already implied by closed architecture decisions:
+- service lifecycle representation records explicit operator requirements/deviations rather than full systemctl snapshots;
+- package-owned local modifications prefer native override/drop-in semantics when available and otherwise require per-subsystem representation/compatibility decisions;
+- generated/runtime/native-security state is not ordinary canonical payload;
+- evidence/snapshots are observational and are not promoted to desired state automatically.
+
+No live mutation is authorized.
 
 ## PROOF EXPECTED
 
-Stage 1 completes only when:
-- every represented state class maps to an owner already decided in Boundaries 1–10;
-- repository/private/host-specific boundaries do not create duplicate ownership;
-- generated/runtime/native-security state is excluded from ordinary canonical config;
-- package-owned local modifications preserve package baseline ownership;
-- no representation choice silently selects deployment machinery;
-- current GREEN remains untouched.
+For this batch, operator selections must preserve:
+- Decision 1 single canonical private repo;
+- canonical/live identity separation;
+- package/system/native lifecycle ownership;
+- explicit portable vs host-specific semantics without premature fleet abstraction;
+- no promotion of evidence/snapshots/runtime/generated/security identity into ordinary desired state;
+- no deployment-tool selection;
+- existing GREEN unchanged.
 
-No live CLI proof is required unless a representation decision exposes a decision-relevant GAP that cannot be answered from persisted evidence.
-
+After the batch is answered, persist all decisions and derive the next independent Stage 1 batch from their dependency graph.
