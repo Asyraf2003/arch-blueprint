@@ -227,12 +227,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-IMPLEMENTATION PLANNING — STAGE 1 REPRESENTATION DECISIONS.
+IMPLEMENTATION PLANNING — STAGE 2 READ-ONLY OBSERVATION / VALIDATION PLANNING.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-execute Stage 1 representation decisions without mutating the live system, then proceed through the ordered implementation stages only when each real decision/mutation gate is satisfied.
+execute Stage 2 read-only observation/validation planning without mutating the live system, then proceed only when each real dependency and mutation gate is satisfied.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -260,7 +260,7 @@ Current direction:
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Current task:
-Stage 1 representation decisions only. Do not mutate the live machine, clean historical state, harden P2 findings, or select deployment machinery prematurely.
+Stage 2 read-only observation/validation planning. Stage 1 representation decisions are CLOSED. Do not mutate the live machine, clean historical state, harden P2 findings, or select deployment machinery prematurely.
 
 Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
 
