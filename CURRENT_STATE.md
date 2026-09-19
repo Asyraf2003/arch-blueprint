@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: IMPLEMENTATION PLANNING
-Status: ALACRITTY ACTUAL-MACHINE PREFLIGHT PASS — PILOT ROLLBACK GATE CORRECTED; LOCAL SYNC / ROLLBACK PREP PROOF NEXT
+Status: ALACRITTY CORRECTED PILOT SYNCED + SYNTAX PASS — CONCRETE ROLLBACK PREP PROOF NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4379,29 +4379,35 @@ The pilot was corrected in canonical Git:
 
 This remains pilot-specific and does not add a generic backup/config-management framework.
 
+
+### Corrected pilot local-sync proof
+
+Actual-machine proof:
+- local canonical checkout fast-forwarded to `97121d2323134ae5bed498d254ef974eaa2c7de9`;
+- worktree remained clean;
+- `bash -n pilot/alacritty.sh` PASS on the actual machine.
+
+Therefore the corrected rollback-gate implementation is now the code that will be used for the remaining pilot proof. No live Alacritty target mutation occurred during this sync/syntax step.
+
 ## NEXT STEP
 
-Actual-machine validate / observe / preflight are PASS. The canonical pilot has now been tightened so the reviewed rollback artifact and target mode are part of the apply gate.
+The corrected pilot is synced and syntax-valid on the actual machine.
 
-Do NOT run `apply`.
+Next exact step is to prepare the concrete bounded rollback artifact from the reviewed live state, still without mutating `~/.config/alacritty/alacritty.toml`.
 
-Next dependency step:
-1. fast-forward the clean local canonical checkout to the corrected pilot;
-2. prove the corrected script parses on the actual machine with `bash -n`.
+Use the reviewed precondition:
+- SHA-256: `8812bdb3318ee9d4bdf9338c94e24ca1a46ad6a492b347bf89abfbfb61b1efe8`;
+- mode: `0644`.
 
-Only after that syntax proof may the concrete rollback artifact be prepared.
-
-Stage 4 target mutation remains NOT authorized.
+Run only `prepare-rollback`. STOP after its proof output. Do not run `apply`.
 
 ## PROOF EXPECTED
 
-For the immediate next step:
-- local HEAD reaches the corrected canonical pilot;
-- worktree remains clean;
-- `bash -n pilot/alacritty.sh` exits successfully.
+The rollback-preparation output must prove:
+- one concrete rollback artifact path under the bounded state root;
+- rollback content identity equals the reviewed live SHA-256;
+- rollback mode is `0644`;
+- live identity after capture remains unchanged;
+- live mode after capture remains `0644`.
 
-After that, the remaining pre-approval proof is:
-- run `prepare-rollback` against the reviewed SHA-256 and mode `0644`;
-- exact rollback artifact path is returned;
-- rollback content and mode are proven identical to the reviewed live state;
-- managed Alacritty target remains unchanged.
+After that proof, the Stage 4 mutation packet can be fully specified and returned to the operator for explicit approval.
