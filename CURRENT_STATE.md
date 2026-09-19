@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: XINITRC APPLY BLOCKED PRE-MUTATION — ROLLBACK-ARTIFACT VALIDATION CONFLICT
+Status: XINITRC APPLY BLOCK ROOT CAUSE FIXED — LOCAL PATCH PROOF REQUIRED BEFORE RETRY
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5654,19 +5654,63 @@ Epistemic state:
 
 Do not recreate the rollback artifact, patch the wrapper, or retry apply until this conflict is discriminated.
 
+
+## STAGE 5 XINITRC ROLLBACK VALIDATION CONFLICT RESOLUTION
+
+Conflict discriminator result:
+- rollback artifact directory is present, mode `0700`;
+- all four artifact metadata files are regular non-symlinks, mode `0600`;
+- stored `type=SYMLINK`: PASS;
+- stored exact link target: PASS;
+- stored resolved SHA-256: PASS;
+- stored resolved mode `755`: PASS;
+- mode format validation: PASS;
+- live `~/.xinitrc` remains the reviewed symlink;
+- live exact link target remains unchanged;
+- live resolved SHA-256/mode remain unchanged;
+- wrapper observe still reports canonical/live content MATCH and `SYMLINK_TRANSITION_REQUIRED`.
+
+Root cause:
+- `pilot/xinitrc.sh` apply dispatch forwarded the eleventh positional argument as `"$11"`;
+- in Bash, unbraced `$11` is parsed as `11`, not positional parameter 11;
+- because `$1` is `apply`, the rollback argument passed into `apply_candidate` became `apply1`;
+- `validate_rollback_artifact` therefore correctly rejected the bogus rollback path before any mutation.
+
+Minimal correction:
+- changed only the dispatch argument from `"$11"` to `"${11}"`;
+- correction commit: `e90402fa2f4021d989b4cb7db9109da3dcc36770`;
+- corrected wrapper Git blob: `d722a1964247cfd6b66c19083b4b3a07aae354e5`;
+- fetch-back confirms the apply call is now `apply_candidate "$3" "$5" "$7" "$9" "${11}"`;
+- fetch-back scan found no remaining unbraced multi-digit positional references in the wrapper.
+
+Scope:
+- no deployment semantics changed;
+- no canonical payload changed;
+- no rollback artifact was recreated;
+- no live state was mutated;
+- no historical-dotfiles content was changed;
+- existing operator-approved xinitrc ownership/materialization transition remains the same.
+
+Epistemic state:
+- FACT: artifact and live state are healthy and unchanged;
+- FACT: exact wrapper defect and causal mechanism are identified;
+- CONFLICT: resolved;
+- GAP: corrected wrapper must be synchronized to the actual machine and pass local syntax/fetch-back proof before retrying live apply;
+- UNKNOWN-GAP: none.
+
 ## NEXT STEP
 
-Run one bounded read-only discriminator against the existing rollback artifact and live xinitrc state.
+Synchronize the corrected wrapper only if the local worktree is clean and fast-forwardable, then prove:
+- local HEAD contains correction commit `e90402fa2f4021d989b4cb7db9109da3dcc36770` or a descendant;
+- `bash -n pilot/xinitrc.sh` PASS;
+- the apply dispatch line contains `"${11}"` and no unbraced multi-digit positional references remain;
+- existing rollback artifact still exists unchanged;
+- live xinitrc remains the reviewed symlink state.
 
-Inspect only:
-- artifact directory/type and its four expected metadata files;
-- exact stored field values and byte sizes;
-- live xinitrc type/link target/resolved identity/mode.
-
-Do not recreate the artifact.
-Do not rerun apply.
+Do not recreate the rollback artifact.
 Do not mutate historical dotfiles.
+Do not retry apply until this corrected-wrapper proof is evaluated.
 
 ## PROOF EXPECTED
 
-The discriminator must reveal which exact validator predicate differs between prepare-time and apply-time state, or prove every stored predicate still matches and thereby isolate a wrapper/control-flow defect.
+If corrected-wrapper proof passes, the existing prepared rollback artifact remains valid and the slice returns to the same explicit live-mutation gate with the same canonical/live/rollback identities; only the argument-forwarding defect has changed.
