@@ -276,9 +276,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — OPENBOX_SESSION_START PROMOTED + BOUNDED WRAPPER BUILT; ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT.
+Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — OPENBOX_SESSION_START ACTUAL-MACHINE PREFLIGHT PASS; CONCRETE ROLLBACK PREPARATION NEXT.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot, Stage 5 `~/.bashrc`, and Stage 5 `~/.bash_profile` are GREEN / CLOSED. `~/.local/bin/openbox-session-start` exact-live promotion is operator-approved as portable desired intent with mode 0755 preserved as explicit slice intent. A slice-specific bounded wrapper is built; the next step is actual-machine read-only sync/syntax/validate/observe/preflight.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot, Stage 5 `~/.bashrc`, and Stage 5 `~/.bash_profile` are GREEN / CLOSED. `~/.local/bin/openbox-session-start` exact-live promotion is operator-approved as portable desired intent with mode 0755 preserved as explicit slice intent. Its actual-machine syntax/validate/observe/preflight are PASS with canonical/live MATCH and zero delta. The next deterministic step is concrete rollback preparation, then explicit mutation approval.
 
 ### Architecture Planning objective
 
