@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX_SESSION_START GREEN / CLOSED; XINITRC READ-ONLY CAPTURE / VALIDATION NEXT.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; XINITRC CAPTURE / VALIDATION PASS; EXPLICIT PROMOTION INTENT GATE.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty, Bashrc, Bash-profile, and openbox-session-start slices without generalizing them into framework machinery. Dependency ordering now returns to `~/.xinitrc`, whose delegated child is GREEN / CLOSED. Capture and classify the live symlink/resolved file before any promotion or mutation.
+preserve the closed GREEN Alacritty, Bashrc, Bash-profile, and openbox-session-start slices without generalizing them into framework machinery. Live `~/.xinitrc` symlink/resolved payload capture is complete. Stop only at the genuine operator promotion-intent gate; historical dotfiles remain reference-only and no live mutation is authorized.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -262,7 +262,7 @@ Current direction:
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Current task:
-Stage 5 `~/.local/bin/openbox-session-start` is GREEN / CLOSED after independent canonical/receipt/live, mode/size, receipt, rollback-consumption, and Bash syntax proof. Next selected slice is live `~/.xinitrc`, currently known as a symlink to historical `dotfiles/openbox/xinitrc`. Refresh only exact symlink target, resolved bytes/hash/mode/size, and Bash syntax. Historical dotfiles remain reference-only; do not import other content or touch Openbox rc/autostart yet. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
+Stage 5 live `~/.xinitrc` capture is PASS: symlink to `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`, resolved regular file mode 0755, size 79, SHA-256 `2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`, Bash syntax PASS. Exact payload only execs `$HOME/.local/bin/openbox-session-start`, which is GREEN / CLOSED. Await explicit A/B promotion intent; if A, later deployment must replace symlink identity with a regular materialized file per the already-closed deployment decision. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
 
 Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
 
