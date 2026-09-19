@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-09-20
-Phase: RECONSTRUCTION READINESS — boot boundary selected
-Status: ACTIVE READ-ONLY SLICE / BOOT RECONSTRUCTION MODEL STALE IN REPOSITORY
+Phase: RECONSTRUCTION READINESS — boot boundary canonicalized
+Status: BOOT REPOSITORY MODEL ALIGNED / RESUME READ-ONLY RESTORE-GAP AUDIT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -95,50 +95,22 @@ The secure-launch/PAM/Howdy boundary remains closed for this slice unless new ca
 
 FACT:
 - project architecture and bounded deployment semantics remain closed sufficiently to continue toward reconstruction proof;
-- the current `desired/` inventory contains seven managed payloads and the current `pilot/` inventory contains seven corresponding bounded implementations;
-- those managed user-config boundaries are GREEN/CLOSED on the current machine;
-- Openbox `environment` remains intentionally unmanaged and CLOSED under current evidence;
-- reconstruction-readiness routing selected the boot boundary because repository restore guidance described the wrong boot architecture;
-- current live boot is UEFI with Secure Boot enabled;
-- current booted path is direct UKI: firmware BootCurrent `0001` → `/EFI/Linux/arch-linux.efi`;
-- current stub is systemd-stub `261.3-1-arch`;
-- ESP is mounted at `/boot` on `/dev/nvme0n1p1` (vfat);
-- `bootctl` reports Measured UKI and Measured OS;
-- systemd-boot `261.2-1-arch` binaries exist on the ESP as available/fallback loader state, not the observed active boot path;
-- firmware entry `Boot0002 GRUB` is residual/historical state and does not define the current boot path;
-- current packages relevant to the observed path are systemd `261.3-1`, mkinitcpio `42-1`, sbctl `0.18-2`, linux `7.2.6.arch2-1`, and linux-lts `6.18.52-1`;
-- current `/etc/mkinitcpio.conf` uses systemd initramfs with `sd-encrypt`;
-- `/etc/mkinitcpio.d/linux.preset` generates `/boot/EFI/Linux/arch-linux.efi`;
-- `/etc/mkinitcpio.d/linux-lts.preset` generates `/boot/EFI/Linux/arch-linux-lts.efi`;
-- `/etc/kernel/cmdline` supplies the current LUKS root mapping and TPM2 auto-unlock option;
-- `/etc/mkinitcpio.conf.d` is empty; `/etc/kernel/install.conf` and `/etc/kernel/uki.conf` are absent;
-- `/boot/loader/loader.conf` contains no active non-comment settings;
-- sbctl file database and verification prove the current UKI/kernel/systemd-boot/fallback EFI artifacts are signed;
-- enrolled Secure Boot key sets include operator PK/KEK/db plus Microsoft additions;
-- sbctl uses file-based private signing keys under `/var/lib/sbctl/keys/{PK,KEK,db}`;
-- mkinitcpio post hook signs the generated UKI when present; sbctl kernel integration and `zz-sbctl.hook` provide the remaining native signing lifecycle;
-- therefore current automatic signing is native package/mkinitcpio/sbctl integration, not a project-owned custom framework;
-- mkinitcpio automatic preset discovery explicitly matches `/etc/mkinitcpio.d/*.preset`;
-- `linux-lts.preset.pre-uki-ab` does not match that discovery pattern, has no discovered references, is older than the active preset, and differs exactly by the previous initramfs-output versus current UKI-output choice;
-- therefore `/etc/mkinitcpio.d/linux-lts.preset.pre-uki-ab` is CLOSED as historical residue, not an active reconstruction input;
-- operator confirms the LUKS disk passphrase is recorded off-machine in Bitwarden; do not store the passphrase itself in Git or CURRENT_STATE;
-- repository boot documentation is stale: `docs/60-boot-baseline.md`, `docs/62-storage-baseline.md`, `docs/42-etc-mkinitcpio.md`, the boot row in `docs/map.md`, and the old mkinitcpio snapshot describe superseded non-encrypted/GRUB state;
-- historical repository material does not override current live proof.
+- the current managed user-config boundaries remain GREEN/CLOSED;
+- boot reconstruction discovery established the current direct-UKI + Secure Boot + LUKS/TPM2 model;
+- repository boot guidance is now canonicalized to that proven model;
+- historical GRUB and pre-UKI material is explicitly retained only as reference evidence where it still has provenance value;
+- `core/etc-snapshots/00-baseline/` is explicitly classified as evidence/reference rather than a blind restore source;
+- Secure Boot PK/KEK/db are regenerable security state for clean reconstruction; exact old key identity is not required;
+- LUKS recovery passphrase remains an off-machine recovery input and is not stored in Git.
 
 CONFLICT:
-- repository boot reconstruction material conflicts with current live state; authority is resolved in favor of current live evidence, but the repository has not yet been corrected/canonicalized for reconstruction.
+- none blocking the boot boundary.
 
 GAP:
-- repository boot reconstruction material still needs to be corrected/canonicalized to the proven direct-UKI + Secure Boot + LUKS/TPM2 model.
-
-DECISION:
-- Secure Boot PK/KEK/db are regenerable security state for clean reconstruction;
-- exact continuity of the current Secure Boot key identity is not required;
-- fresh reconstruction may create a new sbctl PK/KEK/db hierarchy, enroll it explicitly, then sign the reconstructed boot artifacts;
-- private Secure Boot keys must not be stored in Git or CURRENT_STATE merely to preserve historical identity.
+- reconstruction readiness of the remaining mapped baseline has not yet been independently audited to the same standard.
 
 UNKNOWN-GAP:
-- none at the boot routing level.
+- none at the routing level. Resume read-only audit from existing mapped repository boundaries before requesting new live discovery.
 
 ## DEFERRED / INTERRUPTS
 
@@ -151,35 +123,32 @@ These remain P2 and are not permission to interrupt the reconstruction-readiness
 
 ## EXACT CURRENT CHECKPOINT
 
-The current user-config canonicalization/deployment batch remains closed.
+The user-config deployment batch remains closed.
 
-Boot generation/signing pipeline is identified and the historical pre-UKI preset is CLOSED as inactive residue.
+The boot reconstruction boundary is now canonicalized in repository guidance:
+- active path: firmware → direct UKI;
+- ESP: `/boot`;
+- mkinitcpio: systemd + `sd-encrypt` + UKI presets;
+- signing: native sbctl/mkinitcpio/kernel/pacman integration;
+- Secure Boot: enabled, with fresh reconstruction allowed to create a new PK/KEK/db hierarchy;
+- machine-specific/generated boot artifacts are not canonical copy targets;
+- historical GRUB/pre-UKI state is reference evidence only.
 
-Current minimum proven boot model:
-- firmware directly boots `/EFI/Linux/arch-linux.efi`;
-- mkinitcpio generates linux and linux-lts UKIs;
-- initramfs uses systemd + `sd-encrypt`;
-- `/etc/kernel/cmdline` carries the LUKS root UUID mapping and TPM2 auto-unlock option;
-- Secure Boot is enabled with operator PK/KEK/db keys plus Microsoft additions;
-- sbctl signs generated boot artifacts through native mkinitcpio/kernel/pacman integration;
-- LUKS passphrase has an off-machine recovery copy in Bitwarden;
-- Secure Boot PK/KEK/db are explicitly classified as regenerable security state for clean reconstruction;
-- exact continuity of the current Secure Boot key identity is not required.
-
-No live mutation is authorized.
+No live mutation is authorized by this checkpoint.
 
 ## NEXT VALID STEP
 
-Canonicalize the proven current boot reconstruction model in repository documentation/state:
+Resume the read-only reconstruction-readiness audit from `docs/map.md`.
 
-1. replace stale GRUB/Secure-Boot-disabled boot guidance with the current direct-UKI model;
-2. update mkinitcpio documentation to systemd + sd-encrypt + UKI output;
-3. update storage/boot routing notes so GRUB is not reconstructed as the active boot lifecycle;
-4. classify current generated EFI/UKI artifacts versus canonical intent and regenerable security state;
-5. preserve the historical pre-UKI preset and old GRUB material only as historical evidence where retention still has decision value.
+Use repository content first and select the next concrete reconstruction gap by:
+- prerequisite/dependency order;
+- information gain;
+- blast radius;
+- whether the gap can actually prevent clean reconstruction.
 
-Do not copy private key material into Git, chat, or CURRENT_STATE.
-Do not mutate the live system while correcting repository reconstruction guidance.
+Do not reopen the closed boot or user-config boundaries without new causal evidence.
+Do not choose the next component merely by filename order.
+Request operator CLI only for live facts that cannot be established from repository/history.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
