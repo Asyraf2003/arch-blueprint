@@ -276,9 +276,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — BASHRC SLICE SELECTED; READ-ONLY CAPTURE / VALIDATION NEXT.
+Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — BASHRC CAPTURE / VALIDATION PASS; EXPLICIT PROMOTION INTENT GATE.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot completed successfully end-to-end on the actual machine. Canonical, latest-successful receipt, and live target independently converge on the same exact content identity after deployment. The pilot is GREEN / CLOSED and proves only this concrete one-file slice. The ordered migration plan therefore advances to Stage 5. Dependency/risk analysis selects the live `~/.bashrc` user-session slice next; only targeted read-only capture/validation is currently authorized.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot is GREEN / CLOSED. Ordered migration has advanced to Stage 5 and `~/.bashrc` is the selected user-session slice. Exact current live bytes, metadata, and Bash syntax are proven. The remaining gate is explicit operator promotion intent because GREEN live state is not automatically canonical intent.
 
 ### Architecture Planning objective
 
