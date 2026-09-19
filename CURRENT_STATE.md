@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX AUTOSTART CAPTURE PASS — DIRECT DEPENDENCY OWNERSHIP GAP
+Status: OPENBOX AUTOSTART DEPENDENCY BOUNDARY CLOSED — EXPLICIT PROMOTION INTENT GATE
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5956,24 +5956,72 @@ Epistemic state:
 
 Only those direct dependencies are decision-relevant before a promotion-intent gate. Do not inspect daemon internals, portal internals, Thunar settings, wallpaper history, or unrelated Openbox configuration.
 
+
+## STAGE 5 OPENBOX AUTOSTART DIRECT DEPENDENCY CHECKPOINT
+
+Status: DEPENDENCY BOUNDARY CLOSED; LIVE TARGET UNCHANGED.
+
+Actual-machine direct dependency proof:
+- `dbus-update-activation-environment` resolves to `/usr/bin/dbus-update-activation-environment`, owned by `dbus 1.16.2-1`;
+- `thunar` resolves to `/usr/bin/thunar`, owned by `thunar 4.20.10-1`;
+- `feh` resolves to `/usr/bin/feh`, owned by `feh 3.13.1-1`.
+
+Literal wallpaper dependency:
+- path: `/home/asyraf/downloads/Telegram Desktop/Pure OLED Black.png`;
+- type: regular non-symlink;
+- SHA-256: `e5b74bb3a6778f3c54a4d5bb2b6304e9fddad426e0afd091c3c5cdce30fbbd04`;
+- mode: `0644`;
+- size: `309146` bytes.
+
+Dependency classification:
+- all active executable commands are package/native-owned;
+- no local-only executable dependency is present in the current autostart payload;
+- the wallpaper is an external personal-data asset referenced by the desired session behavior;
+- Personal Arch v2 architecture already separates personal-data backup/recovery from operator-authored configuration ownership;
+- therefore the wallpaper asset is not absorbed into the autostart canonical payload or deployment machinery merely because it is referenced;
+- exact-current autostart remains HOST-SCOPED because the approved live behavior currently contains the literal `/home/asyraf/...` wallpaper path.
+
+Known exact-current candidate:
+- live SHA-256: `7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92`;
+- mode: `0755`;
+- size: `685` bytes;
+- shell syntax proof: PASS;
+- active behavior:
+  1. propagate environment through `dbus-update-activation-environment --systemd --all &`;
+  2. start `thunar --daemon &`;
+  3. apply the literal wallpaper with `feh --no-fehbg --bg-fill ... &`;
+- historical PipeWire/WirePlumber/portal startup behavior is absent and must not be restored.
+
+Epistemic state:
+- FACT: exact live payload/metadata, active commands, command ownership, and wallpaper dependency identity are known;
+- FACT: exact-current representation is host-scoped;
+- FACT: wallpaper asset is external personal-data state, not config ownership;
+- CONFLICT: none;
+- GAP: no technical discovery gap blocks promotion intent;
+- UNKNOWN-GAP: none.
+
+Promotion itself would not mutate the live file or wallpaper.
+
 ## NEXT STEP
 
-Run one bounded read-only direct-dependency batch for the active autostart commands and literal wallpaper asset.
+Genuine operator promotion decision for the exact current Openbox autostart:
 
-Required evidence:
-- resolve each active command from PATH;
-- prove package ownership for each resolved executable;
-- prove wallpaper asset existence/type, SHA-256, mode, and size.
+- A — promote the exact current 685-byte live autostart unchanged as HOST-SCOPED operator-approved desired intent for `zenbook`, preserving current mode `0755`, exact active behavior, comments, literal wallpaper path, and absence of historical PipeWire/WirePlumber/portal startup lines. The wallpaper remains an external personal-data dependency and is not copied into canonical config.
+- B — do not promote exact current autostart unchanged; desired autostart behavior/content must change before canonicalization.
 
-Do not execute any of the commands.
-Do not inspect their internal configuration.
-Do not touch rc.xml, secure-launch, PAM/auth, historical dotfiles, or wallpaper content beyond identity/metadata.
+No live mutation occurs from either decision.
+
+Do not normalize the wallpaper path, restore historical startup lines, absorb the wallpaper asset, or touch rc.xml/secure-launch/PAM at this gate.
 
 ## PROOF EXPECTED
 
-The batch should establish whether:
-- all three active executables are package/native-owned;
-- the exact wallpaper asset currently exists as a regular file;
-- no additional direct local-only dependency blocks promotion classification.
+If A:
+- canonical payload is byte-for-byte identical to the captured live file;
+- canonical SHA-256 equals `7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92`;
+- representation is host-scoped under `zenbook`;
+- desired mode remains `0755`;
+- wallpaper remains an external personal-data dependency;
+- no live mutation occurs during promotion.
 
-If those facts close cleanly, the next step is the explicit autostart promotion-intent gate for the exact host-scoped current payload.
+If B:
+- establish only the exact operator-requested semantic delta before creating a canonical candidate.
