@@ -27,6 +27,8 @@ If chat history conflicts with current live evidence or the doctrine, stop and c
 18. Step-by-step means one decision boundary at a time, not one shell command at a time.
 19. Do not serialize already-known independent read-only probes into repeated operator round trips. If multiple probes are currently known, safe, independent, and required for the same decision, batch them in one step.
 20. Do not stop merely because one command or one file inspection completed. Stop when new evidence can change which remaining probe is relevant, when an operator policy decision is required, before an unauthorized mutation, or at another genuine decision boundary.
+21. After a slice closes, derive the next valid slice from the canonical goal, ordered migration plan, dependency graph, epistemic state, information gain, blast radius, and prerequisites. Do not ask the operator to schedule work when the choice is deterministic.
+22. Operator choice is reserved for genuine policy/preference trade-offs, insufficient evidence, irreversible/high-blast-radius decisions, or explicit mutation gates.
 21. Reuse proven evidence from CURRENT_STATE.md and the current session. Do not re-run a probe whose result is already known unless staleness is plausible and a changed result could alter the next decision, branch, risk class, or proof requirement.
 22. Before requesting any operator CLI, explicitly eliminate data already available from canonical repo state, current-session proof, or directly accessible repository content. Operator CLI is for missing live-state evidence, not for re-confirming known facts.
 23. Operator CLI preference: use `rg` for text search and `fd` for file discovery when they fit the task; use `grep`/`find` only when their specific semantics are required.
@@ -227,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-ALACRITTY PILOT GREEN / CLOSED; NEXT SLICE NOT YET SELECTED.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; BASHRC SLICE SELECTED; READ-ONLY CAPTURE / VALIDATION NEXT.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty pilot evidence and mechanism without generalizing it. Do not select or mutate a new slice automatically; first obtain an explicit concrete next goal and re-enter the workflow at boundary classification.
+preserve the closed GREEN Alacritty pilot evidence without generalizing its materializer. Continue the ordered migration plan autonomously where architecture/evidence determine the next step. Current selected slice is `~/.bashrc`: collect only the minimum current live evidence needed to establish exact candidate bytes, metadata, and syntax validity before any promotion or mutation gate.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -260,7 +262,7 @@ Current direction:
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Current task:
-The Alacritty pilot is GREEN / CLOSED after successful deployment and independent closure proof. There is no remaining Alacritty action. The next valid branch is explicit selection of a new concrete slice or operator goal; then classify FACT / CONFLICT / GAP / UNKNOWN-GAP before design or mutation. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the approved Alacritty boundary. Stage 4 live apply remains blocked pending explicit mutation approval after actual-machine preflight and rollback/proof readiness.
+The Alacritty pilot is GREEN / CLOSED. Ordered migration advances to Stage 5. Dependency analysis selects `~/.bashrc` before `~/.bash_profile`, Openbox startup/config, and higher-risk system/auth/boot policy because `.bash_profile` sources `.bashrc`, Bash dependency ownership is already CLOSED, child-shell validation is available, and rollback remains user-space. Next step is bounded read-only live capture + `bash -n`; no promotion or live mutation is implied. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the approved Alacritty boundary. Stage 4 live apply remains blocked pending explicit mutation approval after actual-machine preflight and rollback/proof readiness.
 
 Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
 
