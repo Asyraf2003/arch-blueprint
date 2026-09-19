@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX AUTOSTART APPLY REPORTED PASS — INDEPENDENT CLOSURE PROOF REQUIRED
+Status: OPENBOX AUTOSTART GREEN / CLOSED — RC.XML DEPENDENCY-AWARE READ-ONLY DISCOVERY NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -6167,20 +6167,78 @@ Required independent closure:
 
 No further live mutation is required for closure.
 
+
+## STAGE 5 OPENBOX AUTOSTART FINAL CLOSURE
+
+Status: GREEN / CLOSED.
+
+Independent actual-machine closure proof:
+- canonical identity: `sha256:7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92`;
+- receipt identity: same SHA-256;
+- live identity: same SHA-256;
+- `canonical_vs_receipt=MATCH`;
+- `receipt_vs_live=MATCH`;
+- `canonical_vs_live=MATCH`;
+- live target mode/size: `0755` / `685`;
+- live `bash -n`: PASS;
+- receipt type: regular non-symlink;
+- receipt mode/size: `0600` / `65`;
+- receipt content: only deployed SHA-256 plus newline;
+- consumed rollback artifact `rollback.pending.n7QtYM`: ABSENT.
+
+External wallpaper dependency closure proof:
+- path: `/home/asyraf/downloads/Telegram Desktop/Pure OLED Black.png`;
+- type: regular non-symlink;
+- SHA-256 remains `e5b74bb3a6778f3c54a4d5bb2b6304e9fddad426e0afd091c3c5cdce30fbbd04`;
+- mode/size remain `0644` / `309146`;
+- deployment did not mutate the wallpaper asset.
+
+Historical reference closure proof:
+- `~/projects/arch/dotfiles/openbox/autostart` remains SHA-256 `c512494725b84f70ed6b29e94c256ef1cc694432c2e451a7ffdd138bf68c4333`;
+- historical mode/size remain `0755` / `166`;
+- historical tracked behavior was not restored or modified.
+
+Conclusion:
+- Openbox autostart is now canonical, deployed, and independently proven;
+- exact host-scoped desired behavior is preserved;
+- wallpaper remains external personal-data state;
+- no portability abstraction, cleanup, mode normalization, or historical behavior restoration occurred.
+
+### Next dependency position
+
+Remaining behavior-bearing Openbox sibling:
+- `~/.config/openbox/rc.xml`.
+
+Known persisted evidence:
+- live `rc.xml` is a regular local-only file;
+- live differs from historical dotfiles state;
+- live keybindings delegate Brave, Chromium, Steam, Telegram, WhatsApp, and ChatGPT through `~/.local/bin/secure-launch`;
+- `secure-launch` is a local-only executable;
+- `secure-launch` authenticates through custom `browser-auth` PAM service with Howdy sufficient and system-auth fallback;
+- therefore rc.xml cannot be promoted responsibly by treating it as an isolated XML file;
+- next discovery must stay dependency-aware and bounded to the direct rc.xml → secure-launch/auth boundary needed for an ownership/promotion decision.
+
+Do not reopen broad Discovery.
+Do not mutate rc.xml, secure-launch, PAM, Howdy, or historical dotfiles during the next read-only boundary pass.
+
 ## NEXT STEP
 
-Run one independent read-only Openbox autostart closure batch.
+Start a fresh session for the next Stage 5 slice: live `~/.config/openbox/rc.xml`.
 
-Do not execute the autostart file.
-Do not mutate wallpaper, historical dotfiles, rc.xml, secure-launch, PAM/auth, or any unrelated Openbox state.
+First read canonical source-of-truth files.
+Then run only bounded read-only discovery sufficient to:
+- refresh exact live rc.xml identity/metadata;
+- capture its direct active keybinding command surface;
+- identify which bindings directly depend on local-only `secure-launch`;
+- reuse already-persisted secure-launch/PAM/Howdy facts instead of re-probing them blindly;
+- determine the minimum dependency boundary required before an rc.xml promotion-intent decision.
+
+Do not mutate rc.xml, secure-launch, PAM/auth, Howdy, historical dotfiles, or unrelated Openbox state.
 
 ## PROOF EXPECTED
 
-The slice becomes GREEN / CLOSED only if:
-- canonical / receipt / live all MATCH;
-- live mode/size are `0755` / `685`;
-- live Bash syntax PASS;
-- receipt metadata/content are valid;
-- consumed rollback artifact is absent;
-- wallpaper asset remains unchanged;
-- historical autostart reference remains untouched.
+The next session should reach one of:
+- sufficient evidence for an rc.xml promotion-intent gate while preserving the secure-launch/auth boundary as an explicit external/dependent component;
+- or a precise GAP showing which secure-launch/auth fact must be proven first.
+
+Do not descend further than the minimum fact that can change that decision.
