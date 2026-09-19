@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-09-20
-Phase: RECONSTRUCTION READINESS — user-config deployment batch closed
-Status: NO ACTIVE MUTATION SLICE / NEXT WORK IS READ-ONLY RESTORE-GAP AUDIT
+Phase: RECONSTRUCTION READINESS — boot boundary selected
+Status: ACTIVE READ-ONLY SLICE / BOOT RECONSTRUCTION MODEL STALE IN REPOSITORY
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -94,28 +94,36 @@ The secure-launch/PAM/Howdy boundary remains closed for this slice unless new ca
 ## EPISTEMIC STATE
 
 FACT:
-- project architecture and bounded deployment semantics are closed sufficiently to continue toward reconstruction proof;
+- project architecture and bounded deployment semantics remain closed sufficiently to continue toward reconstruction proof;
 - the current `desired/` inventory contains seven managed payloads and the current `pilot/` inventory contains seven corresponding bounded implementations;
 - those managed user-config boundaries are GREEN/CLOSED on the current machine;
 - Openbox `environment` remains intentionally unmanaged and CLOSED under current evidence;
-- `docs/map.md` currently contains no TBD boundary;
-- a boundary being mapped does not by itself prove that it is reconstructable from a fresh Arch installation.
+- reconstruction-readiness routing found the boot boundary as the first concrete causal gap;
+- current live boot is UEFI with Secure Boot enabled;
+- current booted path is direct UKI: firmware BootCurrent `0001` → `/EFI/Linux/arch-linux.efi`;
+- current stub is systemd-stub `261.3-1-arch`;
+- ESP is mounted at `/boot` on `/dev/nvme0n1p1` (vfat);
+- `bootctl` reports Measured UKI and Measured OS as enabled/present;
+- systemd-boot `261.2-1-arch` binaries exist on the ESP at `/EFI/systemd/systemd-bootx64.efi` and fallback `/EFI/BOOT/BOOTX64.EFI`, but they were not the active boot path in the observed boot;
+- firmware entry `Boot0002 GRUB` remains as historical/residual NVRAM state and does not define the current boot path;
+- repository boot documentation is stale: `docs/60-boot-baseline.md`, `docs/62-storage-baseline.md`, and the boot row in `docs/map.md` still describe GRUB / Secure Boot disabled;
+- historical repository material does not override the current live boot proof.
 
 CONFLICT:
-- none blocking the current checkpoint.
+- the repository boot reconstruction model conflicts with current live state; authority is resolved in favor of current live evidence, but the repository has not yet been corrected/canonicalized for reconstruction.
 
 GAP:
-- reconstruction readiness of the mapped baseline has not yet been independently audited against the clean fresh-Arch reconstruction goal.
+- identify the minimum current inputs that generate and recover the direct-UKI + Secure-Boot + TPM2-aware boot path on fresh Arch;
+- classify which boot artifacts are operator-authored intent, native/generated state, and security recovery inputs;
+- determine the required off-machine recovery treatment for Secure Boot signing material before claiming boot reconstruction readiness.
 
 UNKNOWN-GAP:
-- none at the current routing level. Use existing mapped docs and repository evidence to identify concrete subordinate reconstruction gaps before widening discovery.
+- none at the boot routing level. Continue targeted read-only discovery inside the boot generation/recovery boundary only.
 
 ## DEFERRED / INTERRUPTS
 
 P2 unless they become causal to the active workflow:
 - Drive Sync failed/inactive observation;
-- sbctl signing-key off-machine recovery not yet proven;
-- systemd-boot 261.2 vs installed systemd 261.3 drift observation;
 - old snapshot/docs evidence-retention and publication/privacy cleanup;
 - other stale historical dotfiles/documentation mismatches.
 
@@ -123,36 +131,35 @@ These remain P2 and are not permission to interrupt the reconstruction-readiness
 
 ## EXACT CURRENT CHECKPOINT
 
-The current user-config canonicalization/deployment batch is closed.
+The current user-config canonicalization/deployment batch remains closed.
 
-Current repository state relevant to this checkpoint:
-- seven managed payloads under `desired/`;
-- seven corresponding bounded wrappers under `pilot/`;
-- all managed boundaries listed in the GREEN/CLOSED table are closed;
-- rc.xml final observe proved canonical = receipt = live after the approved apply.
+Reconstruction-readiness audit selected the boot boundary because current repository restore guidance would reconstruct the wrong boot architecture.
 
-`docs/map.md` lists the currently known baseline boundaries and has no TBD entry.
-That mapping is routing evidence, not reconstruction proof.
+Current live boot proof:
+- Secure Boot enabled;
+- direct UKI boot is active at `/EFI/Linux/arch-linux.efi`;
+- ESP is `/boot`;
+- systemd-stub `261.3-1-arch` is the current stub;
+- systemd-boot `261.2-1-arch` exists on the ESP as available/fallback loader state, not the observed active path;
+- GRUB documentation and residual firmware entry are historical and do not own the current boot lifecycle.
 
-No next live mutation slice is currently authorized.
+No live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Perform a read-only reconstruction-readiness audit of the mapped baseline.
+Continue targeted read-only discovery of the current boot generation and recovery pipeline.
 
-Use `docs/map.md` as the routing index and existing repository docs/core evidence as the first evidence source.
+Use repository content first. Request live CLI only for facts that cannot be established from the repository.
 
-The audit must determine the smallest concrete gap between the mapped current baseline and:
+The next decision must establish the smallest sufficient reconstruction set for:
+- UKI generation;
+- kernel command line and LUKS/TPM2 boot parameters;
+- Secure Boot signing ownership and recoverability;
+- firmware/ESP loader installation and fallback behavior;
+- generated versus canonical artifacts.
 
-```text
-fresh Arch
-→ reconstruct from explicit approved inputs
-→ independently prove GREEN
-```
-
-Do not select the next component from filename order, deferred issues, or chat history.
-Do not mutate the live system during this routing audit.
-When a concrete causal reconstruction gap is established, promote only that gap to the next active slice.
+Do not repair stale boot docs by guessing the generation pipeline from the observed final artifacts.
+Do not reopen unrelated baseline boundaries.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
