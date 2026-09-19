@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX_SESSION_START DEPENDENCY BOUNDARY CLOSED; EXPLICIT PROMOTION INTENT GATE.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX_SESSION_START PROMOTED + BOUNDED WRAPPER BUILT; ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty, Bashrc, and Bash-profile slices without generalizing them into framework machinery. `~/.local/bin/openbox-session-start` capture/validation and direct dependency ownership are complete. Stop only at the genuine operator promotion-intent gate; keep Drive Sync external and do not mutate live state.
+preserve the closed GREEN Alacritty, Bashrc, and Bash-profile slices without generalizing them into framework machinery. `~/.local/bin/openbox-session-start` exact-live promotion is complete as portable intent with desired executable mode 0755. Next obtain clean local sync plus actual-machine read-only wrapper syntax/validate/observe/preflight proof; keep Drive Sync external.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -262,7 +262,7 @@ Current direction:
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Current task:
-Stage 5 `~/.local/bin/openbox-session-start` dependency boundary is CLOSED. Exact script is mode 0755, size 188, SHA-256 `bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`, Bash syntax PASS. `/usr/bin/openbox-session` is owned by `openbox 3.6.1-14`; `ds` remains an independent local-only Drive Sync interface. Await explicit A/B promotion intent only. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
+Stage 5 `~/.local/bin/openbox-session-start` exact-live promotion is approved at `desired/portable/openbox/openbox-session-start`, SHA-256 `bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`, desired mode 0755. `pilot/openbox-session-start.sh` is slice-specific, binds reviewed canonical/live state, and materializes successful targets as 0755 while rollback restores pre-apply mode. Next: safe local sync + actual-machine read-only proof. Do not execute session-start, prepare rollback, apply, debug Drive Sync, or capture xinitrc yet. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
 
 Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
 
