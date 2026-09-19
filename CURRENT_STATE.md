@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX_SESSION_START CAPTURE / VALIDATION PASS — ONE DIRECT-DEPENDENCY OWNERSHIP GAP
+Status: OPENBOX_SESSION_START DEPENDENCY BOUNDARY CLOSED — EXPLICIT PROMOTION INTENT GATE
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5132,16 +5132,64 @@ Epistemic state:
 
 Do not execute `openbox-session-start` merely for proof and do not debug the deferred Drive Sync P2 runtime state.
 
+
+## STAGE 5 OPENBOX_SESSION_START DIRECT DEPENDENCY CLOSURE
+
+Status: CLOSED; PROMOTION INTENT GATE NEXT.
+
+Latest actual-machine proof:
+- `/usr/bin/openbox-session` is owned by `openbox 3.6.1-14`.
+
+Combined direct dependency boundary:
+- `$HOME/.local/bin/ds` → already-proven local-only user script owned by the independent Drive Sync component;
+- `/usr/bin/openbox-session` → package-owned by `openbox 3.6.1-14`;
+- no additional direct executable dependency appears in the exact current script.
+
+The exact current script remains:
+- regular non-symlink;
+- mode `0755`;
+- size `188` bytes;
+- SHA-256 `bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
+- Bash syntax PASS.
+
+Representation classification:
+- no literal hostname, username-specific absolute home path, hardware/device identity, partition identity, firmware identity, or other proven host-only value appears;
+- user-local Drive Sync hook is referenced through `$HOME`;
+- package-owned Openbox is referenced through stable absolute executable path `/usr/bin/openbox-session`;
+- under current Stage 1 evidence this exact script is a portable desired-intent candidate;
+- if a future host lacks the required Openbox or Drive Sync capability, portability classification can be reopened based on that new evidence rather than inventing an abstraction now.
+
+Promotion boundary:
+- live GREEN behavior is not automatically canonical desired intent;
+- approving the exact script would make the current lifecycle semantics canonical:
+  - invoke `ds on` before Openbox;
+  - trap EXIT/HUP/INT/TERM and attempt `ds off`;
+  - ignore cleanup failure;
+  - launch `/usr/bin/openbox-session`;
+  - return the Openbox-session exit status;
+  - preserve the current absence of `set -e`, meaning a failed `ds on` does not automatically abort the script.
+
+This is a genuine operator-intent gate.
+
 ## NEXT STEP
 
-Close the single known direct-dependency ownership GAP for `/usr/bin/openbox-session` with one read-only package-owner query.
+A genuine operator promotion decision is required for `~/.local/bin/openbox-session-start`.
 
-Do not widen into Openbox configuration, Drive Sync debugging, xinitrc capture, or runtime execution yet.
+Decision:
+- A — promote the exact current 188-byte executable unchanged as portable operator-approved desired intent, preserving exact bytes and mode semantics. No cleanup, shell-hardening, trap changes, Drive Sync redesign, error-policy change, comment change, historical import, or abstraction/generalization.
+- B — do not promote exact live unchanged; desired session-wrapper behavior must change before canonicalization.
+
+No live mutation is authorized by either decision.
 
 ## PROOF EXPECTED
 
-The query must establish whether `/usr/bin/openbox-session` is package-owned and, if so, by which installed package/version.
+If A:
+- canonical payload is byte-for-byte identical to the captured live script;
+- SHA-256 remains `bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
+- executable intent is preserved;
+- representation is portable under current evidence;
+- Drive Sync remains an independent component boundary;
+- no live mutation occurs during promotion.
 
-After that discriminator:
-- if package-owned as expected, direct dependency ownership for this slice is sufficient and the workflow advances to the genuine promotion-intent gate;
-- if unowned/custom, reclassify the dependency and inspect only the minimum persistence/source boundary needed before promotion.
+If B:
+- establish only the exact operator-requested semantic delta before creating a canonical candidate.
