@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: BASH_PROFILE PROMOTED + BOUNDED WRAPPER BUILT — LOCAL SYNC / ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT
+Status: BASH_PROFILE ACTUAL-MACHINE PREFLIGHT PASS — CONCRETE ROLLBACK PREPARATION NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4899,33 +4899,56 @@ Epistemic state:
 - CONFLICT: none;
 - UNKNOWN-GAP: none.
 
+
+## STAGE 5 BASH_PROFILE ACTUAL-MACHINE PREFLIGHT CHECKPOINT
+
+Status: PASS; LIVE TARGET UNCHANGED.
+
+Actual-machine proof:
+- local canonical checkout synchronized to `b19e7c94663a9505e0470535fb111afb38bd71aa`;
+- worktree remained clean;
+- `bash -n pilot/bash-profile.sh`: PASS;
+- canonical payload SHA-256: `f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
+- canonical mode: `0644`;
+- canonical size: `195` bytes;
+- candidate validation: PASS;
+- receipt: `NO_RECEIPT`;
+- live identity: same SHA-256 as canonical;
+- `canonical_vs_live=MATCH`;
+- reviewed live apply precondition SHA-256: `sha256:f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
+- reviewed live apply precondition mode: `0644`;
+- reviewed canonical identity: `sha256:f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
+- target mode preservation: `0644`;
+- expected content delta: empty;
+- rollback root: `/home/asyraf/.local/state/personal-arch-v2/bash-profile`;
+- receipt path: `/home/asyraf/.local/state/personal-arch-v2/bash-profile/latest-successful.sha256`.
+
+Interpretation:
+- first Bash-profile deployment proposes no content or semantic change;
+- apply will nevertheless be a real filesystem replacement;
+- corrected wrapper semantics bind both reviewed canonical identity and reviewed live identity;
+- no technical GAP/CONFLICT remains before concrete rollback preparation.
+
 ## NEXT STEP
 
-Synchronize the local canonical checkout only if clean and fast-forwardable, then run actual-machine read-only proof for the Bash-profile wrapper.
+Prepare one concrete rollback artifact from the reviewed Bash-profile live state.
 
-Required batch:
-- local sync safety proof;
-- `bash -n pilot/bash-profile.sh`;
-- canonical SHA-256/mode/size;
-- `validate`;
-- `observe`;
-- `preflight`.
+This step may write only bounded generated recovery state under:
+`/home/asyraf/.local/state/personal-arch-v2/bash-profile`
 
-Do not run `prepare-rollback` or `apply` until this read-only proof is evaluated.
+It must not mutate `~/.bash_profile`.
 
-No live `~/.bash_profile` mutation is authorized yet.
+Use the reviewed live precondition:
+- SHA-256: `sha256:f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
+- mode: `0644`.
+
+After rollback preparation, STOP before `apply` and present the exact Stage 5 Bash-profile mutation packet. The apply packet must include the reviewed canonical SHA-256 as well as the reviewed live SHA-256/mode and exact rollback artifact.
 
 ## PROOF EXPECTED
 
-Expected if live state has not changed:
-- local checkout fast-forwards cleanly;
-- wrapper syntax PASS;
-- canonical identity equals `sha256:f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
-- canonical size `195`, mode `0644`;
-- candidate validation PASS;
-- receipt `NO_RECEIPT`;
-- canonical/live MATCH;
-- preflight mode `0644`;
-- expected content delta empty.
-
-If these PASS, the next deterministic step is concrete rollback preparation, followed by the explicit Bash-profile mutation approval gate.
+Rollback-preparation output must prove:
+- exact rollback artifact path;
+- rollback content identity equals the reviewed live SHA-256;
+- rollback mode is `0644`;
+- live identity after capture remains unchanged;
+- live mode after capture remains `0644`.
