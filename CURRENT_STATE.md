@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX AUTOSTART DEPENDENCY BOUNDARY CLOSED — EXPLICIT PROMOTION INTENT GATE
+Status: OPENBOX AUTOSTART PROMOTED + BOUNDED WRAPPER BUILT — ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -6002,26 +6002,91 @@ Epistemic state:
 
 Promotion itself would not mutate the live file or wallpaper.
 
+
+## STAGE 5 OPENBOX AUTOSTART PROMOTION / IMPLEMENTATION CHECKPOINT
+
+Status: PROMOTED; BOUNDED WRAPPER BUILT; LIVE TARGET UNCHANGED.
+
+Operator promotion decision:
+- exact current 685-byte live `~/.config/openbox/autostart` is approved unchanged as HOST-SCOPED desired intent for `zenbook`;
+- exact validated bytes are preserved;
+- desired mode remains `0755`;
+- active behavior preserved exactly:
+  - `dbus-update-activation-environment --systemd --all &`;
+  - `thunar --daemon &`;
+  - exact `feh --no-fehbg --bg-fill '/home/asyraf/downloads/Telegram Desktop/Pure OLED Black.png' &`;
+- all comments are preserved;
+- historical PipeWire/WirePlumber/portal startup lines remain absent.
+
+Representation:
+- canonical path: `desired/host/zenbook/openbox/autostart`;
+- exact size: `685` bytes;
+- SHA-256: `7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92`;
+- Git blob: `8179c88e2656a2e983497a0e449ddfbed958fdd7`;
+- promotion commit: `ae5a906a89ed0de7767ebc1d267b560c9eb7c3c4`;
+- host scope is justified only by the literal user-specific wallpaper path;
+- no rewrite to `$HOME`, variable, template, indirection, or portability abstraction was introduced.
+
+External wallpaper dependency:
+- path: `/home/asyraf/downloads/Telegram Desktop/Pure OLED Black.png`;
+- known identity: `sha256:e5b74bb3a6778f3c54a4d5bb2b6304e9fddad426e0afd091c3c5cdce30fbbd04`;
+- mode/size: `0644` / `309146`;
+- remains external personal-data state;
+- it is not copied into canonical config;
+- it is not part of deployment receipt;
+- it is not part of autostart rollback payload;
+- future absence/failure is classified only if evidence appears then.
+
+Bounded wrapper:
+- path: `pilot/openbox-autostart.sh`;
+- creation commit: `b43b8f8536cefd731883f9c46baf9b1c0b4cd1d2`;
+- Git blob: `d7f89018b5a2cf8ccb1e0678270358d66e7f2f51`;
+- managed target: `~/.config/openbox/autostart`;
+- generated state root: `${XDG_STATE_HOME:-$HOME/.local/state}/personal-arch-v2/openbox-autostart`;
+- desired mode: `0755`;
+- candidate validation: `bash -n`;
+- reviewed canonical identity, reviewed live identity/mode, rollback artifact, post-apply proof, and receipt semantics reuse the already-proven bounded regular-file deployment class;
+- no generic framework/tree-sync/daemon was introduced.
+
+Fetch-back wrapper proof:
+- canonical/target/state-root paths are correct;
+- no stale `openbox-session-start` references remain;
+- canonical binding and Bash syntax validation are present;
+- staged/rollback temp names are slice-specific.
+
+Epistemic state:
+- FACT: exact canonical payload, desired mode, host scope, external dependency classification, and bounded deployment mechanism are defined;
+- GAP: local checkout has not yet synchronized this promotion/wrapper and actual-machine wrapper syntax/validate/observe/preflight remain unproven;
+- CONFLICT: none;
+- UNKNOWN-GAP: none.
+
 ## NEXT STEP
 
-Genuine operator promotion decision for the exact current Openbox autostart:
+Synchronize the local canonical checkout only if clean and fast-forwardable, then run actual-machine read-only proof for `pilot/openbox-autostart.sh`.
 
-- A — promote the exact current 685-byte live autostart unchanged as HOST-SCOPED operator-approved desired intent for `zenbook`, preserving current mode `0755`, exact active behavior, comments, literal wallpaper path, and absence of historical PipeWire/WirePlumber/portal startup lines. The wallpaper remains an external personal-data dependency and is not copied into canonical config.
-- B — do not promote exact current autostart unchanged; desired autostart behavior/content must change before canonicalization.
+Required batch:
+- local sync safety proof;
+- wrapper `bash -n`;
+- canonical SHA-256 and size;
+- `validate`;
+- `observe`;
+- `preflight`.
 
-No live mutation occurs from either decision.
-
-Do not normalize the wallpaper path, restore historical startup lines, absorb the wallpaper asset, or touch rc.xml/secure-launch/PAM at this gate.
+Do not run `prepare-rollback` or `apply` until this proof is evaluated.
+Do not mutate wallpaper, historical dotfiles, rc.xml, secure-launch, PAM/auth, or unrelated Openbox state.
 
 ## PROOF EXPECTED
 
-If A:
-- canonical payload is byte-for-byte identical to the captured live file;
-- canonical SHA-256 equals `7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92`;
-- representation is host-scoped under `zenbook`;
-- desired mode remains `0755`;
-- wallpaper remains an external personal-data dependency;
-- no live mutation occurs during promotion.
+Expected if live state has not changed:
+- checkout fast-forwards cleanly;
+- wrapper syntax PASS;
+- canonical identity equals `sha256:7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92`;
+- canonical size is `685`;
+- candidate validation PASS;
+- receipt `NO_RECEIPT`;
+- canonical/live MATCH;
+- reviewed live mode `0755`;
+- desired target mode `0755`;
+- expected content delta empty.
 
-If B:
-- establish only the exact operator-requested semantic delta before creating a canonical candidate.
+If these PASS, next deterministic step is concrete rollback preparation followed by the explicit live-mutation approval gate.
