@@ -103,54 +103,63 @@ Do not duplicate their full payload/proof transcripts here.
 
 ## CURRENT SELECTED SLICE — OPENBOX RC.XML
 
-Selected next slice:
+Selected slice:
 `~/.config/openbox/rc.xml`
 
-Why it is next:
-- it is behavior-bearing;
-- it is part of the active Openbox user-control surface;
-- persisted evidence proves it differs from historical dotfiles state;
-- several bindings depend directly on local-only `~/.local/bin/secure-launch`;
-- promotion therefore cannot responsibly treat rc.xml as an isolated XML blob.
+Current live proof:
+- target is a regular non-symlink file;
+- mode `0644`;
+- size `29639` bytes;
+- SHA-256 `cea32a3118d15a9d496149dfbf741fb8d1c84d8ba9ca77efdb6fb3c82f55b316`;
+- `xmllint --noout`: PASS;
+- direct keybinding command surface was captured;
+- six bindings directly invoke `~/.local/bin/secure-launch`: Brave, Chromium, Steam, Telegram, WhatsApp, and ChatGPT;
+- persisted secure-launch/PAM/Howdy dependency evidence remains authoritative and is reused rather than re-probed.
 
-Known persisted facts that should be reused:
-- live rc.xml is a regular local file, not currently canonicalized by Personal Arch v2;
-- historical dotfiles rc.xml is non-authoritative and differs behaviorally;
-- Brave, Chromium, Steam, Telegram, WhatsApp, and ChatGPT bindings are known to delegate through `secure-launch`;
-- `secure-launch` is a local executable under `~/.local/bin`, not package-owned and not previously tracked as canonical source;
-- proven `secure-launch` behavior:
-  - choose an allowlisted application;
-  - try `pamtester browser-auth "$USER" authenticate`;
-  - on failure, collect password through rofi;
-  - authenticate through `pamtester system-auth`;
-  - execute only after authentication succeeds;
-- `/etc/pam.d/browser-auth` is local unowned PAM policy;
-- it uses `pam_howdy.so` as sufficient and falls through to `system-auth`;
-- `pam_howdy.so` is package-owned by `howdy-git`;
-- TTY login PAM/Howdy/GNOME-Keyring ownership was already mapped earlier and should not be blindly re-probed.
+Operator decision:
+- exact-current rc.xml is NOT approved unchanged;
+- dead `W-e → kfmclient openProfile filemanagement` is classified as stale defect and must not be promoted;
+- `kfmclient` does not resolve in live PATH;
+- working `W-f → thunar` remains preserved;
+- no unrelated cleanup, reformat, normalization, or binding changes are authorized.
 
-These are dependency facts, not authorization to canonicalize or mutate auth state.
+Bounded candidate:
+- source baseline was rechecked against the reviewed live SHA-256 before candidate creation;
+- only raw source lines 260–268, the exact `W-e` keybind node, were removed;
+- candidate path used for proof: `/tmp/rc.xml.candidate`;
+- candidate SHA-256: `4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889`;
+- candidate size: `29392` bytes;
+- candidate XML validation: PASS;
+- unified diff proves only the nine-line `W-e` node was removed;
+- XPath count for `W-e` in candidate: `0`.
+
+Remaining direct candidate dependencies observed:
+- all remaining bare executables checked from the captured command surface resolve under `/usr/bin`;
+- local direct paths `/home/asyraf/bin/android`, `/home/asyraf/bin/ss`, and `/home/asyraf/.config/rofi/emoji-grid.rasi` exist as regular files;
+- historical dotfiles contains references to the Android command, screenshot command, and emoji theme path, but no canonical source for those local payloads was found in `arch-blueprint`;
+- these dependency references do not authorize absorbing their payloads into the rc.xml slice.
+
+The candidate is therefore distinct from the current live file. Any later promotion, canonical hash, preflight, rollback, deployment, or receipt proof must use the candidate identity above, not the rejected exact-current live identity.
 
 ## EPISTEMIC STATE
 
 FACT:
 - current architecture and deployment semantics are closed sufficiently to continue Stage 5;
-- the GREEN/CLOSED slices above are already proven;
-- rc.xml is the next behavior-bearing selected slice;
-- rc.xml directly depends on local-only secure-launch behavior;
-- relevant secure-launch/PAM/Howdy ownership facts already exist.
+- the existing GREEN/CLOSED slices remain contracts;
+- exact-current rc.xml promotion has been rejected by operator decision;
+- a bounded replacement candidate exists and has passed XML and exact-diff proof;
+- stale `W-e` is absent from that candidate and no other rc.xml semantics were changed;
+- secure-launch/auth dependency facts are already persisted;
+- remaining checked direct command targets are present after removal of the dead `kfmclient` binding.
 
 CONFLICT:
-- none currently blocking the selected rc.xml boundary.
+- none currently blocking this boundary.
 
 GAP:
-- refresh exact current live rc.xml identity/metadata;
-- capture the direct active keybinding command surface;
-- identify exactly which current bindings depend on `secure-launch`;
-- determine the minimum remaining dependency fact, if any, required before an rc.xml promotion-intent decision.
+- determine whether the remaining direct local-path dependencies require any additional ownership/persistence fact before the rc.xml candidate promotion-intent gate.
 
 UNKNOWN-GAP:
-- none currently. Do not reopen broad Discovery.
+- none. Do not reopen broad Discovery.
 
 ## INTERRUPTS / DEFERRED
 
@@ -165,32 +174,27 @@ Do not harden or clean these while the selected rc.xml boundary remains valid.
 
 ## NEXT VALID STEP
 
-Start/continue the rc.xml slice with **bounded read-only discovery only**:
+Continue from the validated candidate, not from exact-current live rc.xml.
 
-1. refresh exact live `~/.config/openbox/rc.xml` type/mode/size/content identity;
-2. capture its current direct active keybinding command surface;
-3. classify which bindings directly invoke `secure-launch`;
-4. reuse persisted secure-launch/PAM/Howdy facts;
-5. collect only a missing dependency fact that can change the promotion decision;
-6. if no such GAP remains, present the genuine operator promotion-intent gate.
+1. classify only the remaining direct local-path dependencies whose ownership/persistence can change the promotion decision;
+2. reuse persisted secure-launch/PAM/Howdy facts;
+3. do not re-run the rejected exact-current hash/deployment path;
+4. if no decision-bearing dependency GAP remains, present the operator promotion-intent gate for candidate SHA-256 `4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889`;
+5. no live rc.xml mutation is authorized before the normal ownership/candidate/rollback/preflight/apply/proof gates and explicit mutation approval.
 
 Do not:
-- mutate rc.xml;
-- mutate `secure-launch`;
-- mutate PAM/auth/Howdy;
-- clean historical dotfiles;
-- reopen broad Discovery;
-- create a generalized deployment framework;
-- re-probe already-persisted facts without plausible staleness plus decision value.
+- mutate rc.xml, secure-launch, PAM/auth/Howdy, or historical dotfiles;
+- canonicalize referenced local dependencies merely because rc.xml invokes them;
+- clean/reformat/normalize unrelated rc.xml content;
+- create generalized deployment machinery.
 
 ## PROOF EXPECTED FOR THIS SLICE
 
 The next checkpoint should be one of:
+- sufficient dependency classification to present the genuine promotion-intent gate for the validated candidate; or
+- one precise remaining dependency GAP whose answer can change that gate.
 
-- sufficient evidence for an rc.xml promotion-intent decision with dependency ownership explicit; or
-- one precise GAP whose answer can change that decision.
-
-Anything deeper is premature until that branch requires it.
+Any later implementation proof must be anchored to candidate SHA-256 `4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889`, not the rejected live baseline.
 
 ## HANDOFF MAINTENANCE RULE
 
