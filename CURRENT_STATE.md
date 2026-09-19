@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: XINITRC STAGE 5 MUTATION GATE READY — EXPLICIT OPERATOR APPROVAL REQUIRED
+Status: XINITRC APPLY BLOCKED PRE-MUTATION — ROLLBACK-ARTIFACT VALIDATION CONFLICT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5625,26 +5625,48 @@ Independent closure after successful apply must prove:
 
 Residual concurrency limit remains the already-approved bounded optimistic precondition model; no persistent lock/daemon is added.
 
+
+## STAGE 5 XINITRC APPLY BLOCKED BEFORE MUTATION
+
+Attempted approved apply returned:
+
+`ERROR: supplied rollback artifact is not usable for the reviewed symlink state`
+
+Interpretation:
+- failure occurred in `validate_rollback_artifact` before staging/materialization;
+- `mv -fT` was not reached;
+- no receipt update was reached;
+- therefore this report does not establish any mutation of `~/.xinitrc`;
+- the exact same rollback artifact had passed validation during `prepare-rollback`, so current evidence is a CONFLICT rather than evidence that the artifact was originally malformed.
+
+Known prepared artifact:
+- `/home/asyraf/.local/state/personal-arch-v2/xinitrc/rollback.pending.lsJTdU`;
+- expected type: `SYMLINK`;
+- expected link target: `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`;
+- expected resolved identity: `sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
+- expected resolved mode: `0755`.
+
+Epistemic state:
+- FACT: apply was blocked before mutation by rollback-artifact validation;
+- CONFLICT: artifact passed validation during creation but failed the same validation boundary during apply;
+- GAP: determine whether the artifact path/files changed/disappeared, whether any stored field differs byte-for-byte from the reviewed values, and reconfirm live symlink state;
+- UNKNOWN-GAP: none.
+
+Do not recreate the rollback artifact, patch the wrapper, or retry apply until this conflict is discriminated.
+
 ## NEXT STEP
 
-Stage 5 xinitrc ownership/materialization mutation gate is READY but NOT YET APPROVED.
+Run one bounded read-only discriminator against the existing rollback artifact and live xinitrc state.
 
-Exact proposed apply command:
+Inspect only:
+- artifact directory/type and its four expected metadata files;
+- exact stored field values and byte sizes;
+- live xinitrc type/link target/resolved identity/mode.
 
-`bash pilot/xinitrc.sh apply --expect-canonical sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364 --expect-link-target /home/asyraf/projects/arch/dotfiles/openbox/xinitrc --expect-resolved sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364 --expect-resolved-mode 755 --rollback /home/asyraf/.local/state/personal-arch-v2/xinitrc/rollback.pending.lsJTdU`
-
-Do not execute until the operator explicitly approves this exact live mutation.
+Do not recreate the artifact.
+Do not rerun apply.
+Do not mutate historical dotfiles.
 
 ## PROOF EXPECTED
 
-After explicit approval and successful apply:
-- wrapper reports `apply=PASS`, `post_apply_proof=PASS`, `receipt=UPDATED`;
-- independent observation reports canonical / receipt / live content all MATCH;
-- live type is `REGULAR_NON_SYMLINK`;
-- live mode remains `0755`, size `79`;
-- live Bash syntax PASS;
-- receipt contains only deployed SHA-256 plus newline;
-- consumed rollback artifact is absent;
-- historical dotfiles target remains untouched and is no longer the live xinitrc dependency.
-
-If apply exits nonzero, do not advance later slices; inspect exact failure/rollback evidence first.
+The discriminator must reveal which exact validator predicate differs between prepare-time and apply-time state, or prove every stored predicate still matches and thereby isolate a wrapper/control-flow defect.
