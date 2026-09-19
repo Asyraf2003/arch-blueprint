@@ -108,14 +108,19 @@ FACT:
 - firmware entry `Boot0002 GRUB` is residual/historical state and does not define the current boot path;
 - current packages relevant to the observed path are systemd `261.3-1`, mkinitcpio `42-1`, sbctl `0.18-2`, linux `7.2.6.arch2-1`, and linux-lts `6.18.52-1`;
 - current `/etc/mkinitcpio.conf` uses systemd initramfs with `sd-encrypt`: `HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)`;
-- `/etc/mkinitcpio.d/linux.preset` generates the default UKI at `/boot/EFI/Linux/arch-linux.efi`;
-- `/etc/mkinitcpio.d/linux-lts.preset` generates the default UKI at `/boot/EFI/Linux/arch-linux-lts.efi`;
-- `/etc/mkinitcpio.conf.d` contains no files;
+- `/etc/mkinitcpio.d/linux.preset` generates `/boot/EFI/Linux/arch-linux.efi`;
+- `/etc/mkinitcpio.d/linux-lts.preset` generates `/boot/EFI/Linux/arch-linux-lts.efi`;
 - `/etc/kernel/cmdline` supplies the current LUKS root mapping and TPM2 auto-unlock option;
-- `/etc/kernel/install.conf` and `/etc/kernel/uki.conf` are absent;
+- `/etc/mkinitcpio.conf.d` is empty; `/etc/kernel/install.conf` and `/etc/kernel/uki.conf` are absent;
 - `/boot/loader/loader.conf` contains no active non-comment settings;
-- an additional `/etc/mkinitcpio.d/linux-lts.preset.pre-uki-ab` exists and resembles historical pre-UKI state, but its lifecycle relevance is not yet proven;
-- `sbctl list-files` and `sbctl verify` require root because access to `/var/lib/sbctl/keys/db/db.key` was denied as the user;
+- sbctl file database currently tracks and reports signed: `/boot/EFI/BOOT/BOOTX64.EFI`, `/boot/EFI/Linux/arch-linux.efi`, `/boot/EFI/systemd/systemd-bootx64.efi`, and `/boot/vmlinuz-linux`;
+- `sbctl verify` additionally proved signed: `/boot/EFI/Linux/arch-linux-kms-backup.efi`, `/boot/EFI/Linux/arch-linux-lts.efi`, and `/boot/vmlinuz-linux-lts`;
+- enrolled Secure Boot key sets include operator PK/KEK/db plus Microsoft additions;
+- sbctl config uses file-based signing keys under `/var/lib/sbctl/keys/{PK,KEK,db}`, GUID at `/var/lib/sbctl/GUID`, and files database at `/var/lib/sbctl/files.json`;
+- sbctl package installs lifecycle integration at `/usr/lib/initcpio/post/sbctl`, `/usr/lib/kernel/install.d/91-sbctl.install`, `/usr/lib/kernel/postinst.d/91-sbctl.install`, and `/usr/share/libalpm/hooks/zz-sbctl.hook`;
+- live hook candidates relevant to this machine include mkinitcpio install/remove hooks plus sbctl initcpio/libalpm hooks;
+- `pacman -Qo` reports that `linux.preset`, `linux-lts.preset`, and `linux-lts.preset.pre-uki-ab` are not directly package-owned files;
+- `linux-lts.preset.pre-uki-ab` still looks historical, but package non-ownership alone does not prove it is inactive residue;
 - repository boot documentation is stale: `docs/60-boot-baseline.md`, `docs/62-storage-baseline.md`, `docs/42-etc-mkinitcpio.md`, the boot row in `docs/map.md`, and the old mkinitcpio snapshot describe superseded non-encrypted/GRUB state;
 - historical repository material does not override current live proof.
 
@@ -123,9 +128,9 @@ CONFLICT:
 - repository boot reconstruction material conflicts with current live state; authority is resolved in favor of current live evidence, but the repository has not yet been corrected/canonicalized for reconstruction.
 
 GAP:
-- prove the Secure Boot signing lifecycle and which EFI/UKI files are currently registered/signed;
-- prove whether Secure Boot private signing material has an explicit off-machine recovery source sufficient for fresh reconstruction;
-- classify `linux-lts.preset.pre-uki-ab` as active input or historical residue before deciding whether it belongs in reconstruction intent.
+- prove the exact sbctl automatic signing path after UKI/kernel regeneration by reading the installed lifecycle hook contents;
+- classify `linux-lts.preset.pre-uki-ab` as active input or historical residue;
+- prove whether the Secure Boot private signing material has an explicit off-machine recovery source sufficient for fresh reconstruction.
 
 UNKNOWN-GAP:
 - none at the boot routing level. Continue targeted read-only discovery inside the boot generation/security-recovery boundary only.
@@ -145,25 +150,28 @@ The current user-config canonicalization/deployment batch remains closed.
 
 Boot reconstruction pipeline is now mostly identified:
 - firmware directly boots `/EFI/Linux/arch-linux.efi`;
-- mkinitcpio owns UKI generation through the current linux/linux-lts preset files;
+- mkinitcpio generates linux and linux-lts UKIs from the current preset files;
 - initramfs uses systemd + `sd-encrypt`;
 - `/etc/kernel/cmdline` carries the LUKS root UUID mapping and TPM2 auto-unlock option;
-- Secure Boot is enabled;
+- Secure Boot is enabled with operator PK/KEK/db keys plus Microsoft additions;
+- sbctl verifies the current UKIs, kernels, systemd-boot EFI binary, and fallback EFI binary as signed;
+- sbctl stores file-based private signing keys under `/var/lib/sbctl/keys` and has installed mkinitcpio/kernel/libalpm lifecycle integration;
 - systemd-boot files exist as available/fallback ESP state rather than the observed active boot path.
 
-The remaining decision-bearing boot gap is security/recovery ownership plus classification of one historical-looking preset artifact.
+Remaining boot decision-bearing gaps:
+1. exact automatic signing hook behavior after regeneration;
+2. classification of `linux-lts.preset.pre-uki-ab`;
+3. off-machine recovery source for Secure Boot private signing material.
 
 No live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Continue targeted read-only discovery for:
-1. sbctl managed/signed EFI state and signing-key metadata under root privileges;
-2. ownership/lifecycle relevance of `/etc/mkinitcpio.d/linux-lts.preset.pre-uki-ab`.
+Read the installed sbctl lifecycle hook bodies and inspect the historical-looking preset metadata/content relationship.
 
-Do not regenerate UKIs, rotate keys, enroll keys, delete GRUB/NVRAM entries, or clean historical files during discovery.
+Do not regenerate UKIs, rotate/enroll keys, delete firmware entries, or clean preset files during discovery.
 
-Once those two facts are resolved, classify the minimum fresh-Arch boot reconstruction inputs and then repair stale repository documentation/canonical state.
+After the automatic signing path and preset classification are established, return the remaining off-machine signing-key recovery question to the operator because that is recovery-policy state, not something the live machine can prove by itself.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
