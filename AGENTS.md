@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; BASH_PROFILE APPLY REPORTED PASS; INDEPENDENT CLOSURE PROOF REQUIRED.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; BASH_PROFILE GREEN / CLOSED; OPENBOX_SESSION_START READ-ONLY CAPTURE / VALIDATION NEXT.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty and Bashrc slices without generalizing them into framework machinery. Current Stage 5 `~/.bash_profile` apply reports PASS with receipt update. Next run only independent read-only closure proof; do not advance a later slice until this one is GREEN / CLOSED.
+preserve the closed GREEN Alacritty, Bashrc, and Bash-profile slices without generalizing them into framework machinery. Continue Stage 5 by dependency graph. Current selected slice is `~/.local/bin/openbox-session-start`, which must be captured/validated before its delegating `~/.xinitrc` parent is migrated.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -262,7 +262,7 @@ Current direction:
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Current task:
-Stage 5 `~/.bash_profile` apply reports `apply=PASS`, `post_apply_proof=PASS`, `receipt=UPDATED`. Independent closure remains required: canonical/receipt/live MATCH, live mode/size preserved, receipt valid, consumed rollback absent, and fresh login-shell-safe Bash initialization preserving the already-GREEN Bashrc-derived environment. Do not deliberately toggle Wi-Fi merely for proof. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
+Stage 5 `~/.bash_profile` is GREEN / CLOSED after independent canonical/receipt/live and login-shell proof. Dependency ordering selects `~/.local/bin/openbox-session-start` before `~/.xinitrc` because xinitrc delegates to this local-only script. Next: bounded read-only exact capture + `bash -n`; do not execute the script, debug Drive Sync, mutate xinitrc, or widen scope. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
 
 Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
 
