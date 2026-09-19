@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; XINITRC APPLY REPORTED PASS; INDEPENDENT CLOSURE PROOF REQUIRED.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; XINITRC GREEN / CLOSED; OPENBOX ENVIRONMENT READ-ONLY REFRESH NEXT.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty, Bashrc, Bash-profile, and openbox-session-start slices without generalizing them into framework machinery. The corrected xinitrc apply now reports PASS with receipt update. Run only independent read-only closure proof before marking xinitrc GREEN / CLOSED or advancing to another slice.
+preserve the closed GREEN Alacritty, Bashrc, Bash-profile, openbox-session-start, and xinitrc slices without generalizing them into framework machinery. Next selected branch is `~/.config/openbox/environment`: refresh only its exact live identity/content and compare to the historical reference. Keep autostart, rc.xml, secure-launch, PAM/auth, and unrelated historical drift out of scope.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
