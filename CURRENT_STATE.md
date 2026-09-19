@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX AUTOSTART ACTUAL-MACHINE PREFLIGHT PASS — CONCRETE ROLLBACK PREPARATION NEXT
+Status: OPENBOX AUTOSTART STAGE 5 MUTATION GATE READY — EXPLICIT OPERATOR APPROVAL REQUIRED
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -6087,30 +6087,73 @@ Interpretation:
 - historical autostart behavior remains intentionally absent;
 - no technical GAP/CONFLICT remains before concrete rollback preparation.
 
+
+## STAGE 5 OPENBOX AUTOSTART CONCRETE ROLLBACK CHECKPOINT
+
+Status: PASS; MUTATION GATE READY.
+
+Actual-machine rollback preparation proof:
+- rollback artifact: `/home/asyraf/.local/state/personal-arch-v2/openbox-autostart/rollback.pending.n7QtYM`;
+- rollback content identity: `sha256:7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92`;
+- rollback mode: `0755`;
+- live identity after capture: unchanged at the same SHA-256;
+- live mode after capture: unchanged at `0755`.
+
+The exact prepared artifact above is the artifact that apply must consume.
+
+Proposed mutation semantics:
+- target: `/home/asyraf/.config/openbox/autostart`;
+- reviewed canonical identity: `sha256:7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92`;
+- reviewed live identity: same SHA-256;
+- reviewed live mode: `0755`;
+- desired target mode: `0755`;
+- expected content/behavior/mode delta: none;
+- apply remains a real filesystem replacement via same-directory staged file + `mv -fT`.
+
+Apply safety:
+- reviewed canonical identity is checked after validation and immediately before materialization;
+- reviewed live identity/mode is checked before materialization;
+- exact rollback artifact is validated before mutation;
+- staged candidate must match reviewed canonical identity;
+- successful target must match canonical hash, desired mode `0755`, and `bash -n` PASS;
+- receipt advances only after post-apply proof PASS;
+- post-apply proof or receipt failure triggers bounded rollback;
+- rollback restores exact pre-apply content and mode if the candidate still matches the expected post-materialization state.
+
+External wallpaper dependency remains outside:
+- canonical asset ownership;
+- rollback payload;
+- deployment receipt.
+
+Independent closure after successful apply must prove:
+- canonical / receipt / live all MATCH;
+- live mode remains `0755`, size `685`;
+- live `bash -n` PASS;
+- receipt contains only deployed SHA-256 plus newline;
+- consumed rollback artifact is absent;
+- wallpaper asset was not modified by this deployment.
+
+Residual concurrency limit remains the already-approved optimistic-precondition model; no lock/daemon is introduced.
+
 ## NEXT STEP
 
-Prepare one concrete rollback artifact from the reviewed live Openbox autostart state.
+Stage 5 Openbox autostart mutation gate is READY but NOT YET APPROVED.
 
-This step may write only bounded generated recovery state under:
-`/home/asyraf/.local/state/personal-arch-v2/openbox-autostart`
+Exact proposed apply command:
 
-It must not mutate:
-- `~/.config/openbox/autostart`;
-- the wallpaper asset;
-- historical dotfiles;
-- rc.xml / secure-launch / PAM/auth state.
+`bash pilot/openbox-autostart.sh apply --expect-canonical sha256:7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92 --expect-live sha256:7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92 --expect-mode 755 --rollback /home/asyraf/.local/state/personal-arch-v2/openbox-autostart/rollback.pending.n7QtYM`
 
-Use the reviewed live precondition:
-- SHA-256: `sha256:7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92`;
-- mode: `0755`.
-
-After rollback preparation, STOP before `apply` and present the exact live-mutation packet.
+Do not execute until the operator explicitly approves this exact live mutation.
 
 ## PROOF EXPECTED
 
-Rollback-preparation output must prove:
-- exact rollback artifact path;
-- rollback content identity equals the reviewed live SHA-256;
-- rollback mode is `0755`;
-- live identity after capture remains unchanged;
-- live mode after capture remains `0755`.
+After explicit approval and successful apply:
+- wrapper reports `apply=PASS`, `post_apply_proof=PASS`, `receipt=UPDATED`;
+- independent observation reports canonical / receipt / live all MATCH;
+- live mode remains `0755`, size `685`;
+- live Bash syntax PASS;
+- receipt metadata/content are valid;
+- consumed rollback artifact is absent;
+- wallpaper asset remains untouched.
+
+If apply exits nonzero, do not advance later slices; inspect exact failure/rollback evidence first.
