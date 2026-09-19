@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: BASH_PROFILE GREEN / CLOSED — NEXT STAGE 5 USER-SESSION SLICE SELECTION
+Status: BASH_PROFILE GREEN / CLOSED — OPENBOX_SESSION_START SLICE SELECTED; READ-ONLY CAPTURE / VALIDATION NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5029,18 +5029,71 @@ Conclusion:
 - existing GREEN behavior was preserved;
 - no historical-dotfiles behavior was reintroduced.
 
+
+## STAGE 5 NEXT SLICE SELECTION — OPENBOX SESSION START
+
+Selection: `~/.local/bin/openbox-session-start`.
+
+Dependency graph after Bash-profile closure:
+
+```text
+TTY login
+→ ~/.bash_profile                     [GREEN / CLOSED]
+   → ~/.bashrc                        [GREEN / CLOSED]
+→ operator runs startx
+→ ~/.xinitrc
+   → ~/.local/bin/openbox-session-start
+      → ds on
+      → /usr/bin/openbox-session
+      → ds off after session exit
+→ Openbox
+```
+
+Why this slice precedes `~/.xinitrc`:
+- live `~/.xinitrc` is currently only an entrypoint/delegation layer to `~/.local/bin/openbox-session-start`;
+- `openbox-session-start` is a regular executable local-only Bash script, not tracked in the historical dotfiles repository or canonical repo;
+- canonicalizing the delegating parent before its local-only behavior-bearing dependency would leave the startup chain partially unrecoverable;
+- dependency-first ordering matches the already-successful Bashrc-before-Bash-profile migration pattern;
+- the script remains user-space and rollback cost is low relative to later Openbox/auth/system slices.
+
+Known direct behavior from CLOSED Discovery:
+- invokes `ds on` before Openbox;
+- invokes `ds off` after the Openbox session exits;
+- launches `/usr/bin/openbox-session`;
+- Drive Sync remains an independent component even though this script invokes its lifecycle switch;
+- known Drive Sync failed service state remains deferred P2 and must not be debugged merely because this caller is selected.
+
+Epistemic state:
+- FACT: target ownership, execution position, local-only persistence, and high-level dependencies are known;
+- FACT: live `~/.xinitrc` delegates to this script;
+- FACT: `ds` is a separate local-only executable/component and its known runtime defect is non-blocking P2;
+- GAP: exact current script bytes, SHA-256, mode/size, and current Bash syntax validity must be refreshed;
+- GAP: exact current direct command surface should be derived from the exact bytes to ensure no dependency has been added since Discovery;
+- CONFLICT: none;
+- UNKNOWN-GAP: none.
+
+No promotion or mutation is implied by this selection.
+
 ## NEXT STEP
 
-Run one independent read-only Bash-profile closure batch.
+Run one bounded read-only capture/validation batch for `~/.local/bin/openbox-session-start`.
 
-Do not mutate `~/.bash_profile` or advance another Stage 5 slice until closure is evaluated.
+Required immediate evidence:
+- target type;
+- exact SHA-256;
+- mode and size;
+- Bash syntax validity;
+- exact bytes losslessly.
+
+Do not execute the script as a proof step because execution would start/alter session lifecycle and invoke Drive Sync.
+Do not inspect or repair Drive Sync merely because the caller references it.
+Do not capture `~/.xinitrc` yet; evaluate this dependency first.
 
 ## PROOF EXPECTED
 
-Bash-profile becomes GREEN / CLOSED only if:
-- canonical / receipt / live all MATCH;
-- live SHA-256 remains `f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
-- mode remains `0644`, size `195`;
-- receipt contains only that deployed identity;
-- consumed rollback artifact is absent;
-- fresh login-shell-safe Bash initialization preserves the already-GREEN Bashrc-derived environment.
+Immediate proof:
+- target remains a regular non-symlink executable file;
+- exact current identity and metadata are known;
+- exact bytes are captured without normalization;
+- `bash -n` passes or exposes a concrete syntax failure;
+- exact content determines whether any direct dependency beyond the already-known `ds` and `openbox-session` requires minimum targeted evidence.
