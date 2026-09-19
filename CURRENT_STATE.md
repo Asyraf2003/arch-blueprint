@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: XINITRC APPLY BLOCK ROOT CAUSE FIXED — LOCAL PATCH PROOF REQUIRED BEFORE RETRY
+Status: XINITRC CORRECTED WRAPPER PROVEN — MUTATION GATE READY
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5698,19 +5698,53 @@ Epistemic state:
 - GAP: corrected wrapper must be synchronized to the actual machine and pass local syntax/fetch-back proof before retrying live apply;
 - UNKNOWN-GAP: none.
 
+
+## STAGE 5 XINITRC CORRECTED-WRAPPER LOCAL PROOF
+
+Status: PASS; ORIGINAL MUTATION GATE RESTORED.
+
+Actual-machine proof after syncing the wrapper fix:
+- local checkout fast-forwarded cleanly to `25a7432f7cf8fe01e0c90694d899a3ec93bb2825`;
+- wrapper `bash -n`: PASS;
+- apply dispatch is exactly:
+  `apply_candidate "$3" "$5" "$7" "$9" "${11}"`;
+- no unbraced multi-digit positional references remain;
+- existing rollback artifact remains present and unchanged;
+- rollback metadata still records:
+  - type `SYMLINK`;
+  - link target `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`;
+  - resolved identity `sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
+  - resolved mode `0755`;
+- live `~/.xinitrc` remains the reviewed symlink;
+- exact link target remains unchanged;
+- resolved SHA-256 remains canonical-identical;
+- resolved mode/size remain `0755` / `79`;
+- receipt remains `NO_RECEIPT`;
+- observer still reports `canonical_vs_live_content=MATCH`;
+- observer still reports `materialization_state=SYMLINK_TRANSITION_REQUIRED`.
+
+Conclusion:
+- previous apply failure was entirely explained by the fixed argument-forwarding defect;
+- no new rollback capture is required;
+- no new discovery is required;
+- canonical/live/rollback review identities remain valid;
+- deployment semantics and operator-approved ownership/materialization transition are unchanged.
+
+The original mutation packet is therefore valid again.
+
 ## NEXT STEP
 
-Synchronize the corrected wrapper only if the local worktree is clean and fast-forwardable, then prove:
-- local HEAD contains correction commit `e90402fa2f4021d989b4cb7db9109da3dcc36770` or a descendant;
-- `bash -n pilot/xinitrc.sh` PASS;
-- the apply dispatch line contains `"${11}"` and no unbraced multi-digit positional references remain;
-- existing rollback artifact still exists unchanged;
-- live xinitrc remains the reviewed symlink state.
+Retry the already-approved xinitrc materialization mutation using the unchanged reviewed identities and the existing rollback artifact:
 
-Do not recreate the rollback artifact.
-Do not mutate historical dotfiles.
-Do not retry apply until this corrected-wrapper proof is evaluated.
+`bash pilot/xinitrc.sh apply --expect-canonical sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364 --expect-link-target /home/asyraf/projects/arch/dotfiles/openbox/xinitrc --expect-resolved sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364 --expect-resolved-mode 755 --rollback /home/asyraf/.local/state/personal-arch-v2/xinitrc/rollback.pending.lsJTdU`
+
+This is the same operator-approved ownership/materialization transition; only the wrapper forwarding defect was corrected.
 
 ## PROOF EXPECTED
 
-If corrected-wrapper proof passes, the existing prepared rollback artifact remains valid and the slice returns to the same explicit live-mutation gate with the same canonical/live/rollback identities; only the argument-forwarding defect has changed.
+Successful retry should report:
+- `apply=PASS`;
+- `post_apply_proof=PASS`;
+- `receipt=UPDATED`.
+
+Then run independent closure before marking xinitrc GREEN / CLOSED.
