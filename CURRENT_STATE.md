@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: BASHRC PROMOTED + BOUNDED WRAPPER BUILT — LOCAL SYNC / ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT
+Status: BASHRC ACTUAL-MACHINE PREFLIGHT PASS — CONCRETE ROLLBACK PREPARATION NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4631,27 +4631,55 @@ Sandbox proof for `pilot/bashrc.sh`:
 
 No actual `~/.bashrc` mutation occurred during promotion, wrapper construction, or sandbox proof.
 
+
+## STAGE 5 BASHRC ACTUAL-MACHINE PREFLIGHT CHECKPOINT
+
+Status: PASS; LIVE TARGET UNCHANGED.
+
+Actual-machine proof:
+- local canonical checkout synchronized to `3c08c7dc5d6c9bd8f187380f95ebae5cdf1af10a`;
+- worktree remained clean;
+- `bash -n pilot/bashrc.sh`: PASS;
+- canonical payload SHA-256: `8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`;
+- canonical mode: `0644`;
+- canonical size: `619` bytes;
+- candidate validation: PASS;
+- receipt: `NO_RECEIPT`;
+- live identity: same SHA-256 as canonical;
+- `canonical_vs_live=MATCH`;
+- expected content delta: empty;
+- reviewed apply precondition SHA-256: `sha256:8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`;
+- reviewed apply precondition mode: `0644`;
+- target mode preservation: `0644`;
+- rollback root: `/home/asyraf/.local/state/personal-arch-v2/bashrc`;
+- receipt path: `/home/asyraf/.local/state/personal-arch-v2/bashrc/latest-successful.sha256`.
+
+Interpretation:
+- the proposed first Bashrc deployment has no content delta and no intended behavior change;
+- it remains a real materialized target replacement if later approved;
+- NO_RECEIPT remains distinct from observed canonical/live convergence;
+- no technical discovery GAP or CONFLICT remains before concrete rollback preparation.
+
 ## NEXT STEP
 
-The Bashrc promotion and bounded wrapper implementation are complete in canonical Git.
+Prepare one concrete rollback artifact from the reviewed Bashrc live state.
 
-Next dependency step:
-1. verify/synchronize the local canonical checkout to the current remote state without overwriting local work;
-2. prove `pilot/bashrc.sh` parses on the actual machine;
-3. run actual-machine read-only `validate`, `observe`, and `preflight`.
+This step may write only bounded generated recovery state under:
+`/home/asyraf/.local/state/personal-arch-v2/bashrc`
 
-Do not run `prepare-rollback` or `apply` before that actual-machine read-only proof is evaluated.
+It must not mutate `~/.bashrc`.
 
-No live `~/.bashrc` mutation is authorized yet.
+Use the reviewed precondition:
+- SHA-256: `sha256:8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`;
+- mode: `0644`.
+
+After rollback preparation, STOP before `apply` and present the exact Stage 5 Bashrc mutation packet for explicit operator approval.
 
 ## PROOF EXPECTED
 
-Immediate proof:
-- local canonical checkout contains the promoted host-scoped payload and Bashrc wrapper;
-- local worktree remains clean or any local divergence is classified before synchronization;
-- `bash -n pilot/bashrc.sh` PASS;
-- actual-machine candidate validation PASS;
-- actual-machine observer reports canonical / receipt / live relations;
-- actual-machine preflight reports exact current SHA-256 + mode and expected delta.
-
-If canonical and live remain byte-identical with NO_RECEIPT, the next deterministic step is concrete rollback preparation, followed by the explicit Stage 5 Bashrc mutation approval gate.
+Rollback-preparation output must prove:
+- exact rollback artifact path;
+- rollback content identity equals the reviewed live SHA-256;
+- rollback mode is `0644`;
+- live identity after capture remains unchanged;
+- live mode after capture remains `0644`.
