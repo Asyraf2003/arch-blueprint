@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX_SESSION_START PROMOTED + BOUNDED WRAPPER BUILT — LOCAL SYNC / ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT
+Status: OPENBOX_SESSION_START ACTUAL-MACHINE PREFLIGHT PASS — CONCRETE ROLLBACK PREPARATION NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5232,34 +5232,58 @@ Epistemic state:
 - CONFLICT: none;
 - UNKNOWN-GAP: none.
 
+
+## STAGE 5 OPENBOX_SESSION_START ACTUAL-MACHINE PREFLIGHT CHECKPOINT
+
+Status: PASS; LIVE TARGET UNCHANGED.
+
+Actual-machine proof:
+- local canonical checkout synchronized to `9aef2d473866502c7410a9fbb4a9133eb97d706c`;
+- worktree remained clean;
+- `bash -n pilot/openbox-session-start.sh`: PASS;
+- canonical payload SHA-256: `bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
+- canonical size: `188` bytes;
+- slice-specific desired executable mode: `0755`;
+- candidate validation: PASS;
+- receipt: `NO_RECEIPT`;
+- live identity: same SHA-256 as canonical;
+- `canonical_vs_live=MATCH`;
+- reviewed live apply precondition SHA-256: `sha256:bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
+- reviewed live apply precondition mode: `0755`;
+- reviewed canonical identity: same SHA-256;
+- desired target mode: `0755`;
+- expected content delta: empty;
+- rollback root: `/home/asyraf/.local/state/personal-arch-v2/openbox-session-start`;
+- receipt path: `/home/asyraf/.local/state/personal-arch-v2/openbox-session-start/latest-successful.sha256`.
+
+Interpretation:
+- first deployment proposes no content, behavior, or mode change;
+- apply remains a real filesystem replacement;
+- wrapper binds reviewed canonical identity, reviewed live identity, reviewed live mode, and desired mode;
+- no runtime execution of the session wrapper occurred during proof;
+- no Drive Sync state was changed or debugged;
+- no technical GAP/CONFLICT remains before concrete rollback preparation.
+
 ## NEXT STEP
 
-Synchronize the local canonical checkout only if clean and fast-forwardable, then run actual-machine read-only proof for `pilot/openbox-session-start.sh`.
+Prepare one concrete rollback artifact from the reviewed `openbox-session-start` live state.
 
-Required batch:
-- local sync safety proof;
-- wrapper `bash -n`;
-- canonical SHA-256 and size;
-- `validate`;
-- `observe`;
-- `preflight`.
+This step may write only bounded generated recovery state under:
+`/home/asyraf/.local/state/personal-arch-v2/openbox-session-start`
 
-Do not execute `openbox-session-start` itself.
-Do not run `prepare-rollback` or `apply` until this read-only proof is evaluated.
-Do not debug Drive Sync or capture `~/.xinitrc` yet.
+It must not mutate or execute `~/.local/bin/openbox-session-start`.
+
+Use the reviewed live precondition:
+- SHA-256: `sha256:bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
+- mode: `0755`.
+
+After rollback preparation, STOP before `apply` and present the exact Stage 5 openbox-session-start mutation packet, binding reviewed canonical identity, reviewed live identity/mode, desired mode 0755, and the exact rollback artifact.
 
 ## PROOF EXPECTED
 
-Expected if live state has not changed:
-- local checkout fast-forwards cleanly;
-- wrapper syntax PASS;
-- canonical identity equals `sha256:bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
-- canonical size is `188` bytes;
-- candidate validation PASS;
-- receipt `NO_RECEIPT`;
-- canonical/live MATCH;
-- reviewed live mode `0755`;
-- desired target mode `0755`;
-- expected content delta empty.
-
-If these PASS, the next deterministic step is concrete rollback preparation followed by the explicit live-mutation approval gate.
+Rollback-preparation output must prove:
+- exact rollback artifact path;
+- rollback content identity equals the reviewed live SHA-256;
+- rollback mode is `0755`;
+- live identity after capture remains unchanged;
+- live mode after capture remains `0755`.
