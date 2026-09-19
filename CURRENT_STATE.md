@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX AUTOSTART STAGE 5 MUTATION GATE READY — EXPLICIT OPERATOR APPROVAL REQUIRED
+Status: OPENBOX AUTOSTART APPLY REPORTED PASS — INDEPENDENT CLOSURE PROOF REQUIRED
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -6135,25 +6135,52 @@ Independent closure after successful apply must prove:
 
 Residual concurrency limit remains the already-approved optimistic-precondition model; no lock/daemon is introduced.
 
+
+## STAGE 5 OPENBOX AUTOSTART APPLY EXECUTION REPORT
+
+Operator executed the prepared Openbox autostart apply command.
+
+Reported output:
+- `apply=PASS`;
+- `post_apply_proof=PASS`;
+- `receipt=UPDATED`.
+
+Internal success-path implications:
+- reviewed canonical identity was accepted;
+- reviewed live identity/mode precondition was accepted;
+- prepared rollback artifact was accepted;
+- staged candidate materialized successfully;
+- post-apply hash/mode/`bash -n` proof passed;
+- receipt update completed.
+
+This slice is not yet CLOSED because independent post-apply closure proof remains required.
+
+Required independent closure:
+- canonical / receipt / live all MATCH;
+- live mode remains `0755`;
+- live size remains `685`;
+- live `bash -n` PASS;
+- receipt is regular non-symlink, mode `0600`, size `65`, and contains only deployed SHA-256 plus newline;
+- consumed rollback artifact `rollback.pending.n7QtYM` is absent;
+- external wallpaper asset remains present with the previously reviewed SHA-256/mode/size;
+- historical dotfiles autostart remains untouched.
+
+No further live mutation is required for closure.
+
 ## NEXT STEP
 
-Stage 5 Openbox autostart mutation gate is READY but NOT YET APPROVED.
+Run one independent read-only Openbox autostart closure batch.
 
-Exact proposed apply command:
-
-`bash pilot/openbox-autostart.sh apply --expect-canonical sha256:7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92 --expect-live sha256:7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92 --expect-mode 755 --rollback /home/asyraf/.local/state/personal-arch-v2/openbox-autostart/rollback.pending.n7QtYM`
-
-Do not execute until the operator explicitly approves this exact live mutation.
+Do not execute the autostart file.
+Do not mutate wallpaper, historical dotfiles, rc.xml, secure-launch, PAM/auth, or any unrelated Openbox state.
 
 ## PROOF EXPECTED
 
-After explicit approval and successful apply:
-- wrapper reports `apply=PASS`, `post_apply_proof=PASS`, `receipt=UPDATED`;
-- independent observation reports canonical / receipt / live all MATCH;
-- live mode remains `0755`, size `685`;
+The slice becomes GREEN / CLOSED only if:
+- canonical / receipt / live all MATCH;
+- live mode/size are `0755` / `685`;
 - live Bash syntax PASS;
 - receipt metadata/content are valid;
 - consumed rollback artifact is absent;
-- wallpaper asset remains untouched.
-
-If apply exits nonzero, do not advance later slices; inspect exact failure/rollback evidence first.
+- wallpaper asset remains unchanged;
+- historical autostart reference remains untouched.
