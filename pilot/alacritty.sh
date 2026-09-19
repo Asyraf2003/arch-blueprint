@@ -95,7 +95,8 @@ preflight() {
 
     printf 'candidate_validation=PASS\n'
     printf 'canonical=%s\nlive=%s\n' "$canonical" "$live"
-    printf 'apply_precondition=%s\n' "$live"
+    printf 'apply_precondition_sha256=%s\n' "$live"
+    printf 'apply_precondition_mode=%s\n' "$mode"
     printf 'target_mode_preserved=%s\n' "$mode"
     printf 'rollback_root=%s\nreceipt_path=%s\n' "$STATE_ROOT" "$RECEIPT"
     printf '%s\n' '--- expected content delta ---'
@@ -111,6 +112,59 @@ capture_rollback() {
     chmod 0600 -- "$dir/mode"
     [[ $(sha "$dir/content") == "${expected#sha256:}" ]]
     [[ $(<"$dir/mode") == "$mode" ]]
+}
+
+validate_rollback_artifact() {
+    local dir=$1 expected=$2 expected_mode=$3 mode
+    case "$dir" in
+        "$STATE_ROOT"/rollback.pending.*) ;;
+        *) return 1 ;;
+    esac
+    [[ -d "$dir" && ! -L "$dir" ]] || return 1
+    [[ -f "$dir/content" && ! -L "$dir/content" ]] || return 1
+    [[ -f "$dir/mode" && ! -L "$dir/mode" ]] || return 1
+    mode=$(<"$dir/mode")
+    [[ $mode =~ ^[0-7]{3,4}$ ]] || return 1
+    [[ $mode == "$expected_mode" ]] || return 1
+    [[ $(sha "$dir/content") == "${expected#sha256:}" ]]
+}
+
+prepare_rollback() {
+    local expected=$1 expected_mode=$2 live mode rollback_dir
+
+    require_regular "$TARGET" live-target
+    live=$(identity "$TARGET")
+    mode=$(stat -c '%a' -- "$TARGET")
+    [[ $live == "$expected" && $mode == "$expected_mode" ]] || {
+        printf 'ERROR: stale reviewed state before rollback capture: expected=%s mode=%s actual=%s mode=%s\n' \
+            "$expected" "$expected_mode" "$live" "$mode" >&2
+        exit 30
+    }
+
+    mkdir -p -m 0700 -- "$STATE_ROOT"
+    rollback_dir=$(mktemp -d -- "$STATE_ROOT/rollback.pending.XXXXXX")
+    chmod 0700 -- "$rollback_dir"
+
+    if ! capture_rollback "$expected" "$rollback_dir" \
+        || ! validate_rollback_artifact "$rollback_dir" "$expected" "$expected_mode"; then
+        rm -rf -- "$rollback_dir"
+        printf 'ERROR: rollback capture unusable; target not mutated\n' >&2
+        exit 32
+    fi
+
+    live=$(identity "$TARGET")
+    mode=$(stat -c '%a' -- "$TARGET")
+    if [[ $live != "$expected" || $mode != "$expected_mode" ]]; then
+        rm -rf -- "$rollback_dir"
+        printf 'ERROR: live changed during rollback capture; target not mutated\n' >&2
+        exit 33
+    fi
+
+    printf 'rollback_artifact=%s\n' "$rollback_dir"
+    printf 'rollback_content=%s\n' "$expected"
+    printf 'rollback_mode=%s\n' "$expected_mode"
+    printf 'live_after_capture=%s\n' "$live"
+    printf 'live_mode_after_capture=%s\n' "$mode"
 }
 
 restore_rollback() {
@@ -137,49 +191,39 @@ update_receipt() {
 }
 
 apply_candidate() {
-    local expected=$1 live candidate_hash mode target_dir rollback_dir staged
+    local expected=$1 expected_mode=$2 rollback_dir=$3 live mode candidate_hash target_dir staged
 
     validate_candidate
     require_regular "$TARGET" live-target
     live=$(identity "$TARGET")
-    [[ $live == "$expected" ]] || {
-        printf 'ERROR: stale precondition: expected=%s actual=%s\n' "$expected" "$live" >&2
+    mode=$(stat -c '%a' -- "$TARGET")
+    [[ $live == "$expected" && $mode == "$expected_mode" ]] || {
+        printf 'ERROR: stale precondition: expected=%s mode=%s actual=%s mode=%s\n' \
+            "$expected" "$expected_mode" "$live" "$mode" >&2
         exit 30
     }
 
-    target_dir=$(dirname -- "$TARGET")
-    [[ -w "$target_dir" ]] || { printf 'ERROR: target directory is not writable\n' >&2; exit 31; }
-    mode=$(stat -c '%a' -- "$TARGET")
-    candidate_hash=$(sha "$CANONICAL")
-
-    mkdir -p -m 0700 -- "$STATE_ROOT"
-    rollback_dir=$(mktemp -d -- "$STATE_ROOT/rollback.pending.XXXXXX")
-    chmod 0700 -- "$rollback_dir"
-
-    if ! capture_rollback "$expected" "$rollback_dir"; then
-        rm -rf -- "$rollback_dir"
-        printf 'ERROR: rollback capture unusable; target not mutated\n' >&2
+    if ! validate_rollback_artifact "$rollback_dir" "$expected" "$expected_mode"; then
+        printf 'ERROR: supplied rollback artifact is not usable for the reviewed state\n' >&2
         exit 32
     fi
 
-    live=$(identity "$TARGET")
-    if [[ $live != "$expected" ]]; then
-        rm -rf -- "$rollback_dir"
-        printf 'ERROR: live changed after rollback capture; target not mutated\n' >&2
-        exit 33
-    fi
+    target_dir=$(dirname -- "$TARGET")
+    [[ -w "$target_dir" ]] || { printf 'ERROR: target directory is not writable\n' >&2; exit 31; }
+    candidate_hash=$(sha "$CANONICAL")
 
     staged=$(mktemp -- "$target_dir/.alacritty.toml.candidate.XXXXXX")
-    install -m "$mode" -- "$CANONICAL" "$staged"
+    install -m "$expected_mode" -- "$CANONICAL" "$staged"
     if [[ $(sha "$staged") != "$candidate_hash" ]]; then
-        rm -f -- "$staged"; rm -rf -- "$rollback_dir"
+        rm -f -- "$staged"
         printf 'ERROR: staged candidate identity mismatch; target not mutated\n' >&2
         exit 34
     fi
 
     live=$(identity "$TARGET")
-    if [[ $live != "$expected" ]]; then
-        rm -f -- "$staged"; rm -rf -- "$rollback_dir"
+    mode=$(stat -c '%a' -- "$TARGET")
+    if [[ $live != "$expected" || $mode != "$expected_mode" ]]; then
+        rm -f -- "$staged"
         printf 'ERROR: live changed immediately before materialization; target not mutated\n' >&2
         exit 35
     fi
@@ -187,6 +231,7 @@ apply_candidate() {
     mv -fT -- "$staged" "$TARGET"
 
     if [[ $(identity "$TARGET") != "sha256:$candidate_hash" ]] \
+        || [[ $(stat -c '%a' -- "$TARGET") != "$expected_mode" ]] \
         || ! alacritty migrate --dry-run --config-file "$TARGET" >/dev/null; then
         printf 'ERROR: post-apply proof failed; attempting rollback\n' >&2
         if restore_rollback "$rollback_dir" "$candidate_hash"; then
@@ -219,10 +264,10 @@ Usage:
   bash pilot/alacritty.sh observe
   bash pilot/alacritty.sh validate
   bash pilot/alacritty.sh preflight
-  bash pilot/alacritty.sh apply --expect-live sha256:<HEX>
+  bash pilot/alacritty.sh prepare-rollback --expect-live sha256:<HEX> --expect-mode <MODE>
+  bash pilot/alacritty.sh apply --expect-live sha256:<HEX> --expect-mode <MODE> --rollback <PATH>
 
-observe, validate, and preflight do not mutate the managed live target.
-apply mutates the live target and MUST NOT run without explicit Stage 4 operator approval.
+observe, validate, preflight, and prepare-rollback do not mutate the managed live target. prepare-rollback writes only bounded generated recovery state under STATE_ROOT. apply mutates the live target and MUST NOT run without explicit Stage 4 operator approval.
 USAGE
 }
 
@@ -230,9 +275,16 @@ case ${1:-} in
     observe) [[ $# -eq 1 ]] || { usage >&2; exit 64; }; observe ;;
     validate) [[ $# -eq 1 ]] || { usage >&2; exit 64; }; validate_candidate; printf 'candidate_validation=PASS\n' ;;
     preflight) [[ $# -eq 1 ]] || { usage >&2; exit 64; }; preflight ;;
+    prepare-rollback)
+        [[ $# -eq 5 && ${2:-} == --expect-live && $3 =~ ^sha256:[0-9a-f]{64}$ \
+            && ${4:-} == --expect-mode && $5 =~ ^[0-7]{3,4}$ ]] || { usage >&2; exit 64; }
+        prepare_rollback "$3" "$5"
+        ;;
     apply)
-        [[ $# -eq 3 && ${2:-} == --expect-live && $3 =~ ^sha256:[0-9a-f]{64}$ ]] || { usage >&2; exit 64; }
-        apply_candidate "$3"
+        [[ $# -eq 7 && ${2:-} == --expect-live && $3 =~ ^sha256:[0-9a-f]{64}$ \
+            && ${4:-} == --expect-mode && $5 =~ ^[0-7]{3,4}$ \
+            && ${6:-} == --rollback && -n ${7:-} ]] || { usage >&2; exit 64; }
+        apply_candidate "$3" "$5" "$7"
         ;;
     *) usage >&2; exit 64 ;;
 esac
