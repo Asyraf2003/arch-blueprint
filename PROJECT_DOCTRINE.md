@@ -276,9 +276,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — BASHRC GREEN / CLOSED; BASH_PROFILE READ-ONLY CAPTURE / VALIDATION NEXT.
+Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — BASH_PROFILE CAPTURE / VALIDATION PASS; EXPLICIT PROMOTION INTENT GATE.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot is GREEN / CLOSED. Stage 5 `~/.bashrc` is also GREEN / CLOSED after successful deployment and independent child-shell closure proof. The ordered dependency graph advances deterministically to `~/.bash_profile`; only bounded read-only capture/validation is currently authorized.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot and Stage 5 `~/.bashrc` are GREEN / CLOSED. `~/.bash_profile` read-only capture/validation is PASS and its exact current content classifies as portable operator intent by representation rules. The remaining gate is explicit promotion intent because GREEN live state is not automatically canonical intent.
 
 ### Architecture Planning objective
 
