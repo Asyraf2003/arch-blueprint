@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; BASHRC CAPTURE / VALIDATION PASS; EXPLICIT PROMOTION INTENT GATE.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; BASHRC PROMOTED + BOUNDED WRAPPER BUILT; ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty pilot evidence without generalizing its materializer. Continue the ordered migration plan autonomously where architecture/evidence determine the next step. Current selected slice is `~/.bashrc`; read-only capture/validation is complete. Stop only for the genuine operator promotion-intent gate required by the closed promotion contract.
+preserve the closed GREEN Alacritty pilot evidence without generalizing it into framework machinery. Continue Stage 5 autonomously. Current `~/.bashrc` exact-live promotion is complete and host-scoped; `pilot/bashrc.sh` is built and sandbox-proven. Next obtain actual-machine local-sync/syntax/validate/observe/preflight proof before rollback preparation or mutation.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -262,7 +262,7 @@ Current direction:
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Current task:
-The Alacritty pilot is GREEN / CLOSED. Stage 5 `~/.bashrc` capture/validation is PASS: regular non-symlink, mode 0644, size 619, SHA-256 `8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`, Bash syntax PASS. Exact content contains the identity-bound literal `/home/asyraf/.local/bin`, so unchanged promotion is host-scoped. The next branch is explicit operator promotion intent A/B; no live mutation is implied. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
+The Alacritty pilot is GREEN / CLOSED. Stage 5 `~/.bashrc` exact-live promotion is approved and persisted at `desired/host/zenbook/bash/bashrc` with SHA-256 `8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`. `pilot/bashrc.sh` is a slice-specific wrapper using Bash native syntax validation and the proven one-file precondition/rollback/receipt semantics. Next: safe local sync + actual-machine read-only proof. Do not run prepare-rollback or apply yet. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
 
 Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
 
