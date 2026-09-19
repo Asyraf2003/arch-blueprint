@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX AUTOSTART PROMOTED + BOUNDED WRAPPER BUILT — ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT
+Status: OPENBOX AUTOSTART ACTUAL-MACHINE PREFLIGHT PASS — CONCRETE ROLLBACK PREPARATION NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -6060,33 +6060,57 @@ Epistemic state:
 - CONFLICT: none;
 - UNKNOWN-GAP: none.
 
+
+## STAGE 5 OPENBOX AUTOSTART ACTUAL-MACHINE PREFLIGHT CHECKPOINT
+
+Status: PASS; LIVE TARGET UNCHANGED.
+
+Actual-machine proof:
+- local canonical checkout synchronized to `dcdb71d6cae1f4cb8349086d8ae5c9eeb0b6de88`;
+- worktree remained clean;
+- `bash -n pilot/openbox-autostart.sh`: PASS;
+- canonical SHA-256: `7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92`;
+- canonical size: `685` bytes;
+- desired mode: `0755`;
+- candidate validation: PASS;
+- receipt: `NO_RECEIPT`;
+- live identity: same SHA-256 as canonical;
+- `canonical_vs_live=MATCH`;
+- reviewed live apply precondition SHA-256: `sha256:7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92`;
+- reviewed live apply precondition mode: `0755`;
+- desired target mode: `0755`;
+- expected content delta: empty.
+
+Interpretation:
+- first deployment proposes no content, behavior, or mode change;
+- wallpaper remains an external personal-data dependency and is outside receipt/rollback payload;
+- historical autostart behavior remains intentionally absent;
+- no technical GAP/CONFLICT remains before concrete rollback preparation.
+
 ## NEXT STEP
 
-Synchronize the local canonical checkout only if clean and fast-forwardable, then run actual-machine read-only proof for `pilot/openbox-autostart.sh`.
+Prepare one concrete rollback artifact from the reviewed live Openbox autostart state.
 
-Required batch:
-- local sync safety proof;
-- wrapper `bash -n`;
-- canonical SHA-256 and size;
-- `validate`;
-- `observe`;
-- `preflight`.
+This step may write only bounded generated recovery state under:
+`/home/asyraf/.local/state/personal-arch-v2/openbox-autostart`
 
-Do not run `prepare-rollback` or `apply` until this proof is evaluated.
-Do not mutate wallpaper, historical dotfiles, rc.xml, secure-launch, PAM/auth, or unrelated Openbox state.
+It must not mutate:
+- `~/.config/openbox/autostart`;
+- the wallpaper asset;
+- historical dotfiles;
+- rc.xml / secure-launch / PAM/auth state.
+
+Use the reviewed live precondition:
+- SHA-256: `sha256:7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92`;
+- mode: `0755`.
+
+After rollback preparation, STOP before `apply` and present the exact live-mutation packet.
 
 ## PROOF EXPECTED
 
-Expected if live state has not changed:
-- checkout fast-forwards cleanly;
-- wrapper syntax PASS;
-- canonical identity equals `sha256:7ee92596980848bccd0ef8dc77f5b8ba88bd4d9123f93077a8b78a6f5c26cf92`;
-- canonical size is `685`;
-- candidate validation PASS;
-- receipt `NO_RECEIPT`;
-- canonical/live MATCH;
-- reviewed live mode `0755`;
-- desired target mode `0755`;
-- expected content delta empty.
-
-If these PASS, next deterministic step is concrete rollback preparation followed by the explicit live-mutation approval gate.
+Rollback-preparation output must prove:
+- exact rollback artifact path;
+- rollback content identity equals the reviewed live SHA-256;
+- rollback mode is `0755`;
+- live identity after capture remains unchanged;
+- live mode after capture remains `0755`.
