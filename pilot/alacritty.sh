@@ -168,8 +168,9 @@ prepare_rollback() {
 }
 
 restore_rollback() {
-    local dir=$1 candidate_hash=$2 mode target_dir tmp
+    local dir=$1 candidate_hash=$2 candidate_mode=$3 mode target_dir tmp
     [[ $(identity "$TARGET") == "sha256:$candidate_hash" ]] || return 1
+    [[ $(stat -c '%a' -- "$TARGET") == "$candidate_mode" ]] || return 1
     mode=$(<"$dir/mode")
     [[ $mode =~ ^[0-7]{3,4}$ ]] || return 1
     target_dir=$(dirname -- "$TARGET")
@@ -191,26 +192,33 @@ update_receipt() {
 }
 
 apply_candidate() {
-    local expected=$1 expected_mode=$2 rollback_dir=$3 live mode candidate_hash target_dir staged
+    local expected_canonical=$1 expected_live=$2 expected_mode=$3 rollback_dir=$4 canonical live mode candidate_hash target_dir staged
 
     validate_candidate
+    canonical=$(identity "$CANONICAL")
+    [[ $canonical == "$expected_canonical" ]] || {
+        printf 'ERROR: canonical candidate changed after review: expected=%s actual=%s\n' \
+            "$expected_canonical" "$canonical" >&2
+        exit 36
+    }
+
     require_regular "$TARGET" live-target
     live=$(identity "$TARGET")
     mode=$(stat -c '%a' -- "$TARGET")
-    [[ $live == "$expected" && $mode == "$expected_mode" ]] || {
+    [[ $live == "$expected_live" && $mode == "$expected_mode" ]] || {
         printf 'ERROR: stale precondition: expected=%s mode=%s actual=%s mode=%s\n' \
-            "$expected" "$expected_mode" "$live" "$mode" >&2
+            "$expected_live" "$expected_mode" "$live" "$mode" >&2
         exit 30
     }
 
-    if ! validate_rollback_artifact "$rollback_dir" "$expected" "$expected_mode"; then
+    if ! validate_rollback_artifact "$rollback_dir" "$expected_live" "$expected_mode"; then
         printf 'ERROR: supplied rollback artifact is not usable for the reviewed state\n' >&2
         exit 32
     fi
 
     target_dir=$(dirname -- "$TARGET")
     [[ -w "$target_dir" ]] || { printf 'ERROR: target directory is not writable\n' >&2; exit 31; }
-    candidate_hash=$(sha "$CANONICAL")
+    candidate_hash=${expected_canonical#sha256:}
 
     staged=$(mktemp -- "$target_dir/.alacritty.toml.candidate.XXXXXX")
     install -m "$expected_mode" -- "$CANONICAL" "$staged"
@@ -220,9 +228,15 @@ apply_candidate() {
         exit 34
     fi
 
+    canonical=$(identity "$CANONICAL")
     live=$(identity "$TARGET")
     mode=$(stat -c '%a' -- "$TARGET")
-    if [[ $live != "$expected" || $mode != "$expected_mode" ]]; then
+    if [[ $canonical != "$expected_canonical" ]]; then
+        rm -f -- "$staged"
+        printf 'ERROR: canonical candidate changed immediately before materialization; target not mutated\n' >&2
+        exit 37
+    fi
+    if [[ $live != "$expected_live" || $mode != "$expected_mode" ]]; then
         rm -f -- "$staged"
         printf 'ERROR: live changed immediately before materialization; target not mutated\n' >&2
         exit 35
@@ -234,7 +248,7 @@ apply_candidate() {
         || [[ $(stat -c '%a' -- "$TARGET") != "$expected_mode" ]] \
         || ! alacritty migrate --dry-run --config-file "$TARGET" >/dev/null; then
         printf 'ERROR: post-apply proof failed; attempting rollback\n' >&2
-        if restore_rollback "$rollback_dir" "$candidate_hash"; then
+        if restore_rollback "$rollback_dir" "$candidate_hash" "$expected_mode"; then
             rm -rf -- "$rollback_dir"
             printf 'rollback=PASS\n' >&2
             exit 40
@@ -245,7 +259,7 @@ apply_candidate() {
 
     if ! update_receipt "$candidate_hash"; then
         printf 'ERROR: receipt update failed; attempting rollback\n' >&2
-        if restore_rollback "$rollback_dir" "$candidate_hash"; then
+        if restore_rollback "$rollback_dir" "$candidate_hash" "$expected_mode"; then
             rm -rf -- "$rollback_dir"
             printf 'rollback=PASS\n' >&2
             exit 42
@@ -265,7 +279,7 @@ Usage:
   bash pilot/alacritty.sh validate
   bash pilot/alacritty.sh preflight
   bash pilot/alacritty.sh prepare-rollback --expect-live sha256:<HEX> --expect-mode <MODE>
-  bash pilot/alacritty.sh apply --expect-live sha256:<HEX> --expect-mode <MODE> --rollback <PATH>
+  bash pilot/alacritty.sh apply --expect-canonical sha256:<HEX> --expect-live sha256:<HEX> --expect-mode <MODE> --rollback <PATH>
 
 observe, validate, preflight, and prepare-rollback do not mutate the managed live target. prepare-rollback writes only bounded generated recovery state under STATE_ROOT. apply mutates the live target and MUST NOT run without explicit Stage 4 operator approval.
 USAGE
@@ -281,10 +295,11 @@ case ${1:-} in
         prepare_rollback "$3" "$5"
         ;;
     apply)
-        [[ $# -eq 7 && ${2:-} == --expect-live && $3 =~ ^sha256:[0-9a-f]{64}$ \
-            && ${4:-} == --expect-mode && $5 =~ ^[0-7]{3,4}$ \
-            && ${6:-} == --rollback && -n ${7:-} ]] || { usage >&2; exit 64; }
-        apply_candidate "$3" "$5" "$7"
+        [[ $# -eq 9 && ${2:-} == --expect-canonical && $3 =~ ^sha256:[0-9a-f]{64}$ \
+            && ${4:-} == --expect-live && $5 =~ ^sha256:[0-9a-f]{64}$ \
+            && ${6:-} == --expect-mode && $7 =~ ^[0-7]{3,4}$ \
+            && ${8:-} == --rollback && -n ${9:-} ]] || { usage >&2; exit 64; }
+        apply_candidate "$3" "$5" "$7" "$9"
         ;;
     *) usage >&2; exit 64 ;;
 esac
