@@ -276,9 +276,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — BASHRC ACTUAL-MACHINE PREFLIGHT PASS; CONCRETE ROLLBACK PREPARATION NEXT.
+Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — BASHRC MUTATION GATE READY; EXPLICIT OPERATOR APPROVAL REQUIRED.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot is GREEN / CLOSED. Stage 5 `~/.bashrc` exact-live promotion is operator-approved and persisted host-scoped; the Bashrc-specific wrapper is sandbox-proven and actual-machine syntax/validate/observe/preflight are PASS. The next deterministic step is concrete rollback preparation, then explicit mutation approval.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot is GREEN / CLOSED. Stage 5 `~/.bashrc` exact-live promotion is operator-approved and persisted host-scoped; the Bashrc-specific wrapper is sandbox-proven, actual-machine preflight is PASS, and the concrete rollback artifact is prepared and verified. The only remaining gate for this slice is explicit operator approval of the exact live mutation.
 
 ### Architecture Planning objective
 
