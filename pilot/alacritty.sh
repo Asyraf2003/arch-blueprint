@@ -200,7 +200,7 @@ apply_candidate() {
 
     if ! update_receipt "$candidate_hash"; then
         printf 'ERROR: receipt update failed; attempting rollback\n' >&2
-        if restore_rollback "$rollback_diry" "$content_hash"; then
+        if restore_rollback "$rollback_dir" "$candidate_hash"; then
             rm -rf -- "$rollback_dir"
             printf 'rollback=PASS\n' >&2
             exit 42
@@ -209,7 +209,7 @@ apply_candidate() {
         exit 43
     fi
 
-    rm -rf -- "$rollback_diry"
+    rm -rf -- "$rollback_dir"
     printf 'apply=PASS\npost_apply_proof=PASS\nreceipt=UPDATED\n'
 }
 
