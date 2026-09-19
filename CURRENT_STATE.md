@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: BASHRC SLICE SELECTED — READ-ONLY CAPTURE / VALIDATION NEXT
+Status: BASHRC READ-ONLY CAPTURE / VALIDATION PASS — EXPLICIT PROMOTION INTENT GATE
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4526,31 +4526,66 @@ Minimum discovery:
 - run `bash -n` against the current live file.
 No wider shell audit is justified before these results.
 
+
+## STAGE 5 BASHRC CAPTURE / VALIDATION CHECKPOINT
+
+Status: READ-ONLY PROOF PASS; LIVE TARGET UNCHANGED.
+
+Actual-machine proof for `~/.bashrc`:
+- target type: regular non-symlink;
+- exact current SHA-256: `8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`;
+- mode: `0644`;
+- size: `619` bytes;
+- exact Base64 capture decoded to exactly 619 bytes and reproduced the same SHA-256;
+- `bash -n ~/.bashrc`: PASS.
+
+Exact current behavior-bearing content includes:
+- interactive-shell guard;
+- `ls` and `grep` color aliases;
+- prompt definition;
+- `$HOME/bin` in PATH;
+- literal `/home/asyraf/.local/bin` PATH entry from the Codex installer block;
+- zoxide initialization;
+- fzf Bash initialization;
+- `SSH_AUTH_SOCK=$XDG_RUNTIME_DIR/ssh-agent.socket`;
+- NVM initialization and Bash completion from `$HOME/.nvm`.
+
+Ownership/security classification:
+- no secret value, credential, cryptographic key, biometric enrollment, or generated security identity is present in the captured file;
+- referenced zoxide/fzf/OpenSSH/NVM ownership/dependency boundaries were already CLOSED in Discovery;
+- historical modular Bash configuration remains historical/reference and must not be restored automatically;
+- the literal `/home/asyraf/.local/bin` path is a concrete identity-bound value. Therefore the exact-live file is not eligible for portable scope under Stage 1 Decision 2 unless that content is intentionally changed. Exact-live unchanged promotion, if approved, must be represented host-scoped.
+
+Epistemic state:
+- FACT: candidate bytes, identity, metadata, syntax, dependency ownership, and host-specific identity coupling are known;
+- CONFLICT: none;
+- GAP: no technical discovery gap blocks promotion classification;
+- UNKNOWN-GAP: none.
+
+Promotion gate:
+- Architecture Boundary I4 / promotion semantics explicitly state: live change != canonical intent; successful behavior != canonical intent; GREEN != automatic promotion; promotion remains operator-controlled.
+- Therefore orchestration policy cannot infer canonical intent merely from current GREEN.
+- This is a genuine operator-intent gate, not a scheduling question.
+
 ## NEXT STEP
 
-Run one bounded read-only capture/validation batch for the selected Stage 5 `~/.bashrc` slice.
+A genuine operator promotion decision is required for the selected `~/.bashrc` slice.
 
-Do not promote, normalize, rewrite, or deploy the file yet.
+Decision:
+- A — promote the exact current live 619-byte `~/.bashrc` unchanged as operator-approved desired intent. Because the exact bytes contain the literal identity-bound path `/home/asyraf/.local/bin`, the canonical candidate will be host-scoped. No cleanup, normalization, portability rewrite, comment correction, or behavior change occurs during this promotion.
+- B — do not promote the exact current live file unchanged; desired Bash behavior/content must change before canonicalization.
 
-The batch must establish:
-- target type;
-- exact current SHA-256;
-- mode and size;
-- exact bytes in lossless form;
-- Bash syntax validity.
+This gate exists because the closed architecture explicitly forbids treating GREEN live state as canonical intent automatically.
 
-After this evidence:
-- inspect the exact candidate against already-known ownership/dependency facts;
-- classify whether promotion intent is deterministically implied or whether a genuine operator policy gate exists;
-- design only the minimum slice-specific validation/rollback/preflight needed;
-- stop before any live mutation.
+No live mutation is authorized by either decision. If A is selected, the next step is canonical byte-for-byte materialization plus slice-specific read-only validation/design. If B is selected, only the requested behavior delta is designed before canonicalization.
 
 ## PROOF EXPECTED
 
-Immediate proof:
-- `~/.bashrc` is still a regular non-symlink;
-- exact current identity and metadata are known;
-- exact bytes are captured without normalization;
-- `bash -n ~/.bashrc` passes or returns a concrete syntax failure.
+If A:
+- canonical payload is byte-for-byte identical to the captured live file;
+- canonical SHA-256 equals `8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`;
+- host scope is explicit without adding a generalized multi-host framework;
+- no live mutation occurs during promotion.
 
-No other Stage 5 slice should advance until this dependency result is evaluated.
+If B:
+- exact operator-requested semantic delta is established before any canonical payload is created.
