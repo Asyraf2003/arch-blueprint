@@ -3205,6 +3205,55 @@ This synthesis satisfies the Architecture Planning phase-exit content requiremen
 
 Phase transition to implementation is still BLOCKED pending explicit operator review/approval.
 
+### Implementation Planning Stage 1 Decision 1 — canonical repository topology
+
+Status: DECISION PENDING.
+
+Persisted repository evidence:
+- `Asyraf2003/arch-blueprint` exists, is private, and is already the canonical project repository for doctrine/current-state decisions;
+- it already contains architecture/evidence plus preliminary state domains under `core/` such as `home`, `packages`, `services`, `storage`, and evidence/snapshot material;
+- `Asyraf2003/dotfiles` exists and is public, but Architecture Planning explicitly classified it as historical/reference rather than current authority;
+- historical `dotfiles` contains executable/config material and old migration/package machinery that must not be silently reactivated;
+- `Asyraf2003/dotfiles-private` exists as a private repository but is currently empty;
+- generated credentials/keys/enrollment/biometric state are excluded from ordinary canonical-config ownership regardless of repository privacy.
+
+Decision goal:
+Choose the smallest repository topology that preserves the already-decided ownership classes without creating unnecessary cross-repository reconciliation.
+
+Candidates:
+
+A. **Single private canonical repository — `arch-blueprint`**
+   - `arch-blueprint` becomes the canonical repository for operator-approved desired state as implementation proceeds;
+   - public `dotfiles` remains historical/reference and may later become a publication/export target, but is not a second source of truth;
+   - `dotfiles-private` remains unused unless a future concrete boundary proves a need that the canonical private repo cannot satisfy;
+   - credentials/generated security identity remain excluded even though the repo is private;
+   - lowest source-of-truth and reconciliation complexity.
+
+B. **Split canonical: private system/host repo + public portable dotfiles**
+   - `arch-blueprint` owns architecture, system/host-specific, and protected state;
+   - `dotfiles` is promoted back into canonical ownership for a clearly bounded portable user-config subset;
+   - requires explicit non-overlapping ownership rules and cross-repo reconstruction ordering;
+   - preserves public/shareable dotfiles as a canonical product, but adds coordination cost.
+
+C. **Three canonical repositories**
+   - architecture/system, public portable user config, and private overlay each become separate canonical owners;
+   - strongest visibility/separation;
+   - highest coordination/recovery/reconciliation burden;
+   - current empty `dotfiles-private` and current project goal do not provide evidence requiring this complexity.
+
+Current evidence favors A because the existing canonical repo is already private and capable of holding operator-intent representations, while credentials/native security state remain excluded by ownership semantics rather than merely hidden by repository privacy.
+
+Important non-decisions:
+- exact directory layout inside the selected repository;
+- encryption for sensitive human-authored private config;
+- public export/publication workflow;
+- deployment tooling;
+- host-profile schema;
+- promotion tooling;
+- migration of historical dotfiles.
+
+No repository content migration or live-system mutation is authorized by this decision alone.
+
 ## DECISIONS
 
 - Operator decision: final synthesis approved; transition into Implementation Planning authorized.
@@ -3256,18 +3305,15 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Stage 1 — Representation Decisions.
+Stage 1 Decision 1 — canonical repository topology:
 
-Resolve only the representation questions required before tooling or migration:
-- repository topology and source-of-truth boundaries;
-- public vs protected/private canonical state;
-- portable vs host-specific desired state;
-- representation class for user config, operator-authored system config, package/capability intent, service lifecycle intent, and package-owned local modifications.
+- A — use the existing private `arch-blueprint` repository as the single canonical desired-state repository; keep public `dotfiles` historical/reference or future derived publication only, and leave `dotfiles-private` unused unless later evidence requires it;
+- B — split canonical ownership between private `arch-blueprint` and a bounded public portable-user-config subset in `dotfiles`;
+- C — use three canonical repositories: architecture/system, public portable user config, and private overlay.
 
-Do not select deployment tooling merely because representation is being designed.
-Do not mutate the live machine.
+Current evidence favors A because it minimizes permanent source-of-truth/reconciliation machinery and does not weaken the lifecycle separation already established for credentials/generated security state.
 
-The first live mutation remains blocked until the relevant implementation slice passes ownership, candidate, rollback/recovery, preflight, bounded-apply, live-proof, failure, and checkpoint gates.
+This is a representation decision only. No repository migration, copying, cleanup, deployment, or live mutation follows until the operator selects a branch.
 
 ## PROOF EXPECTED
 
