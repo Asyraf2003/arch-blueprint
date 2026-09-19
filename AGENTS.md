@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX AUTOSTART PROMOTED + BOUNDED WRAPPER BUILT; ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX AUTOSTART ACTUAL-MACHINE PREFLIGHT PASS; CONCRETE ROLLBACK PREPARATION NEXT.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty, Bashrc, Bash-profile, openbox-session-start, and xinitrc slices without generalizing them into framework machinery. Openbox autostart exact-current payload is promoted as host-scoped desired intent for zenbook with desired mode 0755. Wallpaper remains an external personal-data dependency. Next obtain clean local sync plus actual-machine read-only wrapper syntax/validate/observe/preflight proof; do not mutate wallpaper or widen into rc.xml/auth.
+preserve the closed GREEN Alacritty, Bashrc, Bash-profile, openbox-session-start, and xinitrc slices without generalizing them into framework machinery. Openbox autostart actual-machine preflight is PASS with canonical/live MATCH, reviewed live mode 0755, zero content delta, and NO_RECEIPT. Next prepare the exact rollback artifact, then stop at the explicit live-mutation approval gate. Wallpaper remains external personal-data state; keep rc.xml/auth out of scope.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
