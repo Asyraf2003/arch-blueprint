@@ -107,23 +107,21 @@ FACT:
 - systemd-boot `261.2-1-arch` binaries exist on the ESP as available/fallback loader state, not the observed active boot path;
 - firmware entry `Boot0002 GRUB` is residual/historical state and does not define the current boot path;
 - current packages relevant to the observed path are systemd `261.3-1`, mkinitcpio `42-1`, sbctl `0.18-2`, linux `7.2.6.arch2-1`, and linux-lts `6.18.52-1`;
-- current `/etc/mkinitcpio.conf` uses systemd initramfs with `sd-encrypt`: `HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)`;
+- current `/etc/mkinitcpio.conf` uses systemd initramfs with `sd-encrypt`;
 - `/etc/mkinitcpio.d/linux.preset` generates `/boot/EFI/Linux/arch-linux.efi`;
 - `/etc/mkinitcpio.d/linux-lts.preset` generates `/boot/EFI/Linux/arch-linux-lts.efi`;
 - `/etc/kernel/cmdline` supplies the current LUKS root mapping and TPM2 auto-unlock option;
 - `/etc/mkinitcpio.conf.d` is empty; `/etc/kernel/install.conf` and `/etc/kernel/uki.conf` are absent;
 - `/boot/loader/loader.conf` contains no active non-comment settings;
-- sbctl file database tracks signed `/boot/EFI/BOOT/BOOTX64.EFI`, `/boot/EFI/Linux/arch-linux.efi`, `/boot/EFI/systemd/systemd-bootx64.efi`, and `/boot/vmlinuz-linux`;
-- `sbctl verify` additionally proves signed `/boot/EFI/Linux/arch-linux-kms-backup.efi`, `/boot/EFI/Linux/arch-linux-lts.efi`, and `/boot/vmlinuz-linux-lts`;
+- sbctl file database and verification prove the current UKI/kernel/systemd-boot/fallback EFI artifacts are signed;
 - enrolled Secure Boot key sets include operator PK/KEK/db plus Microsoft additions;
-- sbctl uses file-based private signing keys under `/var/lib/sbctl/keys/{PK,KEK,db}`, GUID at `/var/lib/sbctl/GUID`, and file database at `/var/lib/sbctl/files.json`;
-- mkinitcpio post hook `/usr/lib/initcpio/post/sbctl` chooses the generated UKI when present and signs it with `sbctl sign`;
-- kernel-install/postinst sbctl integration signs added kernel/UKI artifacts when those native paths are used;
-- pacman hook `zz-sbctl.hook` runs `sbctl sign-all -g` PostTransaction for boot/kernel/EFI-relevant package path changes;
-- pacman mkinitcpio hooks regenerate/remove initramfs/UKI artifacts around relevant package transactions;
-- therefore the current automatic signing lifecycle is native package/mkinitcpio/sbctl integration, not a project-owned custom signing framework;
-- `linux-lts.preset.pre-uki-ab` is older than the current `linux-lts.preset`, differs only by pre-UKI image output versus current UKI output, has no discovered textual references under `/etc`, `/usr/lib`, or `/usr/share`, and is not package-owned;
-- package non-ownership plus no references strongly indicate historical backup state, but one final preset-discovery discriminator is required before classifying it CLOSED as residue;
+- sbctl uses file-based private signing keys under `/var/lib/sbctl/keys/{PK,KEK,db}`;
+- mkinitcpio post hook signs the generated UKI when present; sbctl kernel integration and `zz-sbctl.hook` provide the remaining native signing lifecycle;
+- therefore current automatic signing is native package/mkinitcpio/sbctl integration, not a project-owned custom framework;
+- mkinitcpio automatic preset discovery explicitly matches `/etc/mkinitcpio.d/*.preset`;
+- `linux-lts.preset.pre-uki-ab` does not match that discovery pattern, has no discovered references, is older than the active preset, and differs exactly by the previous initramfs-output versus current UKI-output choice;
+- therefore `/etc/mkinitcpio.d/linux-lts.preset.pre-uki-ab` is CLOSED as historical residue, not an active reconstruction input;
+- operator confirms the LUKS disk passphrase is recorded off-machine in Bitwarden; do not store the passphrase itself in Git or CURRENT_STATE;
 - repository boot documentation is stale: `docs/60-boot-baseline.md`, `docs/62-storage-baseline.md`, `docs/42-etc-mkinitcpio.md`, the boot row in `docs/map.md`, and the old mkinitcpio snapshot describe superseded non-encrypted/GRUB state;
 - historical repository material does not override current live proof.
 
@@ -131,11 +129,10 @@ CONFLICT:
 - repository boot reconstruction material conflicts with current live state; authority is resolved in favor of current live evidence, but the repository has not yet been corrected/canonicalized for reconstruction.
 
 GAP:
-- prove the mkinitcpio preset discovery rule sufficiently to close `linux-lts.preset.pre-uki-ab` as historical residue;
-- prove whether the Secure Boot private signing material has an explicit off-machine recovery source sufficient for fresh reconstruction.
+- decide the recovery policy for Secure Boot private PK/KEK/db material: preserve the current key identity off-machine or treat keys as regenerable security state on fresh reconstruction.
 
 UNKNOWN-GAP:
-- none at the boot routing level. Continue targeted read-only discovery inside the boot generation/security-recovery boundary only.
+- none at the boot routing level.
 
 ## DEFERRED / INTERRUPTS
 
@@ -150,30 +147,31 @@ These remain P2 and are not permission to interrupt the reconstruction-readiness
 
 The current user-config canonicalization/deployment batch remains closed.
 
-Boot generation/signing pipeline is now identified:
+Boot generation/signing pipeline is identified and the historical pre-UKI preset is CLOSED as inactive residue.
+
+Current minimum proven boot model:
 - firmware directly boots `/EFI/Linux/arch-linux.efi`;
-- mkinitcpio generates linux and linux-lts UKIs from the current preset files;
+- mkinitcpio generates linux and linux-lts UKIs;
 - initramfs uses systemd + `sd-encrypt`;
 - `/etc/kernel/cmdline` carries the LUKS root UUID mapping and TPM2 auto-unlock option;
 - Secure Boot is enabled with operator PK/KEK/db keys plus Microsoft additions;
-- mkinitcpio post-generation invokes sbctl signing for generated UKI/kernel output;
-- sbctl package hooks also provide kernel-install/postinst integration and PostTransaction `sign-all -g`;
-- current UKIs/kernels/systemd-boot/fallback EFI artifacts are proven signed;
-- systemd-boot files exist as available/fallback ESP state rather than the observed active boot path.
-
-Remaining boot decision-bearing gaps:
-1. final classification of `linux-lts.preset.pre-uki-ab`;
-2. off-machine recovery source for Secure Boot private signing material.
+- sbctl signs generated boot artifacts through native mkinitcpio/kernel/pacman integration;
+- LUKS passphrase has an off-machine recovery copy in Bitwarden;
+- Secure Boot private-key recovery policy is not yet decided.
 
 No live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Read the installed mkinitcpio preset-discovery logic only far enough to establish whether files not ending in `.preset` can participate automatically.
+Resolve the Secure Boot recovery-policy decision.
 
-Then return the remaining off-machine signing-key recovery question to the operator because that recovery source cannot be inferred from the live machine.
+Two valid models remain:
+1. preserve the current PK/KEK/db private keys in an encrypted off-machine backup and restore the same trust identity;
+2. treat PK/KEK/db as regenerable security state and create/enroll a new key hierarchy during fresh reconstruction.
 
-Do not regenerate UKIs, rotate/enroll keys, delete firmware entries, or clean historical files during discovery.
+Choose based on project intent, recovery simplicity, and whether continuity of the exact current Secure Boot key identity matters.
+
+Do not copy private key material into Git, chat, or CURRENT_STATE.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
