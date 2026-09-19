@@ -40,6 +40,25 @@ It is preferred only when it serves this project's actual goal and current evide
 
 Goal fidelity outranks generic optimality.
 
+### Operational definition of done
+
+The primary operational goal is reached only when the project can prove reconstruction, not merely documentation.
+
+For the current machine:
+1. operator-approved desired intent is canonical and inspectable;
+2. required native/generated/security recovery inputs are explicitly classified outside canonical desired state;
+3. a fresh Arch installation can be rebuilt from those inputs without depending on undocumented state from the previous installation;
+4. the resulting system is independently proven GREEN against the accepted behavioral contracts.
+
+For compatible future hardware:
+1. portable intent is reused unchanged where valid;
+2. host-specific intent is adapted explicitly from fresh evidence;
+3. reconstruction reaches an independently proven GREEN state without pretending machine-specific facts are portable.
+
+A temporary detour through another OS, disk replacement, or machine replacement is only a test scenario. The invariant is clean reconstruction from explicit sources, not preservation of the old installation.
+
+Understanding, discovery, documentation, declarative state, and automation are means toward that capability. They are not substitutes for reconstruction proof.
+
 ---
 
 ## 2. SYSTEM PHILOSOPHY LOCK
@@ -232,6 +251,21 @@ Examples:
 
 These are historical/reference evidence unless the live system proves that they still own the active boundary.
 
+### Repository retention is not lifecycle ownership
+
+The canonical repository may retain multiple explicitly classified epistemic classes:
+
+- authoritative operator-approved desired intent;
+- non-authoritative point-in-time evidence/reference;
+- implementation mechanisms;
+- architecture and decision records.
+
+Retaining a captured copy does **not** transfer lifecycle ownership from the native system that owns or generated the live state.
+
+`core/evidence/` and `core/etc-snapshots/` are therefore evidence/reference unless a later explicit decision promotes a specific operator intent derived from them. They must never be treated as desired state merely because they are committed.
+
+New captured evidence must earn retention by future decision value. Sensitive machine facts require an explicit retention/publication policy; private Git is not a secret vault.
+
 ### Other sources
 Use only when live evidence, operator decision, and official sources are insufficient.
 
@@ -274,11 +308,13 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ---
 
-## 6. CURRENT PROJECT PHASE RULE
+## 6. CURRENT STATE AUTHORITY
 
-Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — OPENBOX AUTOSTART GREEN / CLOSED; RC.XML DEPENDENCY-AWARE READ-ONLY DISCOVERY NEXT.
+The exact current phase, selected slice, mutation gate, GREEN/CLOSED set, and NEXT VALID STEP belong only in `CURRENT_STATE.md`.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot, Stage 5 `~/.bashrc`, Stage 5 `~/.bash_profile`, and Stage 5 `~/.local/bin/openbox-session-start` are GREEN / CLOSED. `~/.xinitrc` actual-machine preflight and concrete symlink-state rollback preparation are PASS. The only remaining gate for this slice is explicit approval of the intentional ownership/materialization transition from the reviewed historical-dotfiles symlink to a regular canonical 0755 file.
+Do not duplicate mutable operational state in this doctrine, README, or AGENTS.md. Those files define stable goal/method/agent rules and otherwise become stale competing authorities.
+
+When a phase changes, update `CURRENT_STATE.md` rather than appending another current-phase narrative here.
 
 ### Architecture Planning objective
 
@@ -397,7 +433,7 @@ Architecture Planning ends only when the operator has an evidence-backed target 
 
 Implementation must not begin merely because one boundary has an obvious-looking solution.
 
-For the current Personal Arch v2 checkpoint, the Architecture Planning phase-exit content requirement has been satisfied and the operator has approved transition into Implementation Planning. Live implementation remains gated per slice: ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure handling, and checkpoint requirements must be explicit before mutation.
+When a phase exit is satisfied, record the transition in `CURRENT_STATE.md`. Live implementation remains gated per slice: ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure handling, and checkpoint requirements must be explicit before mutation.
 
 Architecture is a result of evidence and operator decisions, not distro ideology.
 
@@ -425,6 +461,15 @@ Reuse an existing source-of-truth before creating another one.
 
 This doctrine itself is canonical for project method and goal.
 Implementation-specific status belongs with the implementation or boundary it describes.
+
+`CURRENT_STATE.md` is a current handoff, not an append-only project diary:
+- keep only facts/decisions needed to continue from the present checkpoint;
+- when a slice closes, replace its active handoff detail with a compact GREEN/CLOSED summary;
+- do not preserve execution transcripts there merely because they once mattered;
+- Git history is the history system;
+- raw evidence belongs in evidence/history locations only when retention itself is justified.
+
+A future agent should be able to read the current handoff quickly enough to identify the next valid decision without replaying the whole project chronology.
 
 ---
 

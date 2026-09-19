@@ -1,6 +1,6 @@
 # Arch Blueprint — Personal Arch v2
 
-Canonical project doctrine and system-discovery repository.
+Canonical project doctrine, desired-state, evidence, and bounded deployment repository.
 
 ## Start here
 
@@ -24,14 +24,11 @@ PROJECT_DOCTRINE.md
 
 Do not reconstruct project direction from chat memory alone.
 
-## Current phase
+## Current operational state
 
-DISCOVERY.
+Mutable phase/task status is intentionally **not duplicated in this README**.
 
-Do not treat old documentation, dotfiles, or migration trackers as current truth unless live evidence proves active ownership.
+Read [CURRENT_STATE.md](CURRENT_STATE.md) for the single current operational checkpoint.
+If README wording, old docs, historical dotfiles, or Git history disagree with `CURRENT_STATE.md`, classify the conflict and prefer current live evidence plus explicit operator decisions.
 
-The current working hypothesis is:
-
-> Arch-native, Nix-assisted, Gentoo-aware.
-
-This is a hypothesis, not an identity or migration decision.
+The current architecture direction is defined in `PROJECT_DOCTRINE.md`; do not infer it from stale phase text here.

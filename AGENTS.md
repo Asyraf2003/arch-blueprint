@@ -227,46 +227,32 @@ If a previous operator decision appears to conflict with the current goal:
 
 Do not "solve" the conflict by searching for external approval.
 
-## Current phase
+## Current operational state authority
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX AUTOSTART GREEN / CLOSED; RC.XML DEPENDENCY-AWARE READ-ONLY DISCOVERY NEXT.
+Do not duplicate mutable phase, selected slice, prepared rollback-artifact path, or next-task status in this file.
 
-Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
+`CURRENT_STATE.md` is the single operational handoff for:
+- current phase;
+- currently selected slice;
+- current GREEN/CLOSED set;
+- active FACT / CONFLICT / GAP / UNKNOWN-GAP;
+- current mutation gate;
+- NEXT VALID STEP;
+- proof expected for closure.
 
-Primary task:
-preserve the closed GREEN Alacritty, Bashrc, Bash-profile, openbox-session-start, xinitrc, and Openbox autostart slices without generalizing them into framework machinery. Next selected slice is live `~/.config/openbox/rc.xml`. Refresh only exact live identity and direct active keybinding command surface, reuse persisted secure-launch/PAM/Howdy evidence, and discover only the minimum dependency fact needed for an rc.xml promotion decision. No rc.xml/auth mutation.
+This file defines stable agent behavior only.
 
-Do not perform distro feature-matching or choose a platform by counting managed boundaries.
+If `CURRENT_STATE.md` contains historical sections that conflict with its top checkpoint, treat that as a handoff defect: stop, classify the conflict, and repair the handoff before advancing. Do not guess from older prose.
 
-For each boundary, assess only decision-relevant aspects of:
-- ownership;
-- coupling;
-- state complexity;
-- recovery cost;
-- reproducibility value;
-- rollback value;
-- reconciliation burden;
-- hardware specificity;
-- experiment frequency;
-- abstraction pressure.
-
-Current direction:
-- Arch is the target base for this Personal Arch v2 architecture version under current evidence, not an `Arch forever` identity.
-- Git owns operator-approved desired intent; deployment is explicit and materialized; native package/system/application mechanisms retain their lifecycle ownership.
-- Nix is allowed only as a bounded local mechanism when concrete evidence justifies it; accumulated broad/system-wide pressure is required to reopen NixOS/base evaluation.
-- Gentoo/source-level mechanisms remain bounded tools for concrete build/patch/specialization needs; accumulated source/build pressure is required to reopen a source-oriented base evaluation.
-- Continuous reconciliation and automatic live→canonical reverse sync are not part of the target architecture.
-- Existing GREEN remains a contract.
-- P2 findings remain recorded/deferred and must not become side quests.
-
-If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
-
-Current task:
-Stage 5 `~/.xinitrc` mutation gate is READY. Concrete rollback artifact `/home/asyraf/.local/state/personal-arch-v2/xinitrc/rollback.pending.lsJTdU` faithfully records type SYMLINK, exact target `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`, resolved SHA-256 `2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`, and mode 0755; live stayed unchanged after capture. Await explicit approval for the exact symlink→regular materialization command. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
-
-Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
-
-If implementation planning exposes a real decision-relevant GAP/CONFLICT, investigate only that bounded question. Do not reopen broad Discovery or invent new architecture boundaries merely because implementation details remain undecided.
+Current architecture invariants remain:
+- Arch is the target base under current evidence, not an `Arch forever` identity;
+- Git is authoritative for operator-approved desired intent;
+- explicit materialization is one-way canonical → live;
+- native package/system/application mechanisms retain lifecycle ownership;
+- continuous reconciliation and automatic live→canonical reverse sync are out of scope;
+- Nix/Gentoo mechanisms require concrete evidence-backed promotion;
+- existing GREEN remains a contract;
+- P2/P3 findings do not become side quests.
 
 ## Implementation-planning batching rule
 
