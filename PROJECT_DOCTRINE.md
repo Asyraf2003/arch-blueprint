@@ -272,9 +272,9 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: IMPLEMENTATION PLANNING — STAGE 3 DEPLOYMENT MECHANISM PLANNING.
+Current phase: IMPLEMENTATION PLANNING — STAGE 3 PLANNING CLOSED; NON-MUTATING PILOT IMPLEMENTATION DESIGN NEXT.
 
-Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1 and 2 are CLOSED. Stage 3 — Deployment Mechanism Planning is active. This does not authorize live mutation; targeted read-only discovery remains allowed only for a concrete decision-relevant GAP/UNKNOWN-GAP.
+Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The next task is non-mutating Alacritty pilot implementation design/build in the canonical repository. This does not authorize live target mutation; targeted read-only discovery remains allowed only for a concrete decision-relevant GAP/UNKNOWN-GAP.
 
 ### Architecture Planning objective
 
@@ -427,7 +427,7 @@ Implementation-specific status belongs with the implementation or boundary it de
 ## 8. CURRENT KNOWN DECISIONS
 
 - Live base: Arch Linux.
-- Broad Discovery is CLOSED; Architecture Planning Boundaries 1–10 are CLOSED; final synthesis is approved; Implementation Planning Stages 1 and 2 are CLOSED and Stage 3 is active.
+- Broad Discovery is CLOSED; Architecture Planning Boundaries 1–10 are CLOSED; final synthesis is approved; Implementation Planning Stages 1–3 planning are CLOSED; non-mutating Alacritty pilot implementation design/build is next.
 - Arch is the target base for this Personal Arch v2 architecture version under current evidence; base selection remains reopenable only on accumulated architectural pressure.
 - Nix/NixOS and Gentoo/source-level mechanisms may be considered only at concrete evidence-backed boundaries.
 - Dotfiles are historical/reference unless live evidence proves active ownership for a specific path.
