@@ -96,6 +96,15 @@ Do not pre-run B and C.
 The default optimization target is:
 **minimum operator round trips without crossing an unresolved decision boundary.**
 
+### Baseline-migration lock
+
+Until clean reconstruction of the current Arch baseline has been proven:
+- prioritize canonicalizing/deploying already-mapped intended state over inventing optional experiment/specialization machinery;
+- do not branch into speculative Nix-inspired or Gentoo-inspired implementations;
+- do not repeatedly remap a closed boundary merely because the next file or wrapper is nearby;
+- reopen mapping only for plausible staleness, a new causal dependency, or contradictory proof;
+- optional future variants belong behind bounded adapters/switches and must not contaminate the stable baseline.
+
 ### Evidence reuse lock
 
 Before adding a probe to a batch, ask:
@@ -250,7 +259,9 @@ Current architecture invariants remain:
 - explicit materialization is one-way canonical → live;
 - native package/system/application mechanisms retain lifecycle ownership;
 - continuous reconciliation and automatic live→canonical reverse sync are out of scope;
-- Nix/Gentoo mechanisms require concrete evidence-backed promotion;
+- `Nix-inspired` and `Gentoo-inspired` are design-pattern labels, not authorization to install Nix/NixOS/Gentoo or propose a distro migration;
+- Nix-inspired work means bounded switch/generation/rollback/portability semantics using the simplest suitable Git/Linux primitive;
+- Gentoo-inspired work means bounded specialization/optimization at a concrete component when justified;
 - existing GREEN remains a contract;
 - P2/P3 findings do not become side quests.
 

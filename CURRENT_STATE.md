@@ -23,6 +23,21 @@ explicit operator intent
 
 The same model must later survive compatible new hardware by reusing portable intent and explicitly adapting host-specific intent from fresh evidence.
 
+### Foundation model for this project
+
+```text
+Arch-native base
+    + Nix-inspired switch semantics when portability/experiments need them
+    + Gentoo-inspired specialization when optimization/experiments need it
+    + Git as canonical history/backbone
+```
+
+`Nix-inspired` does not mean Nix/NixOS is expected to be installed. It means stable/current/experiment/previous-GREEN, promotion, portability, and rollback semantics implemented with the simplest suitable Linux/Git primitive.
+
+`Gentoo-inspired` does not mean Gentoo is expected to be installed. It means bounded per-component tuning such as flags, wrappers, patches, PKGBUILD/build options, or source optimization when a concrete need appears.
+
+Hexagonal switching applies only where multiple implementations are useful: stock/native, experimental, or optimized. The current Stage 5 focus is **not** to build those future experiment areas; it is to finish turning the current Arch machine into a reconstructable baseline.
+
 Canonical method and authority:
 - `PROJECT_DOCTRINE.md` — goal, philosophy, authority, architecture laws;
 - `AGENTS.md` — stable execution/anti-drift rules;

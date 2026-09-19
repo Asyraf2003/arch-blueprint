@@ -82,51 +82,146 @@ Understand the system through Linux primitives first:
 
 Abstractions are allowed when they remove real recurring complexity without hiding ownership that still matters to the operator.
 
-### Current architecture direction
+### Three-foundation architecture
 
-Arch is the target base for Personal Arch v2 under the current completed Architecture Planning evidence. This is not an `Arch forever` decision and is not justified merely by migration cost or incumbency.
+Personal Arch v2 is built around three conceptual foundations. The names Nix and Gentoo describe **borrowed design ideas**, not required products or future distro migrations.
 
-Nix may be introduced only at concrete boundaries where it materially improves ownership/reproducibility/recovery without excessive reconciliation burden. Reopen NixOS/base evaluation only when accumulated pressure becomes broad/system-wide: dominant Nix ownership, significant pacman/Nix dual ownership, multiple important boundaries needing declarative generation/convergence, coordinated generations becoming dominant, or custom system-wide reconciliation/generation machinery substantially duplicating a declarative OS.
+#### Foundation 1 — Arch-native base
 
-Gentoo/source-level mechanisms remain available for concrete build, patching, or hardware-specialization needs; they are not a default system-ownership mandate.
+Arch is the real operating-system base for this project version.
 
-This is a hypothesis, not identity.
+- pacman owns normal package lifecycle;
+- systemd/native mechanisms own their normal runtime/lifecycle state;
+- `pacman -Syu` should remain a normal update path;
+- the current machine must first become reconstructable from explicit repository intent plus explicitly classified recovery inputs;
+- do not create a parallel package/config universe merely to imitate another distro.
 
-### Arch role
+The immediate project mission is to turn the current working Arch installation into a reproducible, inspectable baseline that can be wiped and rebuilt back to GREEN.
 
-Arch is the current live base and default native ownership layer because it keeps Linux primitives visible and close to the operator.
+#### Foundation 2 — Nix-inspired switch semantics
 
-Do not preserve Arch because of attachment.
+Borrow these ideas when a boundary actually benefits from them:
 
-Evaluate another base if evidence shows Arch causes the project to rebuild system-wide machinery that another base should own.
+- stable/current/experiment/previous-GREEN states;
+- explicit promotion of a tested experiment;
+- fast rollback to a known-good implementation;
+- portability across machines by separating portable intent from host-specific adapters;
+- isolation of experiments from the stable path;
+- deterministic selection of which implementation is active.
 
-### Nix role
+This does **not** imply installing Nix, using the Nix language/store/daemon, writing flakes, Home Manager, or migrating to NixOS.
 
-Nix is a capability source for boundaries where isolation, reproducibility, rollback, experimentation, or environment composition create measurable value.
+Implement the idea with the smallest native primitive that fits the boundary, for example:
 
-Do not introduce Nix merely because something can be expressed declaratively.
+- Git commit/history;
+- Git branch/ref when a real parallel experiment needs it;
+- symlink/selector;
+- wrapper;
+- explicit materialized file;
+- bounded adapter switch.
 
-Evaluate NixOS as a base when Nix becomes a dominant system concern, dual ownership becomes expensive, or custom Arch machinery starts reproducing system-wide reconciliation/generation/state management.
+Package updates and local creativity are separate concerns. A broken experiment should be switchable back to stock or previous-GREEN without requiring the whole Arch system to stop updating.
 
-### Gentoo-aware role
+#### Foundation 3 — Gentoo-inspired specialization
 
-Gentoo-style thinking is used for lower-level understanding of build, source, hardware specialization, flags, dependencies, and system composition.
+Borrow Gentoo-style thinking only where a concrete component deserves deeper tuning or experimentation:
 
-Do not introduce source-build complexity without evidence that source/build/hardware specialization is itself a dominant concern.
+- runtime flags;
+- feature enable/disable choices;
+- wrappers/environment policy;
+- patches;
+- Arch PKGBUILD/build options;
+- source-level optimization;
+- hardware/workload-specific specialization.
 
-### Base-selection principle
+Escalate gradually. Prefer stock package + config first, then runtime specialization, then source/build specialization only when evidence justifies it.
 
-Do not count boundaries mechanically.
+Whenever practical, pacman remains the installed-package lifecycle owner even for a locally specialized Arch package.
 
-Weight boundaries by ownership, recovery cost, reconciliation burden, hardware specificity, state complexity, experiment frequency, abstraction pressure, and operational importance.
+Do not turn the whole machine into a source-build project because one application benefits from tuning.
 
-The base must emerge from system needs, not distro feature matching.
+### Hexagonal switch principle
+
+For boundaries that genuinely need alternatives, model the system as:
+
+```text
+stable capability / operator intent
+          |
+          +-- stock/native adapter
+          +-- experimental adapter
+          +-- optimized/specialized adapter
+```
+
+The center should not depend on one experimental implementation. If an edge breaks, the system should be able to select a previous-GREEN or stock adapter where the boundary permits it.
+
+Do not add switches to stable one-path configuration merely for architectural aesthetics.
+
+### Git backbone
+
+Git is the history and collaboration mechanism for operator-authored canonical state.
+
+- use Git history instead of manual `version-1/version-2/final2` archives;
+- use a separate experimental branch/ref only when a real parallel experiment needs one;
+- promotion means the chosen state becomes canonical intent;
+- historical rollback means selecting/reverting to a known-good Git state;
+- deployment rollback remains a separate short-term safety mechanism for a failed live apply.
+
+Git history is not a reason to symlink every live file into a repository. Live representation remains boundary-specific and follows the explicit materialization policy.
+
+### Current priority lock
+
+Optional Nix-inspired experiment switching and Gentoo-inspired specialization are **future capabilities**, not work that must be invented during baseline migration.
+
+Until the current Arch baseline is reconstructable:
+
+```text
+foundation
+→ map the current machine sufficiently
+→ canonicalize intended current state
+→ deploy/prove it
+→ reconstruct fresh Arch
+→ prove GREEN
+```
+
+Only open a new experiment/specialization area earlier when a concrete current requirement demands it.
+
+The project must not branch into speculative Nix/Gentoo-style machinery while ordinary current Arch state still needs to be captured and made reconstructable.
 
 ---
-
 ## 3. WORKFLOW LOCK
 
 The project moves through evidence and decisions, not through solution-first implementation.
+
+### Macro workflow
+
+The project has a simple direction:
+
+```text
+FOUNDATION
+→ MAP
+→ MIGRATE/CANONICALIZE
+→ DEPLOY + PROVE
+→ CLEAN RECONSTRUCTION
+→ OPTIONAL EXPERIMENT / SPECIALIZATION
+```
+
+Foundation defines ownership and safety rules.
+Mapping discovers enough of the existing machine to know what must be preserved, regenerated, externalized, or intentionally dropped.
+Migration turns already-understood intended state into canonical/reconstructable state.
+Reconstruction proves the repository and recovery model actually work.
+Experiment/specialization is a later optional layer, not a prerequisite for baseline reconstruction.
+
+### Mapping closure rule
+
+Once a boundary has been mapped sufficiently and the decision-bearing proof is persisted, **stop mapping it** unless:
+
+- plausible staleness could change the current decision;
+- a new dependency becomes causal;
+- a reconstruction/proof failure contradicts the persisted model.
+
+During migration, prefer moving known intended state into canonical/reconstructable form over repeatedly re-checking already-closed facts.
+
+Do not confuse rigor with re-measuring the same file before every nearby step.
 
 ### Epistemic states
 
@@ -351,20 +446,20 @@ For one decision-bearing boundary at a time:
    - distinguish intrinsic complexity from complexity introduced by an abstraction layer;
    - do not reward a mechanism merely for being declarative.
 
-3. **Candidate ownership models**
+3. **Candidate implementation models**
    Consider only candidates justified by that boundary:
-   - preserve Arch-native ownership;
-   - add a local Nix boundary;
-   - use source/build-level control where patching or specialization requires it;
-   - preserve intentional local/generated/secret state outside declarative ownership;
-   - evaluate a base-OS change only when cross-boundary evidence justifies it.
+   - preserve the stock Arch-native path;
+   - add a bounded Nix-inspired switch/variant semantic using ordinary Git/Linux primitives when experimentation, portability, or quick rollback has concrete value;
+   - add a bounded Gentoo-inspired specialization adapter when tuning, patching, build options, or hardware/workload optimization has concrete value;
+   - preserve intentional local/generated/secret state outside canonical desired ownership when that is the correct native boundary.
 
 4. **Decision gate**
    Prefer the least permanent machinery that satisfies the proven need.
-   - Arch remains the incumbent/preferred base while added abstraction stays local and ownership cost stays low.
-   - Nix may enter locally when it materially improves a concrete boundary.
-   - If Nix becomes a dominant system concern, creates significant dual ownership, or planning starts inventing system-wide reconciliation/generation machinery, treat that as evidence to evaluate NixOS as the base instead of recreating it badly on top of Arch.
-   - Gentoo/source-level mechanisms are considered only where source/build specialization has concrete value; they are not a mandate for source-based system ownership.
+   - Arch remains the actual base and native lifecycle owner.
+   - Nix-inspired means generation/switch/rollback/portability semantics, not a requirement to install Nix or evaluate NixOS.
+   - Gentoo-inspired means bounded specialization, not a requirement to install Gentoo or source-build the whole system.
+   - Keep stock/previous-GREEN fallback where a replaceable experimental or specialized adapter justifies it.
+   - Do not invent an experimental/specialization layer for a stable single-path boundary merely because the pattern exists.
 
 5. **Cross-boundary coherence check**
    Before accepting a boundary decision, check whether it:
@@ -415,7 +510,7 @@ During ARCHITECTURE PLANNING, do not:
 - harden deferred P2 findings;
 - normalize live state;
 - migrate;
-- introduce Nix;
+- introduce speculative experiment/specialization machinery unrelated to the active requirement;
 - create dotfiles v2;
 - alter package/service ownership;
 - mutate the live system merely to test an architecture idea.
@@ -473,19 +568,19 @@ A future agent should be able to read the current handoff quickly enough to iden
 
 ---
 
-## 8. CURRENT KNOWN DECISIONS
+## 8. STABLE KNOWN DECISIONS
 
-- Live base: Arch Linux.
-- Broad Discovery is CLOSED; Architecture Planning Boundaries 1–10 are CLOSED; final synthesis is approved; the bounded Alacritty pilot is GREEN / CLOSED; ordered migration has advanced to Stage 5 and `~/.bashrc` is the selected next user-session slice for read-only capture/validation.
-- Arch is the target base for this Personal Arch v2 architecture version under current evidence; base selection remains reopenable only on accumulated architectural pressure.
-- Nix/NixOS and Gentoo/source-level mechanisms may be considered only at concrete evidence-backed boundaries.
-- Dotfiles are historical/reference unless live evidence proves active ownership for a specific path.
-- Operator manually runs `startx` from TTY to enter the graphical Openbox session.
-- Drive Sync is an independent component.
-- Openbox/startx may invoke the Drive Sync on/off switch as a lifecycle policy hook, but Openbox does not own Drive Sync.
-- Existing working behavior remains GREEN unless explicitly changed.
-- Final synthesis defines Git-canonical operator intent, explicit materialized deployment, native package/system/application ownership, layered recovery, and explicit two-origin promotion without continuous reconciliation.
-- Implementation Planning is authorized. Live mutation is still unauthorized until the first concrete implementation slice and its rollback/proof gates are explicitly approved.
-- No dotfiles v2, cleanup, migration, hardening, or live mutation is authorized during Architecture Planning unless a later explicit boundary decision and operator approval require it.
+- Arch is the actual base for Personal Arch v2.
+- The first major success criterion is faithful clean reconstruction of the current Arch machine to GREEN from explicit repository intent plus explicitly classified recovery inputs.
+- Nix-inspired and Gentoo-inspired are conceptual patterns only unless the operator later explicitly requests an actual tool for a concrete need.
+- Nix-inspired semantics cover portability, stable/current/experiment/previous-GREEN selection, promotion, and rollback using the simplest appropriate Git/Linux primitive.
+- Gentoo-inspired semantics cover bounded optimization/specialization using flags, wrappers, patches, PKGBUILD/build options, or source-level tuning where evidence justifies it.
+- Hexagonal switching is used only at boundaries that genuinely benefit from replaceable stock/experimental/optimized adapters.
+- `pacman -Syu` remains the normal package-update path; local experiments should not unnecessarily freeze the base lifecycle.
+- Git is canonical history for operator-authored intent; do not create manual version-directory history that duplicates Git.
+- Historical dotfiles are reference unless active ownership is proven for a specific path.
+- Existing GREEN behavior remains contract unless an explicit decision changes it.
+- Once a boundary is sufficiently mapped, migration should consume that proof rather than repeatedly rediscovering it without staleness or a new causal GAP.
+- Optional experiment/specialization areas must not distract from completing the reconstructable Arch baseline.
 
-These decisions may change only through explicit evidence-backed reconsideration with operator approval.
+Mutable phase, active slice, and next step belong only in `CURRENT_STATE.md`.
