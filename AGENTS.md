@@ -227,12 +227,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-IMPLEMENTATION PLANNING — STAGE 3 PLANNING CLOSED; NON-MUTATING PILOT IMPLEMENTATION DESIGN NEXT.
+IMPLEMENTATION PLANNING — STAGE 3 PLANNING CLOSED; NON-MUTATING ALACRITTY PILOT BUILT; CANONICAL PAYLOAD PROMOTION / READ-ONLY PREFLIGHT NEXT.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-design/build the smallest non-mutating Alacritty pilot mechanism in the canonical repository, using the closed Stage 1–3 contracts. Do not invent new operator gates for deterministic implementation details.
+preserve the built bounded Alacritty pilot mechanism, obtain explicit operator promotion of the exact canonical payload, then run the read-only validate/observe/preflight batch. Do not invent new operator gates for deterministic implementation details.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -260,7 +260,7 @@ Current direction:
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Current task:
-Stage 3 planning is CLOSED. Design/build the non-mutating Alacritty pilot mechanism only. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the approved Alacritty boundary. Stage 4 live apply remains blocked pending explicit mutation approval after dry-run/preflight and rollback/proof readiness.
+Stage 3 planning is CLOSED and the bounded non-mutating Alacritty pilot mechanism is built. The next decision boundary is explicit promotion of exact canonical Alacritty bytes; after promotion, run only the read-only validate/observe/preflight batch. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the approved Alacritty boundary. Stage 4 live apply remains blocked pending explicit mutation approval after actual-machine preflight and rollback/proof readiness.
 
 Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
 
