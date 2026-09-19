@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-09-19
-Phase: MIGRATE/CANONICALIZE — active slice entering DEPLOY + PROVE
-Status: OPENBOX RC.XML CANONICAL / DEPLOYMENT WRAPPER NOT YET IMPLEMENTED
+Updated: 2026-09-20
+Phase: RECONSTRUCTION READINESS — user-config deployment batch closed
+Status: NO ACTIVE MUTATION SLICE / NEXT WORK IS READ-ONLY RESTORE-GAP AUDIT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -49,6 +49,7 @@ Do not rediscover these without plausible staleness, a new causal dependency, or
 | `~/.xinitrc` | `desired/portable/openbox/xinitrc` | `pilot/xinitrc.sh` | GREEN/CLOSED; historical-dotfiles symlink ownership replaced by regular materialized file |
 | `~/.config/openbox/environment` | intentionally unmanaged | none | CLOSED as inert/unmanaged under current evidence |
 | `~/.config/openbox/autostart` | `desired/host/zenbook/openbox/autostart` | `pilot/openbox-autostart.sh` | GREEN/CLOSED; host-scoped |
+| `~/.config/openbox/rc.xml` | `desired/host/zenbook/openbox/rc.xml` | `pilot/openbox-rcxml.sh` | GREEN/CLOSED; host-scoped |
 
 Openbox autostart's external wallpaper remains personal-data state, not canonical config ownership.
 
@@ -67,61 +68,47 @@ canonical
 Generated rollback/receipt state belongs under `${XDG_STATE_HOME:-$HOME/.local/state}/personal-arch-v2/...`, not Git.
 Do not turn the repeated wrappers into a generalized config-management framework without a concrete repeated need that cannot be handled by the current bounded class.
 
-## ACTIVE SLICE — OPENBOX RC.XML
+## RC.XML CONTINUING CONTRACT
 
-Managed live target:
-`~/.config/openbox/rc.xml`
+`~/.config/openbox/rc.xml` is GREEN/CLOSED.
 
-Canonical approved intent:
-`desired/host/zenbook/openbox/rc.xml`
+Continuing decision-bearing state:
+- canonical: `desired/host/zenbook/openbox/rc.xml`;
+- bounded implementation: `pilot/openbox-rcxml.sh`;
+- desired live mode: `0644`;
+- validator: `xmllint --noout`;
+- last proven canonical/receipt/live identity: `sha256:4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889`;
+- the only approved content delta from the previous live state was removal of dead `W-e → kfmclient openProfile filemanagement`;
+- working `W-f → thunar` and unrelated rc.xml behavior remain contracts;
+- literal `/home/asyraf/...` paths remain unchanged, therefore the payload remains host-scoped.
 
-Repository artifact proof:
-- Git blob: `e15a4aad888977ae4de239209083de4e7c4cacaf`
-- repository size: `29392` bytes
-- persisted approved payload SHA-256: `4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889`
-- desired live mode: `0644`
-- XML validation of the approved payload was proven PASS before promotion.
-
-Operator-approved content decision:
-- exact previous live rc.xml was not approved unchanged;
-- dead `W-e → kfmclient openProfile filemanagement` was stale and was removed;
-- that removal is the only approved rc.xml behavior/content change;
-- working `W-f → thunar` and all unrelated rc.xml behavior remain contracts;
-- literal `/home/asyraf/...` paths remain unchanged, therefore this payload is host-scoped;
-- no cleanup, normalization, templating to `$HOME`, reformatting, or keybinding redesign is authorized.
-
-External dependency boundaries that remain outside rc.xml ownership:
-- `~/.local/bin/secure-launch`; six direct rc.xml bindings invoke it;
+Referenced local dependencies remain outside rc.xml ownership:
+- `~/.local/bin/secure-launch`;
 - `/home/asyraf/bin/android`;
 - `/home/asyraf/bin/ss`;
 - `/home/asyraf/.config/rofi/emoji-grid.rasi`.
 
-The local direct-path dependencies above were already classified as present local-only dependencies under the decision evidence used for promotion. Do not absorb them into rc.xml ownership merely because rc.xml references them.
-
-The secure-launch/PAM/Howdy dependency boundary was already investigated sufficiently for this slice. Do not reopen that mapping unless new failure, plausible staleness, or contradictory evidence makes it causal.
-
-Important current repository fact:
-`pilot/openbox-rcxml.sh` does not yet exist.
-
-The previous live-target identity used while reviewing the candidate is historical proof of the decision, not a permanent apply precondition. The deployment wrapper must obtain a fresh reviewed-live identity during preflight before any later mutation.
+Do not absorb those dependencies into rc.xml ownership merely because rc.xml references them.
+The secure-launch/PAM/Howdy boundary remains closed for this slice unless new causal evidence, plausible staleness, or contradictory proof appears.
 
 ## EPISTEMIC STATE
 
 FACT:
-- project architecture and deployment semantics are closed sufficiently to continue baseline migration;
-- all GREEN/CLOSED session slices listed above have corresponding repository artifacts where lifecycle management is intended;
-- rc.xml approved desired intent is already canonical;
-- rc.xml is host-scoped and its external dependency boundaries are known sufficiently for this slice;
-- the bounded rc.xml deployment wrapper is absent.
+- project architecture and bounded deployment semantics are closed sufficiently to continue toward reconstruction proof;
+- the current `desired/` inventory contains seven managed payloads and the current `pilot/` inventory contains seven corresponding bounded implementations;
+- those managed user-config boundaries are GREEN/CLOSED on the current machine;
+- Openbox `environment` remains intentionally unmanaged and CLOSED under current evidence;
+- `docs/map.md` currently contains no TBD boundary;
+- a boundary being mapped does not by itself prove that it is reconstructable from a fresh Arch installation.
 
 CONFLICT:
-- none blocking the active boundary.
+- none blocking the current checkpoint.
 
 GAP:
-- implement and validate the bounded rc.xml deployment wrapper against the promoted canonical payload.
+- reconstruction readiness of the mapped baseline has not yet been independently audited against the clean fresh-Arch reconstruction goal.
 
 UNKNOWN-GAP:
-- none. Do not reopen broad Discovery.
+- none at the current routing level. Use existing mapped docs and repository evidence to identify concrete subordinate reconstruction gaps before widening discovery.
 
 ## DEFERRED / INTERRUPTS
 
@@ -132,58 +119,56 @@ P2 unless they become causal to the active workflow:
 - old snapshot/docs evidence-retention and publication/privacy cleanup;
 - other stale historical dotfiles/documentation mismatches.
 
-These are not permission to interrupt the rc.xml slice.
+These remain P2 and are not permission to interrupt the reconstruction-readiness checkpoint unless they become causal.
 
 ## EXACT CURRENT CHECKPOINT
 
-The rc.xml desired payload is promoted and inspectable.
-No rc.xml deployment wrapper exists yet.
-No rc.xml live mutation is authorized.
+The current user-config canonicalization/deployment batch is closed.
 
-The next work is implementation of the bounded wrapper, not further rc.xml discovery.
+Current repository state relevant to this checkpoint:
+- seven managed payloads under `desired/`;
+- seven corresponding bounded wrappers under `pilot/`;
+- all managed boundaries listed in the GREEN/CLOSED table are closed;
+- rc.xml final observe proved canonical = receipt = live after the approved apply.
+
+`docs/map.md` lists the currently known baseline boundaries and has no TBD entry.
+That mapping is routing evidence, not reconstruction proof.
+
+No next live mutation slice is currently authorized.
 
 ## NEXT VALID STEP
 
-Create `pilot/openbox-rcxml.sh` by adapting the already-proven regular-file deployment class, with only slice-specific changes:
+Perform a read-only reconstruction-readiness audit of the mapped baseline.
 
-1. canonical: `desired/host/zenbook/openbox/rc.xml`;
-2. target: `~/.config/openbox/rc.xml`;
-3. desired live mode: `0644`;
-4. validation: `xmllint --noout`;
-5. rc.xml-specific state directory and temporary-file names.
+Use `docs/map.md` as the routing index and existing repository docs/core evidence as the first evidence source.
 
-Then validate wrapper syntax and run canonical validation / observe / preflight on the actual machine.
-Do not widen ownership to referenced external dependencies.
-Do not generalize the wrapper class.
+The audit must determine the smallest concrete gap between the mapped current baseline and:
 
-## PROOF REQUIRED BEFORE LIVE TARGET MUTATION
+```text
+fresh Arch
+→ reconstruct from explicit approved inputs
+→ independently prove GREEN
+```
 
-Before any rc.xml materialization:
-- wrapper shell syntax passes;
-- canonical XML validation passes;
-- observe/preflight reports canonical, receipt, and current live identity;
-- preflight captures the exact current live SHA-256 and mode as the optimistic apply precondition;
-- bounded rollback state is captured and validated against that exact reviewed live identity;
-- canonical identity still matches the promoted payload;
-- explicit operator approval is obtained for the live apply.
-
-If the live target changes after review, stop and re-observe/re-review. Do not overwrite silently.
+Do not select the next component from filename order, deferred issues, or chat history.
+Do not mutate the live system during this routing audit.
+When a concrete causal reconstruction gap is established, promote only that gap to the next active slice.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
-Without new causal evidence, do not reopen:
+Without new causal evidence, plausible staleness, or contradictory proof, do not reopen:
 - Arch-vs-NixOS/Gentoo base selection;
-- the GREEN/CLOSED slices above;
+- the GREEN/CLOSED user-config slices;
 - the rc.xml decision to remove only dead `W-e`;
-- rc.xml host-scoping caused by literal local paths;
-- the already-established external-dependency ownership boundary;
-- secure-launch/PAM/Howdy mapping for this slice;
-- broad machine Discovery.
+- rc.xml host-scoping and its established external-dependency ownership boundary;
+- secure-launch/PAM/Howdy mapping for the closed rc.xml slice;
+- broad machine Discovery merely to search for another task;
+- deferred P2 observations unless they become causal to reconstruction.
 
 ## HANDOFF MAINTENANCE
 
-When rc.xml closes:
-- add it to the compact GREEN/CLOSED table;
-- replace this active-slice detail with the next deterministic slice/checkpoint;
-- keep only continuing decision-bearing facts;
+When the reconstruction-readiness audit identifies a concrete gap:
+- promote only that gap to the active slice;
+- preserve existing GREEN/CLOSED contracts;
+- keep only current decision-bearing operational state here;
 - leave execution chronology and superseded reasoning in Git history.
