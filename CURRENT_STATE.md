@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX_SESSION_START APPLY REPORTED PASS — INDEPENDENT CLOSURE PROOF REQUIRED
+Status: OPENBOX_SESSION_START GREEN / CLOSED — XINITRC READ-ONLY CAPTURE / VALIDATION NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5342,18 +5342,82 @@ Required closure proof:
 
 No further live mutation is needed or authorized for closure.
 
+
+## STAGE 5 OPENBOX_SESSION_START FINAL CLOSURE
+
+Status: GREEN / CLOSED.
+
+Independent actual-machine post-apply proof:
+- canonical identity: `sha256:bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
+- receipt identity: same SHA-256;
+- live identity: same SHA-256;
+- `canonical_vs_receipt=MATCH`;
+- `receipt_vs_live=MATCH`;
+- `canonical_vs_live=MATCH`;
+- live target mode: `0755`;
+- live target size: `188` bytes;
+- live `bash -n`: PASS;
+- receipt type: regular non-symlink;
+- receipt mode: `0600`;
+- receipt size: `65` bytes;
+- receipt content: only the deployed SHA-256 identity plus newline;
+- consumed rollback artifact `rollback.pending.CYTDO3`: ABSENT.
+
+Conclusion:
+- `~/.local/bin/openbox-session-start` is now canonical, deployed, and independently proven;
+- approved lifecycle semantics and executable mode are preserved exactly;
+- Drive Sync remains an independent external component boundary;
+- closure did not deliberately execute Openbox or Drive Sync merely for proof.
+
+### Next dependency position
+
+With the delegated script now GREEN / CLOSED, the dependency graph returns to its parent:
+
+```text
+TTY login
+→ ~/.bash_profile                    [GREEN / CLOSED]
+   → ~/.bashrc                       [GREEN / CLOSED]
+→ operator runs startx
+→ ~/.xinitrc                         [NEXT]
+   → ~/.local/bin/openbox-session-start [GREEN / CLOSED]
+→ Openbox
+```
+
+Known persisted facts for `~/.xinitrc`:
+- live `~/.xinitrc` is a symlink to `~/projects/arch/dotfiles/openbox/xinitrc`;
+- that historical-dotfiles path was explicitly preserved and pushed previously because it carried active live behavior;
+- its current known behavior is `exec "$HOME/.local/bin/openbox-session-start"`;
+- historical dotfiles remain reference-only for Personal Arch v2 and must not automatically become canonical merely because live currently points there.
+
+Epistemic state for the xinitrc slice:
+- FACT: execution position, symlink ownership shape, and delegated child are known;
+- FACT: delegated child is now GREEN / CLOSED;
+- GAP: refresh exact current symlink target identity, resolved file bytes, mode/size, and Bash syntax after latest activity;
+- CONFLICT: none;
+- UNKNOWN-GAP: none.
+
 ## NEXT STEP
 
-Run one independent read-only openbox-session-start closure batch.
+Run one bounded read-only capture/validation batch for live `~/.xinitrc`.
 
-Do not execute `~/.local/bin/openbox-session-start`, do not start/stop Drive Sync, and do not advance to `~/.xinitrc` until closure is evaluated.
+Required immediate evidence:
+- symlink identity and exact target;
+- resolved target type;
+- exact resolved bytes;
+- SHA-256;
+- mode and size;
+- Bash syntax validity.
+
+Do not mutate or replace the symlink yet.
+Do not import other historical-dotfiles content.
+Do not widen into Openbox rc/autostart until the xinitrc slice is classified.
 
 ## PROOF EXPECTED
 
-The slice becomes GREEN / CLOSED only if:
-- canonical / receipt / live all MATCH;
-- live SHA-256 remains `bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
-- mode remains `0755`, size `188`;
-- receipt contains only that deployed identity;
-- consumed rollback artifact is absent;
-- fresh `bash -n` on the live script passes.
+Immediate proof should establish:
+- whether `~/.xinitrc` is still the same symlink target;
+- whether the resolved file remains a regular file;
+- exact current resolved content identity;
+- exact mode/size;
+- `bash -n` validity;
+- whether exact content still delegates only to the now-GREEN `openbox-session-start` child or has gained additional behavior.
