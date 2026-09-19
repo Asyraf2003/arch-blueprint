@@ -276,7 +276,7 @@ Do not create frameworks, abstractions, inventories, trees, files, or automation
 
 ## 6. CURRENT PROJECT PHASE RULE
 
-Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — OPENBOX AUTOSTART PROMOTED + BOUNDED WRAPPER BUILT; ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT.
+Current phase: STAGE 5 USER-SESSION DESIRED-STATE MIGRATION — OPENBOX AUTOSTART ACTUAL-MACHINE PREFLIGHT PASS; CONCRETE ROLLBACK PREPARATION NEXT.
 
 Architecture Planning Boundaries 1–10 are CLOSED and the final synthesis has been operator-approved. Broad Discovery remains CLOSED. Implementation Planning Stages 1, 2, and 3 planning are CLOSED. The bounded Alacritty pilot, Stage 5 `~/.bashrc`, Stage 5 `~/.bash_profile`, and Stage 5 `~/.local/bin/openbox-session-start` are GREEN / CLOSED. `~/.xinitrc` actual-machine preflight and concrete symlink-state rollback preparation are PASS. The only remaining gate for this slice is explicit approval of the intentional ownership/materialization transition from the reviewed historical-dotfiles symlink to a regular canonical 0755 file.
 
