@@ -22,9 +22,9 @@ IMPLEMENTATION PLANNING.
 
 Final synthesis has been operator-approved. Architecture Planning Boundaries 1–10 are CLOSED.
 
-Broad Discovery remains CLOSED. Stage 1 — Representation Decisions is CLOSED. Stage 2 — Read-only Observation / Validation Planning is CLOSED. Stage 3 — Deployment Mechanism Planning is CLOSED. The bounded non-mutating Alacritty pilot mechanism is now built in the canonical repository. The next decision boundary is explicit canonical payload promotion, followed by read-only live preflight. Stage 4 live apply has not begun.
+Broad Discovery remains CLOSED. Stage 1 — Representation Decisions is CLOSED. Stage 2 — Read-only Observation / Validation Planning is CLOSED. Stage 3 — Deployment Mechanism Planning is CLOSED. The bounded non-mutating Alacritty pilot mechanism is built and the exact-current-live canonical payload promotion is complete. The next step is actual-machine read-only validation / observation / preflight. Stage 4 live apply has not begun.
 
-Stage 3 planning is complete. The non-mutating pilot implementation has been built in the canonical repository, but no live target mutation is authorized. The first Stage 4 live apply remains blocked until an operator-approved canonical payload exists and its live read-only validation/preflight produces the exact reviewed target precondition, delta, rollback path, and proof plan.
+Stage 3 planning is complete. The non-mutating pilot implementation and operator-approved canonical payload exist in the canonical repository, but no live target mutation is authorized. The first Stage 4 live apply remains blocked until actual-machine read-only validation/preflight produces the exact reviewed target precondition, delta, rollback path, and proof plan, followed by explicit operator mutation approval.
 
 Targeted read-only discovery may temporarily reopen only a concrete decision-bearing boundary when planning exposes a GAP/UNKNOWN-GAP that can change that decision.
 
