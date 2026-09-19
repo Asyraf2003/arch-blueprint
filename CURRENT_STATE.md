@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: IMPLEMENTATION PLANNING
-Status: STAGE 2 — READ-ONLY OBSERVATION / VALIDATION PLANNING
+Status: STAGE 3 — DEPLOYMENT MECHANISM PLANNING
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -22,9 +22,9 @@ IMPLEMENTATION PLANNING.
 
 Final synthesis has been operator-approved. Architecture Planning Boundaries 1–10 are CLOSED.
 
-Broad Discovery remains CLOSED. Stage 1 — Representation Decisions is CLOSED. The current task is Stage 2 — Read-only Observation / Validation Planning.
+Broad Discovery remains CLOSED. Stage 1 — Representation Decisions is CLOSED. Stage 2 — Read-only Observation / Validation Planning is CLOSED. The current task is Stage 3 — Deployment Mechanism Planning.
 
-Stage 2 planning remains non-mutating. Read-only tooling/design may be planned, but no live-system implementation/migration is authorized until a concrete implementation slice has explicit ownership, representation, rollback/recovery, preflight, and proof gates approved.
+Stage 3 planning remains non-mutating until a concrete pilot implementation slice, rollback/recovery path, preflight behavior, and proof gates are explicitly approved. No live-system mutation is authorized yet.
 
 Targeted read-only discovery may temporarily reopen only a concrete decision-bearing boundary when planning exposes a GAP/UNKNOWN-GAP that can change that decision.
 
@@ -3471,6 +3471,35 @@ C. **Capability-first abstraction**
 Recommendation: B.
 
 Operator decision:
+- observer must distinguish explicit three-state relations: canonical desired ↔ latest successful deployed, latest successful deployed ↔ observed live, and canonical desired ↔ observed live;
+- NO-RECEIPT is a first-class state;
+- the model must distinguish at minimum: never deployed; desired changed since last successful deployment; live changed since last successful deployment; desired and live currently converge while receipt differs; desired/deployed/live all equal;
+- do not reduce these conditions to a single drift boolean;
+- do not build a generalized state/event graph or reconciliation engine;
+- reporting labels, UX, exit codes, serialization format, content-ID implementation, and semantic-drift messages remain implementation details;
+- no observer is executed or implemented now;
+- existing GREEN remains contract.
+
+Operator decision:
+- successful receipt must identify exact deployed content without storing the deployed payload;
+- Git revision may be recorded as provenance/context, but exact content identity is the evidence needed to prove partial/sliced deployment precisely;
+- receipt remains minimal: no deployed payload, no secret values, no duplicate canonical snapshot, and no deployment-history database;
+- exact hash/content-ID algorithm, schema, path, Git-revision requirement, metadata fields, and storage implementation remain implementation details;
+- no receipt is created now;
+- existing GREEN remains contract.
+
+Operator decision:
+- use current live Alacritty as migration-input candidate because it is observed GREEN state and historical dotfiles are not authority;
+- observed GREEN does NOT mean every current byte/setting is automatically desired intent;
+- live state is evidence/candidate for review;
+- promotion to canonical remains an explicit operator decision;
+- do not use historical dotfiles as bootstrap authority;
+- do not redesign Alacritty from scratch without a concrete requirement;
+- exact canonical path, content capture/review procedure, possible intentional setting changes before first deployment, and promotion tooling remain undecided;
+- no live Alacritty file is copied, edited, or promoted now;
+- existing GREEN remains contract.
+
+Operator decision:
 - before the first successful Personal Arch v2 deployment, last-intentionally-deployed status is explicitly absent / NO-RECEIPT;
 - valid state is canonical desired = X, last intentionally deployed = NONE, observed live = Y;
 - do not bootstrap or fabricate a receipt from current live state;
@@ -3796,7 +3825,7 @@ No receipt storage is created now.
 
 ### Implementation Planning Stage 2 Decision 11 — initial canonical candidate provenance
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Exact scope:
 Choose the provenance policy for the first canonical Alacritty candidate. This decides what source is eligible to become the initial desired-state candidate; it does not copy or promote anything now.
@@ -3834,7 +3863,7 @@ No live Alacritty file is copied, read back, edited, or promoted now.
 
 ### Implementation Planning Stage 2 Decision 12 — minimal successful-receipt identity
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Exact scope:
 Define the minimum identity semantics a successful deployment receipt must carry so later observation can know what content was intentionally deployed. This does not choose hash algorithm, schema, path, or storage implementation.
@@ -3874,7 +3903,7 @@ No receipt is created now.
 
 ### Implementation Planning Stage 2 Decision 13 — three-state observation relation model
 
-Status: DECISION PENDING.
+Status: DECIDED — B.
 
 Exact scope:
 Define which relations the read-only observer must distinguish among canonical desired, latest successful deployment receipt, and observed live. This is semantic output, not UI/tooling.
@@ -3914,6 +3943,43 @@ Still undecided:
 - semantic drift messages.
 
 No observer is executed or implemented now.
+
+
+## STAGE 2 COMPLETION
+
+Status: CLOSED.
+
+Closed contracts:
+- Decision 6: Alacritty is the initial low-blast-radius proving boundary only;
+- Decision 7: generated deployment receipt separates canonical desired, last intentionally deployed, and observed live state;
+- Decision 8: exact-content divergence is FACT; semantic/behavioral drift is separately boundary-specific;
+- Decision 9: before first successful Personal Arch v2 deployment, last-intentionally-deployed = NO-RECEIPT;
+- Decision 10: only latest successful deployment checkpoint is required; failed attempts never advance it;
+- Decision 11: current live Alacritty is migration-input candidate evidence, not automatic desired intent;
+- Decision 12: receipt identifies exact deployed content without storing payload; Git revision is provenance/context only;
+- Decision 13: observer distinguishes three explicit relations and does not collapse them into one drift boolean.
+
+Stage 2 exit criterion is satisfied:
+- canonical/deployed/observed semantics are explicit;
+- first-deployment provenance is explicit;
+- successful-vs-failed receipt semantics are explicit;
+- observation distinguishes exact content facts from semantic classification;
+- low-risk pilot boundary is selected;
+- no unresolved decision-bearing observation/validation semantics are required before Stage 3.
+
+Intentionally carried implementation details:
+- hash/content-ID algorithm;
+- diff/comparison tool;
+- Alacritty native validator command;
+- reporting format / labels / exit codes;
+- receipt path/schema/serialization;
+- target/slice implementation granularity;
+- atomic receipt replacement implementation;
+- failed-attempt diagnostic handling;
+- first-deployment UX/command;
+- exact canonical Alacritty path and candidate review/capture procedure.
+
+These are not Stage 2 operator-policy gates and must be resolved only when causal in the appropriate implementation design.
 
 
 ## DECISIONS
@@ -3968,38 +4034,29 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-Stage 2 independent decision batch:
+Stage 2 is CLOSED.
 
-- Decision 11 — initial canonical candidate provenance for Alacritty:
-  - A historical dotfiles source;
-  - B current live as migration-input candidate, with explicit promotion required;
-  - C redesign from scratch before pilot.
-  - Recommendation: B.
+Enter Stage 3 — Deployment Mechanism Planning.
 
-- Decision 12 — minimal successful-receipt identity:
-  - A canonical Git revision only;
-  - B exact deployed-content identity plus optional canonical revision context, without storing content itself;
-  - C full deployed-content snapshot in receipt.
-  - Recommendation: B.
+Stage 3 exact goal:
+- define explicit canonical → live materialization semantics for the Alacritty pilot;
+- define non-destructive dry-run/preflight behavior before any live apply;
+- define conflict handling and directionality so no live → canonical reverse sync occurs;
+- define pilot rollback path before first mutation;
+- define successful receipt update timing only after required live proof passes;
+- choose the least permanent deployment machinery that satisfies these contracts.
 
-- Decision 13 — three-state observation relation model:
-  - A canonical-vs-live only;
-  - B explicit canonical↔deployed, deployed↔live, and canonical↔live relations with NO-RECEIPT as a real state;
-  - C generalized state/event graph.
-  - Recommendation: B.
+Use dependency-graph batching. Present every independent evidence-sufficient non-mutating Stage 3 decision together.
 
-These three gates are independent, evidence-sufficient, non-mutating, and preserve existing GREEN.
-
-Do not create additional gates for validator command choice, hash algorithm, report formatting, exit codes, receipt path/schema, or target/slice granularity yet; those remain implementation details or depend on the later deployment-unit decision.
-
-No live mutation or live-to-canonical copy is authorized.
+No live mutation is authorized.
 
 ## PROOF EXPECTED
 
-Selections must preserve:
-- current live GREEN as observed evidence, not automatic canonical intent;
-- historical dotfiles remain non-authoritative;
-- receipt remains minimal generated deployment evidence;
-- desired/deployed/observed provenance remains distinguishable;
-- no fabricated receipt, reverse sync, generalized history database, or reconciliation engine;
-- no live mutation.
+Before any Stage 3 implementation or Stage 4 live pilot, prove in planning that:
+- direction is canonical → live only;
+- dry-run/preflight can expose expected delta without mutation;
+- unrelated live drift/conflict causes STOP rather than implicit overwrite;
+- rollback target/path exists before apply;
+- failed deployment cannot advance successful receipt;
+- successful receipt is updated only after deployment and required live proof succeed;
+- current GREEN remains preserved.
