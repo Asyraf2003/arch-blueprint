@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; XINITRC GREEN / CLOSED; OPENBOX ENVIRONMENT READ-ONLY REFRESH NEXT.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; OPENBOX ENVIRONMENT REFRESH PASS; MANAGEMENT INTENT GATE.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty, Bashrc, Bash-profile, openbox-session-start, and xinitrc slices without generalizing them into framework machinery. Next selected branch is `~/.config/openbox/environment`: refresh only its exact live identity/content and compare to the historical reference. Keep autostart, rc.xml, secure-launch, PAM/auth, and unrelated historical drift out of scope.
+preserve the closed GREEN Alacritty, Bashrc, Bash-profile, openbox-session-start, and xinitrc slices without generalizing them into framework machinery. Openbox `environment` refresh is PASS and proves an inactive comment-only template identical to historical reference. Stop at the genuine management-intent gate: do not create canonical/deployment machinery unless the operator intentionally wants this inert template managed.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
