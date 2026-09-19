@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: BASH_PROFILE GREEN / CLOSED — OPENBOX_SESSION_START SLICE SELECTED; READ-ONLY CAPTURE / VALIDATION NEXT
+Status: OPENBOX_SESSION_START CAPTURE / VALIDATION PASS — ONE DIRECT-DEPENDENCY OWNERSHIP GAP
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5074,26 +5074,74 @@ Epistemic state:
 
 No promotion or mutation is implied by this selection.
 
+
+## STAGE 5 OPENBOX_SESSION_START CAPTURE / VALIDATION CHECKPOINT
+
+Status: READ-ONLY CAPTURE PASS; LIVE TARGET UNCHANGED.
+
+Actual-machine proof for `~/.local/bin/openbox-session-start`:
+- target type: regular non-symlink;
+- mode: `0755`;
+- size: `188` bytes;
+- SHA-256: `bbd8f471d0619f10bafb5ccc39c3f3df724720fb7f4be1d13ad579d2b2abdebe`;
+- exact Base64 capture decodes to exactly 188 bytes and reproduces the same SHA-256;
+- `bash -n`: PASS.
+
+Exact current bytes:
+```bash
+#!/usr/bin/env bash
+set -u
+
+cleanup() {
+    "$HOME/.local/bin/ds" off >/dev/null 2>&1 || true
+}
+
+trap cleanup EXIT HUP INT TERM
+
+"$HOME/.local/bin/ds" on
+
+/usr/bin/openbox-session
+exit $?
+```
+
+Current semantics:
+- `ds on` is invoked before Openbox;
+- `/usr/bin/openbox-session` starts the graphical session;
+- cleanup invokes `ds off` on normal exit and the declared trapped signals;
+- cleanup failure is intentionally ignored;
+- no `set -e` is present, so a nonzero `ds on` result does not itself force shell exit;
+- the script returns the Openbox-session exit status.
+
+Dependency classification:
+- `$HOME/.local/bin/ds` is already proven local-only user-owned behavior from the independent Drive Sync component;
+- Drive Sync remains an external component boundary for this slice. This caller may own the lifecycle hook without absorbing Drive Sync units, sudo policy, privileged wrapper, or secret-bearing rclone configuration into this slice;
+- exact current bytes expose no new Drive Sync dependency beyond the already-mapped `ds` interface;
+- `/usr/bin/openbox-session` is the other behavior-critical direct executable.
+
+Representation classification:
+- the exact script contains no literal hostname, username-specific absolute home path, hardware/device identity, partition identity, or firmware identity;
+- `$HOME` is used for the user-local hook;
+- absent contrary evidence, the file is a portable-intent candidate under Stage 1 Decision 2;
+- portability classification is not yet promotion approval.
+
+Epistemic state:
+- FACT: exact bytes, identity, mode/size, syntax, execution semantics, and Drive Sync boundary are known;
+- CONFLICT: none;
+- UNKNOWN-GAP: none;
+- GAP: actual ownership of `/usr/bin/openbox-session` is not yet persisted in canonical evidence. Close only this direct dependency gap before promotion classification.
+
+Do not execute `openbox-session-start` merely for proof and do not debug the deferred Drive Sync P2 runtime state.
+
 ## NEXT STEP
 
-Run one bounded read-only capture/validation batch for `~/.local/bin/openbox-session-start`.
+Close the single known direct-dependency ownership GAP for `/usr/bin/openbox-session` with one read-only package-owner query.
 
-Required immediate evidence:
-- target type;
-- exact SHA-256;
-- mode and size;
-- Bash syntax validity;
-- exact bytes losslessly.
-
-Do not execute the script as a proof step because execution would start/alter session lifecycle and invoke Drive Sync.
-Do not inspect or repair Drive Sync merely because the caller references it.
-Do not capture `~/.xinitrc` yet; evaluate this dependency first.
+Do not widen into Openbox configuration, Drive Sync debugging, xinitrc capture, or runtime execution yet.
 
 ## PROOF EXPECTED
 
-Immediate proof:
-- target remains a regular non-symlink executable file;
-- exact current identity and metadata are known;
-- exact bytes are captured without normalization;
-- `bash -n` passes or exposes a concrete syntax failure;
-- exact content determines whether any direct dependency beyond the already-known `ds` and `openbox-session` requires minimum targeted evidence.
+The query must establish whether `/usr/bin/openbox-session` is package-owned and, if so, by which installed package/version.
+
+After that discriminator:
+- if package-owned as expected, direct dependency ownership for this slice is sufficient and the workflow advances to the genuine promotion-intent gate;
+- if unowned/custom, reclassify the dependency and inspect only the minimum persistence/source boundary needed before promotion.
