@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: BASHRC STAGE 5 MUTATION GATE READY — EXPLICIT OPERATOR APPROVAL REQUIRED
+Status: BASHRC APPLY REPORTED PASS — INDEPENDENT CLOSURE PROOF REQUIRED
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4706,24 +4706,47 @@ Residual implementation limit inherited from the proven one-file primitive:
 
 All required pre-apply evidence for this concrete Bashrc slice is now available. No unrelated Stage 5 slice may be mutated as part of this approval.
 
+
+## STAGE 5 BASHRC APPLY EXECUTION REPORT
+
+Operator executed the prepared Bashrc apply command.
+
+Reported output:
+- `apply=PASS`;
+- `post_apply_proof=PASS`;
+- `receipt=UPDATED`.
+
+This proves the Bashrc wrapper completed its internal success path according to the executed implementation.
+
+The Bashrc slice is not yet CLOSED because independent post-apply closure proof remains required.
+
+Required closure proof:
+- canonical / receipt / live all MATCH;
+- live target mode remains `0644`;
+- live target size remains `619` bytes;
+- receipt is a regular non-symlink with only the deployed SHA-256 plus newline;
+- consumed rollback artifact `rollback.pending.QML95Q` is absent;
+- a fresh interactive child Bash initializes successfully and preserves the relevant current Bashrc behavior contract:
+  - `$HOME/bin` present in PATH;
+  - `/home/asyraf/.local/bin` present in PATH;
+  - `SSH_AUTH_SOCK=${XDG_RUNTIME_DIR}/ssh-agent.socket`;
+  - NVM initialization remains available;
+  - zoxide/fzf initialization does not prevent interactive shell startup.
+
+No further live mutation is needed or authorized for closure.
+
 ## NEXT STEP
 
-Stage 5 Bashrc mutation gate is READY but NOT YET APPROVED.
+Run one independent read-only Bashrc closure batch.
 
-Exact proposed apply command:
-
-`bash pilot/bashrc.sh apply --expect-live sha256:8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967 --expect-mode 644 --rollback /home/asyraf/.local/state/personal-arch-v2/bashrc/rollback.pending.QML95Q`
-
-Do not execute until the operator explicitly approves this exact live mutation.
+Do not mutate `~/.bashrc` or advance another Stage 5 slice until closure is evaluated.
 
 ## PROOF EXPECTED
 
-After explicit approval and successful apply:
-- wrapper reports `apply=PASS`, `post_apply_proof=PASS`, `receipt=UPDATED`;
-- independent observation reports canonical / receipt / live all MATCH;
-- live mode remains `0644`;
-- receipt contains only the deployed SHA-256 plus newline;
+Bashrc becomes GREEN / CLOSED only if:
+- canonical / receipt / live all MATCH;
+- live SHA-256 remains `8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`;
+- mode remains `0644`;
+- receipt contains only that deployed identity;
 - consumed rollback artifact is absent;
-- fresh interactive child Bash proves the relevant existing GREEN shell environment still initializes as intended.
-
-If apply exits nonzero, do not advance the receipt or later slices; inspect exact failure/rollback evidence first.
+- fresh interactive Bash initialization preserves the relevant existing GREEN environment.
