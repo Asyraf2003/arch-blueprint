@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: OPENBOX_SESSION_START GREEN / CLOSED — XINITRC READ-ONLY CAPTURE / VALIDATION NEXT
+Status: XINITRC CAPTURE / VALIDATION PASS — EXPLICIT PROMOTION INTENT GATE
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5396,28 +5396,81 @@ Epistemic state for the xinitrc slice:
 - CONFLICT: none;
 - UNKNOWN-GAP: none.
 
+
+## STAGE 5 XINITRC CAPTURE / VALIDATION CHECKPOINT
+
+Status: READ-ONLY CAPTURE PASS; LIVE TARGET UNCHANGED.
+
+Actual-machine proof for live `~/.xinitrc`:
+- live path type: symlink;
+- exact symlink target: `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`;
+- resolved path: same historical-dotfiles file;
+- resolved target type: regular non-symlink;
+- resolved SHA-256: `2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
+- resolved mode: `0755`;
+- resolved size: `79` bytes;
+- `bash -n`: PASS;
+- exact Base64 capture decodes to exactly 79 bytes and reproduces the same SHA-256.
+
+Exact resolved content:
+```bash
+# Minimal TTY to Openbox session
+exec "$HOME/.local/bin/openbox-session-start"
+```
+
+Dependency classification:
+- the only behavior-bearing delegated child is `$HOME/.local/bin/openbox-session-start`;
+- that child is now GREEN / CLOSED in Personal Arch v2;
+- no additional direct dependency appears in the exact xinitrc payload.
+
+Representation classification:
+- payload contains no literal hostname, username-specific absolute home path, device identity, hardware path, partition identity, or firmware identity;
+- `$HOME` is used for the delegated user-local child;
+- exact payload is therefore a portable desired-intent candidate under current Stage 1 evidence;
+- resolved executable mode `0755` is behaviorally relevant for the current startx/xinit entrypoint and is a candidate desired mode if promoted.
+
+Live-identity boundary:
+- current live `~/.xinitrc` identity is a symlink into the historical dotfiles repository;
+- Personal Arch v2 already CLOSED the deployment-mechanism decision as explicit materialization rather than symlink identity;
+- historical dotfiles remain reference-only and are not canonical merely because live currently points there;
+- therefore eventual deployment of an approved xinitrc candidate must replace the symlink with a regular materialized file at `~/.xinitrc`;
+- that future mutation changes target identity class (symlink → regular file) while preserving approved payload semantics;
+- no new symlink-management framework or repository coupling is required.
+
+Epistemic state:
+- FACT: symlink identity, resolved target, exact bytes/hash/mode/size, syntax, and direct dependency are known;
+- FACT: delegated child is already GREEN / CLOSED;
+- FACT: materialized deployment rather than symlink identity is already an architecture decision;
+- CONFLICT: none;
+- UNKNOWN-GAP: none;
+- GAP: no technical discovery gap blocks promotion classification.
+
+Promotion boundary:
+- existing GREEN live behavior is not automatically canonical desired intent;
+- operator approval is still required for exact payload + executable intent;
+- promotion itself does not mutate the live symlink.
+
 ## NEXT STEP
 
-Run one bounded read-only capture/validation batch for live `~/.xinitrc`.
+A genuine operator promotion decision is required for the current xinitrc payload.
 
-Required immediate evidence:
-- symlink identity and exact target;
-- resolved target type;
-- exact resolved bytes;
-- SHA-256;
-- mode and size;
-- Bash syntax validity.
+Decision:
+- A — promote the exact current 79-byte resolved xinitrc unchanged as portable operator-approved desired intent, with desired materialized target mode `0755`. Preserve exact bytes and current delegation behavior. The later deployment will replace live `~/.xinitrc` symlink identity with a regular materialized file while keeping the same payload semantics.
+- B — do not promote exact current payload unchanged; desired xinitrc behavior/content must change before canonicalization.
 
-Do not mutate or replace the symlink yet.
-Do not import other historical-dotfiles content.
-Do not widen into Openbox rc/autostart until the xinitrc slice is classified.
+No live mutation is authorized by either decision.
+
+Do not import other historical-dotfiles content, redesign startx/session startup, or touch Openbox rc/autostart at this gate.
 
 ## PROOF EXPECTED
 
-Immediate proof should establish:
-- whether `~/.xinitrc` is still the same symlink target;
-- whether the resolved file remains a regular file;
-- exact current resolved content identity;
-- exact mode/size;
-- `bash -n` validity;
-- whether exact content still delegates only to the now-GREEN `openbox-session-start` child or has gained additional behavior.
+If A:
+- canonical payload is byte-for-byte identical to the resolved live content;
+- canonical SHA-256 equals `2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
+- desired materialized target mode is `0755`;
+- representation is portable under current evidence;
+- canonical content is independent from historical-dotfiles ownership;
+- no live mutation occurs during promotion.
+
+If B:
+- establish only the exact operator-requested semantic delta before creating a canonical candidate.
