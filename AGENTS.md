@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; XINITRC MUTATION GATE READY; EXPLICIT OPERATOR APPROVAL REQUIRED.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; XINITRC APPLY BLOCKED PRE-MUTATION; ROLLBACK-ARTIFACT VALIDATION CONFLICT.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty, Bashrc, Bash-profile, and openbox-session-start slices without generalizing them into framework machinery. Current `~/.xinitrc` preflight and faithful symlink-state rollback capture are PASS. Stop at the exact ownership/materialization mutation approval gate; historical dotfiles remain reference-only and must not be mutated.
+preserve the closed GREEN Alacritty, Bashrc, Bash-profile, and openbox-session-start slices without generalizing them into framework machinery. The approved xinitrc apply was blocked before mutation because the prepared rollback artifact failed validation at apply time despite having passed during creation. Treat this as a CONFLICT: inspect the existing artifact and live symlink state only. Do not recreate, patch, or retry apply until discriminated.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
