@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-09-19
-Phase: ARCHITECTURE PLANNING
-Status: SYNTHESIS READY FOR OPERATOR REVIEW
+Phase: IMPLEMENTATION PLANNING
+Status: STAGE 1 — REPRESENTATION DECISIONS
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -18,13 +18,13 @@ Canonical method and authority rules:
 
 ## PHASE
 
-ARCHITECTURE PLANNING.
+IMPLEMENTATION PLANNING.
 
-Final synthesis is complete and awaiting operator review. Boundaries 1–10 are CLOSED; implementation remains unauthorized.
+Final synthesis has been operator-approved. Architecture Planning Boundaries 1–10 are CLOSED.
 
-Broad Discovery is CLOSED by explicit operator decision.
+Broad Discovery remains CLOSED. The current task is Stage 1 — Representation Decisions.
 
-Do not implement, clean, refactor, migrate, harden deferred P2 findings, create dotfiles v2, introduce Nix, or mutate the live system during planning unless a later explicit boundary decision and operator approval require implementation.
+Stage 1 is non-mutating. No live-system implementation/migration is authorized until a concrete implementation slice has explicit ownership, representation, rollback/recovery, preflight, and proof gates approved.
 
 Targeted read-only discovery may temporarily reopen only a concrete decision-bearing boundary when planning exposes a GAP/UNKNOWN-GAP that can change that decision.
 
@@ -3207,6 +3207,8 @@ Phase transition to implementation is still BLOCKED pending explicit operator re
 
 ## DECISIONS
 
+- Operator decision: final synthesis approved; transition into Implementation Planning authorized.
+- Operator decision: Stage 1 representation planning may proceed; this is not blanket authorization for live mutation.
 - Operator decision: Architecture Planning Boundaries 1–10 are CLOSED; final synthesis is complete and pending operator review.
 - Operator decision: Broad Discovery is CLOSED.
 - Operator decision: current phase is Architecture Planning.
@@ -3254,33 +3256,28 @@ No P0/P1 blocker currently open.
 
 ## NEXT STEP
 
-STOP FOR OPERATOR REVIEW.
+Stage 1 — Representation Decisions.
 
-Final Architecture Synthesis is complete and Boundaries 1–10 are CLOSED.
+Resolve only the representation questions required before tooling or migration:
+- repository topology and source-of-truth boundaries;
+- public vs protected/private canonical state;
+- portable vs host-specific desired state;
+- representation class for user config, operator-authored system config, package/capability intent, service lifecycle intent, and package-owned local modifications.
 
-No new architecture boundary is currently known to be required.
-Do not begin implementation, migration, cleanup, P2 hardening, Nix installation, repository normalization, or live-system mutation.
+Do not select deployment tooling merely because representation is being designed.
+Do not mutate the live machine.
 
-The operator must first:
-1. review/approve or revise the final synthesis;
-2. explicitly authorize transition from Architecture Planning into implementation planning/execution;
-3. approve the first implementation boundary/slice and its rollback/proof gates.
-
-Until that approval, the current live GREEN system remains unchanged.
+The first live mutation remains blocked until the relevant implementation slice passes ownership, candidate, rollback/recovery, preflight, bounded-apply, live-proof, failure, and checkpoint gates.
 
 ## PROOF EXPECTED
 
-For operator review, verify that the synthesis:
-- faithfully represents Boundary 1–10 decisions;
-- preserves canonical/deployed/generated/runtime ownership separation;
-- does not smuggle in unapproved tooling or repository layout;
-- keeps secrets/security state in lifecycle-appropriate ownership;
-- preserves pacman/systemd/project-native ownership;
-- keeps recovery and rollback distinct and layered;
-- preserves explicit two-origin promotion semantics without reverse sync;
-- retains Arch based on current accumulated pressure while preserving evidence-triggered reopen criteria;
-- orders implementation so read-only observation, validation, and rollback proof precede live mutation;
-- preserves all existing GREEN and deferred P2 boundaries unless explicitly reconsidered.
+Stage 1 completes only when:
+- every represented state class maps to an owner already decided in Boundaries 1–10;
+- repository/private/host-specific boundaries do not create duplicate ownership;
+- generated/runtime/native-security state is excluded from ordinary canonical config;
+- package-owned local modifications preserve package baseline ownership;
+- no representation choice silently selects deployment machinery;
+- current GREEN remains untouched.
 
-No CLI/live proof is required at this checkpoint because no live state has been changed.
+No live CLI proof is required unless a representation decision exposes a decision-relevant GAP that cannot be answered from persisted evidence.
 
