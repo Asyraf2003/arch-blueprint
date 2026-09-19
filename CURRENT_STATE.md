@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: BASHRC GREEN / CLOSED — BASH_PROFILE SLICE SELECTED; READ-ONLY CAPTURE / VALIDATION NEXT
+Status: BASH_PROFILE READ-ONLY CAPTURE / VALIDATION PASS — EXPLICIT PROMOTION INTENT GATE
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4787,27 +4787,77 @@ Epistemic state for `~/.bash_profile`:
 - CONFLICT: none;
 - UNKNOWN-GAP: none.
 
+
+## STAGE 5 BASH_PROFILE CAPTURE / VALIDATION CHECKPOINT
+
+Status: READ-ONLY PROOF PASS; LIVE TARGET UNCHANGED.
+
+Actual-machine proof for `~/.bash_profile`:
+- target type: regular non-symlink;
+- exact current SHA-256: `f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
+- mode: `0644`;
+- size: `195` bytes;
+- exact Base64 capture decoded to exactly 195 bytes and reproduced the same SHA-256;
+- `bash -n ~/.bash_profile`: PASS.
+
+Exact current content:
+```bash
+#
+# ~/.bash_profile
+#
+
+[[ -f ~/.bashrc ]] && . ~/.bashrc
+
+# Enable Wi-Fi after local TTY login
+if [[ "$(tty 2>/dev/null)" == /dev/tty* ]]; then
+    nmcli radio wifi on >/dev/null 2>&1 || true
+fi
+```
+
+Ownership/dependency classification:
+- the file is fully human-authored shell intent, not package/generated/runtime/security state;
+- it sources the now-GREEN canonical `~/.bashrc`;
+- `nmcli` and NetworkManager ownership/runtime dependency were already CLOSED in Discovery;
+- failure of the Wi-Fi enable command is intentionally non-fatal via `|| true`;
+- historical dotfiles remain reference only and are not candidate source.
+
+Representation classification:
+- no literal hostname, username-specific absolute path, device identity, hardware path, partition identity, firmware identity, or other concrete host-only value appears in the exact file;
+- the semantics are expressed through standard shell/TTY and NetworkManager interfaces;
+- under Stage 1 Decision 2, this exact candidate is therefore portable operator intent unless the operator rejects the behavior itself;
+- no template/generator or host overlay is required.
+
+Epistemic state:
+- FACT: exact bytes, identity, metadata, syntax, direct dependency ownership, and representation class are known;
+- CONFLICT: none;
+- GAP: no technical discovery gap blocks promotion classification;
+- UNKNOWN-GAP: none.
+
+Promotion boundary:
+- the closed promotion contract still applies: live GREEN != canonical intent automatically;
+- therefore whether this exact current Wi-Fi-on-login + Bashrc-source behavior becomes desired canonical intent remains an operator-controlled policy decision;
+- this is a genuine intent gate, not workflow scheduling.
+
 ## NEXT STEP
 
-Run one bounded read-only capture/validation batch for `~/.bash_profile`.
+A genuine operator promotion decision is required for the selected `~/.bash_profile` slice.
 
-Do not promote, normalize, rewrite, or deploy it yet.
+Decision:
+- A — promote the exact current live 195-byte `~/.bash_profile` unchanged as portable operator-approved desired intent. Preserve exact bytes; no cleanup, normalization, comment correction, behavioral change, or historical-dotfiles import.
+- B — do not promote the exact current live file unchanged; desired login-shell behavior/content must change before canonicalization.
 
-Required immediate evidence:
-- target type;
-- exact current SHA-256;
-- mode and size;
-- exact bytes losslessly;
-- `bash -n` syntax validity.
+No live mutation is authorized by either decision.
 
-No wider shell, NetworkManager, Openbox, or historical-dotfiles discovery is justified unless this capture reveals new conflicting evidence.
+If A is selected, canonical promotion is byte-for-byte and the workflow continues autonomously into Bash-profile-specific validation/deployment planning.
+If B is selected, only the explicitly requested semantic delta is designed before canonicalization.
 
 ## PROOF EXPECTED
 
-Immediate proof:
-- `~/.bash_profile` remains a regular non-symlink;
-- exact current identity and metadata are known;
-- exact bytes are captured without normalization;
-- `bash -n ~/.bash_profile` passes or returns a concrete syntax failure.
+If A:
+- canonical payload is byte-for-byte identical to the captured live file;
+- canonical SHA-256 equals `f6625ab96c4c958ac5227c8897c2c12fd0728ff70dc425da217747c8feb981ea`;
+- canonical representation is portable;
+- no live mutation occurs during promotion.
 
-After that, evaluate promotion intent using the existing promotion contract and continue autonomously unless a genuine intent/policy gate appears.
+If B:
+- exact operator-requested semantic delta is established before canonical payload creation.
