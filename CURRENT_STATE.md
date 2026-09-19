@@ -129,7 +129,13 @@ CONFLICT:
 - repository boot reconstruction material conflicts with current live state; authority is resolved in favor of current live evidence, but the repository has not yet been corrected/canonicalized for reconstruction.
 
 GAP:
-- decide the recovery policy for Secure Boot private PK/KEK/db material: preserve the current key identity off-machine or treat keys as regenerable security state on fresh reconstruction.
+- repository boot reconstruction material still needs to be corrected/canonicalized to the proven direct-UKI + Secure Boot + LUKS/TPM2 model.
+
+DECISION:
+- Secure Boot PK/KEK/db are regenerable security state for clean reconstruction;
+- exact continuity of the current Secure Boot key identity is not required;
+- fresh reconstruction may create a new sbctl PK/KEK/db hierarchy, enroll it explicitly, then sign the reconstructed boot artifacts;
+- private Secure Boot keys must not be stored in Git or CURRENT_STATE merely to preserve historical identity.
 
 UNKNOWN-GAP:
 - none at the boot routing level.
@@ -157,21 +163,23 @@ Current minimum proven boot model:
 - Secure Boot is enabled with operator PK/KEK/db keys plus Microsoft additions;
 - sbctl signs generated boot artifacts through native mkinitcpio/kernel/pacman integration;
 - LUKS passphrase has an off-machine recovery copy in Bitwarden;
-- Secure Boot private-key recovery policy is not yet decided.
+- Secure Boot PK/KEK/db are explicitly classified as regenerable security state for clean reconstruction;
+- exact continuity of the current Secure Boot key identity is not required.
 
 No live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Resolve the Secure Boot recovery-policy decision.
+Canonicalize the proven current boot reconstruction model in repository documentation/state:
 
-Two valid models remain:
-1. preserve the current PK/KEK/db private keys in an encrypted off-machine backup and restore the same trust identity;
-2. treat PK/KEK/db as regenerable security state and create/enroll a new key hierarchy during fresh reconstruction.
-
-Choose based on project intent, recovery simplicity, and whether continuity of the exact current Secure Boot key identity matters.
+1. replace stale GRUB/Secure-Boot-disabled boot guidance with the current direct-UKI model;
+2. update mkinitcpio documentation to systemd + sd-encrypt + UKI output;
+3. update storage/boot routing notes so GRUB is not reconstructed as the active boot lifecycle;
+4. classify current generated EFI/UKI artifacts versus canonical intent and regenerable security state;
+5. preserve the historical pre-UKI preset and old GRUB material only as historical evidence where retention still has decision value.
 
 Do not copy private key material into Git, chat, or CURRENT_STATE.
+Do not mutate the live system while correcting repository reconstruction guidance.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
