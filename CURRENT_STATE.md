@@ -5900,6 +5900,15 @@ Rationale:
 - unlike `rc.xml`, it is not currently known to depend on the custom `secure-launch → PAM/auth` chain;
 - therefore autostart is the next lower-risk behavior-bearing sibling in the dependency graph.
 
+Known historical remote reference for comparison:
+- repository: `Asyraf2003/dotfiles`;
+- path: `openbox/autostart`;
+- Git blob: `333c97e83d5197eccd29e35c99c2bd54fb109b8d`;
+- exact size: `166` bytes;
+- SHA-256: `c512494725b84f70ed6b29e94c256ef1cc694432c2e451a7ffdd138bf68c4333`;
+- historical active behavior starts PipeWire/WirePlumber/PipeWire Pulse explicitly, exports `XDG_CURRENT_DESKTOP=GNOME`, sleeps one second, then starts `/usr/lib/xdg-desktop-portal-gtk` in background.
+- this is reference evidence only, not current desired state.
+
 Known prior evidence is useful but predates recent Stage 5 work, so exact current live bytes/hash/mode/size and direct command surface must be refreshed before classification.
 
 ## NEXT STEP
