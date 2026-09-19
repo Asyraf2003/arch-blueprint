@@ -227,12 +227,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-ARCHITECTURE PLANNING — FINAL SYNTHESIS COMPLETE, PENDING OPERATOR REVIEW.
+IMPLEMENTATION PLANNING — STAGE 1 REPRESENTATION DECISIONS.
 
-Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED.
+Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-protect the completed synthesis from scope drift and wait for explicit operator review/approval before transitioning into implementation.
+execute Stage 1 representation decisions without mutating the live system, then proceed through the ordered implementation stages only when each real decision/mutation gate is satisfied.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -259,17 +259,12 @@ Current direction:
 
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
-Not current tasks:
-implementation, cleanup, refactor, migration, P2 hardening, live-system normalization, dotfiles v2, package/service ownership mutation, speculative abstraction, or opening additional architecture boundaries without new decision-relevant evidence.
+Current task:
+Stage 1 representation decisions only. Do not mutate the live machine, clean historical state, harden P2 findings, or select deployment machinery prematurely.
 
-Stop now for operator review.
+Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
 
-Do not begin implementation until the operator explicitly:
-- approves or revises the final synthesis;
-- authorizes transition into implementation;
-- approves the first implementation slice and its rollback/proof gates.
-
-If review exposes a real decision-relevant GAP/CONFLICT, reopen only that bounded planning question. Do not invent Boundary 11 merely because implementation details remain undecided.
+If implementation planning exposes a real decision-relevant GAP/CONFLICT, investigate only that bounded question. Do not reopen broad Discovery or invent new architecture boundaries merely because implementation details remain undecided.
 
 ## Output discipline
 
