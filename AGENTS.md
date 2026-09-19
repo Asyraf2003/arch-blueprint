@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; BASHRC MUTATION GATE READY; EXPLICIT OPERATOR APPROVAL REQUIRED.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; BASHRC GREEN / CLOSED; BASH_PROFILE READ-ONLY CAPTURE / VALIDATION NEXT.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty pilot evidence without generalizing it into framework machinery. Current Stage 5 `~/.bashrc` preflight and concrete rollback preparation are PASS. Stop at the exact Bashrc live-mutation approval gate; no further slice may mutate until this slice closes.
+preserve the closed GREEN Alacritty and Bashrc slices without generalizing them into framework machinery. Continue Stage 5 by dependency graph. Current selected slice is `~/.bash_profile`; collect only exact current bytes, metadata, and Bash syntax proof before any promotion or mutation.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -262,7 +262,7 @@ Current direction:
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Current task:
-Stage 5 `~/.bashrc` mutation gate is READY. Concrete rollback artifact `/home/asyraf/.local/state/personal-arch-v2/bashrc/rollback.pending.QML95Q` is verified against the reviewed SHA-256 and mode 0644, with live unchanged after capture. Await explicit approval for the exact Bashrc apply command only. After success, run independent canonical/receipt/live plus fresh interactive child-shell closure proof before selecting the next slice. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
+Stage 5 `~/.bashrc` is GREEN / CLOSED after independent canonical/receipt/live and fresh interactive child-shell proof. Dependency ordering selects `~/.bash_profile` next because it is the login-shell layer immediately above Bashrc and its NetworkManager dependency ownership is already CLOSED. Next: bounded read-only exact capture + `bash -n`. Do not mutate or widen scope. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
 
 Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
 
