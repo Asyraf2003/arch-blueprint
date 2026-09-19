@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: BASHRC APPLY REPORTED PASS — INDEPENDENT CLOSURE PROOF REQUIRED
+Status: BASHRC GREEN / CLOSED — BASH_PROFILE SLICE SELECTED; READ-ONLY CAPTURE / VALIDATION NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -4735,18 +4735,79 @@ Required closure proof:
 
 No further live mutation is needed or authorized for closure.
 
+
+## STAGE 5 BASHRC FINAL CLOSURE
+
+Status: GREEN / CLOSED.
+
+Independent actual-machine post-apply proof:
+- canonical identity: `sha256:8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`;
+- receipt identity: same SHA-256;
+- live identity: same SHA-256;
+- `canonical_vs_receipt=MATCH`;
+- `receipt_vs_live=MATCH`;
+- `canonical_vs_live=MATCH`;
+- live target mode: `0644`;
+- live target size: `619` bytes;
+- receipt type: regular non-symlink;
+- receipt mode: `0600`;
+- receipt size: `65` bytes;
+- receipt content: only the deployed SHA-256 identity plus newline;
+- consumed rollback artifact `rollback.pending.QML95Q`: ABSENT.
+
+Fresh interactive Bash proof:
+- child interactive shell initialized successfully;
+- `$HOME/bin` remained present in PATH;
+- `/home/asyraf/.local/bin` remained present in PATH;
+- `SSH_AUTH_SOCK` remained `${XDG_RUNTIME_DIR}/ssh-agent.socket`;
+- NVM remained available;
+- zoxide/fzf initialization did not prevent interactive shell startup.
+
+Conclusion:
+- the Bashrc Stage 5 slice is GREEN / CLOSED;
+- existing GREEN behavior was preserved;
+- the host-scoped exact-live intent is now canonical, intentionally unchanged;
+- the literal host path remains a future portability candidate only, not part of this closed slice.
+
+### Derived next Stage 5 slice
+
+Dependency ordering now advances to `~/.bash_profile` because:
+- it is the login-shell layer immediately above the now-GREEN `~/.bashrc`;
+- it sources `~/.bashrc`, so its direct dependency is now canonical and GREEN;
+- its already-proven current behavior is limited and bounded: on local TTY it enables Wi-Fi through `nmcli radio wifi on`, then sources `~/.bashrc`;
+- NetworkManager/nmcli ownership and runtime dependency were already CLOSED during Discovery;
+- it remains a regular user-space file with low rollback cost;
+- Openbox/xinit/session-start are downstream and therefore remain deferred until this shell-login layer is closed.
+
+Epistemic state for `~/.bash_profile`:
+- FACT: Bash is the configured login shell; the file is behavior-bearing and part of the proven TTY login path;
+- FACT: historical dotfiles differ and are reference only;
+- FACT: its direct NetworkManager dependency ownership is already CLOSED;
+- GAP: exact current bytes, SHA-256, mode/size, and current Bash syntax validity must be refreshed before promotion;
+- CONFLICT: none;
+- UNKNOWN-GAP: none.
+
 ## NEXT STEP
 
-Run one independent read-only Bashrc closure batch.
+Run one bounded read-only capture/validation batch for `~/.bash_profile`.
 
-Do not mutate `~/.bashrc` or advance another Stage 5 slice until closure is evaluated.
+Do not promote, normalize, rewrite, or deploy it yet.
+
+Required immediate evidence:
+- target type;
+- exact current SHA-256;
+- mode and size;
+- exact bytes losslessly;
+- `bash -n` syntax validity.
+
+No wider shell, NetworkManager, Openbox, or historical-dotfiles discovery is justified unless this capture reveals new conflicting evidence.
 
 ## PROOF EXPECTED
 
-Bashrc becomes GREEN / CLOSED only if:
-- canonical / receipt / live all MATCH;
-- live SHA-256 remains `8339dd40d59a4c0a3ca6411db7f9dc0c33b006cc59f9a3a95378e06df0ffb967`;
-- mode remains `0644`;
-- receipt contains only that deployed identity;
-- consumed rollback artifact is absent;
-- fresh interactive Bash initialization preserves the relevant existing GREEN environment.
+Immediate proof:
+- `~/.bash_profile` remains a regular non-symlink;
+- exact current identity and metadata are known;
+- exact bytes are captured without normalization;
+- `bash -n ~/.bash_profile` passes or returns a concrete syntax failure.
+
+After that, evaluate promotion intent using the existing promotion contract and continue autonomously unless a genuine intent/policy gate appears.
