@@ -2,7 +2,7 @@
 
 Updated: 2026-09-19
 Phase: STAGE 5 — SESSION AND SYSTEM DESIRED-STATE MIGRATION
-Status: XINITRC PROMOTED + SYMLINK-AWARE BOUNDED WRAPPER BUILT — ACTUAL-MACHINE READ-ONLY PREFLIGHT NEXT
+Status: XINITRC ACTUAL-MACHINE PREFLIGHT PASS — CONCRETE SYMLINK-STATE ROLLBACK PREPARATION NEXT
 
 This file is the current operational handoff.
 It records only evidence and decisions needed to continue Architecture Planning.
@@ -5526,37 +5526,71 @@ Epistemic state:
 - CONFLICT: none;
 - UNKNOWN-GAP: none.
 
+
+## STAGE 5 XINITRC ACTUAL-MACHINE PREFLIGHT CHECKPOINT
+
+Status: PASS; LIVE TARGET UNCHANGED.
+
+Actual-machine proof:
+- local canonical checkout synchronized to `61dc322d7deaa2207cfbba330b8480165751321a`;
+- worktree remained clean;
+- `bash -n pilot/xinitrc.sh`: PASS;
+- canonical SHA-256: `2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
+- canonical size: `79` bytes;
+- desired materialized mode: `0755`;
+- candidate validation: PASS;
+- receipt: `NO_RECEIPT`.
+
+Reviewed live pre-state:
+- target type: `SYMLINK`;
+- exact link target: `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`;
+- resolved content identity: `sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
+- resolved mode: `0755`;
+- canonical vs resolved live content: MATCH;
+- materialization state: `SYMLINK_TRANSITION_REQUIRED`.
+
+Desired post-state:
+- target type: `REGULAR_NON_SYMLINK`;
+- content identity: canonical SHA-256 above;
+- mode: `0755`;
+- semantic/content delta: none;
+- identity/ownership delta: intentional symlink → regular materialized file.
+
+Interpretation:
+- payload behavior remains exactly GREEN;
+- the only intended live-state change is ownership/materialization identity;
+- historical dotfiles remain untouched;
+- the symlink target is part of the reviewed precondition and must remain stable until mutation;
+- no technical GAP/CONFLICT remains before concrete symlink-state rollback preparation.
+
 ## NEXT STEP
 
-Synchronize the local canonical checkout only if clean and fast-forwardable, then run actual-machine read-only proof for `pilot/xinitrc.sh`.
+Prepare one concrete rollback artifact from the reviewed xinitrc symlink pre-state.
 
-Required batch:
-- local sync safety proof;
-- wrapper `bash -n`;
-- canonical SHA-256 and size;
-- `validate`;
-- `observe`;
-- `preflight`.
+This step may write only bounded generated recovery metadata under:
+`/home/asyraf/.local/state/personal-arch-v2/xinitrc`
 
-Do not run `prepare-rollback` or `apply` until this read-only proof is evaluated.
-Do not mutate the current symlink, historical dotfiles target, Openbox rc/autostart, or Drive Sync.
+It must not mutate:
+- `~/.xinitrc`;
+- the historical dotfiles target;
+- Openbox config;
+- Drive Sync state.
+
+Use the reviewed precondition:
+- exact link target: `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`;
+- resolved SHA-256: `sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
+- resolved mode: `0755`.
+
+After rollback preparation, STOP before `apply` and present the exact xinitrc live-mutation packet.
 
 ## PROOF EXPECTED
 
-Expected if live state has not changed:
-- checkout fast-forwards cleanly;
-- wrapper syntax PASS;
-- canonical identity equals `sha256:2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`;
-- canonical size `79`;
-- candidate validation PASS;
-- receipt `NO_RECEIPT`;
-- live type `SYMLINK`;
-- live exact link target remains `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`;
-- live resolved content identity matches canonical;
-- live resolved mode is `0755`;
-- desired target type is `REGULAR_NON_SYMLINK`;
-- desired target mode is `0755`;
-- materialization state reports the intentional symlink transition;
-- expected content delta is empty.
-
-If these PASS, the next deterministic step is concrete symlink-state rollback preparation, followed by the explicit live-mutation approval gate.
+Rollback-preparation output must prove:
+- exact rollback artifact path;
+- rollback type is `SYMLINK`;
+- exact rollback link target equals the reviewed historical-dotfiles path;
+- rollback resolved identity equals the reviewed SHA-256;
+- rollback resolved mode is `0755`;
+- live type remains `SYMLINK` after capture;
+- live exact link target remains unchanged;
+- live resolved identity/mode remain unchanged.
