@@ -229,12 +229,12 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current phase
 
-STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; XINITRC ACTUAL-MACHINE PREFLIGHT PASS; CONCRETE SYMLINK-STATE ROLLBACK PREPARATION NEXT.
+STAGE 5 USER-SESSION DESIRED-STATE MIGRATION; XINITRC MUTATION GATE READY; EXPLICIT OPERATOR APPROVAL REQUIRED.
 
 Broad Discovery is CLOSED. Architecture Planning Boundaries 1–10 are CLOSED and the synthesis is operator-approved.
 
 Primary task:
-preserve the closed GREEN Alacritty, Bashrc, Bash-profile, and openbox-session-start slices without generalizing them into framework machinery. `~/.xinitrc` actual-machine preflight is PASS. Next prepare the exact symlink-state rollback artifact, then stop at the explicit live-mutation approval gate. Historical dotfiles remain reference-only and must not be mutated.
+preserve the closed GREEN Alacritty, Bashrc, Bash-profile, and openbox-session-start slices without generalizing them into framework machinery. Current `~/.xinitrc` preflight and faithful symlink-state rollback capture are PASS. Stop at the exact ownership/materialization mutation approval gate; historical dotfiles remain reference-only and must not be mutated.
 
 Do not perform distro feature-matching or choose a platform by counting managed boundaries.
 
@@ -262,7 +262,7 @@ Current direction:
 If a planning boundary exposes a decision-relevant GAP/UNKNOWN-GAP, run only minimum targeted read-only discovery, persist the result, and return to the same planning boundary. Do not reopen broad Discovery.
 
 Current task:
-Stage 5 `~/.xinitrc` actual-machine preflight is PASS. Current live state is a symlink to `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`, resolved SHA-256 `2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`, mode 0755, content matching canonical. Desired post-state is a regular non-symlink 0755 file with the same content. Next: prepare the concrete symlink-state rollback artifact. Do not apply or mutate historical dotfiles yet. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
+Stage 5 `~/.xinitrc` mutation gate is READY. Concrete rollback artifact `/home/asyraf/.local/state/personal-arch-v2/xinitrc/rollback.pending.lsJTdU` faithfully records type SYMLINK, exact target `/home/asyraf/projects/arch/dotfiles/openbox/xinitrc`, resolved SHA-256 `2df74dc8b88186e29d3602fe335f9c0e8e3e38fb9689b496e2ac8854cb874364`, and mode 0755; live stayed unchanged after capture. Await explicit approval for the exact symlink→regular materialization command. Do not mutate the live target, clean historical state, harden P2 findings, or widen beyond the selected Bash slice. Stage 4 Alacritty is already GREEN/CLOSED; Stage 5 mutations remain gated per slice.
 
 Before any live mutation, require explicit approval of the concrete implementation slice plus its ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure, and checkpoint gates.
 
