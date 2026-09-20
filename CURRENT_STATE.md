@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — recovery ownership
-Status: PRIVATE RECOVERY POLICY CLOSED / BITWARDEN MATERIALIZATION PROOF NEXT
+Status: PRIVATE RECOVERY GREEN/CLOSED / FINAL CLEAN RECONSTRUCTION PROOF NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -123,9 +123,8 @@ CONFLICT:
 - none at the current private-state discovery boundary.
 
 GAP:
-- Bitwarden is now the approved private recovery owner and the three private artifacts have been manually stored there; independent restore verification is still required before the private recovery materialization proof is GREEN;
 - `clean-system` + `update`/`update-pc` remain a future combined maintenance/update capability direction and are explicitly deferred;
-- final clean reconstruction proof follows after Bitwarden materialization proof.
+- final clean reconstruction proof is the active remaining reconstruction-readiness boundary.
 
 UNKNOWN-GAP:
 - none at current routing level.
@@ -417,21 +416,24 @@ This policy is documented in `docs/19-private-recovery.md`.
 
 The external recovery owner must not depend solely on the same encrypted `ArchBackupCrypt` backup that requires rclone private material to access.
 
-Private recovery policy is CLOSED.
+Private recovery is GREEN/CLOSED for the current minimal baseline.
 
-Operator reports that the three private artifacts have now been stored in Bitwarden under their respective file identities, and Bitwarden account access is independently available from multiple safe locations/devices.
+Operator-confirmed:
+- the three required private artifacts are stored manually in Bitwarden Secure Notes;
+- each note is named according to its source filename;
+- Bitwarden account access is independently available from multiple safe locations/devices;
+- no additional byte-for-byte restore ceremony is required at this stage.
 
-Independent restore verification remains OPEN: reconstructed bytes/fingerprint must still be proven before this boundary is GREEN/CLOSED.
+Git stores only recovery metadata and procedure, never the secret contents.
 
 The goal is ownership and recovery direction, not a secret inventory dump.
 
 ## NEXT VALID STEP
 
-Perform one independent restore proof from Bitwarden into a temporary private directory without exposing secret contents:
-- root rclone SHA-256 must match the documented root identity;
-- home rclone SHA-256 must match the documented home identity;
-- the restored SSH private key must derive the documented public-key fingerprint.
+Advance immediately to **final clean reconstruction proof**.
 
-After that proof passes, delete the temporary restored copies, mark private recovery GREEN/CLOSED, and advance immediately to final clean reconstruction proof.
+Do not reopen already GREEN/CLOSED ownership boundaries unless contradictory evidence appears.
+
+The purpose of the final proof is to demonstrate that repository intent + explicitly classified external/private inputs are sufficient to reconstruct the accepted workstation baseline without relying on chat history.
 
 The deferred combined maintenance/update capability remains deferred and does not block this progression.
