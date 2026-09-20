@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: SIX KEPT LOCAL-SCRIPT PAYLOADS GREEN/CLOSED / HELPME PREFLIGHT NEXT
+Status: LOCAL WORKFLOW PAYLOADS GREEN/CLOSED / NEOVIM+DEV ENVIRONMENT NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -112,9 +112,8 @@ CONFLICT:
 - none at the current routing boundary.
 
 GAP:
-- Openbox-aligned `helpme` canonical payload exists but is not yet deployed/proven against live `~/bin/helpme`;
-- `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction; current payloads are not promotable as-is;
-- later workstation-readiness boundaries still include Neovim/dev environment, Codex/Claude provider/install ownership, services/data recovery, secrets/private recovery, and final clean reconstruction proof.
+- `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction and are explicitly deferred; current payloads are not promotable as-is;
+- remaining workstation-readiness boundaries include Neovim/dev environment, Codex/Claude provider/install ownership, services/data recovery, secrets/private recovery, and final clean reconstruction proof.
 
 UNKNOWN-GAP:
 - none at current routing level.
@@ -198,20 +197,28 @@ The six-payload deployment is GREEN/CLOSED:
 - canonical_vs_receipt=MATCH;
 - receipt_vs_live=MATCH.
 
+## HELPME CLOSURE PROOF
+
+The `helpme` reconstruction boundary is GREEN/CLOSED:
+- canonical: `desired/host/zenbook/bin/helpme`;
+- live target: `~/bin/helpme`;
+- pilot: `pilot/helpme.sh`;
+- apply=PASS;
+- post_apply_proof=PASS;
+- receipt=UPDATED;
+- canonical reviewed identity:
+  `sha256:e78d2532c15648e785a0fb822ae8c1b91ca934cefbb914a480d1a206f87d6b8e`.
+
+The live manual is now Openbox-aligned and does not revive excluded Hyprland/Steam/Waydroid behavior.
+
 ## NEXT VALID STEP
 
-The six exact kept local-script payloads are GREEN/CLOSED.
+Local workflow payload reconstruction is sufficiently closed to advance.
 
-An Openbox-aligned `helpme` payload now exists at `desired/host/zenbook/bin/helpme`, with bounded deployment pilot `pilot/helpme.sh`.
+The next workstation-readiness boundary is **Neovim/dev environment**.
 
-The payload is derived only from accepted current state:
-- current Openbox shortcuts and four-desktop model;
-- GREEN screenshot, battery, Bluetooth, Wi-Fi, MariaDB stack, health, and Git helpers;
-- no Hyprland workflow;
-- no Steam/Waydroid launcher behavior;
-- deferred maintenance/update capability is documented as deferred rather than invented.
+Start with read-only discovery of ownership and reconstruction relevance for the existing editor/dev environment. Reuse package intent already proven GREEN; do not re-audit installed package inventory merely because this boundary is new.
 
-Next run `pilot/helpme.sh preflight` from a synced checkout and review the exact live→canonical delta before any live apply.
+The deferred combined maintenance/update capability remains deferred by explicit operator direction and does not block this progression.
 
-The future combined maintenance/update capability remains deferred by explicit operator direction.
-Do not advance to Neovim, Codex, or Claude until the `helpme` reconstruction boundary closes.
+Do not advance to Codex/Claude provider ownership until the Neovim/dev environment boundary is classified.
