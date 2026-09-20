@@ -186,29 +186,73 @@ Current explicit foreign packages:
 Orphan status alone is not authorization to remove it.
 The existing cleanup policy requires usage/ownership classification first.
 
-## Decision gate
+## Decision
 
-The unresolved policy is the meaning of "restore environment kerja < 2 jam" for currently explicit workstation packages.
+Operator selected **Model A — faithful workstation baseline**.
 
-Two bounded models are valid:
+The reconstruction target is the accepted working workstation, not merely a machine that boots.
 
-### Model A — faithful workstation baseline
+This does **not** mean blindly reinstalling every package or copying every file currently present. Current state is evidence; operator-approved intent remains the filter.
 
-Canonical package intent includes the current accepted development/tooling/operator environment, not only packages strictly necessary to boot and launch Openbox.
+Package intent therefore includes accepted development/tooling/operator capabilities required to return the machine to its working role within the project restore goal. One-off debug packages, historical residue, obsolete providers, and incidental state remain excluded unless evidence promotes them.
 
-One-off/debug/residue packages are excluded only by explicit evidence/decision.
+## Workstation reconstruction layers
 
-Consequence:
-- fresh reconstruction returns much closer to the current working machine immediately;
-- package manifest is larger, but uses normal pacman/AUR lifecycle and adds little custom machinery.
+Package reconstruction is only one layer of the faithful workstation baseline.
 
-### Model B — minimal system baseline
+### 1. Native/foreign package capability
 
-Canonical package intent includes only the proven OS/boot/desktop/network/audio contracts.
-Development, diagnostics, media extras, and other workload packages remain optional/post-reconstruction.
+Restore the accepted package capabilities through pacman/AUR/native package mechanisms.
 
-Consequence:
-- smaller baseline;
-- fresh Arch can reach technical GREEN while still requiring substantial manual workstation setup afterward.
+Exact packages may change only through an explicit provider/ownership decision; package presence alone is not authority.
 
-No manifest should be promoted until the operator chooses the policy meaning of the project restore goal.
+### 2. Canonical user/system configuration
+
+Restore operator-approved configuration already canonicalized in this project, including current Openbox/session/shell/application configuration and future boundaries promoted through the same workflow.
+
+### 3. Operator scripts and local workflow tools
+
+Scripts under locations such as `~/bin` and `~/.local/bin` belong in reconstruction only when their ownership and source are made explicit.
+
+Do not copy arbitrary local binaries/scripts merely because they exist.
+
+### 4. Editor/development environment
+
+Neovim configuration, language toolchains, editor integrations, and similar working-environment state are part of the faithful workstation target when accepted as current workflow.
+
+Their concrete source of truth still needs boundary-by-boundary classification; this decision does not silently promote unknown local state.
+
+### 5. Project source/data
+
+Project source should be restored from its authoritative project repository/source where one exists rather than duplicated into the Arch blueprint.
+
+Large/private/non-repository project data needs an explicit external recovery owner. The exact provider is not decided here.
+
+### 6. Secrets, environment values, and privacy-sensitive state
+
+Secrets, credentials, private keys, project `.env` values, tokens, and similar state are not normal Git desired state.
+
+They require an explicitly selected secure recovery source or regeneration workflow. Sanitized templates may live in Git when useful.
+
+### 7. Personal/generated/cache state
+
+Caches, generated artifacts, browser sessions, machine IDs, and personal data are not promoted into canonical workstation intent merely to make a byte-for-byte clone.
+
+They are restored, regenerated, or intentionally omitted according to the owning boundary.
+
+## Consequence
+
+The reconstruction goal is behavioral/workflow fidelity:
+
+```text
+fresh Arch
++ accepted package capabilities
++ canonical config/scripts
++ editor/dev environment
++ authoritative project sources
++ explicitly classified secret/private recovery inputs
+→ working workstation
+→ independently prove GREEN
+```
+
+The next package step is to derive the concrete native/foreign manifest under this Model A policy without promoting debug/residue state.
