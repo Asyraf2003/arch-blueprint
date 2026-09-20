@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: LOCAL WORKFLOW PAYLOADS GREEN/CLOSED / NEOVIM OWNERSHIP MIGRATION PREFLIGHT NEXT
+Status: DEVELOPMENT ENVIRONMENT GREEN/CLOSED / CODEX+CLAUDE OWNERSHIP NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -121,8 +121,6 @@ FACT:
 - system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
 GAP:
-- active Neovim config is promoted into arch-blueprint, but live `~/.config/nvim` still has legacy dotfiles symlink ownership until the bounded migration is applied and proven;
-- record NVM checkout/version/default-Node reconstruction intent without copying `~/.nvm` or installed Node trees into Git;
 - `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction and are explicitly deferred; current payloads are not promotable as-is;
 - remaining workstation-readiness boundaries include Codex/Claude provider/install ownership, services/data recovery, secrets/private recovery, and final clean reconstruction proof.
 
@@ -253,11 +251,28 @@ Generated state remains explicitly non-canonical:
 - `~/.local/share/nvim/mason`;
 - parser/cache/editor-generated state.
 
-A bounded ownership-migration pilot now exists at `pilot/nvim.sh`. It is fixed to `init.lua` + `lazy-lock.json` and migrates `~/.config/nvim` from the reviewed legacy dotfiles symlink to a regular materialized directory with rollback back to the symlink if proof fails.
+The Neovim ownership migration is now GREEN/CLOSED:
+- canonical/live/receipt batch identity:
+  `sha256:249521441fee264006385c03a87adf28fee561a3143813b0feacc822a71cd9d5`;
+- live target type: `DIRECTORY_NON_SYMLINK`;
+- materialization state: `DESIRED`;
+- apply=PASS;
+- post_apply_proof=PASS;
+- receipt=UPDATED.
 
-Next run `pilot/nvim.sh preflight` from a synced checkout and review the exact canonical/live batch identity and symlink target before apply.
+Development-environment ownership is documented in `docs/14-development-environment.md` and is GREEN/CLOSED for the faithful-workstation baseline:
+- Neovim config + lock are canonical Git payload;
+- Lazy/Mason/plugin/cache state is generated/regenerated;
+- NVM is provider-managed from upstream `nvm-sh/nvm` at accepted tag `v0.40.7`;
+- accepted NVM default Node is `24.20.0`;
+- native Node/npm/gopls package capabilities remain accepted and are not removed merely because overlapping providers exist.
 
-After Neovim closes, record NVM provider/version/default-Node reconstruction metadata without copying NVM trees, then close the dev-environment slice.
+## NEXT VALID STEP
+
+Advance to **Codex/Claude provider/install ownership**.
+
+Classify the actual local installation/provider lifecycle for both accepted AI coding workflows without inspecting or copying private authentication material. Determine executable path, package/provider owner, version/source, and regeneration/install path only.
+
+Do not inspect tokens, credentials, session files, or private prompts/config unless later explicitly required for the separate secrets/private recovery boundary.
 
 The deferred combined maintenance/update capability remains deferred and does not block this progression.
-Do not advance to Codex/Claude provider ownership until the Neovim/dev environment boundary is GREEN/CLOSED.
