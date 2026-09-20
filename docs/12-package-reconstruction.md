@@ -1,6 +1,6 @@
 # Package Reconstruction Classification
 
-Status: MODEL A SELECTED — current package evidence refreshed; canonical install manifest not yet promoted.
+Status: MODEL A SELECTED — Zenbook package intent promoted; install mechanism/proof is next.
 
 ## Authority
 
@@ -261,4 +261,20 @@ fresh Arch
 → independently prove GREEN
 ```
 
-The next package step is to derive the concrete native/foreign manifest under this Model A policy without promoting debug/residue state.
+## Promoted Zenbook package intent
+
+Current same-machine reconstruction intent is now materialized as:
+- `desired/host/zenbook/packages/native.txt` — 125 current explicit native/repository packages;
+- `desired/host/zenbook/packages/foreign.txt` — 9 current explicit foreign packages.
+
+Promotion rule used:
+- Model A preserves the accepted current workstation package capability on the same Zenbook;
+- `chatgpt-debug` is excluded because it is explicitly debug-only state with no reconstruction requirement;
+- `pamtester-debug` is not promoted because it is a current orphan/dependency artifact, not explicit package intent;
+- no other explicit package is removed merely because its role is not yet beautifully documented.
+
+This manifest is intentionally **host-scoped** for the first clean reconstruction proof. Portable-vs-host extraction across package capabilities should happen only when a second machine or concrete portability requirement provides evidence for that split.
+
+Local Codex and Claude workflows remain accepted workstation capabilities but are not forced into these package files until their actual installation/provider lifecycle is classified.
+
+The next package step is to define the smallest native install/bootstrap procedure around these manifests and prove package-source reconstructability without replacing pacman/AUR ownership.

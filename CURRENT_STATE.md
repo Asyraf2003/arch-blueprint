@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — package boundary selected
-Status: MODEL A SELECTED / PACKAGE MANIFEST DERIVATION NEXT
+Status: MODEL A ZENBOOK PACKAGE MANIFEST PROMOTED / INSTALL-PATH PROOF NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -112,9 +112,9 @@ CONFLICT:
 - none blocking package manifest derivation.
 
 GAP:
-- derive the concrete native and foreign package intent under Model A;
-- exclude known debug/residue/historical state;
-- identify package candidates whose role still cannot be derived from accepted workstation behavior before promoting the manifest.
+- prove the reconstruction/install path for the promoted Zenbook native and foreign package manifests;
+- classify the bootstrap source/mechanism for foreign packages without turning the blueprint into a package manager;
+- later classify accepted Codex/Claude local workflows under their actual provider/install ownership.
 
 UNKNOWN-GAP:
 - none at the package decision level.
@@ -132,10 +132,12 @@ These remain P2 and are not permission to interrupt the reconstruction-readiness
 
 The user-config and boot reconstruction boundaries remain closed/canonicalized.
 
-Package reconstruction policy is now decided:
+Package reconstruction policy is decided and the same-machine Zenbook manifest is promoted:
 - **Model A — faithful workstation baseline**;
-- fresh reconstruction should return the accepted work environment, including development/tooling/operator capabilities, rather than stopping at a minimal desktop;
-- this remains intent-driven, not a blind clone of every currently installed package or local file.
+- `desired/host/zenbook/packages/native.txt` contains 125 explicit native/repository packages;
+- `desired/host/zenbook/packages/foreign.txt` contains 9 explicit foreign packages;
+- `chatgpt-debug` and orphan `pamtester-debug` are not promoted;
+- the manifest is intentionally host-scoped for the first clean Zenbook reconstruction proof rather than prematurely generalizing package portability.
 
 The wider workstation reconstruction model is:
 - packages via native package lifecycle;
@@ -150,16 +152,15 @@ No package installation/removal or other live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Derive the concrete Model A package manifest from the now-persisted current package evidence.
+Prove the package reconstruction path around the promoted Zenbook manifest.
 
-1. include package capabilities already required by closed contracts;
-2. include accepted workstation development/tooling capabilities consistent with Model A;
-3. exclude known debug packages and historical residue unless separately justified;
-4. isolate only genuinely ambiguous packages for operator intent;
-5. promote the bounded native/foreign package manifest only after that classification is complete.
+1. determine the native pacman install primitive and validation contract;
+2. determine how the 9 foreign packages are reproducibly bootstrapped from their current package sources;
+3. keep pacman/AUR/native providers as lifecycle owners;
+4. do not install/remove packages on the current live machine merely to prove reconstruction;
+5. do not widen into scripts/Neovim/project-data/secrets until the package install path is sufficiently specified.
 
 Do not request the same broad package inventory again unless contradictory/stale evidence appears.
-Do not widen into project-data/secret-provider implementation while package manifest derivation is active; those are later reconstruction boundaries.
 
 ## WHAT MUST NOT BE REDISCOVERED
 

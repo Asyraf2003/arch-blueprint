@@ -1,0 +1,9 @@
+brave-bin
+chatgpt-desktop
+debtap
+howdy-git
+pamtester
+python-dlib
+python-inquirerpy
+waydroid-script-git
+yay
