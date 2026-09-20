@@ -47,7 +47,6 @@ Current providers directly referenced by canonical Openbox/bash/session state in
 - `playerctl`;
 - `spotify-launcher`;
 - `obs-studio`;
-- `steam`;
 - `telegram-desktop`;
 - `chromium`;
 - foreign `brave-bin`;
@@ -160,7 +159,6 @@ These packages are explicit now and plausibly serve the repository scope of rest
 - `ttf-jetbrains-mono-nerd`
 - `ttf-nerd-fonts-symbols`
 - `vulkan-radeon`
-- `waydroid`
 - `webkit2gtk-4.1`
 - `xfce4-settings`
 - `zam-plugins-lv2`
@@ -175,8 +173,6 @@ Current explicit foreign packages:
 - `howdy-git` — belongs to the already-investigated PAM/Howdy capability, but package reconstruction policy has not yet promoted its exact provider;
 - `pamtester` — no standalone reconstruction requirement established;
 - `python-dlib` — associated with current local Python/Howdy ecosystem, exact ownership not yet canonicalized here;
-- `python-inquirerpy` — no reconstruction requirement established;
-- `waydroid-script-git` — no reconstruction requirement established;
 - `yay` — current AUR helper; useful bootstrap mechanism, but not itself an OS lifecycle owner.
 
 ## Orphan state
@@ -264,13 +260,15 @@ fresh Arch
 ## Promoted Zenbook package intent
 
 Current same-machine reconstruction intent is now materialized as:
-- `desired/host/zenbook/packages/native.txt` — 125 current explicit native/repository packages;
-- `desired/host/zenbook/packages/foreign.txt` — 9 current explicit foreign packages.
+- `desired/host/zenbook/packages/native.txt` — 123 promoted native/repository packages;
+- `desired/host/zenbook/packages/foreign.txt` — 7 promoted AUR packages.
 
 Promotion rule used:
 - Model A preserves the accepted current workstation package capability on the same Zenbook;
 - `chatgpt-debug` is excluded because it is explicitly debug-only state with no reconstruction requirement;
 - `pamtester-debug` is not promoted because it is a current orphan/dependency artifact, not explicit package intent;
+- operator explicitly excluded Steam and the Android/Waydroid PC ecosystem from the initial reconstruction baseline;
+- `python-inquirerpy` is also excluded because current evidence showed it only supporting the excluded `waydroid-script-git` workflow;
 - no other explicit package is removed merely because its role is not yet beautifully documented.
 
 This manifest is intentionally **host-scoped** for the first clean reconstruction proof. Portable-vs-host extraction across package capabilities should happen only when a second machine or concrete portability requirement provides evidence for that split.
@@ -334,7 +332,7 @@ AUR bootstrap consequence:
 
 ## Bounded AUR bootstrap/install contract
 
-All 9 promoted foreign package names are currently proven AUR-backed.
+All currently promoted foreign package names are AUR-backed; provenance had previously been proven for the wider 9-package set before the operator excluded the Waydroid branch.
 
 No custom package manager or package-orchestration framework is required.
 
@@ -355,9 +353,7 @@ No custom package manager or package-orchestration framework is required.
    - `debtap`;
    - `howdy-git`;
    - `pamtester`;
-   - `python-dlib`;
-   - `python-inquirerpy`;
-   - `waydroid-script-git`.
+   - `python-dlib`.
 5. Review AUR build-file changes as part of the AUR trust model. Do not treat helper automation as equivalent to official repository trust.
 
 `base-devel`, `git`, `go`, and `sudo` are already included in the native Zenbook manifest, so no extra bootstrap package universe is needed.
@@ -372,3 +368,19 @@ Package reconstruction is locally proven when:
 - excluded debug/orphan evidence is not accidentally promoted merely as a side effect.
 
 The first clean reconstruction remains the end-to-end proof that this documented path works from a fresh Arch state.
+
+
+## Initial-baseline exclusions decided 2026-09-20
+
+Operator explicitly excluded the following from the first Personal Arch v2 reconstruction baseline:
+- Steam;
+- Android/Waydroid desktop ecosystem.
+
+Consequences:
+- `steam` is not part of the promoted native package manifest;
+- `waydroid` is not part of the promoted native package manifest;
+- `waydroid-script-git` is not part of the promoted AUR manifest;
+- `python-inquirerpy` is not promoted because current live metadata showed it required only by the excluded Waydroid script workflow;
+- exclusion is from the initial baseline, not a permanent ban. These can return later as optional application/experiment boundaries if explicitly desired.
+
+General graphics providers such as `vulkan-radeon` remain because they have independent system value.
