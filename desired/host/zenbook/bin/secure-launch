@@ -12,9 +12,6 @@ case "$app" in
   telegram)
     cmd=(/usr/bin/Telegram)
     ;;
-  steam)
-    cmd=(/usr/bin/steam)
-    ;;
   whatsapp)
     cmd=(/usr/bin/brave --password-store=gnome-libsecret --app=https://web.whatsapp.com/)
     ;;
