@@ -11,6 +11,51 @@ Canonical project doctrine, desired-state, evidence, and bounded deployment repo
 5. [docs/map.md](docs/map.md) — historical system map; references may be stale until Discovery revalidates them.
 6. [adr/](adr/) — historical decisions; applicability must be revalidated against current live state and operator intent.
 
+## Recover / bootstrap from zero
+
+Use this path when the current Arch installation is gone, the disk has been replaced, or the laptop is temporarily running another OS such as Windows.
+
+The recovery roots are intentionally independent of the old workstation:
+
+- GitHub repository `Asyraf2003/arch-blueprint` owns the canonical public/project reconstruction state;
+- Bitwarden owns the exact private recovery artifacts classified in [docs/19-private-recovery.md](docs/19-private-recovery.md);
+- provider-managed/generated state is re-authenticated or regenerated according to its owning document.
+
+A temporary Windows installation does not need to reproduce the Arch environment. It only needs to preserve independent access to GitHub, Bitwarden, and any required account/2FA recovery paths.
+
+On the fresh Arch target:
+
+1. establish enough network/package capability to obtain Git and access GitHub;
+2. if GitHub access requires the existing SSH identity, restore `~/.ssh/id_ed25519` from its Bitwarden Secure Note and set mode `0600`;
+3. obtain the canonical repository:
+
+   ```sh
+   git clone git@github.com:Asyraf2003/arch-blueprint.git ~/projects/arch/arch-blueprint
+   cd ~/projects/arch/arch-blueprint
+   ```
+
+   Another authenticated GitHub transport is acceptable when SSH is not yet available; the repository identity, not the transport mechanism, is canonical.
+
+4. read, in order:
+
+   ```text
+   PROJECT_DOCTRINE.md
+   → AGENTS.md
+   → CURRENT_STATE.md
+   → docs/21-clean-reconstruction-runbook.md
+   ```
+
+5. execute the clean-reconstruction runbook gate-by-gate and fail closed on contradictions.
+
+Private-state rule:
+
+- never copy SSH private keys, rclone secrets, OAuth/session state, Wi-Fi PSKs, biometric models, or arbitrary application secrets into this repository;
+- the exact root/user rclone configs and SSH private key are recovered from Bitwarden as documented in `docs/19-private-recovery.md`;
+- provider sessions are re-authenticated and generated state is regenerated;
+- project-specific `.env` files are **not** implicitly backed up by Personal Arch v2. Each project must have its own explicit recovery owner if its `.env` contains state that must survive a machine loss.
+
+Do not depend on chat history or undocumented files from the previous installation to bootstrap this repository.
+
 ## Architecture at a glance
 
 Personal Arch v2 has three conceptual foundations:
