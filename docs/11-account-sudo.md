@@ -102,3 +102,39 @@ This slice does not yet canonicalize:
 - exact password secret value.
 
 Those remain owned by their respective later boundaries.
+
+
+## Reconstruction implementation contract
+
+Use native account/group/sudo primitives directly. Do not create a parallel account-management framework.
+
+Fresh-target sequence:
+
+1. Preflight identity namespace:
+   - `asyraf` username must be absent or already match the desired UID/GID/home/shell;
+   - UID 1000 and GID 1000 must be unused or already owned by the desired `asyraf` identity;
+   - conflicting existing ownership fails closed for operator review.
+2. Ensure primary group `asyraf` with GID 1000.
+3. Ensure user `asyraf` with:
+   - UID 1000;
+   - primary GID 1000;
+   - home `/home/asyraf`;
+   - shell `/bin/bash`.
+4. Ensure supplementary membership in `wheel`.
+5. Set an operator-controlled password interactively or through the later approved secret-recovery path. The password/hash is never read from this Git repository.
+6. Materialize `desired/host/zenbook/sudoers/10-asyraf-nopasswd` to `/etc/sudoers.d/10-asyraf-nopasswd` as `root:root`, mode `0440`.
+7. Validate the candidate and complete policy with `visudo`.
+
+Representative native primitives are `groupadd`, `useradd`/`usermod`, `passwd`, `install`, and `visudo`. Exact invocation during fresh reconstruction must respect the preflight branch rather than blindly rerunning creation commands.
+
+## Reconstruction proof
+
+Account/sudo is GREEN on a reconstructed target only when:
+- `getent passwd asyraf` proves UID/GID/home/shell;
+- `id asyraf` proves `wheel` membership;
+- `passwd -S asyraf` proves a usable operator password state without exposing secret material;
+- `stat` proves the sudoers drop-in ownership/mode;
+- `visudo -c` passes;
+- `sudo -l -U asyraf` proves unrestricted `NOPASSWD: ALL`.
+
+This boundary does not own hardware-specific supplementary groups or PAM/Howdy.

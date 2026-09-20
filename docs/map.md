@@ -9,8 +9,8 @@
 | cleanup ADR | adr/0005-cleanup-policy.md | Medium | Decision log for cleanup approach |
 | vpn ADR | adr/0006-vpn-baseline-and-secrets.md | High | Decision log for VPN + incident remediation |
 | systemd enabled units | docs/10-services-baseline.md | High | Baseline service state |
-| account / sudo | docs/11-account-sudo.md | Critical | Zenbook operator identity + unrestricted NOPASSWD policy promoted; implementation/proof next |
-| package reconstruction | docs/12-package-reconstruction.md | Critical | Current package intent classification; policy decision gate before manifest promotion |
+| account / sudo | docs/11-account-sudo.md | Critical | Zenbook operator identity + unrestricted NOPASSWD reconstruction contract |
+| package reconstruction | docs/12-package-reconstruction.md | Critical | Zenbook Model A manifests + pacman/AUR reconstruction contract |
 | audio stack | docs/20-audio.md | High | PipeWire + WirePlumber baseline |
 | cleanup policy | docs/30-cleanup-policy.md | Medium | Rules for removing orphans safely |
 | cleanup orphans | docs/31-cleanup-orphans.md | Medium | Decisions for orphan removal candidates |
@@ -21,6 +21,7 @@
 | storage baseline | docs/62-storage-baseline.md | High | target-specific storage identities + direct-UKI boot handoff |
 | vpn baseline | docs/63-vpn-baseline.md | High | WireGuard usage + secrets policy + migration rules |
 | home manifest | docs/70-home-manifest.md | Critical | /home structure + foreign packages inventory + safety rules |
+| local workflow scripts | CURRENT_STATE.md | Critical | ~/bin + ~/.local/bin ownership/source classification; active slice |
 
 ## TBD
 

@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-09-20
-Phase: RECONSTRUCTION READINESS — account prerequisite selected
-Status: ACCOUNT + SUDO INTENT PROMOTED / BOUNDED IMPLEMENTATION NEXT
+Phase: RECONSTRUCTION READINESS — local workflow scripts selected
+Status: ACCOUNT + PACKAGE CONTRACTS CLOSED FOR READINESS / LOCAL SCRIPT OWNERSHIP NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -94,32 +94,27 @@ The secure-launch/PAM/Howdy boundary remains closed for this slice unless new ca
 ## EPISTEMIC STATE
 
 FACT:
-- managed user-config boundaries remain GREEN/CLOSED;
-- boot reconstruction guidance is canonicalized to the proven direct-UKI + Secure Boot + LUKS/TPM2 model;
-- package reconstruction is the active prerequisite boundary;
-- package files under `core/packages/` are evidence snapshots, not authoritative install intent;
-- current live package evidence from 2026-09-20 is persisted in `core/packages/pacman.explicit.txt`, `core/packages/pacman.foreign.txt`, and `core/packages/orphans.txt`; Git history preserves the superseded January snapshot;
-- current live evidence contains 125 explicitly installed native packages, 10 explicitly installed foreign packages, and one current orphan: `pamtester-debug`;
-- `docs/12-package-reconstruction.md` separates packages already justified by accepted contracts from workstation/tooling candidates;
-- operator selected Model A: faithful workstation baseline;
-- the reconstruction target is the accepted working workstation, not merely technical boot GREEN;
-- Model A does not authorize blind cloning of current packages/files: debug, residue, generated, secret, private, and incidental state still require correct ownership/classification;
-- package state is one layer of workstation reconstruction alongside canonical configuration, operator scripts, editor/dev environment, authoritative project sources, and explicitly classified secret/private recovery inputs;
-- accepted workstation capability includes local OpenAI Codex and Claude coding workflows; exact installation/authentication ownership remains to be classified later, not guessed during package derivation;
-- exact external recovery providers for project-private data and environment/secrets are not decided by the Model A package-policy decision.
+- managed user-config and boot reconstruction boundaries remain CLOSED/canonicalized;
+- Model A faithful-workstation package intent is promoted for the Zenbook;
+- native package lifecycle remains pacman-owned;
+- all 9 promoted foreign package names are proven AUR-backed under current evidence;
+- AUR bootstrap is non-circular: native manifest supplies `base-devel`, `git`, `go`, and `sudo`; `yay` is bootstrapped through reviewed AUR PKGBUILD + `makepkg`, then acts only as a convenience adapter for the other promoted AUR packages;
+- account intent is promoted as host-scoped `asyraf` UID/GID 1000, home `/home/asyraf`, shell `/bin/bash`, wheel membership, and an external operator-controlled password;
+- operator explicitly selected unrestricted `asyraf ALL=(ALL:ALL) NOPASSWD: ALL` as desired Zenbook sudo policy;
+- account/sudo reconstruction and proof are specified using native group/user/password/sudo primitives; no account-management framework is introduced;
+- hardware groups `input`, `i2c`, `numberpad`, and `uinput` remain outside account ownership pending their hardware boundaries;
+- current canonical Openbox/session state references local workflow scripts outside its own ownership, including `~/.local/bin/secure-launch`, `~/bin/android`, `~/bin/ss`, and `~/.local/bin/ds`.
 
 CONFLICT:
-- none blocking package manifest derivation.
+- none blocking transition from account/package readiness to local-script ownership discovery.
 
 GAP:
-- operator selected unrestricted `asyraf ALL=(ALL:ALL) NOPASSWD: ALL` as desired reconstruction policy;
-- account identity + wheel membership + sudo drop-in are promoted under `desired/host/zenbook/`;
-- password secret/hash remains external to Git and must be supplied or regenerated during reconstruction;
-- bounded implementation/proof for account creation/update + sudoers materialization is not yet defined;
-- extra groups `input`, `i2c`, `numberpad`, and `uinput` remain outside this boundary until their hardware owners are classified.
+- local workflow scripts referenced by accepted desktop/session behavior do not yet have a complete canonical ownership/source classification;
+- determine which current files under `~/bin` and `~/.local/bin` are operator-authored reconstruction intent, generated/installer-owned state, package/provider-owned state, or residue;
+- do not absorb secrets or opaque third-party binaries into Git merely because they are on PATH.
 
 UNKNOWN-GAP:
-- none at the package decision level.
+- none at routing level; local workflow-script inventory is the next causal boundary.
 
 ## DEFERRED / INTERRUPTS
 
@@ -132,41 +127,34 @@ These remain P2 and are not permission to interrupt the reconstruction-readiness
 
 ## EXACT CURRENT CHECKPOINT
 
-The user-config and boot reconstruction boundaries remain closed/canonicalized.
+Closed sufficiently for reconstruction readiness:
+- user-config batch;
+- direct-UKI/Secure-Boot boot model;
+- Zenbook Model A native/foreign package intent + native/AUR install contract;
+- operator account identity + unrestricted NOPASSWD sudo reconstruction contract.
 
-Package reconstruction policy is decided and the same-machine Zenbook manifest is promoted:
-- **Model A — faithful workstation baseline**;
-- `desired/host/zenbook/packages/native.txt` contains 125 explicit native/repository packages;
-- `desired/host/zenbook/packages/foreign.txt` contains 9 explicit foreign packages;
-- `chatgpt-debug` and orphan `pamtester-debug` are not promoted;
-- the manifest is intentionally host-scoped for the first clean Zenbook reconstruction proof rather than prematurely generalizing package portability.
+The first clean reconstruction remains the end-to-end proof for these contracts; do not mistake documentation closure for that future full-system proof.
 
-The wider workstation reconstruction model is:
-- packages via native package lifecycle;
-- canonical configuration via explicit project ownership;
-- accepted local scripts/workflow tools via an explicit source of truth;
-- editor/dev environment as accepted workstation state;
-- project source from authoritative project repositories/sources;
-- private/project data and secrets through explicitly selected external recovery/regeneration paths;
-- generated/cache/incidental state excluded unless a boundary proves otherwise.
-
-No package installation/removal or other live mutation is authorized.
+No live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Define the bounded account/sudo reconstruction implementation and proof without mutating the current live machine.
+Audit the local workflow-script boundary because accepted Openbox/session state already depends on it.
 
-Required behavior:
-1. create/verify primary group `asyraf` GID 1000;
-2. create/verify user `asyraf` UID 1000, home `/home/asyraf`, shell `/bin/bash`;
-3. ensure account-level supplementary membership in `wheel`;
-4. require an operator-controlled password to exist without storing its hash/value in Git;
-5. materialize `/etc/sudoers.d/10-asyraf-nopasswd` with secure ownership/mode;
-6. validate sudo policy with `visudo`;
-7. prove effective `NOPASSWD: ALL` before AUR bootstrap depends on it.
+Use repository evidence first, then collect only the missing live inventory for:
+- `~/bin`;
+- `~/.local/bin`.
 
-Do not absorb hardware groups, guest policy, Drive Sync, or PAM/Howdy into this implementation.
-Do not mutate the current live account during implementation specification.
+Classify each relevant entry by ownership/source:
+- operator-authored canonical intent;
+- installer/generated shim;
+- provider/package-owned;
+- secret/private;
+- residue/unknown.
+
+Prioritize scripts already referenced by CLOSED configuration: `secure-launch`, `android`, `ss`, and `ds`.
+
+Do not begin Neovim, projects, secrets, or optional experiment/tuning work until this local-script dependency is sufficiently classified.
 
 ## WHAT MUST NOT BE REDISCOVERED
 

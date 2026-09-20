@@ -330,3 +330,45 @@ AUR bootstrap consequence:
 - fresh reconstruction must first build/install `yay` through the Arch-native AUR foundation (`git` + reviewed PKGBUILD + `makepkg` + pacman);
 - only after that bootstrap may `yay` act as a convenience adapter for the remaining promoted AUR package names;
 - `yay` remains an adapter, not lifecycle authority.
+
+
+## Bounded AUR bootstrap/install contract
+
+All 9 promoted foreign package names are currently proven AUR-backed.
+
+No custom package manager or package-orchestration framework is required.
+
+### Ordering
+
+1. Install the native manifest first with pacman.
+2. Account/sudo reconstruction must already be GREEN enough to provide:
+   - normal non-root user `asyraf`;
+   - working unrestricted sudo according to the approved policy.
+3. Bootstrap `yay` manually through the normal AUR source-build path:
+   - clone the AUR git repository for `yay`;
+   - review the `PKGBUILD` and accompanying build files;
+   - run `makepkg` as the normal user;
+   - install the built package through makepkg/pacman.
+4. After `yay` is installed, use it only as a convenience adapter to install the remaining promoted AUR names:
+   - `brave-bin`;
+   - `chatgpt-desktop`;
+   - `debtap`;
+   - `howdy-git`;
+   - `pamtester`;
+   - `python-dlib`;
+   - `python-inquirerpy`;
+   - `waydroid-script-git`.
+5. Review AUR build-file changes as part of the AUR trust model. Do not treat helper automation as equivalent to official repository trust.
+
+`base-devel`, `git`, `go`, and `sudo` are already included in the native Zenbook manifest, so no extra bootstrap package universe is needed.
+
+### Proof
+
+Package reconstruction is locally proven when:
+- every entry in `desired/host/zenbook/packages/native.txt` is installed;
+- every entry in `desired/host/zenbook/packages/foreign.txt` is installed;
+- native targets resolve through configured sync repositories;
+- promoted foreign targets resolve through the intended AUR source at reconstruction time;
+- excluded debug/orphan evidence is not accidentally promoted merely as a side effect.
+
+The first clean reconstruction remains the end-to-end proof that this documented path works from a fresh Arch state.
