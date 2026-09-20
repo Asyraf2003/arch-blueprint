@@ -21,7 +21,7 @@
 | storage baseline | docs/62-storage-baseline.md | High | target-specific storage identities + direct-UKI boot handoff |
 | vpn baseline | docs/63-vpn-baseline.md | High | WireGuard usage + secrets policy + migration rules |
 | home manifest | docs/70-home-manifest.md | Critical | /home structure + foreign packages inventory + safety rules |
-| local workflow scripts | docs/13-local-workflow-scripts.md | Critical | critical scripts partially promoted; android launcher Hyprland/Openbox conflict active |
+| local workflow scripts | docs/13-local-workflow-scripts.md | Critical | critical scripts promoted; Android/Waydroid and Steam excluded from initial baseline |
 
 ## TBD
 
