@@ -49,7 +49,7 @@ Do not rediscover these without plausible staleness, a new causal dependency, or
 | `~/.xinitrc` | `desired/portable/openbox/xinitrc` | `pilot/xinitrc.sh` | GREEN/CLOSED; historical-dotfiles symlink ownership replaced by regular materialized file |
 | `~/.config/openbox/environment` | intentionally unmanaged | none | CLOSED as inert/unmanaged under current evidence |
 | `~/.config/openbox/autostart` | `desired/host/zenbook/openbox/autostart` | `pilot/openbox-autostart.sh` | GREEN/CLOSED; host-scoped |
-| `~/.config/openbox/rc.xml` | `desired/host/zenbook/openbox/rc.xml` | `pilot/openbox-rcxml.sh` | REOPENED narrowly: approved removal of Android + Steam shortcuts; live apply/proof pending |
+| `~/.config/openbox/rc.xml` | `desired/host/zenbook/openbox/rc.xml` | `pilot/openbox-rcxml.sh` | GREEN/CLOSED; Steam + Android shortcuts removed; canonical/receipt/live match |
 
 Openbox autostart's external wallpaper remains personal-data state, not canonical config ownership.
 
