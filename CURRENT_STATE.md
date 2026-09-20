@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: KEPT LOCAL-SCRIPT DEPENDENCIES CLOSED / LIVE DEPLOYMENT GATE NEXT
+Status: SIX KEPT LOCAL-SCRIPT PAYLOADS GREEN/CLOSED / HELPME CAPABILITY NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -112,7 +112,6 @@ CONFLICT:
 - none at the current routing boundary.
 
 GAP:
-- six kept local-script payloads are canonical but not yet deployed/proven against live `~/bin`;
 - `helpme` capability is kept but its current Hyprland-era payload is stale and not promotable as-is;
 - `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction; current payloads are not promotable as-is;
 - later workstation-readiness boundaries still include Neovim/dev environment, Codex/Claude provider/install ownership, services/data recovery, secrets/private recovery, and final clean reconstruction proof.
@@ -187,26 +186,28 @@ Direct dependency/ownership proof for the exact kept payload candidates is now C
 - live Zenbook assumptions for `BAT0/charge_control_end_threshold` and `wlp98s0` are proven;
 - canonical `bt` and `sai` intentionally use `rg` instead of `grep`; no kept payload uses `find`, and `findmnt` remains because it is not file discovery.
 
-Canonical desired payloads now exist under `desired/host/zenbook/bin/` for all six scripts.
+Canonical desired payloads exist under `desired/host/zenbook/bin/` for all six scripts.
+
+The six-payload deployment is GREEN/CLOSED:
+- canonical batch = live batch = receipt
+  `sha256:16e69048aaa5196e3e27a6972e99aac202afced61d03735927d9e3d9699b06f0`;
+- apply=PASS;
+- post_apply_proof=PASS;
+- receipt=UPDATED;
+- canonical_vs_live=MATCH;
+- canonical_vs_receipt=MATCH;
+- receipt_vs_live=MATCH.
 
 ## NEXT VALID STEP
 
-A bounded fixed-target deployment pilot now exists at `pilot/local-workflow-scripts.sh` for exactly:
-- `bat`;
-- `bt`;
-- `maria`;
-- `pc-health`;
-- `sai`;
-- `wifi`.
+The six exact kept local-script payloads are GREEN/CLOSED.
 
-It reuses the proven regular-file deployment class at batch scope:
-- canonical validation;
-- reviewed-live optimistic precondition;
-- bounded rollback capture;
-- staged materialization;
-- post-apply syntax/hash/mode proof;
-- one batch latest-successful receipt.
+The next active local-workflow gap is the kept `helpme` capability:
+- current live `~/bin/helpme` is known stale Hyprland-era content;
+- derive its replacement only from already accepted current Openbox/session behavior and already GREEN utility commands;
+- do not revive removed Hyprland/Steam/Waydroid behavior;
+- do not redesign the deferred maintenance/update command in the same slice.
 
-Next run the pilot preflight read-only from a synced local checkout and review the canonical/live batch identities plus exact content deltas. Do not apply until that preflight is reviewed.
+The future combined maintenance/update capability remains deferred by explicit operator direction.
 
-Do not redesign `helpme` or the future combined maintenance command yet. Do not advance to Neovim, Codex, or Claude until this local-script deployment slice closes.
+Do not advance to Neovim, Codex, or Claude until the `helpme` reconstruction boundary is classified and closed or explicitly deferred.
