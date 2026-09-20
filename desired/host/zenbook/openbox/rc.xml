@@ -333,16 +333,8 @@
     <action name="Execute"><command>spotify-launcher</command></action>
   </keybind>
 
-  <keybind key="W-g">
-    <action name="Execute"><command>/home/asyraf/.local/bin/secure-launch steam</command></action>
-  </keybind>
-
   <keybind key="W-t">
     <action name="Execute"><command>/home/asyraf/.local/bin/secure-launch telegram</command></action>
-  </keybind>
-
-  <keybind key="W-a">
-    <action name="Execute"><command>/home/asyraf/bin/android</command></action>
   </keybind>
 
   <keybind key="W-w">
