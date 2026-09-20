@@ -124,7 +124,9 @@ fi
 
 CURRENT_STEP="blueprint-sync"
 echo '=== BLUEPRINT SYNC ==='
+PRE_PULL_HEAD=$(git rev-parse HEAD)
 git pull --ff-only "$REMOTE" "$BRANCH"
+POST_PULL_HEAD=$(git rev-parse HEAD)
 
 # Explicitly owned user-space live -> canonical promotion map.
 # Provider/generated/root-owned/historical state is intentionally excluded.
@@ -179,6 +181,26 @@ if ((${#CANONICAL[@]} != ${#LIVE[@]})); then
     exit 21
 fi
 
+# A canonical path changed by this pull is never eligible for live -> canonical
+# promotion in the same run. Materialize/review the new canonical state first.
+if [[ "$PRE_PULL_HEAD" != "$POST_PULL_HEAD" ]]; then
+    REMOTE_CHANGED=()
+    for canonical_rel in "${CANONICAL[@]}"; do
+        if ! git diff --quiet "$PRE_PULL_HEAD" "$POST_PULL_HEAD" -- "$canonical_rel"; then
+            REMOTE_CHANGED+=("$canonical_rel")
+        fi
+    done
+
+    if ((${#REMOTE_CHANGED[@]})); then
+        echo
+        echo '=== REMOTE CANONICAL CHANGES ==='
+        printf '  %s\n' "${REMOTE_CHANGED[@]}"
+        echo 'ERROR: managed canonical state changed during pull; refusing reverse promotion in this run.' >&2
+        echo 'Review/materialize the new canonical state first, then run update-pc again.' >&2
+        exit 28
+    fi
+fi
+
 CURRENT_STEP="drift-check"
 CHANGED_INDEXES=()
 CHANGED_CANONICAL=()
@@ -209,7 +231,11 @@ if ((${#CHANGED_INDEXES[@]} == 0)); then
 else
     printf 'managed_live_drift=%s\n' "${#CHANGED_INDEXES[@]}"
     for i in "${CHANGED_INDEXES[@]}"; do
-        printf '  %s <- %s\n' "${CANONICAL[$i]}" "${LIVE[$i]}"
+        printf '\n--- %s <- %s ---\n' "${CANONICAL[$i]}" "${LIVE[$i]}"
+        diff -u \
+            --label "canonical:${CANONICAL[$i]}" \
+            --label "live:${LIVE[$i]}" \
+            "$REPO/${CANONICAL[$i]}" "${LIVE[$i]}" || true
     done
 
     if [[ ! -t 0 ]]; then
