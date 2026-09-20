@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: AI CODING PROVIDER OWNERSHIP CLOSED / SERVICES+DATA RECOVERY NEXT
+Status: AI CODING PROVIDER OWNERSHIP CLOSED / SERVICES+DATA RECOVERY DISCOVERY ACTIVE
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -121,6 +121,8 @@ FACT:
 - system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
 GAP:
+- `drive-sync.service` and `drive-sync.timer` are live user units referenced by canonical `ds`, but their exact service payload/command and recovery ownership are not yet canonicalized;
+- MariaDB and PostgreSQL data roots exist and need preserve-vs-regenerate/recover classification; their services are currently disabled/inactive;
 - `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction and are explicitly deferred; current payloads are not promotable as-is;
 - remaining workstation-readiness boundaries include services/data recovery, secrets/private recovery, and final clean reconstruction proof.
 
@@ -288,15 +290,19 @@ Authentication/session/private state for both remains explicitly outside this bo
 
 ## NEXT VALID STEP
 
-Advance to **services/data recovery ownership**.
+The active boundary is **services/data recovery ownership**.
 
-Start read-only by identifying only service/data boundaries that matter to the accepted workstation workflow and that cannot be reconstructed solely from the already-GREEN package/config layers.
+Current read-only discovery established:
+- MariaDB, PHP-FPM, nginx, PostgreSQL, Docker, and containerd units are installed but disabled/inactive;
+- live data roots exist at `/var/lib/mysql` and `/var/lib/postgres`;
+- `/var/lib/docker` is absent;
+- `drive-sync.service` is loaded/static and currently activating;
+- `drive-sync.timer` is loaded/disabled but active;
+- both Drive Sync unit files live under `~/.config/systemd/user/`;
+- canonical `ds` directly controls those two units.
 
-Prioritize currently referenced state such as:
-- user/system services invoked by accepted scripts;
-- local database/service data where preserving content matters;
-- external sync/data owners already referenced by accepted workflows.
+Next inspect the exact Drive Sync unit definitions and any referenced executable path, without opening rclone credentials or synced data. In the same read-only boundary, collect only database-root metadata needed to distinguish real user data from empty/generated initialization state.
 
-Do not dump databases, copy private data, or inspect secrets during discovery. First classify ownership and recovery source.
+Do not dump databases, start services, copy data, or inspect secrets yet.
 
 The deferred combined maintenance/update capability remains deferred and does not block this progression.
