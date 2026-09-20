@@ -1,6 +1,6 @@
 # Operator Account and Sudo Reconstruction
 
-Status: SECURITY POLICY DECISION GATE.
+Status: POLICY DECIDED — account/sudo desired state promoted.
 
 ## Current live evidence
 
@@ -62,29 +62,35 @@ The current account identity is sufficient for that dependency.
 
 ## Security-policy decision
 
-One current behavior still requires explicit operator intent before it becomes canonical:
+Operator selected **A — preserve unrestricted passwordless sudo**.
 
-### A. Preserve current unrestricted passwordless sudo
+Canonical general elevation policy:
 
 ```text
 asyraf ALL=(ALL:ALL) NOPASSWD: ALL
 ```
 
-Consequence:
-- faithful current convenience;
-- noninteractive reconstruction/workflow steps can elevate without prompting;
-- broader privilege exposure if the user session or account is compromised.
+This is an explicit convenience/security trade-off accepted for the current Zenbook reconstruction baseline.
 
-### B. Keep wheel sudo, require authentication for general elevation
+The standard wheel rule may remain present as native/system policy, but the operator-specific NOPASSWD rule is the desired behavior that must be reconstructed.
 
-Use the standard wheel policy for general sudo and retain only narrowly justified command-specific passwordless rules where a later boundary proves they are needed.
+## Promoted desired state
 
-Consequence:
-- stronger privilege boundary;
-- interactive password prompts for ordinary sudo;
-- automation must not assume unrestricted passwordless elevation.
+Host-scoped account intent:
+- `desired/host/zenbook/account/operator.conf`
 
-Do not choose between A and B from current-state evidence alone. This is operator security intent.
+Host-scoped sudo policy:
+- `desired/host/zenbook/sudoers/10-asyraf-nopasswd`
+
+The account metadata records only non-secret identity needed for faithful same-machine reconstruction:
+- name `asyraf`;
+- UID/GID `1000:1000`;
+- home `/home/asyraf`;
+- shell `/bin/bash`;
+- required account-level supplementary group `wheel`;
+- password must exist, but password/hash material is external to Git.
+
+Hardware-specific groups remain outside this account payload until their owning boundaries are classified.
 
 ## Non-decisions
 

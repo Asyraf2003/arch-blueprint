@@ -9,7 +9,7 @@
 | cleanup ADR | adr/0005-cleanup-policy.md | Medium | Decision log for cleanup approach |
 | vpn ADR | adr/0006-vpn-baseline-and-secrets.md | High | Decision log for VPN + incident remediation |
 | systemd enabled units | docs/10-services-baseline.md | High | Baseline service state |
-| account / sudo | docs/11-account-sudo.md | Critical | operator identity + sudo reconstruction prerequisite; security policy decision gate |
+| account / sudo | docs/11-account-sudo.md | Critical | Zenbook operator identity + unrestricted NOPASSWD policy promoted; implementation/proof next |
 | package reconstruction | docs/12-package-reconstruction.md | Critical | Current package intent classification; policy decision gate before manifest promotion |
 | audio stack | docs/20-audio.md | High | PipeWire + WirePlumber baseline |
 | cleanup policy | docs/30-cleanup-policy.md | Medium | Rules for removing orphans safely |

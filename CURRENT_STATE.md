@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — account prerequisite selected
-Status: ACCOUNT FACTS PROVEN / SUDO SECURITY POLICY DECISION GATE
+Status: ACCOUNT + SUDO INTENT PROMOTED / BOUNDED IMPLEMENTATION NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -112,12 +112,11 @@ CONFLICT:
 - none blocking package manifest derivation.
 
 GAP:
-- operator account actual state is proven: `asyraf`, UID/GID 1000, home `/home/asyraf`, shell `/bin/bash`, member of `wheel`;
-- password state is set; password/hash contents remain out of Git;
-- current sudoers syntax is valid;
-- effective policy currently includes unrestricted `asyraf ALL=(ALL:ALL) NOPASSWD: ALL`;
-- operator must explicitly choose whether unrestricted passwordless sudo is desired reconstruction intent or whether general sudo should require authentication;
-- extra groups `input`, `i2c`, `numberpad`, and `uinput` are observed host state but remain outside the active AUR prerequisite until their owning hardware boundaries are classified.
+- operator selected unrestricted `asyraf ALL=(ALL:ALL) NOPASSWD: ALL` as desired reconstruction policy;
+- account identity + wheel membership + sudo drop-in are promoted under `desired/host/zenbook/`;
+- password secret/hash remains external to Git and must be supplied or regenerated during reconstruction;
+- bounded implementation/proof for account creation/update + sudoers materialization is not yet defined;
+- extra groups `input`, `i2c`, `numberpad`, and `uinput` remain outside this boundary until their hardware owners are classified.
 
 UNKNOWN-GAP:
 - none at the package decision level.
@@ -155,14 +154,19 @@ No package installation/removal or other live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Operator chooses the general sudo reconstruction policy:
+Define the bounded account/sudo reconstruction implementation and proof without mutating the current live machine.
 
-- **A:** preserve current `asyraf ALL=(ALL:ALL) NOPASSWD: ALL`;
-- **B:** use authenticated wheel sudo for general elevation and preserve only later-proven narrow passwordless rules.
+Required behavior:
+1. create/verify primary group `asyraf` GID 1000;
+2. create/verify user `asyraf` UID 1000, home `/home/asyraf`, shell `/bin/bash`;
+3. ensure account-level supplementary membership in `wheel`;
+4. require an operator-controlled password to exist without storing its hash/value in Git;
+5. materialize `/etc/sudoers.d/10-asyraf-nopasswd` with secure ownership/mode;
+6. validate sudo policy with `visudo`;
+7. prove effective `NOPASSWD: ALL` before AUR bootstrap depends on it.
 
-This security decision is required before promoting account/sudo desired state and before specifying whether package/AUR reconstruction may assume noninteractive sudo.
-
-Do not modify users, groups, passwords, PAM, sudoers, or package state until that decision is explicit.
+Do not absorb hardware groups, guest policy, Drive Sync, or PAM/Howdy into this implementation.
+Do not mutate the current live account during implementation specification.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
