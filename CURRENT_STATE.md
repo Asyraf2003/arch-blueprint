@@ -110,14 +110,22 @@ FACT:
 
 CONFLICT:
 - live `~/.config/nvim` is a symlink to `~/projects/arch/dotfiles/nvim`, so active Neovim config ownership is still the legacy dotfiles repository rather than arch-blueprint;
-- the active Node/npm runtime resolves through NVM (`~/.nvm/versions/node/v24.20.0/bin`) while accepted package intent also contains native `nodejs` and `npm`; exact provider intent is not yet resolved;
-- the legacy dotfiles Neovim worktree has a modified `nvim/lazy-lock.json`, so the remote repository version cannot be silently treated as the current lock state.
+- the legacy dotfiles Neovim worktree has a modified `nvim/lazy-lock.json`; the live delta is bounded to one `lazy.nvim` commit pin and must be preserved if the current live lock is promoted.
+
+FACT:
+- NVM ownership is now explicit: `~/.nvm` is a clean Git checkout of `https://github.com/nvm-sh/nvm.git`, tag `v0.40.7`, commit `f0b0c6bb0b281ceeb106c8cf9ab8fde141215092`;
+- NVM default/current Node is `v24.20.0`; active npm is `11.19.0`;
+- native `/usr/bin/node` and `/usr/bin/npm` remain pacman-owned at Node `v26.9.0` and npm `12.0.2`;
+- Neovim effective runtime resolves Node/npm through NVM and resolves LSP/formatters through Mason;
+- Mason-installed editor providers currently include gopls, intelephense, lua-language-server, typescript-language-server, HTML/CSS/JSON language servers, emmet-language-server, prettier, and stylua;
+- system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
 GAP:
-- inspect the exact live Neovim lockfile delta and classify generated/plugin-manager state versus canonical config;
-- discriminate native Node/npm versus NVM ownership before changing package or shell intent;
+- promote the active Neovim config into arch-blueprint without losing the live one-pin `lazy-lock.json` update;
+- classify `~/.local/share/nvim/lazy`, `mason`, parser/cache/state as generated/regenerable rather than canonical payload;
+- record NVM checkout/version/default-Node reconstruction intent without copying `~/.nvm` or installed Node trees into Git;
 - `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction and are explicitly deferred; current payloads are not promotable as-is;
-- remaining workstation-readiness boundaries include Neovim/dev environment, Codex/Claude provider/install ownership, services/data recovery, secrets/private recovery, and final clean reconstruction proof.
+- remaining workstation-readiness boundaries include Codex/Claude provider/install ownership, services/data recovery, secrets/private recovery, and final clean reconstruction proof.
 
 UNKNOWN-GAP:
 - none at current routing level.
@@ -228,7 +236,14 @@ Current discovery established:
 - PHP/Composer, Go/gopls, Java/Gradle/Kotlin, CMake/Meson, Python/pipx/uv currently resolve to system/native providers;
 - active Node/npm resolve through NVM v24.20.0 instead of the native package paths.
 
-Next collect only the exact live Neovim lockfile delta, Neovim Mason/generated-provider inventory, and native-vs-NVM Node discriminator. Do not mutate editor data or package state.
+The Neovim/dev ownership discriminator is now sufficient for a bounded promotion decision:
+- `init.lua` is operator-authored config;
+- the current live `lazy-lock.json` is reproducibility state and its one-pin live delta must be preserved;
+- `~/.local/share/nvim/lazy`, Mason packages/binaries, parser/cache/state are generated provider state and should be regenerated from canonical config/lock rather than copied;
+- NVM is a provider-managed upstream Git checkout and Node versions under `~/.nvm/versions` are generated/install state, not Git payload;
+- native Node/npm and system gopls remain accepted package capabilities unless an explicit later simplification decision removes them.
+
+Next promote the exact active Neovim config plus current live lock into arch-blueprint, then replace the legacy dotfiles symlink ownership with a bounded canonical deployment. Separately record NVM provider/version/default-Node reconstruction metadata; do not copy NVM trees.
 
 The deferred combined maintenance/update capability remains deferred and does not block this progression.
-Do not advance to Codex/Claude provider ownership until the Neovim/dev environment boundary is classified.
+Do not advance to Codex/Claude provider ownership until the Neovim/dev environment boundary is GREEN/CLOSED.
