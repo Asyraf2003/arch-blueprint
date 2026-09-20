@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: BOTH CONFIG PREFLIGHTS REVIEWED / ROLLBACK CAPTURE NEXT
+Status: BOTH ROLLBACK ARTIFACTS VALID / EXPLICIT APPLY APPROVAL REQUIRED
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -114,8 +114,10 @@ GAP:
 - secure-launch preflight is reviewed and clean after the canonical correction: approved delta is only removal of the `steam)` case;
 - secure-launch canonical identity is sha256:9977bb9ee466216149163432ebd0716cf03f71873b898f890dbd1e7e093de53c;
 - secure-launch reviewed live precondition is sha256:b2bd7c292afa1475115ef7b6f70fd862e78a804c7511f23c27b94ff5ef56c21a mode 0711;
-- no live mutation has occurred;
-- next step is bounded rollback capture for both reviewed live states, then explicit operator approval before apply;
+- rc.xml rollback artifact validated at `/home/asyraf/.local/state/personal-arch-v2/openbox-rcxml/rollback.pending.rwW2Ev`;
+- secure-launch rollback artifact validated at `/home/asyraf/.local/state/personal-arch-v2/secure-launch/rollback.pending.iz47fB`;
+- both live targets remained unchanged after rollback capture;
+- explicit operator approval is now required before live apply;
 - live installed Steam/Waydroid packages remain a separate cleanup mutation boundary and are not required to close reconstruction intent.
 
 UNKNOWN-GAP:
@@ -152,18 +154,23 @@ No live mutation has been authorized or performed.
 
 ## NEXT VALID STEP
 
-Prepare bounded rollback artifacts for both reviewed targets using the persisted preconditions:
+Mutation gate: wait for explicit operator approval to apply both reviewed canonical files.
 
-1. rc.xml:
-   - expect live sha256:4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889
-   - expect mode 644
-2. secure-launch:
-   - expect live sha256:b2bd7c292afa1475115ef7b6f70fd862e78a804c7511f23c27b94ff5ef56c21a
-   - expect mode 711
+Approved candidate/precondition pairs:
 
-Rollback capture may write bounded recovery state under the existing Personal Arch state root but must not mutate either managed live target.
+1. rc.xml
+   - canonical sha256:977f1b70800d0bee23beb393614c173d570d99c36f4943650ef0d5efafae44d3
+   - expected live sha256:4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889
+   - expected mode 644
+   - rollback artifact: `/home/asyraf/.local/state/personal-arch-v2/openbox-rcxml/rollback.pending.rwW2Ev`
 
-After both rollback artifacts validate, stop for explicit operator approval before apply.
+2. secure-launch
+   - canonical sha256:9977bb9ee466216149163432ebd0716cf03f71873b898f890dbd1e7e093de53c
+   - expected live sha256:b2bd7c292afa1475115ef7b6f70fd862e78a804c7511f23c27b94ff5ef56c21a
+   - expected mode 711
+   - rollback artifact: `/home/asyraf/.local/state/personal-arch-v2/secure-launch/rollback.pending.iz47fB`
+
+Do not apply either target until the operator explicitly approves the mutation.
 
 Steam/Waydroid package removal remains a separate later cleanup slice.
 
