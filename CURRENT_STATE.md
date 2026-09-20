@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: LOCAL WORKFLOW PAYLOADS GREEN/CLOSED / NEOVIM+DEV OWNERSHIP DISCOVERY ACTIVE
+Status: LOCAL WORKFLOW PAYLOADS GREEN/CLOSED / NEOVIM OWNERSHIP MIGRATION PREFLIGHT NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -121,8 +121,7 @@ FACT:
 - system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
 GAP:
-- promote the active Neovim config into arch-blueprint without losing the live one-pin `lazy-lock.json` update;
-- classify `~/.local/share/nvim/lazy`, `mason`, parser/cache/state as generated/regenerable rather than canonical payload;
+- active Neovim config is promoted into arch-blueprint, but live `~/.config/nvim` still has legacy dotfiles symlink ownership until the bounded migration is applied and proven;
 - record NVM checkout/version/default-Node reconstruction intent without copying `~/.nvm` or installed Node trees into Git;
 - `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction and are explicitly deferred; current payloads are not promotable as-is;
 - remaining workstation-readiness boundaries include Codex/Claude provider/install ownership, services/data recovery, secrets/private recovery, and final clean reconstruction proof.
@@ -243,7 +242,22 @@ The Neovim/dev ownership discriminator is now sufficient for a bounded promotion
 - NVM is a provider-managed upstream Git checkout and Node versions under `~/.nvm/versions` are generated/install state, not Git payload;
 - native Node/npm and system gopls remain accepted package capabilities unless an explicit later simplification decision removes them.
 
-Next promote the exact active Neovim config plus current live lock into arch-blueprint, then replace the legacy dotfiles symlink ownership with a bounded canonical deployment. Separately record NVM provider/version/default-Node reconstruction metadata; do not copy NVM trees.
+Operator selected KEEP exact current Neovim workflow as the reconstruction baseline. Tuning/alternate-provider work belongs to the later experiment/specialization phase.
+
+Canonical Neovim payloads now exist:
+- `desired/portable/nvim/init.lua`;
+- `desired/portable/nvim/lazy-lock.json`, preserving the reviewed live `lazy.nvim` pin.
+
+Generated state remains explicitly non-canonical:
+- `~/.local/share/nvim/lazy`;
+- `~/.local/share/nvim/mason`;
+- parser/cache/editor-generated state.
+
+A bounded ownership-migration pilot now exists at `pilot/nvim.sh`. It is fixed to `init.lua` + `lazy-lock.json` and migrates `~/.config/nvim` from the reviewed legacy dotfiles symlink to a regular materialized directory with rollback back to the symlink if proof fails.
+
+Next run `pilot/nvim.sh preflight` from a synced checkout and review the exact canonical/live batch identity and symlink target before apply.
+
+After Neovim closes, record NVM provider/version/default-Node reconstruction metadata without copying NVM trees, then close the dev-environment slice.
 
 The deferred combined maintenance/update capability remains deferred and does not block this progression.
 Do not advance to Codex/Claude provider ownership until the Neovim/dev environment boundary is GREEN/CLOSED.
