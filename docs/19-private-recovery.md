@@ -31,7 +31,11 @@ Bitwarden is the approved external private recovery owner.
 Recommended vault item:
 - `Personal Arch v2 Recovery`
 
-Store these exact files as attachments:
+Preferred representation:
+- if the Bitwarden account supports encrypted file attachments, store the files below as attachments;
+- if attachments are unavailable, store a base64 encoding of each file in separate Secure Note fields/items so exact bytes can be reconstructed without relying on copy/paste newline behavior.
+
+Store these exact private artifacts:
 1. root Drive Sync rclone config:
    - source: `/root/.config/rclone/rclone.conf`;
    - restore target: same path;
@@ -97,11 +101,11 @@ Do not create a circular dependency where Bitwarden access requires a secret tha
 Policy selection alone does not prove the private artifacts are safely recoverable.
 
 Before final clean reconstruction proof, verify:
-1. each of the three required attachments exists in the selected Bitwarden vault item;
-2. download each attachment to a temporary private directory;
+1. each of the three required private artifacts exists in Bitwarden, either as an encrypted attachment or exact base64 representation;
+2. recover each artifact into a temporary private directory;
 3. verify SHA-256 for both rclone configs against the identities above;
 4. derive the public key from the recovered SSH private key and verify its fingerprint matches the documented fingerprint;
-5. delete the temporary downloaded copies after proof.
+5. delete the temporary recovered copies after proof.
 
 The repository never receives those downloaded artifacts.
 
