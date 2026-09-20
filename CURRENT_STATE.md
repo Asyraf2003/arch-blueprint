@@ -191,8 +191,22 @@ Canonical desired payloads now exist under `desired/host/zenbook/bin/` for all s
 
 ## NEXT VALID STEP
 
-Prepare and review a bounded canonical→live deployment/proof step for `bat`, `bt`, `maria`, `pc-health`, `sai`, and `wifi`.
+A bounded fixed-target deployment pilot now exists at `pilot/local-workflow-scripts.sh` for exactly:
+- `bat`;
+- `bt`;
+- `maria`;
+- `pc-health`;
+- `sai`;
+- `wifi`.
 
-No live mutation is authorized merely by canonical promotion. Require an explicit live deployment approval before replacing `~/bin` files.
+It reuses the proven regular-file deployment class at batch scope:
+- canonical validation;
+- reviewed-live optimistic precondition;
+- bounded rollback capture;
+- staged materialization;
+- post-apply syntax/hash/mode proof;
+- one batch latest-successful receipt.
+
+Next run the pilot preflight read-only from a synced local checkout and review the canonical/live batch identities plus exact content deltas. Do not apply until that preflight is reviewed.
 
 Do not redesign `helpme` or the future combined maintenance command yet. Do not advance to Neovim, Codex, or Claude until this local-script deployment slice closes.
