@@ -50,8 +50,8 @@ Usage:
 Workflow:
   1. Fail closed unless arch-blueprint is clean and on main.
   2. Fast-forward from origin/main.
-  3. Detect drift only for explicitly mapped canonical user-space payloads.
-  4. If drift exists, show changed paths and ask before promoting live -> canonical.
+  3. Treat ~/bin as a managed operator-script boundary, plus explicit non-bin mappings.
+  4. Detect new/changed managed live files, show their diffs, and ask before promotion.
   5. Validate promoted canonical state, commit it, and push it before package mutation.
   6. Run system + AUR update.
   7. Report orphans without auto-removing them.
@@ -128,9 +128,10 @@ PRE_PULL_HEAD=$(git rev-parse HEAD)
 git pull --ff-only "$REMOTE" "$BRANCH"
 POST_PULL_HEAD=$(git rev-parse HEAD)
 
-# Explicitly owned user-space live -> canonical promotion map.
-# Provider/generated/root-owned/historical state is intentionally excluded.
-CANONICAL=(
+# Managed user-space promotion model.
+# ~/bin is a directory-level operator boundary. Historical residues remain explicitly
+# excluded; ds/secure-launch are canonical bin payloads with ~/.local/bin live targets.
+STATIC_CANONICAL=(
     'desired/portable/alacritty/alacritty.toml'
     'desired/host/zenbook/bash/bashrc'
     'desired/portable/bash/bash_profile'
@@ -140,20 +141,11 @@ CANONICAL=(
     'desired/host/zenbook/openbox/autostart'
     'desired/portable/nvim/init.lua'
     'desired/portable/nvim/lazy-lock.json'
-    'desired/host/zenbook/bin/bat'
-    'desired/host/zenbook/bin/bt'
     'desired/host/zenbook/bin/ds'
-    'desired/host/zenbook/bin/helpme'
-    'desired/host/zenbook/bin/maria'
-    'desired/host/zenbook/bin/pc-health'
-    'desired/host/zenbook/bin/sai'
     'desired/host/zenbook/bin/secure-launch'
-    'desired/host/zenbook/bin/ss'
-    'desired/host/zenbook/bin/update-pc'
-    'desired/host/zenbook/bin/wifi'
 )
 
-LIVE=(
+STATIC_LIVE=(
     "$HOME/.config/alacritty/alacritty.toml"
     "$HOME/.bashrc"
     "$HOME/.bash_profile"
@@ -163,33 +155,64 @@ LIVE=(
     "$HOME/.config/openbox/autostart"
     "$HOME/.config/nvim/init.lua"
     "$HOME/.config/nvim/lazy-lock.json"
-    "$HOME/bin/bat"
-    "$HOME/bin/bt"
     "$HOME/.local/bin/ds"
-    "$HOME/bin/helpme"
-    "$HOME/bin/maria"
-    "$HOME/bin/pc-health"
-    "$HOME/bin/sai"
     "$HOME/.local/bin/secure-launch"
-    "$HOME/bin/ss"
-    "$HOME/bin/update-pc"
-    "$HOME/bin/wifi"
 )
 
-if ((${#CANONICAL[@]} != ${#LIVE[@]})); then
-    echo 'ERROR: internal promotion map length mismatch' >&2
+BIN_CANONICAL_DIR="$REPO/desired/host/zenbook/bin"
+BIN_LIVE_DIR="$HOME/bin"
+BIN_SPECIAL_TARGETS=(ds secure-launch)
+BIN_EXCLUDED_LIVE=(
+    clean-system
+    hypr-session-init
+    livewp
+    startx
+    startx.hyprland-backup
+    update
+)
+
+if ((${#STATIC_CANONICAL[@]} != ${#STATIC_LIVE[@]})); then
+    echo 'ERROR: internal static promotion map length mismatch' >&2
     exit 21
 fi
+
+in_list() {
+    local wanted=$1 item
+    shift
+    for item in "$@"; do
+        [[ "$item" == "$wanted" ]] && return 0
+    done
+    return 1
+}
+
+canonical_bin_names() {
+    local path name
+    for path in "$BIN_CANONICAL_DIR"/*; do
+        [[ -e "$path" ]] || continue
+        name=${path##*/}
+        in_list "$name" "${BIN_SPECIAL_TARGETS[@]}" && continue
+        printf '%s\n' "$name"
+    done
+}
 
 # A canonical path changed by this pull is never eligible for live -> canonical
 # promotion in the same run. Materialize/review the new canonical state first.
 if [[ "$PRE_PULL_HEAD" != "$POST_PULL_HEAD" ]]; then
     REMOTE_CHANGED=()
-    for canonical_rel in "${CANONICAL[@]}"; do
+
+    for canonical_rel in "${STATIC_CANONICAL[@]}"; do
         if ! git diff --quiet "$PRE_PULL_HEAD" "$POST_PULL_HEAD" -- "$canonical_rel"; then
             REMOTE_CHANGED+=("$canonical_rel")
         fi
     done
+
+    while IFS= read -r name; do
+        [[ -n "$name" ]] || continue
+        canonical_rel="desired/host/zenbook/bin/$name"
+        if ! git diff --quiet "$PRE_PULL_HEAD" "$POST_PULL_HEAD" -- "$canonical_rel"; then
+            REMOTE_CHANGED+=("$canonical_rel")
+        fi
+    done < <(canonical_bin_names)
 
     if ((${#REMOTE_CHANGED[@]})); then
         echo
@@ -202,12 +225,18 @@ if [[ "$PRE_PULL_HEAD" != "$POST_PULL_HEAD" ]]; then
 fi
 
 CURRENT_STEP="drift-check"
-CHANGED_INDEXES=()
 CHANGED_CANONICAL=()
+CHANGED_LIVE=()
 
-for i in "${!CANONICAL[@]}"; do
-    canonical="$REPO/${CANONICAL[$i]}"
-    live="${LIVE[$i]}"
+add_change() {
+    CHANGED_CANONICAL+=("$1")
+    CHANGED_LIVE+=("$2")
+}
+
+# Explicit non-~/bin mappings.
+for i in "${!STATIC_CANONICAL[@]}"; do
+    canonical="$REPO/${STATIC_CANONICAL[$i]}"
+    live="${STATIC_LIVE[$i]}"
 
     [[ -f "$canonical" && ! -L "$canonical" ]] || {
         printf 'ERROR: canonical target is not a regular file: %s\n' "$canonical" >&2
@@ -219,23 +248,73 @@ for i in "${!CANONICAL[@]}"; do
     }
 
     if ! cmp -s -- "$canonical" "$live"; then
-        CHANGED_INDEXES+=("$i")
-        CHANGED_CANONICAL+=("${CANONICAL[$i]}")
+        add_change "${STATIC_CANONICAL[$i]}" "$live"
+    fi
+done
+
+# Existing canonical ~/bin payloads.
+while IFS= read -r name; do
+    [[ -n "$name" ]] || continue
+    canonical_rel="desired/host/zenbook/bin/$name"
+    canonical="$REPO/$canonical_rel"
+    live="$BIN_LIVE_DIR/$name"
+
+    [[ -f "$canonical" && ! -L "$canonical" ]] || {
+        printf 'ERROR: canonical ~/bin payload is not a regular file: %s\n' "$canonical" >&2
+        exit 22
+    }
+    [[ -f "$live" && ! -L "$live" ]] || {
+        printf 'ERROR: canonical ~/bin payload is missing/non-regular live: %s\n' "$live" >&2
+        exit 23
+    }
+
+    if ! cmp -s -- "$canonical" "$live"; then
+        add_change "$canonical_rel" "$live"
+    fi
+done < <(canonical_bin_names)
+
+# New live ~/bin payloads become candidates automatically unless explicitly excluded.
+for live in "$BIN_LIVE_DIR"/*; do
+    [[ -e "$live" ]] || continue
+    name=${live##*/}
+
+    in_list "$name" "${BIN_EXCLUDED_LIVE[@]}" && continue
+    in_list "$name" "${BIN_SPECIAL_TARGETS[@]}" && continue
+
+    [[ -f "$live" && ! -L "$live" ]] || {
+        printf 'ERROR: unmanaged ~/bin entry is not a regular file: %s\n' "$live" >&2
+        exit 29
+    }
+
+    canonical_rel="desired/host/zenbook/bin/$name"
+    canonical="$REPO/$canonical_rel"
+
+    if [[ ! -e "$canonical" ]]; then
+        [[ -x "$live" ]] || {
+            printf 'ERROR: new ~/bin candidate is not executable: %s\n' "$live" >&2
+            exit 30
+        }
+        add_change "$canonical_rel" "$live"
     fi
 done
 
 echo
 echo '=== CANONICAL DRIFT ==='
-if ((${#CHANGED_INDEXES[@]} == 0)); then
+if ((${#CHANGED_CANONICAL[@]} == 0)); then
     echo 'managed_live_drift=NONE'
 else
-    printf 'managed_live_drift=%s\n' "${#CHANGED_INDEXES[@]}"
-    for i in "${CHANGED_INDEXES[@]}"; do
-        printf '\n--- %s <- %s ---\n' "${CANONICAL[$i]}" "${LIVE[$i]}"
-        diff -u \
-            --label "canonical:${CANONICAL[$i]}" \
-            --label "live:${LIVE[$i]}" \
-            "$REPO/${CANONICAL[$i]}" "${LIVE[$i]}" || true
+    printf 'managed_live_drift=%s\n' "${#CHANGED_CANONICAL[@]}"
+    for i in "${!CHANGED_CANONICAL[@]}"; do
+        canonical_rel="${CHANGED_CANONICAL[$i]}"
+        canonical="$REPO/$canonical_rel"
+        live="${CHANGED_LIVE[$i]}"
+
+        printf '\n--- %s <- %s ---\n' "$canonical_rel" "$live"
+        if [[ -f "$canonical" ]]; then
+            diff -u --label "canonical:$canonical_rel" --label "live:$live" "$canonical" "$live" || true
+        else
+            diff -u --label "canonical:$canonical_rel (NEW)" --label "live:$live" /dev/null "$live" || true
+        fi
     done
 
     if [[ ! -t 0 ]]; then
@@ -251,12 +330,29 @@ else
     }
 
     CURRENT_STEP="canonical-promotion"
-    for i in "${CHANGED_INDEXES[@]}"; do
-        canonical="$REPO/${CANONICAL[$i]}"
-        live="${LIVE[$i]}"
-        mode=$(stat -c '%a' -- "$canonical")
+    for i in "${!CHANGED_CANONICAL[@]}"; do
+        canonical_rel="${CHANGED_CANONICAL[$i]}"
+        canonical="$REPO/$canonical_rel"
+        live="${CHANGED_LIVE[$i]}"
+
+        if [[ -e "$canonical" ]]; then
+            mode=$(stat -c '%a' -- "$canonical")
+        else
+            mode=755
+        fi
         install -m "$mode" -- "$live" "$canonical"
     done
+
+    restore_promoted_canonical() {
+        local rel
+        for rel in "${CHANGED_CANONICAL[@]}"; do
+            if git cat-file -e "HEAD:$rel" 2>/dev/null; then
+                git restore -- "$rel"
+            else
+                rm -f -- "$REPO/$rel"
+            fi
+        done
+    }
 
     validate_failed=0
     {
@@ -269,17 +365,14 @@ else
         bash pilot/openbox-autostart.sh validate
         bash pilot/nvim.sh validate
         bash pilot/local-workflow-scripts.sh validate
-        bash pilot/helpme.sh validate
         bash pilot/secure-launch.sh validate
         bash -n desired/host/zenbook/bin/ds
-        bash -n desired/host/zenbook/bin/ss
-        bash -n desired/host/zenbook/bin/update-pc
         git diff --check
     } || validate_failed=1
 
     if ((validate_failed)); then
-        git restore -- "${CHANGED_CANONICAL[@]}"
-        echo 'ERROR: promoted candidate validation failed; canonical files restored from HEAD' >&2
+        restore_promoted_canonical
+        echo 'ERROR: promoted candidate validation failed; canonical paths restored from HEAD' >&2
         exit 26
     fi
 
@@ -291,7 +384,7 @@ else
         exit 27
     fi
 
-    PROMOTED_PATHS=${#CHANGED_INDEXES[@]}
+    PROMOTED_PATHS=${#CHANGED_CANONICAL[@]}
     echo 'canonical_promotion=PUSHED'
 fi
 
