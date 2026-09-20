@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-09-20
-Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: DRIVE SYNC RECONSTRUCTION SHELL GREEN/CLOSED / DATABASE RECOVERY ARCHITECTURE NEXT
+Phase: RECONSTRUCTION READINESS — recovery ownership
+Status: DATABASE DATA CLASSIFICATION CLOSED / SECRETS+PRIVATE RECOVERY NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -120,9 +120,9 @@ FACT:
 - system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
 GAP:
-- MariaDB and PostgreSQL contain preservable application data and need an explicit portable backup/restore mechanism and recovery owner;
+- secrets/private recovery ownership remains to be classified for reconstruction-critical private inputs;
 - `clean-system` + `update`/`update-pc` remain a future combined maintenance/update capability direction and are explicitly deferred;
-- remaining workstation-readiness boundaries include database recovery architecture, secrets/private recovery ownership, and final clean reconstruction proof.
+- final clean reconstruction proof remains after private-input ownership is closed.
 
 UNKNOWN-GAP:
 - none at current routing level.
@@ -329,22 +329,33 @@ Current policy remains:
 - remote backup contents are data, not canonical config;
 - current bulk sync completion is non-blocking for blueprint readiness.
 
-Database data is now classified as preserve/recovery state:
-- MariaDB has named application databases;
-- PostgreSQL has a cleanly shut-down but used cluster.
+Local database data classification is now CLOSED and documented in `docs/17-local-database-data.md`.
 
-Operator decision on 2026-09-20:
-- do not make completion of the current long-running Drive Sync copy a blocker for blueprint/reconstruction-readiness work;
-- the blueprint must define the recovery owner, direction, required config shell, and proof boundary;
-- the actual bulk data transfer may converge gradually outside the critical reconstruction workflow;
-- reconstruction readiness means the system knows **how** to recover the data and what private/external inputs are required, not that every byte has already completed an off-machine copy at this checkpoint.
+Operator decision:
+- all workstation MariaDB/PostgreSQL contents are development/test state generated from seeds;
+- no authoritative production data exists only in these local roots;
+- real data is owned by deployed environments and can be reacquired manually when needed.
 
-Do not copy raw database directories into Git.
+Therefore:
+- local `/var/lib/mysql` and `/var/lib/postgres` contents are regenerable state, not reconstruction payload;
+- no database dump/export mechanism is required for Personal Arch reconstruction readiness;
+- application repositories plus their normal migration/seed workflows own local database recreation;
+- production-data backup/retention remains an application/infrastructure concern outside this workstation blueprint.
 
-Next classify the smallest portable backup/export/restore mechanism for MariaDB and PostgreSQL:
-- preserve application data without treating raw `/var/lib` trees as portable artifacts;
-- identify where backup artifacts should live and which layer owns encryption/private access;
-- define restore and proof steps;
-- do not wait for existing multi-week home-directory sync to finish.
+## NEXT VALID STEP
+
+Advance to **secrets/private recovery ownership**.
+
+Classify only reconstruction-critical private inputs and their recovery owners. Do not read or commit secret values.
+
+At minimum, reuse already established private boundaries such as:
+- operator password/authentication secret;
+- root rclone configuration required by Drive Sync;
+- Codex authentication/session state;
+- any SSH/GPG/cloud/project credentials that are actually necessary to regain the accepted workstation workflow.
+
+The goal is a recovery map, not a secret inventory dump.
+
+After private-input ownership is closed, advance to final clean reconstruction proof.
 
 The deferred combined maintenance/update capability remains deferred and does not block this progression.
