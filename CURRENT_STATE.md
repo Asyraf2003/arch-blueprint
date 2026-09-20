@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: RC.XML PREFLIGHT CLEAN / SECURE-LAUNCH CANONICAL FIXED / RE-PREFLIGHT NEXT
+Status: BOTH CONFIG PREFLIGHTS REVIEWED / ROLLBACK CAPTURE NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -108,11 +108,14 @@ CONFLICT:
 - none blocking the Android/Steam scope decision.
 
 GAP:
-- rc.xml preflight is clean: the only reviewed delta is removal of Steam and Android keybind blocks; live precondition remains sha256:4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889 mode 0644;
-- first secure-launch preflight exposed unintended canonical formatting/content drift in the rofi invocation and printf format in addition to the approved Steam removal;
-- that unintended canonical drift was corrected in Git at commit `2f2fa8cea69c1df2bc6bf55f5d5e9c02fca719a2`;
-- secure-launch must be re-preflighted before any apply; expected approved delta is now only removal of the `steam)` case;
+- rc.xml preflight is reviewed and clean: approved delta is only removal of Steam and Android keybind blocks;
+- rc.xml canonical identity is sha256:977f1b70800d0bee23beb393614c173d570d99c36f4943650ef0d5efafae44d3;
+- rc.xml reviewed live precondition is sha256:4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889 mode 0644;
+- secure-launch preflight is reviewed and clean after the canonical correction: approved delta is only removal of the `steam)` case;
+- secure-launch canonical identity is sha256:9977bb9ee466216149163432ebd0716cf03f71873b898f890dbd1e7e093de53c;
+- secure-launch reviewed live precondition is sha256:b2bd7c292afa1475115ef7b6f70fd862e78a804c7511f23c27b94ff5ef56c21a mode 0711;
 - no live mutation has occurred;
+- next step is bounded rollback capture for both reviewed live states, then explicit operator approval before apply;
 - live installed Steam/Waydroid packages remain a separate cleanup mutation boundary and are not required to close reconstruction intent.
 
 UNKNOWN-GAP:
@@ -149,17 +152,19 @@ No live mutation has been authorized or performed.
 
 ## NEXT VALID STEP
 
-Pull current main and rerun **only** `pilot/secure-launch.sh preflight`.
+Prepare bounded rollback artifacts for both reviewed targets using the persisted preconditions:
 
-The rc.xml preflight is already sufficient unless its live target changes.
+1. rc.xml:
+   - expect live sha256:4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889
+   - expect mode 644
+2. secure-launch:
+   - expect live sha256:b2bd7c292afa1475115ef7b6f70fd862e78a804c7511f23c27b94ff5ef56c21a
+   - expect mode 711
 
-If secure-launch now shows only removal of the Steam case:
-1. persist the reviewed preconditions;
-2. prepare bounded rollback artifacts for rc.xml and secure-launch;
-3. request explicit operator approval before live apply;
-4. apply/prove both files;
-5. then close this reopened config slice.
+Rollback capture may write bounded recovery state under the existing Personal Arch state root but must not mutate either managed live target.
 
-Steam/Waydroid package removal from the current machine is a separate live-cleanup slice after these config files return GREEN. It must not be bundled silently into config apply.
+After both rollback artifacts validate, stop for explicit operator approval before apply.
+
+Steam/Waydroid package removal remains a separate later cleanup slice.
 
 
