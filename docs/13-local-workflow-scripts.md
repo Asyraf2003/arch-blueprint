@@ -1,6 +1,6 @@
 # Local Workflow Scripts
 
-Status: LOCAL WORKFLOW PAYLOADS GREEN/CLOSED — maintenance capability explicitly deferred.
+Status: LOCAL WORKFLOW PAYLOADS GREEN/CLOSED — maintenance/update capability GREEN/CLOSED.
 
 ## Live inventory classification
 
@@ -71,17 +71,40 @@ Operator intent:
 - `wifi` — NetworkManager Wi-Fi helper; current implementation contains Zenbook interface-specific behavior;
 - `helpme` — keep the help/manual capability, but the current live payload is stale Hyprland-era content and is **not** promoted as-is. A later Openbox-aligned payload must be derived from current accepted behavior.
 
-**KEEP capability direction, current payloads not promoted**
-- `clean-system`;
-- `update`;
-- `update-pc`.
+**Maintenance/update closure**
+- the old `clean-system` and `update` payloads remain historical live residue and are not canonical reconstruction intent;
+- the old `update-pc` implementation is superseded;
+- canonical command: `desired/host/zenbook/bin/update-pc`;
+- live target: `~/bin/update-pc`;
+- deployment pilot: `pilot/update-pc.sh`.
 
-The operator intends the maintenance/update concern to become one combined command later. This is only a direction/classification decision. Do not design or implement that merged command during this slice.
+Accepted maintenance policy:
+- sync `arch-blueprint` with `git pull --ff-only` before package mutation;
+- require a clean `main` working tree;
+- detect drift only across an explicit whitelist of already-owned user-space canonical/live mappings;
+- never reverse-promote provider/generated/root-owned/historical state;
+- if the same run pulls a change to a managed canonical path, fail closed rather than overwrite it from stale live state;
+- show the full diff and require explicit interactive approval before bounded live → canonical promotion;
+- validate promoted candidates, commit, and push them before package mutation;
+- if validation or push fails, package update does not start;
+- system/AUR update uses `yay -Syu --devel`;
+- `pacman -Qdtq` is report-only and never automatic removal authorization;
+- package-cache policy is `installed:0`, `uninstalled:0`;
+- targeted user cache cleanup is limited to thumbnails and Mesa shader cache;
+- journal vacuum is optional through `--journal-days N`;
+- a per-user runtime lock prevents concurrent executions;
+- every run ends with a concise PASS/FAIL summary.
 
-Reasons current payloads are not promoted as-is:
-- `update-pc` automatically removes all `pacman -Qdtq` results, conflicting with the canonical policy that orphan status alone is not removal authorization;
-- `clean-system` and `update-pc` currently encode different package-cache retention policies;
-- therefore the current implementations are reference material for a later bounded maintenance-command decision, not reconstruction payloads yet.
+Deployment/runtime proof on 2026-09-21:
+- `update-pc` canonical = live = receipt:
+  `sha256:04d811cbc6d3a071155f9e42ae773fce32620ea269eeb08be7ee5c07f12242cd`;
+- apply: PASS;
+- post-apply proof: PASS;
+- receipt: UPDATED;
+- canonical/live/receipt relations: MATCH/MATCH/MATCH;
+- runtime: blueprint already up to date; managed live drift NONE; no package updates pending; ORPHANS=0; package cache cleanup executed with policy 0/0; targeted user cache cleanup PASS; final `UPDATE_PC=PASS`.
+
+The existing `update` wrapper may still invoke `~/bin/update-pc` on the current machine, but that wrapper is not canonical reconstruction intent. Reconstruction needs only the canonical `update-pc` command.
 
 **EXCLUDE from reconstruction intent as historical/redundant residue**
 - `hypr-session-init` — Hyprland-specific session environment/service behavior;
@@ -121,7 +144,7 @@ These six payloads are now materialized to live `~/bin` and GREEN/CLOSED.
 Deployment closure proof:
 - pilot: `pilot/local-workflow-scripts.sh`;
 - canonical batch = live batch = receipt:
-  `sha256:16e69048aaa5196e3e27a6972e99aac202afced61d03735927d9e3d9699b06f0`;
+  `sha256:596704d1fc8778eecffa4f233497d3b24169f9ac64023dfd328a03bf0c08db73`;
 - apply: PASS;
 - post-apply proof: PASS;
 - receipt: UPDATED;
@@ -140,13 +163,9 @@ The `helpme` capability is now GREEN/CLOSED:
 - receipt: UPDATED;
 - live payload is now Openbox-aligned and no longer carries Hyprland/Steam/Waydroid workflow instructions.
 
-The only intentionally unfinished local-workflow concern is maintenance/update:
-- keep the capability direction;
-- later combine `clean-system` with `update`/`update-pc`;
-- current implementations remain non-canonical reference material;
-- this concern is explicitly deferred and does not block progression to the next workstation-readiness boundary.
+Maintenance/update is now GREEN/CLOSED through the canonical hardened `update-pc` workflow documented above.
 
-Historical Hyprland/redundant residues remain excluded unless a later mutation explicitly removes them.
+Historical Hyprland/redundant residues and the superseded `clean-system`/`update` live files remain excluded unless a later mutation explicitly removes them. Their presence is not reconstruction intent.
 
 
 ## Green closure
