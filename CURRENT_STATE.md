@@ -99,7 +99,7 @@ FACT:
 - package reconstruction is the active prerequisite boundary;
 - package files under `core/packages/` are evidence snapshots, not authoritative install intent;
 - current live package evidence from 2026-09-20 is persisted in `core/packages/pacman.explicit.txt`, `core/packages/pacman.foreign.txt`, and `core/packages/orphans.txt`; Git history preserves the superseded January snapshot;
-- current live evidence contains 126 explicitly installed native packages, 10 explicitly installed foreign packages, and one current orphan: `pamtester-debug`;
+- current live evidence contains 125 explicitly installed native packages, 10 explicitly installed foreign packages, and one current orphan: `pamtester-debug`;
 - `docs/12-package-reconstruction.md` separates packages already justified by accepted contracts from workstation/tooling candidates;
 - operator selected Model A: faithful workstation baseline;
 - the reconstruction target is the accepted working workstation, not merely technical boot GREEN;
