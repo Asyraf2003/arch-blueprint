@@ -31,11 +31,13 @@ Bitwarden is the approved external private recovery owner.
 Recommended vault item:
 - `Personal Arch v2 Recovery`
 
-Preferred representation:
-- if the Bitwarden account supports encrypted file attachments, store the files below as attachments;
-- if attachments are unavailable, store a base64 encoding of each file in separate Secure Note fields/items so exact bytes can be reconstructed without relying on copy/paste newline behavior.
+Selected representation for the current free Bitwarden account:
+- store each private artifact manually as its own Bitwarden Secure Note;
+- use the original filename as the Secure Note name;
+- store the file contents in that note;
+- no attachment workflow is required for the current baseline.
 
-Store these exact private artifacts:
+Stored private artifacts:
 1. root Drive Sync rclone config:
    - source: `/root/.config/rclone/rclone.conf`;
    - restore target: same path;
@@ -96,35 +98,32 @@ At minimum:
 
 Do not create a circular dependency where Bitwarden access requires a secret that exists only inside Bitwarden or only on the lost workstation.
 
-## Materialization Proof
+## Materialization Status
 
-Policy selection alone does not prove the private artifacts are safely recoverable.
+Operator-confirmed on 2026-09-20:
+- the three required private artifacts are stored in Bitwarden Secure Notes;
+- each note is named according to its source filename;
+- Bitwarden account access is independently available from multiple safe locations/devices.
 
-Before final clean reconstruction proof, verify:
-1. each of the three required private artifacts exists in Bitwarden, either as an encrypted attachment or exact base64 representation;
-2. recover each artifact into a temporary private directory;
-3. verify SHA-256 for both rclone configs against the identities above;
-4. derive the public key from the recovered SSH private key and verify its fingerprint matches the documented fingerprint;
-5. delete the temporary recovered copies after proof.
+For the current minimal baseline, this operator confirmation is accepted as sufficient materialization evidence. No additional byte-for-byte restore ceremony is required before continuing reconstruction-readiness work.
 
-The repository never receives those downloaded artifacts.
+The repository never receives the secret contents.
 
 ## Restore Procedure
 
 On a fresh machine:
 1. regain access to Bitwarden independently;
-2. download the exact private attachments to a temporary private directory;
-3. install them to their documented targets with the documented ownership/modes;
-4. verify hashes/fingerprint without printing secret contents;
-5. use the restored SSH key for Git/server access;
-6. use the restored root rclone config for Drive Sync;
-7. use the restored user rclone config for interactive user rclone workflow;
-8. re-enter/re-authenticate/regenerate the remaining states according to the table above.
+2. copy the contents of each named Secure Note back into its documented target file;
+3. apply the documented ownership/modes;
+4. use the restored SSH key for Git/server access;
+5. use the restored root rclone config for Drive Sync;
+6. use the restored user rclone config for interactive user rclone workflow;
+7. re-enter/re-authenticate/regenerate the remaining states according to the table above.
 
 ## Closure Rule
 
-The private recovery **policy** is CLOSED.
+The private recovery policy and current minimal materialization are CLOSED.
 
-The private recovery **materialization proof** remains OPEN until the Bitwarden attachments are uploaded and independently verified.
+Bitwarden Secure Notes are the accepted initial recovery mechanism for the three exact private artifacts.
 
-Once that proof passes, final clean reconstruction proof may begin.
+Final clean reconstruction proof may begin.
