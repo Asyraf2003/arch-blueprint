@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — package boundary selected
-Status: ACTIVE READ-ONLY SLICE / PACKAGE RECONSTRUCTION INTENT NOT CANONICAL
+Status: PACKAGE POLICY DECISION GATE / NO INSTALL MANIFEST PROMOTED
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -94,27 +94,25 @@ The secure-launch/PAM/Howdy boundary remains closed for this slice unless new ca
 ## EPISTEMIC STATE
 
 FACT:
-- project architecture and bounded deployment semantics remain closed sufficiently to continue toward reconstruction proof;
 - managed user-config boundaries remain GREEN/CLOSED;
 - boot reconstruction guidance is canonicalized to the proven direct-UKI + Secure Boot + LUKS/TPM2 model;
 - package reconstruction is the active prerequisite boundary;
-- repository package files under `core/packages/` are historical evidence from 2026-01-18, not authoritative fresh-install intent;
-- current live explicit native package inventory has been captured from `pacman -Qqen`;
-- current live explicit foreign package inventory has been captured from `pacman -Qqem`;
-- current live orphan set from `pacman -Qdtq` contains only `pamtester-debug`;
-- current explicit foreign packages are: `brave-bin`, `chatgpt-debug`, `chatgpt-desktop`, `debtap`, `howdy-git`, `pamtester`, `python-dlib`, `python-inquirerpy`, `waydroid-script-git`, and `yay`;
-- the current explicit native package inventory materially differs from the January snapshot and reflects the current Arch/UKI/Openbox/development environment;
-- package presence alone does not prove reconstruction intent.
+- January 2026 package files under `core/packages/` are historical evidence, not authoritative install intent;
+- current live evidence contains 126 explicitly installed native packages, 10 explicitly installed foreign packages, and one current orphan: `pamtester-debug`;
+- `docs/12-package-reconstruction.md` classifies packages already justified by accepted boot/desktop/network/audio contracts separately from workstation/tooling packages whose mandatory reconstruction status is not yet operator-approved;
+- canonical Openbox state directly establishes package capabilities including Openbox/X11, Alacritty, Thunar, rofi/rofimoji/xclip, brightness control, media control, Brave/Chromium, OBS, Spotify, Steam, Telegram, and ChatGPT launch paths;
+- package presence alone does not prove permanent reconstruction intent.
 
 CONFLICT:
-- historical package snapshots conflict with newer repository decisions and current live state; they remain evidence only.
+- none requiring more discovery before the current policy gate.
 
 GAP:
-- classify the current explicit package set by causal ownership: base/boot/storage/security, desktop/session, service/runtime, development/workload, foreign/AUR, and residue/optional;
-- determine the smallest canonical package reconstruction manifest that faithfully restores accepted current behavior without promoting every incidental explicit package to permanent intent.
+- operator must define whether the scope goal "restore environment kerja < 2 jam" means:
+  - Model A: faithful workstation baseline, including accepted current development/tooling/operator environment; or
+  - Model B: minimal system baseline, where development/diagnostic/workload packages remain optional after technical GREEN.
 
 UNKNOWN-GAP:
-- none at the package routing level. Use repository decisions and current boundary ownership before requesting further live package probes.
+- none at the package decision level.
 
 ## DEFERRED / INTERRUPTS
 
@@ -129,32 +127,28 @@ These remain P2 and are not permission to interrupt the reconstruction-readiness
 
 The user-config and boot reconstruction boundaries remain closed/canonicalized.
 
-Package reconstruction is the active read-only slice.
-
-Current live evidence now exists for:
-- explicitly installed native packages;
-- explicitly installed foreign packages;
-- current orphan packages.
-
-The January 2026 package files remain historical evidence and must not be used as a blind install manifest.
+Package reconstruction evidence and classification are sufficient for a policy decision:
+- old package snapshots are historical only;
+- current live native/foreign/orphan inventories are known;
+- already-justified baseline capabilities are separated from unresolved workstation/tooling candidates in `docs/12-package-reconstruction.md`;
+- no canonical install manifest has been promoted.
 
 No package installation/removal or other live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Classify the current live package set against existing repository boundaries and accepted behavior.
+Operator chooses the package reconstruction policy:
 
-Repository evidence must be used first to identify packages already justified by:
-- base/boot/storage/security ownership;
-- desktop/session/user-config contracts;
-- enabled services and network/audio boundaries;
-- documented development/workload requirements;
-- foreign/AUR workflows.
+- **Model A — faithful workstation baseline:** fresh reconstruction should restore the accepted development/tooling/operator environment as part of the <2 hour work-environment goal; exclude debug/residue only by explicit evidence.
+- **Model B — minimal system baseline:** fresh reconstruction only guarantees proven OS/boot/desktop/network/audio contracts; development/diagnostic/workload packages remain optional afterward.
 
-Only unresolved intent that cannot be derived from current decisions should return to the operator.
+After the decision:
+1. derive the concrete native and foreign package intent from the current classified inventory;
+2. exclude known historical/debug/residue state;
+3. promote the resulting bounded package manifest;
+4. prove that its package sources/bootstrap path are reconstructable.
 
-Do not install/remove packages while classifying.
-Do not treat `pamtester-debug` as removable merely because it is currently orphaned.
+Do not run more broad package discovery before this policy decision.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
