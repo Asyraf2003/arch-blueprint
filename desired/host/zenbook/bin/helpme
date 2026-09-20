@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cat <<'HELP'
+ZENBOOK ARCH — QUICK HELP
+=========================
+
+SESSION
+  startx
+    Mulai sesi Openbox dari TTY melalui canonical ~/.xinitrc.
+
+APPS
+  SUPER + Enter
+    Buka Alacritty.
+
+  SUPER + B
+    Buka Brave.
+
+  SUPER + C
+    Buka Chromium.
+
+  SUPER + F
+    Buka Thunar.
+
+  SUPER + O
+    Buka OBS Studio.
+
+  SUPER + S
+    Buka Spotify.
+
+  SUPER + T
+    Buka Telegram.
+
+  SUPER + W
+    Buka WhatsApp Web.
+
+WINDOW
+  Alt + F4
+    Tutup window aktif.
+
+  Alt + Tab
+    Fokus window berikutnya.
+
+  Alt + Shift + Tab
+    Fokus window sebelumnya.
+
+  Alt + M
+    Toggle maximize.
+
+  Alt + Space
+    Buka client menu Openbox.
+
+  SUPER + Left/Right
+    Tempatkan window ke separuh kiri/kanan layar.
+
+  SUPER + Up/Down
+    Tempatkan window ke separuh atas/bawah layar.
+
+  SUPER + Shift + Arrow
+    Tempatkan window ke salah satu kuadran layar.
+
+  Alt + drag mouse kiri
+    Geser window.
+
+  Alt + drag mouse kanan
+    Resize window.
+
+DESKTOPS
+  SUPER + 1 ... 4
+    Pindah ke desktop 1 ... 4.
+
+  SUPER + Shift + 1 ... 4
+    Kirim window aktif ke desktop tujuan tanpa ikut berpindah.
+
+  SUPER + F1 ... F4
+    Alternatif pindah ke desktop 1 ... 4.
+
+  Ctrl + Alt + Arrow
+    Pindah desktop secara arah.
+
+  Shift + Alt + Arrow
+    Kirim window ke desktop secara arah.
+
+  SUPER + D
+    Toggle show desktop.
+
+SCREENSHOT
+  Print
+    Screenshot seluruh layar.
+
+  Alt + Print
+    Screenshot window aktif.
+
+  Shift + Print
+    Pilih area screenshot.
+
+INPUT / MEDIA
+  F8 / SUPER + Period
+    Buka emoji picker.
+
+  Tombol volume
+    Mute / turunkan / naikkan volume.
+
+  Tombol mic mute
+    Toggle mute microphone.
+
+  Tombol brightness
+    Turunkan / naikkan brightness.
+
+  Tombol media
+    Previous / play-pause / next.
+
+POWER
+  SUPER + R
+    Reboot.
+
+  SUPER + Q
+    Power off.
+
+  SUPER + Shift + Q
+    Suspend.
+
+BATTERY
+  bat status
+    Lihat battery, charging state, dan charge limit.
+
+  bat desk
+    Set charge limit 60%.
+
+  bat mobile
+    Set charge limit 80%.
+
+  bat full
+    Set charge limit 100%.
+
+BLUETOOTH
+  bt status
+    Lihat status Bluetooth.
+
+  bt on | bt off
+    Nyalakan / matikan Bluetooth.
+
+  bt scan [seconds]
+    Scan device Bluetooth.
+
+  bt list | bt paired
+    Lihat device yang terdeteksi / paired.
+
+  bt connect <MAC> | bt disconnect <MAC>
+    Connect / disconnect device.
+
+  bt pair <MAC> | bt trust <MAC> | bt untrust <MAC>
+    Kelola pairing dan trust.
+
+  bt info <MAC> | bt remove <MAC>
+    Lihat info / hapus device.
+
+WI-FI
+  wifi status
+    Lihat status Wi-Fi dan koneksi aktif.
+
+  wifi on | wifi off
+    Nyalakan / matikan Wi-Fi.
+
+  wifi list
+    Lihat jaringan Wi-Fi yang tersedia.
+
+  wifi saved
+    Lihat profile Wi-Fi tersimpan.
+
+  wifi connect "SSID" [PASSWORD]
+    Connect ke Wi-Fi.
+
+  wifi disconnect
+    Disconnect interface Wi-Fi Zenbook.
+
+  wifi forget "PROFILE"
+    Hapus profile tersimpan.
+
+  wifi pass "PROFILE"
+    Tampilkan password profile Wi-Fi tersimpan.
+
+LOCAL WEB STACK
+  maria start | maria stop | maria restart
+    Kontrol MariaDB + PHP-FPM + nginx.
+
+  maria stackstatus
+    Lihat status ketiga service.
+
+  maria status
+  maria phpstatus
+  maria nginxstatus
+    Lihat status service tertentu.
+
+SYSTEM HEALTH
+  pc-health
+    Read-only check untuk RAM, zram, root storage, dan NVMe health.
+
+GIT
+  sai pull
+    Git pull pada repository aktif.
+
+  sai push [optional commit message]
+    Stage semua perubahan, buat commit bila diperlukan, lalu push.
+
+NOTES
+  - Window manager saat ini: Openbox.
+  - Desktop aktif: 4.
+  - Steam dan Android/Waydroid tidak termasuk baseline reconstruction saat ini.
+  - Command maintenance/update gabungan masih deferred dan belum menjadi canonical workflow.
+HELP
