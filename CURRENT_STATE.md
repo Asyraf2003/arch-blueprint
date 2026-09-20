@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: DEVELOPMENT ENVIRONMENT GREEN/CLOSED / CODEX+CLAUDE OWNERSHIP NEXT
+Status: AI CODING PROVIDER OWNERSHIP CLOSED / SERVICES+DATA RECOVERY NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -122,7 +122,7 @@ FACT:
 
 GAP:
 - `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction and are explicitly deferred; current payloads are not promotable as-is;
-- remaining workstation-readiness boundaries include Codex/Claude provider/install ownership, services/data recovery, secrets/private recovery, and final clean reconstruction proof.
+- remaining workstation-readiness boundaries include services/data recovery, secrets/private recovery, and final clean reconstruction proof.
 
 UNKNOWN-GAP:
 - none at current routing level.
@@ -267,12 +267,36 @@ Development-environment ownership is documented in `docs/14-development-environm
 - accepted NVM default Node is `24.20.0`;
 - native Node/npm/gopls package capabilities remain accepted and are not removed merely because overlapping providers exist.
 
+## AI CODING PROVIDER OWNERSHIP
+
+Provider/install ownership is documented in `docs/15-ai-coding-provider-ownership.md`.
+
+Codex:
+- live executable is provider-managed standalone state under `~/.codex/packages/standalone`;
+- current observed version: `0.155.1`;
+- `~/.local/bin/codex` is a provider-managed symlink;
+- no pacman ownership;
+- reconstruct through the official OpenAI standalone installer rather than copying installation trees.
+
+Claude:
+- current local command/root/launcher state is ABSENT;
+- accepted workstation capability remains;
+- reconstruct through Anthropic's official provider when materialized;
+- do not invent a local payload merely because the capability is desired.
+
+Authentication/session/private state for both remains explicitly outside this boundary.
+
 ## NEXT VALID STEP
 
-Advance to **Codex/Claude provider/install ownership**.
+Advance to **services/data recovery ownership**.
 
-Classify the actual local installation/provider lifecycle for both accepted AI coding workflows without inspecting or copying private authentication material. Determine executable path, package/provider owner, version/source, and regeneration/install path only.
+Start read-only by identifying only service/data boundaries that matter to the accepted workstation workflow and that cannot be reconstructed solely from the already-GREEN package/config layers.
 
-Do not inspect tokens, credentials, session files, or private prompts/config unless later explicitly required for the separate secrets/private recovery boundary.
+Prioritize currently referenced state such as:
+- user/system services invoked by accepted scripts;
+- local database/service data where preserving content matters;
+- external sync/data owners already referenced by accepted workflows.
+
+Do not dump databases, copy private data, or inspect secrets during discovery. First classify ownership and recovery source.
 
 The deferred combined maintenance/update capability remains deferred and does not block this progression.
