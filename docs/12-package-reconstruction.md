@@ -1,6 +1,6 @@
 # Package Reconstruction Classification
 
-Status: DECISION GATE — no install manifest is canonical yet.
+Status: MODEL A SELECTED — current package evidence refreshed; canonical install manifest not yet promoted.
 
 ## Authority
 
@@ -9,16 +9,16 @@ Package lifecycle remains Arch-native:
 - foreign/AUR packages retain their native/AUR build-install lifecycle;
 - Git should record operator-approved package intent, not pretend to replace pacman.
 
-Historical files under `core/packages/` are point-in-time evidence only.
+`core/packages/` is point-in-time package evidence, not canonical desired state. Git history preserves earlier snapshots; the working-tree files are refreshed from the latest reviewed live inventory when that evidence materially changes.
 
 ## Current live evidence
 
-Captured on 2026-09-20:
-- 126 explicitly installed native/repository packages;
-- 10 explicitly installed foreign packages;
-- current orphan set: `pamtester-debug`.
+Captured on 2026-09-20 and persisted into `core/packages/`:
+- `pacman.explicit.txt`: current union of explicitly installed native + foreign packages;
+- `pacman.foreign.txt`: current explicitly installed foreign packages;
+- `orphans.txt`: current orphan set, currently only `pamtester-debug`.
 
-The January 2026 package snapshots are stale against both current live state and newer repository decisions.
+The previous January 2026 snapshot remains available through Git history and must not be treated as current state. These refreshed files are still evidence, not the final Model A install manifest.
 
 ## Already-justified package capabilities
 

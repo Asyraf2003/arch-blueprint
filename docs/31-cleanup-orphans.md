@@ -184,7 +184,14 @@ Decision:
 
 # Cleanup Phase Summary
 
-Current orphan snapshot (core/packages/orphans.txt) is now a KEEP set:
-- These packages are marked orphan by pacman, but are required by workflow/runtime based on evidence (tools present, imports OK, plugin detected).
-- Policy: do not remove remaining orphans unless new evidence shows they are unused.
+This document preserves historical cleanup decisions and evidence.
 
+The live orphan evidence has changed since the original cleanup pass. Current `core/packages/orphans.txt` was refreshed from `pacman -Qdtq` on 2026-09-20 and currently contains only:
+- `pamtester-debug`
+
+Do not reinterpret the older KEEP/REMOVED decisions above as a claim that those packages are still current orphans.
+
+Current policy remains:
+- orphan status alone is not removal authorization;
+- classify current usage/ownership first;
+- do not remove `pamtester-debug` merely because pacman currently marks it orphaned.

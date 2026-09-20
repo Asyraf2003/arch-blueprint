@@ -97,7 +97,8 @@ FACT:
 - managed user-config boundaries remain GREEN/CLOSED;
 - boot reconstruction guidance is canonicalized to the proven direct-UKI + Secure Boot + LUKS/TPM2 model;
 - package reconstruction is the active prerequisite boundary;
-- January 2026 package files under `core/packages/` are historical evidence, not authoritative install intent;
+- package files under `core/packages/` are evidence snapshots, not authoritative install intent;
+- current live package evidence from 2026-09-20 is persisted in `core/packages/pacman.explicit.txt`, `core/packages/pacman.foreign.txt`, and `core/packages/orphans.txt`; Git history preserves the superseded January snapshot;
 - current live evidence contains 126 explicitly installed native packages, 10 explicitly installed foreign packages, and one current orphan: `pamtester-debug`;
 - `docs/12-package-reconstruction.md` separates packages already justified by accepted contracts from workstation/tooling candidates;
 - operator selected Model A: faithful workstation baseline;
@@ -149,7 +150,7 @@ No package installation/removal or other live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Derive the concrete Model A package manifest from the current classified inventory.
+Derive the concrete Model A package manifest from the now-persisted current package evidence.
 
 1. include package capabilities already required by closed contracts;
 2. include accepted workstation development/tooling capabilities consistent with Model A;
@@ -157,6 +158,7 @@ Derive the concrete Model A package manifest from the current classified invento
 4. isolate only genuinely ambiguous packages for operator intent;
 5. promote the bounded native/foreign package manifest only after that classification is complete.
 
+Do not request the same broad package inventory again unless contradictory/stale evidence appears.
 Do not widen into project-data/secret-provider implementation while package manifest derivation is active; those are later reconstruction boundaries.
 
 ## WHAT MUST NOT BE REDISCOVERED
