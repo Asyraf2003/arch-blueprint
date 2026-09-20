@@ -1,0 +1,6 @@
+[Unit]
+Description=Encrypted Google Drive backup for /home/asyraf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sudo -n /usr/local/libexec/arch-drive-sync

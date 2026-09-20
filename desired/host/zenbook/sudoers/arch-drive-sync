@@ -1,0 +1,1 @@
+asyraf ALL=(root) NOPASSWD: /usr/local/libexec/arch-drive-sync

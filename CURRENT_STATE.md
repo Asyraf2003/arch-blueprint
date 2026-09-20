@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: AI CODING PROVIDER OWNERSHIP CLOSED / SERVICES+DATA RECOVERY DISCOVERY ACTIVE
+Status: DRIVE SYNC RECONSTRUCTION SHELL GREEN/CLOSED / DATABASE RECOVERY ARCHITECTURE NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -109,8 +109,7 @@ FACT:
 - excluded Steam/Waydroid live package/runtime/data state has been removed and independently proven absent; `pamtester-debug` remains the sole orphan and is pre-existing/unrelated to this cleanup.
 
 CONFLICT:
-- live `~/.config/nvim` is a symlink to `~/projects/arch/dotfiles/nvim`, so active Neovim config ownership is still the legacy dotfiles repository rather than arch-blueprint;
-- the legacy dotfiles Neovim worktree has a modified `nvim/lazy-lock.json`; the live delta is bounded to one `lazy.nvim` commit pin and must be preserved if the current live lock is promoted.
+- none at the current routing boundary.
 
 FACT:
 - NVM ownership is now explicit: `~/.nvm` is a clean Git checkout of `https://github.com/nvm-sh/nvm.git`, tag `v0.40.7`, commit `f0b0c6bb0b281ceeb106c8cf9ab8fde141215092`;
@@ -121,10 +120,9 @@ FACT:
 - system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
 GAP:
-- Drive Sync payloads are fully classified but not yet canonicalized under arch-blueprint;
-- MariaDB and PostgreSQL contain preservable application data; reconstruction readiness requires an explicit recovery mechanism/owner, but completion of the full data transfer is not a prerequisite for closing the blueprint itself.
-- `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction and are explicitly deferred; current payloads are not promotable as-is;
-- remaining workstation-readiness boundaries include services/data recovery, secrets/private recovery, and final clean reconstruction proof.
+- MariaDB and PostgreSQL contain preservable application data and need an explicit portable backup/restore mechanism and recovery owner;
+- `clean-system` + `update`/`update-pc` remain a future combined maintenance/update capability direction and are explicitly deferred;
+- remaining workstation-readiness boundaries include database recovery architecture, secrets/private recovery ownership, and final clean reconstruction proof.
 
 UNKNOWN-GAP:
 - none at current routing level.
@@ -290,7 +288,7 @@ Authentication/session/private state for both remains explicitly outside this bo
 
 ## NEXT VALID STEP
 
-The active boundary is **services/data recovery ownership**.
+The active boundary is **database recovery architecture**.
 
 Current read-only discovery established:
 - MariaDB, PHP-FPM, nginx, PostgreSQL, Docker, and containerd units are installed but disabled/inactive;
@@ -315,13 +313,21 @@ Drive Sync runtime process ownership is now sufficiently classified:
 - this proves the long-running oneshot is executing the intended child path rather than being stuck at the wrapper/sudo boundary;
 - the snapshot does not prove transfer progress or throughput, so no stronger health claim is made.
 
-The reconstruction intent for Drive Sync is therefore:
-- canonicalize the two user units, root-owned `/usr/local/libexec/arch-drive-sync`, and narrow sudoers rule as one host-scoped slice;
-- preserve current enablement policy: timer available but not enabled by default;
-- keep `/root/.config/rclone/rclone.conf` outside Git as private recovery state;
-- do not copy remote backup contents into the repository.
+The Drive Sync reconstruction shell is now GREEN/CLOSED and documented in `docs/16-drive-sync-reconstruction.md`.
 
-Before promotion, capture exact file modes and hashes for the two unit files and sudoers rule so canonical bytes/modes can be proven.
+Canonical host-scoped payloads now include:
+- `desired/host/zenbook/systemd/user/drive-sync.service`;
+- `desired/host/zenbook/systemd/user/drive-sync.timer`;
+- `desired/host/zenbook/libexec/arch-drive-sync`;
+- `desired/host/zenbook/sudoers/arch-drive-sync`.
+
+Promotion used the exact reviewed live bytes. Live ownership/modes and static validation were already proven, so no live rewrite was required merely to establish canonical ownership.
+
+Current policy remains:
+- timer available but not enabled by default;
+- `/root/.config/rclone/rclone.conf` is private recovery state outside Git;
+- remote backup contents are data, not canonical config;
+- current bulk sync completion is non-blocking for blueprint readiness.
 
 Database data is now classified as preserve/recovery state:
 - MariaDB has named application databases;
@@ -333,6 +339,12 @@ Operator decision on 2026-09-20:
 - the actual bulk data transfer may converge gradually outside the critical reconstruction workflow;
 - reconstruction readiness means the system knows **how** to recover the data and what private/external inputs are required, not that every byte has already completed an off-machine copy at this checkpoint.
 
-Do not copy raw database directories into Git. Exact backup/export/restore mechanics may be selected as the next bounded data-recovery design decision.
+Do not copy raw database directories into Git.
+
+Next classify the smallest portable backup/export/restore mechanism for MariaDB and PostgreSQL:
+- preserve application data without treating raw `/var/lib` trees as portable artifacts;
+- identify where backup artifacts should live and which layer owns encryption/private access;
+- define restore and proof steps;
+- do not wait for existing multi-week home-directory sync to finish.
 
 The deferred combined maintenance/update capability remains deferred and does not block this progression.

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+exec 9>/run/lock/arch-drive-sync.lock
+flock -n 9 || exit 0
+
+exec /usr/bin/rclone copy \
+  /home/asyraf \
+  ArchBackupCrypt:home \
+  --config /root/.config/rclone/rclone.conf \
+  --links \
+  --create-empty-src-dirs \
+  --stats 30s \
+  --stats-one-line
