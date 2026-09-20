@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — package boundary selected
-Status: PACKAGE POLICY DECISION GATE / NO INSTALL MANIFEST PROMOTED
+Status: MODEL A SELECTED / PACKAGE MANIFEST DERIVATION NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -99,17 +99,20 @@ FACT:
 - package reconstruction is the active prerequisite boundary;
 - January 2026 package files under `core/packages/` are historical evidence, not authoritative install intent;
 - current live evidence contains 126 explicitly installed native packages, 10 explicitly installed foreign packages, and one current orphan: `pamtester-debug`;
-- `docs/12-package-reconstruction.md` classifies packages already justified by accepted boot/desktop/network/audio contracts separately from workstation/tooling packages whose mandatory reconstruction status is not yet operator-approved;
-- canonical Openbox state directly establishes package capabilities including Openbox/X11, Alacritty, Thunar, rofi/rofimoji/xclip, brightness control, media control, Brave/Chromium, OBS, Spotify, Steam, Telegram, and ChatGPT launch paths;
-- package presence alone does not prove permanent reconstruction intent.
+- `docs/12-package-reconstruction.md` separates packages already justified by accepted contracts from workstation/tooling candidates;
+- operator selected Model A: faithful workstation baseline;
+- the reconstruction target is the accepted working workstation, not merely technical boot GREEN;
+- Model A does not authorize blind cloning of current packages/files: debug, residue, generated, secret, private, and incidental state still require correct ownership/classification;
+- package state is one layer of workstation reconstruction alongside canonical configuration, operator scripts, editor/dev environment, authoritative project sources, and explicitly classified secret/private recovery inputs;
+- exact external recovery providers for project-private data and environment/secrets are not decided by the Model A package-policy decision.
 
 CONFLICT:
-- none requiring more discovery before the current policy gate.
+- none blocking package manifest derivation.
 
 GAP:
-- operator must define whether the scope goal "restore environment kerja < 2 jam" means:
-  - Model A: faithful workstation baseline, including accepted current development/tooling/operator environment; or
-  - Model B: minimal system baseline, where development/diagnostic/workload packages remain optional after technical GREEN.
+- derive the concrete native and foreign package intent under Model A;
+- exclude known debug/residue/historical state;
+- identify package candidates whose role still cannot be derived from accepted workstation behavior before promoting the manifest.
 
 UNKNOWN-GAP:
 - none at the package decision level.
@@ -127,28 +130,33 @@ These remain P2 and are not permission to interrupt the reconstruction-readiness
 
 The user-config and boot reconstruction boundaries remain closed/canonicalized.
 
-Package reconstruction evidence and classification are sufficient for a policy decision:
-- old package snapshots are historical only;
-- current live native/foreign/orphan inventories are known;
-- already-justified baseline capabilities are separated from unresolved workstation/tooling candidates in `docs/12-package-reconstruction.md`;
-- no canonical install manifest has been promoted.
+Package reconstruction policy is now decided:
+- **Model A — faithful workstation baseline**;
+- fresh reconstruction should return the accepted work environment, including development/tooling/operator capabilities, rather than stopping at a minimal desktop;
+- this remains intent-driven, not a blind clone of every currently installed package or local file.
+
+The wider workstation reconstruction model is:
+- packages via native package lifecycle;
+- canonical configuration via explicit project ownership;
+- accepted local scripts/workflow tools via an explicit source of truth;
+- editor/dev environment as accepted workstation state;
+- project source from authoritative project repositories/sources;
+- private/project data and secrets through explicitly selected external recovery/regeneration paths;
+- generated/cache/incidental state excluded unless a boundary proves otherwise.
 
 No package installation/removal or other live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Operator chooses the package reconstruction policy:
+Derive the concrete Model A package manifest from the current classified inventory.
 
-- **Model A — faithful workstation baseline:** fresh reconstruction should restore the accepted development/tooling/operator environment as part of the <2 hour work-environment goal; exclude debug/residue only by explicit evidence.
-- **Model B — minimal system baseline:** fresh reconstruction only guarantees proven OS/boot/desktop/network/audio contracts; development/diagnostic/workload packages remain optional afterward.
+1. include package capabilities already required by closed contracts;
+2. include accepted workstation development/tooling capabilities consistent with Model A;
+3. exclude known debug packages and historical residue unless separately justified;
+4. isolate only genuinely ambiguous packages for operator intent;
+5. promote the bounded native/foreign package manifest only after that classification is complete.
 
-After the decision:
-1. derive the concrete native and foreign package intent from the current classified inventory;
-2. exclude known historical/debug/residue state;
-3. promote the resulting bounded package manifest;
-4. prove that its package sources/bootstrap path are reconstructable.
-
-Do not run more broad package discovery before this policy decision.
+Do not widen into project-data/secret-provider implementation while package manifest derivation is active; those are later reconstruction boundaries.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
