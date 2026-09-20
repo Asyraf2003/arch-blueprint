@@ -220,6 +220,12 @@ Do not copy arbitrary local binaries/scripts merely because they exist.
 
 Neovim configuration, language toolchains, editor integrations, and similar working-environment state are part of the faithful workstation target when accepted as current workflow.
 
+The accepted workstation capability target also includes local AI coding tools used by the operator, specifically:
+- OpenAI Codex local/CLI workflow;
+- Claude local/CLI workflow.
+
+This records required workstation capabilities, not a guessed package/install mechanism. Their exact provider, install source, authentication, and private credential recovery remain separate boundaries to classify.
+
 Their concrete source of truth still needs boundary-by-boundary classification; this decision does not silently promote unknown local state.
 
 ### 5. Project source/data
