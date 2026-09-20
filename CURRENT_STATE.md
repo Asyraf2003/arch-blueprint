@@ -112,8 +112,9 @@ CONFLICT:
 - none blocking package manifest derivation.
 
 GAP:
-- prove the reconstruction/install path for the promoted Zenbook native and foreign package manifests;
-- classify the bootstrap source/mechanism for foreign packages without turning the blueprint into a package manager;
+- native package install contract is resolved to pacman `-S --needed` with preflight target resolution and post-install target proof;
+- prove source/provenance for each of the 9 promoted foreign packages because `pacman -Qm` alone does not prove AUR origin;
+- after provenance is known, define the smallest AUR/non-AUR bootstrap adapter without replacing native package lifecycle;
 - later classify accepted Codex/Claude local workflows under their actual provider/install ownership.
 
 UNKNOWN-GAP:
@@ -152,15 +153,16 @@ No package installation/removal or other live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Prove the package reconstruction path around the promoted Zenbook manifest.
+Resolve only the remaining foreign-package provenance gap.
 
-1. determine the native pacman install primitive and validation contract;
-2. determine how the 9 foreign packages are reproducibly bootstrapped from their current package sources;
-3. keep pacman/AUR/native providers as lifecycle owners;
-4. do not install/remove packages on the current live machine merely to prove reconstruction;
-5. do not widen into scripts/Neovim/project-data/secrets until the package install path is sufficiently specified.
+Collect read-only metadata for the 9 promoted foreign packages from:
+- the installed pacman database;
+- the current AUR/helper metadata lookup where available.
 
-Do not request the same broad package inventory again unless contradictory/stale evidence appears.
+Use that evidence to separate AUR-backed packages from packages requiring another provider/source.
+
+Do not install, rebuild, upgrade, or remove packages during this step.
+Do not request the broad package inventory again.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
