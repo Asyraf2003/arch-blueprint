@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: THREE CRITICAL LOCAL SCRIPTS PROMOTED / ANDROID LAUNCHER CONFLICT ACTIVE
+Status: INITIAL APP SCOPE REFINED / RC.XML + SECURE-LAUNCH LIVE APPLY PENDING
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -49,7 +49,7 @@ Do not rediscover these without plausible staleness, a new causal dependency, or
 | `~/.xinitrc` | `desired/portable/openbox/xinitrc` | `pilot/xinitrc.sh` | GREEN/CLOSED; historical-dotfiles symlink ownership replaced by regular materialized file |
 | `~/.config/openbox/environment` | intentionally unmanaged | none | CLOSED as inert/unmanaged under current evidence |
 | `~/.config/openbox/autostart` | `desired/host/zenbook/openbox/autostart` | `pilot/openbox-autostart.sh` | GREEN/CLOSED; host-scoped |
-| `~/.config/openbox/rc.xml` | `desired/host/zenbook/openbox/rc.xml` | `pilot/openbox-rcxml.sh` | GREEN/CLOSED; host-scoped |
+| `~/.config/openbox/rc.xml` | `desired/host/zenbook/openbox/rc.xml` | `pilot/openbox-rcxml.sh` | REOPENED narrowly: approved removal of Android + Steam shortcuts; live apply/proof pending |
 
 Openbox autostart's external wallpaper remains personal-data state, not canonical config ownership.
 
@@ -70,46 +70,47 @@ Do not turn the repeated wrappers into a generalized config-management framework
 
 ## RC.XML CONTINUING CONTRACT
 
-`~/.config/openbox/rc.xml` is GREEN/CLOSED.
+`~/.config/openbox/rc.xml` was previously GREEN/CLOSED, but explicit operator intent on 2026-09-20 reopened it narrowly.
 
-Continuing decision-bearing state:
-- canonical: `desired/host/zenbook/openbox/rc.xml`;
-- bounded implementation: `pilot/openbox-rcxml.sh`;
-- desired live mode: `0644`;
-- validator: `xmllint --noout`;
-- last proven canonical/receipt/live identity: `sha256:4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889`;
-- the only approved content delta from the previous live state was removal of dead `W-e → kfmclient openProfile filemanagement`;
-- working `W-f → thunar` and unrelated rc.xml behavior remain contracts;
-- literal `/home/asyraf/...` paths remain unchanged, therefore the payload remains host-scoped.
+Approved canonical delta:
+- remove `W-g → secure-launch steam`;
+- remove `W-a → ~/bin/android`.
 
-Referenced local dependencies remain outside rc.xml ownership:
+Reason:
+- Steam is excluded from the initial reconstruction baseline;
+- live evidence proves `hyprctl` absent and Openbox active;
+- the operator excluded the Android/Waydroid PC ecosystem from the initial baseline.
+
+Unrelated rc.xml behavior remains contract.
+The existing regular-file deployment pilot remains the bounded implementation.
+Live rc.xml has NOT been mutated by this repository decision yet, so the previous canonical/receipt/live hash is historical proof, not the current desired identity.
+
+Referenced local dependencies still in scope:
 - `~/.local/bin/secure-launch`;
-- `/home/asyraf/bin/android`;
-- `/home/asyraf/bin/ss`;
-- `/home/asyraf/.config/rofi/emoji-grid.rasi`.
-
-Do not absorb those dependencies into rc.xml ownership merely because rc.xml references them.
-The secure-launch/PAM/Howdy boundary remains closed for this slice unless new causal evidence, plausible staleness, or contradictory proof appears.
+- `~/bin/ss`;
+- `~/.config/rofi/emoji-grid.rasi`.
 
 ## EPISTEMIC STATE
 
 FACT:
-- managed user-config, boot, account/sudo, and package reconstruction-readiness contracts are canonicalized sufficiently to continue;
-- canonical Openbox/session state depends on local workflow commands `secure-launch`, `android`, `ss`, and `ds`;
-- live `secure-launch`, `ss`, and `ds` are regular user-owned shell scripts with no pacman owner;
-- their exact current content is promoted host-scoped under `desired/host/zenbook/bin/`;
-- `~/.local/bin/codex` is provider/installer-managed via a symlink into the Codex standalone installation and is not copied as an operator-authored payload;
-- `~/.local/bin/rembg` is pipx-managed and is not copied as an operator-authored payload;
-- `secure-launch.bak-*` files are backup residue, not reconstruction intent;
-- `ds` wrapper ownership does not close the separate Drive Sync user-unit boundary.
+- boot, account/sudo, and package lifecycle contracts remain canonicalized sufficiently for reconstruction readiness;
+- live evidence proves `hyprctl=ABSENT` and current WM/session processes are Openbox-only;
+- operator explicitly excluded Steam and the Android/Waydroid PC ecosystem from the initial reconstruction baseline;
+- promoted native package intent is now 123 packages after excluding `steam` and `waydroid`;
+- promoted foreign/AUR intent is now 7 packages after excluding `waydroid-script-git` and its currently-only-justified helper dependency `python-inquirerpy`;
+- canonical `rc.xml` no longer contains Steam or Android launch shortcuts;
+- canonical `secure-launch` no longer contains a Steam launch case;
+- live package state and live rc.xml/secure-launch remain unchanged by these repo-only decisions;
+- `secure-launch`, `ss`, and `ds` remain promoted host-scoped workflow payloads;
+- Codex/rembg launcher symlinks remain provider-owned; secure-launch backups remain residue.
 
 CONFLICT:
-- canonical Openbox `rc.xml` invokes `~/bin/android`, but the live launcher still calls `hyprctl` for Waydroid window handling; current accepted desktop baseline is Openbox.
+- none blocking the Android/Steam scope decision.
 
 GAP:
-- determine whether `hyprctl` is still actually present/required by any active current-session ownership;
-- based on that discriminator, retain/adapt/replace the `android` launcher before promotion;
-- remaining non-causal local scripts stay unpromoted until their ownership matters to reconstruction.
+- canonical rc.xml and secure-launch intentionally differ from live state and need the existing bounded preflight/apply/proof workflow before returning GREEN;
+- live installed Steam/Waydroid packages may remain until an explicit cleanup/removal decision; their removal is not required for reconstruction readiness;
+- remaining local scripts still need reconstruction-relevance classification after the narrowed config delta is handled.
 
 UNKNOWN-GAP:
 - none at this boundary.
@@ -126,28 +127,32 @@ These remain P2 and are not permission to interrupt the reconstruction-readiness
 ## EXACT CURRENT CHECKPOINT
 
 Closed sufficiently for reconstruction readiness:
-- user-config batch;
 - boot;
 - account/sudo;
-- Model A package intent/install contract.
+- Model A package lifecycle contract;
+- critical local-script ownership for `secure-launch`, `ss`, and `ds`.
 
-Local workflow-script slice:
-- `secure-launch`, `ss`, and `ds` are promoted as exact host-scoped current payloads;
-- Codex/rembg launcher symlinks remain provider-owned;
-- secure-launch backups remain residue;
-- `android` is blocked by a Hyprland/Openbox compatibility conflict.
+New explicit operator scope decision:
+- Steam is excluded from the initial baseline;
+- Android/Waydroid desktop ecosystem is excluded from the initial baseline;
+- these may return later only as optional application/experiment concerns.
 
-No live mutation is authorized.
+Repository intent now reflects that decision:
+- package manifests: 123 native + 7 AUR;
+- canonical rc.xml has no Steam/Android shortcuts;
+- canonical secure-launch has no Steam case.
+
+No live mutation has been authorized or performed.
 
 ## NEXT VALID STEP
 
-Run the minimum read-only discriminator for the `android` launcher:
+Use the existing bounded deployment workflow to inspect the intentional live delta for:
+1. `~/.config/openbox/rc.xml`;
+2. `~/.local/bin/secure-launch`.
 
-- whether `hyprctl` currently resolves;
-- which package/file owner, if any, provides it;
-- whether a Hyprland process/session exists in the current Openbox runtime.
+Run preflight only first. Do not remove live Steam/Waydroid packages; cleanup is a separate mutation concern and is not required for reconstruction readiness.
 
-Stop after this evidence. Do not inspect or rewrite the launcher yet.
+After those two canonical/live deltas are reviewed and explicitly approved/applied, return to remaining local-script classification.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
