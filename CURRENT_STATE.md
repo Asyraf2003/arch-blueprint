@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: SIX KEPT LOCAL-SCRIPT PAYLOADS GREEN/CLOSED / HELPME CAPABILITY NEXT
+Status: SIX KEPT LOCAL-SCRIPT PAYLOADS GREEN/CLOSED / HELPME PREFLIGHT NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -112,7 +112,7 @@ CONFLICT:
 - none at the current routing boundary.
 
 GAP:
-- `helpme` capability is kept but its current Hyprland-era payload is stale and not promotable as-is;
+- Openbox-aligned `helpme` canonical payload exists but is not yet deployed/proven against live `~/bin/helpme`;
 - `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction; current payloads are not promotable as-is;
 - later workstation-readiness boundaries still include Neovim/dev environment, Codex/Claude provider/install ownership, services/data recovery, secrets/private recovery, and final clean reconstruction proof.
 
@@ -202,12 +202,16 @@ The six-payload deployment is GREEN/CLOSED:
 
 The six exact kept local-script payloads are GREEN/CLOSED.
 
-The next active local-workflow gap is the kept `helpme` capability:
-- current live `~/bin/helpme` is known stale Hyprland-era content;
-- derive its replacement only from already accepted current Openbox/session behavior and already GREEN utility commands;
-- do not revive removed Hyprland/Steam/Waydroid behavior;
-- do not redesign the deferred maintenance/update command in the same slice.
+An Openbox-aligned `helpme` payload now exists at `desired/host/zenbook/bin/helpme`, with bounded deployment pilot `pilot/helpme.sh`.
+
+The payload is derived only from accepted current state:
+- current Openbox shortcuts and four-desktop model;
+- GREEN screenshot, battery, Bluetooth, Wi-Fi, MariaDB stack, health, and Git helpers;
+- no Hyprland workflow;
+- no Steam/Waydroid launcher behavior;
+- deferred maintenance/update capability is documented as deferred rather than invented.
+
+Next run `pilot/helpme.sh preflight` from a synced checkout and review the exact live→canonical delta before any live apply.
 
 The future combined maintenance/update capability remains deferred by explicit operator direction.
-
-Do not advance to Neovim, Codex, or Claude until the `helpme` reconstruction boundary is classified and closed or explicitly deferred.
+Do not advance to Neovim, Codex, or Claude until the `helpme` reconstruction boundary closes.
