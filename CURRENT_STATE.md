@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — recovery ownership
-Status: DATABASE DATA CLASSIFICATION CLOSED / PAM+HOWDY PRIVATE RECOVERY DISCOVERY NEXT
+Status: HOWDY+PAM GREEN/CLOSED / SECRETS+PRIVATE RECOVERY NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -120,7 +120,6 @@ FACT:
 - system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
 GAP:
-- Howdy package ownership is known, but operator modifications to `/etc/howdy/config.ini` and PAM activation files must still be separated from package/default state before canonicalization;
 - secrets/private recovery ownership remains to be classified for reconstruction-critical private inputs;
 - `clean-system` + `update`/`update-pc` remain a future combined maintenance/update capability direction and are explicitly deferred;
 - final clean reconstruction proof remains after PAM/Howdy and private-input ownership are closed.
@@ -343,20 +342,43 @@ Therefore:
 - application repositories plus their normal migration/seed workflows own local database recreation;
 - production-data backup/retention remains an application/infrastructure concern outside this workstation blueprint.
 
+## HOWDY / PAM CLOSURE
+
+Howdy/PAM reconstruction ownership is GREEN/CLOSED and documented in `docs/18-howdy-pam-reconstruction.md`.
+
+Canonical payloads:
+- `desired/host/zenbook/howdy/config.ini` → `/etc/howdy/config.ini`;
+- `desired/host/zenbook/pam/browser-auth` → `/etc/pam.d/browser-auth`.
+
+Package-owned PAM files are not frozen wholesale:
+- `/etc/pam.d/sudo` must receive one bounded `auth sufficient pam_howdy.so` insertion before `auth include system-auth`;
+- `/etc/pam.d/login` must receive one bounded insertion after `pam_nologin.so` and before `auth include system-local-login`.
+
+Biometric face models are sensitive generated state and must be recreated by re-enrollment rather than committed/copied.
+
+The live modification to `/usr/lib/howdy/cli/test.py` is a previously proven diagnostic compatibility fix for `howdy test`, not core PAM authentication. It is conditional reconstruction knowledge, not mandatory canonical package payload.
+
 ## NEXT VALID STEP
 
-Before closing secrets/private recovery, classify the **PAM/Howdy authentication boundary** that was explicitly deferred by the account/sudo slice.
+Advance to **secrets/private recovery ownership**.
 
-Current Howdy discovery established:
-- `/usr/bin/howdy` is owned by `howdy-git`;
-- package-owned components include `/etc/howdy/config.ini` and `/usr/lib/security/pam_howdy.so`;
-- active PAM references exist in `/etc/pam.d/sudo`, `/etc/pam.d/browser-auth`, and `/etc/pam.d/login`;
-- biometric enrollment/model contents remain intentionally unread.
+Build only a recovery map for reconstruction-critical private inputs. Do not read, copy, or commit secret values.
 
-Next distinguish package/default files from operator-modified configuration and custom PAM policy. Do not inspect biometric model contents or authentication secrets.
+Classify each required private input as one of:
+- restore exact secret from an approved private source;
+- re-authenticate with the external provider;
+- regenerate/re-enroll locally.
 
-After PAM/Howdy ownership is classified, finish the private recovery map for operator password, root rclone config, Git/SSH, Wi-Fi, AI-tool authentication, and any other reconstruction-critical credentials.
+At minimum resolve:
+- operator password/authentication secret;
+- root rclone config required by Drive Sync;
+- Git/SSH access;
+- Wi-Fi/network credentials;
+- Codex/Claude authentication;
+- cloud/project credentials only where they are actually required for the accepted workstation baseline.
 
-Then advance to final clean reconstruction proof.
+The goal is ownership and recovery direction, not a secret inventory dump.
+
+After this boundary closes, advance to final clean reconstruction proof.
 
 The deferred combined maintenance/update capability remains deferred and does not block this progression.
