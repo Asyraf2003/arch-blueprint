@@ -1,6 +1,6 @@
 # Local Workflow Scripts
 
-Status: ACTIVE — critical desktop/session dependencies partially promoted.
+Status: CRITICAL BASELINE DEPENDENCIES CLASSIFIED — Android/Waydroid and Steam excluded from initial baseline.
 
 ## Live inventory classification
 
@@ -38,13 +38,22 @@ The files:
 
 are backup artifacts and are not canonical reconstruction intent.
 
-### Active conflict: android launcher
+### Android launcher excluded from initial baseline
 
-`~/bin/android` is operator-owned and referenced by canonical Openbox `rc.xml`, but the current script still uses `hyprctl` for Waydroid window detection/focus.
+Live evidence established:
+- `hyprctl=ABSENT`;
+- current window-manager process is Openbox;
+- no Hyprland process/session is active.
 
-The accepted desktop/session baseline is Openbox.
+The existing `~/bin/android` script therefore contains stale Hyprland-specific behavior.
 
-Do not promote this script until live evidence determines whether `hyprctl` is still available/required or the launcher is stale from the previous Hyprland session model.
+Operator explicitly excluded the Android/Waydroid PC ecosystem from the initial reconstruction baseline.
+
+Decision:
+- do not adapt or promote `~/bin/android`;
+- remove the canonical Openbox shortcut that invoked it;
+- keep the live script only as historical/residual state until a separate cleanup mutation is explicitly approved;
+- optional Waydroid support may return later as a separate application/experiment boundary.
 
 ### Remaining ~/bin scripts
 
@@ -72,8 +81,8 @@ Presence alone does not make them reconstruction intent.
 - `ss` depends on `xfce4-screenshooter`, already represented in the Zenbook package intent.
 - `ds` depends on user units `drive-sync.timer` and `drive-sync.service`. Promoting the wrapper does not declare those units GREEN; their service boundary remains separately owned.
 
-## Next discriminator
+## Next step
 
-Check only whether `hyprctl` is present/resolvable and whether the canonical Openbox session currently has any legitimate Hyprland runtime ownership.
+The Android discriminator is closed by live evidence plus operator intent.
 
-That result determines whether `android` can be retained, must be adapted, or should be replaced.
+Continue classifying remaining local scripts by reconstruction relevance. Do not promote Hyprland/session leftovers merely because they still exist on disk.
