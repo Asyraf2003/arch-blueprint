@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — recovery ownership
-Status: HOWDY+PAM GREEN/CLOSED / SECRETS+PRIVATE RECOVERY NEXT
+Status: PRIVATE RECOVERY POLICY CLOSED / BITWARDEN MATERIALIZATION PROOF NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -123,12 +123,9 @@ CONFLICT:
 - none at the current private-state discovery boundary.
 
 GAP:
-- private recovery classification is mostly bounded;
-- SSH private key state is reconstruction-relevant and must have an external/private recovery owner unless the operator intentionally chooses key regeneration plus re-registration everywhere;
-- root `rclone.conf` remains reconstruction-critical because Drive Sync directly uses it; its independent external recovery owner is not yet established;
-- SSH private key recovery policy also still requires explicit operator choice.
+- Bitwarden is now the approved private recovery owner, but exact private attachments must still be uploaded and independently verified before the private recovery materialization proof is GREEN;
 - `clean-system` + `update`/`update-pc` remain a future combined maintenance/update capability direction and are explicitly deferred;
-- final clean reconstruction proof remains after PAM/Howdy and private-input ownership are closed.
+- final clean reconstruction proof follows after Bitwarden materialization proof.
 
 UNKNOWN-GAP:
 - none at current routing level.
@@ -409,14 +406,25 @@ Do not treat the home file as an exact byte-for-byte backup of the root file.
 
 No further secret inspection is required.
 
-The remaining decision is policy, not discovery:
-- choose an independent private recovery owner for the exact root rclone configuration;
-- choose whether the current SSH private key is restored from private backup or intentionally regenerated with re-registration of its public key.
+Operator decision on 2026-09-20:
+- choose preserve-exact-private-state baseline;
+- Bitwarden is the external private recovery owner;
+- preserve exact root rclone config, exact user rclone config, and the current SSH private key as separate Bitwarden attachments;
+- Git stores only target metadata, hashes/fingerprint, and restore/proof procedure;
+- password, Howdy biometric state, Wi-Fi, and AI-tool sessions are regenerated/re-entered/re-authenticated instead of copied.
+
+This policy is documented in `docs/19-private-recovery.md`.
 
 The external recovery owner must not depend solely on the same encrypted `ArchBackupCrypt` backup that requires rclone private material to access.
 
+Private recovery policy is CLOSED. Attachment materialization and independent verification remain OPEN.
+
 The goal is ownership and recovery direction, not a secret inventory dump.
 
-After this boundary closes, advance to final clean reconstruction proof.
+## NEXT VALID STEP
+
+Materialize the approved Bitwarden recovery item and prove the three exact private attachments recover correctly without exposing their contents.
+
+After that proof passes, mark private recovery GREEN/CLOSED and advance immediately to final clean reconstruction proof.
 
 The deferred combined maintenance/update capability remains deferred and does not block this progression.
