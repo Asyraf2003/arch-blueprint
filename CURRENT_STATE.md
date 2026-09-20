@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: LOCAL-SCRIPT INTENT CLASSIFIED / KEPT PAYLOAD DEPENDENCY PROOF NEXT
+Status: KEPT LOCAL-SCRIPT DEPENDENCIES CLOSED / LIVE DEPLOYMENT GATE NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -112,7 +112,7 @@ CONFLICT:
 - none at the current routing boundary.
 
 GAP:
-- exact kept local-script candidates still need direct dependency/ownership proof before promotion;
+- six kept local-script payloads are canonical but not yet deployed/proven against live `~/bin`;
 - `helpme` capability is kept but its current Hyprland-era payload is stale and not promotable as-is;
 - `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction; current payloads are not promotable as-is;
 - later workstation-readiness boundaries still include Neovim/dev environment, Codex/Claude provider/install ownership, services/data recovery, secrets/private recovery, and final clean reconstruction proof.
@@ -180,8 +180,19 @@ Operator decision on 2026-09-20:
 
 Current `update-pc` is not promotable as-is because it automatically removes all pacman orphans, conflicting with the canonical orphan-classification policy. `clean-system` and `update-pc` also encode different cache-retention policies.
 
+Direct dependency/ownership proof for the exact kept payload candidates is now CLOSED:
+- `bat`, `bt`, `maria`, `pc-health`, `sai`, and `wifi` all pass shell syntax;
+- direct command/package and MariaDB/PHP-FPM/nginx unit ownership is proven;
+- required higher-level providers are already represented in accepted package intent;
+- live Zenbook assumptions for `BAT0/charge_control_end_threshold` and `wlp98s0` are proven;
+- canonical `bt` and `sai` intentionally use `rg` instead of `grep`; no kept payload uses `find`, and `findmnt` remains because it is not file discovery.
+
+Canonical desired payloads now exist under `desired/host/zenbook/bin/` for all six scripts.
+
 ## NEXT VALID STEP
 
-For the exact kept payload candidates (`bat`, `bt`, `maria`, `pc-health`, `sai`, `wifi`), verify only their directly invoked command/package/service dependencies against already-promoted package intent and current live ownership.
+Prepare and review a bounded canonical→live deployment/proof step for `bat`, `bt`, `maria`, `pc-health`, `sai`, and `wifi`.
 
-Do not redesign `helpme` or the future combined maintenance command yet. Do not advance to Neovim, Codex, or Claude until this kept-payload dependency classification closes.
+No live mutation is authorized merely by canonical promotion. Require an explicit live deployment approval before replacing `~/bin` files.
+
+Do not redesign `helpme` or the future combined maintenance command yet. Do not advance to Neovim, Codex, or Claude until this local-script deployment slice closes.
