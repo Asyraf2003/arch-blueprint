@@ -97,22 +97,24 @@ FACT:
 - project architecture and bounded deployment semantics remain closed sufficiently to continue toward reconstruction proof;
 - managed user-config boundaries remain GREEN/CLOSED;
 - boot reconstruction guidance is canonicalized to the proven direct-UKI + Secure Boot + LUKS/TPM2 model;
-- package reconstruction is now the next prerequisite boundary because services and user environment depend on the package set;
-- repository package evidence exists only as point-in-time files under `core/packages/`;
-- `core/packages/pacman.explicit.txt`, `pacman.foreign.txt`, and `orphans.txt` were captured in commit `32b3764c` on 2026-01-18 and have not been refreshed since;
-- the old explicit-package snapshot is internally stale against newer repo decisions: it still lists `cheese`, `nitrogen`, and `xwinwrap-git`, while `docs/70-home-manifest.md` records those packages as REMOVED;
-- `docs/map.md` currently has no package-reconstruction boundary;
-- therefore the old package snapshots are historical evidence, not authoritative fresh-install intent.
+- package reconstruction is the active prerequisite boundary;
+- repository package files under `core/packages/` are historical evidence from 2026-01-18, not authoritative fresh-install intent;
+- current live explicit native package inventory has been captured from `pacman -Qqen`;
+- current live explicit foreign package inventory has been captured from `pacman -Qqem`;
+- current live orphan set from `pacman -Qdtq` contains only `pamtester-debug`;
+- current explicit foreign packages are: `brave-bin`, `chatgpt-debug`, `chatgpt-desktop`, `debtap`, `howdy-git`, `pamtester`, `python-dlib`, `python-inquirerpy`, `waydroid-script-git`, and `yay`;
+- the current explicit native package inventory materially differs from the January snapshot and reflects the current Arch/UKI/Openbox/development environment;
+- package presence alone does not prove reconstruction intent.
 
 CONFLICT:
-- historical package snapshots conflict with newer repository decisions and cannot be used as a blind install manifest.
+- historical package snapshots conflict with newer repository decisions and current live state; they remain evidence only.
 
 GAP:
-- obtain the current live explicitly installed native package set, current explicitly installed foreign package set, and current orphan set;
-- classify the resulting package state into reconstruction intent versus historical/local/optional state before creating any canonical package manifest.
+- classify the current explicit package set by causal ownership: base/boot/storage/security, desktop/session, service/runtime, development/workload, foreign/AUR, and residue/optional;
+- determine the smallest canonical package reconstruction manifest that faithfully restores accepted current behavior without promoting every incidental explicit package to permanent intent.
 
 UNKNOWN-GAP:
-- none at the package routing level. Current live package inventory is the minimum discriminator.
+- none at the package routing level. Use repository decisions and current boundary ownership before requesting further live package probes.
 
 ## DEFERRED / INTERRUPTS
 
@@ -129,22 +131,30 @@ The user-config and boot reconstruction boundaries remain closed/canonicalized.
 
 Package reconstruction is the active read-only slice.
 
-Current repository package files are historical evidence from 2026-01-18 and are not safe fresh-install input. At least three entries in the old explicit snapshot are already proven removed by newer repository decisions.
+Current live evidence now exists for:
+- explicitly installed native packages;
+- explicitly installed foreign packages;
+- current orphan packages.
+
+The January 2026 package files remain historical evidence and must not be used as a blind install manifest.
 
 No package installation/removal or other live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Collect the current live package inventory needed to replace the stale snapshot model:
+Classify the current live package set against existing repository boundaries and accepted behavior.
 
-1. explicitly installed native/repository packages;
-2. explicitly installed foreign/AUR/third-party packages;
-3. current orphan packages.
+Repository evidence must be used first to identify packages already justified by:
+- base/boot/storage/security ownership;
+- desktop/session/user-config contracts;
+- enabled services and network/audio boundaries;
+- documented development/workload requirements;
+- foreign/AUR workflows.
 
-After that evidence is available, compare it against existing repository decisions and classify the minimum package reconstruction intent.
+Only unresolved intent that cannot be derived from current decisions should return to the operator.
 
-Do not install/remove packages during this discovery.
-Do not promote every currently installed package to canonical intent merely because it is present.
+Do not install/remove packages while classifying.
+Do not treat `pamtester-debug` as removable merely because it is currently orphaned.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
