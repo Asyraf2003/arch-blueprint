@@ -8,7 +8,33 @@ TARGET_DIR="$HOME/bin"
 STATE_ROOT="${XDG_STATE_HOME:-$HOME/.local/state}/personal-arch-v2/local-workflow-scripts"
 RECEIPT="$STATE_ROOT/latest-successful.sha256"
 DESIRED_MODE=755
-NAMES=(bat bt maria pc-health sai wifi)
+SPECIAL_TARGETS=(ds secure-launch)
+
+in_list() {
+    local wanted=$1 item
+    shift
+    for item in "$@"; do
+        [[ "$item" == "$wanted" ]] && return 0
+    done
+    return 1
+}
+
+canonical_names() {
+    local path name
+    for path in "$CANONICAL_DIR"/*; do
+        [[ -e "$path" ]] || continue
+        name=${path##*/}
+        in_list "$name" "${SPECIAL_TARGETS[@]}" && continue
+        printf '%s\n' "$name"
+    done
+}
+
+mapfile -t NAMES < <(canonical_names)
+
+(("${#NAMES[@]}" > 0)) || {
+    echo 'ERROR: no canonical ~/bin payloads discovered' >&2
+    exit 2
+}
 
 sha() {
     sha256sum -- "$1" | cut -d' ' -f1
@@ -20,6 +46,19 @@ require_regular() {
         printf 'ERROR: %s must be a regular non-symlink file: %s\n' "$label" "$path" >&2
         exit 2
     }
+}
+
+validate_payload() {
+    local path=$1 first
+    IFS= read -r first < "$path" || true
+    case "$first" in
+        '#!'*bash*|'#!'*'/sh'*)
+            validate_payload "$path"
+            ;;
+        *)
+            :
+            ;;
+    esac
 }
 
 manifest_stream() {
@@ -52,7 +91,7 @@ validate_candidate() {
             printf 'ERROR: canonical mode for %s is %s, expected %s\n' "$name" "$mode" "$DESIRED_MODE" >&2
             exit 4
         }
-        bash -n -- "$path"
+        validate_payload "$path"
     done
 }
 
@@ -353,12 +392,13 @@ Usage:
   bash pilot/local-workflow-scripts.sh prepare-rollback --expect-live-batch sha256:<HEX>
   bash pilot/local-workflow-scripts.sh apply --expect-canonical-batch sha256:<HEX> --expect-live-batch sha256:<HEX> --rollback <PATH>
 
-This pilot is intentionally fixed to:
-  bat bt maria pc-health sai wifi
+This pilot dynamically manages canonical payloads under desired/host/zenbook/bin
+whose live target is ~/bin. ds and secure-launch are excluded because their accepted
+live targets are ~/.local/bin and are owned by separate boundaries.
 
 observe, validate, and preflight are read-only.
 prepare-rollback writes only bounded generated recovery state under STATE_ROOT.
-apply mutates the six live ~/bin targets and requires explicit operator approval.
+apply mutates the discovered canonical ~/bin targets and requires explicit operator approval.
 USAGE
 }
 
