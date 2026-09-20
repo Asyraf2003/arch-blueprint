@@ -30,13 +30,15 @@ fi
 
 # Face gagal -> password user
 password="$(
-  rofi -dmenu     -password     -p "Password $USER"     -mesg "Face authentication failed"
+  rofi -dmenu \
+    -password \
+    -p "Password $USER" \
+    -mesg "Face authentication failed"
 )" || exit 1
 
 [ -n "$password" ] || exit 1
 
-if printf '%s
-' "$password" |
+if printf '%s\n' "$password" |
    pamtester system-auth "$USER" authenticate >/dev/null 2>&1
 then
   unset password
