@@ -120,12 +120,13 @@ FACT:
 - system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
 CONFLICT:
-- root and home rclone configs expose the same remote names (`ArchClone:`, `ArchBackupCrypt:`) but are not byte-identical: root sha256 `3223a5aa57c8cac7bfbbac40a3ec17ca50d194c3d5dc955fc5fed5938865435d`, home sha256 `5f219edd380969c047281494936a0b9aba7fb8163c5938abd8c16603bc1cb0cd`; do not treat the home copy as an exact recovery substitute until the non-secret structural delta is classified.
+- none at the current private-state discovery boundary.
 
 GAP:
 - private recovery classification is mostly bounded;
 - SSH private key state is reconstruction-relevant and must have an external/private recovery owner unless the operator intentionally chooses key regeneration plus re-registration everywhere;
 - root `rclone.conf` remains reconstruction-critical because Drive Sync directly uses it; its independent external recovery owner is not yet established;
+- SSH private key recovery policy also still requires explicit operator choice.
 - `clean-system` + `update`/`update-pc` remain a future combined maintenance/update capability direction and are explicitly deferred;
 - final clean reconstruction proof remains after PAM/Howdy and private-input ownership are closed.
 
@@ -399,11 +400,20 @@ A second rclone config exists at `~/.config/rclone/rclone.conf`.
 
 Identity proof now shows:
 - root and home configs have the same size (1060 bytes) and the same two remote names;
-- their hashes differ, so equivalence is not proven.
+- raw hashes differ;
+- `rclone config redacted` output hashes match exactly:
+  `071b1df80407c9a832838268fb31a13bf7b5fe8b267f4fdf74ddaa067333652a`;
+- therefore their non-secret configuration structure/values are equivalent, while the raw difference is confined to rclone-redacted secret material.
 
-Next compare only provider-redacted/non-secret structure to determine whether the delta is structural or secret/session material. Do not print raw config contents or secret values.
+Do not treat the home file as an exact byte-for-byte backup of the root file.
 
-After structural equivalence is resolved, the remaining policy requirement is an external/private recovery owner independent of the encrypted backup itself.
+No further secret inspection is required.
+
+The remaining decision is policy, not discovery:
+- choose an independent private recovery owner for the exact root rclone configuration;
+- choose whether the current SSH private key is restored from private backup or intentionally regenerated with re-registration of its public key.
+
+The external recovery owner must not depend solely on the same encrypted `ArchBackupCrypt` backup that requires rclone private material to access.
 
 The goal is ownership and recovery direction, not a secret inventory dump.
 
