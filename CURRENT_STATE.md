@@ -113,8 +113,9 @@ CONFLICT:
 
 GAP:
 - native package install contract is resolved to pacman `-S --needed` with preflight target resolution and post-install target proof;
-- prove source/provenance for each of the 9 promoted foreign packages because `pacman -Qm` alone does not prove AUR origin;
-- after provenance is known, define the smallest AUR/non-AUR bootstrap adapter without replacing native package lifecycle;
+- all 9 promoted foreign packages are proven AUR-backed under current metadata;
+- define the smallest non-circular AUR bootstrap/install adapter: bootstrap `yay` through `git` + `makepkg` + pacman, then use it only as a convenience adapter for the remaining AUR manifest;
+- prove that this foreign-package phase is sequenced after a normal non-root build user + sudo capability exists;
 - later classify accepted Codex/Claude local workflows under their actual provider/install ownership.
 
 UNKNOWN-GAP:
@@ -153,16 +154,18 @@ No package installation/removal or other live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Resolve only the remaining foreign-package provenance gap.
+Specify the bounded AUR bootstrap/install adapter without running it on the current live machine.
 
-Collect read-only metadata for the 9 promoted foreign packages from:
-- the installed pacman database;
-- the current AUR/helper metadata lookup where available.
+Required sequencing:
+1. native manifest installed first, including `base-devel`, `git`, `go`, and `sudo`;
+2. a normal non-root build user with working sudo must exist before AUR builds;
+3. bootstrap `yay` directly from its AUR PKGBUILD using `makepkg`;
+4. use `yay` only to install the remaining promoted AUR package names;
+5. post-install proof compares the promoted manifests against installed package state.
 
-Use that evidence to separate AUR-backed packages from packages requiring another provider/source.
+If user/account reconstruction needed by step 2 is not yet canonical, stop at that dependency boundary rather than inventing account setup inside the package adapter.
 
-Do not install, rebuild, upgrade, or remove packages during this step.
-Do not request the broad package inventory again.
+Do not install, rebuild, upgrade, or remove packages on the current live machine during this specification step.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
