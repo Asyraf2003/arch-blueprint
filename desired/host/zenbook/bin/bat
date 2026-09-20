@@ -3,26 +3,78 @@ set -euo pipefail
 
 bat="/sys/class/power_supply/BAT0"
 threshold="$bat/charge_control_end_threshold"
+profile_path="/sys/firmware/acpi/platform_profile"
 
 show_status() {
     printf 'BATTERY=%s%%\n' "$(cat "$bat/capacity")"
     printf 'STATE=%s\n' "$(cat "$bat/status")"
     printf 'CHARGE_LIMIT=%s%%\n' "$(cat "$threshold")"
+    if [[ -f "$profile_path" ]]; then
+        printf 'PROFILE=%s\n' "$(cat "$profile_path")"
+    fi
 }
 
 set_limit() {
-    local value="$1"
-    printf '%s\n' "$value" | sudo tee "$threshold" >/dev/null
+    local val="$1"
+    printf '%s\n' "$val" | sudo tee "$threshold" >/dev/null
     printf 'CHARGE_LIMIT=%s%%\n' "$(cat "$threshold")"
 }
 
-case "${1:-status}" in
-    status) show_status ;;
-    desk)   set_limit 60 ;;
-    mobile) set_limit 80 ;;
-    full)   set_limit 100 ;;
-    *)
-        echo "Usage: bat {status|desk|mobile|full}"
-        exit 2
-        ;;
-esac
+set_profile() {
+    local target=""
+    case "$1" in
+        1) target="quiet" ;;
+        2) target="balanced" ;;
+        3) target="performance" ;;
+        *) return 1 ;;
+    esac
+
+    if [[ -f "$profile_path" ]]; then
+        printf '%s\n' "$target" | sudo tee "$profile_path" >/dev/null
+        printf 'PROFILE=%s\n' "$(cat "$profile_path")"
+    else
+        echo "Error: platform_profile tidak didukung di mesin ini." >&2
+        return 1
+    fi
+}
+
+parse_arg() {
+    local arg="$1"
+    case "$arg" in
+        1|2|3)
+            set_profile "$arg"
+            ;;
+        desk)
+            set_limit 60
+            ;;
+        mobile)
+            set_limit 80
+            ;;
+        full)
+            set_limit 100
+            ;;
+        *)
+            if [[ "$arg" =~ ^[0-9]+$ ]] && (( arg >= 40 && arg <= 100 )); then
+                set_limit "$arg"
+            else
+                echo "Error: Argumen tidak valid: $arg" >&2
+                echo "Usage:" >&2
+                echo "  bat                       (tampilkan status)" >&2
+                echo "  bat {1|2|3}               (1=quiet, 2=balanced, 3=performance)" >&2
+                echo "  bat {40..100}             (set batas baterai)" >&2
+                echo "  bat {1|2|3} {40..100}     (set profil dan batas sekaligus)" >&2
+                echo "  bat {desk|mobile|full}    (legacy alias: 60%, 80%, 100%)" >&2
+                exit 2
+            fi
+            ;;
+    esac
+}
+
+if [[ $# -eq 0 ]] || [[ "${1:-}" == "status" ]]; then
+    show_status
+    exit 0
+fi
+
+for param in "$@"; do
+    parse_arg "$param"
+done
