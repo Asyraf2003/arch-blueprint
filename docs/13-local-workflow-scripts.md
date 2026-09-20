@@ -1,6 +1,6 @@
 # Local Workflow Scripts
 
-Status: SIX KEPT PAYLOADS GREEN/CLOSED — deferred help/maintenance capabilities remain.
+Status: LOCAL WORKFLOW PAYLOADS GREEN/CLOSED — maintenance capability explicitly deferred.
 
 ## Live inventory classification
 
@@ -132,11 +132,20 @@ Deployment closure proof:
 
 The exact kept-payload deployment boundary is GREEN/CLOSED.
 
-Remaining local-workflow capability gaps are intentionally narrower:
-- `helpme` capability is KEEP, but its current live payload is stale Hyprland-era documentation and still needs an Openbox-aligned canonical payload before it can be reconstruction-ready;
-- maintenance/update capability is KEEP only as a future direction to combine `clean-system` with `update`/`update-pc`; current implementations remain non-canonical reference material and must not be promoted as-is.
+The `helpme` capability is now GREEN/CLOSED:
+- canonical: `desired/host/zenbook/bin/helpme`;
+- pilot: `pilot/helpme.sh`;
+- apply: PASS;
+- post-apply proof: PASS;
+- receipt: UPDATED;
+- live payload is now Openbox-aligned and no longer carries Hyprland/Steam/Waydroid workflow instructions.
 
-Do not redesign the maintenance command merely to finish this document.
+The only intentionally unfinished local-workflow concern is maintenance/update:
+- keep the capability direction;
+- later combine `clean-system` with `update`/`update-pc`;
+- current implementations remain non-canonical reference material;
+- this concern is explicitly deferred and does not block progression to the next workstation-readiness boundary.
+
 Historical Hyprland/redundant residues remain excluded unless a later mutation explicitly removes them.
 
 
