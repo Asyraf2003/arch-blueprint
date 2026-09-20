@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: APPLY APPROVED / LIVE MUTATION COMMANDS NEXT
+Status: RC.XML + SECURE-LAUNCH GREEN/CLOSED / LIVE CLEANUP NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -70,20 +70,25 @@ Do not turn the repeated wrappers into a generalized config-management framework
 
 ## RC.XML CONTINUING CONTRACT
 
-`~/.config/openbox/rc.xml` was previously GREEN/CLOSED, but explicit operator intent on 2026-09-20 reopened it narrowly.
+`~/.config/openbox/rc.xml` was reopened narrowly by explicit operator intent and is now GREEN/CLOSED again.
 
-Approved canonical delta:
-- remove `W-g → secure-launch steam`;
-- remove `W-a → ~/bin/android`.
+Approved and applied canonical delta:
+- removed `W-g → secure-launch steam`;
+- removed `W-a → ~/bin/android`.
 
-Reason:
-- Steam is excluded from the initial reconstruction baseline;
-- live evidence proves `hyprctl` absent and Openbox active;
-- the operator excluded the Android/Waydroid PC ecosystem from the initial baseline.
+Post-apply proof:
+- canonical/receipt/live all match
+  `sha256:977f1b70800dbee23beb393614c173d570d99c36f4943650ef0d5efafae44d3`;
+- removed-intent check: PASS.
 
 Unrelated rc.xml behavior remains contract.
-The existing regular-file deployment pilot remains the bounded implementation.
-Live rc.xml has NOT been mutated by this repository decision yet, so the previous canonical/receipt/live hash is historical proof, not the current desired identity.
+
+`~/.local/bin/secure-launch` is also GREEN/CLOSED after removing only the Steam launch case.
+
+Post-apply proof:
+- canonical/receipt/live all match
+  `sha256:9977bb9ee466216149163432ebd0716cf03f71873b898f890dbd1e7e093de53c`;
+- Steam-case removal check: PASS.
 
 Referenced local dependencies still in scope:
 - `~/.local/bin/secure-launch`;
@@ -93,35 +98,26 @@ Referenced local dependencies still in scope:
 ## EPISTEMIC STATE
 
 FACT:
-- boot, account/sudo, and package lifecycle contracts remain canonicalized sufficiently for reconstruction readiness;
-- live evidence proves `hyprctl=ABSENT` and current WM/session processes are Openbox-only;
+- managed user-config, boot, account/sudo, and package lifecycle reconstruction-readiness contracts are canonicalized sufficiently to continue;
 - operator explicitly excluded Steam and the Android/Waydroid PC ecosystem from the initial reconstruction baseline;
-- promoted native package intent is now 123 packages after excluding `steam` and `waydroid`;
-- promoted foreign/AUR intent is now 7 packages after excluding `waydroid-script-git` and its currently-only-justified helper dependency `python-inquirerpy`;
-- canonical `rc.xml` no longer contains Steam or Android launch shortcuts;
-- canonical `secure-launch` no longer contains a Steam launch case;
-- live package state and live rc.xml/secure-launch remain unchanged by these repo-only decisions;
+- promoted package intent is 123 native + 7 AUR;
+- live evidence proved `hyprctl=ABSENT` with Openbox as the active WM/session process set;
+- rc.xml is GREEN/CLOSED at sha256:977f1b70800dbee23beb393614c173d570d99c36f4943650ef0d5efafae44d3;
+- secure-launch is GREEN/CLOSED at sha256:9977bb9ee466216149163432ebd0716cf03f71873b898f890dbd1e7e093de53c;
 - `secure-launch`, `ss`, and `ds` remain promoted host-scoped workflow payloads;
-- Codex/rembg launcher symlinks remain provider-owned; secure-launch backups remain residue.
+- Codex/rembg launcher symlinks remain provider-owned; secure-launch backups remain residue;
+- live Steam/Waydroid package/runtime/data state may still exist but is outside reconstruction intent.
 
 CONFLICT:
-- none blocking the Android/Steam scope decision.
+- none at the current routing boundary.
 
 GAP:
-- rc.xml preflight is reviewed and clean: approved delta is only removal of Steam and Android keybind blocks;
-- rc.xml canonical identity is sha256:977f1b70800d0bee23beb393614c173d570d99c36f4943650ef0d5efafae44d3;
-- rc.xml reviewed live precondition is sha256:4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889 mode 0644;
-- secure-launch preflight is reviewed and clean after the canonical correction: approved delta is only removal of the `steam)` case;
-- secure-launch canonical identity is sha256:9977bb9ee466216149163432ebd0716cf03f71873b898f890dbd1e7e093de53c;
-- secure-launch reviewed live precondition is sha256:b2bd7c292afa1475115ef7b6f70fd862e78a804c7511f23c27b94ff5ef56c21a mode 0711;
-- rc.xml rollback artifact validated at `/home/asyraf/.local/state/personal-arch-v2/openbox-rcxml/rollback.pending.rwW2Ev`;
-- secure-launch rollback artifact validated at `/home/asyraf/.local/state/personal-arch-v2/secure-launch/rollback.pending.iz47fB`;
-- both live targets remained unchanged after rollback capture;
-- explicit operator approval is now required before live apply;
-- live installed Steam/Waydroid packages remain a separate cleanup mutation boundary and are not required to close reconstruction intent.
+- live cleanup of excluded Steam/Waydroid package/runtime/data state is not yet performed;
+- remaining local scripts still need reconstruction-relevance classification after that cleanup slice;
+- later workstation-readiness boundaries still include Neovim/dev environment, Codex/Claude provider/install ownership, services/data recovery, secrets/private recovery, and final clean reconstruction proof.
 
 UNKNOWN-GAP:
-- none at this boundary.
+- none at current routing level.
 
 ## DEFERRED / INTERRUPTS
 
@@ -134,44 +130,36 @@ These remain P2 and are not permission to interrupt the reconstruction-readiness
 
 ## EXACT CURRENT CHECKPOINT
 
-Closed sufficiently for reconstruction readiness:
-- boot;
-- account/sudo;
+GREEN/CLOSED:
+- managed user-config batch;
+- direct-UKI/Secure-Boot boot model;
+- account/sudo reconstruction contract;
 - Model A package lifecycle contract;
-- critical local-script ownership for `secure-launch`, `ss`, and `ds`.
+- critical local-script ownership for `secure-launch`, `ss`, and `ds`;
+- reopened Openbox rc.xml slice after removing Steam/Android shortcuts;
+- reopened secure-launch slice after removing Steam support.
 
-New explicit operator scope decision:
-- Steam is excluded from the initial baseline;
-- Android/Waydroid desktop ecosystem is excluded from the initial baseline;
+Current approved initial workstation scope:
+- Steam excluded;
+- Android/Waydroid desktop ecosystem excluded;
 - these may return later only as optional application/experiment concerns.
 
-Repository intent now reflects that decision:
-- package manifests: 123 native + 7 AUR;
-- canonical rc.xml has no Steam/Android shortcuts;
-- canonical secure-launch has no Steam case.
+Current package intent:
+- 123 native;
+- 7 AUR.
 
-No live mutation has been authorized or performed.
+The completed rc.xml/secure-launch approval authorizes no further mutation.
 
 ## NEXT VALID STEP
 
-Mutation gate: wait for explicit operator approval to apply both reviewed canonical files.
+Start a fresh slice for **live cleanup of excluded Steam/Waydroid state**.
 
-Approved candidate/precondition pairs:
+Discovery first, read-only:
+- installed packages and reverse dependencies for the excluded package branch;
+- active/enabled Waydroid-related services/runtime;
+- relevant Steam/Waydroid user data/config that may need preservation or explicit discard classification;
+- residual `~/bin/android` and other directly related launcher artifacts.
 
-1. rc.xml
-   - canonical sha256:977f1b70800d0bee23beb393614c173d570d99c36f4943650ef0d5efafae44d3
-   - expected live sha256:4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889
-   - expected mode 644
-   - rollback artifact: `/home/asyraf/.local/state/personal-arch-v2/openbox-rcxml/rollback.pending.rwW2Ev`
+Do not remove packages or data until that cleanup slice reaches its own explicit mutation approval.
 
-2. secure-launch
-   - canonical sha256:9977bb9ee466216149163432ebd0716cf03f71873b898f890dbd1e7e093de53c
-   - expected live sha256:b2bd7c292afa1475115ef7b6f70fd862e78a804c7511f23c27b94ff5ef56c21a
-   - expected mode 711
-   - rollback artifact: `/home/asyraf/.local/state/personal-arch-v2/secure-launch/rollback.pending.iz47fB`
-
-Operator explicitly approved apply for both reviewed targets in chat: `APPROVE APPLY RC.XML + SECURE-LAUNCH`.
-
-Steam/Waydroid package removal remains a separate later cleanup slice.
-
-
+After cleanup, return to remaining local-script reconstruction classification and then continue through the remaining workstation-readiness boundaries.
