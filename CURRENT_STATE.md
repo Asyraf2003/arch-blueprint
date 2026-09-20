@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: RC.XML + SECURE-LAUNCH GREEN/CLOSED / LIVE CLEANUP NEXT
+Status: STEAM/WAYDROID LIVE CLEANUP GREEN/CLOSED / REMAINING LOCAL SCRIPTS NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -106,14 +106,13 @@ FACT:
 - secure-launch is GREEN/CLOSED at sha256:9977bb9ee466216149163432ebd0716cf03f71873b898f890dbd1e7e093de53c;
 - `secure-launch`, `ss`, and `ds` remain promoted host-scoped workflow payloads;
 - Codex/rembg launcher symlinks remain provider-owned; secure-launch backups remain residue;
-- live Steam/Waydroid package/runtime/data state may still exist but is outside reconstruction intent.
+- excluded Steam/Waydroid live package/runtime/data state has been removed and independently proven absent; `pamtester-debug` remains the sole orphan and is pre-existing/unrelated to this cleanup.
 
 CONFLICT:
 - none at the current routing boundary.
 
 GAP:
-- live cleanup of excluded Steam/Waydroid package/runtime/data state is not yet performed;
-- remaining local scripts still need reconstruction-relevance classification after that cleanup slice;
+- remaining local scripts still need reconstruction-relevance classification;
 - later workstation-readiness boundaries still include Neovim/dev environment, Codex/Claude provider/install ownership, services/data recovery, secrets/private recovery, and final clean reconstruction proof.
 
 UNKNOWN-GAP:
@@ -137,7 +136,8 @@ GREEN/CLOSED:
 - Model A package lifecycle contract;
 - critical local-script ownership for `secure-launch`, `ss`, and `ds`;
 - reopened Openbox rc.xml slice after removing Steam/Android shortcuts;
-- reopened secure-launch slice after removing Steam support.
+- reopened secure-launch slice after removing Steam support;
+- live cleanup of the excluded Steam/Waydroid package/runtime/data branch.
 
 Current approved initial workstation scope:
 - Steam excluded;
@@ -148,18 +148,29 @@ Current package intent:
 - 123 native;
 - 7 AUR.
 
-The completed rc.xml/secure-launch approval authorizes no further mutation.
+The completed Steam/Waydroid cleanup approval authorizes no further mutation.
+
+## LIVE CLEANUP CLOSURE PROOF
+
+Steam/Waydroid cleanup is GREEN/CLOSED under operator-approved full discard:
+- removed packages: `steam`, `steam-devices`, `waydroid`, `waydroid-script-git`, `python-inquirerpy`;
+- causal dependency-orphan chain was removed without touching the pre-existing unrelated orphan `pamtester-debug`;
+- final excluded-package check returned NONE;
+- final Waydroid unit check returned NONE;
+- final orphan set is only `pamtester-debug`;
+- the following residual state is proven absent:
+  - `~/.steam`;
+  - `~/.local/share/Steam`;
+  - `~/.local/share/waydroid`;
+  - `/var/lib/waydroid`;
+  - `~/bin/android`.
+
+Do not rediscover or reopen this cleanup boundary unless plausible staleness or contradictory evidence appears.
 
 ## NEXT VALID STEP
 
-Start a fresh slice for **live cleanup of excluded Steam/Waydroid state**.
+Return to **remaining local-script reconstruction classification** using the existing inventory in `docs/13-local-workflow-scripts.md`.
 
-Discovery first, read-only:
-- installed packages and reverse dependencies for the excluded package branch;
-- active/enabled Waydroid-related services/runtime;
-- relevant Steam/Waydroid user data/config that may need preservation or explicit discard classification;
-- residual `~/bin/android` and other directly related launcher artifacts.
+Do not re-inventory all of `~/bin` merely to restart the slice. Classify only the already-observed remaining scripts by reconstruction relevance and dependency ownership, preserving existing GREEN and stopping at any genuine policy/mutation gate.
 
-Do not remove packages or data until that cleanup slice reaches its own explicit mutation approval.
-
-After cleanup, return to remaining local-script reconstruction classification and then continue through the remaining workstation-readiness boundaries.
+Do not advance to Neovim, Codex, or Claude until the remaining local-script classification slice is closed.
