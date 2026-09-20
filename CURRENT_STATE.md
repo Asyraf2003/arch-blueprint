@@ -147,10 +147,10 @@ No live mutation has been authorized or performed.
 ## NEXT VALID STEP
 
 Use the existing bounded deployment workflow to inspect the intentional live delta for:
-1. `~/.config/openbox/rc.xml`;
-2. `~/.local/bin/secure-launch`.
+1. `~/.config/openbox/rc.xml` via `pilot/openbox-rcxml.sh`;
+2. `~/.local/bin/secure-launch` via `pilot/secure-launch.sh` (desired live mode `0711`).
 
-Run preflight only first. Do not remove live Steam/Waydroid packages; cleanup is a separate mutation concern and is not required for reconstruction readiness.
+Both bounded pilots now exist. Run preflight only first. Do not remove live Steam/Waydroid packages; cleanup is a separate mutation concern and is not required for reconstruction readiness.
 
 After those two canonical/live deltas are reviewed and explicitly approved/applied, return to remaining local-script classification.
 
