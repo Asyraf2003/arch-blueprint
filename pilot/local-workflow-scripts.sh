@@ -31,7 +31,7 @@ canonical_names() {
 
 mapfile -t NAMES < <(canonical_names)
 
-(("${#NAMES[@]}" > 0)) || {
+(( ${#NAMES[@]} > 0 )) || {
     echo 'ERROR: no canonical ~/bin payloads discovered' >&2
     exit 2
 }
@@ -53,7 +53,7 @@ validate_payload() {
     IFS= read -r first < "$path" || true
     case "$first" in
         '#!'*bash*|'#!'*'/sh'*)
-            validate_payload "$path"
+            bash -n -- "$path"
             ;;
         *)
             :
