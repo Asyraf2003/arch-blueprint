@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: STEAM/WAYDROID LIVE CLEANUP GREEN/CLOSED / REMAINING LOCAL SCRIPTS NEXT
+Status: LOCAL-SCRIPT INTENT CLASSIFIED / KEPT PAYLOAD DEPENDENCY PROOF NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -112,7 +112,9 @@ CONFLICT:
 - none at the current routing boundary.
 
 GAP:
-- remaining local scripts still need reconstruction-relevance classification;
+- exact kept local-script candidates still need direct dependency/ownership proof before promotion;
+- `helpme` capability is kept but its current Hyprland-era payload is stale and not promotable as-is;
+- `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction; current payloads are not promotable as-is;
 - later workstation-readiness boundaries still include Neovim/dev environment, Codex/Claude provider/install ownership, services/data recovery, secrets/private recovery, and final clean reconstruction proof.
 
 UNKNOWN-GAP:
@@ -137,7 +139,8 @@ GREEN/CLOSED:
 - critical local-script ownership for `secure-launch`, `ss`, and `ds`;
 - reopened Openbox rc.xml slice after removing Steam/Android shortcuts;
 - reopened secure-launch slice after removing Steam support;
-- live cleanup of the excluded Steam/Waydroid package/runtime/data branch.
+- live cleanup of the excluded Steam/Waydroid package/runtime/data branch;
+- operator intent classification for the remaining local workflow scripts.
 
 Current approved initial workstation scope:
 - Steam excluded;
@@ -167,10 +170,18 @@ Steam/Waydroid cleanup is GREEN/CLOSED under operator-approved full discard:
 
 Do not rediscover or reopen this cleanup boundary unless plausible staleness or contradictory evidence appears.
 
+## LOCAL-SCRIPT INTENT CHECKPOINT
+
+Operator decision on 2026-09-20:
+- keep and continue toward reconstruction ownership for `bat`, `bt`, `maria`, `pc-health`, `sai`, and `wifi`;
+- keep the `helpme` capability, but do not promote the current stale Hyprland-era payload;
+- keep the maintenance/update capability direction, with `clean-system` and `update`/`update-pc` intended to become one combined command later; do not design or implement it now;
+- exclude `hypr-session-init`, `livewp`, `startx.hyprland-backup`, and the redundant `startx` wrapper from reconstruction intent.
+
+Current `update-pc` is not promotable as-is because it automatically removes all pacman orphans, conflicting with the canonical orphan-classification policy. `clean-system` and `update-pc` also encode different cache-retention policies.
+
 ## NEXT VALID STEP
 
-Return to **remaining local-script reconstruction classification** using the existing inventory in `docs/13-local-workflow-scripts.md`.
+For the exact kept payload candidates (`bat`, `bt`, `maria`, `pc-health`, `sai`, `wifi`), verify only their directly invoked command/package/service dependencies against already-promoted package intent and current live ownership.
 
-Do not re-inventory all of `~/bin` merely to restart the slice. Classify only the already-observed remaining scripts by reconstruction relevance and dependency ownership, preserving existing GREEN and stopping at any genuine policy/mutation gate.
-
-Do not advance to Neovim, Codex, or Claude until the remaining local-script classification slice is closed.
+Do not redesign `helpme` or the future combined maintenance command yet. Do not advance to Neovim, Codex, or Claude until this kept-payload dependency classification closes.
