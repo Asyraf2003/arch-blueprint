@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+bat="/sys/class/power_supply/BAT0"
+threshold="$bat/charge_control_end_threshold"
+
+show_status() {
+    printf 'BATTERY=%s%%\n' "$(cat "$bat/capacity")"
+    printf 'STATE=%s\n' "$(cat "$bat/status")"
+    printf 'CHARGE_LIMIT=%s%%\n' "$(cat "$threshold")"
+}
+
+set_limit() {
+    local value="$1"
+    printf '%s\n' "$value" | sudo tee "$threshold" >/dev/null
+    printf 'CHARGE_LIMIT=%s%%\n' "$(cat "$threshold")"
+}
+
+case "${1:-status}" in
+    status) show_status ;;
+    desk)   set_limit 60 ;;
+    mobile) set_limit 80 ;;
+    full)   set_limit 100 ;;
+    *)
+        echo "Usage: bat {status|desk|mobile|full}"
+        exit 2
+        ;;
+esac

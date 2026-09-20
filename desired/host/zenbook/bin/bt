@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cmd="${1:-status}"
+arg="${2:-}"
+
+case "$cmd" in
+    on)
+        sudo rfkill unblock bluetooth
+
+        for _ in {1..20}; do
+            if bluetoothctl power on >/dev/null 2>&1; then
+                echo "BLUETOOTH=ON"
+                exit 0
+            fi
+            sleep 0.2
+        done
+
+        echo "BLUETOOTH=FAIL"
+        exit 1
+        ;;
+
+    off)
+        bluetoothctl power off || true
+        sudo rfkill block bluetooth
+        ;;
+
+    status)
+        bluetoothctl show | rg 'Powered:|PowerState:|Discovering:'
+        ;;
+
+    scan)
+        bluetoothctl --timeout "${arg:-10}" scan on
+        ;;
+
+    list)
+        bluetoothctl devices
+        ;;
+
+    paired)
+        bluetoothctl devices Paired
+        ;;
+
+    connect)
+        [[ -n "$arg" ]] || { echo "Usage: bt connect <MAC>"; exit 1; }
+        bluetoothctl connect "$arg"
+        ;;
+
+    disconnect)
+        [[ -n "$arg" ]] || { echo "Usage: bt disconnect <MAC>"; exit 1; }
+        bluetoothctl disconnect "$arg"
+        ;;
+
+    pair)
+        [[ -n "$arg" ]] || { echo "Usage: bt pair <MAC>"; exit 1; }
+        bluetoothctl pair "$arg"
+        ;;
+
+    trust)
+        [[ -n "$arg" ]] || { echo "Usage: bt trust <MAC>"; exit 1; }
+        bluetoothctl trust "$arg"
+        ;;
+
+    untrust)
+        [[ -n "$arg" ]] || { echo "Usage: bt untrust <MAC>"; exit 1; }
+        bluetoothctl untrust "$arg"
+        ;;
+
+    remove)
+        [[ -n "$arg" ]] || { echo "Usage: bt remove <MAC>"; exit 1; }
+        bluetoothctl remove "$arg"
+        ;;
+
+    info)
+        [[ -n "$arg" ]] || { echo "Usage: bt info <MAC>"; exit 1; }
+        bluetoothctl info "$arg"
+        ;;
+
+    *)
+        echo "Usage:"
+        echo "  bt on|off|status"
+        echo "  bt scan [seconds]"
+        echo "  bt list|paired"
+        echo "  bt connect|disconnect|pair|trust|untrust|remove|info <MAC>"
+        exit 2
+        ;;
+esac

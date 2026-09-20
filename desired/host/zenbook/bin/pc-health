@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+failures=0
+
+resolve_root_disk() {
+    local root_source disk
+
+    root_source="$(findmnt -no SOURCE / 2>/dev/null || true)"
+    [[ -n "$root_source" ]] || return 1
+
+    disk="$(
+        lsblk -s -nro NAME,TYPE "$root_source" 2>/dev/null |
+        awk '$2 == "disk" { print "/dev/" $1; exit }'
+    )"
+
+    [[ -n "$disk" ]] || return 1
+    printf '%s\n' "$disk"
+}
+
+printf '===== MEMORY =====\n'
+free -h | awk '
+    /^Mem:/ {
+        printf "MEMORY_TOTAL=%s\n", $2
+        printf "MEMORY_USED=%s\n", $3
+        printf "MEMORY_AVAILABLE=%s\n", $7
+    }
+    /^Swap:/ {
+        printf "ZRAM_TOTAL=%s\n", $2
+        printf "ZRAM_USED=%s\n", $3
+    }
+'
+
+root_source="$(findmnt -no SOURCE / 2>/dev/null || true)"
+root_disk="$(resolve_root_disk 2>/dev/null || true)"
+
+printf '\n===== ROOT STORAGE =====\n'
+printf 'ROOT_SOURCE=%s\n' "${root_source:-unknown}"
+printf 'ROOT_DISK=%s\n' "${root_disk:-unknown}"
+
+df -hT / | awk '
+    NR == 2 {
+        printf "ROOT_FILESYSTEM=%s\n", $2
+        printf "ROOT_SIZE=%s\n", $3
+        printf "ROOT_USED=%s\n", $4
+        printf "ROOT_AVAILABLE=%s\n", $5
+        printf "ROOT_USE_PERCENT=%s\n", $6
+    }
+'
+
+printf '\n===== NVME HEALTH =====\n'
+
+if [[ "$root_disk" =~ ^/dev/nvme[0-9]+n[0-9]+$ ]] && [[ -b "$root_disk" ]]; then
+    printf 'NVME_DEVICE=%s\n' "$root_disk"
+
+    if smart="$(sudo nvme smart-log "$root_disk" -o json 2>/dev/null)"; then
+        printf 'NVME_SMART_READ=PASS\n'
+
+        temperature="$(
+            printf '%s\n' "$smart" |
+            sed -nE 's/^[[:space:]]*"temperature"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p' |
+            head -n 1
+        )"
+
+        percent_used="$(
+            printf '%s\n' "$smart" |
+            sed -nE 's/^[[:space:]]*"percent_used"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p' |
+            head -n 1
+        )"
+
+        if [[ "$temperature" =~ ^[0-9]+$ ]]; then
+            if ((temperature > 200)); then
+                temperature="$(awk -v t="$temperature" 'BEGIN { printf "%.0f", t - 273.15 }')"
+            fi
+            printf 'NVME_TEMPERATURE_C=%s\n' "$temperature"
+        else
+            printf 'NVME_TEMPERATURE=UNAVAILABLE\n'
+            ((failures += 1))
+        fi
+
+        if [[ "$percent_used" =~ ^[0-9]+$ ]]; then
+            printf 'NVME_PERCENT_USED=%s\n' "$percent_used"
+        else
+            printf 'NVME_PERCENT_USED=UNAVAILABLE\n'
+            ((failures += 1))
+        fi
+    else
+        printf 'NVME_SMART_READ=FAIL\n'
+        ((failures += 1))
+    fi
+else
+    printf 'NVME_STATUS=ROOT_NOT_NVME\n'
+    ((failures += 1))
+fi
+
+printf '\nFAILURE_COUNT=%s\n' "$failures"
+((failures == 0))

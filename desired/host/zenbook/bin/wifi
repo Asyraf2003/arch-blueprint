@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cmd="${1:-status}"
+
+case "$cmd" in
+    on)
+        nmcli radio wifi on
+        echo "WIFI=ON"
+        ;;
+
+    off)
+        nmcli radio wifi off
+        echo "WIFI=OFF"
+        ;;
+
+    status)
+        printf 'WIFI='
+        nmcli -t -f WIFI general
+
+        printf 'CONNECTION='
+        nmcli -t -f NAME,TYPE connection show --active |
+            awk -F: '$2=="802-11-wireless" || $2=="wifi" {print $1; found=1; exit} END {if (!found) print "NONE"}'
+        ;;
+
+    list)
+        nmcli device wifi list
+        ;;
+
+    saved)
+        nmcli -t -f NAME,TYPE,DEVICE connection show |
+            awk -F: '
+                $2=="802-11-wireless" || $2=="wifi" {
+                    device = ($3 == "" ? "-" : $3)
+                    printf "%-20s %-8s %s\n", $1, "wifi", device
+                }
+            '
+        ;;
+
+    disconnect)
+        nmcli device disconnect wlp98s0
+        ;;
+
+    connect)
+        if [[ $# -lt 2 ]]; then
+            echo 'Usage: wifi connect "SSID" [PASSWORD]'
+            exit 2
+        fi
+
+        ssid="$2"
+        password="${3:-}"
+
+        if [[ -n "$password" ]]; then
+            nmcli device wifi connect "$ssid" password "$password"
+        else
+            nmcli connection up "$ssid" 2>/dev/null ||
+                nmcli device wifi connect "$ssid"
+        fi
+        ;;
+
+    forget)
+        if [[ $# -lt 2 ]]; then
+            echo 'Usage: wifi forget "PROFILE"'
+            exit 2
+        fi
+
+        nmcli connection delete "$2"
+        ;;
+
+    pass)
+        if [[ $# -lt 2 ]]; then
+            echo 'Usage: wifi pass "PROFILE"'
+            exit 2
+        fi
+
+        nmcli -s -g 802-11-wireless-security.psk connection show "$2"
+        ;;
+
+    *)
+        cat <<'EOF'
+Usage:
+  wifi status
+  wifi on
+  wifi off
+  wifi list
+  wifi saved
+  wifi connect "SSID" [PASSWORD]
+  wifi disconnect
+  wifi forget "PROFILE"
+  wifi pass "PROFILE"
+EOF
+        exit 2
+        ;;
+esac

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+status_unit() {
+    local unit="$1"
+    printf '%-18s %s\n' "$unit" "$(systemctl is-active "$unit" 2>/dev/null || true)"
+}
+
+case "${1:-}" in
+    start)
+        sudo systemctl start mariadb
+        sudo systemctl start php-fpm
+        sudo systemctl start nginx
+        echo "STACK_START=PASS"
+        ;;
+
+    stop)
+        sudo systemctl stop nginx
+        sudo systemctl stop php-fpm
+        sudo systemctl stop mariadb
+        echo "STACK_STOP=PASS"
+        ;;
+
+    restart)
+        sudo systemctl restart mariadb php-fpm nginx
+        echo "STACK_RESTART=PASS"
+        ;;
+
+    stackstatus)
+        status_unit mariadb
+        status_unit php-fpm
+        status_unit nginx
+        ;;
+
+    status|mariadbstatus)
+        status_unit mariadb
+        ;;
+
+    phpstatus)
+        status_unit php-fpm
+        ;;
+
+    nginxstatus)
+        status_unit nginx
+        ;;
+
+    *)
+        printf '%s\n' \
+            'maria start' \
+            'maria stop' \
+            'maria restart' \
+            'maria stackstatus' \
+            'maria status' \
+            'maria phpstatus' \
+            'maria nginxstatus'
+        ;;
+esac
