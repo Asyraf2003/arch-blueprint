@@ -1,6 +1,6 @@
 # Local Workflow Scripts
 
-Status: CRITICAL BASELINE DEPENDENCIES GREEN/CLOSED — excluded app cleanup deferred to separate slice.
+Status: REMAINING LOCAL-SCRIPT INTENT CLASSIFIED — exact kept payload/dependency proof remains.
 
 ## Live inventory classification
 
@@ -51,29 +51,45 @@ Operator explicitly excluded the Android/Waydroid PC ecosystem from the initial 
 
 Decision:
 - do not adapt or promote `~/bin/android`;
-- remove the canonical Openbox shortcut that invoked it;
-- keep the live script only as historical/residual state until a separate cleanup mutation is explicitly approved;
+- canonical Openbox shortcut invoking it was removed;
+- operator later approved full Steam/Waydroid discard;
+- live `~/bin/android`, Waydroid packages/runtime/data, and Steam packages/data were removed and proven absent;
 - optional Waydroid support may return later as a separate application/experiment boundary.
 
-### Remaining ~/bin scripts
+### Remaining ~/bin script classification
 
-Other currently observed scripts remain unpromoted until they become causal or are classified:
-- `bat`;
-- `bt`;
+Live content for the previously observed remaining scripts was reviewed on 2026-09-20.
+
+Operator intent:
+
+**KEEP capability / continue toward reconstruction ownership**
+- `bat` — Zenbook battery charge-threshold helper; host-specific candidate;
+- `bt` — Bluetooth workflow helper;
+- `maria` — local MariaDB/PHP-FPM/nginx stack helper;
+- `pc-health` — read-only RAM/zram/storage/NVMe health helper;
+- `sai` — Git pull/push convenience helper;
+- `wifi` — NetworkManager Wi-Fi helper; current implementation contains Zenbook interface-specific behavior;
+- `helpme` — keep the help/manual capability, but the current live payload is stale Hyprland-era content and is **not** promoted as-is. A later Openbox-aligned payload must be derived from current accepted behavior.
+
+**KEEP capability direction, current payloads not promoted**
 - `clean-system`;
-- `helpme`;
-- `hypr-session-init`;
-- `livewp`;
-- `maria`;
-- `pc-health`;
-- `sai`;
-- `startx`;
-- `startx.hyprland-backup`;
 - `update`;
-- `update-pc`;
-- `wifi`.
+- `update-pc`.
 
-Presence alone does not make them reconstruction intent.
+The operator intends the maintenance/update concern to become one combined command later. This is only a direction/classification decision. Do not design or implement that merged command during this slice.
+
+Reasons current payloads are not promoted as-is:
+- `update-pc` automatically removes all `pacman -Qdtq` results, conflicting with the canonical policy that orphan status alone is not removal authorization;
+- `clean-system` and `update-pc` currently encode different package-cache retention policies;
+- therefore the current implementations are reference material for a later bounded maintenance-command decision, not reconstruction payloads yet.
+
+**EXCLUDE from reconstruction intent as historical/redundant residue**
+- `hypr-session-init` — Hyprland-specific session environment/service behavior;
+- `livewp` — Hyprland/hyprpaper/mpvpaper workspace-wallpaper workflow;
+- `startx.hyprland-backup` — Hyprland launcher backup;
+- `startx` — redundant wrapper that only execs `/usr/bin/startx`; canonical `.xinitrc` and `openbox-session-start` already own the session path.
+
+Presence of excluded files on the current machine is historical state only. Classification does not itself authorize live deletion.
 
 ## Dependency notes
 
@@ -83,9 +99,15 @@ Presence alone does not make them reconstruction intent.
 
 ## Next step
 
-The Android discriminator is closed by live evidence plus operator intent.
+The remaining local-script intent decision is closed.
 
-Continue classifying remaining local scripts by reconstruction relevance. Do not promote Hyprland/session leftovers merely because they still exist on disk.
+Next, validate the exact kept script candidates only far enough to decide reconstruction ownership:
+- verify their directly invoked command/package/service dependencies against already-promoted package intent and current live ownership;
+- do not re-inventory unrelated `~/bin` state;
+- do not implement the deferred combined maintenance/update command yet;
+- do not rewrite `helpme` until the accepted Openbox behavior set it should describe is explicit.
+
+Historical Hyprland/redundant residues remain excluded unless a later mutation explicitly removes them.
 
 
 ## Green closure
@@ -100,4 +122,4 @@ Post-apply proof:
 
 The reopened critical local-script/config slice is CLOSED again.
 
-Installed Steam/Waydroid software and residual user data/scripts are intentionally left to a separate cleanup mutation slice.
+The later Steam/Waydroid cleanup slice is also GREEN/CLOSED; its package/runtime/data state and `~/bin/android` are proven absent.
