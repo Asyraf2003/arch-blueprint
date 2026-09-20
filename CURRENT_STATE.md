@@ -121,9 +121,9 @@ FACT:
 - system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
 GAP:
-- `drive-sync.service` and `drive-sync.timer` are live user units referenced by canonical `ds`; exact unit payload is now known, but the privileged executable `/usr/local/libexec/arch-drive-sync` and its sudo authorization/source ownership still need classification;
+- Drive Sync runtime completion behavior remains unresolved: the oneshot service was observed active for more than nine hours; process/lock state must distinguish an active long copy from a stalled execution before the service slice is promoted;
 - MariaDB contains multiple named working databases under `/var/lib/mysql` (255M), so it is real user/application data and requires an explicit recovery owner;
-- PostgreSQL has an initialized cluster under `/var/lib/postgres/data` (65M); whether it contains required user databases still needs minimal metadata classification;
+- PostgreSQL cluster state is cleanly shut down but has nontrivial transaction history (NextXID 5716); treat it as preservable data pending recovery-method selection.
 - `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction and are explicitly deferred; current payloads are not promotable as-is;
 - remaining workstation-readiness boundaries include services/data recovery, secrets/private recovery, and final clean reconstruction proof.
 
@@ -303,11 +303,18 @@ Current read-only discovery established:
 - canonical `ds` directly controls those two units;
 - the Drive Sync service was observed in `activating/start` state, so runtime completion behavior remains relevant but is not yet classified as a defect.
 
-Next inspect only:
-1. `/usr/local/libexec/arch-drive-sync` identity/content/ownership;
-2. the exact sudo authorization that permits that command;
-3. PostgreSQL database-name metadata only, without dumping table contents or credentials.
+Drive Sync ownership is now classified:
+- `drive-sync.service` invokes `sudo -n /usr/local/libexec/arch-drive-sync`;
+- `/usr/local/libexec/arch-drive-sync` is root-owned, executable, NON_PACMAN operator state;
+- the script serializes runs with `/run/lock/arch-drive-sync.lock` and executes `rclone copy /home/asyraf ArchBackupCrypt:home`;
+- rclone credentials are supplied from `/root/.config/rclone/rclone.conf`, which is private recovery state and must not be committed;
+- sudo authorization is narrowly scoped in `/etc/sudoers.d/arch-drive-sync` to that exact root command.
 
-Do not open rclone credential files, dump databases, start services, copy data, or mutate runtime state yet.
+Next inspect only the currently running Drive Sync process tree and lock holder to distinguish a legitimately active copy from a stalled service. Do not inspect filenames, remote contents, or rclone credentials.
+
+Database data is now classified as preserve/recovery state:
+- MariaDB has named application databases;
+- PostgreSQL has a cleanly shut-down but used cluster.
+Recovery mechanism selection remains open; do not copy raw data directories or dump databases until that mechanism is explicitly chosen.
 
 The deferred combined maintenance/update capability remains deferred and does not block this progression.
