@@ -1,6 +1,6 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-09-20
+Updated: 2026-09-21
 Phase: CLEAN RECONSTRUCTION
 Status: RECONSTRUCTION READY / CLEAN RECONSTRUCTION PROOF PENDING
 
@@ -41,6 +41,12 @@ Local database contents:
 - regenerate through application migrations/seeds;
 - authoritative production data remains owned by deployed environments.
 
+Maintenance/update closure:
+- canonical `desired/host/zenbook/bin/update-pc` is materialized to `~/bin/update-pc`;
+- canonical/live/receipt identity for `update-pc`: `sha256:04d811cbc6d3a071155f9e42ae773fce32620ea269eeb08be7ee5c07f12242cd`;
+- runtime proof on 2026-09-21: blueprint sync PASS, managed drift NONE, package update completed with nothing pending, orphan policy REPORT_ONLY with zero current orphans, pacman cache policy installed:0/uninstalled:0 executed, targeted user-cache cleanup PASS, final `UPDATE_PC=PASS`;
+- the six-script host batch (`bat bt maria pc-health sai wifi`) was re-proven canonical=live=receipt at `sha256:596704d1fc8778eecffa4f233497d3b24169f9ac64023dfd328a03bf0c08db73` after the accepted `bat` promotion.
+
 ## GREEN / CLOSED OWNERSHIP BOUNDARIES
 
 Do not reopen without contradictory evidence, plausible staleness, or a new causal dependency.
@@ -52,7 +58,7 @@ Do not reopen without contradictory evidence, plausible staleness, or a new caus
 - bashrc/bash_profile;
 - xinitrc + Openbox session;
 - Openbox rc.xml/autostart;
-- local workflow scripts including secure-launch, ss, ds, bat, bt, maria, pc-health, sai, wifi, helpme;
+- local workflow scripts including secure-launch, ss, ds, bat, bt, maria, pc-health, sai, wifi, helpme, and hardened update-pc maintenance workflow;
 - Neovim/development-environment ownership;
 - Codex/Claude provider ownership;
 - Drive Sync reconstruction shell;
@@ -63,6 +69,7 @@ Do not reopen without contradictory evidence, plausible staleness, or a new caus
 Key active docs:
 - `docs/11-account-sudo.md`;
 - `docs/12-package-reconstruction.md`;
+- `docs/13-local-workflow-scripts.md`;
 - `docs/14-development-environment.md`;
 - `docs/15-ai-coding-provider-ownership.md`;
 - `docs/16-drive-sync-reconstruction.md`;
@@ -75,7 +82,6 @@ Key active docs:
 
 These do not block the first clean reconstruction proof:
 - current multi-week bulk Drive Sync convergence;
-- combined future maintenance/update command derived from old `clean-system` + `update/update-pc`;
 - optional Nix-inspired switch/experiment machinery;
 - optional Gentoo-inspired specialization/tuning;
 - historical evidence cleanup/privacy publication cleanup;
