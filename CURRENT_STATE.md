@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — account prerequisite selected
-Status: ACTIVE READ-ONLY SLICE / ACCOUNT + SUDO REQUIRED BEFORE AUR BOOTSTRAP
+Status: ACCOUNT FACTS PROVEN / SUDO SECURITY POLICY DECISION GATE
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -112,12 +112,12 @@ CONFLICT:
 - none blocking package manifest derivation.
 
 GAP:
-- package provenance is resolved: all 9 promoted foreign packages are AUR-backed under current evidence;
-- native package install contract is resolved to pacman `-S --needed`;
-- AUR bootstrap requires a normal non-root build user and privilege escalation for package installation;
-- repository currently has no canonical account/sudo reconstruction boundary for the operator account;
-- establish current live operator account identity, groups, login shell/home, password-state classification, and effective sudo policy before specifying the AUR adapter;
-- later classify accepted Codex/Claude local workflows under their actual provider/install ownership.
+- operator account actual state is proven: `asyraf`, UID/GID 1000, home `/home/asyraf`, shell `/bin/bash`, member of `wheel`;
+- password state is set; password/hash contents remain out of Git;
+- current sudoers syntax is valid;
+- effective policy currently includes unrestricted `asyraf ALL=(ALL:ALL) NOPASSWD: ALL`;
+- operator must explicitly choose whether unrestricted passwordless sudo is desired reconstruction intent or whether general sudo should require authentication;
+- extra groups `input`, `i2c`, `numberpad`, and `uinput` are observed host state but remain outside the active AUR prerequisite until their owning hardware boundaries are classified.
 
 UNKNOWN-GAP:
 - none at the package decision level.
@@ -155,17 +155,14 @@ No package installation/removal or other live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Collect minimum read-only live evidence for the operator account required by package/AUR reconstruction:
+Operator chooses the general sudo reconstruction policy:
 
-1. account identity, UID/GID, home, shell;
-2. supplementary groups, especially wheel;
-3. password-state classification only, never password/hash contents;
-4. effective sudo policy and sudoers syntax validity.
+- **A:** preserve current `asyraf ALL=(ALL:ALL) NOPASSWD: ALL`;
+- **B:** use authenticated wheel sudo for general elevation and preserve only later-proven narrow passwordless rules.
 
-Use that evidence to decide the smallest canonical account/sudo reconstruction intent.
+This security decision is required before promoting account/sudo desired state and before specifying whether package/AUR reconstruction may assume noninteractive sudo.
 
-Do not modify users, groups, passwords, PAM, or sudoers during discovery.
-Do not continue to AUR bootstrap implementation until this dependency is closed.
+Do not modify users, groups, passwords, PAM, sudoers, or package state until that decision is explicit.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
