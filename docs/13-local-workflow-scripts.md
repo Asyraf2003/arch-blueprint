@@ -1,6 +1,6 @@
 # Local Workflow Scripts
 
-Status: REMAINING LOCAL-SCRIPT INTENT CLASSIFIED — exact kept payload/dependency proof remains.
+Status: SIX KEPT PAYLOADS GREEN/CLOSED — deferred help/maintenance capabilities remain.
 
 ## Live inventory classification
 
@@ -116,21 +116,27 @@ Canonical host-scoped payloads now exist at:
 - `desired/host/zenbook/bin/sai`;
 - `desired/host/zenbook/bin/wifi`.
 
-These files are desired state only until a separate authorized deployment materializes them to live `~/bin`.
+These six payloads are now materialized to live `~/bin` and GREEN/CLOSED.
+
+Deployment closure proof:
+- pilot: `pilot/local-workflow-scripts.sh`;
+- canonical batch = live batch = receipt:
+  `sha256:16e69048aaa5196e3e27a6972e99aac202afced61d03735927d9e3d9699b06f0`;
+- apply: PASS;
+- post-apply proof: PASS;
+- receipt: UPDATED;
+- canonical/live/receipt relations: MATCH/MATCH/MATCH;
+- live executable mode and shell syntax were proven by the pilot after materialization.
 
 ## Next step
 
-The remaining local-script intent and direct dependency classification are closed.
+The exact kept-payload deployment boundary is GREEN/CLOSED.
 
-Next, prepare a bounded deployment/proof step for the six canonical kept payloads:
-- canonical → live only;
-- preserve executable mode;
-- fail closed if reviewed live preconditions no longer match;
-- deploy only after explicit live-mutation approval;
-- prove canonical/live equality and basic syntax after apply.
+Remaining local-workflow capability gaps are intentionally narrower:
+- `helpme` capability is KEEP, but its current live payload is stale Hyprland-era documentation and still needs an Openbox-aligned canonical payload before it can be reconstruction-ready;
+- maintenance/update capability is KEEP only as a future direction to combine `clean-system` with `update`/`update-pc`; current implementations remain non-canonical reference material and must not be promoted as-is.
 
-Do not implement the deferred combined maintenance/update command yet.
-Do not rewrite `helpme` yet.
+Do not redesign the maintenance command merely to finish this document.
 Historical Hyprland/redundant residues remain excluded unless a later mutation explicitly removes them.
 
 
