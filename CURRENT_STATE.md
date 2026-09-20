@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: INITIAL APP SCOPE REFINED / RC.XML + SECURE-LAUNCH LIVE APPLY PENDING
+Status: RC.XML PREFLIGHT CLEAN / SECURE-LAUNCH CANONICAL FIXED / RE-PREFLIGHT NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -108,9 +108,12 @@ CONFLICT:
 - none blocking the Android/Steam scope decision.
 
 GAP:
-- canonical rc.xml and secure-launch intentionally differ from live state and need the existing bounded preflight/apply/proof workflow before returning GREEN;
-- live installed Steam/Waydroid packages may remain until an explicit cleanup/removal decision; their removal is not required for reconstruction readiness;
-- remaining local scripts still need reconstruction-relevance classification after the narrowed config delta is handled.
+- rc.xml preflight is clean: the only reviewed delta is removal of Steam and Android keybind blocks; live precondition remains sha256:4c7dc78ee7ee7456da9304cee5c1982193388ddfb5c74b05f490d747db2c6889 mode 0644;
+- first secure-launch preflight exposed unintended canonical formatting/content drift in the rofi invocation and printf format in addition to the approved Steam removal;
+- that unintended canonical drift was corrected in Git at commit `2f2fa8cea69c1df2bc6bf55f5d5e9c02fca719a2`;
+- secure-launch must be re-preflighted before any apply; expected approved delta is now only removal of the `steam)` case;
+- no live mutation has occurred;
+- live installed Steam/Waydroid packages remain a separate cleanup mutation boundary and are not required to close reconstruction intent.
 
 UNKNOWN-GAP:
 - none at this boundary.
@@ -146,29 +149,17 @@ No live mutation has been authorized or performed.
 
 ## NEXT VALID STEP
 
-Use the existing bounded deployment workflow to inspect the intentional live delta for:
-1. `~/.config/openbox/rc.xml` via `pilot/openbox-rcxml.sh`;
-2. `~/.local/bin/secure-launch` via `pilot/secure-launch.sh` (desired live mode `0711`).
+Pull current main and rerun **only** `pilot/secure-launch.sh preflight`.
 
-Both bounded pilots now exist. Run preflight only first. Do not remove live Steam/Waydroid packages; cleanup is a separate mutation concern and is not required for reconstruction readiness.
+The rc.xml preflight is already sufficient unless its live target changes.
 
-After those two canonical/live deltas are reviewed and explicitly approved/applied, return to remaining local-script classification.
+If secure-launch now shows only removal of the Steam case:
+1. persist the reviewed preconditions;
+2. prepare bounded rollback artifacts for rc.xml and secure-launch;
+3. request explicit operator approval before live apply;
+4. apply/prove both files;
+5. then close this reopened config slice.
 
-## WHAT MUST NOT BE REDISCOVERED
+Steam/Waydroid package removal from the current machine is a separate live-cleanup slice after these config files return GREEN. It must not be bundled silently into config apply.
 
-Without new causal evidence, plausible staleness, or contradictory proof, do not reopen:
-- Arch-vs-NixOS/Gentoo base selection;
-- the GREEN/CLOSED user-config slices;
-- the rc.xml decision to remove only dead `W-e`;
-- rc.xml host-scoping and its established external-dependency ownership boundary;
-- secure-launch/PAM/Howdy mapping for the closed rc.xml slice;
-- broad machine Discovery merely to search for another task;
-- deferred P2 observations unless they become causal to reconstruction.
 
-## HANDOFF MAINTENANCE
-
-When the reconstruction-readiness audit identifies a concrete gap:
-- promote only that gap to the active slice;
-- preserve existing GREEN/CLOSED contracts;
-- keep only current decision-bearing operational state here;
-- leave execution chronology and superseded reasoning in Git history.
