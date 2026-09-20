@@ -121,9 +121,8 @@ FACT:
 - system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
 GAP:
-- Drive Sync payloads are fully classified but not yet canonicalized/deployed under arch-blueprint;
-- MariaDB contains multiple named working databases under `/var/lib/mysql` (255M), so it is real user/application data and requires an explicit recovery owner;
-- PostgreSQL cluster state is cleanly shut down but has nontrivial transaction history (NextXID 5716); treat it as preservable data pending recovery-method selection.
+- Drive Sync payloads are fully classified but not yet canonicalized under arch-blueprint;
+- MariaDB and PostgreSQL contain preservable application data; reconstruction readiness requires an explicit recovery mechanism/owner, but completion of the full data transfer is not a prerequisite for closing the blueprint itself.
 - `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction and are explicitly deferred; current payloads are not promotable as-is;
 - remaining workstation-readiness boundaries include services/data recovery, secrets/private recovery, and final clean reconstruction proof.
 
@@ -327,6 +326,13 @@ Before promotion, capture exact file modes and hashes for the two unit files and
 Database data is now classified as preserve/recovery state:
 - MariaDB has named application databases;
 - PostgreSQL has a cleanly shut-down but used cluster.
-Recovery mechanism selection remains open; do not copy raw data directories or dump databases until that mechanism is explicitly chosen.
+
+Operator decision on 2026-09-20:
+- do not make completion of the current long-running Drive Sync copy a blocker for blueprint/reconstruction-readiness work;
+- the blueprint must define the recovery owner, direction, required config shell, and proof boundary;
+- the actual bulk data transfer may converge gradually outside the critical reconstruction workflow;
+- reconstruction readiness means the system knows **how** to recover the data and what private/external inputs are required, not that every byte has already completed an off-machine copy at this checkpoint.
+
+Do not copy raw database directories into Git. Exact backup/export/restore mechanics may be selected as the next bounded data-recovery design decision.
 
 The deferred combined maintenance/update capability remains deferred and does not block this progression.
