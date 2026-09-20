@@ -1,0 +1,233 @@
+# Clean Reconstruction Runbook
+
+Status: CANONICAL EXECUTION PLAN — first fresh reconstruction has not yet been executed.
+
+## Purpose
+
+This document is the shortest path from a fresh Arch target to the accepted Personal Arch v2 workstation baseline.
+
+It is an execution map, not a second source of truth for boundary details. When a step needs exact policy or proof, follow the referenced canonical document.
+
+A clean reconstruction is the only proof that may close the final project gate.
+
+## Inputs
+
+Required public/canonical input:
+- this `arch-blueprint` repository.
+
+Required private/external inputs:
+- Bitwarden access;
+- Secure Notes containing the exact current:
+  - root rclone config;
+  - user rclone config;
+  - SSH private key;
+- operator-selected account password;
+- LUKS recovery passphrase from its approved off-machine recovery source;
+- provider credentials needed to re-authenticate services such as Codex/Claude;
+- Wi-Fi credentials as needed.
+
+Regenerated rather than restored:
+- Howdy face enrollment;
+- NetworkManager profiles;
+- SSH known_hosts;
+- local MariaDB/PostgreSQL contents;
+- generated Neovim Lazy/Mason/cache state;
+- UKIs, firmware entries, TPM2 enrollment, and Secure Boot hierarchy.
+
+## Canonical baseline
+
+Current package intent:
+- 123 native repository packages:
+  `desired/host/zenbook/packages/native.txt`;
+- 7 AUR packages:
+  `desired/host/zenbook/packages/foreign.txt`.
+
+Initial-baseline exclusions:
+- Steam;
+- Waydroid/Android desktop workflow.
+
+## Reconstruction order
+
+### Gate 1 — Fresh Arch foundation
+
+Build the accepted storage/boot foundation from the boot/storage documents:
+- UEFI;
+- ESP mounted at `/boot`;
+- encrypted root using LUKS;
+- ext4 root;
+- zram;
+- direct UKI primary boot;
+- Secure Boot with native `sbctl` lifecycle;
+- fresh TPM2 enrollment only after the encrypted boot path is proven.
+
+Primary references:
+- `docs/60-boot-baseline.md`;
+- `docs/62-storage-baseline.md`;
+- related mkinitcpio/fstab docs under `docs/4x-etc-*.md`.
+
+Do not restore old UKI binaries, old TPM enrollment, NVRAM entries, or old Secure Boot private keys.
+
+### Gate 2 — Operator identity
+
+Reconstruct the operator account from:
+- `desired/host/zenbook/account/operator.conf`;
+- `docs/11-account-sudo.md`.
+
+Set an operator-controlled password interactively.
+
+Materialize:
+- `desired/host/zenbook/sudoers/10-asyraf-nopasswd`.
+
+Proof must establish UID/GID/home/shell, wheel membership, usable password state, sudoers syntax, and intended sudo capability.
+
+### Gate 3 — Package capability
+
+Install native packages from:
+- `desired/host/zenbook/packages/native.txt`.
+
+Then bootstrap `yay` through the native AUR source-build path and install the remaining six entries from:
+- `desired/host/zenbook/packages/foreign.txt`.
+
+Follow:
+- `docs/12-package-reconstruction.md`.
+
+Do not silently re-add excluded Steam/Waydroid/debug/orphan state.
+
+### Gate 4 — Network and basic services
+
+Restore the accepted NetworkManager/time/storage-maintenance/service baseline from the relevant docs.
+
+Wi-Fi connection secrets are recreated/re-entered; private NetworkManager profiles are not Git payload.
+
+Network and DNS must be proven before provider/bootstrap steps that require the internet.
+
+### Gate 5 — Canonical user/session payloads
+
+Materialize the accepted desired payloads:
+- shell;
+- Alacritty;
+- Openbox session;
+- Openbox autostart and rc.xml;
+- xinitrc;
+- operator scripts under `desired/host/zenbook/bin/`;
+- Neovim config/lock.
+
+Use the existing bounded pilot/materialization contracts where applicable. Do not turn them into a generalized config manager during reconstruction.
+
+### Gate 6 — Development environment
+
+Follow:
+- `docs/14-development-environment.md`.
+
+Reconstruct:
+- NVM from its provider at the accepted baseline;
+- Node default used by the current workflow;
+- Neovim generated providers via Lazy/Mason rather than copying generated directories.
+
+Native package-provided development tools remain pacman-owned.
+
+### Gate 7 — Howdy/PAM
+
+Follow:
+- `docs/18-howdy-pam-reconstruction.md`.
+
+Materialize exact operator-owned Howdy config and `browser-auth`.
+
+Apply the bounded semantic Howdy activation to package-owned `sudo` and `login` PAM files rather than replacing those files wholesale.
+
+Re-enroll the operator face locally.
+
+The historical `howdy test` compatibility patch is conditional only if the installed provider still exhibits that diagnostic failure.
+
+### Gate 8 — Private recovery
+
+Follow:
+- `docs/19-private-recovery.md`.
+
+Restore from Bitwarden Secure Notes:
+- root rclone config → `/root/.config/rclone/rclone.conf`, root:root 0600;
+- user rclone config → `~/.config/rclone/rclone.conf`, asyraf:asyraf 0600;
+- SSH private key → `~/.ssh/id_ed25519`, asyraf:asyraf 0600.
+
+Regenerate/re-enter/re-authenticate the other private states according to the recovery table.
+
+### Gate 9 — Drive Sync shell
+
+Follow:
+- `docs/16-drive-sync-reconstruction.md`.
+
+Materialize:
+- the two user systemd units;
+- root `arch-drive-sync` script;
+- dedicated sudoers rule.
+
+Preserve policy:
+- timer exists but is not enabled by default;
+- bulk backup convergence is not a prerequisite for workstation reconstruction GREEN.
+
+### Gate 10 — AI coding providers
+
+Follow:
+- `docs/15-ai-coding-provider-ownership.md`.
+
+Reinstall Codex from its official standalone provider and re-authenticate.
+
+Claude is an accepted capability but had no live local installation at baseline; install/authenticate from its provider when materializing that capability.
+
+### Gate 11 — Projects and local data
+
+Restore project source from each authoritative project repository/source.
+
+Local MariaDB/PostgreSQL contents are regenerated through application migrations/seeds. Do not restore raw local database directories merely because they existed on the old workstation.
+
+Personal/generated/cache/browser-session state remains outside canonical reconstruction unless another owning boundary explicitly requires it.
+
+## Final proof
+
+A reconstruction may be declared GREEN only after the fresh target independently proves at least:
+
+1. boot/storage/security:
+   - encrypted root boots;
+   - direct UKI path is active;
+   - Secure Boot/signature state is correct;
+   - recovery passphrase remains usable;
+2. identity/elevation:
+   - operator account identity matches intent;
+   - sudo policy validates and behaves as intended;
+3. package intent:
+   - every native manifest target is installed;
+   - every foreign manifest target is installed from the intended source class;
+4. session/desktop:
+   - TTY login → `startx` → Openbox works;
+   - canonical shortcuts and launcher workflows behave as accepted;
+5. network/audio/device essentials:
+   - accepted network path works;
+   - PipeWire/WirePlumber audio baseline works;
+6. development workflow:
+   - shell, Neovim, language/tool providers, Git/SSH, and accepted dev commands work;
+7. authentication:
+   - password path works;
+   - Howdy face auth works where intended while password fallback remains available;
+8. private recovery:
+   - restored SSH access works;
+   - rclone remotes resolve with the restored private configs;
+9. Drive Sync shell:
+   - units/script/sudo rule validate;
+   - an explicit manual trigger can reach the intended rclone execution path;
+10. accepted application/provider capability:
+   - browser/desktop tools and Codex workflow launch as expected;
+11. excluded state:
+   - Steam/Waydroid are not accidentally reintroduced by the reconstruction.
+
+## Final-state rule
+
+Until this runbook is executed against a genuinely fresh Arch installation, the correct status is:
+
+```text
+RECONSTRUCTION READY
+CLEAN RECONSTRUCTION PROOF PENDING
+```
+
+Do not label the project end-to-end GREEN merely because the current live machine matches canonicalized slices.
+
+After a successful fresh reconstruction, record only the decision-bearing proof in `CURRENT_STATE.md` and move optional experiment/specialization work behind explicit later decisions.

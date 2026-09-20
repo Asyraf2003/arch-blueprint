@@ -1,6 +1,6 @@
 # Package Reconstruction Classification
 
-Status: MODEL A SELECTED — Zenbook package intent promoted; install mechanism/proof is next.
+Status: GREEN/CLOSED for package reconstruction intent and install contract; end-to-end proof remains the clean reconstruction.
 
 ## Authority
 
@@ -163,17 +163,21 @@ These packages are explicit now and plausibly serve the repository scope of rest
 - `xfce4-settings`
 - `zam-plugins-lv2`
 
-## Foreign/AUR decision candidates
+## Promoted Foreign/AUR Intent
 
-Current explicit foreign packages:
-- `brave-bin` — already justified by canonical launcher contract;
-- `chatgpt-desktop` — already justified by canonical launcher contract;
-- `chatgpt-debug` — debug-symbol package; no reconstruction requirement established;
-- `debtap` — no reconstruction requirement established;
-- `howdy-git` — belongs to the already-investigated PAM/Howdy capability, but package reconstruction policy has not yet promoted its exact provider;
-- `pamtester` — no standalone reconstruction requirement established;
-- `python-dlib` — associated with current local Python/Howdy ecosystem, exact ownership not yet canonicalized here;
-- `yay` — current AUR helper; useful bootstrap mechanism, but not itself an OS lifecycle owner.
+The canonical foreign manifest is:
+
+- `brave-bin`;
+- `chatgpt-desktop`;
+- `debtap`;
+- `howdy-git`;
+- `pamtester`;
+- `python-dlib`;
+- `yay`.
+
+This seven-package set is authoritative for the first reconstruction baseline.
+
+Historical candidates such as `chatgpt-debug`, `python-inquirerpy`, and `waydroid-script-git` are not part of current intent. Steam/Waydroid-related exclusions are documented below.
 
 ## Orphan state
 
@@ -273,9 +277,9 @@ Promotion rule used:
 
 This manifest is intentionally **host-scoped** for the first clean reconstruction proof. Portable-vs-host extraction across package capabilities should happen only when a second machine or concrete portability requirement provides evidence for that split.
 
-Local Codex and Claude workflows remain accepted workstation capabilities but are not forced into these package files until their actual installation/provider lifecycle is classified.
+Local Codex and Claude workflows remain accepted workstation capabilities but are intentionally outside these package manifests because their provider lifecycle is classified separately in `docs/15-ai-coding-provider-ownership.md`.
 
-The next package step is to define the smallest native install/bootstrap procedure around these manifests and prove package-source reconstructability without replacing pacman/AUR ownership.
+The package install/bootstrap contract below is the accepted reconstruction path. End-to-end validation occurs during the first clean reconstruction.
 
 
 ## Reconstruction install contract
@@ -318,10 +322,10 @@ reviewed PKGBUILD/source
 An AUR helper such as `yay` may be used as a convenience adapter after bootstrap, but it must not become a new package lifecycle authority.
 
 Current provenance proof (2026-09-20):
-- all 9 promoted foreign package names are absent from the configured pacman sync repositories;
-- all 9 resolve through current AUR metadata: `brave-bin`, `chatgpt-desktop`, `debtap`, `howdy-git`, `pamtester`, `python-dlib`, `python-inquirerpy`, `waydroid-script-git`, and `yay`;
-- therefore the promoted foreign manifest is an AUR-backed package set under current evidence;
-- installed `howdy-git` and `waydroid-script-git` revisions differ from the current AUR metadata snapshot, which is expected for VCS-style packages and does not change provenance classification.
+- the final seven promoted foreign package names are absent from the configured pacman sync repositories;
+- all seven resolve through AUR metadata: `brave-bin`, `chatgpt-desktop`, `debtap`, `howdy-git`, `pamtester`, `python-dlib`, and `yay`;
+- therefore the canonical seven-package foreign manifest is AUR-backed under the reviewed evidence;
+- VCS package revisions may naturally differ from later AUR metadata snapshots; provenance does not imply permanent version pinning.
 
 AUR bootstrap consequence:
 - `yay` cannot be assumed available before AUR bootstrap because it is itself in AUR;
@@ -332,7 +336,7 @@ AUR bootstrap consequence:
 
 ## Bounded AUR bootstrap/install contract
 
-All currently promoted foreign package names are AUR-backed; provenance had previously been proven for the wider 9-package set before the operator excluded the Waydroid branch.
+All seven currently promoted foreign package names are AUR-backed. Earlier wider discovery included packages later excluded with the Waydroid branch; that historical set is not current reconstruction intent.
 
 No custom package manager or package-orchestration framework is required.
 

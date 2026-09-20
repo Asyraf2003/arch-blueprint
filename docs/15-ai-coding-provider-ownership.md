@@ -1,6 +1,6 @@
 # AI Coding Tool Provider Ownership
 
-Status: PROVIDER OWNERSHIP CLASSIFIED — no live installation mutation performed.
+Status: CLOSED — provider ownership classified; private authentication recovery is owned by docs/19-private-recovery.md.
 
 ## Codex CLI
 
@@ -73,4 +73,4 @@ Do not inspect or commit:
 Codex provider ownership is CLOSED from live evidence.
 Claude provider ownership is CLOSED as an accepted-but-currently-absent capability with official reconstruction ownership.
 
-Actual authentication recovery remains OPEN under the separate secrets/private-recovery boundary.
+Authentication/session recovery is CLOSED at the policy level by `docs/19-private-recovery.md`: Codex/Claude are re-authenticated with their providers rather than copying live session state.

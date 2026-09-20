@@ -1,6 +1,6 @@
 # Private Recovery Ownership
 
-Status: POLICY CLOSED — Bitwarden selected as the external private recovery owner; attachment materialization/proof remains required before final reconstruction proof.
+Status: GREEN/CLOSED — Bitwarden Secure Notes are the accepted initial private recovery mechanism.
 
 ## Principle
 
