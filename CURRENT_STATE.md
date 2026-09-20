@@ -123,7 +123,7 @@ CONFLICT:
 - none at the current private-state discovery boundary.
 
 GAP:
-- Bitwarden is now the approved private recovery owner, but exact private attachments must still be uploaded and independently verified before the private recovery materialization proof is GREEN;
+- Bitwarden is now the approved private recovery owner and the three private artifacts have been manually stored there; independent restore verification is still required before the private recovery materialization proof is GREEN;
 - `clean-system` + `update`/`update-pc` remain a future combined maintenance/update capability direction and are explicitly deferred;
 - final clean reconstruction proof follows after Bitwarden materialization proof.
 
@@ -417,14 +417,21 @@ This policy is documented in `docs/19-private-recovery.md`.
 
 The external recovery owner must not depend solely on the same encrypted `ArchBackupCrypt` backup that requires rclone private material to access.
 
-Private recovery policy is CLOSED. Attachment materialization and independent verification remain OPEN.
+Private recovery policy is CLOSED.
+
+Operator reports that the three private artifacts have now been stored in Bitwarden under their respective file identities, and Bitwarden account access is independently available from multiple safe locations/devices.
+
+Independent restore verification remains OPEN: reconstructed bytes/fingerprint must still be proven before this boundary is GREEN/CLOSED.
 
 The goal is ownership and recovery direction, not a secret inventory dump.
 
 ## NEXT VALID STEP
 
-Materialize the approved Bitwarden recovery item and prove the three exact private attachments recover correctly without exposing their contents.
+Perform one independent restore proof from Bitwarden into a temporary private directory without exposing secret contents:
+- root rclone SHA-256 must match the documented root identity;
+- home rclone SHA-256 must match the documented home identity;
+- the restored SSH private key must derive the documented public-key fingerprint.
 
-After that proof passes, mark private recovery GREEN/CLOSED and advance immediately to final clean reconstruction proof.
+After that proof passes, delete the temporary restored copies, mark private recovery GREEN/CLOSED, and advance immediately to final clean reconstruction proof.
 
 The deferred combined maintenance/update capability remains deferred and does not block this progression.
