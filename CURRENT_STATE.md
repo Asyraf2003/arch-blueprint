@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: LOCAL WORKFLOW PAYLOADS GREEN/CLOSED / NEOVIM+DEV ENVIRONMENT NEXT
+Status: LOCAL WORKFLOW PAYLOADS GREEN/CLOSED / NEOVIM+DEV OWNERSHIP DISCOVERY ACTIVE
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -109,9 +109,13 @@ FACT:
 - excluded Steam/Waydroid live package/runtime/data state has been removed and independently proven absent; `pamtester-debug` remains the sole orphan and is pre-existing/unrelated to this cleanup.
 
 CONFLICT:
-- none at the current routing boundary.
+- live `~/.config/nvim` is a symlink to `~/projects/arch/dotfiles/nvim`, so active Neovim config ownership is still the legacy dotfiles repository rather than arch-blueprint;
+- the active Node/npm runtime resolves through NVM (`~/.nvm/versions/node/v24.20.0/bin`) while accepted package intent also contains native `nodejs` and `npm`; exact provider intent is not yet resolved;
+- the legacy dotfiles Neovim worktree has a modified `nvim/lazy-lock.json`, so the remote repository version cannot be silently treated as the current lock state.
 
 GAP:
+- inspect the exact live Neovim lockfile delta and classify generated/plugin-manager state versus canonical config;
+- discriminate native Node/npm versus NVM ownership before changing package or shell intent;
 - `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction and are explicitly deferred; current payloads are not promotable as-is;
 - remaining workstation-readiness boundaries include Neovim/dev environment, Codex/Claude provider/install ownership, services/data recovery, secrets/private recovery, and final clean reconstruction proof.
 
@@ -213,12 +217,18 @@ The live manual is now Openbox-aligned and does not revive excluded Hyprland/Ste
 
 ## NEXT VALID STEP
 
-Local workflow payload reconstruction is sufficiently closed to advance.
+Local workflow payload reconstruction is sufficiently closed.
 
-The next workstation-readiness boundary is **Neovim/dev environment**.
+The active workstation-readiness boundary is **Neovim/dev environment**.
 
-Start with read-only discovery of ownership and reconstruction relevance for the existing editor/dev environment. Reuse package intent already proven GREEN; do not re-audit installed package inventory merely because this boundary is new.
+Current discovery established:
+- `/usr/bin/nvim` is pacman-owned Neovim 0.12.5;
+- live `~/.config/nvim` symlinks to the legacy `Asyraf2003/dotfiles` checkout;
+- its `init.lua` is tracked there while `lazy-lock.json` is currently modified in the live worktree;
+- PHP/Composer, Go/gopls, Java/Gradle/Kotlin, CMake/Meson, Python/pipx/uv currently resolve to system/native providers;
+- active Node/npm resolve through NVM v24.20.0 instead of the native package paths.
 
-The deferred combined maintenance/update capability remains deferred by explicit operator direction and does not block this progression.
+Next collect only the exact live Neovim lockfile delta, Neovim Mason/generated-provider inventory, and native-vs-NVM Node discriminator. Do not mutate editor data or package state.
 
+The deferred combined maintenance/update capability remains deferred and does not block this progression.
 Do not advance to Codex/Claude provider ownership until the Neovim/dev environment boundary is classified.
