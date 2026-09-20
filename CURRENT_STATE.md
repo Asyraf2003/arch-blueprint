@@ -120,8 +120,9 @@ FACT:
 - system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
 GAP:
-- private recovery classification is mostly bounded; SSH state and the exact recovery owner for root `rclone.conf` remain unresolved;
-- the root rclone config is reconstruction-critical because Drive Sync depends on `ArchBackupCrypt`, while the current home-only backup does not itself include `/root/.config/rclone/rclone.conf`;
+- private recovery classification is mostly bounded;
+- SSH private key state is reconstruction-relevant and must have an external/private recovery owner unless the operator intentionally chooses key regeneration plus re-registration everywhere;
+- root `rclone.conf` is reconstruction-critical because Drive Sync depends on `ArchBackupCrypt`; a second config exists under `~/.config/rclone/rclone.conf`, but its equivalence and independent recovery value are not yet proven;
 - `clean-system` + `update`/`update-pc` remain a future combined maintenance/update capability direction and are explicitly deferred;
 - final clean reconstruction proof remains after PAM/Howdy and private-input ownership are closed.
 
@@ -385,9 +386,19 @@ Current recovery direction:
 - Codex/Claude: re-authenticate with provider;
 - absent GPG/AWS/Docker/npm private state: no reconstruction payload.
 
+SSH discovery now established:
+- `~/.ssh/id_ed25519` exists as mode 0600 private key;
+- matching public key exists with fingerprint `SHA256:+kFqoYwvpfwQrkzn1zkdz0XJFVmuXAYd7G+QR3rH1uw`;
+- that key is currently loaded in the SSH agent;
+- `~/.ssh/config` and known-host state also exist.
+
+A second rclone config exists at `~/.config/rclone/rclone.conf`.
+
 Next resolve only:
-1. SSH key/config shape without reading private key material;
-2. whether an external/private copy or reproducible recovery source exists for the exact rclone encrypted-remote configuration.
+1. whether root and home rclone configs are byte-identical;
+2. whether the home copy is sufficient only as a local duplicate or whether an independent external recovery source already exists.
+
+Do not read SSH private-key material or rclone secret values.
 
 The goal is ownership and recovery direction, not a secret inventory dump.
 
