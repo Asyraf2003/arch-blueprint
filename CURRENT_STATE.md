@@ -121,7 +121,7 @@ FACT:
 - system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
 GAP:
-- Drive Sync runtime completion behavior remains unresolved: the oneshot service was observed active for more than nine hours; process/lock state must distinguish an active long copy from a stalled execution before the service slice is promoted;
+- Drive Sync payloads are fully classified but not yet canonicalized/deployed under arch-blueprint;
 - MariaDB contains multiple named working databases under `/var/lib/mysql` (255M), so it is real user/application data and requires an explicit recovery owner;
 - PostgreSQL cluster state is cleanly shut down but has nontrivial transaction history (NextXID 5716); treat it as preservable data pending recovery-method selection.
 - `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction and are explicitly deferred; current payloads are not promotable as-is;
@@ -310,7 +310,19 @@ Drive Sync ownership is now classified:
 - rclone credentials are supplied from `/root/.config/rclone/rclone.conf`, which is private recovery state and must not be committed;
 - sudo authorization is narrowly scoped in `/etc/sudoers.d/arch-drive-sync` to that exact root command.
 
-Next inspect only the currently running Drive Sync process tree and lock holder to distinguish a legitimately active copy from a stalled service. Do not inspect filenames, remote contents, or rclone credentials.
+Drive Sync runtime process ownership is now sufficiently classified:
+- `drive-sync.service` main process is root `sudo`, with live child `rclone copy`;
+- the child rclone process has been alive for the same service duration and holds the expected exclusive flock on `/run/lock/arch-drive-sync.lock`;
+- this proves the long-running oneshot is executing the intended child path rather than being stuck at the wrapper/sudo boundary;
+- the snapshot does not prove transfer progress or throughput, so no stronger health claim is made.
+
+The reconstruction intent for Drive Sync is therefore:
+- canonicalize the two user units, root-owned `/usr/local/libexec/arch-drive-sync`, and narrow sudoers rule as one host-scoped slice;
+- preserve current enablement policy: timer available but not enabled by default;
+- keep `/root/.config/rclone/rclone.conf` outside Git as private recovery state;
+- do not copy remote backup contents into the repository.
+
+Before promotion, capture exact file modes and hashes for the two unit files and sudoers rule so canonical bytes/modes can be proven.
 
 Database data is now classified as preserve/recovery state:
 - MariaDB has named application databases;
