@@ -119,10 +119,13 @@ FACT:
 - Mason-installed editor providers currently include gopls, intelephense, lua-language-server, typescript-language-server, HTML/CSS/JSON language servers, emmet-language-server, prettier, and stylua;
 - system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
+CONFLICT:
+- root and home rclone configs expose the same remote names (`ArchClone:`, `ArchBackupCrypt:`) but are not byte-identical: root sha256 `3223a5aa57c8cac7bfbbac40a3ec17ca50d194c3d5dc955fc5fed5938865435d`, home sha256 `5f219edd380969c047281494936a0b9aba7fb8163c5938abd8c16603bc1cb0cd`; do not treat the home copy as an exact recovery substitute until the non-secret structural delta is classified.
+
 GAP:
 - private recovery classification is mostly bounded;
 - SSH private key state is reconstruction-relevant and must have an external/private recovery owner unless the operator intentionally chooses key regeneration plus re-registration everywhere;
-- root `rclone.conf` is reconstruction-critical because Drive Sync depends on `ArchBackupCrypt`; a second config exists under `~/.config/rclone/rclone.conf`, but its equivalence and independent recovery value are not yet proven;
+- root `rclone.conf` remains reconstruction-critical because Drive Sync directly uses it; its independent external recovery owner is not yet established;
 - `clean-system` + `update`/`update-pc` remain a future combined maintenance/update capability direction and are explicitly deferred;
 - final clean reconstruction proof remains after PAM/Howdy and private-input ownership are closed.
 
@@ -394,11 +397,13 @@ SSH discovery now established:
 
 A second rclone config exists at `~/.config/rclone/rclone.conf`.
 
-Next resolve only:
-1. whether root and home rclone configs are byte-identical;
-2. whether the home copy is sufficient only as a local duplicate or whether an independent external recovery source already exists.
+Identity proof now shows:
+- root and home configs have the same size (1060 bytes) and the same two remote names;
+- their hashes differ, so equivalence is not proven.
 
-Do not read SSH private-key material or rclone secret values.
+Next compare only provider-redacted/non-secret structure to determine whether the delta is structural or secret/session material. Do not print raw config contents or secret values.
+
+After structural equivalence is resolved, the remaining policy requirement is an external/private recovery owner independent of the encrypted backup itself.
 
 The goal is ownership and recovery direction, not a secret inventory dump.
 
