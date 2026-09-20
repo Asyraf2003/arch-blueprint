@@ -104,6 +104,7 @@ FACT:
 - the reconstruction target is the accepted working workstation, not merely technical boot GREEN;
 - Model A does not authorize blind cloning of current packages/files: debug, residue, generated, secret, private, and incidental state still require correct ownership/classification;
 - package state is one layer of workstation reconstruction alongside canonical configuration, operator scripts, editor/dev environment, authoritative project sources, and explicitly classified secret/private recovery inputs;
+- accepted workstation capability includes local OpenAI Codex and Claude coding workflows; exact installation/authentication ownership remains to be classified later, not guessed during package derivation;
 - exact external recovery providers for project-private data and environment/secrets are not decided by the Model A package-policy decision.
 
 CONFLICT:
