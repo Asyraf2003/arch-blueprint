@@ -121,8 +121,9 @@ FACT:
 - system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
 GAP:
-- `drive-sync.service` and `drive-sync.timer` are live user units referenced by canonical `ds`, but their exact service payload/command and recovery ownership are not yet canonicalized;
-- MariaDB and PostgreSQL data roots exist and need preserve-vs-regenerate/recover classification; their services are currently disabled/inactive;
+- `drive-sync.service` and `drive-sync.timer` are live user units referenced by canonical `ds`; exact unit payload is now known, but the privileged executable `/usr/local/libexec/arch-drive-sync` and its sudo authorization/source ownership still need classification;
+- MariaDB contains multiple named working databases under `/var/lib/mysql` (255M), so it is real user/application data and requires an explicit recovery owner;
+- PostgreSQL has an initialized cluster under `/var/lib/postgres/data` (65M); whether it contains required user databases still needs minimal metadata classification;
 - `clean-system` + `update`/`update-pc` are kept only as a future combined maintenance/update capability direction and are explicitly deferred; current payloads are not promotable as-is;
 - remaining workstation-readiness boundaries include services/data recovery, secrets/private recovery, and final clean reconstruction proof.
 
@@ -294,15 +295,19 @@ The active boundary is **services/data recovery ownership**.
 
 Current read-only discovery established:
 - MariaDB, PHP-FPM, nginx, PostgreSQL, Docker, and containerd units are installed but disabled/inactive;
-- live data roots exist at `/var/lib/mysql` and `/var/lib/postgres`;
+- `/var/lib/mysql` is 255M and contains multiple named working databases, including `schoolai`, `glasspos_local`, and other application/test databases;
+- `/var/lib/postgres` is 65M with an initialized `data` cluster;
 - `/var/lib/docker` is absent;
-- `drive-sync.service` is loaded/static and currently activating;
-- `drive-sync.timer` is loaded/disabled but active;
-- both Drive Sync unit files live under `~/.config/systemd/user/`;
-- canonical `ds` directly controls those two units.
+- `drive-sync.service` is a oneshot user service invoking `/usr/bin/sudo -n /usr/local/libexec/arch-drive-sync`;
+- `drive-sync.timer` runs that service periodically with `OnUnitInactiveSec=1min`;
+- canonical `ds` directly controls those two units;
+- the Drive Sync service was observed in `activating/start` state, so runtime completion behavior remains relevant but is not yet classified as a defect.
 
-Next inspect the exact Drive Sync unit definitions and any referenced executable path, without opening rclone credentials or synced data. In the same read-only boundary, collect only database-root metadata needed to distinguish real user data from empty/generated initialization state.
+Next inspect only:
+1. `/usr/local/libexec/arch-drive-sync` identity/content/ownership;
+2. the exact sudo authorization that permits that command;
+3. PostgreSQL database-name metadata only, without dumping table contents or credentials.
 
-Do not dump databases, start services, copy data, or inspect secrets yet.
+Do not open rclone credential files, dump databases, start services, copy data, or mutate runtime state yet.
 
 The deferred combined maintenance/update capability remains deferred and does not block this progression.
