@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+
+app="${1:-}"
+
+case "$app" in
+  brave)
+    cmd=(/usr/bin/brave --password-store=gnome-libsecret)
+    ;;
+  chromium)
+    cmd=(/usr/bin/chromium --password-store=gnome-libsecret)
+    ;;
+  telegram)
+    cmd=(/usr/bin/Telegram)
+    ;;
+  steam)
+    cmd=(/usr/bin/steam)
+    ;;
+  whatsapp)
+    cmd=(/usr/bin/brave --password-store=gnome-libsecret --app=https://web.whatsapp.com/)
+    ;;
+chatgpt)
+cmd=(/usr/bin/chatgpt)
+;;
+  *)
+    exit 2
+    ;;
+esac
+
+# Face first
+if pamtester browser-auth "$USER" authenticate </dev/null >/dev/null 2>&1; then
+  exec "${cmd[@]}"
+fi
+
+# Face gagal -> password user
+password="$(
+  rofi -dmenu     -password     -p "Password $USER"     -mesg "Face authentication failed"
+)" || exit 1
+
+[ -n "$password" ] || exit 1
+
+if printf '%s
+' "$password" |
+   pamtester system-auth "$USER" authenticate >/dev/null 2>&1
+then
+  unset password
+  exec "${cmd[@]}"
+fi
+
+unset password
+rofi -e "Authentication failed"
+exit 1

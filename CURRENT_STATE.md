@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: ACCOUNT + PACKAGE CONTRACTS CLOSED FOR READINESS / LOCAL SCRIPT OWNERSHIP NEXT
+Status: THREE CRITICAL LOCAL SCRIPTS PROMOTED / ANDROID LAUNCHER CONFLICT ACTIVE
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -94,27 +94,25 @@ The secure-launch/PAM/Howdy boundary remains closed for this slice unless new ca
 ## EPISTEMIC STATE
 
 FACT:
-- managed user-config and boot reconstruction boundaries remain CLOSED/canonicalized;
-- Model A faithful-workstation package intent is promoted for the Zenbook;
-- native package lifecycle remains pacman-owned;
-- all 9 promoted foreign package names are proven AUR-backed under current evidence;
-- AUR bootstrap is non-circular: native manifest supplies `base-devel`, `git`, `go`, and `sudo`; `yay` is bootstrapped through reviewed AUR PKGBUILD + `makepkg`, then acts only as a convenience adapter for the other promoted AUR packages;
-- account intent is promoted as host-scoped `asyraf` UID/GID 1000, home `/home/asyraf`, shell `/bin/bash`, wheel membership, and an external operator-controlled password;
-- operator explicitly selected unrestricted `asyraf ALL=(ALL:ALL) NOPASSWD: ALL` as desired Zenbook sudo policy;
-- account/sudo reconstruction and proof are specified using native group/user/password/sudo primitives; no account-management framework is introduced;
-- hardware groups `input`, `i2c`, `numberpad`, and `uinput` remain outside account ownership pending their hardware boundaries;
-- current canonical Openbox/session state references local workflow scripts outside its own ownership, including `~/.local/bin/secure-launch`, `~/bin/android`, `~/bin/ss`, and `~/.local/bin/ds`.
+- managed user-config, boot, account/sudo, and package reconstruction-readiness contracts are canonicalized sufficiently to continue;
+- canonical Openbox/session state depends on local workflow commands `secure-launch`, `android`, `ss`, and `ds`;
+- live `secure-launch`, `ss`, and `ds` are regular user-owned shell scripts with no pacman owner;
+- their exact current content is promoted host-scoped under `desired/host/zenbook/bin/`;
+- `~/.local/bin/codex` is provider/installer-managed via a symlink into the Codex standalone installation and is not copied as an operator-authored payload;
+- `~/.local/bin/rembg` is pipx-managed and is not copied as an operator-authored payload;
+- `secure-launch.bak-*` files are backup residue, not reconstruction intent;
+- `ds` wrapper ownership does not close the separate Drive Sync user-unit boundary.
 
 CONFLICT:
-- none blocking transition from account/package readiness to local-script ownership discovery.
+- canonical Openbox `rc.xml` invokes `~/bin/android`, but the live launcher still calls `hyprctl` for Waydroid window handling; current accepted desktop baseline is Openbox.
 
 GAP:
-- local workflow scripts referenced by accepted desktop/session behavior do not yet have a complete canonical ownership/source classification;
-- determine which current files under `~/bin` and `~/.local/bin` are operator-authored reconstruction intent, generated/installer-owned state, package/provider-owned state, or residue;
-- do not absorb secrets or opaque third-party binaries into Git merely because they are on PATH.
+- determine whether `hyprctl` is still actually present/required by any active current-session ownership;
+- based on that discriminator, retain/adapt/replace the `android` launcher before promotion;
+- remaining non-causal local scripts stay unpromoted until their ownership matters to reconstruction.
 
 UNKNOWN-GAP:
-- none at routing level; local workflow-script inventory is the next causal boundary.
+- none at this boundary.
 
 ## DEFERRED / INTERRUPTS
 
@@ -129,32 +127,27 @@ These remain P2 and are not permission to interrupt the reconstruction-readiness
 
 Closed sufficiently for reconstruction readiness:
 - user-config batch;
-- direct-UKI/Secure-Boot boot model;
-- Zenbook Model A native/foreign package intent + native/AUR install contract;
-- operator account identity + unrestricted NOPASSWD sudo reconstruction contract.
+- boot;
+- account/sudo;
+- Model A package intent/install contract.
 
-The first clean reconstruction remains the end-to-end proof for these contracts; do not mistake documentation closure for that future full-system proof.
+Local workflow-script slice:
+- `secure-launch`, `ss`, and `ds` are promoted as exact host-scoped current payloads;
+- Codex/rembg launcher symlinks remain provider-owned;
+- secure-launch backups remain residue;
+- `android` is blocked by a Hyprland/Openbox compatibility conflict.
 
 No live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Audit the local workflow-script boundary because accepted Openbox/session state already depends on it.
+Run the minimum read-only discriminator for the `android` launcher:
 
-Use repository evidence first, then collect only the missing live inventory for:
-- `~/bin`;
-- `~/.local/bin`.
+- whether `hyprctl` currently resolves;
+- which package/file owner, if any, provides it;
+- whether a Hyprland process/session exists in the current Openbox runtime.
 
-Classify each relevant entry by ownership/source:
-- operator-authored canonical intent;
-- installer/generated shim;
-- provider/package-owned;
-- secret/private;
-- residue/unknown.
-
-Prioritize scripts already referenced by CLOSED configuration: `secure-launch`, `android`, `ss`, and `ds`.
-
-Do not begin Neovim, projects, secrets, or optional experiment/tuning work until this local-script dependency is sufficiently classified.
+Stop after this evidence. Do not inspect or rewrite the launcher yet.
 
 ## WHAT MUST NOT BE REDISCOVERED
 

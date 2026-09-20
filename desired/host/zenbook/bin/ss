@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "${1:-full}" in
+    full)
+        exec xfce4-screenshooter -f
+        ;;
+    window)
+        exec xfce4-screenshooter -w
+        ;;
+    region)
+        exec xfce4-screenshooter -r
+        ;;
+    *)
+        exit 2
+        ;;
+esac
