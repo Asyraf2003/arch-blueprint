@@ -1,0 +1,311 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO="${ARCH_BLUEPRINT_REPO:-$HOME/projects/arch/arch-blueprint}"
+BRANCH="main"
+REMOTE="origin"
+LOCK_FILE="${XDG_RUNTIME_DIR:-/tmp}/personal-arch-v2-update-pc-${UID}.lock"
+JOURNAL_DAYS=""
+CURRENT_STEP="preflight"
+PROMOTED_PATHS=0
+ORPHANS_REPORTED="NA"
+
+summary() {
+    local rc=$?
+    trap - EXIT
+    set +e
+
+    echo
+    echo '=== UPDATE-PC SUMMARY ==='
+    printf 'STEP=%s\n' "$CURRENT_STEP"
+    if [[ -d "$REPO/.git" ]]; then
+        printf 'BLUEPRINT_HEAD=%s\n' "$(git -C "$REPO" rev-parse --short=12 HEAD 2>/dev/null || echo UNKNOWN)"
+        if [[ -z "$(git -C "$REPO" status --porcelain=v1 2>/dev/null)" ]]; then
+            echo 'BLUEPRINT_STATUS=CLEAN'
+        else
+            echo 'BLUEPRINT_STATUS=DIRTY'
+        fi
+    else
+        echo 'BLUEPRINT_HEAD=UNAVAILABLE'
+        echo 'BLUEPRINT_STATUS=UNAVAILABLE'
+    fi
+    printf 'PROMOTED_PATHS=%s\n' "$PROMOTED_PATHS"
+    printf 'ORPHANS_REPORTED=%s\n' "$ORPHANS_REPORTED"
+    echo 'PACMAN_CACHE_POLICY=installed:0 uninstalled:0'
+    if ((rc == 0)); then
+        echo 'UPDATE_PC=PASS'
+    else
+        printf 'UPDATE_PC=FAIL exit=%s\n' "$rc"
+    fi
+    exit "$rc"
+}
+trap summary EXIT
+
+usage() {
+    cat <<'USAGE'
+Usage:
+  update-pc
+  update-pc --journal-days N
+
+Workflow:
+  1. Fail closed unless arch-blueprint is clean and on main.
+  2. Fast-forward from origin/main.
+  3. Detect drift only for explicitly mapped canonical user-space payloads.
+  4. If drift exists, show changed paths and ask before promoting live -> canonical.
+  5. Validate promoted canonical state, commit it, and push it before package mutation.
+  6. Run system + AUR update.
+  7. Report orphans without auto-removing them.
+  8. Remove all pacman cache copies for installed and uninstalled packages.
+  9. Clean bounded user caches and optionally vacuum the journal.
+
+Package rollback cache is intentionally not retained. Orphans are never removed solely
+because pacman marks them orphaned.
+USAGE
+}
+
+while (($#)); do
+    case "$1" in
+        --journal-days)
+            shift
+            [[ "${1:-}" =~ ^[1-9][0-9]*$ ]] || {
+                echo 'ERROR: --journal-days requires an integer > 0' >&2
+                exit 2
+            }
+            JOURNAL_DAYS="$1"
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            printf 'ERROR: unknown option: %s\n' "$1" >&2
+            usage >&2
+            exit 2
+            ;;
+    esac
+    shift
+done
+
+exec 9>"$LOCK_FILE"
+if ! flock -n 9; then
+    echo 'ERROR: another update-pc run is active' >&2
+    exit 20
+fi
+
+require_cmd() {
+    command -v "$1" >/dev/null 2>&1 || {
+        printf 'ERROR: required command missing: %s\n' "$1" >&2
+        exit 3
+    }
+}
+
+for cmd in git yay pacman paccache sudo flock cmp install bash; do
+    require_cmd "$cmd"
+done
+
+[[ -d "$REPO/.git" ]] || {
+    printf 'ERROR: canonical repository not found: %s\n' "$REPO" >&2
+    exit 10
+}
+
+cd "$REPO"
+
+branch=$(git branch --show-current)
+[[ "$branch" == "$BRANCH" ]] || {
+    printf 'ERROR: expected branch %s, got %s\n' "$BRANCH" "${branch:-DETACHED}" >&2
+    exit 11
+}
+
+if [[ -n "$(git status --porcelain=v1)" ]]; then
+    echo 'ERROR: arch-blueprint working tree is not clean; refusing automatic promotion/update' >&2
+    git status --short >&2
+    exit 12
+fi
+
+CURRENT_STEP="blueprint-sync"
+echo '=== BLUEPRINT SYNC ==='
+git pull --ff-only "$REMOTE" "$BRANCH"
+
+# Explicitly owned user-space live -> canonical promotion map.
+# Provider/generated/root-owned/historical state is intentionally excluded.
+CANONICAL=(
+    'desired/portable/alacritty/alacritty.toml'
+    'desired/host/zenbook/bash/bashrc'
+    'desired/portable/bash/bash_profile'
+    'desired/portable/openbox/xinitrc'
+    'desired/portable/openbox/openbox-session-start'
+    'desired/host/zenbook/openbox/rc.xml'
+    'desired/host/zenbook/openbox/autostart'
+    'desired/portable/nvim/init.lua'
+    'desired/portable/nvim/lazy-lock.json'
+    'desired/host/zenbook/bin/bat'
+    'desired/host/zenbook/bin/bt'
+    'desired/host/zenbook/bin/ds'
+    'desired/host/zenbook/bin/helpme'
+    'desired/host/zenbook/bin/maria'
+    'desired/host/zenbook/bin/pc-health'
+    'desired/host/zenbook/bin/sai'
+    'desired/host/zenbook/bin/secure-launch'
+    'desired/host/zenbook/bin/ss'
+    'desired/host/zenbook/bin/update-pc'
+    'desired/host/zenbook/bin/wifi'
+)
+
+LIVE=(
+    "$HOME/.config/alacritty/alacritty.toml"
+    "$HOME/.bashrc"
+    "$HOME/.bash_profile"
+    "$HOME/.xinitrc"
+    "$HOME/.local/bin/openbox-session-start"
+    "$HOME/.config/openbox/rc.xml"
+    "$HOME/.config/openbox/autostart"
+    "$HOME/.config/nvim/init.lua"
+    "$HOME/.config/nvim/lazy-lock.json"
+    "$HOME/bin/bat"
+    "$HOME/bin/bt"
+    "$HOME/.local/bin/ds"
+    "$HOME/bin/helpme"
+    "$HOME/bin/maria"
+    "$HOME/bin/pc-health"
+    "$HOME/bin/sai"
+    "$HOME/.local/bin/secure-launch"
+    "$HOME/bin/ss"
+    "$HOME/bin/update-pc"
+    "$HOME/bin/wifi"
+)
+
+if ((${#CANONICAL[@]} != ${#LIVE[@]})); then
+    echo 'ERROR: internal promotion map length mismatch' >&2
+    exit 21
+fi
+
+CURRENT_STEP="drift-check"
+CHANGED_INDEXES=()
+CHANGED_CANONICAL=()
+
+for i in "${!CANONICAL[@]}"; do
+    canonical="$REPO/${CANONICAL[$i]}"
+    live="${LIVE[$i]}"
+
+    [[ -f "$canonical" && ! -L "$canonical" ]] || {
+        printf 'ERROR: canonical target is not a regular file: %s\n' "$canonical" >&2
+        exit 22
+    }
+    [[ -f "$live" && ! -L "$live" ]] || {
+        printf 'ERROR: managed live target is missing or non-regular: %s\n' "$live" >&2
+        exit 23
+    }
+
+    if ! cmp -s -- "$canonical" "$live"; then
+        CHANGED_INDEXES+=("$i")
+        CHANGED_CANONICAL+=("${CANONICAL[$i]}")
+    fi
+done
+
+echo
+echo '=== CANONICAL DRIFT ==='
+if ((${#CHANGED_INDEXES[@]} == 0)); then
+    echo 'managed_live_drift=NONE'
+else
+    printf 'managed_live_drift=%s\n' "${#CHANGED_INDEXES[@]}"
+    for i in "${CHANGED_INDEXES[@]}"; do
+        printf '  %s <- %s\n' "${CANONICAL[$i]}" "${LIVE[$i]}"
+    done
+
+    if [[ ! -t 0 ]]; then
+        echo 'ERROR: drift requires interactive promotion approval' >&2
+        exit 24
+    fi
+
+    printf '\nPromote these live changes into canonical Git state before updating packages? [y/N] '
+    read -r answer
+    [[ "$answer" == 'y' || "$answer" == 'Y' ]] || {
+        echo 'Promotion declined; package update not started.'
+        exit 25
+    }
+
+    CURRENT_STEP="canonical-promotion"
+    for i in "${CHANGED_INDEXES[@]}"; do
+        canonical="$REPO/${CANONICAL[$i]}"
+        live="${LIVE[$i]}"
+        mode=$(stat -c '%a' -- "$canonical")
+        install -m "$mode" -- "$live" "$canonical"
+    done
+
+    validate_failed=0
+    {
+        bash pilot/alacritty.sh validate
+        bash pilot/bashrc.sh validate
+        bash pilot/bash-profile.sh validate
+        bash pilot/xinitrc.sh validate
+        bash pilot/openbox-session-start.sh validate
+        bash pilot/openbox-rcxml.sh validate
+        bash pilot/openbox-autostart.sh validate
+        bash pilot/nvim.sh validate
+        bash pilot/local-workflow-scripts.sh validate
+        bash pilot/helpme.sh validate
+        bash pilot/secure-launch.sh validate
+        bash -n desired/host/zenbook/bin/ds
+        bash -n desired/host/zenbook/bin/ss
+        bash -n desired/host/zenbook/bin/update-pc
+        git diff --check
+    } || validate_failed=1
+
+    if ((validate_failed)); then
+        git restore -- "${CHANGED_CANONICAL[@]}"
+        echo 'ERROR: promoted candidate validation failed; canonical files restored from HEAD' >&2
+        exit 26
+    fi
+
+    git add -- "${CHANGED_CANONICAL[@]}"
+    git commit -m 'chore: promote workstation changes before system update'
+
+    if ! git push "$REMOTE" "$BRANCH"; then
+        echo 'ERROR: canonical commit exists locally but push failed; package update not started' >&2
+        exit 27
+    fi
+
+    PROMOTED_PATHS=${#CHANGED_INDEXES[@]}
+    echo 'canonical_promotion=PUSHED'
+fi
+
+CURRENT_STEP="package-update"
+echo
+echo '=== PACKAGE UPDATE ==='
+yay -Syu --devel
+
+CURRENT_STEP="orphan-report"
+echo
+echo '=== ORPHAN REPORT ==='
+mapfile -t orphans < <(pacman -Qdtq 2>/dev/null || true)
+ORPHANS_REPORTED=${#orphans[@]}
+if ((${#orphans[@]})); then
+    printf 'ORPHANS=%s\n' "${#orphans[@]}"
+    printf '  %s\n' "${orphans[@]}"
+    echo 'ORPHAN_ACTION=REPORT_ONLY'
+else
+    echo 'ORPHANS=0'
+fi
+
+CURRENT_STEP="cache-cleanup"
+echo
+echo '=== PACKAGE CACHE CLEANUP ==='
+echo 'CACHE_POLICY=installed:0 uninstalled:0'
+sudo paccache -r -k0
+sudo paccache -r -u -k0
+
+CURRENT_STEP="user-cache-cleanup"
+echo
+echo '=== TARGETED USER CACHE ==='
+rm -rf -- "$HOME/.cache/thumbnails" "$HOME/.cache/mesa_shader_cache"
+echo 'TARGETED_USER_CACHE_CLEAN=PASS'
+
+if [[ -n "$JOURNAL_DAYS" ]]; then
+    CURRENT_STEP="journal-cleanup"
+    echo
+    echo '=== JOURNAL CLEANUP ==='
+    sudo journalctl --vacuum-time="${JOURNAL_DAYS}d"
+    printf 'JOURNAL_POLICY=keep:%s-days\n' "$JOURNAL_DAYS"
+fi
+
+CURRENT_STEP="complete"
