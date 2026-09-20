@@ -2,7 +2,7 @@
 
 Updated: 2026-09-20
 Phase: RECONSTRUCTION READINESS — local workflow scripts selected
-Status: BOTH ROLLBACK ARTIFACTS VALID / EXPLICIT APPLY APPROVAL REQUIRED
+Status: APPLY APPROVED / LIVE MUTATION COMMANDS NEXT
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -170,7 +170,7 @@ Approved candidate/precondition pairs:
    - expected mode 711
    - rollback artifact: `/home/asyraf/.local/state/personal-arch-v2/secure-launch/rollback.pending.iz47fB`
 
-Do not apply either target until the operator explicitly approves the mutation.
+Operator explicitly approved apply for both reviewed targets in chat: `APPROVE APPLY RC.XML + SECURE-LAUNCH`.
 
 Steam/Waydroid package removal remains a separate later cleanup slice.
 
