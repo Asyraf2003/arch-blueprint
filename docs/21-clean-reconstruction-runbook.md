@@ -109,10 +109,12 @@ Materialize the accepted desired payloads:
 - Openbox session;
 - Openbox autostart and rc.xml;
 - xinitrc;
-- operator scripts under `desired/host/zenbook/bin/`;
+- operator scripts under `desired/host/zenbook/bin/`, including canonical `update-pc`;
 - Neovim config/lock.
 
 Use the existing bounded pilot/materialization contracts where applicable. Do not turn them into a generalized config manager during reconstruction.
+
+For the maintenance workflow, materialize `desired/host/zenbook/bin/update-pc` to `~/bin/update-pc` using its bounded pilot and preserve the accepted policy from `docs/13-local-workflow-scripts.md`: explicit drift review/promotion, orphan report-only, and pacman cache retention 0/0. The historical `clean-system` and `update` wrappers are not required reconstruction payloads.
 
 ### Gate 6 — Development environment
 
@@ -200,6 +202,7 @@ A reconstruction may be declared GREEN only after the fresh target independently
 4. session/desktop:
    - TTY login → `startx` → Openbox works;
    - canonical shortcuts and launcher workflows behave as accepted;
+   - canonical `update-pc` is materialized and its preflight/runtime path behaves according to the accepted maintenance contract;
 5. network/audio/device essentials:
    - accepted network path works;
    - PipeWire/WirePlumber audio baseline works;
