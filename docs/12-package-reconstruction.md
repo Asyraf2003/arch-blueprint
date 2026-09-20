@@ -278,3 +278,47 @@ This manifest is intentionally **host-scoped** for the first clean reconstructio
 Local Codex and Claude workflows remain accepted workstation capabilities but are not forced into these package files until their actual installation/provider lifecycle is classified.
 
 The next package step is to define the smallest native install/bootstrap procedure around these manifests and prove package-source reconstructability without replacing pacman/AUR ownership.
+
+
+## Reconstruction install contract
+
+### Native packages
+
+The native manifest remains pacman-owned.
+
+Reconstruction primitive:
+- read package names from `desired/host/zenbook/packages/native.txt` into an argv array;
+- run pacman sync/install with `--needed`;
+- let pacman resolve repository dependencies normally;
+- do not encode package versions from the current machine unless a future requirement proves version pinning is necessary.
+
+Validation before mutation on a fresh target:
+- every manifest entry must resolve in the configured sync repositories;
+- package database/repository configuration must be healthy;
+- missing targets fail closed before the install transaction.
+
+Post-install proof:
+- every manifest target is installed;
+- unexpected missing targets are reported explicitly;
+- dependency packages remain pacman-owned and are not promoted to explicit intent merely because pacman installed them.
+
+This is a package deployment class, not the regular-file materializer class.
+
+### Foreign packages
+
+A `pacman -Qm` result proves only that a package is foreign to the currently configured sync databases. It does not by itself prove AUR provenance.
+
+Arch-native source-build foundation remains:
+```text
+reviewed PKGBUILD/source
+→ makepkg as normal user
+→ pacman installs resulting package
+```
+
+`base-devel` and `git` are already present in the native Zenbook manifest, so a fresh target can bootstrap an AUR helper if the approved foreign packages are proven AUR-backed.
+
+An AUR helper such as `yay` may be used as a convenience adapter after bootstrap, but it must not become a new package lifecycle authority.
+
+Current unresolved evidence:
+- prove source/provenance for each of the 9 promoted foreign package names;
+- identify any package whose reconstruction source is not AUR and route it through its actual provider instead of pretending all foreign packages are equivalent.
