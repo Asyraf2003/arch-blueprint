@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-09-20
-Phase: RECONSTRUCTION READINESS — package boundary selected
-Status: MODEL A ZENBOOK PACKAGE MANIFEST PROMOTED / INSTALL-PATH PROOF NEXT
+Phase: RECONSTRUCTION READINESS — account prerequisite selected
+Status: ACTIVE READ-ONLY SLICE / ACCOUNT + SUDO REQUIRED BEFORE AUR BOOTSTRAP
 
 This file is the single current operational handoff.
 Keep only decision-bearing state needed to continue from the present checkpoint.
@@ -112,10 +112,11 @@ CONFLICT:
 - none blocking package manifest derivation.
 
 GAP:
-- native package install contract is resolved to pacman `-S --needed` with preflight target resolution and post-install target proof;
-- all 9 promoted foreign packages are proven AUR-backed under current metadata;
-- define the smallest non-circular AUR bootstrap/install adapter: bootstrap `yay` through `git` + `makepkg` + pacman, then use it only as a convenience adapter for the remaining AUR manifest;
-- prove that this foreign-package phase is sequenced after a normal non-root build user + sudo capability exists;
+- package provenance is resolved: all 9 promoted foreign packages are AUR-backed under current evidence;
+- native package install contract is resolved to pacman `-S --needed`;
+- AUR bootstrap requires a normal non-root build user and privilege escalation for package installation;
+- repository currently has no canonical account/sudo reconstruction boundary for the operator account;
+- establish current live operator account identity, groups, login shell/home, password-state classification, and effective sudo policy before specifying the AUR adapter;
 - later classify accepted Codex/Claude local workflows under their actual provider/install ownership.
 
 UNKNOWN-GAP:
@@ -154,18 +155,17 @@ No package installation/removal or other live mutation is authorized.
 
 ## NEXT VALID STEP
 
-Specify the bounded AUR bootstrap/install adapter without running it on the current live machine.
+Collect minimum read-only live evidence for the operator account required by package/AUR reconstruction:
 
-Required sequencing:
-1. native manifest installed first, including `base-devel`, `git`, `go`, and `sudo`;
-2. a normal non-root build user with working sudo must exist before AUR builds;
-3. bootstrap `yay` directly from its AUR PKGBUILD using `makepkg`;
-4. use `yay` only to install the remaining promoted AUR package names;
-5. post-install proof compares the promoted manifests against installed package state.
+1. account identity, UID/GID, home, shell;
+2. supplementary groups, especially wheel;
+3. password-state classification only, never password/hash contents;
+4. effective sudo policy and sudoers syntax validity.
 
-If user/account reconstruction needed by step 2 is not yet canonical, stop at that dependency boundary rather than inventing account setup inside the package adapter.
+Use that evidence to decide the smallest canonical account/sudo reconstruction intent.
 
-Do not install, rebuild, upgrade, or remove packages on the current live machine during this specification step.
+Do not modify users, groups, passwords, PAM, or sudoers during discovery.
+Do not continue to AUR bootstrap implementation until this dependency is closed.
 
 ## WHAT MUST NOT BE REDISCOVERED
 
