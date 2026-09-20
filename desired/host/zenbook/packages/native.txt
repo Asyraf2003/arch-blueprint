@@ -90,7 +90,6 @@ seahorse
 socat
 speedtest-cli
 spotify-launcher
-steam
 sudo
 telegram-desktop
 testdisk
@@ -106,7 +105,6 @@ tumbler
 upower
 uv
 vulkan-radeon
-waydroid
 webkit2gtk-4.1
 wireplumber
 xarchiver
