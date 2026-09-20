@@ -120,7 +120,8 @@ FACT:
 - system `gopls` and native Node/npm are not removed merely because editor/runtime-local providers also exist.
 
 GAP:
-- secrets/private recovery ownership remains to be classified for reconstruction-critical private inputs;
+- private recovery classification is mostly bounded; SSH state and the exact recovery owner for root `rclone.conf` remain unresolved;
+- the root rclone config is reconstruction-critical because Drive Sync depends on `ArchBackupCrypt`, while the current home-only backup does not itself include `/root/.config/rclone/rclone.conf`;
 - `clean-system` + `update`/`update-pc` remain a future combined maintenance/update capability direction and are explicitly deferred;
 - final clean reconstruction proof remains after PAM/Howdy and private-input ownership are closed.
 
@@ -369,13 +370,24 @@ Classify each required private input as one of:
 - re-authenticate with the external provider;
 - regenerate/re-enroll locally.
 
-At minimum resolve:
-- operator password/authentication secret;
-- root rclone config required by Drive Sync;
-- Git/SSH access;
-- Wi-Fi/network credentials;
-- Codex/Claude authentication;
-- cloud/project credentials only where they are actually required for the accepted workstation baseline.
+Current private-state discovery established:
+- root `/root/.config/rclone/rclone.conf` exists, root-owned mode 0600;
+- `~/.ssh` exists with five regular files;
+- no GPG private-key directory exists;
+- NetworkManager has ten private connection profiles;
+- local AWS credentials, Docker auth config, and user `.npmrc` are absent;
+- no Bitwarden/1Password CLI is installed; this does not prove whether a browser/mobile password-manager workflow exists.
+
+Current recovery direction:
+- operator password: regenerate/set interactively;
+- Howdy biometric model: re-enroll;
+- Wi-Fi profiles: recreate/re-enter, not Git payload;
+- Codex/Claude: re-authenticate with provider;
+- absent GPG/AWS/Docker/npm private state: no reconstruction payload.
+
+Next resolve only:
+1. SSH key/config shape without reading private key material;
+2. whether an external/private copy or reproducible recovery source exists for the exact rclone encrypted-remote configuration.
 
 The goal is ownership and recovery direction, not a secret inventory dump.
 
