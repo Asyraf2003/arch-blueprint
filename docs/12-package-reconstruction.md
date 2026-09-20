@@ -319,6 +319,14 @@ reviewed PKGBUILD/source
 
 An AUR helper such as `yay` may be used as a convenience adapter after bootstrap, but it must not become a new package lifecycle authority.
 
-Current unresolved evidence:
-- prove source/provenance for each of the 9 promoted foreign package names;
-- identify any package whose reconstruction source is not AUR and route it through its actual provider instead of pretending all foreign packages are equivalent.
+Current provenance proof (2026-09-20):
+- all 9 promoted foreign package names are absent from the configured pacman sync repositories;
+- all 9 resolve through current AUR metadata: `brave-bin`, `chatgpt-desktop`, `debtap`, `howdy-git`, `pamtester`, `python-dlib`, `python-inquirerpy`, `waydroid-script-git`, and `yay`;
+- therefore the promoted foreign manifest is an AUR-backed package set under current evidence;
+- installed `howdy-git` and `waydroid-script-git` revisions differ from the current AUR metadata snapshot, which is expected for VCS-style packages and does not change provenance classification.
+
+AUR bootstrap consequence:
+- `yay` cannot be assumed available before AUR bootstrap because it is itself in AUR;
+- fresh reconstruction must first build/install `yay` through the Arch-native AUR foundation (`git` + reviewed PKGBUILD + `makepkg` + pacman);
+- only after that bootstrap may `yay` act as a convenience adapter for the remaining promoted AUR package names;
+- `yay` remains an adapter, not lifecycle authority.
