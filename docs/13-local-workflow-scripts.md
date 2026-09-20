@@ -97,16 +97,40 @@ Presence of excluded files on the current machine is historical state only. Clas
 - `ss` depends on `xfce4-screenshooter`, already represented in the Zenbook package intent.
 - `ds` depends on user units `drive-sync.timer` and `drive-sync.service`. Promoting the wrapper does not declare those units GREEN; their service boundary remains separately owned.
 
+### Kept payload dependency closure
+
+Live dependency proof for `bat`, `bt`, `maria`, `pc-health`, `sai`, and `wifi` is CLOSED:
+- shell syntax: PASS for all six;
+- directly invoked command owners were identified from live package ownership;
+- required higher-level providers are already represented in accepted package intent, including `bluez-utils`, `git`, `networkmanager`, `nvme-cli`, `mariadb`, `php-fpm`, and `nginx`;
+- ordinary base/runtime utilities remain dependency-owned and are not promoted merely because scripts invoke them;
+- Zenbook host assumptions are proven live for `BAT0/charge_control_end_threshold` and interface `wlp98s0`;
+- operator preference is to use `rg`/`fd` instead of `grep`/`find` where those tools fit the task. No kept payload uses `find`; `findmnt` is retained because it is a mount-query utility, not file discovery;
+- canonical `bt` and `sai` use `rg` instead of the reviewed live `grep` calls.
+
+Canonical host-scoped payloads now exist at:
+- `desired/host/zenbook/bin/bat`;
+- `desired/host/zenbook/bin/bt`;
+- `desired/host/zenbook/bin/maria`;
+- `desired/host/zenbook/bin/pc-health`;
+- `desired/host/zenbook/bin/sai`;
+- `desired/host/zenbook/bin/wifi`.
+
+These files are desired state only until a separate authorized deployment materializes them to live `~/bin`.
+
 ## Next step
 
-The remaining local-script intent decision is closed.
+The remaining local-script intent and direct dependency classification are closed.
 
-Next, validate the exact kept script candidates only far enough to decide reconstruction ownership:
-- verify their directly invoked command/package/service dependencies against already-promoted package intent and current live ownership;
-- do not re-inventory unrelated `~/bin` state;
-- do not implement the deferred combined maintenance/update command yet;
-- do not rewrite `helpme` until the accepted Openbox behavior set it should describe is explicit.
+Next, prepare a bounded deployment/proof step for the six canonical kept payloads:
+- canonical → live only;
+- preserve executable mode;
+- fail closed if reviewed live preconditions no longer match;
+- deploy only after explicit live-mutation approval;
+- prove canonical/live equality and basic syntax after apply.
 
+Do not implement the deferred combined maintenance/update command yet.
+Do not rewrite `helpme` yet.
 Historical Hyprland/redundant residues remain excluded unless a later mutation explicitly removes them.
 
 
