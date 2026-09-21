@@ -81,12 +81,15 @@ Operator intent:
 Accepted maintenance policy:
 - sync `arch-blueprint` with `git pull --ff-only` before package mutation;
 - require a clean `main` working tree;
-- detect drift only across an explicit whitelist of already-owned user-space canonical/live mappings;
+- treat `~/bin` as the managed operator-script directory boundary rather than a per-file whitelist;
+- automatically detect new and modified regular executable files under `~/bin`;
+- keep historical/redundant live residues explicitly excluded; `ds` and `secure-launch` remain separately mapped because their accepted live targets are under `~/.local/bin`;
 - never reverse-promote provider/generated/root-owned/historical state;
 - if the same run pulls a change to a managed canonical path, fail closed rather than overwrite it from stale live state;
-- show the full diff and require explicit interactive approval before bounded live → canonical promotion;
+- when drift exists, report a compact path summary and offer `l`=detail, `y`=promote+push, `n`=skip promotion and continue package update;
 - validate promoted candidates, commit, and push them before package mutation;
-- if validation or push fails, package update does not start;
+- after a successful `~/bin` promotion, refresh the generated directory-batch receipt only after canonical/live equality is proven;
+- if validation, push, or receipt proof fails, package update does not start;
 - system/AUR update uses `yay -Syu --devel`;
 - `pacman -Qdtq` is report-only and never automatic removal authorization;
 - package-cache policy is `installed:0`, `uninstalled:0`;
@@ -96,13 +99,12 @@ Accepted maintenance policy:
 - every run ends with a concise PASS/FAIL summary.
 
 Deployment/runtime proof on 2026-09-21:
-- `update-pc` canonical = live = receipt:
-  `sha256:04d811cbc6d3a071155f9e42ae773fce32620ea269eeb08be7ee5c07f12242cd`;
-- apply: PASS;
-- post-apply proof: PASS;
-- receipt: UPDATED;
-- canonical/live/receipt relations: MATCH/MATCH/MATCH;
-- runtime: blueprint already up to date; managed live drift NONE; no package updates pending; ORPHANS=0; package cache cleanup executed with policy 0/0; targeted user cache cleanup PASS; final `UPDATE_PC=PASS`.
+- hardened directory-aware `update-pc` was materialized to live and passed candidate validation;
+- runtime detected new `~/bin/laptop-hardware-snapshot` automatically as one NEW managed drift;
+- operator selected `y`; promotion validation passed, commit `ac8a029` was pushed, and the new canonical file was created mode 100755;
+- proof-only receipt refresh then established canonical batch = live batch = receipt:
+  `sha256:f0ef03580e7908504a79fbc7c187439cc168896f5827cc50821d42eb067d7607`;
+- runtime summary: `DRIFT_DETECTED=1`, `PROMOTION_ACTION=PROMOTE`, `PROMOTED_PATHS=1`, `ORPHANS_REPORTED=0`, package cache policy 0/0, targeted user cache cleanup PASS, final `UPDATE_PC=PASS`.
 
 The existing `update` wrapper may still invoke `~/bin/update-pc` on the current machine, but that wrapper is not canonical reconstruction intent. Reconstruction needs only the canonical `update-pc` command.
 
@@ -143,8 +145,9 @@ These six payloads are now materialized to live `~/bin` and GREEN/CLOSED.
 
 Deployment closure proof:
 - pilot: `pilot/local-workflow-scripts.sh`;
+- the pilot now discovers canonical `~/bin` payloads dynamically, excluding only the separately owned `ds` and `secure-launch` targets;
 - canonical batch = live batch = receipt:
-  `sha256:596704d1fc8778eecffa4f233497d3b24169f9ac64023dfd328a03bf0c08db73`;
+  `sha256:f0ef03580e7908504a79fbc7c187439cc168896f5827cc50821d42eb067d7607`;
 - apply: PASS;
 - post-apply proof: PASS;
 - receipt: UPDATED;
