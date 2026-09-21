@@ -43,9 +43,11 @@ Local database contents:
 
 Maintenance/update closure:
 - canonical `desired/host/zenbook/bin/update-pc` is materialized to `~/bin/update-pc`;
-- canonical/live/receipt identity for `update-pc`: `sha256:04d811cbc6d3a071155f9e42ae773fce32620ea269eeb08be7ee5c07f12242cd`;
-- runtime proof on 2026-09-21: blueprint sync PASS, managed drift NONE, package update completed with nothing pending, orphan policy REPORT_ONLY with zero current orphans, pacman cache policy installed:0/uninstalled:0 executed, targeted user-cache cleanup PASS, final `UPDATE_PC=PASS`;
-- the six-script host batch (`bat bt maria pc-health sai wifi`) was re-proven canonical=live=receipt at `sha256:596704d1fc8778eecffa4f233497d3b24169f9ac64023dfd328a03bf0c08db73` after the accepted `bat` promotion.
+- `~/bin` is the managed operator-script directory boundary, with explicit historical exclusions and separate live targets for `ds`/`secure-launch`;
+- new or modified managed scripts are reported before mutation with interactive actions: `l` detail, `y` promote+validate+commit+push, `n` skip promotion and continue package update;
+- a successful `~/bin` promotion refreshes the generated batch receipt only after canonical/live equality is proven;
+- runtime proof on 2026-09-21 promoted new `~/bin/laptop-hardware-snapshot` automatically to `desired/host/zenbook/bin/laptop-hardware-snapshot`, pushed commit `ac8a029`, and proved canonical/live/receipt batch identity `sha256:f0ef03580e7908504a79fbc7c187439cc168896f5827cc50821d42eb067d7607`;
+- the same runtime completed package update with nothing pending, ORPHANS=0, cache policy installed:0/uninstalled:0, targeted user-cache cleanup PASS, and final `UPDATE_PC=PASS`.
 
 ## GREEN / CLOSED OWNERSHIP BOUNDARIES
 
