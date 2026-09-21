@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+set -u
+
+STAMP="$(date '+%Y-%m-%d_%H-%M-%S')"
+HOST="$(cat /proc/sys/kernel/hostname)"
+OUT="${HOME}/hardware-baseline-${HOST}-${STAMP}.txt"
+
+section() {
+    printf '\n\n================================================================\n'
+    printf ' %s\n' "$1"
+    printf '================================================================\n'
+}
+
+{
+    echo "LAPTOP HARDWARE BASELINE"
+    echo "Generated : $(date --iso-8601=seconds)"
+    echo "Hostname  : $HOST"
+    echo "Kernel    : $(uname -srmo)"
+
+    section "SYSTEM / MOTHERBOARD / BIOS"
+    sudo dmidecode -t system -t baseboard -t bios
+
+    section "CPU"
+    lscpu
+
+    section "MEMORY"
+    sudo dmidecode -t memory
+
+    section "PCI HARDWARE"
+    sudo lspci -nnk
+
+    section "USB HARDWARE"
+    lsusb
+    echo
+    lsusb -t
+
+    section "BLOCK DEVICES"
+    lsblk -d -o NAME,PATH,TRAN,SIZE,MODEL,SERIAL,REV
+
+    section "NVME INVENTORY"
+    sudo nvme list
+
+    for dev in /dev/nvme[0-9]; do
+        [[ -e "$dev" ]] || continue
+
+        section "NVME CONTROLLER: $dev"
+        sudo nvme id ctrl "$dev"
+
+        section "NVME SMART: $dev"
+        sudo nvme log smart "$dev"
+    done
+
+    for dev in /dev/nvme[0-9]n[0-9]; do
+        [[ -e "$dev" ]] || continue
+
+        section "SMART DATA: $dev"
+        sudo smartctl -a "$dev"
+    done
+
+    section "NETWORK INTERFACES"
+    ip -br link
+
+    for iface in /sys/class/net/*; do
+        name="$(basename "$iface")"
+        [[ "$name" == "lo" ]] && continue
+
+        echo
+        echo "--- $name ---"
+        printf 'MAC: '
+        cat "$iface/address" 2>/dev/null || true
+        ethtool -i "$name" 2>/dev/null || true
+    done
+
+    section "BATTERY"
+    upower -i /org/freedesktop/UPower/devices/battery_BAT0 2>/dev/null || true
+
+    echo
+    echo "--- BATTERY SYSFS ---"
+    for f in \
+        manufacturer \
+        model_name \
+        serial_number \
+        technology \
+        energy_full_design \
+        energy_full \
+        charge_full_design \
+        charge_full \
+        cycle_count
+    do
+        p="/sys/class/power_supply/BAT0/$f"
+        [[ -r "$p" ]] && printf '%-24s %s\n' "$f:" "$(cat "$p")"
+    done
+
+    section "DISPLAY / EDID"
+
+    for d in /sys/class/drm/card*-*; do
+        [[ -r "$d/status" ]] || continue
+
+        status="$(cat "$d/status")"
+        echo
+        echo "Connector: $(basename "$d")"
+        echo "Status:    $status"
+
+        [[ "$status" == "connected" ]] || continue
+
+        if [[ -r "$d/modes" ]]; then
+            echo "Modes:"
+            cat "$d/modes"
+        fi
+
+        if [[ -r "$d/edid" ]]; then
+            tmp="$(mktemp)"
+            cat "$d/edid" > "$tmp"
+
+            bytes="$(wc -c < "$tmp")"
+            echo "EDID bytes: $bytes"
+
+            if (( bytes > 0 )); then
+                echo "EDID SHA256: $(sha256sum "$tmp" | cut -d' ' -f1)"
+
+                if command -v edid-decode >/dev/null 2>&1; then
+                    echo
+                    edid-decode "$tmp" 2>&1 || true
+                fi
+            fi
+
+            rm -f "$tmp"
+        fi
+    done
+
+    section "FIRMWARE DEVICES"
+    fwupdmgr get-devices 2>&1 || true
+
+    section "KERNEL HARDWARE IDENTITY"
+    uname -a
+
+} > "$OUT"
+
+sha256sum "$OUT" > "${OUT}.sha256"
+
+chmod 600 "$OUT" "${OUT}.sha256"
+
+printf '\nSnapshot complete.\n'
+printf 'Report : %s\n' "$OUT"
+printf 'SHA256 : %s\n\n' "${OUT}.sha256"
+cat "${OUT}.sha256"
