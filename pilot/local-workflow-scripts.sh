@@ -263,6 +263,31 @@ update_receipt() {
     mv -fT -- "$tmp" "$RECEIPT"
 }
 
+record_current() {
+    validate_candidate
+    validate_live_targets
+
+    local canonical live
+    canonical=$(batch_identity "$CANONICAL_DIR")
+    live=$(batch_identity "$TARGET_DIR")
+
+    [[ "$canonical" == "$live" ]] || {
+        printf 'ERROR: refusing receipt refresh because canonical/live batch differ: canonical=sha256:%s live=sha256:%s\n' "$canonical" "$live" >&2
+        exit 48
+    }
+
+    update_receipt "$canonical" || {
+        echo 'ERROR: receipt refresh failed' >&2
+        exit 49
+    }
+
+    printf 'proof_only=PASS\n'
+    printf 'canonical_batch=sha256:%s\n' "$canonical"
+    printf 'live_batch=sha256:%s\n' "$live"
+    printf 'receipt=sha256:%s\n' "$canonical"
+    printf 'canonical_vs_live=MATCH\ncanonical_vs_receipt=MATCH\nreceipt_vs_live=MATCH\n'
+}
+
 apply_candidate() {
     local expected_canonical=$1 expected_live=$2 rollback_dir=$3
     local canonical live name staged mode
@@ -389,6 +414,7 @@ Usage:
   bash pilot/local-workflow-scripts.sh observe
   bash pilot/local-workflow-scripts.sh validate
   bash pilot/local-workflow-scripts.sh preflight
+  bash pilot/local-workflow-scripts.sh record-current
   bash pilot/local-workflow-scripts.sh prepare-rollback --expect-live-batch sha256:<HEX>
   bash pilot/local-workflow-scripts.sh apply --expect-canonical-batch sha256:<HEX> --expect-live-batch sha256:<HEX> --rollback <PATH>
 
@@ -397,6 +423,7 @@ whose live target is ~/bin. ds and secure-launch are excluded because their acce
 live targets are ~/.local/bin and are owned by separate boundaries.
 
 observe, validate, and preflight are read-only.
+record-current mutates only the generated receipt after proving canonical/live equality.
 prepare-rollback writes only bounded generated recovery state under STATE_ROOT.
 apply mutates the discovered canonical ~/bin targets and requires explicit operator approval.
 USAGE
@@ -415,6 +442,10 @@ case ${1:-} in
     preflight)
         [[ $# -eq 1 ]] || { usage >&2; exit 64; }
         preflight
+        ;;
+    record-current)
+        [[ $# -eq 1 ]] || { usage >&2; exit 64; }
+        record_current
         ;;
     prepare-rollback)
         [[ $# -eq 3 && ${2:-} == --expect-live-batch && $3 =~ ^sha256:[0-9a-f]{64}$ ]] || {
