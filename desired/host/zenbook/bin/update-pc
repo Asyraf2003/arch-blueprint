@@ -416,9 +416,27 @@ else
         git add -- "${CHANGED_CANONICAL[@]}"
         git commit -m 'chore: promote workstation changes before system update'
 
+        BIN_PROMOTED=0
+        for canonical_rel in "${CHANGED_CANONICAL[@]}"; do
+            case "$canonical_rel" in
+                desired/host/zenbook/bin/ds|desired/host/zenbook/bin/secure-launch)
+                    ;;
+                desired/host/zenbook/bin/*)
+                    BIN_PROMOTED=1
+                    ;;
+            esac
+        done
+
         if ! git push "$REMOTE" "$BRANCH"; then
             echo 'ERROR: canonical commit exists locally but push failed; package update not started' >&2
             exit 27
+        fi
+
+        if ((BIN_PROMOTED)); then
+            if ! bash pilot/local-workflow-scripts.sh record-current; then
+                echo 'ERROR: canonical promotion was pushed, but ~/bin proof receipt refresh failed; package update not started' >&2
+                exit 31
+            fi
         fi
 
         PROMOTED_PATHS=${#CHANGED_CANONICAL[@]}
