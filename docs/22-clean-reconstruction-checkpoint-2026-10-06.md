@@ -26,6 +26,7 @@ This is a small decision-bearing checkpoint, not a full execution transcript.
 - User/root rclone configs were restored and Google Drive OAuth reconnected; `ArchBackupCrypt:` resolves for both.
 - SSH private recovery rotated to a new ED25519 key because the old key passphrase was unavailable.
 - New SSH key authenticates to GitHub.
+- Bitwarden recovery note was updated with the new SSH private key and its passphrase.
 - New SSH fingerprint: `SHA256:bkvGAdIa2Kg2iZi0PPbWie23352St4NE9Qbz09RX8M8`.
 - Codex CLI reconstructed; `codex exec` returned `CODEX_GREEN`.
 - GlassPos clone completed; schoolai clone was in progress at the last checkpoint.
@@ -34,7 +35,6 @@ This is a small decision-bearing checkpoint, not a full execution transcript.
 
 - Finish project source/bootstrap needed for normal work.
 - Refresh Bitwarden copies of both rclone configs after OAuth reconnect.
-- Ensure Bitwarden holds the new SSH private key and its passphrase.
 - Final boot/storage/security proof: encrypted root, direct UKI, Secure Boot/signature state, recovery path.
 - Final audio/device essentials proof.
 - Final `update-pc` runtime proof and accepted app/workflow checks.
