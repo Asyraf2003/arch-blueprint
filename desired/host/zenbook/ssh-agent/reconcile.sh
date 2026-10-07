@@ -39,7 +39,7 @@ preflight() {
 }
 
 credential_works() {
-    [[ -f "$CREDENTIAL_FILE" ]] || return 1
+    sudo -n test -f "$CREDENTIAL_FILE" >/dev/null 2>&1 || return 1
     sudo -n systemd-creds decrypt \
         --name="$CREDENTIAL_NAME" \
         "$CREDENTIAL_FILE" - >/dev/null 2>&1
@@ -68,8 +68,15 @@ enroll_credential() {
 
     sudo chown root:root "$tmp"
     sudo chmod 0600 "$tmp"
+
+    if ! sudo -n systemd-creds decrypt \
+        --name="$CREDENTIAL_NAME" \
+        "$tmp" - >/dev/null 2>&1; then
+        sudo rm -f -- "$tmp"
+        fail "new TPM credential cannot be decrypted on this host"
+    fi
+
     sudo mv -f -- "$tmp" "$CREDENTIAL_FILE"
-    credential_works || fail "new TPM credential cannot be decrypted on this host"
     echo 'SSH_TPM_CREDENTIAL=ENROLLED'
 }
 
