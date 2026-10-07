@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+
+INPUT_RECONCILE="$SCRIPT_DIR/input/reconcile.sh"
+SSH_RECONCILE="$SCRIPT_DIR/ssh-agent/reconcile.sh"
+
+fail() {
+    printf 'ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+require_component() {
+    [[ -f "$1" ]] || fail "missing canonical component: $1"
+}
+
+apply() {
+    require_component "$INPUT_RECONCILE"
+    require_component "$SSH_RECONCILE"
+
+    echo '=== ZENBOOK INPUT ==='
+    bash "$INPUT_RECONCILE" apply
+
+    echo
+    echo '=== ZENBOOK SSH AGENT ==='
+    bash "$SSH_RECONCILE" setup
+
+    echo
+    echo 'ZENBOOK_HOST_RECONCILE=PASS'
+}
+
+verify() {
+    require_component "$INPUT_RECONCILE"
+    require_component "$SSH_RECONCILE"
+
+    echo '=== ZENBOOK INPUT VERIFY ==='
+    bash "$INPUT_RECONCILE" verify
+
+    echo
+    echo '=== ZENBOOK SSH AGENT VERIFY ==='
+    bash "$SSH_RECONCILE" verify
+
+    echo
+    echo 'ZENBOOK_HOST_VERIFY=PASS'
+}
+
+usage() {
+    cat <<'USAGE'
+Usage:
+  bash desired/host/zenbook/reconcile.sh apply
+  bash desired/host/zenbook/reconcile.sh verify
+
+apply:
+  Converge the already-proven UM3406GA host specializations by delegating to their
+  existing idempotent reconcilers. This is intentionally a thin composition layer.
+
+verify:
+  Run the read-only proof path for each included specialization.
+
+New boundaries belong here only after their own ownership, apply, and proof contracts
+are independently GREEN. This file is not a generic configuration-management layer.
+USAGE
+}
+
+case ${1:-} in
+    apply)
+        [[ $# -eq 1 ]] || { usage >&2; exit 64; }
+        apply
+        ;;
+    verify)
+        [[ $# -eq 1 ]] || { usage >&2; exit 64; }
+        verify
+        ;;
+    *)
+        usage >&2
+        exit 64
+        ;;
+esac

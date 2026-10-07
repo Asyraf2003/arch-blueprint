@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-09-21
-Phase: CLEAN RECONSTRUCTION
-Status: RECONSTRUCTION READY / CLEAN RECONSTRUCTION PROOF PENDING
+Updated: 2026-10-07
+Phase: FIRST FRESH RECONSTRUCTION
+Status: IN PROGRESS / INPUT + TPM-SSH SPECIALIZATIONS GREEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -19,7 +19,19 @@ without depending on undocumented state or chat history.
 
 ## CURRENT FACT
 
-Reconstruction-readiness mapping/canonicalization is complete enough to attempt the first clean reconstruction.
+A genuinely fresh Arch target is now running on the UM3406GA and the first clean reconstruction is in progress.
+
+Decision-bearing proof already established on this fresh target:
+- fresh Arch boots and reaches TTY -> `startx` -> Openbox;
+- canonical native/AUR package intent has been installed;
+- touchpad tap-to-click is persistent through the canonical Xorg rule;
+- accepted touchpad acceleration is `libinput AccelSpeed=0.7`;
+- integrated ASUS NumberPad hardware/protocol/service/custom UX is GREEN;
+- `desired/host/zenbook/input/reconcile.sh apply` returns `ZENBOOK_INPUT_APPLY=PASS`;
+- TPM2-backed SSH passphrase storage + `ssh-agent.socket` autoload is GREEN;
+- canonical SSH replay returns `SSH_TPM_CREDENTIAL=REUSED`, `SSH_AGENT_SOCKET=PASS`, `SSH_TPM_CREDENTIAL=PASS`, and `SSH_KEY_AUTOLOAD=PASS`;
+- the TPM/SSH replay bug caused by probing a root-only credential directory as the operator was fixed in canonical `main`.
+
 
 Canonical package intent:
 - 123 native packages;
@@ -66,7 +78,9 @@ Do not reopen without contradictory evidence, plausible staleness, or a new caus
 - Drive Sync reconstruction shell;
 - local database-data classification;
 - Howdy/PAM reconstruction ownership;
-- private recovery ownership.
+- private recovery ownership;
+- UM3406GA touchpad/NumberPad reconstruction contract;
+- TPM-backed SSH agent autoload specialization and canonical replay.
 
 Key active docs:
 - `docs/11-account-sudo.md`;
@@ -78,35 +92,40 @@ Key active docs:
 - `docs/17-local-database-data.md`;
 - `docs/18-howdy-pam-reconstruction.md`;
 - `docs/19-private-recovery.md`;
-- `docs/21-clean-reconstruction-runbook.md`.
+- `docs/21-clean-reconstruction-runbook.md`;
+- `docs/23-zenbook-input-reconstruction-2026-10-07.md`;
+- `docs/24-tpm-ssh-agent-autoload-2026-10-07.md`.
 
 ## DEFERRED / NON-BLOCKING
 
-These do not block the first clean reconstruction proof:
+These do not block the current reconstruction proof:
 - current multi-week bulk Drive Sync convergence;
-- optional Nix-inspired switch/experiment machinery;
-- optional Gentoo-inspired specialization/tuning;
+- broad/generic Nix-style generation machinery beyond the proven host-level composition need;
+- optional Gentoo-inspired specialization outside already-proven host-specific requirements;
 - historical evidence cleanup/privacy publication cleanup;
 - obsolete historical dotfile/doc mismatches that are not causal.
 
 ## GAP
 
-There is exactly one active project-level GAP:
+The first fresh reconstruction is **in progress**, not merely planned.
 
-**The clean reconstruction has not yet been executed against a genuinely fresh Arch installation.**
-
-Repository consistency/readiness is not equivalent to end-to-end reconstruction proof.
+Remaining decision-bearing gaps:
+- perform one reboot/login -> `startx` persistence proof for the input slice before closing its issue;
+- finish the remaining final baseline proofs that are not yet closed on the fresh target, especially audio/device essentials, final maintenance/update path, and excluded-state checks;
+- reconcile the preserved local stash from pre-canonical input work only after comparing it against current canonical state; do not blindly pop it.
 
 ## NEXT VALID STEP
 
-Execute `docs/21-clean-reconstruction-runbook.md` on a fresh Arch target.
+Use the thin host-level composition entry point for already-proven Zenbook specializations:
 
-During that execution:
-- follow one gate at a time;
-- fail closed on contradictions;
-- do not reopen already-closed discovery merely for ceremony;
-- persist only decision-bearing reconstruction failures/proof;
-- do not introduce experiment/specialization work until the baseline reaches GREEN.
+```bash
+bash desired/host/zenbook/reconcile.sh apply
+bash desired/host/zenbook/reconcile.sh verify
+```
+
+This entry point is intentionally bounded: it composes only independently GREEN host reconcilers. It is not a generalized config-management framework and does not replace the ordered clean-reconstruction runbook.
+
+Then continue the remaining reconstruction gates and perform the single reboot persistence proof for input.
 
 ## PROOF REQUIRED TO CLOSE PROJECT BASELINE
 
@@ -126,6 +145,6 @@ The final baseline closes only when a fresh target independently proves:
 Until then:
 
 ```text
-RECONSTRUCTION READY
-CLEAN RECONSTRUCTION PROOF PENDING
+FIRST FRESH RECONSTRUCTION IN PROGRESS
+FINAL CLEAN RECONSTRUCTION PROOF PENDING
 ```

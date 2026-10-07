@@ -1,6 +1,6 @@
 # Clean Reconstruction Runbook
 
-Status: CANONICAL EXECUTION PLAN — first fresh reconstruction has not yet been executed.
+Status: CANONICAL EXECUTION PLAN — first fresh reconstruction is in progress.
 
 ## Purpose
 
@@ -169,6 +169,15 @@ On a genuinely fresh installation, `setup` asks for the SSH key passphrase once 
 
 Regenerate/re-enter/re-authenticate the other private states according to the recovery table.
 
+After Gate 8 prerequisites are satisfied, the already-proven host specializations can be converged through one bounded entry point:
+
+```bash
+bash desired/host/zenbook/reconcile.sh apply
+bash desired/host/zenbook/reconcile.sh verify
+```
+
+This is only a composition layer over independently GREEN boundary reconcilers. It does not replace the gate order, package ownership, provider recovery, or the final clean-reconstruction proof.
+
 ### Gate 9 — Drive Sync shell
 
 Follow:
@@ -244,11 +253,11 @@ A reconstruction may be declared GREEN only after the fresh target independently
 
 ## Final-state rule
 
-Until this runbook is executed against a genuinely fresh Arch installation, the correct status is:
+While this runbook is being executed against the genuinely fresh Arch target, the correct status is:
 
 ```text
-RECONSTRUCTION READY
-CLEAN RECONSTRUCTION PROOF PENDING
+FIRST FRESH RECONSTRUCTION IN PROGRESS
+FINAL CLEAN RECONSTRUCTION PROOF PENDING
 ```
 
 Do not label the project end-to-end GREEN merely because the current live machine matches canonicalized slices.
