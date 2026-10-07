@@ -133,9 +133,13 @@ idle_daemon() {
     apply_display_idle
 
     local suspended_for_idle=0
+    local applied_off_minutes="$OFF_MINUTES"
     while :; do
         load_idle_config
-        apply_display_idle
+        if [[ "$OFF_MINUTES" != "$applied_off_minutes" ]]; then
+            apply_display_idle
+            applied_off_minutes="$OFF_MINUTES"
+        fi
 
         local idle_ms
         idle_ms="$(xprintidle)"
