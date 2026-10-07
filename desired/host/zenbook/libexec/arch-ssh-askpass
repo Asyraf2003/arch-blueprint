@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+exec sudo -n /usr/bin/systemd-creds decrypt \
+    --name=ssh-id-ed25519-passphrase \
+    /etc/credstore.encrypted/ssh-id-ed25519-passphrase.cred -
