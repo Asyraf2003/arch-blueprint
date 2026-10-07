@@ -64,7 +64,7 @@ Observed identities:
 - home rclone sha256:
   `5f219edd380969c047281494936a0b9aba7fb8163c5938abd8c16603bc1cb0cd`;
 - SSH public-key fingerprint corresponding to the private recovery key:
-  `SHA256:+kFqoYwvpfwQrkzn1zkdz0XJFVmuXAYd7G+QR3rH1uw`.
+  `SHA256:bkvGAdIa2Kg2iZi0PPbWie23352St4NE9Qbz09RX8M8`.
 
 Do not store the private-key contents or raw rclone configs in this repository.
 
