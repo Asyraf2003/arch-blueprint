@@ -87,7 +87,8 @@ Do not reopen without contradictory evidence, plausible staleness, or a new caus
 - private recovery ownership;
 - UM3406GA touchpad/NumberPad reconstruction contract;
 - TPM-backed SSH agent autoload specialization and canonical replay;
-- UM3406GA battery/power native-control slice: `BAT0/charge_control_end_threshold` exists, platform profiles expose `quiet balanced performance`, canonical `bat` owns threshold/profile controls, and X11 idle policy is canonicalized as display-off after 3 minutes plus suspend request after 10 minutes; runtime DPMS proof returned `Off: 180` and enabled, while the 10-minute behavioral wait-test is intentionally deferred as low-value because the host exposes only `s2idle` and the policy path is already materialized.
+- UM3406GA battery/power native-control slice: `BAT0/charge_control_end_threshold` exists, platform profiles expose `quiet balanced performance`, canonical `bat` owns threshold/profile controls, and X11 idle policy is canonicalized as display-off after 3 minutes plus suspend request after 10 minutes; runtime DPMS proof returned `Off: 180` and enabled, while the 10-minute behavioral wait-test is intentionally deferred as low-value because the host exposes only `s2idle` and the policy path is already materialized;
+- OLED/display protection boundary: preserved Windows evidence proves ASUS Pixel Shift is implemented at least partly through the userspace `AsusOLEDShifter.exe` helper and Pixel Refresh through an OLED screensaver path; current Arch runtime discovery found no ASUS/OLED/pixel native interface under the relevant sysfs platform/class paths. Decision: retain the already-canonical 3-minute DPMS display-off policy as the high-value protection, do not invent an unmeasured Pixel Shift clone, and reopen only if a real Linux-native interface or reliable OEM cadence/offset evidence appears.
 
 Key active docs:
 - `docs/11-account-sudo.md`;
@@ -118,7 +119,7 @@ These do not block the current reconstruction proof:
 The first fresh reconstruction is **in progress**, not merely planned.
 
 Remaining decision-bearing gaps:
-- converge the remaining UM3406GA hardware capability slices captured under Issue #9: OLED/display, CPU/GPU/NPU, camera/IR/AI effects, sensors/keyboard, and remaining platform capabilities;
+- converge the remaining UM3406GA hardware capability slices captured under Issue #9: CPU/GPU/NPU, camera/IR/AI effects, sensors/keyboard, and remaining platform capabilities;
 - late-stage boot/security closure: establish the intended Secure Boot/sbctl key state only when the workstation baseline is mature enough for final security proof, rather than letting non-causal security work block current capability convergence.
 
 Fresh-reconstruction housekeeping closure on 2026-10-07:
@@ -130,13 +131,12 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Advance through Issue #9 using preserved `Asyraf2003/pc` Windows/hardware evidence before any new broad discovery. Battery/power native-control slice is materially closed; current slice: OLED/display protection and capability. Secure Boot/sbctl finalization remains a late closure item unless it becomes causally required earlier.
+Advance through Issue #9 using preserved `Asyraf2003/pc` Windows/hardware evidence before any new broad discovery. Battery/power and OLED/display protection slices are materially closed; current slice: CPU/GPU/NPU capability. Secure Boot/sbctl finalization remains a late closure item unless it becomes causally required earlier.
 
 Next hardware priority after baseline closure:
-1. OLED/display protection and capability;
-2. CPU/GPU/NPU capability;
-3. camera/IR and AI-effects parity;
-4. sensors/keyboard and remaining platform capability.
+1. CPU/GPU/NPU capability;
+2. camera/IR and AI-effects parity;
+3. sensors/keyboard and remaining platform capability.
 
 The host-level reconciler remains the canonical entry point for already-CLOSED specializations:
 
