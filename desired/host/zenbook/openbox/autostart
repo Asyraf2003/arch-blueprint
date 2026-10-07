@@ -1,4 +1,8 @@
-dbus-update-activation-environment --systemd --all &
+dbus-update-activation-environment --systemd --all
+# BEGIN arch-blueprint Zenbook NumberPad lifecycle
+systemctl --user reset-failed "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 || true
+systemctl --user restart "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 &
+# END arch-blueprint Zenbook NumberPad lifecycle
 #
 # These things are run when an Openbox X Session is started.
 # You may place a similar script in $HOME/.config/openbox/autostart
