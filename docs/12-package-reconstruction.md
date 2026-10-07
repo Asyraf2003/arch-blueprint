@@ -138,6 +138,8 @@ These packages are explicit now and plausibly serve the repository scope of rest
 - `traceroute`
 - `xorg-xev`
 - `xorg-xinput`
+- `xorg-xset` — minimal X11 DPMS/display-idle control for the accepted OLED power policy
+- `xprintidle` — minimal X11 idle-time primitive used by canonical `bat` suspend policy
 
 ### Media / device / workstation extras
 
@@ -264,7 +266,7 @@ fresh Arch
 ## Promoted Zenbook package intent
 
 Current same-machine reconstruction intent is now materialized as:
-- `desired/host/zenbook/packages/native.txt` — 123 promoted native/repository packages;
+- `desired/host/zenbook/packages/native.txt` — 125 promoted native/repository packages;
 - `desired/host/zenbook/packages/foreign.txt` — 7 promoted AUR packages.
 
 Promotion rule used:
