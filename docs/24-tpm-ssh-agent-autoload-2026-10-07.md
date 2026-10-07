@@ -18,6 +18,8 @@ Keep the encrypted SSH private key protected at rest while removing repeated man
 
 The attempted `systemd-creds --user --with-key=tpm2` path is intentionally not used: systemd 262 rejects TPM2 as a key in UID-scoped credential mode.
 
+Canonical replay bug found during first `setup` proof on 2026-10-07: the initial reconciler tested the root-only credential path with an unprivileged shell `[[ -f ... ]]`. Because `/etc/credstore.encrypted` is `root:root 0700`, that test falsely reported the valid credential as absent and triggered unnecessary reenrollment. The fix moves credential existence/decrypt validation across the existing non-interactive sudo boundary; TPM encryption itself was not the failure.
+
 ## Decision
 
 Use the smallest replayable host specialization:
