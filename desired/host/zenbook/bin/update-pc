@@ -58,9 +58,10 @@ Workflow:
   4. Detect new/changed managed live files and offer: l=details, y=promote, n=skip.
   5. Validate promoted canonical state, commit it, and push it before package mutation.
   6. Run system + AUR update.
-  7. Report orphans without auto-removing them.
-  8. Remove all pacman cache copies for installed and uninstalled packages.
-  9. Clean bounded user caches and optionally vacuum the journal.
+  7. Reconcile and verify the exact Zenbook input boundary.
+  8. Report orphans without auto-removing them.
+  9. Remove all pacman cache copies for installed and uninstalled packages.
+  10. Clean bounded user caches and optionally vacuum the journal.
 
 Package rollback cache is intentionally not retained. Orphans are never removed solely
 because pacman marks them orphaned.
@@ -448,6 +449,12 @@ CURRENT_STEP="package-update"
 echo
 echo '=== PACKAGE UPDATE ==='
 yay -Syu --devel
+
+CURRENT_STEP="zenbook-input-reconcile"
+echo
+echo '=== ZENBOOK INPUT RECONCILE ==='
+bash "$REPO/desired/host/zenbook/input/reconcile.sh" apply
+bash "$REPO/desired/host/zenbook/input/reconcile.sh" verify
 
 CURRENT_STEP="orphan-report"
 echo

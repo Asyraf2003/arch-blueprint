@@ -1,0 +1,41 @@
+--- a/numberpad.py
++++ b/numberpad.py
+@@ -2,12 +2,18 @@
+ 
+ 
+ def pressed_touchpad_top_left_icon(e):
+-    global top_left_icon_touch_start_time, abs_mt_slot_numpad_key, abs_mt_slot_value
++    global top_left_icon_touch_start_time, abs_mt_slot_numpad_key, abs_mt_slot_value, numlock
+ 
+     if e.value == 1:
+-        top_left_icon_touch_start_time = time()
+-        log.info("Touched top_left_icon area in time: %s", time())
++        log.info("Tapped top_left_icon area in time: %s", time())
+         abs_mt_slot_numpad_key[abs_mt_slot_value] = EV_KEY_TOP_LEFT_ICON
++
++        # Arch blueprint UX: one tap toggles min/max brightness while active.
++        if numlock:
++            increase_brightness()
++
++        # Disable upstream hold/repeat brightness cycling.
++        top_left_icon_touch_start_time = 0
+     elif e.value == 0:
+         top_left_icon_touch_start_time = 0
+         log.info("Un-touched top_left_icon area in time: %s", time())
+@@ -27,9 +33,15 @@
+ 
+ 
+ def pressed_touchpad_top_right_icon(e):
+-    global top_right_icon_touch_start_time, numlock_touch_start_time, abs_mt_slot_numpad_key
++    global top_right_icon_touch_start_time, numlock_touch_start_time, abs_mt_slot_numpad_key, numlock
+ 
+     if e.value == 1:
++        # Arch blueprint UX: when already active, one tap turns NumberPad off.
++        if numlock:
++            log.info("Tapped top_right_icon while NumberPad active; deactivating")
++            local_numlock_pressed()
++            return
++
+         log.info("Touched top_right_icon area (numlock) in time: %s", time())
+ 
+         # is used for slide (that is why duplicated location for saving time())

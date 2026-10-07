@@ -116,6 +116,14 @@ Use the existing bounded pilot/materialization contracts where applicable. Do no
 
 For the maintenance workflow, materialize `desired/host/zenbook/bin/update-pc` to `~/bin/update-pc` using its bounded pilot and preserve the accepted policy from `docs/13-local-workflow-scripts.md`: `~/bin` is the managed operator-script directory boundary, new/modified scripts require explicit interactive review before promotion, historical exclusions remain excluded, orphan handling is report-only, and pacman cache retention is 0/0. The historical `clean-system` and `update` wrappers are not required reconstruction payloads.
 
+For the UM3406GA input boundary, run:
+
+```bash
+bash desired/host/zenbook/input/reconcile.sh apply
+```
+
+This exact-host reconciler owns touchpad tap-to-click persistence, pinned ASUS NumberPad userspace state, groups/udev/modules, the custom accepted NumberPad UX, and the X11/Openbox service lifecycle. If it reports `SESSION_RELOGIN_REQUIRED=1`, perform a full logout/login before runtime proof. Then enter X/Openbox and run `bash desired/host/zenbook/input/reconcile.sh verify`. See `docs/23-zenbook-input-reconstruction-2026-10-07.md`.
+
 ### Gate 6 — Development environment
 
 Follow:
@@ -206,6 +214,8 @@ A reconstruction may be declared GREEN only after the fresh target independently
 5. network/audio/device essentials:
    - accepted network path works;
    - PipeWire/WirePlumber audio baseline works;
+   - UM3406GA touchpad tap-to-click and accepted integrated NumberPad UX survive a fresh login/X session;
+   - `desired/host/zenbook/input/reconcile.sh verify` returns `ZENBOOK_INPUT_RECONCILE=PASS`;
 6. development workflow:
    - shell, Neovim, language/tool providers, Git/SSH, and accepted dev commands work;
 7. authentication:
