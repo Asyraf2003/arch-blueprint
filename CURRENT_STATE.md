@@ -2,7 +2,7 @@
 
 Updated: 2026-10-07
 Phase: FIRST FRESH RECONSTRUCTION
-Status: IN PROGRESS / INPUT + TPM-SSH SPECIALIZATIONS GREEN
+Status: IN PROGRESS / INPUT + TPM-SSH CLOSED / HARDWARE CAPABILITY PHASE NEXT
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -30,7 +30,9 @@ Decision-bearing proof already established on this fresh target:
 - `desired/host/zenbook/input/reconcile.sh apply` returns `ZENBOOK_INPUT_APPLY=PASS`;
 - TPM2-backed SSH passphrase storage + `ssh-agent.socket` autoload is GREEN;
 - canonical SSH replay returns `SSH_TPM_CREDENTIAL=REUSED`, `SSH_AGENT_SOCKET=PASS`, `SSH_TPM_CREDENTIAL=PASS`, and `SSH_KEY_AUTOLOAD=PASS`;
-- the TPM/SSH replay bug caused by probing a root-only credential directory as the operator was fixed in canonical `main`.
+- the TPM/SSH replay bug caused by probing a root-only credential directory as the operator was fixed in canonical `main`;
+- final reboot/login -> `startx` proof returned `NUMPAD_RUNTIME_SERVICE=PASS`, `ZENBOOK_INPUT_RECONCILE=PASS`, SSH TPM/agent PASS markers, and `ZENBOOK_HOST_VERIFY=PASS`;
+- UM3406GA input and TPM-backed SSH autoload are therefore CLOSED.
 
 
 Canonical package intent:
@@ -110,22 +112,29 @@ These do not block the current reconstruction proof:
 The first fresh reconstruction is **in progress**, not merely planned.
 
 Remaining decision-bearing gaps:
-- perform one reboot/login -> `startx` persistence proof for the input slice before closing its issue;
-- finish the remaining final baseline proofs that are not yet closed on the fresh target, especially audio/device essentials, final maintenance/update path, and excluded-state checks;
-- reconcile the preserved local stash from pre-canonical input work only after comparing it against current canonical state; do not blindly pop it.
+- fresh-runtime audio/device-essential proof;
+- final maintenance/`update-pc` proof on this fresh reconstruction;
+- explicit Steam/Waydroid exclusion proof;
+- reconcile the preserved pre-canonical local stash after comparison against current canonical state;
+- converge the remaining UM3406GA hardware capability slices captured under Issue #9: battery/power, OLED/display, CPU/GPU/NPU, camera/IR/AI effects, sensors/keyboard, and remaining platform capabilities.
 
 ## NEXT VALID STEP
 
-Use the thin host-level composition entry point for already-proven Zenbook specializations:
+Close the remaining first-fresh-reconstruction baseline proofs, then advance through Issue #9 using preserved `Asyraf2003/pc` Windows/hardware evidence before any new broad discovery.
+
+Next hardware priority after baseline closure:
+1. battery + power/platform profile;
+2. OLED/display protection and capability;
+3. CPU/GPU/NPU capability;
+4. camera/IR and AI-effects parity;
+5. sensors/keyboard and remaining platform capability.
+
+The host-level reconciler remains the canonical entry point for already-CLOSED specializations:
 
 ```bash
 bash desired/host/zenbook/reconcile.sh apply
 bash desired/host/zenbook/reconcile.sh verify
 ```
-
-This entry point is intentionally bounded: it composes only independently GREEN host reconcilers. It is not a generalized config-management framework and does not replace the ordered clean-reconstruction runbook.
-
-Then continue the remaining reconstruction gates and perform the single reboot persistence proof for input.
 
 ## PROOF REQUIRED TO CLOSE PROJECT BASELINE
 
