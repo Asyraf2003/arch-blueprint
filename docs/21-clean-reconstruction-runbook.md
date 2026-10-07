@@ -159,6 +159,14 @@ Restore from Bitwarden Secure Notes:
 - user rclone config → `~/.config/rclone/rclone.conf`, asyraf:asyraf 0600;
 - SSH private key → `~/.ssh/id_ed25519`, asyraf:asyraf 0600.
 
+After the SSH private key is restored, materialize the Zenbook TPM-backed agent path with:
+
+```bash
+bash desired/host/zenbook/ssh-agent/reconcile.sh setup
+```
+
+On a genuinely fresh installation, `setup` asks for the SSH key passphrase once to create a local TPM2-sealed credential, then enables the package-owned `ssh-agent.socket`, materializes the canonical askpass helper/user service, loads the key, and proves the expected fingerprint. The TPM credential itself never belongs in Git and is regenerated locally after reinstall. See `docs/24-tpm-ssh-agent-autoload-2026-10-07.md`.
+
 Regenerate/re-enter/re-authenticate the other private states according to the recovery table.
 
 ### Gate 9 — Drive Sync shell
@@ -223,6 +231,8 @@ A reconstruction may be declared GREEN only after the fresh target independently
    - Howdy face auth works where intended while password fallback remains available;
 8. private recovery:
    - restored SSH access works;
+   - `desired/host/zenbook/ssh-agent/reconcile.sh verify` returns `SSH_AGENT_SOCKET=PASS`, `SSH_TPM_CREDENTIAL=PASS`, and `SSH_KEY_AUTOLOAD=PASS`;
+   - Git/SSH no longer requires repeated private-key passphrase entry after login;
    - rclone remotes resolve with the restored private configs;
 9. Drive Sync shell:
    - units/script/sudo rule validate;
