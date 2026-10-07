@@ -2,7 +2,7 @@
 
 Updated: 2026-10-07
 Phase: FIRST FRESH RECONSTRUCTION
-Status: IN PROGRESS / INPUT + TPM-SSH CLOSED / HARDWARE CAPABILITY PHASE NEXT
+Status: IN PROGRESS / AUDIO + INPUT + TPM-SSH + MAINTENANCE CLOSED / EXCLUSIONS + STASH NEXT
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -32,7 +32,10 @@ Decision-bearing proof already established on this fresh target:
 - canonical SSH replay returns `SSH_TPM_CREDENTIAL=REUSED`, `SSH_AGENT_SOCKET=PASS`, `SSH_TPM_CREDENTIAL=PASS`, and `SSH_KEY_AUTOLOAD=PASS`;
 - the TPM/SSH replay bug caused by probing a root-only credential directory as the operator was fixed in canonical `main`;
 - final reboot/login -> `startx` proof returned `NUMPAD_RUNTIME_SERVICE=PASS`, `ZENBOOK_INPUT_RECONCILE=PASS`, SSH TPM/agent PASS markers, and `ZENBOOK_HOST_VERIFY=PASS`;
-- UM3406GA input and TPM-backed SSH autoload are therefore CLOSED.
+- UM3406GA input and TPM-backed SSH autoload are therefore CLOSED;
+- fresh-runtime audio is GREEN: PipeWire/WirePlumber speaker playback and microphone record/playback were behaviorally proven on the fresh target; Linux exposes ALC294 plus the CSC3551/CS35L41 speaker-amplifier path with Cirrus firmware loaded;
+- kernel/UKI mismatch encountered after a package update was resolved through the canonical mkinitcpio UKI lifecycle: rebuilt `/boot/EFI/Linux/arch-linux.efi`, proved both UKI `.uname` and embedded kernel payload as `7.2.9-arch1-1`, then a full power-off/cold boot returned `uname -r = 7.2.9-arch1-1`;
+- fresh maintenance proof is GREEN: post-boot `update pc` completed package update, `ZENBOOK_INPUT_APPLY=PASS`, `NUMPAD_RUNTIME_SERVICE=PASS`, `ZENBOOK_INPUT_RECONCILE=PASS`, canonical drift NONE, repo CLEAN, and final `UPDATE_PC=PASS`.
 
 
 Canonical package intent:
@@ -61,7 +64,8 @@ Maintenance/update closure:
 - new or modified managed scripts are reported before mutation with interactive actions: `l` detail, `y` promote+validate+commit+push, `n` skip promotion and continue package update;
 - a successful `~/bin` promotion refreshes the generated batch receipt only after canonical/live equality is proven;
 - runtime proof on 2026-09-21 promoted new `~/bin/laptop-hardware-snapshot` automatically to `desired/host/zenbook/bin/laptop-hardware-snapshot`, pushed commit `ac8a029`, and proved canonical/live/receipt batch identity `sha256:f0ef03580e7908504a79fbc7c187439cc168896f5827cc50821d42eb067d7607`;
-- the same runtime completed package update with nothing pending, ORPHANS=0, cache policy installed:0/uninstalled:0, targeted user-cache cleanup PASS, and final `UPDATE_PC=PASS`.
+- the same historical runtime completed package update with nothing pending, ORPHANS=0, cache policy installed:0/uninstalled:0, targeted user-cache cleanup PASS, and final `UPDATE_PC=PASS`;
+- fresh reconstruction maintenance proof on 2026-10-07 completed after the UKI/kernel mismatch was repaired: 29 packages upgraded, input reconcile PASS, ORPHANS=3 reported-only (`howdy-git-debug`, `pamtester-debug`, `python-dlib-debug`), cache policy installed:0/uninstalled:0, targeted user-cache cleanup PASS, `BLUEPRINT_STATUS=CLEAN`, `DRIFT_DETECTED=0`, and final `UPDATE_PC=PASS`.
 
 ## GREEN / CLOSED OWNERSHIP BOUNDARIES
 
@@ -105,22 +109,22 @@ These do not block the current reconstruction proof:
 - broad/generic Nix-style generation machinery beyond the proven host-level composition need;
 - optional Gentoo-inspired specialization outside already-proven host-specific requirements;
 - historical evidence cleanup/privacy publication cleanup;
-- obsolete historical dotfile/doc mismatches that are not causal.
+- obsolete historical dotfile/doc mismatches that are not causal;
+- Secure Boot/sbctl key hierarchy finalization is intentionally late-stage unless it becomes a prerequisite for another goal. The fresh target currently reports Secure Boot disabled and no installed sbctl key state; this is not causal to current workstation readiness or the repaired UKI boot path, but final security closure remains required before declaring the end-state reconstruction fully GREEN.
 
 ## GAP
 
 The first fresh reconstruction is **in progress**, not merely planned.
 
 Remaining decision-bearing gaps:
-- fresh-runtime audio/device-essential proof;
-- final maintenance/`update-pc` proof on this fresh reconstruction;
 - explicit Steam/Waydroid exclusion proof;
 - reconcile the preserved pre-canonical local stash after comparison against current canonical state;
-- converge the remaining UM3406GA hardware capability slices captured under Issue #9: battery/power, OLED/display, CPU/GPU/NPU, camera/IR/AI effects, sensors/keyboard, and remaining platform capabilities.
+- converge the remaining UM3406GA hardware capability slices captured under Issue #9: battery/power, OLED/display, CPU/GPU/NPU, camera/IR/AI effects, sensors/keyboard, and remaining platform capabilities;
+- late-stage boot/security closure: establish the intended Secure Boot/sbctl key state only when the workstation baseline is mature enough for final security proof, rather than letting non-causal security work block current capability convergence.
 
 ## NEXT VALID STEP
 
-Close the remaining first-fresh-reconstruction baseline proofs, then advance through Issue #9 using preserved `Asyraf2003/pc` Windows/hardware evidence before any new broad discovery.
+Close the two remaining low-cost baseline bookkeeping gates first: Steam/Waydroid exclusion proof and preserved-stash reconciliation. Then advance through Issue #9 using preserved `Asyraf2003/pc` Windows/hardware evidence before any new broad discovery. Secure Boot/sbctl finalization is a late closure item unless it becomes causally required earlier.
 
 Next hardware priority after baseline closure:
 1. battery + power/platform profile;
