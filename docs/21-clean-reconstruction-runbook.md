@@ -37,7 +37,7 @@ Regenerated rather than restored:
 ## Canonical baseline
 
 Current package intent:
-- 123 native repository packages:
+- 125 native repository packages:
   `desired/host/zenbook/packages/native.txt`;
 - 7 AUR packages:
   `desired/host/zenbook/packages/foreign.txt`.
@@ -109,12 +109,14 @@ Materialize the accepted desired payloads:
 - Openbox session;
 - Openbox autostart and rc.xml;
 - xinitrc;
-- operator scripts under `desired/host/zenbook/bin/`, including canonical `update-pc`;
+- operator scripts under `desired/host/zenbook/bin/`, including canonical `update-pc` and the canonical `bat` power-control interface;
 - Neovim config/lock.
 
 Use the existing bounded pilot/materialization contracts where applicable. Do not turn them into a generalized config manager during reconstruction.
 
 For the maintenance workflow, materialize `desired/host/zenbook/bin/update-pc` to `~/bin/update-pc` using its bounded pilot and preserve the accepted policy from `docs/13-local-workflow-scripts.md`: `~/bin` is the managed operator-script directory boundary, new/modified scripts require explicit interactive review before promotion, historical exclusions remain excluded, orphan handling is report-only, and pacman cache retention is 0/0. The historical `clean-system` and `update` wrappers are not required reconstruction payloads.
+
+For the UM3406GA daily battery/power boundary, canonical `bat` owns the proven native charge-threshold/platform-profile controls plus the accepted Openbox/X11 idle policy: display DPMS off after 3 minutes and idle suspend request after 10 minutes. The policy uses `xorg-xset` and `xprintidle`; Openbox autostart launches `bat idle-daemon`. Do not add a full desktop power manager merely to reproduce this bounded behavior.
 
 For the UM3406GA input boundary, run:
 
