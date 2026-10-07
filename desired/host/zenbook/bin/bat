@@ -107,18 +107,20 @@ set_profile() {
     fi
 }
 
-set_idle_off() {
-    local minutes="$1"
-    load_idle_config
-    write_idle_config "$minutes" "$SUSPEND_MINUTES"
-    apply_display_idle
-    printf 'DISPLAY_OFF=%smin\nSUSPEND_IDLE=%smin\n' "$OFF_MINUTES" "$SUSPEND_MINUTES"
-}
+REQUESTED_OFF=""
+REQUESTED_SUSPEND=""
 
-set_idle_suspend() {
-    local minutes="$1"
+apply_idle_requests() {
+    [[ -n "$REQUESTED_OFF" || -n "$REQUESTED_SUSPEND" ]] || return 0
+
     load_idle_config
-    write_idle_config "$OFF_MINUTES" "$minutes"
+    local off="$OFF_MINUTES"
+    local suspend="$SUSPEND_MINUTES"
+
+    [[ -n "$REQUESTED_OFF" ]] && off="$REQUESTED_OFF"
+    [[ -n "$REQUESTED_SUSPEND" ]] && suspend="$REQUESTED_SUSPEND"
+
+    write_idle_config "$off" "$suspend"
     apply_display_idle
     printf 'DISPLAY_OFF=%smin\nSUSPEND_IDLE=%smin\n' "$OFF_MINUTES" "$SUSPEND_MINUTES"
 }
@@ -200,7 +202,7 @@ parse_arg() {
             ;;
         ..[0-9]*)
             if [[ "$arg" =~ ^\.\.([0-9]+)$ ]]; then
-                set_idle_suspend "${BASH_REMATCH[1]}"
+                REQUESTED_SUSPEND="${BASH_REMATCH[1]}"
             else
                 usage
                 exit 2
@@ -208,7 +210,7 @@ parse_arg() {
             ;;
         [0-9]*..)
             if [[ "$arg" =~ ^([0-9]+)\.\.$ ]]; then
-                set_idle_suspend "${BASH_REMATCH[1]}"
+                REQUESTED_SUSPEND="${BASH_REMATCH[1]}"
             else
                 usage
                 exit 2
@@ -216,7 +218,7 @@ parse_arg() {
             ;;
         .[0-9]*)
             if [[ "$arg" =~ ^\.([0-9]+)$ ]]; then
-                set_idle_off "${BASH_REMATCH[1]}"
+                REQUESTED_OFF="${BASH_REMATCH[1]}"
             else
                 usage
                 exit 2
@@ -224,7 +226,7 @@ parse_arg() {
             ;;
         [0-9]*.)
             if [[ "$arg" =~ ^([0-9]+)\.$ ]]; then
-                set_idle_off "${BASH_REMATCH[1]}"
+                REQUESTED_OFF="${BASH_REMATCH[1]}"
             else
                 usage
                 exit 2
@@ -250,3 +252,5 @@ fi
 for param in "$@"; do
     parse_arg "$param"
 done
+
+apply_idle_requests
