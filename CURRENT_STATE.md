@@ -2,7 +2,7 @@
 
 Updated: 2026-10-07
 Phase: FIRST FRESH RECONSTRUCTION
-Status: IN PROGRESS / AUDIO + INPUT + TPM-SSH + MAINTENANCE CLOSED / EXCLUSIONS + STASH NEXT
+Status: BASELINE HOUSEKEEPING CLOSED / HARDWARE CAPABILITY PHASE ACTIVE
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -117,14 +117,19 @@ These do not block the current reconstruction proof:
 The first fresh reconstruction is **in progress**, not merely planned.
 
 Remaining decision-bearing gaps:
-- explicit Steam/Waydroid exclusion proof;
-- reconcile the preserved pre-canonical local stash after comparison against current canonical state;
 - converge the remaining UM3406GA hardware capability slices captured under Issue #9: battery/power, OLED/display, CPU/GPU/NPU, camera/IR/AI effects, sensors/keyboard, and remaining platform capabilities;
 - late-stage boot/security closure: establish the intended Secure Boot/sbctl key state only when the workstation baseline is mature enough for final security proof, rather than letting non-causal security work block current capability convergence.
 
+Fresh-reconstruction housekeeping closure on 2026-10-07:
+- Steam/Waydroid exclusion proof returned PASS;
+- preserved pre-canonical stash contained only the rotated SSH recovery fingerprint;
+- that fingerprint was promoted into canonical `docs/19-private-recovery.md`;
+- stash vs current HEAD then returned no diff and the stash was dropped;
+- no preserved stash remains.
+
 ## NEXT VALID STEP
 
-Close the two remaining low-cost baseline bookkeeping gates first: Steam/Waydroid exclusion proof and preserved-stash reconciliation. Then advance through Issue #9 using preserved `Asyraf2003/pc` Windows/hardware evidence before any new broad discovery. Secure Boot/sbctl finalization is a late closure item unless it becomes causally required earlier.
+Advance through Issue #9 using preserved `Asyraf2003/pc` Windows/hardware evidence before any new broad discovery. Current slice: battery + power/platform profile. Secure Boot/sbctl finalization remains a late closure item unless it becomes causally required earlier.
 
 Next hardware priority after baseline closure:
 1. battery + power/platform profile;
