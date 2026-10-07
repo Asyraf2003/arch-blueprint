@@ -29,6 +29,7 @@ Touchpad:
 - physical click remains available;
 - one-finger tap is left click;
 - two-finger tap is right click.
+- accepted pointer acceleration is `libinput AccelSpeed = 0.7`; this makes roughly half a touchpad-width sufficient for a full-screen pointer traverse on the current display/feel baseline.
 
 NumberPad:
 
