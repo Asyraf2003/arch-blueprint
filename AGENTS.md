@@ -33,6 +33,8 @@ If chat history conflicts with current live evidence or the doctrine, stop and c
 24. After a slice closes, derive the next valid slice from the canonical goal, ordered migration plan, dependency graph, epistemic state, information gain, blast radius, and prerequisites. Do not ask the operator to schedule work when the choice is deterministic.
 25. Operator choice is reserved for genuine policy/preference trade-offs, insufficient evidence, irreversible/high-blast-radius decisions, or explicit mutation gates.
 
+26. Before sending any probe batch, delete every confirmatory or "nice to know" command whose result cannot change the next branch, risk class, proof requirement, or mutation decision. Extra confirmation is not free: it costs operator attention and is a workflow defect when the decision is already determined.
+
 ## Probe batching lock
 
 Use the dependency graph, not conversational turn count, to decide where a step ends.
