@@ -1,0 +1,16 @@
+[Unit]
+Description=Load personal SSH key into ssh-agent
+After=ssh-agent.socket
+Wants=ssh-agent.socket
+
+[Service]
+Type=oneshot
+Environment=SSH_AUTH_SOCK=%t/ssh-agent.socket
+Environment=SSH_ASKPASS=/usr/local/libexec/arch-ssh-askpass
+Environment=SSH_ASKPASS_REQUIRE=force
+Environment=DISPLAY=:0
+ExecStart=/usr/bin/ssh-add %h/.ssh/id_ed25519
+RemainAfterExit=yes
+
+[Install]
+WantedBy=default.target
