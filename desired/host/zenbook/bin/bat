@@ -5,13 +5,82 @@ bat="/sys/class/power_supply/BAT0"
 threshold="$bat/charge_control_end_threshold"
 profile_path="/sys/firmware/acpi/platform_profile"
 
+idle_dir="${XDG_CONFIG_HOME:-$HOME/.config}/arch-blueprint"
+idle_conf="$idle_dir/power-idle.conf"
+default_off_minutes=3
+default_suspend_minutes=10
+
+ensure_idle_config() {
+    mkdir -p "$idle_dir"
+    if [[ ! -f "$idle_conf" ]]; then
+        printf 'OFF_MINUTES=%s\nSUSPEND_MINUTES=%s\n' \
+            "$default_off_minutes" "$default_suspend_minutes" > "$idle_conf"
+    fi
+}
+
+load_idle_config() {
+    ensure_idle_config
+    OFF_MINUTES="$default_off_minutes"
+    SUSPEND_MINUTES="$default_suspend_minutes"
+    # This file is generated and owned by the current user through this script.
+    # shellcheck disable=SC1090
+    source "$idle_conf"
+
+    [[ "$OFF_MINUTES" =~ ^[0-9]+$ ]] || OFF_MINUTES="$default_off_minutes"
+    [[ "$SUSPEND_MINUTES" =~ ^[0-9]+$ ]] || SUSPEND_MINUTES="$default_suspend_minutes"
+}
+
+write_idle_config() {
+    local off="$1"
+    local suspend="$2"
+    local tmp
+
+    if (( off < 1 || suspend < 1 )); then
+        echo "Error: idle minutes must be >= 1." >&2
+        return 2
+    fi
+
+    if (( off > suspend )); then
+        local swap="$off"
+        off="$suspend"
+        suspend="$swap"
+        printf 'IDLE_ORDER_NORMALIZED=off:%s suspend:%s\n' "$off" "$suspend"
+    elif (( off == suspend )); then
+        echo "Error: display-off and suspend timers cannot be equal." >&2
+        return 2
+    fi
+
+    mkdir -p "$idle_dir"
+    tmp="$(mktemp "$idle_dir/.power-idle.conf.XXXXXX")"
+    printf 'OFF_MINUTES=%s\nSUSPEND_MINUTES=%s\n' "$off" "$suspend" > "$tmp"
+    mv "$tmp" "$idle_conf"
+
+    OFF_MINUTES="$off"
+    SUSPEND_MINUTES="$suspend"
+}
+
+apply_display_idle() {
+    command -v xset >/dev/null 2>&1 || {
+        echo "Error: xset tidak tersedia; install package xorg-xset." >&2
+        return 1
+    }
+
+    xset s off
+    xset +dpms
+    xset dpms 0 0 "$(( OFF_MINUTES * 60 ))"
+}
+
 show_status() {
+    load_idle_config
+
     printf 'BATTERY=%s%%\n' "$(cat "$bat/capacity")"
     printf 'STATE=%s\n' "$(cat "$bat/status")"
     printf 'CHARGE_LIMIT=%s%%\n' "$(cat "$threshold")"
     if [[ -f "$profile_path" ]]; then
         printf 'PROFILE=%s\n' "$(cat "$profile_path")"
     fi
+    printf 'DISPLAY_OFF=%smin\n' "$OFF_MINUTES"
+    printf 'SUSPEND_IDLE=%smin\n' "$SUSPEND_MINUTES"
 }
 
 set_limit() {
@@ -38,6 +107,70 @@ set_profile() {
     fi
 }
 
+set_idle_off() {
+    local minutes="$1"
+    load_idle_config
+    write_idle_config "$minutes" "$SUSPEND_MINUTES"
+    apply_display_idle
+    printf 'DISPLAY_OFF=%smin\nSUSPEND_IDLE=%smin\n' "$OFF_MINUTES" "$SUSPEND_MINUTES"
+}
+
+set_idle_suspend() {
+    local minutes="$1"
+    load_idle_config
+    write_idle_config "$OFF_MINUTES" "$minutes"
+    apply_display_idle
+    printf 'DISPLAY_OFF=%smin\nSUSPEND_IDLE=%smin\n' "$OFF_MINUTES" "$SUSPEND_MINUTES"
+}
+
+idle_daemon() {
+    command -v xprintidle >/dev/null 2>&1 || {
+        echo "Error: xprintidle tidak tersedia; install package xprintidle." >&2
+        return 1
+    }
+
+    load_idle_config
+    apply_display_idle
+
+    local suspended_for_idle=0
+    while :; do
+        load_idle_config
+        apply_display_idle
+
+        local idle_ms
+        idle_ms="$(xprintidle)"
+        local suspend_ms=$(( SUSPEND_MINUTES * 60 * 1000 ))
+
+        if (( idle_ms >= suspend_ms )); then
+            if (( suspended_for_idle == 0 )); then
+                suspended_for_idle=1
+                systemctl suspend
+            fi
+        else
+            suspended_for_idle=0
+        fi
+
+        sleep 5
+    done
+}
+
+usage() {
+    cat >&2 <<'EOF'
+Usage:
+  bat                       status battery + power idle
+  bat {1|2|3}               1=quiet, 2=balanced, 3=performance
+  bat {40..100}             set battery charge limit
+  bat {desk|mobile|full}    aliases 60%, 80%, 100%
+  bat .N | N.               display off after N idle minutes
+  bat ..N | N..             suspend after N idle minutes
+
+Examples:
+  bat .3                    display off after 3 minutes
+  bat ..10                  suspend after 10 minutes
+  bat 3. 10..               same settings; dot direction is flexible
+EOF
+}
+
 parse_arg() {
     local arg="$1"
     case "$arg" in
@@ -53,17 +186,52 @@ parse_arg() {
         full)
             set_limit 100
             ;;
+        idle-daemon)
+            idle_daemon
+            exit $?
+            ;;
+        .*.)
+            usage
+            exit 2
+            ;;
+        ..[0-9]*)
+            if [[ "$arg" =~ ^\.\.([0-9]+)$ ]]; then
+                set_idle_suspend "${BASH_REMATCH[1]}"
+            else
+                usage
+                exit 2
+            fi
+            ;;
+        [0-9]*..)
+            if [[ "$arg" =~ ^([0-9]+)\.\.$ ]]; then
+                set_idle_suspend "${BASH_REMATCH[1]}"
+            else
+                usage
+                exit 2
+            fi
+            ;;
+        .[0-9]*)
+            if [[ "$arg" =~ ^\.([0-9]+)$ ]]; then
+                set_idle_off "${BASH_REMATCH[1]}"
+            else
+                usage
+                exit 2
+            fi
+            ;;
+        [0-9]*.)
+            if [[ "$arg" =~ ^([0-9]+)\.$ ]]; then
+                set_idle_off "${BASH_REMATCH[1]}"
+            else
+                usage
+                exit 2
+            fi
+            ;;
         *)
             if [[ "$arg" =~ ^[0-9]+$ ]] && (( arg >= 40 && arg <= 100 )); then
                 set_limit "$arg"
             else
                 echo "Error: Argumen tidak valid: $arg" >&2
-                echo "Usage:" >&2
-                echo "  bat                       (tampilkan status)" >&2
-                echo "  bat {1|2|3}               (1=quiet, 2=balanced, 3=performance)" >&2
-                echo "  bat {40..100}             (set batas baterai)" >&2
-                echo "  bat {1|2|3} {40..100}     (set profil dan batas sekaligus)" >&2
-                echo "  bat {desk|mobile|full}    (legacy alias: 60%, 80%, 100%)" >&2
+                usage
                 exit 2
             fi
             ;;
