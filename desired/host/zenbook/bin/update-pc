@@ -456,6 +456,12 @@ echo '=== ZENBOOK INPUT RECONCILE ==='
 bash "$REPO/desired/host/zenbook/input/reconcile.sh" apply
 bash "$REPO/desired/host/zenbook/input/reconcile.sh" verify
 
+CURRENT_STEP="openbox-gesture-reconcile"
+echo
+echo '=== OPENBOX GESTURE RECONCILE ==='
+bash "$REPO/desired/host/zenbook/gesture/reconcile.sh" apply
+bash "$REPO/desired/host/zenbook/gesture/reconcile.sh" verify
+
 CURRENT_STEP="orphan-report"
 echo
 echo '=== ORPHAN REPORT ==='
