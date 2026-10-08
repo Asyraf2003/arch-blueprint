@@ -59,9 +59,10 @@ Workflow:
   5. Validate promoted canonical state, commit it, and push it before package mutation.
   6. Run system + AUR update.
   7. Reconcile and verify the exact Zenbook input boundary.
-  8. Report orphans without auto-removing them.
-  9. Remove all pacman cache copies for installed and uninstalled packages.
-  10. Clean bounded user caches and optionally vacuum the journal.
+  8. Reconcile and verify Openbox Touchégg gestures.
+  9. Report orphans without auto-removing them.
+  10. Remove all pacman cache copies for installed and uninstalled packages.
+  11. Clean bounded user caches and optionally vacuum the journal.
 
 Package rollback cache is intentionally not retained. Orphans are never removed solely
 because pacman marks them orphaned.
