@@ -96,6 +96,7 @@ testdisk
 thunar
 thunar-archive-plugin
 thunar-volman
+touchegg
 traceroute
 tree
 ttf-dejavu
@@ -107,6 +108,7 @@ uv
 vulkan-radeon
 webkit2gtk-4.1
 wireplumber
+wmctrl
 xarchiver
 xclip
 xdg-desktop-portal-gtk
