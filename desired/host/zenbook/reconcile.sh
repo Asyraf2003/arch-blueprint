@@ -5,6 +5,7 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 
 INPUT_RECONCILE="$SCRIPT_DIR/input/reconcile.sh"
 SSH_RECONCILE="$SCRIPT_DIR/ssh-agent/reconcile.sh"
+GESTURE_RECONCILE="$SCRIPT_DIR/gesture/reconcile.sh"
 
 fail() {
     printf 'ERROR: %s\n' "$*" >&2
