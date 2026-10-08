@@ -19,6 +19,7 @@ require_component() {
 apply() {
     require_component "$INPUT_RECONCILE"
     require_component "$SSH_RECONCILE"
+    require_component "$GESTURE_RECONCILE"
 
     echo '=== ZENBOOK INPUT ==='
     bash "$INPUT_RECONCILE" apply
@@ -28,12 +29,17 @@ apply() {
     bash "$SSH_RECONCILE" setup
 
     echo
+    echo '=== OPENBOX GESTURES ==='
+    bash "$GESTURE_RECONCILE" apply
+
+    echo
     echo 'ZENBOOK_HOST_RECONCILE=PASS'
 }
 
 verify() {
     require_component "$INPUT_RECONCILE"
     require_component "$SSH_RECONCILE"
+    require_component "$GESTURE_RECONCILE"
 
     echo '=== ZENBOOK INPUT VERIFY ==='
     bash "$INPUT_RECONCILE" verify
@@ -41,6 +47,10 @@ verify() {
     echo
     echo '=== ZENBOOK SSH AGENT VERIFY ==='
     bash "$SSH_RECONCILE" verify
+
+    echo
+    echo '=== OPENBOX GESTURES VERIFY ==='
+    bash "$GESTURE_RECONCILE" verify
 
     echo
     echo 'ZENBOOK_HOST_VERIFY=PASS'
