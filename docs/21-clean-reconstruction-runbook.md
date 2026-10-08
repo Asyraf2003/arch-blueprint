@@ -101,6 +101,28 @@ Wi-Fi connection secrets are recreated/re-entered; private NetworkManager profil
 
 Network and DNS must be proven before provider/bootstrap steps that require the internet.
 
+
+Bluetooth is optional radio capability, unlike critical Wi-Fi connectivity. For the UM3406GA,
+keep the BlueZ daemon enabled at boot but leave the radio OFF until the operator explicitly
+uses the canonical `bt on` command:
+
+1. With `bluez` and `bluez-utils` installed by the native manifest, run
+   `sudo systemctl enable --now bluetooth.service`.
+2. Edit `/etc/bluetooth/main.conf` without replacing unrelated BlueZ settings: ensure
+   exactly one active `AutoEnable=false` entry under `[Policy]`. This file is
+   machine-local/provider configuration; the policy and replay procedure belong here.
+3. Run `bt off` to establish radio OFF / software-blocked state. The canonical `bt on`
+   unblocks and powers on the controller, while `bt off` powers it off and blocks it.
+   Never auto-run `bt on` from Openbox autostart, login or maintenance.
+4. Verify `systemctl is-enabled bluetooth.service` is `enabled`, and
+   `systemctl is-active bluetooth.service` is `active`. After a reboot **without**
+   invoking `bt on`, `bluetoothctl show` must report `Powered: no` and
+   `rfkill list bluetooth` must report `Soft blocked: yes`. If this differs on
+   a fresh machine, investigate radio persistence separately rather than assuming
+   enabling the daemon alone enforces radio OFF.
+
+This is a documented Gate 4 service/radio replay, not a new `update-pc` hook.
+
 ### Gate 5 — Canonical user/session payloads
 
 Materialize the accepted desired payloads:
