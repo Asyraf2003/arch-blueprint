@@ -58,6 +58,12 @@ Local database contents:
 - regenerate through application migrations/seeds;
 - authoritative production data remains owned by deployed environments.
 
+Openbox gesture checkpoint (2026-10-08):
+- accepted live X11 behavior: natural two-finger scrolling and Touchégg three-finger DOWN show desktop, UP restore windows, LEFT/RIGHT Alt-Tab-style window switching;
+- Touchégg 2.0.18 daemon was enabled/active and a single client successfully connected; four-finger LEFT/RIGHT workspace switching is configured but awaits explicit behavior proof;
+- canonical Touchégg XML, Openbox autostart trigger, native package intent (`touchegg`, `wmctrl`), host reconciler, and `update-pc` reconcile hook are now committed;
+- **PENDING**: operator pull and live gesture-reconciler apply/verify, then post-`startx` persistence and four-finger runtime proof. Do not mark this new slice CLOSED until these pass.
+
 Maintenance/update closure:
 - canonical `desired/host/zenbook/bin/update-pc` is materialized to `~/bin/update-pc`;
 - `~/bin` is the managed operator-script directory boundary, with explicit historical exclusions and separate live targets for `ds`/`secure-launch`;
