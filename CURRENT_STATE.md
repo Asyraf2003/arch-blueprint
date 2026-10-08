@@ -39,7 +39,7 @@ Decision-bearing proof already established on this fresh target:
 
 
 Canonical package intent:
-- 125 native packages;
+- 127 native packages (125 prior + `touchegg` and `wmctrl`);
 - 7 AUR packages.
 
 Initial baseline exclusions:
@@ -158,7 +158,7 @@ bash desired/host/zenbook/reconcile.sh verify
 The final baseline closes only when a fresh target independently proves:
 - boot/storage/security GREEN;
 - account/sudo GREEN;
-- 125 native + 7 AUR intent satisfied;
+- 127 native + 7 AUR intent satisfied;
 - Openbox/session/user-config workflows GREEN;
 - network/audio/device essentials GREEN;
 - development workflow GREEN;
