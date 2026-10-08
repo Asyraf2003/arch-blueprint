@@ -12,7 +12,7 @@ fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 preflight() {
     [[ "$(cat /sys/class/dmi/id/product_name)" == *UM3406GA* ]] || fail "not UM3406GA"
-    for cmd in python3 pacman systemctl pgrep cmp; do
+    for cmd in bash python3 pacman systemctl pgrep cmp; do
         command -v "$cmd" >/dev/null || fail "missing command: $cmd"
     done
     python3 - "$CONFIG_CANONICAL" "$AUTOSTART_CANONICAL" <<'PY'
@@ -30,6 +30,7 @@ assert actual == expected, (actual, expected)
 startup = Path(sys.argv[2]).read_text()
 assert re.search(r"# BEGIN arch-blueprint Touchégg client lifecycle.*?# END arch-blueprint Touchégg client lifecycle", startup, re.S)
 PY
+    bash -n -- "$AUTOSTART_CANONICAL" || fail "canonical Openbox autostart syntax invalid"
     [[ -f "$AUTOSTART_LIVE" && ! -L "$AUTOSTART_LIVE" ]] || fail "Openbox live autostart missing"
 }
 
@@ -38,6 +39,7 @@ sync_autostart_block() {
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 
 canonical = Path(sys.argv[1]).read_text()
@@ -55,6 +57,7 @@ anchor = "# END arch-blueprint Zenbook NumberPad lifecycle\n"
 if anchor not in without:
     raise SystemExit("NumberPad lifecycle anchor missing; autostart untouched")
 desired = without.replace(anchor, anchor + block + "\n", 1)
+subprocess.run(["bash", "-n"], input=desired, text=True, check=True)
 if desired != live:
     backup = live_path.with_name("autostart.pre-touchegg-blueprint")
     if not backup.exists():
@@ -96,6 +99,7 @@ verify() {
     preflight
     pacman -Qq touchegg wmctrl >/dev/null || fail "gesture package missing"
     cmp -s "$CONFIG_CANONICAL" "$CONFIG_LIVE" || fail "gesture config drift"
+    bash -n -- "$AUTOSTART_LIVE" || fail "live Openbox autostart syntax invalid"
     python3 - "$AUTOSTART_CANONICAL" "$AUTOSTART_LIVE" <<'PY'
 from pathlib import Path
 import re
