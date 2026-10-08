@@ -1,14 +1,16 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-07
-Phase: FIRST FRESH RECONSTRUCTION
-Status: BASELINE HOUSEKEEPING CLOSED / HARDWARE CAPABILITY PHASE ACTIVE
+Updated: 2026-10-09
+Phase: CLEAN RECONSTRUCTION — INSTALLER IMPLEMENTATION
+Status: INSTALLER CANDIDATE IMPLEMENTED / SAFE CHECKS PASS / PHYSICAL PROOF PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 ## GOAL
+
+Operator mission (2026-10-08): implement a single Arch ISO entry point for UM3406GA reconstruction with resumable native phases, automatic reboot continuation, private recovery separation, per-component proof, and a public-readiness audit. Repository implementation, safe tests, documentation, and a work-branch commit are authorized. Destructive execution on this workstation, public visibility changes, and history rewriting are not authorized.
 
 Prove that a fresh Arch installation can be rebuilt into the accepted Personal Arch v2 workstation from:
 - canonical repository intent;
@@ -39,7 +41,7 @@ Decision-bearing proof already established on this fresh target:
 
 
 Canonical package intent:
-- 127 native packages (125 prior + `touchegg` and `wmctrl`);
+- 130 native targets: 127 accepted workstation packages plus native reconstruction prerequisites `acpid`, `zram-generator`, `systemd-ukify`;
 - 7 AUR packages.
 
 Initial baseline exclusions:
@@ -65,7 +67,7 @@ Openbox gesture checkpoint (2026-10-08):
 - **PENDING**: operator pull and live gesture-reconciler apply/verify, then post-`startx` persistence and four-finger runtime proof. Do not mark this new slice CLOSED until these pass.
 
 Bluetooth service/radio policy checkpoint (2026-10-08):
-- Fresh-runtime failure was missing daemon activation: `bluetooth.service` inactive, and `bt status` timed out (`BT_EXIT=124`). After manual start, `bluetoothctl list/show` confirmed controller `08:F9:7E:52:9D:5A` and `Powered: no`; `bt on` returned `BLUETOOTH=ON`, `bt status` returned `Powered: yes`, `BT_STATUS_EXIT=0`.
+- Fresh-runtime failure was missing daemon activation: `bluetooth.service` inactive, and `bt status` timed out (`BT_EXIT=124`). After manual start, `bluetoothctl list/show` confirmed controller `hci0` (specific MAC omitted from current handoff for publication minimization) and `Powered: no`; `bt on` returned `BLUETOOTH=ON`, `bt status` returned `Powered: yes`, `BT_STATUS_EXIT=0`.
 - Operator accepted policy: Wi-Fi is critical/automatic; Bluetooth daemon enabled at boot but Bluetooth **radio** toggled only by explicit `bt on` / `bt off`. `bt off` applied soft rfkill.
 - After `systemctl enable bluetooth.service`, a reboot with no `bt on` yielded service `active`, `Powered: no`, `PowerState: off-blocked`, and both `hci0` and `asus-bluetooth` soft-blocked yes / hard-blocked no.
 - `/etc/bluetooth/main.conf` [Policy] was then set to `AutoEnable=false` (local config, not raw-file payload). Following a BlueZ service restart, proof returned `active`, `Powered: no`, `PowerState: off-blocked`. The reboot proof above preceded the explicit AutoEnable setting; no claim of an additional post-edit reboot.
@@ -79,6 +81,23 @@ Maintenance/update closure:
 - runtime proof on 2026-09-21 promoted new `~/bin/laptop-hardware-snapshot` automatically to `desired/host/zenbook/bin/laptop-hardware-snapshot`, pushed commit `ac8a029`, and proved canonical/live/receipt batch identity `sha256:f0ef03580e7908504a79fbc7c187439cc168896f5827cc50821d42eb067d7607`;
 - the same historical runtime completed package update with nothing pending, ORPHANS=0, cache policy installed:0/uninstalled:0, targeted user-cache cleanup PASS, and final `UPDATE_PC=PASS`;
 - fresh reconstruction maintenance proof on 2026-10-07 completed after the UKI/kernel mismatch was repaired: 29 packages upgraded, input reconcile PASS, ORPHANS=3 reported-only (`howdy-git-debug`, `pamtester-debug`, `python-dlib-debug`), cache policy installed:0/uninstalled:0, targeted user-cache cleanup PASS, `BLUEPRINT_STATUS=CLEAN`, `DRIFT_DETECTED=0`, and final `UPDATE_PC=PASS`.
+
+## Installer implementation proof (2026-10-08)
+
+- `install.sh` is a real entry point: guarded Arch ISO storage/bootstrap/configure/reboot path plus installed-target continuation, status, verification, optional retry, interactive private recovery and explicit Secure Boot/TPM actions.
+- Storage identity is generated fresh; ESP journal and encrypted-root phase files are durable. `--resume` has no partition/format dispatch; ambiguous interrupted formatting fails closed for explicit recovery. Root-target UUID checks prevent normal target actions on an unrelated installed machine.
+- Canonical payloads are materialized directly; native/AUR lifecycle and existing host reconcilers retained. Host independent mode attempts input/SSH/gesture separately and classifies absent SSH recovery as GAP. DMI guards were replaced by causal interface/topology checks as explicitly requested.
+- Automatic continuation uses a root-owned committed snapshot `/opt/arch-blueprint` and tty9 systemd oneshot; no root autologin or continuous reconciliation. Bluetooth boot default is radio OFF and BlueZ daemon enabled.
+- Private recovery uses external files/Bitwarden with ownership/mode; passwords/passphrases are interactive provider primitives. No secret from the live workstation was imported. Howdy enrollment, provider auth and security reboot proof remain explicit.
+- 18 safe Python/Bash tests PASS: critical error stop, independent error continuation/retry, checkpoint idempotence/interruption, no automatic reformat, crash identity adoption, process lock, data-only parsing, real-TTY recovery prompt routing, busy-disk refusal, operator-readable/root-owned source snapshot with private state protected, pure EFI identity parser, full mock first-boot and ISO resume branches, dry-run mutation traps, and semantic PAM anchor/password/nologin preservation.
+- Bash syntax, ShellCheck 0.11.0 (installer and changed reconcilers), XML/JSON/payload/manifest checks, git whitespace checks and `systemd-analyze verify installer/*.service`: PASS. ShellCheck was downloaded into `/tmp`; no host package mutation.
+- NVM provider v0.40.7 annotated tag resolves to accepted commit `f0b0c6bb0b281ceeb106c8cf9ab8fde141215092`; official Node v24.20.0 release manifest is available. These are provider availability proofs, not a runtime development-workflow proof. Neovim reconstruction restores its lock rather than updating it.
+- Windows evidence was read directly from `/home/asyraf/projects/arch/pc/pc/zenbook-um3406ga`; no OEM binaries/ICC/XML imported. Feature matrix in `docs/26-hardware-feature-parity.md` distinguishes driver exposure from Dolby/NPU/GPU/video/AI workload proof.
+- Docker CLI exists but daemon socket is absent; QEMU executable is absent. No daemon/tool installation or physical test was done. Mock/dry-run/static validation is the available safe proof; no VM/real install PASS is claimed.
+- Public audit script scans working tracked/untracked/ignored files, refs/reflog/history and all local objects plus Git config without printing matched values. Initial full-object scan: 152 working files, 617 historical blobs, 3 author identity variants. No high-risk secret regex matches; historical UUID/MAC/fingerprint and author/host metadata remain in private history. Ignored generated Python bytecode is not source.
+- Public disposition: keep original private; recommend a sanitized new public tree/history. Visibility, history, keyslots and firmware on the development workstation were not changed. `docs/27-public-readiness-audit.md` documents limitations; THIRD_PARTY_NOTICES records GPLv2 NumberPad derivative obligations separately from project MIT.
+
+The implementation candidate is **IMPLEMENTED_UNVERIFIED on actual fresh hardware**. Existing GREEN belongs to its persisted behavioral evidence; it is not transferred automatically to a future install. Run `bash tests/check.sh` with ShellCheck installed; physical test instructions are in README and the architecture/runbook docs.
 
 ## GREEN / CLOSED OWNERSHIP BOUNDARIES
 
@@ -136,7 +155,7 @@ These do not block the current reconstruction proof:
 The first fresh reconstruction is **in progress**, not merely planned.
 
 Remaining decision-bearing gaps:
-- converge the remaining UM3406GA hardware capability slices captured under Issue #9: remaining platform capabilities.
+- installer integration and safe tests are implemented as a candidate; actual Arch ISO execution, physical reboot/resume, enrollment and end-state behavior remain unverified. Hardware exposure mapping is already closed and must not be rediscovered.
 - late-stage boot/security closure: establish the intended Secure Boot/sbctl key state only when the workstation baseline is mature enough for final security proof, rather than letting non-causal security work block current capability convergence.
 
 Fresh-reconstruction housekeeping closure on 2026-10-07:
@@ -148,24 +167,20 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Advance through Issue #9 using preserved `Asyraf2003/pc` Windows/hardware evidence before any new broad discovery. Battery/power, OLED/display protection, CPU/GPU/NPU, camera/IR, native keyboard-backlight, ambient-light sensor, Wi-Fi device/driver, Bluetooth controller, and USB4 host exposure are materially closed. Issue #9 hardware capability convergence is complete at the decision-bearing level. Secure Boot/sbctl finalization remains a late closure item unless it becomes causally required earlier.
+Review/release the committed candidate on `feat/zenbook-reconstruction-installer`, then separately authorize a fresh physical/UEFI-VM installation. Remote availability/merge has not been performed in this implementation session. Do not run storage/enrollment against the development workstation.
 
-Next hardware priority after baseline closure:
-1. sensors/keyboard and remaining platform capability.
+Handoff conflict repaired: the previous header/GAP/next-step text requested further hardware discovery while its own persisted evidence declared Issue #9 capability exposure complete. Reuse the closed evidence; do not re-probe the workstation. Feature parity beyond driver exposure remains unproven.
 
-The host-level reconciler remains the canonical entry point for already-CLOSED specializations:
+Mutation gate: repository files and safe temporary/mock tests only. Fresh physical install and Secure Boot/LUKS enrollment on real hardware require a separate operator-approved execution.
 
-```bash
-bash desired/host/zenbook/reconcile.sh apply
-bash desired/host/zenbook/reconcile.sh verify
-```
+The existing host reconciler remains the composition owner for input, SSH TPM, and gesture specializations. Preserve its GREEN behavior while adding capability-aware installer integration.
 
 ## PROOF REQUIRED TO CLOSE PROJECT BASELINE
 
 The final baseline closes only when a fresh target independently proves:
 - boot/storage/security GREEN;
 - account/sudo GREEN;
-- 127 native + 7 AUR intent satisfied;
+- 130 native + 7 AUR intent satisfied;
 - Openbox/session/user-config workflows GREEN;
 - network/audio/device essentials GREEN;
 - development workflow GREEN;

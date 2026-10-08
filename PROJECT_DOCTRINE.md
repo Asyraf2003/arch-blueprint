@@ -40,6 +40,12 @@ It is preferred only when it serves this project's actual goal and current evide
 
 Goal fidelity outranks generic optimality.
 
+### Approved reconstruction automation (2026-10-08)
+
+The operator explicitly authorized a single Arch ISO installer entry point with minimal required prompts, automatic reboot/continuation, resumable native phases, safe automated tests, and publication-readiness auditing for UM3406GA. Automation is a means to the reconstruction goal, not a replacement for ownership or independent behavioral proof.
+
+Repository implementation may materialize already-approved intent on a separately selected fresh target without repeated per-file deployment prompts. Disk erasure, passwords, private recovery, biometric enrollment, firmware trust changes and physical fresh-install execution retain their explicit gates. This authorization does not permit destructive work on the development workstation, repository publication or Git-history rewriting.
+
 ### Operational definition of done
 
 The primary operational goal is reached only when the project can prove reconstruction, not merely documentation.

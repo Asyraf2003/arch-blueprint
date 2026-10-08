@@ -1,5 +1,6 @@
 acpi_call
 acpica
+acpid
 alacritty
 alsa-utils
 amd-ucode
@@ -91,6 +92,7 @@ socat
 speedtest-cli
 spotify-launcher
 sudo
+systemd-ukify
 telegram-desktop
 testdisk
 thunar
@@ -125,3 +127,4 @@ xprintidle
 zam-plugins-lv2
 zip
 zoxide
+zram-generator

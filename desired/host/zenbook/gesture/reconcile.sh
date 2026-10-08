@@ -11,8 +11,8 @@ AUTOSTART_LIVE="$HOME/.config/openbox/autostart"
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 preflight() {
-    [[ "$(cat /sys/class/dmi/id/product_name)" == *UM3406GA* ]] || fail "not UM3406GA"
-    for cmd in bash python3 pacman systemctl pgrep cmp; do
+    rg -qi "^N: Name=.*touchpad" /proc/bus/input/devices || fail "touchpad capability unavailable"
+    for cmd in bash python3 pacman systemctl pgrep cmp rg; do
         command -v "$cmd" >/dev/null || fail "missing command: $cmd"
     done
     python3 - "$CONFIG_CANONICAL" "$AUTOSTART_CANONICAL" <<'PY'

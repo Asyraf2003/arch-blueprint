@@ -1,0 +1,22 @@
+[Unit]
+Description=Continue the explicit Arch Blueprint reconstruction on tty9
+After=NetworkManager.service systemd-user-sessions.service
+Wants=NetworkManager.service
+ConditionPathExists=/var/lib/arch-blueprint/config.tsv
+ConditionPathExists=!/var/lib/arch-blueprint/complete
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/chvt 9
+ExecStart=/bin/bash /opt/arch-blueprint/install.sh --resume-target
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty9
+TTYReset=yes
+TTYVHangup=yes
+TimeoutStartSec=infinity
+ExecStopPost=/usr/bin/chvt 1
+
+[Install]
+WantedBy=multi-user.target

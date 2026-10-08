@@ -1,6 +1,6 @@
 # Clean Reconstruction Runbook
 
-Status: CANONICAL EXECUTION PLAN — first fresh reconstruction is in progress.
+Status: CANONICAL RECONSTRUCTION CONTRACT — execution automated by install.sh; final physical proof remains pending.
 
 ## Purpose
 
@@ -9,6 +9,16 @@ This document is the shortest path from a fresh Arch target to the accepted Pers
 It is an execution map, not a second source of truth for boundary details. When a step needs exact policy or proof, follow the referenced canonical document.
 
 A clean reconstruction is the only proof that may close the final project gate.
+
+## Automated entry point
+
+Follow README for the Arch ISO command `bash install.sh`, automatic tty9 continuation,
+`--resume`, `--retry-optional`, private recovery and security closure. The gates below
+remain the accepted boundary/proof contract; they no longer require manual replay
+of every payload. Implementation and crash limits: docs/25-installer-architecture.md.
+
+`install.sh` is permitted only on an explicitly selected fresh disk; this runbook
+is not authorization to erase the development workstation. Physical proof is separate.
 
 ## Inputs
 
@@ -37,7 +47,7 @@ Regenerated rather than restored:
 ## Canonical baseline
 
 Current package intent:
-- 125 native repository packages:
+- 130 native repository packages:
   `desired/host/zenbook/packages/native.txt`;
 - 7 AUR packages:
   `desired/host/zenbook/packages/foreign.txt`.

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Canonical patch is readable by operator; sudo owns only the installed target.
+# shellcheck disable=SC2024
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
@@ -38,9 +40,8 @@ require_cmds() {
 }
 
 assert_target_host() {
-    local product block
-    product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
-    [[ "$product" == *"$MODEL_SUFFIX"* ]] || fail "refusing non-$MODEL_SUFFIX host: ${product:-UNKNOWN}"
+    local block
+    # Exact input topology owns this specialization; DMI branding is advisory.
 
     block=$(awk -v RS='' -v name="$TOUCHPAD_NAME" '$0 ~ name {print; exit}' /proc/bus/input/devices)
     [[ -n "$block" ]] || fail "expected touchpad not found: $TOUCHPAD_NAME"
@@ -232,7 +233,8 @@ ensure_service_lifecycle() {
 
     # The installed account membership is persistent immediately, but the current
     # login session only receives new supplementary groups after a full relogin.
-    local current_groups=" $(id -nG) "
+    local current_groups
+    current_groups=" $(id -nG) "
     if [[ -n "${DISPLAY:-}" && "$current_groups" == *" input "* && "$current_groups" == *" i2c "* \
           && "$current_groups" == *" uinput "* && "$current_groups" == *" numberpad "* ]]; then
         dbus-update-activation-environment --systemd --all >/dev/null 2>&1 || true
@@ -244,6 +246,7 @@ ensure_service_lifecycle() {
 apply() {
     require_cmds
     assert_target_host
+    sudo install -Dm0644 "$SCRIPT_DIR/numberpad-LICENSE.txt" "$INSTALL_DIR/LICENSE.md"
     systemctl --user stop "$SERVICE_NAME" >/dev/null 2>&1 || true
     ensure_dependencies
     ensure_groups_and_devices

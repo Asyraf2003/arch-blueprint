@@ -46,7 +46,7 @@ One bounded reconciler owns this host-specific behavior:
 desired/host/zenbook/input/reconcile.sh
 ```
 
-It is deliberately guarded to the exact UM3406GA + ASUP1415/093A:300C path. A different host or touchpad fails closed rather than inheriting assumptions from generic ASUS support.
+It is deliberately guarded to the exact ASUP1415/093A:300C input topology; as authorized on 2026-10-08, DMI branding is advisory. A different host or touchpad fails closed rather than inheriting assumptions from generic ASUS support.
 
 The reconciler owns only this input boundary:
 

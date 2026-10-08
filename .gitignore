@@ -19,3 +19,20 @@ core/**/etc-snapshots/**/wireguard/
 **/.swp
 **/.swo
 **/.DS_Store
+
+# Runtime/generated/private state (never canonical payload)
+**/__pycache__/
+**/*.pyc
+.env
+.env.*
+**/rclone.conf
+**/id_ed25519
+**/id_rsa
+**/auth.json
+**/credentials
+**/*.cred
+**/howdy/models/
+**/*.nmconnection
+installer-state/
+!**/*.example
+!**/*.sample

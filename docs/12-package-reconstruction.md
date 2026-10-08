@@ -266,7 +266,7 @@ fresh Arch
 ## Promoted Zenbook package intent
 
 Current same-machine reconstruction intent is now materialized as:
-- `desired/host/zenbook/packages/native.txt` — 125 promoted native/repository packages;
+- `desired/host/zenbook/packages/native.txt` — 130 native/repository targets (127 accepted workstation + native acpid/zram-generator/systemd-ukify reconstruction prerequisites);
 - `desired/host/zenbook/packages/foreign.txt` — 7 promoted AUR packages.
 
 Promotion rule used:

@@ -3,14 +3,13 @@ set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 REPO_ROOT=$(cd -- "$SCRIPT_DIR/../../../.." && pwd -P)
-MODEL_SUFFIX=UM3406GA
 CREDENTIAL_NAME=ssh-id-ed25519-passphrase
 CREDENTIAL_FILE="/etc/credstore.encrypted/${CREDENTIAL_NAME}.cred"
 ASKPASS_CANONICAL="$REPO_ROOT/desired/host/zenbook/libexec/arch-ssh-askpass"
 ASKPASS_LIVE=/usr/local/libexec/arch-ssh-askpass
 SERVICE_CANONICAL="$REPO_ROOT/desired/host/zenbook/systemd/user/ssh-key-autoload.service"
 SERVICE_LIVE="$HOME/.config/systemd/user/ssh-key-autoload.service"
-AGENT_SOCKET="$XDG_RUNTIME_DIR/ssh-agent.socket"
+AGENT_SOCKET="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ssh-agent.socket"
 SSH_KEY="$HOME/.ssh/id_ed25519"
 SSH_PUB="$SSH_KEY.pub"
 
@@ -24,10 +23,7 @@ require_cmd() {
 }
 
 preflight() {
-    local product
-    product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
-    [[ "$product" == *"$MODEL_SUFFIX"* ]] || fail "refusing non-$MODEL_SUFFIX host: ${product:-UNKNOWN}"
-
+    # TPM support and the recovered key are the actual prerequisites.
     for cmd in awk cmp grep install ssh-add ssh-keygen stat sudo systemctl systemd-analyze systemd-creds; do
         require_cmd "$cmd"
     done

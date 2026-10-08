@@ -5,7 +5,7 @@ Authority:
 - operator-approved recovery policy;
 - historical GRUB material is reference evidence only and does not own the current boot lifecycle.
 
-## Current design
+## Accepted design (historical proof; current runtime lives in CURRENT_STATE.md)
 
 - Firmware mode: UEFI.
 - Secure Boot: enabled.
@@ -111,3 +111,7 @@ A reconstructed machine must independently prove at minimum:
 - `sbctl verify` proves required boot artifacts are signed;
 - the encrypted root opens and the system boots successfully;
 - TPM2 convenience does not replace the retained LUKS recovery passphrase.
+
+## Installer security gate
+
+`install.sh` bootstraps a fresh target with Secure Boot disabled and reports a security GAP. The accepted enabled end state remains required. Explicit `--secure-boot` and `--enroll-tpm` actions implement native sbctl/ukify/systemd signed initrd policy; see docs/25-installer-architecture.md. No development-workstation enrollment is authorized.
