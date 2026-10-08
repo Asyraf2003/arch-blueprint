@@ -9,6 +9,7 @@ if command -v touchegg >/dev/null 2>&1 && ! pgrep -u "$USER" -f '^touchegg --cli
   touchegg --client >"${XDG_CACHE_HOME:-$HOME/.cache}/touchegg-client.log" 2>&1 &
 fi
 # END arch-blueprint Touchégg client lifecycle
+
 # Battery/power idle policy: xset handles OLED display-off; bat handles idle suspend.
 "$HOME/bin/bat" idle-daemon >/tmp/arch-blueprint-bat-idle.log 2>&1 &
 #
