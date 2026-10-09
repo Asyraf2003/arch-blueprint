@@ -1,4 +1,9 @@
 dbus-update-activation-environment --systemd --all
+# BEGIN arch-blueprint minimal OSD
+if command -v dunst >/dev/null 2>&1 && ! pgrep -u "$USER" -x dunst >/dev/null; then
+  nohup dunst >/dev/null 2>&1 &
+fi
+# END arch-blueprint minimal OSD
 # BEGIN arch-blueprint Zenbook NumberPad lifecycle
 systemctl --user reset-failed "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 || true
 systemctl --user restart "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 &

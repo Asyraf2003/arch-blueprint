@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Zenbook UM3406GA: one-cell OSD for Openbox media keys.
+set -euo pipefail
+
+usage() {
+    printf 'Usage: zenbook-osd {volume|mic|screen|keyboard} {up|down|toggle|status}\n' >&2
+    exit 2
+}
+
+(( $# == 2 )) || usage
+kind=$1 action=$2
+
+notify_value() {
+    local value=$1
+    # Notification failures must not interrupt hardware controls.
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -a zenbook-osd -t 800 \
+            -h string:x-dunst-stack-tag:zenbook-hardware "$value" >/dev/null 2>&1 || true
+    fi
+    printf '%s\n' "$value"
+}
+
+require() {
+    command -v "$1" >/dev/null 2>&1 || {
+        printf 'ERROR: missing provider %s\n' "$1" >&2
+        exit 127
+    }
+}
+
+audio_percent() {
+    local response=$1 fraction
+    [[ $response =~ Volume:[[:space:]]*([0-9]+([.][0-9]+)?) ]] || {
+        echo 'ERROR: unrecognized wpctl volume response' >&2
+        return 1
+    }
+    fraction=${BASH_REMATCH[1]}
+    awk -v v="$fraction" 'BEGIN { n=int(v*100+0.5); if(n>100)n=100; if(n<0)n=0; print n }'
+}
+
+audio() {
+    local node=$1 op=$2 response symbol
+    require wpctl
+    case "$op" in
+        up)    wpctl set-volume -l 1.0 "$node" 5%+ ;;
+        down)  wpctl set-volume -l 1.0 "$node" 5%- ;;
+        toggle) wpctl set-mute "$node" toggle ;;
+        status) ;;
+        *) usage ;;
+    esac
+    response=$(wpctl get-volume "$node") || return
+    if [[ $op == toggle ]]; then
+        if [[ $response == *'[MUTED]'* ]]; then symbol='×'; else symbol='○'; fi
+    elif [[ $response == *'[MUTED]'* ]]; then
+        symbol='×'
+    else
+        symbol=$(audio_percent "$response") || return
+    fi
+    notify_value "$symbol"
+}
+
+screen() {
+    local op=$1 current max value
+    require brightnessctl
+    case "$op" in
+        up) brightnessctl -d amdgpu_bl1 --min-value=0 set +5% >/dev/null ;;
+        down) brightnessctl -d amdgpu_bl1 --min-value=0 set 5%- >/dev/null ;;
+        status) ;;
+        *) usage ;;
+    esac
+    current=$(brightnessctl -d amdgpu_bl1 get) || return
+    max=$(brightnessctl -d amdgpu_bl1 max) || return
+    [[ $current =~ ^[0-9]+$ && $max =~ ^[0-9]+$ && $max -gt 0 ]] || {
+        echo 'ERROR: invalid screen backlight values' >&2
+        return 1
+    }
+    value=$(( (10#$current * 100 + 10#$max / 2) / 10#$max ))
+    (( value > 100 )) && value=100
+    notify_value "$value"
+}
+
+keyboard() {
+    local op=$1 current max next
+    require brightnessctl
+    current=$(brightnessctl -c leds -d 'asus::kbd_backlight' get) || return
+    max=$(brightnessctl -c leds -d 'asus::kbd_backlight' max) || return
+    [[ $current =~ ^[0-9]+$ && $max =~ ^[0-9]+$ && $max -gt 0 ]] || {
+        echo 'ERROR: invalid keyboard backlight values' >&2
+        return 1
+    }
+    # This Zenbook runtime exposed 0..3 for the keyboard LED.
+    (( max > 3 )) && max=3
+    (( current > max )) && current=$max
+    case "$op" in
+        up)   next=$(( current < max ? current + 1 : max )) ;;
+        down) next=$(( current > 0 ? current - 1 : 0 )) ;;
+        status) next=$current ;;
+        *) usage ;;
+    esac
+    if [[ $op != status ]]; then
+        brightnessctl -c leds -d 'asus::kbd_backlight' set "$next" >/dev/null || return
+    fi
+    if (( next == 0 )); then notify_value '×'; else notify_value "$next"; fi
+}
+
+case "$kind" in
+    volume) audio '@DEFAULT_AUDIO_SINK@' "$action" ;;
+    mic)
+        case "$action" in toggle|status) audio '@DEFAULT_AUDIO_SOURCE@' "$action" ;; *) usage ;; esac ;;
+    screen) screen "$action" ;;
+    keyboard) keyboard "$action" ;;
+    *) usage ;;
+esac
