@@ -1,25 +1,28 @@
-# shellcheck shell=bash
+#
+# ~/.bashrc
+#
 
 # If not running interactively, don't do anything
 [[ $- != *i* ]] && return
 
 alias ls='ls --color=auto'
 alias grep='grep --color=auto'
-alias date='LC_TIME=id_ID.UTF-8 date +"%H:%M:%S %Z %A %d %B %Y"'
 PS1='[\u@\h \W]\$ '
 
-export PATH="$HOME/.local/bin:$HOME/bin:$PATH"
-command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init bash)"
-command -v fzf >/dev/null 2>&1 && eval "$(fzf --bash)"
+export PATH="$HOME/bin:$PATH"
 
-# Canonical TPM-backed SSH agent socket.
+# >>> Codex installer >>>
+export PATH="/home/asyraf/.local/bin:$PATH"
+# <<< Codex installer <<<
+eval "$(zoxide init bash)"
+eval "$(fzf --bash)"
+
+# GCR SSH agent
 export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
 
 export NVM_DIR="$HOME/.nvm"
-# shellcheck disable=SC1091
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-# shellcheck disable=SC1091
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
+[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
 # Personal Arch maintenance dispatcher
 update() {
@@ -35,12 +38,15 @@ update() {
     esac
 }
 
+alias date='LC_TIME=id_ID.UTF-8 date +"%H:%M:%S %Z %A %d %B %Y"'
+
 # github-audit-command-wrapper-v1
-# `git DD MM - DD MM` is a read-only audit; other Git arguments pass unchanged.
+# Use `git DD MM - DD MM` for a read-only GitHub report;
+# all regular git commands are passed unchanged to system git.
 git() {
-    if [[ $# -eq 5 && "$1" =~ ^[0-9]{1,2}$ && "$2" =~ ^[0-9]{1,2}$ && "$3" == - && "$4" =~ ^[0-9]{1,2}$ && "$5" =~ ^[0-9]{1,2}$ ]]; then
-        "$HOME/.local/bin/github-audit" "$@"
-    else
-        command git "$@"
-    fi
+  if [[ $# -eq 5 && "$1" =~ ^[0-9]{1,2}$ && "$2" =~ ^[0-9]{1,2}$ && "$3" == - && "$4" =~ ^[0-9]{1,2}$ && "$5" =~ ^[0-9]{1,2}$ ]]; then
+    "$HOME/.local/bin/github-audit" "$@"
+  else
+    command git "$@"
+  fi
 }
