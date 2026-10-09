@@ -20,6 +20,7 @@ dmidecode
 docker
 docker-compose
 dosfstools
+dunst
 easyeffects
 efibootmgr
 exfatprogs
