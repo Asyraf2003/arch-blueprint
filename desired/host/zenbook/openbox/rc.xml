@@ -508,6 +508,13 @@
       <command>/home/asyraf/bin/ss region</command>
     </action>
   </keybind>
+  <!-- Official OpenAI Arch ChatGPT; preserve face/password via secure-launch. -->
+  <keybind key="W-g">
+    <action name="Execute">
+      <command>/home/asyraf/.local/bin/secure-launch chatgpt</command>
+    </action>
+  </keybind>
+  <!-- Preserve previous Zenbook hardware/legacy key. -->
   <keybind key="W-S-0xC9">
     <action name="Execute">
       <command>/home/asyraf/.local/bin/secure-launch chatgpt</command>
