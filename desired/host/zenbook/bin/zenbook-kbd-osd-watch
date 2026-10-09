@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Zenbook UM3406GA: show OSD when firmware changes keyboard LED without an X11 event.
+set -euo pipefail
+
+LED_PATH=${ZENBOOK_KBD_LED_PATH:-/sys/class/leds/asus::kbd_backlight/brightness}
+OSD="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/zenbook-osd"
+LOCK_ROOT=${XDG_RUNTIME_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}}
+
+[[ -r "$LED_PATH" ]] || {
+    printf 'ERROR: unreadable keyboard LED: %s\n' "$LED_PATH" >&2
+    exit 1
+}
+[[ -x "$OSD" ]] || {
+    printf 'ERROR: missing executable OSD: %s\n' "$OSD" >&2
+    exit 1
+}
+command -v flock >/dev/null 2>&1 || {
+    echo 'ERROR: flock is required for OSD watcher singleton' >&2
+    exit 127
+}
+
+mkdir -p -m 700 -- "$LOCK_ROOT"
+exec 9>"$LOCK_ROOT/zenbook-kbd-osd-watch.lock"
+flock -n 9 || exit 0
+
+IFS= read -r previous < "$LED_PATH" || exit 1
+[[ $previous =~ ^[0-3]$ ]] || {
+    printf 'ERROR: unsupported keyboard backlight level: %s\n' "$previous" >&2
+    exit 1
+}
+
+# A new session must not show an unsolicited notification.
+# Firmware Fn changes to /sys/class/leds even though X11/xev receives no key event.
+while :; do
+    sleep 0.1
+    IFS= read -r current < "$LED_PATH" || exit 1
+    [[ $current =~ ^[0-3]$ ]] || continue
+    if [[ $current != "$previous" ]]; then
+        previous=$current
+        "$OSD" keyboard status >/dev/null 2>&1 || true
+    fi
+done

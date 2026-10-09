@@ -145,6 +145,14 @@ MINIMAL OSD (OPENBOX)
   Angka adalah persen kontrol backlight, bukan nits.
   Shortcut media mengakses OSD; perintah vol/mic/light tetap berfungsi.
 
+KEYBOARD BACKLIGHT OSD
+  Tombol Fn lampu keyboard (firmware)
+    Watcher membaca perubahan level asus::kbd_backlight setiap 0,1 detik.
+    Tampil otomatis × untuk mati, atau 1, 2, 3 untuk level menyala.
+    Tombol ini tidak mengirim event X11; keybinding XF86 saja tidak cukup.
+    Watcher hanya membaca level, tidak mengubah brightness keyboard.
+    OSD menampilkan angka/simbol kiri atas selama sekitar 0,8 detik.
+
 POWER
   SUPER + R
     Reboot.

@@ -30,3 +30,20 @@ Press media keys then confirm the OSD in upper-left. Verify `zenbook-osd volume 
 
 ## Remote verification
 `python3 tests/test-zenbook-cli.py` and `python3 tests/test-zenbook-osd.py` require no pytest. Actual hardware/visual testing is intentionally deferred to device owner.
+
+## Keyboard Fn OSD watcher (2026-10-10)
+Runtime proof (UM3406GA): `xev -event keyboard` detects other Fn actions but not keyboard backlight Fn. Direct `zenbook-osd keyboard status` showed its indicator. Read-only polling `/sys/class/leds/asus::kbd_backlight/brightness` every 100 ms detected changes `3→0→1→2→3→0→1` during Fn presses and successfully triggered the Dunst popup.
+
+Canonical `desired/host/zenbook/bin/zenbook-kbd-osd-watch` is a read-only singleton watcher. It takes its initial LED reading silently, shows OSD only on level changes, polls every 100 ms, and uses `flock` to avoid duplicate processes. `openbox/autostart` launches it at session start. The deployment script also starts it immediately in the current session.
+
+If preview worktree already exists, update **only that worktree** (not the installer Codex branch):
+
+```bash
+git -C ~/projects/arch-blueprint-osd-preview fetch origin main
+git -C ~/projects/arch-blueprint-osd-preview switch --detach origin/main
+bash ~/projects/arch-blueprint-osd-preview/scripts/apply-zenbook-osd.sh
+```
+
+Proof: `KEYBOARD_WATCHER=RUNNING`, then press Fn keyboard-backlight and observe `×/1/2/3` upper-left. The watcher does not set LED levels. Mock suite: `python3 tests/test-zenbook-kbd-osd-watcher.py`.
+
+This implements the keyboard OSD **in the canonical configuration**; the separate installer branch must still incorporate the updated `main` before fresh-install coverage can be claimed. The mountain wallpaper is not included in this change.
