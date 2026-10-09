@@ -4,6 +4,17 @@ set -euo pipefail
 REPO="${ARCH_BLUEPRINT_REPO:-$HOME/projects/arch/arch-blueprint}"
 BRANCH="main"
 REMOTE="origin"
+MAIN_WORKTREE="${ARCH_BLUEPRINT_MAIN_WORKTREE:-$HOME/projects/arch-blueprint-main}"
+REPO_PREFLIGHT_ONLY=0
+
+# Keep feature/installer worktree untouched. Maintenance always uses a checked-out
+# clean main worktree when the default checkout is not on main. Never auto-switch,
+# reset, stash or silently create a branch; operator sets up the worktree once.
+if [[ -z ${ARCH_BLUEPRINT_REPO+x} && -e "$MAIN_WORKTREE/.git" ]]; then
+    if [[ "$(git -C "$REPO" branch --show-current 2>/dev/null || true)" != "$BRANCH" ]]; then
+        REPO="$MAIN_WORKTREE"
+    fi
+fi
 LOCK_FILE="${XDG_RUNTIME_DIR:-/tmp}/personal-arch-v2-update-pc-${UID}.lock"
 JOURNAL_DAYS=""
 CURRENT_STEP="preflight"
@@ -20,7 +31,7 @@ summary() {
     echo
     echo '=== UPDATE-PC SUMMARY ==='
     printf 'STEP=%s\n' "$CURRENT_STEP"
-    if [[ -d "$REPO/.git" ]]; then
+    if [[ -e "$REPO/.git" ]]; then
         printf 'BLUEPRINT_HEAD=%s\n' "$(git -C "$REPO" rev-parse --short=12 HEAD 2>/dev/null || echo UNKNOWN)"
         if [[ -z "$(git -C "$REPO" status --porcelain=v1 2>/dev/null)" ]]; then
             echo 'BLUEPRINT_STATUS=CLEAN'
@@ -50,9 +61,11 @@ usage() {
 Usage:
   update-pc
   update-pc --journal-days N
+  update-pc --repo-preflight   # read-only maintenance worktree / branch check
 
 Workflow:
-  1. Fail closed unless arch-blueprint is clean and on main.
+  1. Use clean main (dedicated worktree when feature branch is active).
+     Fail closed if missing/dirty; never switch the active feature branch.
   2. Fast-forward from origin/main.
   3. Treat ~/bin as a managed operator-script boundary, plus explicit non-bin mappings.
   4. Detect new/changed managed live files and offer: l=details, y=promote, n=skip.
@@ -78,6 +91,9 @@ while (($#)); do
                 exit 2
             }
             JOURNAL_DAYS="$1"
+            ;;
+        --repo-preflight)
+            REPO_PREFLIGHT_ONLY=1
             ;;
         -h|--help)
             usage
@@ -105,12 +121,13 @@ require_cmd() {
     }
 }
 
-for cmd in git yay pacman paccache sudo flock cmp install bash diff; do
+for cmd in git flock; do
     require_cmd "$cmd"
 done
 
-[[ -d "$REPO/.git" ]] || {
-    printf 'ERROR: canonical repository not found: %s\n' "$REPO" >&2
+# Git's linked worktrees use a regular .git *file*, not a directory.
+[[ -e "$REPO/.git" && "$(git -C "$REPO" rev-parse --is-inside-work-tree 2>/dev/null || true)" == true ]] || {
+    printf 'ERROR: canonical repository/worktree not found: %s\n' "$REPO" >&2
     exit 10
 }
 
@@ -119,6 +136,9 @@ cd "$REPO"
 branch=$(git branch --show-current)
 [[ "$branch" == "$BRANCH" ]] || {
     printf 'ERROR: expected branch %s, got %s\n' "$BRANCH" "${branch:-DETACHED}" >&2
+    if [[ -z ${ARCH_BLUEPRINT_REPO+x} ]]; then
+        printf 'HINT: create a separate main worktree at %s; keep feature checkout unchanged.\n' "$MAIN_WORKTREE" >&2
+    fi
     exit 11
 }
 
@@ -127,6 +147,15 @@ if [[ -n "$(git status --porcelain=v1)" ]]; then
     git status --short >&2
     exit 12
 fi
+
+if (( REPO_PREFLIGHT_ONLY )); then
+    printf 'MAINTENANCE_REPO=%s\nMAINTENANCE_BRANCH=main\nMAINTENANCE_STATUS=CLEAN\n' "$REPO"
+    exit 0
+fi
+
+for cmd in yay pacman paccache sudo cmp install bash diff; do
+    require_cmd "$cmd"
+done
 
 CURRENT_STEP="blueprint-sync"
 echo '=== BLUEPRINT SYNC ==='

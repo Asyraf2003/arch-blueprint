@@ -184,3 +184,58 @@ Post-apply proof:
 The reopened critical local-script/config slice is CLOSED again.
 
 The later Steam/Waydroid cleanup slice is also GREEN/CLOSED; its package/runtime/data state and `~/bin/android` are proven absent.
+
+
+## Main maintenance worktree while installer development uses another branch (2026-10-10)
+
+### Root cause
+`update pc` invoked the canonical `~/bin/update-pc` bound to
+`~/projects/arch/arch-blueprint`. While Codex is on
+`feat/zenbook-reconstruction-installer`, the accepted safety guard
+`branch=main + clean` rejects the update with exit 11.
+This guard remains mandatory. Git linked worktrees store a **regular file**
+at `.git`; the dispatcher must accept valid Git worktrees rather than require
+a `.git` directory.
+
+### Implementation
+- Leave the original feature/installer worktree untouched.
+- Set aside a dedicated `~/projects/arch-blueprint-main` Git worktree that
+  checks out local branch `main`; ordinary `git pull --ff-only origin main`
+  is its sync mechanism.
+- When `ARCH_BLUEPRINT_REPO` is **not explicitly set**, the live `update-pc`
+  chooses that main worktree only if the primary is not already on main.
+  Explicit overrides still obey main/clean checks; a missing main worktree is
+  an error with instructions, not permission to update on a feature branch.
+- `update pc --repo-preflight` is read-only and requires only git/flock. It
+  proves selected path, branch and cleanliness; it does NOT run pacman, yay,
+  reverse-promotion or any package/cache mutation.
+- One-time bootstrap `scripts/bootstrap-main-maintenance.sh` creates the
+  maintenance worktree (never checks out main in Codex's existing worktree),
+  fast-forwards it, fails on unrelated operator CLI drift, and materializes
+  `update-pc` through `pilot/update-pc.sh` with rollback. It refreshes the
+  managed `~/bin` receipt and runs the read-only preflight.
+
+### First-time adoption without switching the Codex branch
+The OSD preview worktree already exists and can be fast-forwarded independently:
+
+```bash
+git -C ~/projects/arch-blueprint-osd-preview fetch origin main
+git -C ~/projects/arch-blueprint-osd-preview switch --detach origin/main
+bash ~/projects/arch-blueprint-osd-preview/scripts/bootstrap-main-maintenance.sh
+update pc --repo-preflight
+```
+
+Proof: `MAIN_MAINTENANCE_BOOTSTRAP=PASS`,
+`MAINTENANCE_REPO=/home/asyraf/projects/arch-blueprint-main`,
+`MAINTENANCE_BRANCH=main` and `MAINTENANCE_STATUS=CLEAN`.
+Only after this proof should the operator run `update pc` (which retains
+interactive drift review, package mutation and cache cleanup). No maintenance
+automatically executes during bootstrap.
+
+Rollback if the new dispatcher fails: `BACKUP` is recorded under
+`~/.local/state/personal-arch-v2/main-maintenance`. A deliberate
+`install -m 755 "$BACKUP" ~/bin/update-pc` can restore the old executable,
+followed by receipt reconciliation. Do not delete or reset the installer branch.
+
+Tests: `python3 tests/test-update-pc-worktree.py`. These operate only on
+temporary Git repositories and invoke the read-only preflight.
