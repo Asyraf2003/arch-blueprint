@@ -1,0 +1,45 @@
+# ChatGPT Desktop official OpenAI Arch distribution (UM3406GA, 2026-10-10)
+
+## GOAL
+Remove the previously accepted AUR `chatgpt-desktop` provider; use the official ChatGPT Linux preview supplied by OpenAI for Arch Linux. Preserve the existing face/password-gated `secure-launch chatgpt` path and support a discoverable Openbox shortcut `Super+G`.
+
+## FACT / upstream
+- Official docs: https://learn.chatgpt.com/docs/linux/linux-app
+- Linux desktop preview supports Arch Linux x86_64; vendor installer URL:
+  `https://persistent.oaistatic.com/codex-app-prod/linux/install-arch.sh`.
+- Upstream instructions download that script over HTTPS and run `sudo bash install-arch.sh`. It configures a signed **OpenAI** pacman repository, installs `chatgpt`, and performs a full system upgrade.
+- This provider repository is **not** an Arch core/extra native repository and is **not** AUR.
+- Old local package observed 2026-10-10: `chatgpt-desktop 26.1007.21434-1` via AUR; `update pc` already completed successfully.
+- Existing `secure-launch` routes `chatgpt)` to `/usr/bin/chatgpt` and requires PAM face or password first. Keep that UX/security; do not change its implementation.
+- Old Openbox binding `W-S-0xC9` is retained. New `W-g` (Super+G) targets the same secure launcher.
+
+## DECISION / package intent
+- `desired/host/zenbook/packages/foreign.txt`: **6** AUR names, with `chatgpt-desktop` removed.
+- `desired/host/zenbook/packages/openai.txt`: `chatgpt`, owned by signed OpenAI repository and installed after vendor repository setup.
+- Do not put `chatgpt` in Arch `native.txt` until the installer supports vendor repository bootstrap before package-manifest resolution.
+- The separate active `feat/zenbook-reconstruction-installer` branch has not yet integrated this gate. Fresh installer replay is a GAP until its owner merges the decision.
+
+## One-time live migration
+Use the existing detached OSD preview worktree. Update it from `main`, then execute the reviewed canonical migration script:
+
+```bash
+git -C ~/projects/arch-blueprint-osd-preview fetch origin main
+git -C ~/projects/arch-blueprint-osd-preview switch --detach origin/main
+bash ~/projects/arch-blueprint-osd-preview/scripts/migrate-chatgpt-official-arch.sh
+```
+
+Execution is intentionally interactive for the pacman package removal and the official vendor installer. The script:
+1. Refuses source drift/unknown checkout, missing launcher prerequisites and a concurrent `update pc` run.
+2. Checks that canonical/live `secure-launch` matches, preserving the accepted face/password gate.
+3. Fetches the vendor HTTPS installer into a private local-state directory, checks Bash syntax and stores the downloaded script hash **before** removing AUR.
+4. Removes only the old `chatgpt-desktop` package with `pacman -R`; never uses `-Rns`, removes user sessions, or clears vendor data.
+5. Runs the vendor script, which includes a full system upgrade and interactive confirmation. A failed installer leaves a **provider recovery decision**, not an invented successful migration.
+6. Proves package presence, absence of old AUR name, repository resolution via `pacman -Si chatgpt`, executable `/usr/bin/chatgpt` and pacman ownership.
+7. Applies `rc.xml` and `helpme` through existing pilots with rollback artifacts and refreshes the directory-batch receipt.
+
+## Proof / scope boundary
+Success requires `OFFICIAL_CHATGPT_PACKAGE=PASS`, pilot apply and receipts PASS, and `OFFICIAL_CHATGPT_MIGRATION=PASS`. Press **Super+G** and verify the existing face/password gate and desktop app window. There is no automatic installation proof until the physical workstation runs this script.
+
+If upstream installation fails after AUR removal, consult local `~/.local/state/arch-blueprint/chatgpt-official/previous-aur-version.txt`. Recovery is a deliberate `yay -S chatgpt-desktop` if the operator chooses to revert; never silently restore third-party AUR as accepted canonical intent. The script is idempotent for an already correctly installed official package.
+
+Use `pacman -Syu`/normal `update pc` for subsequent official package updates; do not re-run installer per release. Authentication and account sessions remain local/private and are not copied to Git.

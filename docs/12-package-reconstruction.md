@@ -50,7 +50,7 @@ Current providers directly referenced by canonical Openbox/bash/session state in
 - `telegram-desktop`;
 - `chromium`;
 - foreign `brave-bin`;
-- foreign `chatgpt-desktop`.
+- provider resmi OpenAI `chatgpt` (repository pacman bertanda tangan, dipasang setelah bootstrap repository OpenAI).
 
 Canonical rc.xml invokes these capabilities directly or through already-classified local launch wrappers.
 
@@ -170,14 +170,13 @@ These packages are explicit now and plausibly serve the repository scope of rest
 The canonical foreign manifest is:
 
 - `brave-bin`;
-- `chatgpt-desktop`;
 - `debtap`;
 - `howdy-git`;
 - `pamtester`;
 - `python-dlib`;
 - `yay`.
 
-This seven-package set is authoritative for the first reconstruction baseline.
+This six-package AUR set, plus `chatgpt` from OpenAI's signed pacman repository, is authoritative for the first reconstruction baseline.
 
 Historical candidates such as `chatgpt-debug`, `python-inquirerpy`, and `waydroid-script-git` are not part of current intent. Steam/Waydroid-related exclusions are documented below.
 
@@ -267,7 +266,8 @@ fresh Arch
 
 Current same-machine reconstruction intent is now materialized as:
 - `desired/host/zenbook/packages/native.txt` — 125 promoted native/repository packages;
-- `desired/host/zenbook/packages/foreign.txt` — 7 promoted AUR packages.
+- `desired/host/zenbook/packages/foreign.txt` — 6 promoted AUR packages;
+- `desired/host/zenbook/packages/openai.txt` — 1 OpenAI signed-repository package (`chatgpt`), installed after the upstream repository bootstrap.
 
 Promotion rule used:
 - Model A preserves the accepted current workstation package capability on the same Zenbook;
@@ -355,8 +355,7 @@ No custom package manager or package-orchestration framework is required.
    - install the built package through makepkg/pacman.
 4. After `yay` is installed, use it only as a convenience adapter to install the remaining promoted AUR names:
    - `brave-bin`;
-   - `chatgpt-desktop`;
-   - `debtap`;
+      - `debtap`;
    - `howdy-git`;
    - `pamtester`;
    - `python-dlib`.
@@ -390,3 +389,13 @@ Consequences:
 - exclusion is from the initial baseline, not a permanent ban. These can return later as optional application/experiment boundaries if explicitly desired.
 
 General graphics providers such as `vulkan-radeon` remain because they have independent system value.
+
+## ChatGPT Desktop provider migration (2026-10-10)
+
+AUR `chatgpt-desktop` has been superseded by OpenAI's **official** Linux preview for Arch Linux. This is a vendor-managed **signed pacman repository** package, not Arch `core/extra` and not AUR. Upstream installation: `https://persistent.oaistatic.com/codex-app-prod/linux/install-arch.sh`; it configures the vendor repository, installs `chatgpt`, and runs a full system upgrade.
+
+Canonical intent: `desired/host/zenbook/packages/openai.txt`. Do **not** put `chatgpt` into `native.txt` prior to repository setup: early fresh-install package resolution would fail. Its provider gate runs after network and base pacman readiness, before declaring accepted desktop apps restored. The currently active Codex feature installer branch has not integrated the gate; preserve that gap until its owner incorporates it.
+
+Existing workstation migration: `scripts/migrate-chatgpt-official-arch.sh` downloads + syntax checks the upstream script before removing the AUR package using `pacman -R` (without recursive `-Rns`), runs the official upstream installer, verifies pacman repo/ownership/launcher, and then applies canonical Openbox `rc.xml` and `helpme` via bounded pilots. Reversion of the provider package requires explicit AUR reinstall if vendor installation fails; there is no automatic fallback to AUR. The old version is recorded only in local state. Login secrets are not copied or removed.
+
+Source: https://learn.chatgpt.com/docs/linux/linux-app

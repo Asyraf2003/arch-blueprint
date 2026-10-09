@@ -1,5 +1,4 @@
 brave-bin
-chatgpt-desktop
 debtap
 howdy-git
 pamtester

@@ -34,6 +34,11 @@ APPS
   SUPER + W
     Buka WhatsApp Web.
 
+  SUPER + G
+    Buka ChatGPT Desktop resmi OpenAI melalui secure-launch.
+    Autentikasi wajah/password tetap berlaku; paket: chatgpt (repository OpenAI).
+    Migrasi AUR -> resmi: scripts/migrate-chatgpt-official-arch.sh.
+
 WINDOW
   Alt + F4
     Tutup window aktif.
