@@ -8,6 +8,21 @@ This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
+## Latest bounded scope — Zenbook CLI Controls + Bash Hygiene (2026-10-09)
+
+Operator authorization for this slice is canonical implementation and safe/read-only validation only. It does not authorize installer/other-work changes, a branch change, reset/stash/commit/push, `update-pc` execution, live deployment, receipt/rollback changes, raw-evidence edits or Openbox shortcut changes. The reconstruction checkpoint below is retained; its earlier commit authorization does not apply to this slice.
+
+**FACT / canonical proof:**
+- `desired/host/zenbook/bin/vol`, `mic` and `light` are regular executable mode-755 canonical payloads. Audio targets the default PipeWire sink/source via `wpctl`; integer percentages are bounded to 0..100, with explicit mute/unmute/status. `light` selects only `amdgpu_bl1` through `brightnessctl`, passes an explicit zero minimum, and describes driver percentage rather than nits. No argument means read-only status; invalid arguments are rejected before provider invocation. Provider errors retain their exit status.
+- `helpme` documents all three commands and the already-existing Bash maintenance/audit dispatchers. Existing Openbox shortcut text and configuration are retained.
+- Task-specific live `~/.bashrc` inspection established that `date` is an Indonesian-locale/time-format alias and that the `github-audit-command-wrapper-v1` shell function routes exactly five date-shaped arguments to `~/.local/bin/github-audit`, otherwise using `command git "$@"`. Both behaviors are now canonical. The audit executable remains an external provider; no executable named `git` was introduced.
+- Canonical Bash keeps its interactive guard, prompt, color aliases, home-relative PATH precedence, zoxide/fzf integration when available, NVM and the accepted SSH agent socket. `update pc` still delegates to `~/bin/update-pc`. The excluded historical `~/bin/update` payload and its `update-pc` exclusion are retained.
+- Existing pilots remain unchanged. The dynamic local-workflow batch discovers the three new payloads without a new installation mechanism.
+
+**PROOF:** `python3 tests/test-zenbook-cli.py` passed 21 tests using an isolated PATH and temporary provider mocks. Tests cover every integer 0..100 for all three controls, decimal leading zeros, malformed/out-of-range/extra arguments with zero provider calls, status without mutation, mute/unmute idempotence, preserved mute while setting volume, missing providers, propagated backend errors, and Bash date/update/Git dispatch and essential integrations. The maintenance-dispatch test invokes only a temporary fake `update-pc`; the real maintenance command was never executed. Individual `bash -n` and ShellCheck 0.11.0 checks passed for all five changed Bash payloads. `pilot/bashrc.sh validate`, `pilot/helpme.sh validate` and `pilot/local-workflow-scripts.sh validate` returned `candidate_validation=PASS`; isolated receipt/rollback sentinels remained identical.
+
+**STATUS:** canonical implementation and safe proof for this bounded scope are CLOSED. **GAP:** live materialization and physical behavior of the new controls, plus the external Git-audit provider's real runtime behavior, are not claimed by mock proof. No apply/enrollment/maintenance/Git mutation occurred. **NEXT VALID STEP for this slice:** report the uncommitted files and validation; any live apply or hardware test is a separate operator-authorized action.
+
 ## GOAL
 
 Operator mission (2026-10-08): implement a single Arch ISO entry point for UM3406GA reconstruction with resumable native phases, automatic reboot continuation, private recovery separation, per-component proof, and a public-readiness audit. Repository implementation, safe tests, documentation, and a work-branch commit are authorized. Destructive execution on this workstation, public visibility changes, and history rewriting are not authorized.

@@ -110,6 +110,23 @@ INPUT / MEDIA
   Tombol media
     Previous / play-pause / next.
 
+CLI AUDIO / BRIGHTNESS
+  vol [0..100 | mute | unmute | status]
+    Atur volume output default PipeWire melalui wpctl, maksimum 100%.
+
+  mic [0..100 | mute | unmute | status]
+    Atur volume microphone default PipeWire melalui wpctl, maksimum 100%.
+
+  light [0..100 | status]
+    Atur brightness amdgpu_bl1 melalui brightnessctl.
+    Persen adalah rentang backlight driver, bukan pengukuran nits.
+
+  Contoh: vol 50, mic 80, light 40, vol mute, mic unmute.
+  Gunakan bilangan bulat 0..100 tanpa tanda persen; nilai di luar rentang ditolak.
+  Tanpa argumen: status. -h / --help: petunjuk penggunaan.
+  Status audio menampilkan volume dan penanda MUTED dari wpctl.
+  Mengatur volume tidak mengubah mute; gunakan unmute bila diperlukan.
+
 POWER
   SUPER + R
     Reboot.
@@ -196,7 +213,15 @@ SYSTEM HEALTH
   pc-health
     Read-only check untuk RAM, zram, root storage, dan NVMe health.
 
+MAINTENANCE
+  update pc [update-pc options]
+    Dispatcher Bash menuju ~/bin/update-pc; menjalankan maintenance canonical.
+
 GIT
+  git DD MM - DD MM
+    Wrapper Bash untuk laporan read-only melalui ~/.local/bin/github-audit.
+    Perintah Git lainnya diteruskan tanpa perubahan argumen ke Git standar.
+
   sai pull
     Git pull pada repository aktif.
 
@@ -207,5 +232,4 @@ NOTES
   - Window manager saat ini: Openbox.
   - Desktop aktif: 4.
   - Steam dan Android/Waydroid tidak termasuk baseline reconstruction saat ini.
-  - Command maintenance/update gabungan masih deferred dan belum menjadi canonical workflow.
 HELP
