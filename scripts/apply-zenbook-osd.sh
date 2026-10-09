@@ -16,7 +16,7 @@ done
 # Refuse to reverse-promote unrelated ~/bin drift. Only new OSD and helpme are in scope.
 for file in "$CAN_BIN"/*; do
     name=${file##*/}
-    case "$name" in ds|secure-launch|helpme|zenbook-osd) continue ;; esac
+    case "$name" in ds|secure-launch|helpme|zenbook-osd|zenbook-kbd-osd-watch) continue ;; esac
     [[ -f "$TARGET_BIN/$name" && ! -L "$TARGET_BIN/$name" ]] || {
         echo "ERROR: missing managed CLI $name; deployment paused" >&2; exit 2;
     }
@@ -31,7 +31,7 @@ bash "$REPO/pilot/openbox-autostart.sh" validate >/dev/null
 
 mkdir -p -- "$STATE" "$HOME/.config/dunst" "$TARGET_BIN"
 backup=$(mktemp -d -- "$STATE/backup.XXXXXXXX")
-for name in helpme zenbook-osd; do
+for name in helpme zenbook-osd zenbook-kbd-osd-watch; do
     if [[ -f "$TARGET_BIN/$name" ]]; then
         install -m 0600 -- "$TARGET_BIN/$name" "$backup/$name"
     fi
@@ -40,7 +40,7 @@ if [[ -f "$CONFIG" ]]; then
     install -m 0600 -- "$CONFIG" "$backup/dunstrc"
 fi
 
-for name in helpme zenbook-osd; do
+for name in helpme zenbook-osd zenbook-kbd-osd-watch; do
     install -m 0755 -- "$CAN_BIN/$name" "$TARGET_BIN/$name"
     cmp -s -- "$CAN_BIN/$name" "$TARGET_BIN/$name"
 done
@@ -76,5 +76,16 @@ else
 fi
 openbox --reconfigure
 
+# Openbox autostart only runs at session start. Launch watcher for this session.
+if ! pgrep -u "$USER" -f "$TARGET_BIN/zenbook-kbd-osd-watch" >/dev/null 2>&1; then
+    nohup "$TARGET_BIN/zenbook-kbd-osd-watch" >"$STATE/keyboard-watch.log" 2>&1 &
+fi
+sleep 0.25
+pgrep -u "$USER" -f "$TARGET_BIN/zenbook-kbd-osd-watch" >/dev/null 2>&1 || {
+    printf 'ERROR: keyboard watcher failed to start; check %s/keyboard-watch.log\n' "$STATE" >&2
+    exit 1
+}
+printf 'KEYBOARD_WATCHER=RUNNING\n'
+
 printf 'OSD_DEPLOY=PASS\nBACKUP=%s\n' "$backup"
-printf 'CLI, Dunst theme, Openbox hotkeys and autostart materialized.\n'
+printf 'CLI, Dunst theme, keyboard watcher, Openbox hotkeys and autostart materialized.\n'
