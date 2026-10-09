@@ -1,0 +1,27 @@
+name: Update PC Worktree Checks
+on:
+  pull_request:
+    paths:
+      - "desired/host/zenbook/bin/update-pc"
+      - "scripts/bootstrap-main-maintenance.sh"
+      - "tests/test-update-pc-worktree.py"
+      - ".github/workflows/update-pc-worktree.yml"
+  push:
+    branches: [main]
+    paths:
+      - "desired/host/zenbook/bin/update-pc"
+      - "scripts/bootstrap-main-maintenance.sh"
+      - "tests/test-update-pc-worktree.py"
+      - ".github/workflows/update-pc-worktree.yml"
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax
+        run: |
+          bash -n desired/host/zenbook/bin/update-pc
+          bash -n scripts/bootstrap-main-maintenance.sh
+      - name: Git worktree regression
+        run: python3 tests/test-update-pc-worktree.py
