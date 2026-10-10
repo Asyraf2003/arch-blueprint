@@ -43,7 +43,7 @@ class OfficialChatGPTContractTests(unittest.TestCase):
         helpme = (HOST / "bin/helpme").read_text()
         self.assertIn("SUPER + G", helpme)
         self.assertIn("secure-launch", helpme)
-        self.assertIn("repository OpenAI", helpme)
+        self.assertIn("distribusi resmi OpenAI", helpme)
 
     def test_migration_is_bash_valid_and_ordered(self):
         script = ROOT / "scripts/migrate-chatgpt-official-arch.sh"
