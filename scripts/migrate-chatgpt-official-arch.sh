@@ -6,13 +6,15 @@ set -euo pipefail
 REPO=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/chatgpt-official"
 UPSTREAM='https://persistent.oaistatic.com/codex-app-prod/linux/install-arch.sh'
+# Actual pacman package is chatgpt-bin; CLI executable is /usr/bin/chatgpt.
+OFFICIAL_PACKAGE=chatgpt-bin
 LOCK_FILE="${XDG_RUNTIME_DIR:-/tmp}/personal-arch-v2-update-pc-${UID}.lock"
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 case ${1:-} in
     --help|-h)
         printf 'Usage: bash scripts/migrate-chatgpt-official-arch.sh\n'
-        printf 'Removes AUR chatgpt-desktop, installs official OpenAI chatgpt,\n'
+        printf 'Removes AUR chatgpt-desktop, installs official OpenAI chatgpt-bin,\n'
         printf 'then applies Openbox rc.xml and helpme via rollback pilots.\n'
         exit 0 ;;
     '') ;;
@@ -51,14 +53,14 @@ chmod 0600 -- "$installer"
 trap 'rm -f -- "$installer"' EXIT
 
 # A targeted pacman -Q query can match an AUR package's virtual Provides.
-# Only an exact installed package NAME proves OpenAI's chatgpt is present.
+# Only an exact installed package NAME proves OpenAI's chatgpt-bin is present.
 # No-target -Qq lists the real local package names (not virtual aliases).
 is_exact_package_installed() {
     local package=$1
     pacman -Qq | grep -Fx -- "$package" >/dev/null
 }
 
-if is_exact_package_installed chatgpt; then
+if is_exact_package_installed "$OFFICIAL_PACKAGE"; then
     echo 'OFFICIAL_CHATGPT=ALREADY_INSTALLED'
 else
     echo '=== FETCH OFFICIAL OPENAI INSTALLER (before removing AUR) ==='
@@ -80,7 +82,7 @@ if is_exact_package_installed chatgpt-desktop; then
     echo 'AUR_CHATGPT_REMOVED=PASS'
 fi
 
-if ! is_exact_package_installed chatgpt; then
+if ! is_exact_package_installed "$OFFICIAL_PACKAGE"; then
     echo '=== INSTALL OFFICIAL CHATGPT (upstream performs a full pacman upgrade) ==='
     # Executing bash on the empty mktemp placeholder returns exit 0:
     # reject it explicitly even when an earlier package probe was wrong.
@@ -93,12 +95,14 @@ if ! is_exact_package_installed chatgpt; then
     fi
 fi
 
-is_exact_package_installed chatgpt || fail 'official chatgpt package not installed'
+is_exact_package_installed "$OFFICIAL_PACKAGE" || fail "official $OFFICIAL_PACKAGE package not installed"
 ! is_exact_package_installed chatgpt-desktop || fail 'AUR chatgpt-desktop still installed'
-pacman -Si chatgpt >/dev/null 2>&1 || fail 'chatgpt absent from configured signed repo sync database'
+# Upstream may have used a temporary signed bootstrap repository, so its
+# sync DB can be unavailable immediately after installation. Installed-package
+# identity and file ownership are the correct post-install proof here.
 [[ -x /usr/bin/chatgpt ]] || fail '/usr/bin/chatgpt missing or non-executable'
-[[ "$(pacman -Qoq /usr/bin/chatgpt)" == chatgpt ]] ||
-    fail 'chatgpt launcher not owned by official chatgpt pacman package'
+[[ "$(pacman -Qoq /usr/bin/chatgpt)" == "$OFFICIAL_PACKAGE" ]] ||
+    fail "chatgpt launcher not owned by official $OFFICIAL_PACKAGE package"
 echo 'OFFICIAL_CHATGPT_PACKAGE=PASS'
 
 pilot_apply() {

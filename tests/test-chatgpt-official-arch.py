@@ -16,8 +16,8 @@ class OfficialChatGPTContractTests(unittest.TestCase):
         native = (HOST / "packages/native.txt").read_text().splitlines()
         self.assertEqual(len(foreign), 6)
         self.assertNotIn("chatgpt-desktop", foreign)
-        self.assertEqual(vendor, ["chatgpt"])
-        self.assertNotIn("chatgpt", native)
+        self.assertEqual(vendor, ["chatgpt-bin"])
+        self.assertNotIn("chatgpt-bin", native)
 
     def test_super_g_and_original_key_use_secure_launch(self):
         root = ET.parse(HOST / "openbox/rc.xml").getroot()
@@ -67,7 +67,7 @@ class OfficialChatGPTContractTests(unittest.TestCase):
 
 
     def test_package_check_rejects_aur_virtual_provider(self):
-        """An AUR package can Provides=chatgpt but is not installed as chatgpt."""
+        """An AUR may provide alias chatgpt but only real chatgpt-bin counts."""
         import os
         import tempfile
 
@@ -93,12 +93,13 @@ class OfficialChatGPTContractTests(unittest.TestCase):
             def check(installed):
                 env = dict(base, MOCK_INSTALLED=installed)
                 return subprocess.run(
-                    ["bash", "-c", helper + "\nis_exact_package_installed chatgpt"],
+                    ["bash", "-c", helper + "\nis_exact_package_installed chatgpt-bin"],
                     env=env, capture_output=True, text=True
                 ).returncode
 
             self.assertNotEqual(check("chatgpt-desktop"), 0)
-            self.assertEqual(check("chatgpt"), 0)
+            self.assertNotEqual(check("chatgpt"), 0)
+            self.assertEqual(check("chatgpt-bin"), 0)
 
     def test_empty_vendor_installer_is_rejected_before_execution(self):
         script = (ROOT / "scripts/migrate-chatgpt-official-arch.sh").read_text()
@@ -107,6 +108,29 @@ class OfficialChatGPTContractTests(unittest.TestCase):
         self.assertIn('[[ -s "$installer" ]]', script[start:execute])
         self.assertIn('bash -n "$installer"', script[start:execute])
 
+
+    def test_exact_package_name_and_local_pacman_ownership_gate(self):
+        script = (ROOT / "scripts/migrate-chatgpt-official-arch.sh").read_text()
+        self.assertIn("OFFICIAL_PACKAGE=chatgpt-bin", script)
+        self.assertIn('if is_exact_package_installed "$OFFICIAL_PACKAGE"; then', script)
+        self.assertIn('if ! is_exact_package_installed "$OFFICIAL_PACKAGE"; then', script)
+        self.assertIn('is_exact_package_installed "$OFFICIAL_PACKAGE" || fail', script)
+        self.assertIn('pacman -Qoq /usr/bin/chatgpt', script)
+        self.assertIn('== "$OFFICIAL_PACKAGE"', script)
+        self.assertNotIn("pacman -Si chatgpt", script)
+
+    def test_already_installed_package_skips_upstream_download(self):
+        script = (ROOT / "scripts/migrate-chatgpt-official-arch.sh").read_text()
+        condition = script.index('if is_exact_package_installed "$OFFICIAL_PACKAGE"; then')
+        first_else = script.index("\nelse\n", condition)
+        installer_fetch = script.index("curl --proto '=https'", first_else)
+        next_fi = script.index("\nfi\n", installer_fetch)
+        self.assertLess(condition, first_else)
+        self.assertLess(first_else, installer_fetch)
+        self.assertLess(installer_fetch, next_fi)
+        self.assertIn("OFFICIAL_CHATGPT=ALREADY_INSTALLED", script[condition:first_else])
+        self.assertIn("sudo bash \"$installer\"", script)
+        self.assertIn("is_exact_package_installed chatgpt-desktop", script)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

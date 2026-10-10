@@ -36,7 +36,7 @@ APPS
 
   SUPER + G
     Buka ChatGPT Desktop resmi OpenAI melalui secure-launch.
-    Autentikasi wajah/password tetap berlaku; paket: chatgpt (repository OpenAI).
+    Autentikasi wajah/password tetap berlaku; paket: chatgpt-bin (distribusi resmi OpenAI).
     Migrasi AUR -> resmi: scripts/migrate-chatgpt-official-arch.sh.
 
 WINDOW
