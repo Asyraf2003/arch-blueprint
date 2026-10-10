@@ -34,11 +34,6 @@ APPS
   SUPER + W
     Buka WhatsApp Web.
 
-  SUPER + G
-    Buka ChatGPT Desktop resmi OpenAI melalui secure-launch.
-    Autentikasi wajah/password tetap berlaku; paket: chatgpt-bin (distribusi resmi OpenAI).
-    Migrasi AUR -> resmi: scripts/migrate-chatgpt-official-arch.sh.
-
 WINDOW
   Alt + F4
     Tutup window aktif.
@@ -263,4 +258,5 @@ NOTES
   - Window manager saat ini: Openbox.
   - Desktop aktif: 4.
   - Steam dan Android/Waydroid tidak termasuk baseline reconstruction saat ini.
+  - ChatGPT Desktop dikeluarkan dari baseline karena gangguan GUI; gunakan ChatGPT Web + Codex CLI.
 HELP

@@ -50,7 +50,6 @@ Current providers directly referenced by canonical Openbox/bash/session state in
 - `telegram-desktop`;
 - `chromium`;
 - foreign `brave-bin`;
-- provider resmi OpenAI `chatgpt-bin` (paket pacman bertanda tangan, dipasang melalui installer resmi OpenAI; CLI: `chatgpt`).
 
 Canonical rc.xml invokes these capabilities directly or through already-classified local launch wrappers.
 
@@ -176,7 +175,7 @@ The canonical foreign manifest is:
 - `python-dlib`;
 - `yay`.
 
-This six-package AUR set, plus `chatgpt-bin` from OpenAI's signed pacman distribution, is authoritative for the first reconstruction baseline.
+This six-package AUR set is authoritative for the current reconstruction baseline. ChatGPT Desktop (previously AUR `chatgpt-desktop`, briefly vendor-signed `chatgpt-bin`) is excluded after a 2026-10-10 GUI/display incident.
 
 Historical candidates such as `chatgpt-debug`, `python-inquirerpy`, and `waydroid-script-git` are not part of current intent. Steam/Waydroid-related exclusions are documented below.
 
@@ -267,7 +266,6 @@ fresh Arch
 Current same-machine reconstruction intent is now materialized as:
 - `desired/host/zenbook/packages/native.txt` — 125 promoted native/repository packages;
 - `desired/host/zenbook/packages/foreign.txt` — 6 promoted AUR packages;
-- `desired/host/zenbook/packages/openai.txt` — 1 paket pacman resmi OpenAI (`chatgpt-bin`), dipasang melalui installer vendor bertanda tangan, CLI `chatgpt`.
 
 Promotion rule used:
 - Model A preserves the accepted current workstation package capability on the same Zenbook;
@@ -338,7 +336,7 @@ AUR bootstrap consequence:
 
 ## Bounded AUR bootstrap/install contract
 
-All six currently promoted AUR package names are AUR-backed. The historical seven-package list included `chatgpt-desktop`, which was replaced with vendor-signed `chatgpt-bin` and is no longer AUR reconstruction intent.
+All six currently promoted AUR package names are AUR-backed. Both historical `chatgpt-desktop` AUR and vendor `chatgpt-bin` are excluded from current reconstruction intent.
 
 No custom package manager or package-orchestration framework is required.
 
@@ -390,14 +388,12 @@ Consequences:
 
 General graphics providers such as `vulkan-radeon` remain because they have independent system value.
 
-## ChatGPT Desktop provider migration (2026-10-10)
+## ChatGPT Desktop incident / retired provider (2026-10-10)
 
-AUR `chatgpt-desktop` has been superseded by OpenAI's **official** Linux preview for Arch Linux. This is a vendor-managed **signed pacman repository** package, not Arch `core/extra` and not AUR. Upstream installation: `https://persistent.oaistatic.com/codex-app-prod/linux/install-arch.sh`; it configures signed vendor package sources, installs `chatgpt-bin` (CLI: `chatgpt`), and runs a full system upgrade.
+**CURRENT DECISION: EXCLUDED.** ChatGPT Desktop is no longer part of the Zenbook UM3406GA Arch/Xorg/Openbox reconstruction baseline. The only supported ChatGPT access is the web browser; Codex CLI remains in the workstation developer-tools scope. There is no current OpenAI Desktop package intent, no vendor bootstrap gate, and no ChatGPT Openbox hotkey.
 
-Canonical intent: `desired/host/zenbook/packages/openai.txt`. Do **not** put `chatgpt-bin` into `native.txt` prior to repository setup: early fresh-install package resolution would fail. Its provider gate runs after network and base pacman readiness, before declaring accepted desktop apps restored. The currently active Codex feature installer branch has not integrated the gate; preserve that gap until its owner incorporates it.
+Historical FACT: AUR `chatgpt-desktop` was replaced by the official signed `chatgpt-bin 26.1007.21434-1`. Package installation and configuration sync passed, but the operator reported severe display malfunction after Super+G, requiring restart. Boot journal review found no conclusive AMD GPU hang or ChatGPT crash. Treat this as **GUI FAILED, ROOT CAUSE OPEN**, not proof that the app is globally broken.
 
-Existing workstation migration: `scripts/migrate-chatgpt-official-arch.sh` downloads + syntax checks the upstream script before removing the AUR package using `pacman -R` (without recursive `-Rns`), runs the official upstream installer, verifies installed package identity and launcher ownership, and then applies canonical Openbox `rc.xml` and `helpme` via bounded pilots. Reversion of the provider package requires explicit AUR reinstall if vendor installation fails; there is no automatic fallback to AUR. The old version is recorded only in local state. Login secrets are not copied or removed.
+The operator requested removal. Retire locally using `scripts/retire-chatgpt-desktop.sh`, with nonrecursive `pacman -R chatgpt-bin`; preserve profile/login data and reconcile Openbox/helpme through the existing rollback pilots. The active Codex installer feature branch must not be modified.
 
-Source: https://learn.chatgpt.com/docs/linux/linux-app
-
-2026-10-10 actual runtime: OpenAI upstream `install-arch.sh` installed signed package `chatgpt-bin 26.1007.21434-1` via pacman (user-facing `chatgpt`). After package installation pacman warned `database file for 'openai-chatgpt' does not exist`; therefore `pacman -Si` against unrefreshed vendor sync metadata is not a reliable installed-package proof. Use exact local installed name + owned `/usr/bin/chatgpt`. Whether OpenAI's vendor repository will be available for future `pacman -Syu` updates requires separate actual proof; don't claim it GREEN from a temporary signed bootstrap.
+Do not rewrite the point-in-time raw snapshots in `core/packages/`. Chronological upstream and failure evidence is retained in `docs/29-chatgpt-official-arch.md`, explicitly marked historical. Vendor repo config warning `openai-chatgpt` is separately open pending exact filesystem config proof.

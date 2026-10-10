@@ -1,3 +1,7 @@
+> **RETIRED / HISTORICAL RECORD (2026-10-10):** ChatGPT Desktop was installed from OpenAI's signed Arch package but Super+G led to a severe user-observed display malfunction and restart. Root cause was not established by the journal. The operator decided to remove `chatgpt-bin` and exclude ChatGPT Desktop from active package manifests, Openbox, and helpme. **Do not execute installation commands in this historical record.** Retirement: `scripts/retire-chatgpt-desktop.sh`; current package contract: `docs/12-package-reconstruction.md`. ChatGPT Web and Codex CLI remain in scope.
+
+---
+
 # ChatGPT Desktop official OpenAI Arch distribution (UM3406GA, 2026-10-10)
 
 ## GOAL
