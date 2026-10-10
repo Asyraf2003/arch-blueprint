@@ -41,8 +41,6 @@ Current package intent:
   `desired/host/zenbook/packages/native.txt`;
 - 6 AUR packages:
   `desired/host/zenbook/packages/foreign.txt`;
-- official OpenAI pacman package `chatgpt-bin` (CLI `chatgpt`):
-  `desired/host/zenbook/packages/openai.txt` (upstream repo bootstrap required).
 
 Initial-baseline exclusions:
 - Steam;
@@ -150,11 +148,9 @@ bash desired/host/zenbook/input/reconcile.sh apply
 
 This exact-host reconciler owns touchpad tap-to-click persistence, pinned ASUS NumberPad userspace state, groups/udev/modules, the custom accepted NumberPad UX, and the X11/Openbox service lifecycle. If it reports `SESSION_RELOGIN_REQUIRED=1`, perform a full logout/login before runtime proof. Then enter X/Openbox and run `bash desired/host/zenbook/input/reconcile.sh verify`. See `docs/23-zenbook-input-reconstruction-2026-10-07.md`.
 
-### Gate 5b — OpenAI ChatGPT Desktop official provider
+### Gate 5b — Retired ChatGPT Desktop (explicit exclusion)
 
-After network and base pacman are functional, bootstrap OpenAI's signed pacman repository using the vendor's documented `install-arch.sh` and install `chatgpt-bin` (CLI: `chatgpt`). This is **not** an Arch `core/extra` package or an AUR package. See `docs/29-chatgpt-official-arch.md`.
-
-The currently separate Codex installer feature branch must integrate this gate before fresh-install completeness can be claimed.
+ChatGPT Desktop is **not** a Zenbook reconstruction package after the 2026-10-10 display incident. Do not install AUR `chatgpt-desktop` or vendor `chatgpt-bin`, and do not bootstrap the vendor repository. Keep ChatGPT Web and Codex CLI. Historical evidence: `docs/29-chatgpt-official-arch.md`.
 
 ### Gate 6 — Development environment
 
