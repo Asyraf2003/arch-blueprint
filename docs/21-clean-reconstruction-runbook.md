@@ -41,7 +41,7 @@ Current package intent:
   `desired/host/zenbook/packages/native.txt`;
 - 6 AUR packages:
   `desired/host/zenbook/packages/foreign.txt`;
-- official OpenAI signed-repository package `chatgpt`:
+- official OpenAI pacman package `chatgpt-bin` (CLI `chatgpt`):
   `desired/host/zenbook/packages/openai.txt` (upstream repo bootstrap required).
 
 Initial-baseline exclusions:
@@ -152,7 +152,7 @@ This exact-host reconciler owns touchpad tap-to-click persistence, pinned ASUS N
 
 ### Gate 5b — OpenAI ChatGPT Desktop official provider
 
-After network and base pacman are functional, bootstrap OpenAI's signed pacman repository using the vendor's documented `install-arch.sh` and install `chatgpt`. This is **not** an Arch `core/extra` package or an AUR package. See `docs/29-chatgpt-official-arch.md`.
+After network and base pacman are functional, bootstrap OpenAI's signed pacman repository using the vendor's documented `install-arch.sh` and install `chatgpt-bin` (CLI: `chatgpt`). This is **not** an Arch `core/extra` package or an AUR package. See `docs/29-chatgpt-official-arch.md`.
 
 The currently separate Codex installer feature branch must integrate this gate before fresh-install completeness can be claimed.
 
