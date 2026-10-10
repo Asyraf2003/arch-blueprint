@@ -1,4 +1,14 @@
 dbus-update-activation-environment --systemd --all
+# BEGIN arch-blueprint Zenbook NumberPad lifecycle
+systemctl --user reset-failed "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 || true
+systemctl --user restart "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 &
+# END arch-blueprint Zenbook NumberPad lifecycle
+# BEGIN arch-blueprint Touchégg client lifecycle
+if command -v touchegg >/dev/null 2>&1 && ! pgrep -u "$USER" -f '^touchegg --client$' >/dev/null; then
+  mkdir -p -- "${XDG_CACHE_HOME:-$HOME/.cache}"
+  touchegg --client >"${XDG_CACHE_HOME:-$HOME/.cache}/touchegg-client.log" 2>&1 &
+fi
+# END arch-blueprint Touchégg client lifecycle
 # BEGIN arch-blueprint minimal OSD
 if command -v dunst >/dev/null 2>&1 && ! pgrep -u "$USER" -x dunst >/dev/null; then
   nohup dunst >/dev/null 2>&1 &
@@ -11,16 +21,6 @@ if [ -x "$HOME/bin/zenbook-kbd-osd-watch" ]; then
   "$HOME/bin/zenbook-kbd-osd-watch" >/dev/null 2>&1 &
 fi
 # END arch-blueprint firmware keyboard-backlight OSD watcher
-# BEGIN arch-blueprint Zenbook NumberPad lifecycle
-systemctl --user reset-failed "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 || true
-systemctl --user restart "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 &
-# END arch-blueprint Zenbook NumberPad lifecycle
-# BEGIN arch-blueprint Touchégg client lifecycle
-if command -v touchegg >/dev/null 2>&1 && ! pgrep -u "$USER" -f '^touchegg --client$' >/dev/null; then
-  mkdir -p -- "${XDG_CACHE_HOME:-$HOME/.cache}"
-  touchegg --client >"${XDG_CACHE_HOME:-$HOME/.cache}/touchegg-client.log" 2>&1 &
-fi
-# END arch-blueprint Touchégg client lifecycle
 
 # Battery/power idle policy: xset handles OLED display-off; bat handles idle suspend.
 "$HOME/bin/bat" idle-daemon >/tmp/arch-blueprint-bat-idle.log 2>&1 &
