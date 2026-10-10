@@ -19,7 +19,7 @@ case ${1:-} in
     *) fail "unexpected argument: $1" ;;
 esac
 
-for cmd in git curl pacman sudo bash xmllint flock sha256sum cmp install sed openbox; do
+for cmd in git curl pacman sudo bash xmllint flock sha256sum cmp install sed openbox grep; do
     command -v "$cmd" >/dev/null 2>&1 || fail "missing dependency: $cmd"
 done
 [[ "$(uname -m)" == x86_64 ]] || fail 'This Zenbook migration is scoped to Arch x86_64.'
@@ -50,7 +50,15 @@ installer=$(mktemp -- "$STATE/install-arch.XXXXXXXX.sh")
 chmod 0600 -- "$installer"
 trap 'rm -f -- "$installer"' EXIT
 
-if pacman -Qq chatgpt >/dev/null 2>&1; then
+# A targeted pacman -Q query can match an AUR package's virtual Provides.
+# Only an exact installed package NAME proves OpenAI's chatgpt is present.
+# No-target -Qq lists the real local package names (not virtual aliases).
+is_exact_package_installed() {
+    local package=$1
+    pacman -Qq | grep -Fx -- "$package" >/dev/null
+}
+
+if is_exact_package_installed chatgpt; then
     echo 'OFFICIAL_CHATGPT=ALREADY_INSTALLED'
 else
     echo '=== FETCH OFFICIAL OPENAI INSTALLER (before removing AUR) ==='
@@ -64,16 +72,20 @@ else
     echo 'OFFICIAL_INSTALLER_FETCH=PASS'
 fi
 
-if pacman -Qq chatgpt-desktop >/dev/null 2>&1; then
+if is_exact_package_installed chatgpt-desktop; then
     pacman -Q chatgpt-desktop >"$STATE/previous-aur-version.txt"
     echo '=== REMOVE AUR PACKAGE (non-recursive; keep unrelated dependencies) ==='
     sudo pacman -R chatgpt-desktop
-    ! pacman -Qq chatgpt-desktop >/dev/null 2>&1 || fail 'AUR removal incomplete'
+    ! is_exact_package_installed chatgpt-desktop || fail 'AUR removal incomplete'
     echo 'AUR_CHATGPT_REMOVED=PASS'
 fi
 
-if ! pacman -Qq chatgpt >/dev/null 2>&1; then
+if ! is_exact_package_installed chatgpt; then
     echo '=== INSTALL OFFICIAL CHATGPT (upstream performs a full pacman upgrade) ==='
+    # Executing bash on the empty mktemp placeholder returns exit 0:
+    # reject it explicitly even when an earlier package probe was wrong.
+    [[ -s "$installer" ]] || fail 'official installer missing/empty; refusing no-op install'
+    bash -n "$installer" || fail 'official installer syntax invalid'
     if ! sudo bash "$installer"; then
         echo 'ERROR: official install failed. Previous AUR version is recorded in local state.' >&2
         echo 'Recovery requires a deliberate package decision, not automatic AUR fallback.' >&2
@@ -81,8 +93,8 @@ if ! pacman -Qq chatgpt >/dev/null 2>&1; then
     fi
 fi
 
-pacman -Qq chatgpt >/dev/null 2>&1 || fail 'official chatgpt package not installed'
-! pacman -Qq chatgpt-desktop >/dev/null 2>&1 || fail 'AUR chatgpt-desktop still installed'
+is_exact_package_installed chatgpt || fail 'official chatgpt package not installed'
+! is_exact_package_installed chatgpt-desktop || fail 'AUR chatgpt-desktop still installed'
 pacman -Si chatgpt >/dev/null 2>&1 || fail 'chatgpt absent from configured signed repo sync database'
 [[ -x /usr/bin/chatgpt ]] || fail '/usr/bin/chatgpt missing or non-executable'
 [[ "$(pacman -Qoq /usr/bin/chatgpt)" == chatgpt ]] ||

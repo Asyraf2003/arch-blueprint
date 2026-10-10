@@ -66,5 +66,47 @@ class OfficialChatGPTContractTests(unittest.TestCase):
         self.assertIn("GAP", docs)
 
 
+    def test_package_check_rejects_aur_virtual_provider(self):
+        """An AUR package can Provides=chatgpt but is not installed as chatgpt."""
+        import os
+        import tempfile
+
+        script = (ROOT / "scripts/migrate-chatgpt-official-arch.sh").read_text()
+        start = script.index("is_exact_package_installed() {")
+        end = script.index("\n}\n", start) + len("\n}\n")
+        helper = script[start:end]
+
+        with tempfile.TemporaryDirectory() as td:
+            pacman = Path(td) / "pacman"
+            pacman.write_text(
+                "#!/usr/bin/env bash\n"
+                "if [[ $# == 1 && $1 == -Qq ]]; then\n"
+                "  printf '%s\\n' \"$MOCK_INSTALLED\"\n"
+                "elif [[ $# == 2 && $1 == -Qq && $2 == chatgpt ]]; then\n"
+                "  echo chatgpt-desktop  # virtual provider false positive\n"
+                "else exit 2; fi\n"
+            )
+            pacman.chmod(0o755)
+            base = os.environ.copy()
+            base["PATH"] = td + ":" + base["PATH"]
+
+            def check(installed):
+                env = dict(base, MOCK_INSTALLED=installed)
+                return subprocess.run(
+                    ["bash", "-c", helper + "\nis_exact_package_installed chatgpt"],
+                    env=env, capture_output=True, text=True
+                ).returncode
+
+            self.assertNotEqual(check("chatgpt-desktop"), 0)
+            self.assertEqual(check("chatgpt"), 0)
+
+    def test_empty_vendor_installer_is_rejected_before_execution(self):
+        script = (ROOT / "scripts/migrate-chatgpt-official-arch.sh").read_text()
+        start = script.index("=== INSTALL OFFICIAL CHATGPT")
+        execute = script.index('sudo bash "$installer"', start)
+        self.assertIn('[[ -s "$installer" ]]', script[start:execute])
+        self.assertIn('bash -n "$installer"', script[start:execute])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
