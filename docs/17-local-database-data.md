@@ -49,3 +49,11 @@ No local database backup/export mechanism is required to close Personal Arch v2 
 Production backup/retention belongs to the owning deployed application/infrastructure, not this workstation blueprint.
 
 Reopen this boundary only if non-regenerable local database data is intentionally introduced later.
+
+## Local web administration runtime (2026-10-12)
+
+This data-retention classification remains CLOSED. A separate runtime setup gap was identified when phpMyAdmin was installed but Nginx lacked a PHP/FastCGI route.
+
+The operator explicitly chose MariaDB `root@localhost` with no password for **localhost-only development**. Live evidence proved passwordless TCP login, MariaDB bound to `127.0.0.1:3306`, Nginx bound to `127.0.0.1:80`, PHP-FPM Unix socket `/run/php-fpm/php-fpm.sock`, and phpMyAdmin cookie login with `AllowNoPassword=true`.
+
+Canonical runtime reconstruction now lives in `desired/host/zenbook/dev-db/` and is specified in `docs/25-local-db-web-reconstruction-2026-10-12.md`. It is independent of database content backups and does not change the canonical `maria` service-control helper. The repository implementation has non-root transformation tests, but live execution of the new reconciler is still PENDING proof.

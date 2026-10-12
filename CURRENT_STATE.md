@@ -1,6 +1,6 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-07
+Updated: 2026-10-12
 Phase: FIRST FRESH RECONSTRUCTION
 Status: BASELINE HOUSEKEEPING CLOSED / HARDWARE CAPABILITY PHASE ACTIVE
 
@@ -57,6 +57,13 @@ Local database contents:
 - MariaDB/PostgreSQL workstation data is seed/dev state;
 - regenerate through application migrations/seeds;
 - authoritative production data remains owned by deployed environments.
+
+Local web administration checkpoint (2026-10-12):
+- live manual recovery established MariaDB 13.0.2, PHP-FPM, Nginx and phpMyAdmin operational, with `/phpmyadmin/` returning HTTP 200 and HTML rather than PHP source;
+- MariaDB was verified listening exclusively on `127.0.0.1:3306` after a config drop-in and restart; Nginx was verified exclusively on `127.0.0.1:80` after restart (reload alone retained the wildcard listener);
+- `root@localhost` successfully authenticated over TCP with no password, by explicit operator preference for local development; `AllowNoPassword=true` was applied to phpMyAdmin cookie configuration and the operator confirmed access;
+- canonical host-specific web/database reconciler and eight non-root transformation tests were added under `desired/host/zenbook/dev-db/` and `tests/test_local_dev_db_web.py`; `docs/25-local-db-web-reconstruction-2026-10-12.md` is the replay contract;
+- **GAP:** this newly committed reconciler has not been materialized and independently verified on the live machine, so the new canonical replay is not yet CLOSED; do not reopen the separate database *contents* classification.
 
 Openbox gesture checkpoint (2026-10-08):
 - accepted live X11 behavior: natural two-finger scrolling and Touchégg three-finger DOWN show desktop, UP restore windows, LEFT/RIGHT Alt-Tab-style window switching;

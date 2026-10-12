@@ -1,0 +1,56 @@
+# Local-only MariaDB + phpMyAdmin reconstruction (Zenbook)
+
+Status: canonical replay recipe committed; **live application of this recipe still requires proof**.
+
+## GOAL
+
+Rebuild the operator-approved localhost development stack without repeating the 2026-10-12 debugging session. This is **not** a remotely accessible database or production configuration.
+
+## FACT (2026-10-12 live session)
+
+- Packages already in `desired/host/zenbook/packages/native.txt`: `mariadb`, `php`, `php-fpm`, `nginx`, `phpmyadmin`.
+- MariaDB 13.0.2, phpMyAdmin 5.2.3; PHP-FPM listens at `/run/php-fpm/php-fpm.sock` owned by `http:http`, with Nginx workers also running as `http:http`.
+- MariaDB `root@localhost` uses `mysql_native_password` and accepts a blank password over TCP `127.0.0.1` (explicit operator choice for local development).
+- Default Nginx had no PHP route; phpMyAdmin is installed at `/usr/share/webapps/phpMyAdmin`.
+- Corrected MariaDB bind: `127.0.0.1:3306`; corrected Nginx bind: `127.0.0.1:80`. A reload temporarily retained the old Nginx wildcard listener, while a **restart** applied the new bind.
+- phpMyAdmin uses `auth_type=cookie` with `AllowNoPassword=true`; login works after that change.
+
+## DECISION / ownership
+
+- Native packages own binaries and package updates; systemd owns services.
+- Canonical, inspectable host intent is `desired/host/zenbook/dev-db/`.
+- `reconcile.py` owns the bounded configuration changes; phpMyAdmin's package-owned application tree is **not** copied to Git.
+- MariaDB data at `/var/lib/mysql` remains generated/dev state, as decided in `docs/17-local-database-data.md`.
+- This local-only profile intentionally permits unauthenticated root login to MariaDB from processes on the same workstation. Never bind either service to a public/LAN interface with this policy; do not reuse on shared/production hosts.
+
+## Fresh setup (after native package installation)
+
+```bash
+cd ~/projects/arch/arch-blueprint
+python3 -m unittest discover -s tests -p 'test_local_dev_db_web.py' -v
+sudo python3 desired/host/zenbook/dev-db/reconcile.py apply
+python3 desired/host/zenbook/dev-db/reconcile.py verify
+```
+
+The apply operation:
+1. Fails closed on unexpected Nginx vhosts/listeners, unrecognized phpMyAdmin routing, an existing non-empty MariaDB root password, or ambiguous PHP config.
+2. Initializes MariaDB **only if** its datadir is uninitialized and empty; it does not overwrite an existing datadir.
+3. Writes `/etc/my.cnf.d/99-local-only.cnf` with localhost-only binding.
+4. Installs a managed Nginx snippet and one include in the known default localhost server, using the PHP-FPM Unix socket.
+5. Tests Nginx syntax, starts PHP-FPM/MariaDB and restarts Nginx when binding/routes change.
+6. Verifies ports 80 and 3306 are **exclusively** on `127.0.0.1`.
+7. Preserves an already working passwordless root or provisions it only when root is in default empty/invalid/socket-only state. Never replaces a populated password hash.
+8. Enables phpMyAdmin's `AllowNoPassword` only after both listeners have passed localhost-only proof.
+9. Proves HTTP login HTML, passwordless root over TCP, and denial of direct web access to phpMyAdmin config.
+
+Existing files altered by apply are backed up as `*.bak-blueprint-YYYYmmddHHMMSS`. The known temporary manual phpMyAdmin Nginx block from 2026-10-12 is adopted and replaced by the managed include. The reconciler is intentionally independent of `maria start/stop/restart`: `maria` only owns service convenience, not configuration.
+
+## PROOF / closure boundary
+
+`LOCAL_DEV_DB_WEB=PASS` must appear from **live** `verify`. Unit tests establish only transformation behavior, not installed-runtime success. The operator must additionally confirm the browser login at `http://localhost/phpmyadmin/` and database list; `schoolai` is app-generated data, not a required baseline schema.
+
+If apply fails, do not rerun blindly. Inspect the error and backup paths; revert the relevant changed config using its backup and validate with `sudo nginx -t` before restarting any service. There is no automatic continuous reconciliation, and this profile must **not** be silently installed on a different host.
+
+## GAP
+
+The 2026-10-12 live manual outcome is GREEN, but the new repository-managed reconciler has not yet been applied and verified on the workstation. Do not mark the canonical replay implementation CLOSED until the live apply/verify proof exists.
