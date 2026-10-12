@@ -29,7 +29,7 @@ Rebuild the operator-approved localhost development stack without repeating the 
 cd ~/projects/arch/arch-blueprint
 python3 -m unittest discover -s tests -p 'test_local_dev_db_web.py' -v
 sudo python3 desired/host/zenbook/dev-db/reconcile.py apply
-python3 desired/host/zenbook/dev-db/reconcile.py verify
+sudo python3 desired/host/zenbook/dev-db/reconcile.py verify
 ```
 
 The apply operation:
