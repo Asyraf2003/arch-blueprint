@@ -1,4 +1,4 @@
-# Local-only MariaDB + phpMyAdmin reconstruction (Zenbook)
+# Zenbook localhost MariaDB + phpMyAdmin proof (2026-10-12)
 
 Status: **live apply and runtime verification PASS on 2026-10-12**; post-adoption browser login recheck not yet reported.
 
@@ -18,7 +18,7 @@ Rebuild the operator-approved localhost development stack without repeating the 
 ## DECISION / ownership
 
 - Native packages own binaries and package updates; systemd owns services.
-- Canonical, inspectable host intent is `desired/host/zenbook/dev-db/`.
+- Originally Zenbook-scoped intent was subsequently promoted to `desired/portable/dev-db/` for compatible Arch machines; the old host command remains as a compatibility wrapper.
 - `reconcile.py` owns the bounded configuration changes; phpMyAdmin's package-owned application tree is **not** copied to Git.
 - MariaDB data at `/var/lib/mysql` remains generated/dev state, as decided in `docs/17-local-database-data.md`.
 - This local-only profile intentionally permits unauthenticated root login to MariaDB from processes on the same workstation. Never bind either service to a public/LAN interface with this policy; do not reuse on shared/production hosts.
@@ -26,11 +26,13 @@ Rebuild the operator-approved localhost development stack without repeating the 
 ## Fresh setup (after native package installation)
 
 ```bash
-cd ~/projects/arch/arch-blueprint
+cd /path/to/arch-blueprint
 python3 -m unittest discover -s tests -p 'test_local_dev_db_web.py' -v
-sudo python3 desired/host/zenbook/dev-db/reconcile.py apply
-sudo python3 desired/host/zenbook/dev-db/reconcile.py verify
+bash scripts/setup-local-dev-db.sh apply
+bash scripts/setup-local-dev-db.sh verify
 ```
+
+For current portable setup, use `docs/26-portable-local-dev-db.md`. The original Zenbook apply proof below is historical, not independent proof on another PC.
 
 The apply operation:
 1. Fails closed on unexpected Nginx vhosts/listeners, unrecognized phpMyAdmin routing, an existing non-empty MariaDB root password, or ambiguous PHP config.

@@ -62,7 +62,7 @@ Local web administration checkpoint (2026-10-12):
 - live manual recovery established MariaDB 13.0.2, PHP-FPM, Nginx and phpMyAdmin operational, with `/phpmyadmin/` returning HTTP 200 and HTML rather than PHP source;
 - MariaDB was verified listening exclusively on `127.0.0.1:3306` after a config drop-in and restart; Nginx was verified exclusively on `127.0.0.1:80` after restart (reload alone retained the wildcard listener);
 - `root@localhost` successfully authenticated over TCP with no password, by explicit operator preference for local development; `AllowNoPassword=true` was applied to phpMyAdmin cookie configuration and the operator confirmed access;
-- canonical host-specific web/database reconciler and eight non-root transformation tests were added under `desired/host/zenbook/dev-db/` and `tests/test_local_dev_db_web.py`; `docs/25-local-db-web-reconstruction-2026-10-12.md` is the replay contract;
+- the initial Zenbook-specific web/database reconciler passed 8 regression tests and live proof. Cross-PC reuse is now explicit: canonical code under `desired/portable/dev-db/`, compatible wrapper under `desired/host/zenbook/dev-db/`, bootstrap `scripts/setup-local-dev-db.sh`, and portable contract `docs/26-portable-local-dev-db.md`;
 - **LIVE PROOF 2026-10-12:** operator pulled main through commit `7ee410a`, ran `test_local_dev_db_web.py` (8/8 PASS), then ran `sudo python3 desired/host/zenbook/dev-db/reconcile.py apply`; output included `UPDATED=/etc/nginx/arch-blueprint-phpmyadmin.conf`, `BACKUP=/etc/nginx/nginx.conf.bak-blueprint-20261012172655`, `UPDATED=/etc/nginx/nginx.conf`, and `LOCAL_DEV_DB_WEB=PASS`. The `apply` command itself invokes its runtime `verify`, which checks both localhost listeners, TCP passwordless root, HTML response and rejection of direct sensitive config access. The canonical replay has therefore passed first live apply/runtime verification. Browser login after the managed routing replacement has not yet been separately rechecked; do not imply that extra proof exists.
 
 Openbox gesture checkpoint (2026-10-08):
@@ -86,6 +86,13 @@ Maintenance/update closure:
 - runtime proof on 2026-09-21 promoted new `~/bin/laptop-hardware-snapshot` automatically to `desired/host/zenbook/bin/laptop-hardware-snapshot`, pushed commit `ac8a029`, and proved canonical/live/receipt batch identity `sha256:f0ef03580e7908504a79fbc7c187439cc168896f5827cc50821d42eb067d7607`;
 - the same historical runtime completed package update with nothing pending, ORPHANS=0, cache policy installed:0/uninstalled:0, targeted user-cache cleanup PASS, and final `UPDATE_PC=PASS`;
 - fresh reconstruction maintenance proof on 2026-10-07 completed after the UKI/kernel mismatch was repaired: 29 packages upgraded, input reconcile PASS, ORPHANS=3 reported-only (`howdy-git-debug`, `pamtester-debug`, `python-dlib-debug`), cache policy installed:0/uninstalled:0, targeted user-cache cleanup PASS, `BLUEPRINT_STATUS=CLEAN`, `DRIFT_DETECTED=0`, and final `UPDATE_PC=PASS`.
+
+## PORTABLE LOCAL DEVELOPMENT DATABASE — OPEN SECOND-HOST PROOF
+
+- Operator intent (2026-10-12): MariaDB/phpMyAdmin setup is software-specific, **not** tied to UM3406GA/Zenbook hardware; make it reusable across compatible Arch PCs.
+- Canonical implementation moved to `desired/portable/dev-db/` and a one-command explicit Arch package+config workflow `scripts/setup-local-dev-db.sh` now owns first-time setup.
+- Portable replay includes PHP `mysqli`/`pdo_mysql` enablement and full root-auth credential inspection, in addition to the already-proven localhost-only Nginx/MariaDB and phpMyAdmin cookie policy.
+- The old Zenbook runtime proof predates portability refactoring. Unit regression/CI checks and new live runtime still require independent proof. **Do not claim another PC is already GREEN** until its `apply`/`verify`/browser-login proof is provided.
 
 ## GREEN / CLOSED OWNERSHIP BOUNDARIES
 

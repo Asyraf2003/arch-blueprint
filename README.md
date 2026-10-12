@@ -56,6 +56,17 @@ Private-state rule:
 
 Do not depend on chat history or undocumented files from the previous installation to bootstrap this repository.
 
+## Portable local development database
+
+On a compatible personal Arch Linux PC, the MariaDB/PHP-FPM/Nginx/phpMyAdmin environment is **independent of the Zenbook hardware**. After cloning this repo with sudo and network access:
+
+```bash
+bash scripts/setup-local-dev-db.sh apply
+bash scripts/setup-local-dev-db.sh verify
+```
+
+This explicitly opts in to an IPv4 localhost-only development profile with a blank MariaDB root password. It installs the required packages, manages PHP extensions, configures routing, preserves backups and stops on unknown existing web/database policies. For constraints and second-host proof requirements, see [docs/26-portable-local-dev-db.md](docs/26-portable-local-dev-db.md).
+
 ## Architecture at a glance
 
 Personal Arch v2 has three conceptual foundations:
