@@ -1,6 +1,6 @@
 # Local-only MariaDB + phpMyAdmin reconstruction (Zenbook)
 
-Status: canonical replay recipe committed; **live application of this recipe still requires proof**.
+Status: **live apply and runtime verification PASS on 2026-10-12**; post-adoption browser login recheck not yet reported.
 
 ## GOAL
 
@@ -53,4 +53,4 @@ If apply fails, do not rerun blindly. Inspect the error and backup paths; revert
 
 ## GAP
 
-The 2026-10-12 live manual outcome is GREEN, but the new repository-managed reconciler has not yet been applied and verified on the workstation. Do not mark the canonical replay implementation CLOSED until the live apply/verify proof exists.
+The operator pulled the canonical implementation, ran 8/8 local unit tests successfully, and executed `sudo python3 desired/host/zenbook/dev-db/reconcile.py apply` from `~/projects/arch-blueprint-main`. Its output included `LOCAL_DEV_DB_WEB=PASS`, and `apply` invoked the full runtime `verify` internally. The managed Nginx snippet was installed and the old `nginx.conf` backed up to `/etc/nginx/nginx.conf.bak-blueprint-20261012172655`. **Live managed-runtime reconstruction is GREEN**. The operator previously proved browser login before this managed replacement; a browser login recheck after replacement has not yet been reported.
