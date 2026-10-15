@@ -37,6 +37,9 @@ class Routing(unittest.TestCase):
         self.calls = []
         self.fail_move = False
         self.raw_serial = 58
+        self.capture_target = RAW
+        self.best = RAW
+        self.channels = 2
         self.controls = dict(ai.MIC_CONTROLS)
         self.capture_serial = 200
         self.capture_owner = 99
@@ -56,7 +59,8 @@ class Routing(unittest.TestCase):
         for name, data in self.sources.items():
             result.append(dict(id=data['index'], type='PipeWire:Interface:Node', info={'props': {
                 'node.name': name, 'object.serial': self.raw_serial if name == RAW else 100,
-                'media.class': 'Audio/Source', 'audio.channels': 2, 'node.virtual': name != RAW}}))
+                'media.class': 'Audio/Source', 'audio.channels': data.get('channels', self.channels),
+                'node.virtual': name == ai.SOURCE}}))
         entries = [] if self.preference is None else [dict(subject=0, key='default.configured.audio.source', value={'name': self.preference})]
         result.append(dict(type='PipeWire:Interface:Metadata', props={'metadata.name': 'default'}, metadata=entries))
         if self.running:
@@ -65,6 +69,9 @@ class Routing(unittest.TestCase):
             result.append(dict(id=89, type='PipeWire:Interface:Node', info={'props': {
                 'node.name': ai.CAPTURE, 'client.id': 88, 'object.serial': self.capture_serial},
                 'params': {'Props': [{'params': [x for pair in self.controls.items() for x in pair]}]}}))
+            if self.capture_target in self.sources:
+                result.append(dict(id=900, type='PipeWire:Interface:Link', info={'props': {
+                    'link.input.node': 89, 'link.output.node': self.sources[self.capture_target]['index']}}))
         return result
 
     def command(self, *args):
@@ -87,7 +94,7 @@ class Routing(unittest.TestCase):
                 raise ai.Unavailable('fixture move failure')
             self.streams[index]['source'] = self.sources[args[3]]['index']
         elif args == ('wpctl', 'clear-default', '1'):
-            self.preference, self.default = None, RAW
+            self.preference, self.default = None, self.best
         elif args[0] == 'pw-metadata':
             self.preference = json.loads(args[-2])['name']
             self.default = self.preference if self.preference in self.sources else RAW
@@ -234,10 +241,104 @@ class Routing(unittest.TestCase):
         self.assertTrue(self.sources[RAW]['mute'])
 
     def test_changed_physical_serial_refuses_unsafe_recovery(self):
-        self.invoke('on'); self.raw_serial = 999
+        self.invoke('on')
+        # Preserve recovery for receipts from the accepted pinned-input version.
+        record = self.record(); record.pop('follow')
+        (self.root/'arch-blueprint/ai-mic/owner.json').write_text(json.dumps(record))
+        self.raw_serial = 999
         with self.assertRaisesRegex(ai.Unavailable, 'identitas berubah'): self.invoke('off')
         self.assertTrue(self.running)
         self.assertTrue(self.record())
+
+    def test_auto_input_switch_and_off_use_live_physical_target(self):
+        self.invoke('on')
+        gain = copy.deepcopy(self.sources[RAW]['volume'])
+        headset = 'bluez_input.fixture'
+        self.sources[headset] = dict(index=77, name=headset, mute=False,
+                                    volume={'M': {'value': 32768}}, channels=1)
+        self.capture_target = self.best = headset
+        self.assertIn('INPUT_SOURCE=' + headset + ' (AUTO)', self.invoke())
+        self.invoke('on')
+        self.assertEqual(self.starts, 1)
+        self.invoke('off')
+        self.assertEqual(self.default, headset)
+        self.assertEqual([self.streams[i]['source'] for i in (10, 11)], [77, 77])
+        self.assertEqual(self.sources[RAW]['volume'], gain)
+        self.assertEqual(self.sources[headset]['volume'], {'M': {'value': 32768}})
+
+    def test_initial_bluetooth_can_disappear_without_blocking_laptop_recovery(self):
+        self.invoke('on')
+        # Origin no longer exists; native filter now binds a real replacement.
+        self.sources.pop(RAW)
+        replacement = 'alsa_input.laptop'
+        self.sources[replacement] = dict(index=77, name=replacement, mute=False,
+                                        volume={'L': {'value': 17990}})
+        self.capture_target = self.best = replacement
+        self.assertIn('INPUT_SOURCE=' + replacement, self.invoke())
+        self.sources[ai.SOURCE]['mute'] = True
+        self.invoke('off')
+        self.assertEqual(self.default, replacement)
+        self.assertTrue(self.sources[replacement]['mute'])
+        self.assertFalse(self.running)
+
+    def test_native_bluetooth_mono_format_without_audio_channels_property(self):
+        self.channels = 1
+        self.invoke('on'); self.invoke('off')
+        node = dict(id=1, type='PipeWire:Interface:Node', info={'props': {
+            'node.name': 'bluez_input.fixture', 'media.class': 'Audio/Source', 'node.virtual': False},
+            'params': {'EnumFormat': [{'mediaSubtype': 'raw', 'channels': 1}]}})
+        self.assertIs(ai.physical_node([node], 'bluez_input.fixture'), node)
+
+    def test_auto_config_targets_public_bluetooth_and_remains_passive(self):
+        config = ai.filter_config(RAW, follow=True)
+        self.assertIn('filter.smart = true', config)
+        self.assertIn('media.class = "Audio/Source" bluez5.loopback = true', config)
+        self.assertIn('node.passive = true', config)
+        self.assertNotIn('target.object =', config)
+
+    def test_auto_input_rejects_internal_node_and_ambiguous_links(self):
+        self.invoke('on')
+        native = self.graph()
+        next(n for n in native if n.get('id') == 58)['info']['props']['media.class'] = 'Audio/Source/Internal'
+        with self.assertRaisesRegex(ai.Unavailable, 'publik'):
+            ai.capture_input(native, self.record())
+        native = self.graph()
+        native.append(dict(id=901, type='PipeWire:Interface:Link', info={'props': {
+            'link.input.node': 89, 'link.output.node': 123}}))
+        with self.assertRaisesRegex(ai.Unavailable, 'unik'):
+            ai.capture_input(native, self.record())
+
+    def test_off_restores_temporarily_unmuted_origin_after_auto_switch(self):
+        self.sources[RAW]['mute'] = True
+        self.invoke('on')
+        replacement = 'bluez_input.fixture'
+        self.sources[replacement] = dict(index=77, name=replacement, mute=False,
+                                        volume={'M': {'value': 65536}}, channels=1)
+        self.capture_target = self.best = replacement
+        self.sources[ai.SOURCE]['mute'] = False
+        self.invoke('off')
+        self.assertTrue(self.sources[RAW]['mute'])
+        self.assertFalse(self.sources[replacement]['mute'])
+
+    def test_mute_guard_rejects_changed_server_or_reused_physical_name(self):
+        node = ai.physical_node(self.graph(), RAW)
+        self.core = 222
+        with self.assertRaisesRegex(ai.Unavailable, 'identitas mic berubah'):
+            ai.guarded_mute(node, True, 111)
+        self.core = 111
+        self.raw_serial = 999
+        with self.assertRaisesRegex(ai.Unavailable, 'identitas mic berubah'):
+            ai.guarded_mute(node, True, 111)
+        self.assertFalse(any(call[:2] == ('pactl', 'set-source-mute') for call in self.calls))
+
+    def test_reconnected_origin_does_not_restore_old_mute_to_new_device(self):
+        self.sources[RAW]['mute'] = True
+        self.invoke('on')
+        self.sources[ai.SOURCE]['mute'] = False
+        self.raw_serial = 999
+        self.invoke('off')
+        self.assertFalse(self.sources[RAW]['mute'])
+        self.assertFalse(self.running)
 
     def test_server_restart_never_writes_old_hardware_ids(self):
         self.invoke('on'); self.core = 222
