@@ -98,7 +98,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Hotkeys/media/OSD | ASUS Optimization/OSD | G canonical bindings/watcher | Openbox/playerctl/Dunst | Existing | Tidak perlu service OEM | Rendah | — |
 | Wi-Fi/6E | MT7922, tiga band | G driver/network workflow | Existing NetworkManager | wifi existing | Linux 6GHz channel/throughput belum proof | Rendah | — |
 | Wi-Fi SmartConnect | Prioritas known router/hotspot | G runtime lokasi/Internet diterima; V lifecycle lanjut | libnm scan/activate/connectivity + bounded timer | Tanpa CLI baru; otomatis | Actual failure/hotspot-ON/reboot tetap terpisah | Sedang | 3 selesai runtime |
-| TaskFirst | Prioritas workload tercatat di capability map | V load/pause proof; TCP/UDP teramati DSCP0 | Existing FQ/WMM; kandidat shaping/fairness diuji terisolasi | Otomatis, tanpa CLI/per-app setup | Latency naik saat download; lokasi antrean/kualitas call belum konklusif | Sedang–tinggi | 3 aktif #63 |
+| TaskFirst | Prioritas workload tercatat di capability map | V controller installed; live trial menemukan kalibrasi berulang; OFF | CAKE/IFB + bounded RTT/load worker native | Otomatis, tanpa CLI/per-app/per-Wi-Fi setup | Stabilkan trafik bursty; belum acceptance kualitas call | Sedang–tinggi | 3 aktif #63 |
 | Mobile hotspot | UI tersedia; legacy Hosted Network No | G AP/DHCP/internet diterima; V OFF-ON C | NM shared + owned AP + scoped Docker USER rules | hotspot on/off | Internet fix diterima; OFF-ON C/5GHz/Ethernet/resume terpisah | Sedang | 3 aktif |
 | Cast/Wireless Display | Driver Windows melaporkan supported | V | Miracast userspace candidate | cast on/off | P2P/capture/encoder/receiver nyata | Sedang | 3 |
 | Bluetooth | Controller tersedia | G boot daemon, radio manual OFF | Existing BlueZ/rfkill | bt existing | Jangan auto-on | Rendah | — |
@@ -660,3 +660,12 @@ python desired/host/zenbook/taskfirst/reconcile.py rollback BACKUP
 ```
 
 Apply hanya menyalin file/snapshot dan daemon-reload; enable baru menyalakan otomatisasi. Disable/rollback tidak mengubah koneksi, default route, firewall atau kredensial. Update harus disable/cleanup sebelum apply versi baru; deployment asing/parsial/drift ditolak. Integrasi aggregate host menunggu acceptance runtime yang sesuai; tidak ada entri helpme untuk fitur otomatis.
+
+#### Hasil implementasi dan trial live — status sekarang OFF
+
+- [x]Bug awal sibuk diperbaiki dengan bounded causal probe;10 uji feedback (termasuk no-improvement/measurement loss/idle) PASS. Native dynamic clean+busy-start keduanya3350/3350 UDP, private fixture cleanup PASS. Angka ini bukan proof VC aktual.
+- [x]8 native ownership/failure checks di netns PASS;4 deployment replay/rollback/drift/symlink/failure checks PASS. Root-owned files dan systemd unit syntax verify PASS; tidak menambah paket. CI feedback/files/contracts/Smart Wi-Fi/security PASS pada c12bacd.
+- [x]Pengendali benar-benar di-enable untuk trial otomatis07:14:39–07:15:35(~56detik); root/IFB CAKE dan perubahan rate teramati. Ini sudah melewati tahap simulasi.
+- [ ]Trial menemukan gap baru: trafik bursty menyebabkan kalibrasi startup berulang; sampled uplink cap0.456/1.534Mbps lalu unlimited, tanpa manfaat delay yang terbukti. Hipotesis perlu direproduksi: cap sendiri menurunkan rate di bawah idle threshold0.5Mbps, lalu idle reset menghapus baseline/calibration sehingga probe terulang. Jangan sebut runtime berhasil/menyalakan permanen sebelum perbaikan.
+- [x]Setelah gap muncul, service di-disable dan antrean asli dipulihkan; exact noqueue/default route/NM activation unchanged, recovery PASS. Smart Wi-Fi tetap aktif. Resource trial1.297CPU seconds/55.991wall, peak memory11.7M; bukan ukuran idle/daya baterai. Proof private taskfirst-live-trial.g9pgr9oj.
+- [ ]STOP/discuss failure sesuai kontrak operator sebelum iterasi perbaikan; user tidak perlu mempertahankan telepon/download saat development. Setelah stabil baru trial ulang terjadwal jelas. Service sekarang OFF/disabled, files tetap ada; belum acceptance runtime, belum aggregate, tidak ada helpme.
