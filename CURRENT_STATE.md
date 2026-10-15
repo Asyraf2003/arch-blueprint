@@ -2,7 +2,7 @@
 
 Updated: 2026-10-15
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: BAT RUNTIME ACCEPTED / REBOOT OBSERVATION PENDING / EPP CLI CHOICE PENDING
+Status: EPP IMPLEMENTED / OPERATOR TEST PENDING / BAT REBOOT AND WP STARTX PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -26,7 +26,10 @@ Current operator-directed slice (2026-10-15):
 - operator declined additional bat full24/timer semantics: keep existing profile/percentage/dot syntax. Defaults are 100%, balanced, display-off 3 minutes and suspend 30 minutes. Implemented in existing bat with generated boot-ID receipt and short flock, initialized on first bat/existing idle-daemon after a new boot. Same-boot invocations/startx retain manual choices; no new public CLI/service/daemon;
 - bat tests: 10/10 isolated PASS for legacy syntax/aliases, same-boot persistence, changed boot ID, concurrent initialization, unavailable interfaces and failure recovery. Live apply read back 100%/balanced/3/30 and X11 DPMS Off=180 enabled. Operator reported successful status/manual-setting tests; helpme appended after confirmation. Real next-boot observation remains pending; don't count fixture boot change as real reboot proof;
 - bat recovery snapshot is `/home/asyraf/.local/state/arch-blueprint/bat-deploy.9VpRdiC1` (bat, power-idle.conf, charge-limit, profile, helpme). Generated boot receipt is `${XDG_STATE_HOME:-~/.local/state}/arch-blueprint/bat/initialized-boot`; it does not belong in Git. Review any later manual changes before restoring the snapshot;
-- EPP is selected by operator as a separate needed control; actual CLI is pending explicit choice (`epp ...` vs `bat epp ...`). All 12 native CPU policies currently expose amd-pstate-epp/powersave/balance_performance with consistent choices. Do not change governor or platform profile to implement it;
+- operator selected numeric-only EPP presets: epp 1=power, 2=balance_performance, 3=performance; no on/off/status. No args shows current/all policy values plus usage. Canonical/live ~/bin/epp now implemented; 11 isolated tests PASS including preflight, partial-write/readback failure and honest recovery failure;
+- EPP live proof: 1→2→3→2 read back correctly across all 12 policies; scaling_driver/governor and platform_profile unchanged, final balance_performance. Runtime-only native preference; no saved preset, autostart, service or package. Reboot/resume preference persistence not claimed. Competing power managers power-profiles-daemon/tlp/tuned/auto-cpufreq inactive at apply;
+- EPP backup `/home/asyraf/.local/state/arch-blueprint/epp-deploy.9hs4j41r` contains all native before values and live proof; live command previously absent. Host runtime recovery epp 2 matches snapshot; deployment rollback requires revision/file identity review and receipt refresh, not blind removal. Operator A/B/C question sent; helpme not appended yet. Issue #34 tracks this slice;
+- bat pushed as 21a346d, draft PR #33 based on shortcut-docs PR #31; runtime accepted but real reboot proof remains pending;
 - comprehensive Windows/MyASUS → Arch capability checklist is `docs/32-zenbook-feature-checklist.md`, tracked in Issue #27;
 - operator authorized implementation per feature, canonical scripts/reconstruction, commit/push + Issue/PR; while waiting for behavioral reports, independent analysis may continue. Failed feature proof returns focus to that feature. No automatic merge;
 - wallpaper policy: `wp on/off` only (no status or second preset); user CLI in `~/bin/wp`, media moved from `/home/asyraf/download/wp6899583-dark-mountain-wallpapers.jpg` to `~/bin/.wp/mountain.jpg`, full image without cropping and black remainder;
@@ -183,7 +186,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Publish bat Issue #32/PR checkpoint and proceed to EPP after the operator chooses its CLI. Real boot observation for bat and auto-on startup observation for wallpaper may arrive independently; return focus if either fails. Continue independent checklist work while waiting. Native shortcuts are already documented and the redundant kbd candidate is retired. Audio remains in checklist order. Do not claim pending tests GREEN.
+Publish EPP Issue #34/PR and receive operator runtime test; append helpme only after acceptance. Continue checklist with the next decision-bearing gaps (Sleep Assistant drain/storage, then safe display/input features), asking only unresolved operator policy/CLI choices. Real boot observation for bat and auto-on startup observation for wallpaper may arrive independently; return focus if any feature fails. Native shortcuts are already documented. Do not claim pending tests GREEN.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 

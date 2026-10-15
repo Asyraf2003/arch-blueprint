@@ -1,5 +1,7 @@
 # Checklist fitur Zenbook UM3406GA
 
+BAT: [Issue #32](https://github.com/Asyraf2003/arch-blueprint/issues/32) / [PR #33](https://github.com/Asyraf2003/arch-blueprint/pull/33). EPP: [Issue #34](https://github.com/Asyraf2003/arch-blueprint/issues/34).
+
 Issue utama: [#27](https://github.com/Asyraf2003/arch-blueprint/issues/27). Wallpaper: [PR #28](https://github.com/Asyraf2003/arch-blueprint/pull/28). Kandidat keyboard [Issue #29](https://github.com/Asyraf2003/arch-blueprint/issues/29) / PR #30 dibatalkan atas keputusan operator: shortcut existing sudah cukup.
 
 ## Cara kerja yang disepakati
@@ -44,7 +46,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Battery Care | UI limit 80% | G threshold dan bat | BAT0 charge_control_end_threshold | bat desk/mobile/full/40..100 existing | Replay boot belum terbukti dari setter | Rendah | — |
 | Instant Full-Charge 24 jam | UI kembali ke Care setelah 24 jam | N untuk workflow operator saat ini | Manual threshold bat existing | Tidak dibuat CLI/timer baru | Operator memilih sintaks bat existing dan reset default saat boot | Rendah | — |
 | Fan/power profile | Whisper/Standard/Performance | G quiet/balanced/performance | platform_profile | bat 1/2/3 existing | Tidak membuktikan kurva manual/sync EPP | Rendah | — |
-| AMD EPP | Windows power policy, AMD PMF | H amd-pstate-epp | cpufreq EPP | epp on/off/1..3 | Koordinasi profile, restore dan replay | Sedang | 2 |
+| AMD EPP | Windows power policy, AMD PMF | G native readback; V penerimaan operator | cpufreq EPP runtime, 12 policy | epp 1/2/3 | Uji operator pending; tidak menyimpan preset boot | Rendah–sedang | 2 sedang diuji |
 | Idle display/suspend | Windows power settings | G owner bat; actual 10/30 | DPMS/xprintidle/systemctl | Sintaks titik bat existing | Behavioral wait dan resume | Sedang | — |
 | Sleep Assistant | Modern Standby ke hibernate | V s2idle exposed | Pengukuran drain; suspend-then-hibernate bila perlu | sleepp on/off | Drain, swap/resume, recovery boot | Tinggi | 3 |
 | GPU memory allocation | UI alokasi shared GPU diamati | H UMA carveout tersedia | amdgpu uma/carveout | gpu mem 1..5/off | Write tertunda sampai reboot, restore baseline | Tinggi | 3 |
@@ -132,7 +134,11 @@ Referensi upstream: [ASUS UM3406GA specs](https://www.asus.com/ph/laptops/for-ho
 - [x] BAT: live readback 100%/balanced/3/30, DPMS 180 detik enabled, canonical/live/receipt MATCH.
 - [x] BAT: operator melaporkan berhasil untuk uji status dan perubahan selama boot berjalan; helpme diperbarui sesudah konfirmasi.
 - [ ] BAT: observasi reboot nyata berikutnya; fixture boot-ID change bukan pengganti proof reboot operator.
-- [x] EPP: operator menginginkan kontrol terpisah; bentuk CLI harus dipilih sebelum implementasi.
+- [x] EPP: operator memilih angka 1/2/3 saja; tanpa on/off/status tambahan.
+- [x] EPP: canonical/live ~/bin/epp, 11 tes fixture PASS termasuk preflight dan rollback kegagalan sebagian.
+- [x] EPP: native preset 1 → 2 → 3 → 2 PASS pada seluruh 12 policy; governor dan platform profile tidak berubah.
+- [ ] EPP: operator menguji CLI; helpme baru ditambah sesudah konfirmasi.
+- [ ] Sleep Assistant: tentukan kebutuhan dari drain s2idle; jangan mengaktifkan hibernasi tanpa proof storage/resume.
 
 ## Kontrak rekonstruksi dan recovery wallpaper
 
@@ -164,7 +170,13 @@ Keputusan operator untuk domain berikut: tidak butuh Instant Full-Charge/timer b
 
 Implementasi bat memakai kernel boot ID dan receipt generated `~/.local/state/arch-blueprint/bat/initialized-boot`, dengan flock singkat untuk mencegah inisialisasi ganda. Defaults diterapkan pada bat pertama / existing Openbox idle-daemon setelah boot. Bukan klaim perubahan sebelum login. Tidak reset saat restart startx atau suspend/resume dengan boot ID yang sama. Preflight interfaces, readback threshold/profile, atomic idle config/receipt, dan recovery saat gagal disertai exit nonzero. Rekonstruksi cukup materialisasi bat melalui workflow existing; receipt bukan payload Git. Recovery: salinan bat/config dan nilai native sebelum apply disimpan pada path checkpoint di CURRENT_STATE. Bila rollback diperlukan, restore script/config/nilai native dan DPMS dari snapshot; jangan menimpa perubahan manual yang lebih baru tanpa review.
 
-EPP berikutnya: seluruh 12 policy CPU mengekspos amd-pstate-epp, governor powersave dan preferences yang sama. Operator meminta kontrol terpisah; usulkan nama/nomor sebelum menulis pengaturan. Jangan mengubah governor, profile bat atau menambah daemon untuk menyediakan EPP.
+EPP diimplementasikan sesuai pilihan angka saja: `epp 1` = power, `epp 2` = balance_performance, `epp 3` = performance. Tanpa argumen membaca nilai seluruh policy, menampilkan MIXED bila berbeda, lalu pilihan/contoh. `on`, `off` dan `status` bukan subcommand. Ini preference CPU, bukan pengukuran konsumsi/performa atau workload NPU.
+
+Owner runtime adalah native amd-pstate-epp. Tidak ada governor/platform-profile write, paket, service, autostart atau preset boot baru. State lock singkat di XDG_RUNTIME_DIR (fallback cache) hanya menyerialkan penulis CLI, bukan preferensi tersimpan. Reboot/resume/reinisialisasi driver dapat mengembalikan policy kernel; baca `epp` untuk nilai aktual, tanpa klaim persistence yang belum diuji. Manager power-profiles-daemon/tlp/tuned/auto-cpufreq tidak active saat apply; bila kelak dipakai, kepemilikan preference perlu ditinjau.
+
+Apply: materialisasi `desired/host/zenbook/bin/epp` ke `~/bin/epp` mode 0755 melalui workflow CLI existing. Preflight semua policy/driver/choices/governor sebelum menulis; snapshot nilai, write, readback seluruh policy. Kegagalan/interrupt mencoba mengembalikan nilai sebelumnya; RECOVERY_FAILED menunjukkan rollback belum berhasil, bukan sukses. Tidak ada service privilege baru; menggunakan sudo -n/tee existing. Verify: `epp` read-only dan preset 1/2/3 pada seluruh policy; jangan menyimpulkan efisiensi baterai hanya dari readback.
+
+Proof 15 Oktober: 11 fixture PASS; live 1/2/3/2 seluruh 12 policy PASS dan governor powersave/platform profile tidak berubah. Dikembalikan ke balance_performance. Snapshot native sebelum apply dan proof lokal ada di `/home/asyraf/.local/state/arch-blueprint/epp-deploy.9hs4j41r`; command sebelumnya absent. Recovery runtime host ini: `epp 2` mengembalikan semua policy ke baseline yang disnapshot. Untuk membatalkan deployment, restore revision canonical sebelumnya dan hapus live epp hanya setelah cocok dengan versi yang dibatalkan, lalu refresh receipt. Menghapus script saja tidak membalik nilai kernel saat itu. Konfirmasi operator dan helpme masih pending.
 
 Catatan rekonstruksi: perubahan screenshot yang sudah ada di canonical lokal f69179c dipertahankan tanpa perubahan setelah terbukti sama dengan live ss; remote main belum memuatnya. Ini menutup mismatch batch sebelum receipt diperbarui, bukan implementasi ulang screenshot. Worktree baru `~/projects/arch-blueprint-features` mengikuti parent commit GitHub yang benar; worktree maintenance `arch-blueprint-main` dikembalikan ke cabang main aslinya tanpa menyentuh untracked files.
 
