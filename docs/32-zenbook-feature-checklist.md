@@ -620,3 +620,15 @@ Private netns fixture20Mbps, antrean512KB, satu TCP download dan UDP echo DSCP0 
 | CAKE fixed18Mbps, kontrol pembanding |16.97Mbps|0.84ms|
 
 Hasil bukan network/VC laptop: menunjukkan fairness kernel dapat membantu aliran kecil, tetapi kernel autorate di fixture ini terlalu mengurangi throughput; tidak dipasang live. Semua namespace/proses fixture dihapus dan interface host/qdisc Wi-Fi tetap. Modul ifb/sch_cake bisa tetap loaded, tanpa paket baru atau sysctl/firewall fisik. [Upstream cake-autorate](https://github.com/lynxthecat/cake-autorate) menyediakan feedback load/latency namun meminta min/base/max bandwidth dan beberapa proses; tidak langsung memenuhi policy tanpa angka per-Wi-Fi. Selanjutnya uji feedback RTT/load dan perubahan kapasitas terisolasi sebelum menyatakan kandidat aman.
+
+#### Prototipe feedback adaptif — proof, belum runtime
+
+- [x]Skrip bukti opt-in `tests/proof-taskfirst-native.py`, bukan daemon/CLI produk. Native root run selesai dan cleanup PASS; tanpa root menolak UNAVAILABLE/nonzero. Tidak dipasang ke bin/system atau CI otomatis.
+- [x]Feedback hanya RTT/load; tidak diberi angka kapasitas router atau profil aplikasi/Wi-Fi. Saat kapasitas sintetis berubah20→8→28Mbps, mean RX pada window yang telah menyesuaikan18.619/7.542/25.708Mbps, mean RTT feedback5.435/8.789/5.845ms. Ini windowed link rate, bukan TCP average seluruh durasi.
+- [x]Canonical repeat72detik(5detik warmup):3350/3350 UDP diterima; RTTavg8.830/p95~36.643/max~99.478ms. Mean TCP15.468Mbps mencakup tiga kapasitas berbeda, sehingga tidak dibandingkan langsung dengan static20Mbps. Ada transient latency saat adaptasi; belum berarti panggilan sempurna.
+- [x]Canonical static controls:19.063Mbps/p95~201.441ms tanpa shaping;6.992Mbps/~2.105ms kernel autorate;16.966Mbps/~0.855ms fixed18Mbps control. Hasil ini menguatkan alasan tidak memakai kernel autorate langsung, bukan memilih static policy yang sudah ditolak operator.
+- [ ]Busy-start/RTT baseline dan kegagalan/blocked ICMP: fixture baru memakai baseline bersih; jangan deploy seolah failure measurement sudah aman.
+- [ ]Upload/bidirectional/multi-flow, route/roaming/VPN/hotspot coexistence, idle resource/battery cost.
+- [ ]Worker minimum + ownership/journal/foreign-qdisc guards, safe unlimit/bypass saat data gagal, apply/verify/recovery/reconstruction; baru kemudian uji live/operator. Belum ada unit/controller produk atau helpme TaskFirst.
+
+Private aggregate/source/summary: taskfirst-load-proof.p3epvevf/canonical-fixture*. Skrip canonical dipertahankan untuk eksperimen yang bisa diperiksa ulang; jangan mengaktifkannya sebagai service atau memperluas proof sintetis menjadi klaim semua aplikasi panggilan.
