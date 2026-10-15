@@ -1,5 +1,7 @@
 # Checklist fitur Zenbook UM3406GA
 
+Keyboard auto: [Issue #43](https://github.com/Asyraf2003/arch-blueprint/issues/43). Gestur: [Issue #42](https://github.com/Asyraf2003/arch-blueprint/issues/42) / [PR #44](https://github.com/Asyraf2003/arch-blueprint/pull/44).
+
 AI mic: [Issue #40](https://github.com/Asyraf2003/arch-blueprint/issues/40) / [PR #41](https://github.com/Asyraf2003/arch-blueprint/pull/41). NumberPad docs: [Issue #38](https://github.com/Asyraf2003/arch-blueprint/issues/38) / [PR #39](https://github.com/Asyraf2003/arch-blueprint/pull/39).
 
 Night Light: [Issue #36](https://github.com/Asyraf2003/arch-blueprint/issues/36) / [PR #37](https://github.com/Asyraf2003/arch-blueprint/pull/37).
@@ -88,8 +90,8 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Gestures | Precision Touchpad | G runtime3/4jari diterima; V restart sesi | Existing Touchégg/Openbox | Tanpa CLI baru; shortcut helpme | Observasi next-startx persistence terpisah | Rendah–sedang | 2 selesai runtime |
 | Fn Lock | UI MyASUS | V no checked sysfs fnlock | Firmware/interface native bila ada | UNAVAILABLE sementara | Tidak memaksa ACPI | Sedang | 3 |
 | Keyboard backlight manual | UI/Fn firmware | G F4 + LED 0..3 + OSD | Firmware dan watcher existing | Tidak ada wrapper baru; dokumentasi F4 | Operator menolak kbd karena redundan; kandidat dihapus | Rendah | — |
-| ALS | Sensor ambient untuk keyboard | H IIO als/raw/scale | Pembacaan illuminance | Kebutuhan internal auto | Mapping lux dan ambang | Rendah | 2 |
-| Auto keyboard backlight | Gelap terang + AC/baterai | U LED dan ALS tersedia | Hysteresis + manual override | kbd auto on/off | Ambang, resume, AC/baterai | Sedang | 2 |
+| ALS | Sensor ambient untuk keyboard | G pembacaan/scaling native; V respons lingkungan | IIO (raw+offset)×scale | Internal kbd auto | Ambang10/30lux perlu uji kenyamanan | Rendah | 2 |
+| Auto keyboard backlight | Gelap terang + AC/baterai | U diterapkan; native proof PASS; V operator | IIO/LED + hysteresis + F4 override | kbd auto on/off; kbd off alias | Uji cahaya/F4, startx/resume; tidak menyalin timeout/AC OEM | Sedang | 2 uji operator |
 | Keyboard timeout | UI timeout | U | Native bila ada; idle policy bila tidak | kbd timeout | Keyboard idle berbeda dari mouse idle | Sedang | 3 |
 | Hotkeys/media/OSD | ASUS Optimization/OSD | G canonical bindings/watcher | Openbox/playerctl/Dunst | Existing | Tidak perlu service OEM | Rendah | — |
 | Wi-Fi/6E | MT7922, tiga band | G driver/network workflow | Existing NetworkManager | wifi existing | Linux 6GHz channel/throughput belum proof | Rendah | — |
@@ -268,4 +270,20 @@ AI mic PR #41 CI PASS: routing-recovery, contracts, GitGuardian. Runtime diterim
 
 Gestures [Issue #42](https://github.com/Asyraf2003/arch-blueprint/issues/42) accepted: operator menjawab “berhasil” pada3-jari show/restore/app switch dan4-jari next/previous desktop. Shortcut ditambah di INPUT / MEDIA helpme, tanpa CLI/config/service baru. Config/native service/client verify sudah PASS. Teks helpme selain sisipan tetap sama, canonical/live cocok. Backup `/home/asyraf/.local/state/arch-blueprint/helpme-gestures.4e9wkfbm`. Observasi restart sesi berikutnya belum diklaim dari uji runtime.
 
-Auto keyboard: operator meminta `kbd auto on/off`, berbeda dari penolakan wrapper manual sebelumnya. Policy startup/manual-override masih ditanyakan: gelap3/terang0, F4 membatalkan auto agar tidak bertarung. Native probe yang menentukan mekanisme: ALS name=als raw28 scale0.1 offset0 (~2.8lux saat probe), LED max3 current3; trigger native tidak menyediakan ALS. Userspace loop hanya bila policy diterima, tanpa service/package baru. Jangan menganggap satu sample sensor sebagai ambang tervalidasi.
+## Lifecycle dan proof keyboard auto
+
+Keputusan operator: `kbd auto on/off`; opsi2, auto setiap startx. Gelap level3, terang0. F4 mematikan auto dan mempertahankan level manual; auto baru aktif lewat perintah ON atau startx berikutnya. `kbd auto off` menghentikan owner lalu mengembalikan level sebelum auto jika belum ada perubahan manual; `kbd off` alias. OFF berarti menghentikan auto, bukan menjanjikan LED0. Tanpa argumen membaca mode/level/lux lalu pilihan/contoh. Tidak menambah wrapper manual/preset keyboard, paket atau system service.
+
+Native ALS: satu IIO device bernama als, lux=(raw+offset)×scale; sample awal28×0.1=2.8lux bukan validasi ambang. Ambang awal≤10lux ON3,≥30lux OFF0; di tengah pertahankan level. Baca sensor per1detik, cek manual per0.1detik, tulis hanya saat target berubah. [ABI IIO](https://github.com/torvalds/linux/blob/master/Documentation/ABI/testing/sysfs-bus-iio) mendefinisikan lux setelah scale/offset. [ABI LED](https://github.com/torvalds/linux/blob/master/Documentation/ABI/testing/sysfs-class-led) menyediakan brightness/max dan poll brightness_hw_changed; initial ENODATA adalah kondisi normal. [asus-wmi upstream](https://github.com/torvalds/linux/blob/master/drivers/platform/x86/asus-wmi.c) membedakan perubahan dari tombol keyboard dengan write software. Sensor buffer/trigger tersedia tetapi tidak perlu diambil alih; tidak ada native LED trigger ALS pada probe ini.
+
+Apply: materialisasi `desired/host/zenbook/bin/kbd`→`~/bin/kbd`0755 lewat workflow CLI existing dan satu block `kbd auto on &` di Openbox autostart canonical. Loop berjalan hanya selama sesi X yang sama. Receipt owner/session/PID/starttime/token, singleton locks dan log berada di `$XDG_RUNTIME_DIR/arch-blueprint/kbd`, tidak dalam Git atau preferensi persisten. STOP memakai pidfd setelah cek identitas, tanpa SIGKILL. Worker lain yang tidak cocok receipt tetapi memegang lock tidak ditimpa. Missing interface/provider/permission, owner hilang dan recovery gagal menghasilkan UNAVAILABLE/nonzero. Tidak mengubah trigger lain, F4, existing OSD/watcher atau GREEN media CLI.
+
+Proof lokal15October:16 fixture PASS termasuk partial-write/readback rollback, sensor invalid, recovery gagal tetap UNAVAILABLE pada OFF, PID reuse/lock conflict, event firmware meski level sama, manual external/native-trigger takeover, serta X session baru tidak ditimpa restore lama. Native level1→AUTO3→OFF1 dan ON idempotent/PID sama PASS; external write2→MANUAL dan OFF mempertahankan2. Software LED write tidak salah dianggap F4 selama proof. Level awal3 dipulihkan, final AUTO aktif untuk uji operator. Hash vol/mic/OSD/watcher/rc.xml/helpme tetap sama. Uji cahaya nyata/F4/kenyamanan, next-startx dan resume masih pending; bukan GREEN operator dari fixture. Helpme baru ditambah setelah berhasil.
+
+Backup `/home/asyraf/.local/state/arch-blueprint/kbd-auto-deploy.t0i0dbt0`: autostart.before, CLI sebelumnya ABSENT, before/deployed SHA256 dan native-proof.json. Recovery normal `kbd auto off` jika owner masih valid; manual F4 selalu tersedia. Owner crash/hilang tidak mengaku restore sukses; `kbd auto on` adalah aktivasi baru eksplisit dari level aktual. Rollback deployment: hentikan owner valid, review file drift/identitas, hapus hanya block baru dan CLI yang masih sesuai versi dibatalkan, refresh receipt. Jangan restore seluruh autostart lama menimpa fitur selanjutnya; runtime JSON bukan payload recovery untuk disalin ke mesin baru. Tidak mengubah firmware/UKI atau kernel sensor state.
+
+- [x] Keyboard auto: CLI/startup/manual override dipilih operator.
+- [x] Keyboard auto: implementasi canonical/live dan16 fixture/native proof di atas.
+- [ ] Keyboard auto: operator uji cahaya/F4/OFF dan kenyamanan ambang.
+- [ ] Keyboard auto: setelah berhasil, append bagian baru helpme.
+- [ ] Keyboard auto: observasi next-startx dan resume nyata.

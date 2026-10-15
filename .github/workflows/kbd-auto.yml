@@ -1,0 +1,20 @@
+name: Keyboard Auto Backlight
+on:
+  pull_request:
+    paths:
+      - "desired/host/zenbook/bin/kbd"
+      - "tests/test-kbd-auto.py"
+      - ".github/workflows/kbd-auto.yml"
+  push:
+    branches: [main]
+    paths:
+      - "desired/host/zenbook/bin/kbd"
+      - "tests/test-kbd-auto.py"
+      - ".github/workflows/kbd-auto.yml"
+jobs:
+  lifecycle-recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Isolated ALS, LED and session lifecycle
+        run: python3 tests/test-kbd-auto.py

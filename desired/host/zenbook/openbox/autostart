@@ -52,3 +52,7 @@ thunar --daemon &
 # BEGIN arch-blueprint night light
 "$HOME/bin/malam" auto &
 # END arch-blueprint night light
+
+# BEGIN arch-blueprint automatic keyboard backlight
+"$HOME/bin/kbd" auto on &
+# END arch-blueprint automatic keyboard backlight
