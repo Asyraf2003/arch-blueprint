@@ -97,7 +97,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Keyboard timeout | UI sleep timeout | G fixtures/native/operator “ok bisa” | Existing kbd + native XInput2 typing-only idle | kbd on/off existing | Reboot/resume extended observation belum diklaim | Sedang | 3 selesai runtime |
 | Hotkeys/media/OSD | ASUS Optimization/OSD | G canonical bindings/watcher | Openbox/playerctl/Dunst | Existing | Tidak perlu service OEM | Rendah | — |
 | Wi-Fi/6E | MT7922, tiga band | G driver/network workflow | Existing NetworkManager | wifi existing | Linux 6GHz channel/throughput belum proof | Rendah | — |
-| Wi-Fi SmartConnect | Prioritas known router/hotspot | U auto handover dipilih; persiapan | libnm scan/activate/connectivity + bounded timer | Tanpa CLI baru; otomatis | Native autoconnect tidak pindah active profile; perlu2 Wi-Fi terlihat untuk proof | Sedang | 3 aktif |
+| Wi-Fi SmartConnect | Prioritas known router/hotspot | U auto handover dipilih; persiapan | libnm scan/activate/connectivity + bounded timer | Tanpa CLI baru; otomatis | Dua jaringan kini terlihat; policy kualitas vs RSSI sedang dikonfirmasi | Sedang | 3 aktif |
 | TaskFirst | Prioritas workload | U | tc/qdisc/classification | qos on/off/1..N | Bottleneck/use case dan manfaat terukur | Sedang–tinggi | 3 |
 | Mobile hotspot | UI tersedia; legacy Hosted Network No | G AP/DHCP/internet diterima; V OFF-ON C | NM shared + owned AP + scoped Docker USER rules | hotspot on/off | Internet fix diterima; OFF-ON C/5GHz/Ethernet/resume terpisah | Sedang | 3 aktif |
 | Cast/Wireless Display | Driver Windows melaporkan supported | V | Miracast userspace candidate | cast on/off | P2P/capture/encoder/receiver nyata | Sedang | 3 |
@@ -532,3 +532,15 @@ Lifecycle/apply/verify/disable/recovery and native private profile ownership are
 - [ ]Fixture selection/scan freshness/manual takeover/rollback/hotspot coordination proof.
 - [ ]Real two-network handover, internet fallback and hotspot recovery proof; prerequisite second visible eligible saved Wi-Fi.
 - [ ]Default automatic enablement/reconstruction proof and operator acceptance before helpme append.
+
+### Koreksi SmartConnect setelah Wi-Fi kedua terlihat
+
+Operator menghubungkan manual5GHz dan meminta pelajari “DNA” Windows11; kebutuhan bukan semata RSSI. Fresh scan sekarang menunjukkan dua saved valid AP: current5GHz5805MHz signal95/max advertised1170Mbps, other2.4GHz2412MHz signal100/max advertised130Mbps. Current negotiated rx/tx173.3Mbps/−53dBm. Angka advertised/PHY bukan hasil speedtest internet. Gap “hanya satu jaringan terlihat” sebelumnya telah tertutup, bukan alasan probe riwayat lagi. Hotspot interface saat observasi sudah absent; jangan otomatis ON untuk menormalkan snapshot lama.
+
+Sumber resmi dan batas interpretasi:
+- [MyASUS Device Settings](https://www.asus.com/support/faq/1045651/): best available signal + prioritas known mobile hotspots; tidak memublikasikan bobot algoritme/benchmark throughput. Bukti model tetap capability-map UM3406GA yang sudah ada.
+- [Windows Connection Manager](https://learn.microsoft.com/en-us/windows-hardware/drivers/mobilebroadband/understanding-and-configuring-windows-connection-manager): pilihan manual/prioritas/konektivitas berbeda dari routing metric; bukan janji auto internet tercepat.
+- [WLANProfile autoSwitch](https://learn.microsoft.com/en-us/windows/win32/nativewifi/wlan-profileschema-wlanprofile-element): pindah ke preferred-list lebih tinggi, tidak berlaku pada koneksi manual; scan berlebihan dapat mengganggu trafik/daya.
+- [Windows11 WiFiCx CONNECT](https://learn.microsoft.com/en-us/windows-hardware/drivers/netcx/oid-wdi-task-connect): host RSSI ordering dengan driver boleh reorder. [ROAM](https://learn.microsoft.com/en-us/windows-hardware/drivers/netcx/oid-wdi-task-roam) boleh mempertahankan AP, [quality hints](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/dot11wificxtypes/ne-dot11wificxtypes-wdi_connection_quality_hint) membatasi scan/roam tak perlu untuk latency. Ini bukan WindowsPhone policy atau ASUS router band-steering.
+
+Keputusan pemilih final dibuka kembali: usulan Linux mempertahankan manual healthy connection; pengganti saat putus/no-internet/quality drop berkelanjutan, mempertimbangkan band/capability dan sinyal, tanpa speedtest rutin. Alternatif literal strongest RSSI disampaikan operator. Belum ada helper/timer/service SmartConnect diimplementasikan/diaktifkan. Original persetujuan hotspot boleh terputus selama perpindahan tetap ada, tetapi restore harus mematuhi kanal/regulatory: jangan berpura-pura AP5GHz no-IR/DFS bisa disiarkan.
