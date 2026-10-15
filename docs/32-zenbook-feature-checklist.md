@@ -1,6 +1,6 @@
 # Checklist fitur Zenbook UM3406GA
 
-Night Light: [Issue #36](https://github.com/Asyraf2003/arch-blueprint/issues/36).
+Night Light: [Issue #36](https://github.com/Asyraf2003/arch-blueprint/issues/36) / [PR #37](https://github.com/Asyraf2003/arch-blueprint/pull/37).
 
 BAT: [Issue #32](https://github.com/Asyraf2003/arch-blueprint/issues/32) / [PR #33](https://github.com/Asyraf2003/arch-blueprint/pull/33). EPP: [Issue #34](https://github.com/Asyraf2003/arch-blueprint/issues/34) / [PR #35](https://github.com/Asyraf2003/arch-blueprint/pull/35).
 
@@ -219,3 +219,6 @@ Recovery snapshot: `/home/asyraf/.local/state/arch-blueprint/malam-deploy.nnmwpx
 Sebelum Night Light: pemetaan100%; penerapan parity sekitar30% berdasarkan18 G murni dari61 baris relevan (68 total dikurangi7 N/N-V). Sebagian label G hanya hardware/topologi atau ownership; angka ini bukan bukti semua perilaku sudah selesai dan tidak dibobot menurut kesulitan. X tetap gap, tidak dihitung berhasil. Setelah Night Light/Eye Care diterima, dua baris fungsi hangat ini menjadi G runtime (sekitar33% dengan pembagi yang sama), tetapi startup/jam nyata/resume masih terbuka.
 
 Persiapan clone→run→target siap sekitar75% adalah estimasi engineering, bukan hitungan tes PASS atau klaim executor sudah replay end-to-end. Canonical config/paket/scripts/recovery dan fresh baseline sudah banyak terbukti; final executor/replay, merge PR fitur, security closure dan proof target baru belum selesai. Private secrets/login tetap input eksternal; hardware berbeda perlu adaptasi. Jangan menandai target akhir GREEN hanya dari persentase.
+
+
+CI Night Light pertama gagal di native dummy: Redshift Ubuntu menolak config dalam /tmp (`fopen: Permission denied`); 12 controller tests lewat dan Arch native/operator proof tetap diterima. Fixture native-clock dipindahkan ke subtree konfigurasi user Redshift standar; tidak menonaktifkan/mengubah profil keamanan runner. Hasil rerun harus dicatat sebelum CI dianggap GREEN.

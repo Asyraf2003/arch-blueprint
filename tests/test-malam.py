@@ -179,7 +179,11 @@ class NativeClock(unittest.TestCase):
     def test_native_clock_boundaries_without_changing_display_or_system_time(self):
         # POSIX TZ changes only this disposable dummy-backend process's local
         # hour. Verify Redshift's real parser/clock logic, including midnight.
-        with tempfile.TemporaryDirectory(prefix='malam-clock-') as directory:
+        # Ubuntu's packaged Redshift AppArmor profile rejects config under
+        # /tmp; use its normal user-config tree, without changing the profile.
+        base = Path.home() / '.config/redshift'
+        base.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='blueprint-clock-test-', dir=base) as directory:
             cfg = Path(directory) / 'auto.conf'
             cfg.write_text(malam.config('auto'))
             for hour, period, temp in [(4, 'Night', 4500), (5, 'Daytime', 6500),
