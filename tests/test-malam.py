@@ -180,12 +180,17 @@ class NativeClock(unittest.TestCase):
         # POSIX TZ changes only this disposable dummy-backend process's local
         # hour. Verify Redshift's real parser/clock logic, including midnight.
         # Ubuntu's packaged Redshift AppArmor profile rejects config under
-        # /tmp; use its normal user-config tree, without changing the profile.
-        base = Path.home() / '.config/redshift'
-        base.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix='blueprint-clock-test-', dir=base) as directory:
-            cfg = Path(directory) / 'auto.conf'
-            cfg.write_text(malam.config('auto'))
+        # /tmp; v1.12 permits exactly ~/.config/redshift.conf. Never replace an
+        # operator config. A fresh CI runner has no such file.
+        cfg = Path.home() / '.config/redshift.conf'
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        text = malam.config('auto')
+        try:
+            with cfg.open('x') as output:
+                output.write(text)
+        except FileExistsError:
+            self.skipTest('existing Redshift config preserved; run native clock test on a fresh runner')
+        try:
             for hour, period, temp in [(4, 'Night', 4500), (5, 'Daytime', 6500),
                                        (18, 'Daytime', 6500), (19, 'Night', 4500),
                                        (23, 'Night', 4500)]:
@@ -206,6 +211,10 @@ class NativeClock(unittest.TestCase):
                     if child.poll() is None:
                         child.kill()
                         child.wait()
+        finally:
+            # Do not remove a config changed by someone during the test.
+            if cfg.read_text() == text:
+                cfg.unlink()
 
 
 if __name__ == '__main__':
