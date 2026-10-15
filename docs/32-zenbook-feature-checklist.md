@@ -16,7 +16,7 @@ Issue: [#27](https://github.com/Asyraf2003/arch-blueprint/issues/27).
 - Jika interface/backend tidak ada, laporkan `UNAVAILABLE` beserta sebab dan exit nonzero. Jangan menganggap command sukses sebagai proof perilaku.
 - Pisahkan hardware tersedia, pemrosesan CPU/GPU, dan workload yang benar-benar terbukti memakai NPU.
 
-Keputusan wallpaper terbaru: cukup `wp on` dan `wp off`, tanpa subcommand status atau preset kedua. Tanpa argumen menampilkan petunjuk. Gambar gunung tampil utuh tanpa crop; ruang sisa hitam. Media dipindahkan dari Downloads ke `~/bin/.wp/`.
+Keputusan wallpaper terbaru: cukup `wp on` dan `wp off`, tanpa subcommand status atau preset kedua. Tanpa argumen menampilkan petunjuk. Gambar gunung tampil utuh tanpa crop; ruang sisa hitam. Media dipindahkan dari Downloads ke `~/bin/.wp/`. Sesudah operator menyatakan berhasil, kebijakan startup diperjelas: **setiap startx otomatis wp on**. Off berlaku untuk sesi berjalan, bukan preferensi yang bertahan melewati startx.
 
 ## Sumber dan batas bukti
 
@@ -59,7 +59,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | HDR | Spesifikasi panel UM3406GA | X desktop Openbox/Xorg sekarang | Jalur display HDR berbeda | UNAVAILABLE pada sesi ini | Perubahan stack perlu keputusan terpisah | Tinggi | — |
 | Refresh rate/resolusi | 1920x1200 60Hz capture | V eDP connected, modes ada | RandR/EDID | layar rate 60 | Active rate belum dibaca; jangan tawarkan 120Hz | Rendah–sedang | 2 |
 | Night Light | Quick Settings | U | Color temperature X11 | malam on/off/1..2 | Restore dan koordinasi warna | Rendah–sedang | 2 |
-| Wallpaper | Wallpaper/raw path tersimpan | U → iterasi pertama | feh existing | wp on/off | Media di bin, replay sesi, visual proof | Rendah | 1 |
+| Wallpaper | Wallpaper/raw path tersimpan | G runtime dikonfirmasi operator | feh existing | wp on/off | Auto-on dikonfigurasi; observasi startx berikutnya belum dilaporkan | Rendah | 1 selesai |
 | Speaker/mic dasar | ALC294, Cirrus, array mic | G playback + record/playback | PipeWire/WirePlumber/firmware | vol/mic existing | Bukan Dolby/AI PASS | Rendah | — |
 | AI mic noise cancellation | MyASUS/intelliGo | U paket DSP tersedia | RNNoise/PipeWire CPU | ai mic on/off | Routing, A/B, latensi, replay | Sedang | 2 |
 | AI speaker cancellation | UI MyASUS | U | DSP output CPU | ai speaker on/off | Speech/music; bukan peredam ruangan | Sedang | 3 |
@@ -115,20 +115,19 @@ Referensi upstream: [ASUS UM3406GA specs](https://www.asus.com/ph/laptops/for-ho
 - [x] Keputusan operator: wallpaper satu gambar, on/off saja, media di bin.
 - [x] WP: implementasi canonical + materialisasi CLI/media/autostart.
 - [x] WP: validasi syntax, failure tanpa false success, dan replay state terisolasi.
-- [ ] WP A: `wp on` menampilkan seluruh gambar gunung tanpa crop.
-- [ ] WP B: `wp off` hitam; `wp on` mengembalikan gunung.
-- [ ] WP C: pilihan terakhir bertahan setelah keluar sesi dan `startx` kembali.
-- [ ] WP: operator mengonfirmasi berhasil, kemudian append helpme dan catat GREEN.
+- [x] WP A/B: operator melaporkan berhasil untuk wallpaper on/off; tampilan tanpa crop dan hitam diterima.
+- [x] WP: auto-on tiap startx dimaterialisasi sebagai `"$HOME/bin/wp" on &`; tidak menyimpan mode runtime lagi.
+- [ ] WP C: observasi setelah `wp off` → keluar sesi → `startx`: gambar harus otomatis ON. C lama (remember last choice) diganti oleh keputusan operator terbaru.
+- [x] WP: operator mengonfirmasi berhasil; bagian WALLPAPER ditambahkan paling bawah helpme tanpa mengubah output lama.
 - [ ] Pilih slice independen berikut dari analisis, tanpa membuat ulang GREEN.
 
 ## Kontrak rekonstruksi dan recovery wallpaper
 
 CLI canonical: `desired/host/zenbook/bin/wp` → `~/bin/wp`.
 Media canonical: `desired/host/zenbook/wallpaper/` → `~/bin/.wp/`.
-Pilihan runtime: `${XDG_STATE_HOME:-~/.local/state}/arch-blueprint/wp/mode`, hanya `on` atau `off`; tidak disource sebagai kode shell. Tanpa pilihan tersimpan, default `on`.
-Openbox memanggil internal `wp --restore` pada awal sesi. `wp` tanpa argumen menampilkan petunjuk saja; tidak ada subcommand `status` atau preset kedua.
+Tidak ada preferensi on/off persisten atau daemon wallpaper. Openbox memanggil `wp on` setiap awal sesi. File mode dari versi awal tidak lagi dibaca. `wp` tanpa argumen menampilkan petunjuk saja; tidak ada subcommand `status` atau preset kedua.
 
-Apply/verify/rollback memakai reconciler wallpaper di repo. Apply mematerialisasi file tanpa memaksa pergantian wallpaper sesi yang sedang terbuka. Operator menjalankan `wp on` untuk proof pertama. Mode hanya disimpan sesudah feh berhasil; kegagalan X11/asset tidak boleh mengubah pilihan tersimpan. `off` menetapkan root background hitam, tidak mematikan monitor, DPMS, atau aplikasi.
+Apply/verify/rollback memakai reconciler wallpaper di repo. Apply mematerialisasi CLI, dua media, Openbox autostart dan helpme yang sudah diterima, tanpa memaksa pergantian wallpaper sesi yang sedang terbuka. Operator menjalankan `wp on` untuk proof pertama. Kegagalan X11/asset mengembalikan UNAVAILABLE/nonzero, bukan sukses. `off` menetapkan root background hitam, tidak mematikan monitor, DPMS, atau aplikasi.
 
 ```bash
 bash desired/host/zenbook/wallpaper/reconcile.sh apply
@@ -136,7 +135,7 @@ bash desired/host/zenbook/wallpaper/reconcile.sh verify
 bash desired/host/zenbook/wallpaper/reconcile.sh rollback BACKUP
 ```
 
-Bukti implementasi 15 Oktober: apply/verify file dan mode PASS; feh membaca JPEG 1920x1080 dan black PPM; isolated smoke PASS untuk petunjuk tanpa side effect, argumen ditolak, full-image on, black off, provider gagal, DISPLAY tidak tersedia, asset hilang, restore tanpa menulis mode, corrupt-state recovery, fresh apply/verify dan rollback yang menolak drift. Ini bukan proof visual. `helpme` belum diubah. Suite CLI lama 19/21 PASS: dua kegagalan Bash integration berasal dari file baseline yang tidak berubah; semua tes audio/brightness PASS. Detail checkpoint dan lokasi backup ada di CURRENT_STATE.
+Bukti implementasi 15 Oktober: apply/verify file dan mode PASS; feh membaca JPEG 1920x1080 dan black PPM. Versi awal lolos isolated failure/recovery smoke. Setelah policy auto-on dipilih, smoke diulang untuk uncropped on, black off, no saved state, provider/DISPLAY failure, argumen status ditolak, hook startup on dan output helpme lama tetap prefix utuh. Operator menjawab "berhasil, catat di helpme, usahakan ini auto on pas startx yaa". Runtime A/B GREEN; jangan mengklaim observasi startx berikutnya sudah dilakukan. Suite CLI lama 19/21 PASS: dua kegagalan Bash integration berasal dari file baseline yang tidak berubah; semua tes audio/brightness PASS. Detail checkpoint dan lokasi backup ada di CURRENT_STATE.
 
 Recovery menyimpan autostart dan file yang disentuh sebelum apply. Rollback menolak jika file deployment sudah diubah lagi sesudah apply, sehingga perubahan operator berikutnya tidak tertimpa. Gambar asli hanya dipindahkan sesudah canonical/live hash cocok.
 

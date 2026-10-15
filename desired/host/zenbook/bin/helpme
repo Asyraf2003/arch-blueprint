@@ -259,4 +259,14 @@ NOTES
   - Desktop aktif: 4.
   - Steam dan Android/Waydroid tidak termasuk baseline reconstruction saat ini.
   - ChatGPT Desktop dikeluarkan dari baseline karena gangguan GUI; gunakan ChatGPT Web + Codex CLI.
+
+WALLPAPER
+  wp on
+    Tampilkan gambar gunung utuh tanpa crop; ruang sisa hitam.
+
+  wp off
+    Background hitam untuk sesi ini. Tidak mematikan monitor atau aplikasi.
+
+  Setiap startx otomatis menjalankan wp on.
+  wp tanpa argumen menampilkan petunjuk. Media ada di ~/bin/.wp/.
 HELP

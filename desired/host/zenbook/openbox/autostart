@@ -46,5 +46,5 @@ fi
 thunar --daemon &
 
 # BEGIN arch-blueprint wallpaper
-"$HOME/bin/wp" --restore &
+"$HOME/bin/wp" on &
 # END arch-blueprint wallpaper

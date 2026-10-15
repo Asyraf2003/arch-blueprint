@@ -2,7 +2,7 @@
 
 Updated: 2026-10-15
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: HARDWARE EXPOSURE MAPPED / WALLPAPER IMPLEMENTED, OPERATOR PROOF PENDING
+Status: WALLPAPER RUNTIME ACCEPTED / AUTO-ON CONFIGURED / NEXT FEATURE ANALYSIS
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -23,10 +23,10 @@ Current operator-directed slice (2026-10-15):
 - comprehensive Windows/MyASUS → Arch capability checklist is `docs/32-zenbook-feature-checklist.md`, tracked in Issue #27;
 - operator authorized implementation per feature, canonical scripts/reconstruction, commit/push + Issue/PR; while waiting for behavioral reports, independent analysis may continue. Failed feature proof returns focus to that feature. No automatic merge;
 - wallpaper policy: `wp on/off` only (no status or second preset); user CLI in `~/bin/wp`, media moved from `/home/asyraf/download/wp6899583-dark-mountain-wallpapers.jpg` to `~/bin/.wp/mountain.jpg`, full image without cropping and black remainder;
-- canonical wallpaper CLI/media and Openbox `wp --restore` hook are materialized; reconciler file/mode proof PASS, isolated behavior/failure/recovery smoke PASS, feh decoded both images. X11 visual and session persistence proof awaits operator A/B/C; wallpaper is NOT GREEN yet;
-- runtime state belongs to `${XDG_STATE_HOME:-~/.local/state}/arch-blueprint/wp/mode`; no wallpaper daemon, package addition, DPMS change or `helpme` change;
-- wallpaper recovery artifact: `/home/asyraf/.local/state/arch-blueprint/wp/deploy/backup.JLKNJuZ0`; use wallpaper reconciler rollback. The source JPEG was moved only after canonical/live hash equality, SHA256 `3522f064cab97ff06c97a5e9d9ca09000fe16b990da53dee669993d5e934b4ad`;
-- current managed CLI batch canonical/live/receipt equality is `sha256:f7fbcdb19f4cab1009e0bf5b51cecbdc7798ee562aff73d70ab480394fd0747f`;
+- operator reported wallpaper successful and requested helpme plus automatic ON at startx. Runtime on/off is accepted GREEN; the new auto-on hook is materialized but its next-startx visual observation has not been separately reported;
+- Openbox now runs `"$HOME/bin/wp" on &` each session. No mode is saved/read anymore; off applies only to the current session. No wallpaper daemon, package addition or DPMS change. WALLPAPER was appended at the bottom of helpme after confirmation, with old output proven unchanged;
+- wallpaper recovery artifact: `/home/asyraf/.local/state/arch-blueprint/wp/deploy/backup.M8YBUXr5`; use wallpaper reconciler rollback. The source JPEG was moved only after canonical/live hash equality, SHA256 `3522f064cab97ff06c97a5e9d9ca09000fe16b990da53dee669993d5e934b4ad`;
+- current managed CLI batch canonical/live/receipt equality is `sha256:5fd4193170fb1c3c4afcca516d7849eae9311030d04bc85ea21745c2abfb5be6`;
 - CLI regression suite: 19/21 PASS, two Bash integration failures in unchanged baseline (`test_essential_shell_integrations`: hardcoded `/home/asyraf/.local/bin`; `test_optional_providers_may_be_absent`: unconditional optional-provider calls). Audio/brightness tests PASS. Do not claim suite GREEN or change unrelated shell scope;
 - read-only mapping additionally found native UMA carveout options 512 MB/1/2/4/6 GB, current index 0 with 512 MiB VRAM. No write; changes require next boot and separate recovery/proof;
 - power idle config now reads display-off 10 minutes / suspend 30 minutes. Historical 3/10 references below describe earlier default/proof, not authority to reset this live preference;
@@ -163,7 +163,7 @@ These do not block the current reconstruction proof:
 The first fresh reconstruction is **in progress**, not merely planned.
 
 Remaining decision-bearing gaps:
-- wallpaper A/B/C operator proof and subsequent append-only helpme update; full feature inventory and blocked/optional parity branches are recorded in `docs/32-zenbook-feature-checklist.md` (Issue #27). Hardware exposure convergence from Issue #9 is already materially closed; it is not a request to repeat discovery.
+- observe wallpaper automatically ON at the next startx, even after off in the previous session. Runtime on/off and helpme are already accepted. Full feature inventory and blocked/optional parity branches are recorded in `docs/32-zenbook-feature-checklist.md` (Issue #27). Hardware exposure convergence from Issue #9 is already materially closed; it is not a request to repeat discovery.
 - late-stage boot/security closure: establish the intended Secure Boot/sbctl key state only when the workstation baseline is mature enough for final security proof, rather than letting non-causal security work block current capability convergence.
 
 Fresh-reconstruction housekeeping closure on 2026-10-07:
@@ -175,7 +175,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Wait for wallpaper A/B/C results. If any part fails, repair wallpaper and repeat only relevant proof. On operator success, append its usage to the bottom of helpme, update checklist/Issue/PR and proceed to the next justified low-risk feature. Independent analysis of manual keyboard-light CLI or AI mic routing may continue while waiting; do not mark pending tests GREEN.
+Finish the wallpaper PR/Issue checkpoint, then implement the low-risk manual keyboard-backlight CLI using already-proven LED/brightnessctl. Request operator proof before adding that feature to helpme. Wallpaper auto-on observation may arrive independently; if it fails, return focus to its startup path. Do not claim pending tests GREEN.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 

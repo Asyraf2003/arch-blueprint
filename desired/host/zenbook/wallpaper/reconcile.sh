@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Bounded deployment/recovery for wp, its two media files and the Openbox hook.
+# Bounded deployment/recovery for wp, media, Openbox hook and accepted help text.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 repo=$(cd -- "$here/../../../.." && pwd -P)
 root="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/wp/deploy"
-sources=("$repo/desired/host/zenbook/bin/wp" "$here/mountain.jpg" "$here/black.ppm" "$repo/desired/host/zenbook/openbox/autostart")
-targets=("$HOME/bin/wp" "$HOME/bin/.wp/mountain.jpg" "$HOME/bin/.wp/black.ppm" "$HOME/.config/openbox/autostart")
-modes=(755 644 644 755)
+sources=("$repo/desired/host/zenbook/bin/wp" "$here/mountain.jpg" "$here/black.ppm" "$repo/desired/host/zenbook/openbox/autostart" "$repo/desired/host/zenbook/bin/helpme")
+targets=("$HOME/bin/wp" "$HOME/bin/.wp/mountain.jpg" "$HOME/bin/.wp/black.ppm" "$HOME/.config/openbox/autostart" "$HOME/bin/helpme")
+modes=(755 644 644 755 755)
 old_autostart=5a7d59243841a9b8a22251d2b039117622ffe0afb92cc63ba2b235667ef68781
+first_wp_hook=a2cf8e046c22e756e95de13502b34144f390a9cea00eb759d96e60f35c12e58e
 sha() { sha256sum -- "$1" | cut -d' ' -f1; }
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
@@ -53,7 +54,7 @@ case "${1:-}" in
         # match the reviewed baseline or this deployment, never arbitrary drift.
         if [[ -f ${targets[3]} ]]; then
             current=$(sha "${targets[3]}")
-            [[ $current == "$old_autostart" || $current == "$(sha "${sources[3]}")" ]] || fail 'Openbox autostart changed; review its diff before apply'
+            [[ $current == "$old_autostart" || $current == "$first_wp_hook" || $current == "$(sha "${sources[3]}")" ]] || fail 'Openbox autostart changed; review its diff before apply'
         fi
         mkdir -p -- "$root" "$HOME/bin/.wp" "$HOME/.config/openbox"
         backup=$(mktemp -d -- "$root/backup.XXXXXXXX")
