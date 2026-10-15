@@ -331,4 +331,19 @@ NIGHT LIGHT / EYE CARE
   malam tanpa argumen menampilkan mode dan pilihan.
   Setiap startx memulai mode auto. On/off berlaku sampai command/sesi berikutnya.
   Brightness tetap dikontrol light; ini bukan HDR, gamut clamp, atau OLED refresh.
+
+AI MICROPHONE
+  ai mic on
+    RNNoise di CPU; Mic AI menjadi input default dan capture aktif ikut berpindah.
+
+  ai mic off
+    Pulihkan pilihan input sebelumnya dan hentikan filter.
+
+  ai / ai mic
+    Tampilkan keadaan dan pilihan. Kamera/speaker AI belum diimplementasikan.
+
+  mic tetap mengatur volume/mute input default yang sedang aktif.
+  Gain mic fisik tidak dinaikkan; Mic AI memakai volume virtual sendiri.
+  OBS: pilih perangkat Default. Untuk A/B, matikan noise suppression OBS.
+  AI tidak otomatis ON setelah boot. Jika recovery membisukan mic, gunakan mic unmute.
 HELP
