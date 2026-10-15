@@ -45,5 +45,6 @@ fi
 # Thunar removable-media integration
 thunar --daemon &
 
-# Wallpaper
-feh --no-fehbg --bg-fill '/home/asyraf/downloads/Telegram Desktop/Pure OLED Black.png' &
+# BEGIN arch-blueprint wallpaper
+"$HOME/bin/wp" --restore &
+# END arch-blueprint wallpaper

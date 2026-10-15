@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# One X11 wallpaper, rendered by feh. No long-running process.
+set -euo pipefail
+
+media="$HOME/bin/.wp"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/wp"
+state_file="$state_dir/mode"
+
+usage() {
+    cat <<'USAGE'
+Wallpaper gunung — gambar utuh tanpa crop, ruang sisa hitam.
+  wp on     tampilkan gambar dan ingat pilihan
+  wp off    background hitam dan ingat pilihan
+  wp        tampilkan petunjuk ini
+USAGE
+}
+
+unavailable() {
+    printf 'UNAVAILABLE: %s\n' "$*" >&2
+    exit 1
+}
+
+(( $# <= 1 )) || { usage >&2; exit 2; }
+case "${1:-}" in
+    ''|-h|--help) usage; exit 0 ;;
+    on|off) mode=$1; persist=1 ;;
+    --restore)
+        persist=0
+        mode=on
+        if [[ -e "$state_file" || -L "$state_file" ]]; then
+            [[ -f "$state_file" && ! -L "$state_file" ]] || unavailable "pilihan wallpaper bukan file biasa: $state_file"
+            mode=$(cat -- "$state_file")
+            [[ $mode == on || $mode == off ]] || unavailable "pilihan wallpaper rusak; pulihkan dengan wp on atau wp off"
+        fi
+        ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+[[ -n ${DISPLAY:-} ]] || unavailable 'sesi X11 tidak tersedia; jalankan dari terminal Openbox'
+command -v feh >/dev/null 2>&1 || unavailable 'feh tidak terpasang'
+
+if [[ $mode == on ]]; then
+    image="$media/mountain.jpg"
+    layout=--bg-max
+else
+    image="$media/black.ppm"
+    layout=--bg-fill
+fi
+[[ -f "$image" && -r "$image" ]] || unavailable "media tidak tersedia: $image; jalankan apply wallpaper dari arch-blueprint"
+
+# Prepare the state file before changing the screen. Do not source state as code.
+pending=''
+cleanup() { [[ -z $pending ]] || rm -f -- "$pending"; }
+trap cleanup EXIT
+if (( persist )); then
+    [[ ! -L "$state_dir" && ! -L "$state_file" ]] || unavailable 'state wallpaper tidak boleh berupa symlink'
+    mkdir -p -- "$state_dir"
+    pending=$(mktemp -- "$state_dir/.mode.XXXXXXXX")
+    printf '%s\n' "$mode" > "$pending"
+fi
+
+# feh failure (including inaccessible X11) must not change the saved choice.
+feh --no-fehbg --image-bg black "$layout" "$image" || unavailable 'feh gagal menetapkan wallpaper; pilihan tersimpan tidak diubah'
+if (( persist )); then
+    mv -fT -- "$pending" "$state_file"
+    pending=''
+fi
+printf 'WALLPAPER=%s\n' "${mode^^}"

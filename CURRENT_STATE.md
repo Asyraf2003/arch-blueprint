@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-12
-Phase: FIRST FRESH RECONSTRUCTION
-Status: BASELINE HOUSEKEEPING CLOSED / HARDWARE CAPABILITY PHASE ACTIVE
+Updated: 2026-10-15
+Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
+Status: HARDWARE EXPOSURE MAPPED / WALLPAPER IMPLEMENTED, OPERATOR PROOF PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -18,6 +18,19 @@ Prove that a fresh Arch installation can be rebuilt into the accepted Personal A
 without depending on undocumented state or chat history.
 
 ## CURRENT FACT
+
+Current operator-directed slice (2026-10-15):
+- comprehensive Windows/MyASUS → Arch capability checklist is `docs/32-zenbook-feature-checklist.md`, tracked in Issue #27;
+- operator authorized implementation per feature, canonical scripts/reconstruction, commit/push + Issue/PR; while waiting for behavioral reports, independent analysis may continue. Failed feature proof returns focus to that feature. No automatic merge;
+- wallpaper policy: `wp on/off` only (no status or second preset); user CLI in `~/bin/wp`, media moved from `/home/asyraf/download/wp6899583-dark-mountain-wallpapers.jpg` to `~/bin/.wp/mountain.jpg`, full image without cropping and black remainder;
+- canonical wallpaper CLI/media and Openbox `wp --restore` hook are materialized; reconciler file/mode proof PASS, isolated behavior/failure/recovery smoke PASS, feh decoded both images. X11 visual and session persistence proof awaits operator A/B/C; wallpaper is NOT GREEN yet;
+- runtime state belongs to `${XDG_STATE_HOME:-~/.local/state}/arch-blueprint/wp/mode`; no wallpaper daemon, package addition, DPMS change or `helpme` change;
+- wallpaper recovery artifact: `/home/asyraf/.local/state/arch-blueprint/wp/deploy/backup.JLKNJuZ0`; use wallpaper reconciler rollback. The source JPEG was moved only after canonical/live hash equality, SHA256 `3522f064cab97ff06c97a5e9d9ca09000fe16b990da53dee669993d5e934b4ad`;
+- current managed CLI batch canonical/live/receipt equality is `sha256:f7fbcdb19f4cab1009e0bf5b51cecbdc7798ee562aff73d70ab480394fd0747f`;
+- CLI regression suite: 19/21 PASS, two Bash integration failures in unchanged baseline (`test_essential_shell_integrations`: hardcoded `/home/asyraf/.local/bin`; `test_optional_providers_may_be_absent`: unconditional optional-provider calls). Audio/brightness tests PASS. Do not claim suite GREEN or change unrelated shell scope;
+- read-only mapping additionally found native UMA carveout options 512 MB/1/2/4/6 GB, current index 0 with 512 MiB VRAM. No write; changes require next boot and separate recovery/proof;
+- power idle config now reads display-off 10 minutes / suspend 30 minutes. Historical 3/10 references below describe earlier default/proof, not authority to reset this live preference;
+- direct X11 access and camera/DRM/accel device nodes are unavailable to this execution namespace; persisted host proof and exposed sysfs remain usable. Do not mistake this for missing hardware.
 
 A genuinely fresh Arch target is now running on the UM3406GA and the first clean reconstruction is in progress.
 
@@ -150,7 +163,7 @@ These do not block the current reconstruction proof:
 The first fresh reconstruction is **in progress**, not merely planned.
 
 Remaining decision-bearing gaps:
-- converge the remaining UM3406GA hardware capability slices captured under Issue #9: remaining platform capabilities.
+- wallpaper A/B/C operator proof and subsequent append-only helpme update; full feature inventory and blocked/optional parity branches are recorded in `docs/32-zenbook-feature-checklist.md` (Issue #27). Hardware exposure convergence from Issue #9 is already materially closed; it is not a request to repeat discovery.
 - late-stage boot/security closure: establish the intended Secure Boot/sbctl key state only when the workstation baseline is mature enough for final security proof, rather than letting non-causal security work block current capability convergence.
 
 Fresh-reconstruction housekeeping closure on 2026-10-07:
@@ -162,10 +175,9 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Advance through Issue #9 using preserved `Asyraf2003/pc` Windows/hardware evidence before any new broad discovery. Battery/power, OLED/display protection, CPU/GPU/NPU, camera/IR, native keyboard-backlight, ambient-light sensor, Wi-Fi device/driver, Bluetooth controller, and USB4 host exposure are materially closed. Issue #9 hardware capability convergence is complete at the decision-bearing level. Secure Boot/sbctl finalization remains a late closure item unless it becomes causally required earlier.
+Wait for wallpaper A/B/C results. If any part fails, repair wallpaper and repeat only relevant proof. On operator success, append its usage to the bottom of helpme, update checklist/Issue/PR and proceed to the next justified low-risk feature. Independent analysis of manual keyboard-light CLI or AI mic routing may continue while waiting; do not mark pending tests GREEN.
 
-Next hardware priority after baseline closure:
-1. sensors/keyboard and remaining platform capability.
+Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 
 The host-level reconciler remains the canonical entry point for already-CLOSED specializations:
 
