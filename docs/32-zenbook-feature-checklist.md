@@ -81,7 +81,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Studio Effects paket Microsoft | Device/driver/VitisAI | X paket tidak terporting | Nilai efek satu per satu | ai menu kapabilitas | Bukan satu switch universal | Sedang | — |
 | Privacy shutter | Spesifikasi ASUS | N penutup fisik manual | Tidak dapat digeser software | Info saja | Efek off bukan hardware kamera off | Rendah | — |
 | Touchpad dasar | ASUP1415 Precision Touchpad | G tap/accel 0.7 CLOSED | Existing libinput/Xorg | Existing | Jangan dibuat ulang | Rendah | — |
-| Touchpad toggle | MyASUS lock/unlock | H | XInput exact physical device | pad on/off | Jangan disable NumberPad virtual yang salah | Sedang | 2 |
+| Touchpad toggle | MyASUS lock/unlock | H, belum dipilih operator | XInput exact physical device | Belum dipilih | Jawaban operator menjelaskan NumberPad; jangan disable virtual device keliru | Sedang | 2 opsional |
 | NumberPad | OEM filter/service/hardware | G protocol/UX/reboot CLOSED | Existing driver/custom policy | Existing corner UX | CLI toggle hanya bila interface terbukti | Sedang | — |
 | Gestures | Precision Touchpad | G/V 3 jari; 4 jari/replay pending | Existing Touchégg/Openbox | gestur bila perlu | Persistence dan 4-finger proof | Rendah–sedang | 2 |
 | Fn Lock | UI MyASUS | V no checked sysfs fnlock | Firmware/interface native bila ada | UNAVAILABLE sementara | Tidak memaksa ACPI | Sedang | 3 |
@@ -149,7 +149,10 @@ Referensi upstream: [ASUS UM3406GA specs](https://www.asus.com/ph/laptops/for-ho
 - [x] Night Light/Eye Care: native LUT berubah pada on dan seluruh LUT hash persis kembali pada off; auto/off restore juga tepat; auto berulang tidak menggandakan proses.
 - [x] Night Light/Eye Care: operator menjawab “berhasil” pada A/B/C; bagian baru ditambah paling bawah helpme, output lama tetap prefix utuh.
 - [ ] Night Light/Eye Care: observasi startx, pergantian jam nyata dan suspend/resume berikutnya; jangan menyamakan dummy-clock proof dengan observasi itu.
-- [ ] Touchpad toggle: operator ditanya apakah ada tombol Fn/Fx existing. Jika ada cukup dokumentasikan; jika belum tanyakan/terima pad on/off sebelum implementasi.
+- [x] NumberPad: operator menjelaskan sudut kanan tahan~1s ON, kiri ketuk terang biasa/max, kanan ketuk OFF; didokumentasikan di INPUT / MEDIA helpme. Driver/UX existing tidak diubah (Issue #38).
+- [ ] Touchpad pointer toggle: belum dipilih; jawaban operator menjelaskan NumberPad existing. Tidak menganggapnya persetujuan wrapper pad.
+- [x] AI mic: nama dipilih `ai mic on/off`; operator ingin panduan uji OBS.
+- [x] AI mic: operator memilih ON mengganti default sistem ke Mic AI, OFF memulihkan default sebelumnya. Rancang proof routing, gain/mute dan recovery sebelum apply.
 
 ## Kontrak rekonstruksi dan recovery wallpaper
 
@@ -226,3 +229,6 @@ CI Night Light pertama gagal di native dummy: Redshift Ubuntu menolak config dal
 Sumber pembeda CI: [profil upstream Redshift v1.12](https://github.com/jonls/redshift/blob/v1.12/data/apparmor/usr.bin.redshift.in) mengizinkan file config tepat, bukan file sebarang dalam subtree .config. Perbaikan pertama subtree saja belum cukup; revisi fixture memakai path tepat tanpa mengubah konfigurasi produksi Arch atau profil keamanan runner.
 
 CI rerun pada2ec2197 kini GREEN: native-clock-lifecycle, contracts dan GitGuardian PASS. Perubahan hanya fixture config; implementasi runtime Arch tidak berubah. NumberPad corner UX telah dijelaskan operator; docs-only berikutnya memakai Issue #38.
+
+
+NumberPad documentation-only: source/user helpme sama, seluruh teks lain dipertahankan. Snapshot helpme sebelum penambahan: `/home/asyraf/.local/state/arch-blueprint/helpme-numberpad.ft1kagh6`. Tidak ada perubahan driver, corner policy, gesture, firmware, service atau CLI baru. Touchpad pointer disable bukan keputusan yang sudah diterima.

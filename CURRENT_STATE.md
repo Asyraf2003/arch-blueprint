@@ -2,7 +2,7 @@
 
 Updated: 2026-10-15
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: NIGHT LIGHT RUNTIME ACCEPTED / TOUCHPAD UX PENDING / STARTUP AND REBOOT OBSERVATIONS PENDING
+Status: NIGHT LIGHT ACCEPTED / NUMBERPAD DOCUMENTED / AI MIC AUTOMATIC ROUTING SELECTED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -38,7 +38,7 @@ Current operator-directed slice (2026-10-15):
 - Night Light proof:13 tests PASS including real Redshift dummy clock at04/05/18/19/23 without touching host time/display. Live warm changes full LUT; on/off and auto/off restore every CRTC LUT hash exactly; repeated auto retains same PID. Operator answered “berhasil” on A/B/C, then NIGHT LIGHT / EYE CARE appended at bottom of helpme with old output preserved as exact prefix;
 - Night Light snapshot /home/asyraf/.local/state/arch-blueprint/malam-deploy.nnmwpx0q contains pre-change autostart/helpme, CLI previously absent, LUT/native proof and deployed file hashes. Review hashes/drift before recovery. Script/config/autostart/package intent is canonical; runtime generation is not Git state. Issue #36 / PR #37 tracks this slice (implementation124bc0d pushed). First Ubuntu CI run failed opening the dummy test config under /tmp (fopen Permission denied); native Arch/operator proof remains accepted. Upstream v1.12 permits exactly ~/.config/redshift.conf, not an arbitrary subtree; fixture now exclusively creates that exact path (preserves/skips any existing operator config). CI rerun after2ec2197 PASS: native-clock-lifecycle, contracts and GitGuardian; no runner security profile was weakened; next-startx, real wall-clock transitions and suspend/resume observations still pending;
 - final Night Light/helpme CLI canonical/live/receipt match sha256:629d484c1099f6057a63c21f9c07630883b3d4d7ccbf54039375b287466b3dff;
-- next input gap: live XInput exposes distinct physical Touchpad, Mouse, Keyboard and virtual NumberPad named ASUP1415:00 093A:300C. Query sent: if a working Fn/Fx toggle exists document only; otherwise choose pad on/off. Do not invent a redundant wrapper or target NumberPad accidentally;
+- operator described existing NumberPad corner UX: right hold~1s ON, left taps alternate normal/max brightness, right tap OFF. Those controls are now documented in upper INPUT / MEDIA helpme, canonical/live equal, all other text unchanged. No NumberPad driver/UX/service changes and no pad wrapper; Issue #38. Backup /home/asyraf/.local/state/arch-blueprint/helpme-numberpad.ft1kagh6. Touchpad pointer disable remains unselected, not a reason to alter NumberPad;
 - operator progress answer: parity approximately30% before Night Light (18 G-labelled rows /61 relevant, some G scope partial); reconstruction preparation approximately75% is engineering estimate, not final clone-to-ready proof. Checklist now notes accepted warm-color rows separately; no claim unsupported OEM runtime is ported;
 - comprehensive Windows/MyASUS → Arch capability checklist is `docs/32-zenbook-feature-checklist.md`, tracked in Issue #27;
 - operator authorized implementation per feature, canonical scripts/reconstruction, commit/push + Issue/PR; while waiting for behavioral reports, independent analysis may continue. Failed feature proof returns focus to that feature. No automatic merge;
@@ -196,7 +196,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-EPP and Night Light runtime accepted; helpme appended after each. Night Light published as PR #37 and all CI checks PASS. Operator described existing NumberPad corners (right hold~1s ON, left taps normal/max brightness, right tap OFF); document those in upper helpme without changing driver. Touchpad pointer toggle remains unselected. AI mic command ai mic on/off selected; routing decision pending (selectable Mic AI vs automatic default replacement). Answer OBS A/B guidance given; do not implement that dependent routing branch until chosen. Continue checklist with the next decision-bearing gaps (Sleep Assistant drain/storage, then safe display/input features), asking only unresolved operator policy/CLI choices. Real boot observation for bat and auto-on startup observation for wallpaper may arrive independently; return focus if any feature fails. Native shortcuts are already documented. Do not claim pending tests GREEN.
+EPP and Night Light runtime accepted; helpme appended after each. Night Light published as PR #37 and all CI checks PASS. Operator described existing NumberPad corners (right hold~1s ON, left taps normal/max brightness, right tap OFF); those are now documented in upper helpme (Issue #38), driver unchanged; publish docs-only PR. Touchpad pointer toggle remains unselected. AI mic command ai mic on/off selected; operator explicitly chose ON replaces system default with Mic AI, OFF restores previous default. Preserve existing mic volume/mute semantics while designing that routing. Answer OBS A/B guidance given; do not implement that dependent routing branch until chosen. Continue checklist with the next decision-bearing gaps (Sleep Assistant drain/storage, then safe display/input features), asking only unresolved operator policy/CLI choices. Real boot observation for bat and auto-on startup observation for wallpaper may arrive independently; return focus if any feature fails. Native shortcuts are already documented. Do not claim pending tests GREEN.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 
@@ -228,3 +228,8 @@ Until then:
 FIRST FRESH RECONSTRUCTION IN PROGRESS
 FINAL CLEAN RECONSTRUCTION PROOF PENDING
 ```
+
+
+AI mic next decision: operator selected exactly `ai mic on/off` and asked if OBS recording is suitable. Answer given: compare two~15s recordings with identical speech/noise and disable OBS noise suppression for the A/B. Operator explicitly selected automatic default replacement/restoration. Next slice may implement that policy; verify default, capture target, mic volume/mute and recovery rather than only node creation. Existing mic uses @DEFAULT_AUDIO_SOURCE@; routing/mute/gain semantics must be designed around that GREEN contract. RNNoise filter-chain example and LADSPA are already installed; do not rediscover Windows audio broadly or claim NPU use. No audio graph/default/mute change has been applied.
+
+NumberPad helpme current canonical/live/receipt identity after documentation: sha256:e8f24c9915ecfbd4f718acecaa2908235a35d1172ffb1f58de624d3b39f76b3c.
