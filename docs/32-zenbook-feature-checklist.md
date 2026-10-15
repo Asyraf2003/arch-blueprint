@@ -632,3 +632,31 @@ Hasil bukan network/VC laptop: menunjukkan fairness kernel dapat membantu aliran
 - [ ]Worker minimum + ownership/journal/foreign-qdisc guards, safe unlimit/bypass saat data gagal, apply/verify/recovery/reconstruction; baru kemudian uji live/operator. Belum ada unit/controller produk. TaskFirst tidak memerlukan entri helpme karena otomatis tanpa CLI.
 
 Private aggregate/source/summary: taskfirst-load-proof.p3epvevf/canonical-fixture*. Skrip canonical dipertahankan untuk eksperimen yang bisa diperiksa ulang; jangan mengaktifkannya sebagai service atau memperluas proof sintetis menjadi klaim semua aplikasi panggilan.
+
+#### Pengendali dan lifecycle minimum
+
+Implementasi terpisah di `desired/host/zenbook/taskfirst/`: `feedback.py` hanya keputusan RTT/load, `native.py` transaksi CAKE/IFB, `helper` worker sistem, dan reconciler files-only. Ini bukan aplikasi AI/klasifikasi nama program; flow fairness dan pembatasan antrean membantu aliran kecil dari aplikasi apa pun, tanpa menjamin identifikasi semua call atau aliran di dalam VPN/tunnel. DSCP yang sudah ada tetap dihormati melalui diffserv4; tidak memaksa seluruh browser/UDP menjadi voice.
+
+Kernel autorate sendiri tidak memadai pada proof di atas, sehingga adaptasi kontinu memerlukan satu worker native systemd. Tidak ada paket baru, framework, speedtest, konfigurasi per-Wi-Fi/per-app atau public CLI. Root-owned helper/modul berada di `/usr/local/libexec/arch-blueprint-taskfirst/`, unit di `/etc/systemd/system/blueprint-taskfirst.service`; jangan menjalankan script user-writable sebagai root. iproute2/iputils tersedia melalui native `base`; Python sudah dependency runtime yang ada.
+
+Worker hanya mengikuti default route MT7922/mt7921e dan fingerprint aktivasi NetworkManager. Penggantian aktivasi melepas transaksi lama dan mulai ulang pengukuran, tanpa mengubah profile/routing/firewall/hotspot. Idle: pemeriksaan3detik, tanpa ping; trafik>=0.5Mbps mengaktifkan sampling aktif~0.5detik. Satu ICMP kecil ke1.1.1.1 per sampel, bukan pembacaan payload/rekaman atau tes kapasitas. RTT tak tersedia berarti bypass/unlimit, bukan sukses palsu. CAP/performa pada tunnel dan jaringan yang memblokir ICMP tetap terbatas.
+
+Startup yang sudah sibuk memakai probe kausal singkat: turunkan sementara arah trafik berat ke60% hasil pengamatan; pertahankan hanya jika RTT membaik dalam batas6detik. Jika tidak membantu, unlimit dan jeda percobaan60detik. Bila delay tidak membaik setelah koreksi saat berjalan, juga unlimit. Naikkan kapasitas bertahap bila delay rendah; tidak menjanjikan0spike atau bandwidth maksimum setiap saat. Ini belajar dari trafik saat ini, bukan angka tetap/PHYrate yang dianggap WAN capacity.
+
+Transaksi hanya di atas native root `noqueue`, tanpa qdisc/filter asing. IFB unik, private root0700 journal-before-write di `/run/arch-blueprint-taskfirst/`, boot/netns/ifindex dan snapshot qdisc/filter menjaga ownership. Rate/cleanup mencatat state sebelumnya/target sebelum mutasi; stop/ExecStopPost menghapus antrean milik sendiri dan mengembalikan noqueue. Drift/foreign takeover ditolak, tidak dihapus. SIGKILL di celah setup sebelum receipt selesai bisa memerlukan review; antrean setup masih unlimited, jangan hapus jurnal secara buta. Service tidak restart loop setelah kegagalan.
+
+Maintenance/reconstruction eksplisit (bukan CLI pengguna):
+
+```sh
+python desired/host/zenbook/taskfirst/reconcile.py apply
+python desired/host/zenbook/taskfirst/reconcile.py verify
+python desired/host/zenbook/taskfirst/reconcile.py enable
+# OFF: stop + owned cleanup, matikan autostart:
+python desired/host/zenbook/taskfirst/reconcile.py disable
+# Recovery setelah menilai root journal/native state:
+sudo /usr/bin/python -B /usr/local/libexec/arch-blueprint-taskfirst/helper recover
+# File rollback hanya tanpa drift, memakai BACKUP hasil apply:
+python desired/host/zenbook/taskfirst/reconcile.py rollback BACKUP
+```
+
+Apply hanya menyalin file/snapshot dan daemon-reload; enable baru menyalakan otomatisasi. Disable/rollback tidak mengubah koneksi, default route, firewall atau kredensial. Update harus disable/cleanup sebelum apply versi baru; deployment asing/parsial/drift ditolak. Integrasi aggregate host menunggu acceptance runtime yang sesuai; tidak ada entri helpme untuk fitur otomatis.

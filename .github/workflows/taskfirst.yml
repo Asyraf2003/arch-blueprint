@@ -1,0 +1,14 @@
+name: Experimental TaskFirst feedback
+on:
+  pull_request:
+    paths: ["desired/host/zenbook/taskfirst/**", "tests/*taskfirst*.py", ".github/workflows/taskfirst.yml"]
+  push:
+    branches: [main]
+    paths: ["desired/host/zenbook/taskfirst/**", "tests/*taskfirst*.py", ".github/workflows/taskfirst.yml"]
+jobs:
+  feedback-counterexamples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/test-taskfirst-feedback.py
+      - run: sudo python3 -B tests/test-taskfirst-deploy.py

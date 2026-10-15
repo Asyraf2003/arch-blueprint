@@ -7,6 +7,7 @@ The feedback algorithm here is an experiment, not an accepted runtime controller
 ifb/sch_cake modules can remain loaded after private namespaces are removed.
 """
 import collections
+import importlib.util
 import json
 import math
 import os
@@ -23,6 +24,9 @@ import time
 import uuid
 
 HERE=Path(__file__).resolve()
+sys.dont_write_bytecode=True
+feedback_spec=importlib.util.spec_from_file_location('taskfirst_feedback',HERE.parents[1]/'desired/host/zenbook/taskfirst/feedback.py')
+feedback_module=importlib.util.module_from_spec(feedback_spec);feedback_spec.loader.exec_module(feedback_module)
 
 def run(*args):
     return subprocess.check_output(list(args),text=True,stderr=subprocess.STDOUT,timeout=8)
@@ -88,9 +92,9 @@ def controller(namespace,router,stop,records):
     def ping():
         out=run('ip','netns','exec',namespace,'ping','-n','-q','-c','1','-W','1','192.0.2.2')
         return float(out.split(' = ')[1].split('/')[0])
-    baseline=min(ping() for _ in range(4))
     raw=json.loads(run('ip','-n',namespace,'-s','-j','link','show','dev','cc'))[0]['stats64']['rx']['bytes']
-    last=time.monotonic();began=last;rate=None;high=0;next_change=0;stage=0
+    last=time.monotonic();began=last;rate=None;stage=0
+    feedback=feedback_module.Feedback()
     while not stop.wait(.5):
         now=time.monotonic();elapsed=now-began
         if elapsed>=20 and stage==0:
@@ -99,17 +103,14 @@ def controller(namespace,router,stop,records):
             run('ip','netns','exec',router,'tc','qdisc','replace','dev','rc','root','tbf','rate','28mbit','burst','32kb','limit','512000');stage=2
         new=json.loads(run('ip','-n',namespace,'-s','-j','link','show','dev','cc'))[0]['stats64']['rx']['bytes']
         load=max(0,(new-raw)*8/(now-last)/1e6);raw=new;last=now
-        rtt=ping();baseline=min(baseline,rtt);extra=rtt-baseline
-        high=high+1 if extra>15 else 0
-        choice=rate
-        if high>=2 and load>=.5 and now>=next_change:
-            choice=max(.256,min(rate*.87 if rate else load*.87,load*.93));next_change=now+2;high=0
-        elif rate and extra<8 and load>=rate*.8 and now>=next_change:
-            choice=min(2500,rate*1.08+.05);next_change=now+1
+        try:rtt=ping()
+        except subprocess.SubprocessError:rtt=None
+        choice=feedback.sample(elapsed,rtt,load)[0]
         if choice!=rate:
-            tc('qdisc','change','dev','ifbcall','root','cake','bandwidth',str(round(choice*1000))+'kbit')
+            option=['unlimited'] if choice is None else ['bandwidth',str(round(choice*1000))+'kbit']
+            tc('qdisc','change','dev','ifbcall','root','cake',*option)
             rate=choice
-        records.append({'seconds':round(elapsed,2),'stage':stage,'load_mbps':round(load,3),'rate_mbps':None if rate is None else round(rate,3),'rtt_ms':rtt,'extra_ms':round(extra,3)})
+        records.append({'seconds':round(elapsed,2),'stage':stage,'load_mbps':round(load,3),'rate_mbps':None if rate is None else round(rate,3),'rtt_ms':rtt,'baseline_ms':feedback.baseline,'phase':feedback.phase,'reason':feedback.reason})
 
 def main():
     if os.getuid()!=0:raise SystemExit('UNAVAILABLE: explicit root required for private network namespaces')
@@ -135,7 +136,8 @@ def main():
             servers.append(p)
             if not select.select([p.stdout],[],[],3)[0] or p.stdout.readline().strip()!='READY':raise RuntimeError('server not ready')
         previous=False
-        for variant in ('baseline','autorate','fixed_control','adaptive'):
+        cases=('adaptive','adaptive_busy') if sys.argv[1:]==['--adaptive-only'] else ('baseline','autorate','fixed_control','adaptive','adaptive_busy')
+        for variant in cases:
             if previous:
                 tc(c,'qdisc','del','dev','cc','ingress');ip(c,'link','del','ifbcall')
             tc(r,'qdisc','replace','dev','rc','root','tbf','rate','20mbit','burst','32kb','limit','512000')
@@ -150,16 +152,25 @@ def main():
             def adapt():
                 try:controller(c,r,stop,records)
                 except Exception as error:failures.append(str(error))
-            worker=threading.Thread(target=adapt) if variant=='adaptive' else None
-            if worker:worker.start();time.sleep(.5)
-            try:out=subprocess.check_output(['ip','netns','exec',c,sys.executable,str(HERE),'client','72' if worker else '18'],text=True,stderr=subprocess.STDOUT,timeout=81)
+            worker=threading.Thread(target=adapt) if variant.startswith('adaptive') else None
+            if worker and variant!='adaptive_busy':worker.start();time.sleep(.5)
+            traffic=subprocess.Popen(['ip','netns','exec',c,sys.executable,str(HERE),'client','72' if worker else '18'],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+            try:
+                if variant=='adaptive_busy':time.sleep(3);worker.start()
+                out,err=traffic.communicate(timeout=81)
+                if traffic.returncode:raise RuntimeError('traffic failed: '+err)
             finally:
+                if traffic.poll() is None:traffic.kill();traffic.wait(timeout=3)
                 stop.set()
                 if worker:worker.join(10)
             if (worker and worker.is_alive()) or failures:raise RuntimeError('adaptive controller failed: '+repr(failures))
             results[variant]=json.loads(out)
             if variant!='baseline':results[variant]['cake']=json.loads(tc(c,'-s','-j','qdisc','show','dev','ifbcall'))
             results[variant]['controller']=records
+            if variant=='adaptive_busy':
+                reasons={row['reason'] for row in records}
+                if not {'BOUNDED_STARTUP_PROBE','BASELINE_LEARNED'}<=reasons:
+                    raise RuntimeError('busy-start probe not proven: '+repr(reasons))
             print(json.dumps({'variant':variant,'result':{k:v for k,v in results[variant].items() if k not in ('controller','per_second','cake')}}),flush=True)
     finally:
         for p in servers:
