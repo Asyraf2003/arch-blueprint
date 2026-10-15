@@ -262,6 +262,15 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 Publish hotspot #59 draft PR stacked on VRAM #58, preserving the issue/PR/push workflow. Await operator HP internet retry after bounded Docker forwarding fix; failure returns focus to hotspot, no next feature or helpme acceptance. If accepted, append at bottom helpme preserving entire old prefix and refresh CLI receipt; observe explicit OFF/ON removes/recreates exactly owned rules. VRAM approved1GiB request accepted, active512MiB until next natural reboot; read-only vram after reboot must show1024MiB/VERIFIED_AFTER_BOOT. No automatic reboot. Audio actual jack C pending; BT voice deferred. No next-startx/resume/5GHz/Ethernet claims without proof.
 
+Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
+
+The host-level reconciler remains the canonical entry point for already-CLOSED specializations:
+
+```bash
+bash desired/host/zenbook/reconcile.sh apply
+bash desired/host/zenbook/reconcile.sh verify
+```
+
 ## PROOF REQUIRED TO CLOSE PROJECT BASELINE
 
 The final baseline closes only when a fresh target independently proves:
