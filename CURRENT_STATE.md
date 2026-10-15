@@ -2,7 +2,7 @@
 
 Updated: 2026-10-15
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: AUDIO/BT DEFERRED DURING MEETING / NEXT NON-AUDIO CHECKLIST SLICE
+Status: TARGET MODE FOKUS ON-OFF SELECTED / AUDIO AND BT DEFERRED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -20,7 +20,7 @@ without depending on undocumented state or chat history.
 ## CURRENT FACT
 
 Current operator-directed slice (2026-10-15):
-- LATEST MEETING DECISION: operator says “ganti dlu yg inni soalnya lagi meeting” after speaker-test request. Defer audio activation/listening and continue a non-audio checklist item. No live output/default/profile/gain/mute/filter/service was changed during speaker investigation. Touchpad pointer-toggle was subsequently explicitly declined (no pad CLI). Next bounded candidate is radio off/on restore, awaiting preference; do not alter network during meeting.
+- LATEST MEETING DECISION: operator says “ganti dlu yg inni soalnya lagi meeting” after speaker-test request. Defer audio activation/listening and continue a non-audio checklist item. No live output/default/profile/gain/mute/filter/service was changed during speaker investigation. Touchpad pointer-toggle was subsequently explicitly declined (no pad CLI). Radio wrapper also explicitly declined (wifi/bt enough). Target Mode selected as fokus on/off; implement/test on isolated display, default OFF, operator visual test after meeting.
 
 - LATEST DECISION supersedes BT-first instructions below: operator explicitly defers BT/headset preparation and requests next checklist feature. Preserve accepted laptop+AI; BT voice/active-unplug gaps remain OPEN/DEFERRED, no tuning now. Next priority2 slice is OEM speaker tuning. Operator rejected generic EQ presets and selected `audio on` / `audio off` only, OFF raw/no feature. Analyze exact UM3406GA Dolby XML, port supported tuning to existing PipeWire; do not claim proprietary Atmos renderer or apply laptop correction to headset/BT. No helpme append before operator acceptance.
 
@@ -228,7 +228,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Operator is in a meeting: defer audio Issue #48 listening/deployment and BT Issue #40 testing. OEM speaker tuning remains selected as audio on/off, no numeric presets, but no implementation activated. Pin/source conversion evidence is in the checklist. Touchpad pointer toggle explicitly declined: no pad CLI. Next bounded candidate is airplane-mode radio off/on preserving prior Wi-Fi/BT state, awaiting operator preference. Only read-only preflight while meeting; no network toggles. Camera #46/#47 final quality scope still open.
+Operator is in a meeting: defer audio Issue #48 listening/deployment and BT Issue #40 testing. OEM speaker tuning remains selected as audio on/off, no numeric presets, but no implementation activated. Pin/source conversion evidence is in the checklist. Touchpad pointer toggle explicitly declined: no pad CLI. Airplane-mode wrapper also explicitly declined. No external monitor connected. Next authorized slice: Target Mode fokus on/off; native X11 overlay with click-through, active window untouched, outside dimmed. Default OFF, no autostart or live display change during meeting. Prepare lifecycle/recovery and isolated-display proof before operator test. Camera #46/#47 final quality scope still open.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 

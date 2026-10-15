@@ -102,7 +102,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Mobile hotspot | UI tersedia; legacy Hosted Network No | V AP/concurrency Linux | NM hotspot bila didukung | hotspot on/off | AP/uplink/concurrency/DHCP/secrets | Sedang | 3 |
 | Cast/Wireless Display | Driver Windows melaporkan supported | V | Miracast userspace candidate | cast on/off | P2P/capture/encoder/receiver nyata | Sedang | 3 |
 | Bluetooth | Controller tersedia | G boot daemon, radio manual OFF | Existing BlueZ/rfkill | bt existing | Jangan auto-on | Rendah | — |
-| Airplane mode | Quick Settings | U | rfkill snapshot/restore | radio off/on | On mengembalikan state, bukan auto-enable BT | Sedang | 3 |
+| Airplane mode | Quick Settings | N operator tidak perlu wrapper | wifi/bt existing | Tidak dibuat | Operator memilih wifi/bt sudah cukup | Rendah | — |
 | USB4 | Host/router Windows, specs ASUS | G host/security=user | Native kernel USB-C/Thunderbolt | usb4 bila diperlukan | Dock/auth/throughput nyata | Sedang | 3 |
 | External display | Project UI dan port | H HDMI/DP/eDP | RandR | layar 1..3 | Mode, hotplug, restore saat lepas | Sedang | 2 |
 | File/Nearby sharing | UI; ASUS Switch | U cloud existing, peer belum | ds/rclone existing; SFTP/LAN bila perlu | ds existing, kirim opsional | Peer/auth/protokol/arah | Sedang | 3 |
@@ -423,4 +423,6 @@ Backup `/home/asyraf/.local/state/arch-blueprint/ai-mic-follow-deploy.pf40rorx`:
 
 - [x] Touchpad pointer toggle: operator memilih “Tidak perlu; lewatkan”. Tidak membuat `pad`, NumberPad/gesture tidak diubah.
 
-- [ ] Mode pesawat: usulan `radio off` mematikan Wi-Fi/BT, `radio on` restore state sebelum OFF. Menunggu pilihan operator; tidak memutus jaringan selama meeting.
+- [x] Mode pesawat ditolak: operator memilih wifi/bt existing sudah cukup. Tidak membuat radio.
+- [x] External display: read-only RandR hanya eDP-1 connected; HDMI/semua DP disconnected. Prasyarat monitor belum tersedia.
+- [x] Target Mode dipilih: `fokus on/off`. Default OFF, uji visual setelah meeting; implementasi/proof awal di display X11 terisolasi. Tidak memakai gamma/brightness sehingga owner malam/light tetap.
