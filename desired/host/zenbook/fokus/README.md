@@ -53,7 +53,8 @@ python desired/host/zenbook/fokus/reconcile.py rollback BACKUP
 An active known worker blocks apply/rollback. Later manual file changes must be
 reviewed, not overwritten. Package removal is separate pacman ownership; recovery
 does not remove an installed compositor that other features may now use.
-The host aggregate does not include this candidate until operator acceptance.
+After operator acceptance, the host aggregate includes this files-only reconciler.
+Runtime ON remains explicit and is never part of reconstruction.
 
 ## Runtime and recovery
 

@@ -363,4 +363,14 @@ KEYBOARD AUTO
   Setiap startx mengaktifkan auto lagi; kbd on juga bisa mengaktifkannya kembali.
   kbd tanpa argumen menampilkan mode, level, cahaya dan petunjuk.
   Memakai sensor ALS bawaan, tidak membuka kamera. Di antara ambang, level tetap.
+
+TARGET MODE
+  fokus on
+    Jendela aktif tetap normal; area lain di layar utama diredupkan 55%.
+
+  fokus off
+    Lepas efek; tampilan kembali normal.
+
+  Klik tetap masuk ke aplikasi di bawahnya. Fullscreen aktif tidak diredupkan.
+  fokus tanpa argumen menampilkan keadaan dan petunjuk. Default OFF, tanpa autostart.
 HELP

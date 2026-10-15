@@ -68,7 +68,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Splendid Normal/Vivid | UI dan MyASUS_Splendid | V | Transform warna tervalidasi | warna 1/2 | Tuning ASUS belum diketahui | Sedang | 3 |
 | Eye Care/manual temperature | UI diamati | G filter hangat Linux diterima operator | Redshift/RandR CPU display LUT | malam on/off | Bukan tuning Splendid OEM; jangan tumpuk owner ICC | Rendah–sedang | 2 selesai |
 | E-Reading | UI grayscale | U | Shader/matrix lintas kanal | warna baca on/off | Gamma RGB sederhana tidak cukup | Sedang | 3 |
-| Target Mode | Window aktif normal, area lain redup | U native isolated proof PASS; operator pending | X11 XShape overlay + Picom on-demand | fokus on/off | Kenyamanan/real apps; default OFF | Sedang | 3 aktif |
+| Target Mode | Window aktif normal, area lain redup | G native + operator A/B/C berhasil | X11 XShape overlay + Picom on-demand | fokus on/off | Default OFF; extended session/suspend belum diuji | Sedang | 3 selesai runtime |
 | HDR | Spesifikasi panel UM3406GA | X desktop Openbox/Xorg sekarang | Jalur display HDR berbeda | UNAVAILABLE pada sesi ini | Perubahan stack perlu keputusan terpisah | Tinggi | — |
 | Refresh rate/resolusi | 1920x1200 60Hz capture | G active eDP-1 1920x1200 60.00Hz | RandR/EDID existing | Tidak perlu wrapper untuk mode yang sudah benar | Tidak ada 120Hz yang ditawarkan; monitor eksternal tetap terpisah | Rendah–sedang | — |
 | Night Light | Quick Settings | G runtime diterima; V startup/jam/resume nyata | Native Redshift clock + RandR | malam on/off/auto | Startup, pergantian jam nyata dan resume pending | Rendah–sedang | 2 selesai runtime |
@@ -435,6 +435,6 @@ Backup `/home/asyraf/.local/state/arch-blueprint/ai-mic-follow-deploy.pf40rorx`:
 - [x]10 native synthetic-display checks PASS: piksel active tetap, outside~45%, klik/focus, move/resize/fullscreen, ON idempotent, OFF restore, foreign compositor retained, kehilangan compositor→cleanup/UNAVAILABLE, worker SIGKILL→own compositor mati, file apply/verify/rollback + drift refusal. `/tmp/fokus-native-gechs733/proof.json`.
 - [x]Provider Picom13-2 dipasang (+libconfig/libev); intent native manifest. Xvfb test binary hanya diekstrak ke temporary, bukan paket runtime baru. Belum menjalankan compositor di layar operator.
 - [x]File live apply/verify + CLI receipt MATCH; FOKUS=OFF. Backup dan hash di CURRENT_STATE; operator A/B/C sudah dikirim. Push/PR berikut.
-- [ ]Uji operator A/B/C; append helpme setelah berhasil.
+- [x]Operator A/B/C menjawab berhasil. TARGET MODE appended paling bawah helpme, old output exact prefix PASS; host aggregate files-only ditambahkan. PR #51 CI PASS.
 
 Source/helper/deployment lifecycle: `desired/host/zenbook/fokus/README.md`. Build helper native ke `~/bin/.fokus`, script `~/bin/fokus`; binary/runtime owner receipt bukan Git. Tuning Dolby #48 kembali setelah iterasi fokus; BT voice tidak diam-diam diklaim selesai.

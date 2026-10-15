@@ -2,7 +2,7 @@
 
 Updated: 2026-10-16
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: FOKUS ISOLATED PROOF PASS / PREPARING OPERATOR TEST / AUDIO NEXT
+Status: FOKUS OPERATOR ACCEPTED / HELPME APPENDED / AUDIO NEXT
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -20,6 +20,8 @@ without depending on undocumented state or chat history.
 ## CURRENT FACT
 
 Current operator-directed slice (2026-10-16):
+- Fokus operator answered “berhasil” to A/B/C. Runtime accepted; TARGET MODE appended at bottom helpme with previous output exact prefix preserved. Helpme backup /home/asyraf/.local/state/arch-blueprint/helpme-fokus.74r36e5h. Host aggregate now includes files-only fokus apply/verify; no runtime autostart. PR #51 CI all PASS (overlay-lifecycle33s, contracts, GitGuardian). Latest native fixture after CI portability change PASS `/tmp/fokus-native-jdm_waw7/proof.json`.
+
 - LATEST availability: operator is now free to test features together; meeting restriction lifted. Finish chosen fokus on/off first, deploy OFF and ask operator visual A/B/C, then resume audio on/off speaker tuning. BT voice remains an explicitly deferred gap, no global mic changes.
 - Fokus candidate native proof PASS:9 ownership/geometry tests plus10 synthetic Xvfb/Openbox checks (pixels unchanged inside active frame, outside~45% residual brightness, click-through/focus, move/resize, fullscreen, idempotence, OFF restore, foreign compositor retained, compositor-loss cleanup/UNAVAILABLE, SIGKILL worker parent-death cleanup, file rollback/drift refusal). Proof `/tmp/fokus-native-gechs733/proof.json`; temporary test display only, no operator screen capture/input injection. Picom13-2 (+libconfig/libev) installed, not started on live display. No helpme append before acceptance.
 - Fokus file-only deployment PASS: `~/bin/fokus`, `.fokus/overlay` and generated build.json; apply/verify did not activate effect. Native query FOKUS=OFF. Backup `/home/asyraf/.local/state/arch-blueprint/fokus/deploy/backup.fdfqpdpl`; canonical/live/CLI receipt MATCH c9b905d0bd758dabce199bb8e726c38b7211902bb8feac97f4b02de00c8c802c. Operator A/B/C sent (focus/move/resize/fullscreen/click-through/OFF/comfort), awaiting report. Helpme unchanged, host aggregate not yet. Script pkg manifest includes picom; no system service/autostart.
@@ -232,7 +234,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Finish Fokus Issue #50 on feat/zenbook-fokus (stacked on #49/#47): files-only apply/verify and CLI receipt, commit/push/PR, operator visual test on/off. Meeting restriction lifted; do not activate until operator test. Helpme/host aggregate after acceptance only. Then resume selected OEM audio on/off Issue #48 with isolated native DSP and headphone-port-aware routing prerequisite. Touchpad/radio wrappers explicitly declined; BT #40 voice/active-unplug stays deferred; camera #46 sync accepted for one call, final quality scope open.
+Fokus acceptance published; final canonical/live/receipt424b545c034d29138909e6acd83a119a7fbb396259b990e035c753c84284a8da. Ready PR #51; no merge. Resume selected OEM audio on/off Issue #48: isolated native DSP followed by port-aware on-demand lifecycle and operator speaker A/B. Current output now speaker (user-selected),30% unmuted; preserve gain/mute. Schema validation now PASS all6 nodes/324 controls using temporarily extracted lv2info, not a system package. Full Atmos/companion leveler not claimed. BT #40 stays deferred; no global mic tuning.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 

@@ -6,6 +6,7 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 INPUT_RECONCILE="$SCRIPT_DIR/input/reconcile.sh"
 SSH_RECONCILE="$SCRIPT_DIR/ssh-agent/reconcile.sh"
 GESTURE_RECONCILE="$SCRIPT_DIR/gesture/reconcile.sh"
+FOKUS_RECONCILE="$SCRIPT_DIR/fokus/reconcile.py"
 
 fail() {
     printf 'ERROR: %s\n' "$*" >&2
@@ -20,6 +21,7 @@ apply() {
     require_component "$INPUT_RECONCILE"
     require_component "$SSH_RECONCILE"
     require_component "$GESTURE_RECONCILE"
+    require_component "$FOKUS_RECONCILE"
 
     echo '=== ZENBOOK INPUT ==='
     bash "$INPUT_RECONCILE" apply
@@ -33,6 +35,10 @@ apply() {
     bash "$GESTURE_RECONCILE" apply
 
     echo
+    echo '=== TARGET MODE FILES ==='
+    python "$FOKUS_RECONCILE" apply
+
+    echo
     echo 'ZENBOOK_HOST_RECONCILE=PASS'
 }
 
@@ -40,6 +46,7 @@ verify() {
     require_component "$INPUT_RECONCILE"
     require_component "$SSH_RECONCILE"
     require_component "$GESTURE_RECONCILE"
+    require_component "$FOKUS_RECONCILE"
 
     echo '=== ZENBOOK INPUT VERIFY ==='
     bash "$INPUT_RECONCILE" verify
@@ -51,6 +58,10 @@ verify() {
     echo
     echo '=== OPENBOX GESTURES VERIFY ==='
     bash "$GESTURE_RECONCILE" verify
+
+    echo
+    echo '=== TARGET MODE FILES VERIFY ==='
+    python "$FOKUS_RECONCILE" verify
 
     echo
     echo 'ZENBOOK_HOST_VERIFY=PASS'
