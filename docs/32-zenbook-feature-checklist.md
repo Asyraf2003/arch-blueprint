@@ -1,10 +1,12 @@
 # Checklist fitur Zenbook UM3406GA
 
-Issue utama: [#27](https://github.com/Asyraf2003/arch-blueprint/issues/27). Wallpaper: [PR #28](https://github.com/Asyraf2003/arch-blueprint/pull/28). Keyboard manual: [Issue #29](https://github.com/Asyraf2003/arch-blueprint/issues/29).
+Issue utama: [#27](https://github.com/Asyraf2003/arch-blueprint/issues/27). Wallpaper: [PR #28](https://github.com/Asyraf2003/arch-blueprint/pull/28). Kandidat keyboard [Issue #29](https://github.com/Asyraf2003/arch-blueprint/issues/29) / PR #30 dibatalkan atas keputusan operator: shortcut existing sudah cukup.
 
 ## Cara kerja yang disepakati
 
 - Sebelum mengimplementasikan fitur baru, jelaskan fungsinya dan tanyakan CLI/perilaku yang diinginkan operator. Nama, on/off/start/preset dan arti tiap perintah ditentukan operator; jangan membuat keputusan UX itu sendiri.
+- Jika fungsi sudah tersedia di Fn/Fx atau rc.xml, cukup dokumentasikan shortcut dan fungsinya di bagian atas helpme. Jangan tambah wrapper untuk menyeragamkan arsitektur; CLI lama yang sudah GREEN tetap dipertahankan.
+- Jalankan checklist terus, bukan hanya satu contoh domain. Contoh audio/Dolby dari operator bukan keputusan untuk memprioritaskan audio. Saat satu keputusan menunggu jawaban, lanjutkan analisis/proof independen lain; hentikan hanya cabang yang bergantung padanya. Buat handoff ketika kapasitas sesi menipis.
 - Satu fitur diimplementasikan dalam satu iterasi yang bisa diuji.
 - Sesudah implementasi, berikan langkah uji A/B/C dan tunggu hasil operator.
 - Sambil menunggu, analisis fitur independen berikutnya boleh berjalan.
@@ -40,7 +42,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | FITUR WINDOWS | BUKTI WINDOWS | KONDISI ARCH | MEKANISME LINUX | CLI USULAN | GAP | RISIKO | PRIORITAS |
 |---|---|---|---|---|---|---|---|
 | Battery Care | UI limit 80% | G threshold dan bat | BAT0 charge_control_end_threshold | bat desk/mobile/full/40..100 existing | Replay boot belum terbukti dari setter | Rendah | — |
-| Instant Full-Charge 24 jam | UI kembali ke Care setelah 24 jam | U | Threshold + deadline/timer persisten | bat full24 on/off | Reboot, waktu habis saat mati, cancel, care target | Sedang | 2 |
+| Instant Full-Charge 24 jam | UI kembali ke Care setelah 24 jam | N untuk workflow operator saat ini | Manual threshold bat existing | Tidak dibuat CLI/timer baru | Operator memilih sintaks bat existing dan reset default saat boot | Rendah | — |
 | Fan/power profile | Whisper/Standard/Performance | G quiet/balanced/performance | platform_profile | bat 1/2/3 existing | Tidak membuktikan kurva manual/sync EPP | Rendah | — |
 | AMD EPP | Windows power policy, AMD PMF | H amd-pstate-epp | cpufreq EPP | epp on/off/1..3 | Koordinasi profile, restore dan replay | Sedang | 2 |
 | Idle display/suspend | Windows power settings | G owner bat; actual 10/30 | DPMS/xprintidle/systemctl | Sintaks titik bat existing | Behavioral wait dan resume | Sedang | — |
@@ -58,7 +60,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | E-Reading | UI grayscale | U | Shader/matrix lintas kanal | warna baca on/off | Gamma RGB sederhana tidak cukup | Sedang | 3 |
 | Target Mode | Window aktif normal, area lain redup | U | Compositor/dim/overlay | layar fokus on/off | Coverage area, fokus, fullscreen | Sedang | 3 |
 | HDR | Spesifikasi panel UM3406GA | X desktop Openbox/Xorg sekarang | Jalur display HDR berbeda | UNAVAILABLE pada sesi ini | Perubahan stack perlu keputusan terpisah | Tinggi | — |
-| Refresh rate/resolusi | 1920x1200 60Hz capture | V eDP connected, modes ada | RandR/EDID | layar rate 60 | Active rate belum dibaca; jangan tawarkan 120Hz | Rendah–sedang | 2 |
+| Refresh rate/resolusi | 1920x1200 60Hz capture | G active eDP-1 1920x1200 60.00Hz | RandR/EDID existing | Tidak perlu wrapper untuk mode yang sudah benar | Tidak ada 120Hz yang ditawarkan; monitor eksternal tetap terpisah | Rendah–sedang | — |
 | Night Light | Quick Settings | U | Color temperature X11 | malam on/off/1..2 | Restore dan koordinasi warna | Rendah–sedang | 2 |
 | Wallpaper | Wallpaper/raw path tersimpan | G runtime dikonfirmasi operator | feh existing | wp on/off | Auto-on dikonfigurasi; observasi startx berikutnya belum dilaporkan | Rendah | 1 selesai |
 | Speaker/mic dasar | ALC294, Cirrus, array mic | G playback + record/playback | PipeWire/WirePlumber/firmware | vol/mic existing | Bukan Dolby/AI PASS | Rendah | — |
@@ -79,7 +81,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | NumberPad | OEM filter/service/hardware | G protocol/UX/reboot CLOSED | Existing driver/custom policy | Existing corner UX | CLI toggle hanya bila interface terbukti | Sedang | — |
 | Gestures | Precision Touchpad | G/V 3 jari; 4 jari/replay pending | Existing Touchégg/Openbox | gestur bila perlu | Persistence dan 4-finger proof | Rendah–sedang | 2 |
 | Fn Lock | UI MyASUS | V no checked sysfs fnlock | Firmware/interface native bila ada | UNAVAILABLE sementara | Tidak memaksa ACPI | Sedang | 3 |
-| Keyboard backlight manual | UI/Fn firmware | G LED 0..3, OSD | Existing LED/brightnessctl | kbd on/off/1..3 | Alias ringkas bila berguna | Rendah | 2 |
+| Keyboard backlight manual | UI/Fn firmware | G F4 + LED 0..3 + OSD | Firmware dan watcher existing | Tidak ada wrapper baru; dokumentasi F4 | Operator menolak kbd karena redundan; kandidat dihapus | Rendah | — |
 | ALS | Sensor ambient untuk keyboard | H IIO als/raw/scale | Pembacaan illuminance | Kebutuhan internal auto | Mapping lux dan ambang | Rendah | 2 |
 | Auto keyboard backlight | Gelap terang + AC/baterai | U LED dan ALS tersedia | Hysteresis + manual override | kbd auto on/off | Ambang, resume, AC/baterai | Sedang | 2 |
 | Keyboard timeout | UI timeout | U | Native bila ada; idle policy bila tidak | kbd timeout | Keyboard idle berbeda dari mouse idle | Sedang | 3 |
@@ -120,13 +122,13 @@ Referensi upstream: [ASUS UM3406GA specs](https://www.asus.com/ph/laptops/for-ho
 - [x] WP: auto-on tiap startx dimaterialisasi sebagai `"$HOME/bin/wp" on &`; tidak menyimpan mode runtime lagi.
 - [ ] WP C: observasi setelah `wp off` → keluar sesi → `startx`: gambar harus otomatis ON. C lama (remember last choice) diganti oleh keputusan operator terbaru.
 - [x] WP: operator mengonfirmasi berhasil; bagian WALLPAPER ditambahkan paling bawah helpme tanpa mengubah output lama.
-- [x] Slice berikut: alias manual keyboard backlight, memakai backend existing.
-- [x] KBD: kandidat canonical/live sudah tersedia dan isolated checks PASS berdasarkan otorisasi CLI bebas sebelumnya.
-- [ ] KBD: operator menetapkan nama dan arti on (level 3 atau ingat level terakhir). Pertanyaan sudah dikirim; keputusan belum diasumsikan.
-- [ ] KBD A: off/on bekerja sesuai semantik yang dipilih.
-- [ ] KBD B: level 1/2/3 bekerja.
-- [ ] KBD C: Fn lampu keyboard tetap bekerja.
-- [ ] KBD: operator mengonfirmasi berhasil, baru append helpme.
+- [x] Keyboard/media: gunakan F1 mute, F2/F3 volume, F4 lampu keyboard; operator mengonfirmasi kontrol sudah ada.
+- [x] Kandidat kbd dibatalkan; canonical/live command dihapus setelah identitas file cocok. Tidak ada perubahan Fn/rc.xml/OSD existing.
+- [x] F1–F4 didokumentasikan di bagian INPUT / MEDIA helpme; tidak menambahkan CLI baru.
+- [x] Display: xrandr membuktikan active eDP-1 1920x1200 60.00Hz; native current mode sesuai Windows reference.
+- [x] Operator menolak kebutuhan full24/timer baru: gunakan bat existing.
+- [ ] BAT: default setiap boot 100%, balanced, display-off 3 menit, suspend 30 menit; perubahan manual bertahan dalam boot yang sama.
+- [ ] BAT: proof sintaks legacy, reset sekali per boot, persistence selama boot berjalan dan recovery.
 
 ## Kontrak rekonstruksi dan recovery wallpaper
 
@@ -150,6 +152,12 @@ Setiap fitur berikut harus mencatat owner, persistensi boot/session/resume, appl
 
 ## Analisis berikutnya
 
-Kandidat keyboard manual sudah dimaterialisasi sebagai alias tipis brightnessctl pada LED `asus::kbd_backlight`. Draft saat ini `kbd on`=3, `off`=0, angka 1/2/3 level absolut. Setelah instruksi operator terbaru, nama/perilaku CLI menunggu keputusan operator sebelum ditetapkan. Tidak ada service, paket, ALS automation atau perubahan Fn. Baca max harus 3; setelah set, get harus sama sebelum melaporkan sukses. Rekonstruksi memakai materialisasi dynamic `~/bin` yang sudah ada. Recovery untuk command baru: setelah memastikan hash masih cocok dengan canonical, hapus hanya command kandidat di `~/bin`; hardware tetap bisa dikendalikan Fn/native. Helpme keyboard belum ditambah.
+Keyboard manual CLOSED melalui fungsi existing, bukan wrapper. Operator menyatakan F4 sudah mengendalikan backlight dan F1/F2/F3 mengendalikan volume. Kandidat kbd ditarik; hanya dokumentasi shortcut ditambah. Perintah lama vol/mic/light dan OSD tetap dipertahankan sesuai GREEN contract.
 
-Analisis mic read-only menemukan primitive yang sudah terpasang: `/usr/share/pipewire/filter-chain/source-rnnoise.conf` dan `/usr/lib/ladspa/librnnoise_ladspa.so`, sehingga ada kandidat filter CPU tanpa paket tambahan. EasyEffects 8.3.0 juga menyediakan service-mode/preset, tetapi bypass global berpotensi menggabungkan toggle input/output; jangan pilih tanpa menilai isolasi fitur. `wpctl status` tidak dapat terhubung ke PipeWire dari namespace ini (bus Operation not permitted); routing actual tetap GAP. Sebelum implementasi, tanyakan CLI dan cakupan routing kepada operator. Tidak ada konfigurasi/filter audio yang diubah, dan tidak ada klaim NPU.
+Sesi sekarang memiliki akses X11/PipeWire setelah permission berubah. Probe minimum baru menutup gap active display: eDP-1 primary 1920x1200 60.00Hz; DPMS Off=600 dan enabled, cocok dengan config 10 menit. PipeWire 1.6.9 aktif: default sink 57 dan source 58, keduanya Ryzen HD Audio Controller Analog Stereo; tidak ada filter aktif. ID node adalah runtime/generated dan tidak boleh di-hardcode. System Touchégg active; user unit inactive memang bukan daemon owner-nya. Proof gestures 4 jari tetap membutuhkan operator, bukan sekadar service aktif.
+
+Keputusan operator untuk domain berikut: tidak butuh Instant Full-Charge/timer baru. Gunakan bat yang sudah ada (profile, persen, .N dan ..N); saat PC dinyalakan kembali, default adalah 100%, balanced, display-off 3 menit dan suspend 30 menit. Implementasi boot-lifecycle memakai owner bat existing dan mempertahankan perubahan manual dalam boot yang sama. Tidak ada public CLI baru, full24 timer atau power-manager baru.
+
+Catatan rekonstruksi: perubahan screenshot yang sudah ada di canonical lokal f69179c dipertahankan tanpa perubahan setelah terbukti sama dengan live ss; remote main belum memuatnya. Ini menutup mismatch batch sebelum receipt diperbarui, bukan implementasi ulang screenshot. Worktree baru `~/projects/arch-blueprint-features` mengikuti parent commit GitHub yang benar; worktree maintenance `arch-blueprint-main` dikembalikan ke cabang main aslinya tanpa menyentuh untracked files.
+
+Analisis mic terdahulu sudah menemukan primitive terpasang: `/usr/share/pipewire/filter-chain/source-rnnoise.conf` dan `/usr/lib/ladspa/librnnoise_ladspa.so`. EasyEffects 8.3.0 juga punya service-mode/preset. Ini bukti untuk dipakai kelak saat domain audio mencapai giliran checklist, bukan alasan mendahulukannya. Tidak ada konfigurasi/filter audio yang diubah dan tidak ada klaim NPU. Artefak Dolby Windows tetap reference, bukan runtime Linux yang sudah terbukti.

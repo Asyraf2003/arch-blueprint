@@ -2,7 +2,7 @@
 
 Updated: 2026-10-15
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: WALLPAPER ACCEPTED / KBD CANDIDATE AWAITS OPERATOR CLI + RUNTIME PROOF
+Status: EXISTING FX CONTROLS DOCUMENTED / BAT BOOT DEFAULT POLICY SELECTED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -20,20 +20,22 @@ without depending on undocumented state or chat history.
 ## CURRENT FACT
 
 Current operator-directed slice (2026-10-15):
-- latest workflow decision: before implementing each new feature, explain its purpose and ask the operator to choose CLI naming/semantics. The earlier blanket CLI freedom is superseded; do not infer acceptance of the first suggested option;
-- wallpaper is published in PR #28 (Issue #27); manual keyboard candidate is tracked in Issue #29. `~/bin/kbd` and canonical payload were prepared under the earlier freedom, but its final name and on semantics now await an explicit operator answer. No keyboard helpme entry or GREEN claim yet;
-- keyboard candidate syntax + isolated on/off/levels/invalid-input/provider-failure/unsupported-range/readback-mismatch checks PASS. No new packages/services, ALS automation or firmware/Fn changes. Operator hardware proof pending;
+- latest operator decision: use existing Fn/Fx and rc.xml functions directly; document the shortcut and purpose in upper helpme sections, without adding redundant wrapper scripts. Existing GREEN CLI vol/mic/light remain unchanged. Candidate kbd was withdrawn from canonical/live after equality proof; Issue #29 and PR #30 are closed, not merged;
+- operator confirms F1 mute, F2/F3 volume and F4 keyboard backlight already work. Those shortcuts are now documented in INPUT / MEDIA helpme; native firmware, bindings and OSD watcher were preserved;
+- proceed through the checklist continuously. Audio/Dolby was an example, not a priority decision. Ask CLI/UX questions only for real new functions and continue independent work while waiting; preserve a handoff when session capacity becomes low;
+- operator declined additional bat full24/timer semantics: keep the existing bat profile/percentage/dot syntax. Selected boot defaults: charge limit 100%, balanced profile, display-off 3 minutes and suspend 30 minutes. Preserve changes during the running boot; next boot returns to these defaults. Implementation/proof is the next slice;
 - comprehensive Windows/MyASUS → Arch capability checklist is `docs/32-zenbook-feature-checklist.md`, tracked in Issue #27;
 - operator authorized implementation per feature, canonical scripts/reconstruction, commit/push + Issue/PR; while waiting for behavioral reports, independent analysis may continue. Failed feature proof returns focus to that feature. No automatic merge;
 - wallpaper policy: `wp on/off` only (no status or second preset); user CLI in `~/bin/wp`, media moved from `/home/asyraf/download/wp6899583-dark-mountain-wallpapers.jpg` to `~/bin/.wp/mountain.jpg`, full image without cropping and black remainder;
 - operator reported wallpaper successful and requested helpme plus automatic ON at startx. Runtime on/off is accepted GREEN; the new auto-on hook is materialized but its next-startx visual observation has not been separately reported;
 - Openbox now runs `"$HOME/bin/wp" on &` each session. No mode is saved/read anymore; off applies only to the current session. No wallpaper daemon, package addition or DPMS change. WALLPAPER was appended at the bottom of helpme after confirmation, with old output proven unchanged;
 - wallpaper recovery artifact: `/home/asyraf/.local/state/arch-blueprint/wp/deploy/backup.M8YBUXr5`; use wallpaper reconciler rollback. The source JPEG was moved only after canonical/live hash equality, SHA256 `3522f064cab97ff06c97a5e9d9ca09000fe16b990da53dee669993d5e934b4ad`;
-- current managed CLI batch including keyboard candidate canonical/live/receipt equality is `sha256:4d7a7df9974195f43b899e3f0762d742d072496a74efd3db283079a9cc43ca53`;
+- the pre-existing local screenshot fix from canonical commit f69179c was retained unchanged in this branch after proving it equals live ~/bin/ss. Remote main lacked this already-working change; it was the sole unrelated batch mismatch. No screenshot behavior was reimplemented;
+- current managed CLI canonical/live/receipt batch is `sha256:eb60334b62d0137b3434290ae85524ce6f88e473da180aa3b48744f87f6b54c9`; helpme-before-shortcuts backup is `/home/asyraf/.local/state/arch-blueprint/helpme-shortcuts.laI6EW64/helpme`;
 - CLI regression suite: 19/21 PASS, two Bash integration failures in unchanged baseline (`test_essential_shell_integrations`: hardcoded `/home/asyraf/.local/bin`; `test_optional_providers_may_be_absent`: unconditional optional-provider calls). Audio/brightness tests PASS. Do not claim suite GREEN or change unrelated shell scope;
 - read-only mapping additionally found native UMA carveout options 512 MB/1/2/4/6 GB, current index 0 with 512 MiB VRAM. No write; changes require next boot and separate recovery/proof;
 - power idle config now reads display-off 10 minutes / suspend 30 minutes. Historical 3/10 references below describe earlier default/proof, not authority to reset this live preference;
-- direct X11 access and camera/DRM/accel device nodes are unavailable to this execution namespace; persisted host proof and exposed sysfs remain usable. Do not mistake this for missing hardware.
+- full-access execution now reaches X11 and PipeWire. Read-only proof: eDP-1 primary 1920x1200 at 60.00Hz; DPMS enabled Off=600; PipeWire 1.6.9 default hardware sink 57/source 58 and no filters. Runtime node IDs are generated, not portable constants. Prior namespace-access limitation below is historical;
 
 A genuinely fresh Arch target is now running on the UM3406GA and the first clean reconstruction is in progress.
 
@@ -178,7 +180,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Wait for the operator's keyboard CLI decision and A/B/C results; adjust only the keyboard candidate to the selected semantics, then append helpme only after confirmed success. Wallpaper auto-on observation may arrive independently; if it fails, return focus to its startup path. Mic analysis found an already-installed native RNNoise filter-chain example/plugin, but actual routing is not accessible from this namespace. Ask its CLI/routing choice before implementing audio. Do not claim pending tests GREEN.
+Publish the shortcut/checklist checkpoint, then implement the selected boot-default lifecycle inside existing bat, without new public CLI, full24 timer or duplicate daemon. Prove the unchanged legacy argument semantics, one reset per boot, preservation of same-boot changes, unavailable interface failures, then ask for operator behavior/reboot proof while continuing independent checklist work. Audio remains in checklist order, not selected by the earlier example. Do not claim pending tests GREEN.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 
