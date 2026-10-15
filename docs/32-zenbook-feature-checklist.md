@@ -98,7 +98,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Hotkeys/media/OSD | ASUS Optimization/OSD | G canonical bindings/watcher | Openbox/playerctl/Dunst | Existing | Tidak perlu service OEM | Rendah | — |
 | Wi-Fi/6E | MT7922, tiga band | G driver/network workflow | Existing NetworkManager | wifi existing | Linux 6GHz channel/throughput belum proof | Rendah | — |
 | Wi-Fi SmartConnect | Prioritas known router/hotspot | G runtime lokasi/Internet diterima; V lifecycle lanjut | libnm scan/activate/connectivity + bounded timer | Tanpa CLI baru; otomatis | Actual failure/hotspot-ON/reboot tetap terpisah | Sedang | 3 selesai runtime |
-| TaskFirst | Prioritas workload tercatat di capability map | V use case diterima; WMM/FQ native tersedia | Existing mac80211 FQ/CoDel + DSCP/WMM; tambahan hanya jika gap terbukti | Otomatis, tanpa CLI | Aplikasi/marking trafik, bottleneck dan manfaat saat call+download | Sedang–tinggi | 3 aktif #63 |
+| TaskFirst | Prioritas workload tercatat di capability map | V load/pause proof; TCP/UDP teramati DSCP0 | Existing FQ/WMM; kandidat shaping/fairness diuji terisolasi | Otomatis, tanpa CLI/per-app setup | Latency naik saat download; lokasi antrean/kualitas call belum konklusif | Sedang–tinggi | 3 aktif #63 |
 | Mobile hotspot | UI tersedia; legacy Hosted Network No | G AP/DHCP/internet diterima; V OFF-ON C | NM shared + owned AP + scoped Docker USER rules | hotspot on/off | Internet fix diterima; OFF-ON C/5GHz/Ethernet/resume terpisah | Sedang | 3 aktif |
 | Cast/Wireless Display | Driver Windows melaporkan supported | V | Miracast userspace candidate | cast on/off | P2P/capture/encoder/receiver nyata | Sedang | 3 |
 | Bluetooth | Controller tersedia | G boot daemon, radio manual OFF | Existing BlueZ/rfkill | bt existing | Jangan auto-on | Rendah | — |
@@ -589,3 +589,34 @@ Progress snapshot16October: about50% of relevant parity domains have a working L
 - [ ]Operator membandingkan call+download dengan kondisi yang setara, lalu helpme di bagian bawah setelah diterima. Synthetic queue test bukan proof kualitas panggilan atau kendali bandwidth perangkat lain.
 
 Belum ada CLI/deployment/enablement TaskFirst; tahap ini menemukan apa yang sudah tersedia dan apa yang benar-benar perlu ditambah.
+
+#### Uji panggilan + download,16Oktober
+
+Operator mengonfirmasi siap uji dan kemudian download dijeda, panggilan tetap aktif. Brave playback/capture native running. Kualitas suara/video belum bisa dinilai operator, jadi belum ada acceptance TaskFirst.
+
+| Ukuran | Download aktif | Download dijeda, call tetap aktif |
+|---|---:|---:|
+| Gateway RTT avg/max |51.250/83.307ms|3.500/12.483ms|
+| Public RTT avg/max |88.962/118.222ms|37.397/43.804ms|
+| ICMP loss tiap target |0/8|0/8|
+| Trafik masuk teramati |~44.2Mbps TCP/IP,20s|~0.947Mbps seluruh link,4s|
+
+Sampel20.002s113379paket, kernel capture drop0; seluruh TCP/UDP teramati DSCP0, terpisah dari4ICMP kontrol DSCP48. Pembacaan hanya10byte awal header jaringan dan agregat; tidak ada payload/alamat/rekaman media disimpan. FQ native sebelum/sesudah tidak mencatat overflow/overmemory, backlog0 pada endpoint; ini tidak meniadakan antrean AP/router. Data menunjukkan tambahan jeda berkaitan dengan beban, bukan kepastian lokasi kemacetan, kapasitas WAN atau jitter panggilan. Saat download dijeda upload masih~24.2Mbps; baseline ini bukan idle dan bukan eksperimen semua variabel tetap.
+
+Proof private taskfirst-load-proof.p3epvevf/aggregates.json; tidak ada perubahan QoS fisik/paket/service baru. Koreksi probe: bare `ss` adalah CLI screenshot existing; gunakan `/usr/bin/ss` untuk jaringan dan sertakan socket UDP unconnected. Hasil awal “idle tidak ada UDP” bukan bukti valid. Jangan mengubah CLI screenshot.
+
+Kandidat CAKE flow isolation/autorate dinilai di namespace lokal dengan trafik sintetis DSCP0 sebelum memilih implementasi; tidak boleh mengubah rate laptop berdasarkan angka throughput sampel atau menyebut hasil fixture sebagai kualitas VC nyata.
+
+#### Pilihan adaptif dan hasil primitive
+
+Operator menetapkan **harus adaptif tanpa pengaturan per-Wi-Fi**, tetap tanpa setup aplikasi/CLI. Static per-profile bandwidth tidak dipilih.
+
+Private netns fixture20Mbps, antrean512KB, satu TCP download dan UDP echo DSCP0 (18detik,6detik warmup):
+
+| Mekanisme | TCP terukur | UDP RTTp95 |
+|---|---:|---:|
+| Tanpa tambahan antrean di client |19.06Mbps|200.06ms|
+| Kernel CAKE autorate-ingress |7.95Mbps|1.65ms|
+| CAKE fixed18Mbps, kontrol pembanding |16.97Mbps|0.84ms|
+
+Hasil bukan network/VC laptop: menunjukkan fairness kernel dapat membantu aliran kecil, tetapi kernel autorate di fixture ini terlalu mengurangi throughput; tidak dipasang live. Semua namespace/proses fixture dihapus dan interface host/qdisc Wi-Fi tetap. Modul ifb/sch_cake bisa tetap loaded, tanpa paket baru atau sysctl/firewall fisik. [Upstream cake-autorate](https://github.com/lynxthecat/cake-autorate) menyediakan feedback load/latency namun meminta min/base/max bandwidth dan beberapa proses; tidak langsung memenuhi policy tanpa angka per-Wi-Fi. Selanjutnya uji feedback RTT/load dan perubahan kapasitas terisolasi sebelum menyatakan kandidat aman.
