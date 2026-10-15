@@ -54,6 +54,17 @@ class KeyboardAuto(unittest.TestCase):
     def close(self):
         pass
 ''' + source[end:]
+        begin, end = source.index('class KeyboardActivity:'), source.index('\n\nclass HardwareEvents:')
+        self.idle = self.root / 'keyboard_idle'
+        self.idle.write_text('0')
+        source = source[:begin] + f'''class KeyboardActivity:
+    def __init__(self):
+        self.path = Path({str(self.idle)!r})
+    def idle(self):
+        return float(self.path.read_text())
+    def close(self):
+        pass
+''' + source[end:]
         self.script = self.root / 'kbd'
         self.script.write_text(source)
         self.script.chmod(0o755)
@@ -132,6 +143,43 @@ path.write_text(value)
         self.call('off')
         self.assertEqual(self.level(), '3')
         self.assertIn('KBD=OFF', self.call().stdout)
+
+    def test_typing_timeout_then_wake_retains_ambient_hysteresis(self):
+        self.call('on')
+        self.idle.write_text('29.9')
+        time.sleep(.3)
+        self.assertEqual(self.level(), '3')
+        self.idle.write_text('30')
+        self.wait_for(lambda: self.record().get('typing_idle') and self.level() == '0')
+        self.assertIn('IDLE', self.call().stdout)
+        # Sensor is now between thresholds: wake must restore ambient3, not
+        # keep the timeout's0 as the remembered ALS target.
+        (self.als / 'in_illuminance_raw').write_text('200')
+        self.idle.write_text('0')
+        self.wait_for(lambda: not self.record().get('typing_idle') and self.level() == '3')
+
+    def test_typing_in_bright_room_stays_off(self):
+        self.call('on')
+        self.idle.write_text('31')
+        self.wait_for(lambda: self.level() == '0')
+        (self.als / 'in_illuminance_raw').write_text('500')
+        self.idle.write_text('0')
+        self.wait_for(lambda: not self.record().get('typing_idle') and self.record().get('lux') == 50)
+        self.assertEqual(self.level(), '0')
+
+    def test_f4_while_timed_out_still_stops_auto(self):
+        self.call('on');self.idle.write_text('31')
+        self.wait_for(lambda: self.level() == '0')
+        (self.led / 'brightness_hw_changed').write_text('1')
+        (self.led / 'brightness').write_text('1')
+        self.wait_for(lambda: self.record().get('state') == 'MANUAL')
+        self.idle.write_text('0');time.sleep(.2)
+        self.assertEqual(self.level(), '1')
+
+    def test_off_while_timed_out_keeps_off(self):
+        self.call('on');self.idle.write_text('31')
+        self.wait_for(lambda: self.level() == '0')
+        self.call('off');self.assertEqual(self.level(), '0')
 
     def test_sensor_transitions_and_hysteresis(self):
         self.call('on')

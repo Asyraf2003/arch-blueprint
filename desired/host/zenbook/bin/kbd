@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Session-scoped ALS keyboard light; firmware F4 always takes precedence."""
 import errno
+import ctypes
 import fcntl
 import json
 import math
@@ -18,6 +19,7 @@ LED = Path('/sys/class/leds/asus::kbd_backlight')
 IIO = Path('/sys/bus/iio/devices')
 SCRIPT = str(Path(__file__).resolve())
 DARK, BRIGHT = 10.0, 30.0  # lux; hysteresis, not claimed as an ASUS threshold
+TYPING_TIMEOUT = 30.0
 
 
 class Unavailable(Exception):
@@ -32,6 +34,7 @@ def usage():
     print('''kbd on   aktifkan lampu otomatis: gelap level 3, terang mati
 kbd off  hentikan otomatis, pertahankan level lampu saat ini
 F4: hentikan auto dan pertahankan level manual.
+Auto mati setelah 30 detik tidak mengetik; mengetik lagi mengikuti cahaya.
 Setiap startx memulai auto lagi. Contoh: kbd on''')
 
 
@@ -92,6 +95,75 @@ def write_level(value):
         raise Unavailable('tulis LED gagal; periksa izin sudo/interface. ' + result.stderr.strip())
     if level() != value:
         raise Unavailable('readback LED tidak cocok.')
+
+
+class KeyboardActivity:
+    """XI2 raw-key headers only: never fetch a keycode, text or cookie payload."""
+    class Cookie(ctypes.Structure):
+        _fields_ = [('type', ctypes.c_int), ('serial', ctypes.c_ulong),
+                    ('send_event', ctypes.c_int), ('display', ctypes.c_void_p),
+                    ('extension', ctypes.c_int), ('evtype', ctypes.c_int),
+                    ('cookie', ctypes.c_uint), ('data', ctypes.c_void_p)]
+
+    class Event(ctypes.Union):
+        _fields_ = [('pad', ctypes.c_long * 24)]
+
+    class Mask(ctypes.Structure):
+        _fields_ = [('deviceid', ctypes.c_int), ('mask_len', ctypes.c_int),
+                    ('mask', ctypes.POINTER(ctypes.c_ubyte))]
+
+    def __init__(self):
+        self.display = None
+        self.x = ctypes.CDLL('libX11.so.6')
+        xi = ctypes.CDLL('libXi.so.6')
+        self.x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+        self.x.XOpenDisplay.restype = ctypes.c_void_p
+        self.x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+        self.x.XDefaultRootWindow.restype = ctypes.c_ulong
+        self.x.XQueryExtension.argtypes = [ctypes.c_void_p, ctypes.c_char_p,
+                                          ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+        self.x.XPending.argtypes = [ctypes.c_void_p]
+        self.x.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.POINTER(self.Event)]
+        self.x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        self.x.XCloseDisplay.argtypes = [ctypes.c_void_p]
+        xi.XIQueryVersion.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+        xi.XISelectEvents.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(self.Mask), ctypes.c_int]
+        self.display = self.x.XOpenDisplay(None)
+        if not self.display:
+            raise Unavailable('X11 tidak dapat dibuka untuk timeout keyboard.')
+        try:
+            opcode, event, error = ctypes.c_int(), ctypes.c_int(), ctypes.c_int()
+            major, minor = ctypes.c_int(2), ctypes.c_int(0)
+            if not self.x.XQueryExtension(self.display, b'XInputExtension', ctypes.byref(opcode), ctypes.byref(event), ctypes.byref(error)):
+                raise Unavailable('XInput2 tidak tersedia; tidak mengganti dengan idle mouse.')
+            if xi.XIQueryVersion(self.display, ctypes.byref(major), ctypes.byref(minor)) != 0:
+                raise Unavailable('XInput2 >=2.0 diperlukan untuk timeout keyboard.')
+            self.opcode = opcode.value
+            # XIAllMasterDevices=1; XI_RawKeyPress=13, XI_RawKeyRelease=14.
+            bits = (ctypes.c_ubyte * 2)(0, (1 << 5) | (1 << 6))
+            mask = self.Mask(1, 2, bits)
+            if xi.XISelectEvents(self.display, self.x.XDefaultRootWindow(self.display), ctypes.byref(mask), 1) != 0:
+                raise Unavailable('subscription aktivitas keyboard gagal.')
+            self.x.XSync(self.display, 0)
+            self.last = time.monotonic()
+        except BaseException:
+            self.close()
+            raise
+
+    def idle(self):
+        event = self.Event()
+        while self.x.XPending(self.display):
+            self.x.XNextEvent(self.display, ctypes.byref(event))
+            header = ctypes.cast(ctypes.byref(event), ctypes.POINTER(self.Cookie)).contents
+            if header.type == 35 and header.extension == self.opcode and header.evtype in (13, 14):
+                self.last = time.monotonic()
+            # No XGetEventData: keycode/content is never requested or retained.
+        return time.monotonic() - self.last
+
+    def close(self):
+        if self.display:
+            self.x.XCloseDisplay(self.display)
+            self.display = None
 
 
 class HardwareEvents:
@@ -209,15 +281,17 @@ def watch(root, token):
         signal.signal(signal.SIGINT, terminate)
         signal.signal(signal.SIGHUP, terminate)
         signal.signal(signal.SIGUSR1, terminate)
-        events = None
+        events = keys = None
         previous = last = None
         writing = False
         can_restore = True
         manual = False
         try:
             path = sensor()
+            keys = KeyboardActivity()
             events = HardwareEvents()
             previous = last = level()
+            ambient = previous
             record['previous'] = previous
             next_sample = 0.0
             while not stopping:
@@ -229,9 +303,15 @@ def watch(root, token):
                 if events.changed() or level() != last or not trigger_idle():
                     raise Manual()
                 now = time.monotonic()
+                idle = keys.idle()
+                timed_out = idle >= TYPING_TIMEOUT
+                if timed_out != record.get('typing_idle', False):
+                    next_sample = 0.0
                 if now >= next_sample:
                     value = lux(path)
-                    wanted = target(value, last)
+                    # Keep ALS hysteresis independent of timeout's temporary0.
+                    ambient = target(value, ambient)
+                    wanted = 0 if timed_out else ambient
                     if wanted != last:
                         # Re-check immediately before writing after the sensor read.
                         if events.changed() or level() != last or not trigger_idle():
@@ -240,7 +320,8 @@ def watch(root, token):
                         write_level(wanted)
                         last = wanted
                         writing = False
-                    record.update(state='AUTO', lux=value, level=last)
+                    record.update(state='AUTO', lux=value, level=last,
+                                  typing_idle=timed_out, timeout_seconds=TYPING_TIMEOUT)
                     save(root, record)
                     next_sample = now + 1.0
                 time.sleep(0.1)
@@ -250,6 +331,8 @@ def watch(root, token):
         except (Unavailable, OSError, ValueError, subprocess.SubprocessError) as exc:
             record.update(state='UNAVAILABLE', reason=str(exc))
         finally:
+            if keys is not None:
+                keys.close()
             if preserve and record.get('state') == 'AUTO':
                 can_restore = False
                 record.update(state='OFF', reason='Auto OFF; level lampu dipertahankan.')
@@ -297,7 +380,8 @@ def run(args):
             if state == 'UNAVAILABLE':
                 raise Unavailable(record.get('reason', 'worker gagal.'))
             path = sensor()
-            print(f'KBD={state} level={level()} cahaya={lux(path):.1f} lux')
+            idle = ' IDLE (30 detik tidak mengetik)' if record.get('typing_idle') and state == 'AUTO' else ''
+            print(f'KBD={state} level={level()} cahaya={lux(path):.1f} lux{idle}')
             usage()
             return
         if args == ['off']:

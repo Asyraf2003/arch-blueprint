@@ -4,12 +4,14 @@ on:
     paths:
       - "desired/host/zenbook/bin/kbd"
       - "tests/test-kbd-auto.py"
+      - "tests/native-kbd-activity.py"
       - ".github/workflows/kbd-auto.yml"
   push:
     branches: [main]
     paths:
       - "desired/host/zenbook/bin/kbd"
       - "tests/test-kbd-auto.py"
+      - "tests/native-kbd-activity.py"
       - ".github/workflows/kbd-auto.yml"
 jobs:
   lifecycle-recovery:
@@ -18,3 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Isolated ALS, LED and session lifecycle
         run: python3 tests/test-kbd-auto.py
+      - name: Install native keyboard-only test providers
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xdotool libxi6
+      - name: Native keyboard versus pointer activity on a private X server
+        run: python3 tests/native-kbd-activity.py
