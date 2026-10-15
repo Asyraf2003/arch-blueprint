@@ -2,7 +2,7 @@
 
 Updated: 2026-10-15
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: AI MIC RUNTIME ACCEPTED / GESTURE PROOF NEXT / STARTUP AND REBOOT OBSERVATIONS PENDING
+Status: AI MIC RUNTIME ACCEPTED / GESTURES ACCEPTED / KBD AUTO POLICY PENDING / STARTUP AND REBOOT OBSERVATIONS PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -201,7 +201,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-EPP and Night Light runtime accepted; helpme appended after each. Night Light published as PR #37 and all CI checks PASS. Operator described existing NumberPad corners (right hold~1s ON, left taps normal/max brightness, right tap OFF); those are now documented in upper helpme (Issue #38), driver unchanged; documentation is pushed as90ec123 / PR #39. Touchpad pointer toggle remains unselected. AI mic command/policy implemented and native routing proof PASS (Issue #40); operator reports AI success; helpme appended after acceptance. Publish accepted proof; return focus if a later failure is reported. OBS A/B guidance has been given; routing choice is already implemented, so do not ask it again. AI mic is published as PR #41; routing-recovery, contracts and GitGuardian CI PASS. Gesture verify now PASS (config equality, native daemon enabled/active, matching autostart block, exactly one client); operator answered “berhasil” for3-finger actions and4-finger workspace switching. Document existing shortcuts in upper helpme, no new wrapper. Continue checklist with the next decision-bearing gaps (Sleep Assistant drain/storage, then safe display/input features), asking only unresolved operator policy/CLI choices. Real boot observation for bat and auto-on startup observation for wallpaper may arrive independently; return focus if any feature fails. Native shortcuts are already documented. Do not claim pending tests GREEN.
+EPP and Night Light runtime accepted; helpme appended after each. Night Light published as PR #37 and all CI checks PASS. Operator described existing NumberPad corners (right hold~1s ON, left taps normal/max brightness, right tap OFF); those are now documented in upper helpme (Issue #38), driver unchanged; documentation is pushed as90ec123 / PR #39. Touchpad pointer toggle remains unselected. AI mic command/policy implemented and native routing proof PASS (Issue #40); operator reports AI success; helpme appended after acceptance. Publish accepted proof; return focus if a later failure is reported. OBS A/B guidance has been given; routing choice is already implemented, so do not ask it again. AI mic is published as PR #41; routing-recovery, contracts and GitGuardian CI PASS. Gesture verify now PASS (config equality, native daemon enabled/active, matching autostart block, exactly one client); operator answered “berhasil” for3-finger actions and4-finger workspace switching. Existing3/4-finger shortcuts are now documented in upper helpme, no new wrapper/config/service changes; helpme backup /home/asyraf/.local/state/arch-blueprint/helpme-gestures.4e9wkfbm. Continue checklist with the next decision-bearing gaps (Sleep Assistant drain/storage, then safe display/input features), asking only unresolved operator policy/CLI choices. Real boot observation for bat and auto-on startup observation for wallpaper may arrive independently; return focus if any feature fails. Native shortcuts are already documented. Do not claim pending tests GREEN.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 
@@ -240,3 +240,5 @@ AI mic next decision: operator selected exactly `ai mic on/off` and asked if OBS
 NumberPad helpme current canonical/live/receipt identity after documentation: sha256:e8f24c9915ecfbd4f718acecaa2908235a35d1172ffb1f58de624d3b39f76b3c.
 
 Gesture proof update15October: `bash desired/host/zenbook/gesture/reconcile.sh verify` returned TOUCHEGG_CLIENT=PASS and OPENBOX_GESTURE_VERIFY=PASS. This closes config/service/materialization verification; operator subsequently reported runtime3/4-finger success. A separate next-startx persistence observation remains pending.
+
+Auto keyboard next: operator selected `kbd auto on/off`. Required startup policy answer still pending: manual activation only vs startx auto. Proposed dark3/light0; F4 pauses auto to preserve manual authority, auto-off restores pre-auto level only when still owned. Probe: ALS raw28 scale0.1 offset0 (2.8lux), keyboard brightness3/max3; native LED triggers contain no ALS trigger. One sample is not threshold validation. No keyboard setting/script applied yet.

@@ -85,7 +85,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Touchpad dasar | ASUP1415 Precision Touchpad | G tap/accel 0.7 CLOSED | Existing libinput/Xorg | Existing | Jangan dibuat ulang | Rendah | — |
 | Touchpad toggle | MyASUS lock/unlock | H, belum dipilih operator | XInput exact physical device | Belum dipilih | Jawaban operator menjelaskan NumberPad; jangan disable virtual device keliru | Sedang | 2 opsional |
 | NumberPad | OEM filter/service/hardware | G protocol/UX/reboot CLOSED | Existing driver/custom policy | Existing corner UX | CLI toggle hanya bila interface terbukti | Sedang | — |
-| Gestures | Precision Touchpad | G/V 3 jari; 4 jari/replay pending | Existing Touchégg/Openbox | gestur bila perlu | Persistence dan 4-finger proof | Rendah–sedang | 2 |
+| Gestures | Precision Touchpad | G runtime3/4jari diterima; V restart sesi | Existing Touchégg/Openbox | Tanpa CLI baru; shortcut helpme | Observasi next-startx persistence terpisah | Rendah–sedang | 2 selesai runtime |
 | Fn Lock | UI MyASUS | V no checked sysfs fnlock | Firmware/interface native bila ada | UNAVAILABLE sementara | Tidak memaksa ACPI | Sedang | 3 |
 | Keyboard backlight manual | UI/Fn firmware | G F4 + LED 0..3 + OSD | Firmware dan watcher existing | Tidak ada wrapper baru; dokumentasi F4 | Operator menolak kbd karena redundan; kandidat dihapus | Rendah | — |
 | ALS | Sensor ambient untuk keyboard | H IIO als/raw/scale | Pembacaan illuminance | Kebutuhan internal auto | Mapping lux dan ambang | Rendah | 2 |
@@ -265,3 +265,7 @@ Uji operator OBS: satu input perangkat Default, filter noise suppression OBS dim
 Gestures15October: existing reconciler verify PASS (canonical/live config and startup block, service enabled/active, exactly one client). Operator A/B/C question sent for3-finger show/restore/app switch and4-finger desktop next/previous. No new CLI or implementation change; behavioral/persistence gaps remain until observed.
 
 AI mic PR #41 CI PASS: routing-recovery, contracts, GitGuardian. Runtime diterima operator; tidak auto-merge.
+
+Gestures [Issue #42](https://github.com/Asyraf2003/arch-blueprint/issues/42) accepted: operator menjawab “berhasil” pada3-jari show/restore/app switch dan4-jari next/previous desktop. Shortcut ditambah di INPUT / MEDIA helpme, tanpa CLI/config/service baru. Config/native service/client verify sudah PASS. Teks helpme selain sisipan tetap sama, canonical/live cocok. Backup `/home/asyraf/.local/state/arch-blueprint/helpme-gestures.4e9wkfbm`. Observasi restart sesi berikutnya belum diklaim dari uji runtime.
+
+Auto keyboard: operator meminta `kbd auto on/off`, berbeda dari penolakan wrapper manual sebelumnya. Policy startup/manual-override masih ditanyakan: gelap3/terang0, F4 membatalkan auto agar tidak bertarung. Native probe yang menentukan mekanisme: ALS name=als raw28 scale0.1 offset0 (~2.8lux saat probe), LED max3 current3; trigger native tidak menyediakan ALS. Userspace loop hanya bila policy diterima, tanpa service/package baru. Jangan menganggap satu sample sensor sebagai ambang tervalidasi.
