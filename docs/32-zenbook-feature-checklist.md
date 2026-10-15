@@ -97,7 +97,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Keyboard timeout | UI sleep timeout | G fixtures/native/operator “ok bisa” | Existing kbd + native XInput2 typing-only idle | kbd on/off existing | Reboot/resume extended observation belum diklaim | Sedang | 3 selesai runtime |
 | Hotkeys/media/OSD | ASUS Optimization/OSD | G canonical bindings/watcher | Openbox/playerctl/Dunst | Existing | Tidak perlu service OEM | Rendah | — |
 | Wi-Fi/6E | MT7922, tiga band | G driver/network workflow | Existing NetworkManager | wifi existing | Linux 6GHz channel/throughput belum proof | Rendah | — |
-| Wi-Fi SmartConnect | Prioritas known router/hotspot | U sebagian native | NM priority/roaming | wifi smart bila perlu | Prioritas != selalu sinyal terkuat | Sedang | 3 |
+| Wi-Fi SmartConnect | Prioritas known router/hotspot | U auto handover dipilih; persiapan | libnm scan/activate/connectivity + bounded timer | Tanpa CLI baru; otomatis | Native autoconnect tidak pindah active profile; perlu2 Wi-Fi terlihat untuk proof | Sedang | 3 aktif |
 | TaskFirst | Prioritas workload | U | tc/qdisc/classification | qos on/off/1..N | Bottleneck/use case dan manfaat terukur | Sedang–tinggi | 3 |
 | Mobile hotspot | UI tersedia; legacy Hosted Network No | G AP/DHCP/internet diterima; V OFF-ON C | NM shared + owned AP + scoped Docker USER rules | hotspot on/off | Internet fix diterima; OFF-ON C/5GHz/Ethernet/resume terpisah | Sedang | 3 aktif |
 | Cast/Wireless Display | Driver Windows melaporkan supported | V | Miracast userspace candidate | cast on/off | P2P/capture/encoder/receiver nyata | Sedang | 3 |
@@ -520,3 +520,15 @@ Rekomendasi konteks non-game: baseline512MiB belum terbukti kurang;1GB juga masu
 - [ ]Real next-boot/startx, suspend/resume,5GHz/Ethernet and Docker-restart observation; fixtures do not close these.
 
 Lifecycle/apply/verify/disable/recovery and native private profile ownership are in `desired/host/zenbook/hotspot/README.md`. 6GHz and no-IR/DFS channels return UNAVAILABLE; no regulatory override. Existing wifi/bt semantics unchanged. Removing CLI alone does not stop AP or erase native credentials. Docker policy retained: see [official Docker forwarding guidance](https://docs.docker.com/engine/network/firewall-iptables/#allow-forwarding-between-host-interfaces).
+
+## SmartConnect otomatis — keputusan16Oktober
+
+[Issue #61](https://github.com/Asyraf2003/arch-blueprint/issues/61). Operator meminta cek jaringan tersimpan yang dapat dipakai lalu pindah otomatis ke sinyal lebih kuat, tanpa CLI baru. Menyetujui>=15 poin selama2 pemindaian baru, cooldown5menit dan fallback jika internet gagal. Secara eksplisit mengizinkan perpindahan saat hotspot ON; AP perlu dijeda/dipulihkan pada kanal baru, dengan risiko VC/HP terputus sesaat yang sudah disampaikan.
+
+- [x]Official NM autoconnect hanya memilih ketika device tidak aktif; tidak mengganti active profile. Priority saja bukan padanan fitur yang diminta.
+- [x]Native libnm/PyGObject dan connectivity checker tersedia, enabled; current IPv4 FULL. No new package prerequisite.
+- [x]Fresh scan accepted/completed:5 saved infrastructure profiles,9 cached APs, hanya1 saved profile cocok AP visible. Dua jaringan lain yang disebut operator tidak terlihat dengan SSID yang sama; profile tidak hidden/band/BSSID/device locked. Riwayat tersimpan tidak berarti AP saat ini tersedia.
+- [ ]Implement bounded hidden helper/native timer and files-only lifecycle; no extra public CLI/framework.
+- [ ]Fixture selection/scan freshness/manual takeover/rollback/hotspot coordination proof.
+- [ ]Real two-network handover, internet fallback and hotspot recovery proof; prerequisite second visible eligible saved Wi-Fi.
+- [ ]Default automatic enablement/reconstruction proof and operator acceptance before helpme append.
