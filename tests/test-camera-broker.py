@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -137,43 +138,50 @@ class CameraBroker(unittest.TestCase):
         cv = Mock()
         with self.assertRaisesRegex(cam.Unavailable, 'checksum'):
             cam.load_model(cv)
-        cv.dnn.readNetFromONNX.assert_not_called()
+        cv.dnn.readNetFromTFLite.assert_not_called()
 
     def test_checked_canonical_model_loads_cpu_primitive_without_opencl(self):
-        self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/pphumanseg.onnx')
+        self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/selfie_segmenter_landscape.tflite')
         cv = Mock()
         cv.__version__ = '5.0.0'
         result = cam.load_model(cv)
-        self.assertIs(result, cv.dnn.readNetFromONNX.return_value)
+        self.assertIs(result, cv.dnn.readNetFromTFLite.return_value)
         cv.setNumThreads.assert_called_once_with(2)
         cv.ocl.setUseOpenCL.assert_called_once_with(False)
-        cv.dnn.readNetFromONNX.assert_called_once_with(str(cam.MODEL), cv.dnn.ENGINE_CLASSIC)
+        cv.dnn.readNetFromTFLite.assert_called_once_with(str(cam.MODEL), cv.dnn.ENGINE_CLASSIC)
         result.setPreferableBackend.assert_called_once_with(cv.dnn.DNN_BACKEND_OPENCV)
         result.setPreferableTarget.assert_called_once_with(cv.dnn.DNN_TARGET_CPU)
 
+    def test_missing_tflite_loader_is_unavailable_before_loading_model(self):
+        self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/selfie_segmenter_landscape.tflite')
+        cv = Mock()
+        del cv.dnn.readNetFromTFLite
+        with self.assertRaisesRegex(cam.Unavailable, 'TFLite loader tidak tersedia'):
+            cam.load_model(cv)
+
     def test_opencv4_uses_native_classic_signature(self):
-        self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/pphumanseg.onnx')
+        self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/selfie_segmenter_landscape.tflite')
         cv = Mock()
         cv.__version__ = '4.13.0'
         cam.load_model(cv)
-        cv.dnn.readNetFromONNX.assert_called_once_with(str(cam.MODEL))
+        cv.dnn.readNetFromTFLite.assert_called_once_with(str(cam.MODEL))
 
     def test_opencv5_without_classic_never_falls_back_to_auto(self):
-        self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/pphumanseg.onnx')
+        self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/selfie_segmenter_landscape.tflite')
         cv = Mock()
         cv.__version__ = '5.0.0'
         del cv.dnn.ENGINE_CLASSIC
         with self.assertRaisesRegex(cam.Unavailable, 'classic engine tidak tersedia'):
             cam.load_model(cv)
-        cv.dnn.readNetFromONNX.assert_not_called()
+        cv.dnn.readNetFromTFLite.assert_not_called()
 
     def test_missing_edge_filter_is_unavailable_before_model_load(self):
-        self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/pphumanseg.onnx')
+        self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/selfie_segmenter_landscape.tflite')
         cv = Mock()
         cv.ximgproc = SimpleNamespace()
         with self.assertRaisesRegex(cam.Unavailable, 'guided filter tidak tersedia'):
             cam.load_model(cv)
-        cv.dnn.readNetFromONNX.assert_not_called()
+        cv.dnn.readNetFromTFLite.assert_not_called()
 
     def test_portrait_does_not_spread_foreground_colour_into_background(self):
         import cv2 as cv
@@ -210,16 +218,16 @@ class CameraBroker(unittest.TestCase):
             self.skipTest('native cv2/numpy not available on this runner')
         frame = np.repeat(((np.indices((48, 64)).sum(axis=0) % 2) * 255)
                           .astype(np.uint8)[:, :, None], 3, axis=2)
-        output = np.zeros((1, 2, 192, 192), np.float32)
+        output = np.zeros((1, 1, 144, 256), np.float32)
         net = Mock()
         net.forward.return_value = output
         with patch.object(cam, 'WIDTH', 64), patch.object(cam, 'HEIGHT', 48):
             background = cam.blur(cv, np, net, frame)
             self.assertLess(float(background.var()), float(frame.var()) / 4)
-            output[0, 1] = 1
+            output[0, 0] = 1
             foreground = cam.blur(cv, np, net, frame)
             self.assertLessEqual(int(np.abs(foreground.astype(int) - frame.astype(int)).max()), 1)
-            output[0, 1, 0, 0] = np.nan
+            output[0, 0, 0, 0] = np.nan
             with self.assertRaisesRegex(cam.Unavailable, 'output model tidak valid'):
                 cam.blur(cv, np, net, frame)
 
@@ -354,6 +362,51 @@ class CameraBroker(unittest.TestCase):
             os.fstat(unrelated)
         finally:
             os.close(unrelated)
+
+    def test_slow_inference_consumes_latest_frame_instead_of_fifo_backlog(self):
+        import numpy as np
+
+        def producer(instance, *_):
+            code = ('import os,time\n'
+                    'for i in range(200):\n'
+                    ' os.write(1, bytes([i])*48)\n'
+                    ' time.sleep(.005)\n')
+            instance.child = subprocess.Popen([sys.executable, '-c', code],
+                                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            instance.pidfd = os.pidfd_open(instance.child.pid)
+            instance.log = tempfile.TemporaryFile(mode='w+')
+            instance.buffer = bytearray()
+            os.set_blocking(instance.child.stdout.fileno(), False)
+            instance.poller = cam.select.poll()
+            instance.poller.register(instance.child.stdout, cam.select.POLLIN | cam.select.POLLHUP)
+            instance.deadline = time.monotonic() + 4
+
+        with patch.object(cam, 'WIDTH', 4), patch.object(cam, 'HEIGHT', 4), \
+                patch.object(cam.Capture, '__init__', producer):
+            capture = cam.LatestCapture('/fixture', self.root, np)
+            try:
+                first = capture.frame(np)
+                self.assertIsNotNone(first)
+                # Deliberately slow the inference consumer, not the producer.
+                time.sleep(.12)
+                latest, received = capture.frame(np)
+                self.assertGreater(int(latest[0, 0, 0]), int(first[0][0, 0, 0]) + 8)
+                self.assertGreater(capture.dropped, 8)
+                self.assertLess(time.monotonic() - received, .06)
+                self.assertEqual(latest.min(), latest.max(), 'no partial/mixed frame')
+            finally:
+                capture.close()
+            self.assertFalse(capture.reader.is_alive())
+            capture.close()
+
+    def test_latest_reader_failure_never_returns_a_stale_frame_as_success(self):
+        import numpy as np
+        capture = cam.LatestCapture.__new__(cam.LatestCapture)
+        capture.condition = cam.threading.Condition()
+        capture.latest = (np.zeros((2, 2, 3), np.uint8), time.monotonic())
+        capture.error = 'fixture capture stopped'
+        with self.assertRaisesRegex(cam.Unavailable, 'capture stopped'):
+            capture.frame(np)
 
     def test_invalid_args_never_launch_worker(self):
         with patch.dict(os.environ, XDG_RUNTIME_DIR=str(self.root)), \

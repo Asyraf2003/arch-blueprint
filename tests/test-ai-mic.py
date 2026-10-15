@@ -37,6 +37,10 @@ class Routing(unittest.TestCase):
         self.calls = []
         self.fail_move = False
         self.raw_serial = 58
+        self.controls = dict(ai.MIC_CONTROLS)
+        self.capture_serial = 200
+        self.capture_owner = 99
+        self.fail_controls = False
         base = self.root/'base.conf'; base.write_text('context.modules = [\n]\n')
         plugin = self.root/'plugin.so'; plugin.touch()
         for target, value in [('command', self.command), ('graph', self.graph),
@@ -55,6 +59,12 @@ class Routing(unittest.TestCase):
                 'media.class': 'Audio/Source', 'audio.channels': 2, 'node.virtual': name != RAW}}))
         entries = [] if self.preference is None else [dict(subject=0, key='default.configured.audio.source', value={'name': self.preference})]
         result.append(dict(type='PipeWire:Interface:Metadata', props={'metadata.name': 'default'}, metadata=entries))
+        if self.running:
+            result.append(dict(id=88, type='PipeWire:Interface:Client', info={'props': {
+                'application.process.id': self.capture_owner}}))
+            result.append(dict(id=89, type='PipeWire:Interface:Node', info={'props': {
+                'node.name': ai.CAPTURE, 'client.id': 88, 'object.serial': self.capture_serial},
+                'params': {'Props': [{'params': [x for pair in self.controls.items() for x in pair]}]}}))
         return result
 
     def command(self, *args):
@@ -81,6 +91,13 @@ class Routing(unittest.TestCase):
         elif args[0] == 'pw-metadata':
             self.preference = json.loads(args[-2])['name']
             self.default = self.preference if self.preference in self.sources else RAW
+        elif args[:2] == ('pw-cli', 'set-param'):
+            self.assertEqual(args[2:4], ('89', 'Props'))
+            values = json.loads(args[4])['params']
+            self.controls.update(zip(values[::2], values[1::2]))
+            if self.fail_controls:
+                self.fail_controls = False
+                raise ai.Unavailable('fixture controls failure after partial apply')
         else:
             raise AssertionError(f'unexpected command {args}')
         return ''
@@ -175,6 +192,40 @@ class Routing(unittest.TestCase):
     def test_idempotent_on_does_not_spawn_again(self):
         self.invoke('on'); self.invoke('on')
         self.assertEqual(self.starts, 1)
+
+    def test_existing_filter_tuning_keeps_routes_gain_mute_and_pid(self):
+        self.invoke('on')
+        self.controls.update({'rnnoise:VAD Grace Period (ms)': 500,
+                              'rnnoise:Retroactive VAD Grace (ms)': 100})
+        before = (copy.deepcopy(self.sources), copy.deepcopy(self.streams), self.record())
+        self.invoke('on')
+        self.assertEqual(self.controls, ai.MIC_CONTROLS)
+        self.assertEqual((self.sources, self.streams, self.record()), before)
+        self.assertEqual(self.starts, 1)
+
+    def test_tuning_partial_failure_restores_previous_controls(self):
+        self.invoke('on')
+        self.controls['rnnoise:Retroactive VAD Grace (ms)'] = 100
+        before = copy.deepcopy(self.controls)
+        self.fail_controls = True
+        with self.assertRaisesRegex(ai.Unavailable, 'controls failure'):
+            self.invoke('on')
+        self.assertEqual(self.controls, before)
+        self.assertTrue(self.running)
+
+    def test_tuning_refuses_foreign_capture_client(self):
+        self.invoke('on')
+        self.capture_owner = 12345
+        before = len(self.calls)
+        with self.assertRaisesRegex(ai.Unavailable, 'owner kontrol'):
+            self.invoke('on')
+        self.assertFalse(any(call[:2] == ('pw-cli', 'set-param') for call in self.calls[before:]))
+
+    def test_config_sets_zero_extra_lookahead_and_preserves_voice_threshold(self):
+        config = ai.filter_config(RAW)
+        self.assertIn('"Retroactive VAD Grace (ms)" = 0.0', config)
+        self.assertIn('"VAD Grace Period (ms)" = 150.0', config)
+        self.assertIn('"VAD Threshold (%)" = 50.0', config)
 
     def test_lost_provider_recovery_mutes_before_restoring_default(self):
         self.invoke('on'); self.kill()

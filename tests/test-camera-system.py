@@ -143,7 +143,7 @@ class CameraSystem(unittest.TestCase):
     def test_apply_rule_failure_invokes_bounded_recovery(self):
         here = self.root / 'canonical'
         here.mkdir()
-        for name in ('pphumanseg.onnx', 'model.json', 'LICENSE.model', system.RULE_NAME):
+        for name in ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model', system.RULE_NAME):
             (here / name).write_text('fixture payload')
         self.patch('HERE', here)
         self.patch('ASSETS', self.root / 'bin/.ai')

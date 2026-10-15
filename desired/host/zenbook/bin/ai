@@ -15,6 +15,12 @@ CAPTURE = 'blueprint_mic_ai_capture'
 BASE = Path('/usr/share/pipewire/filter-chain.conf')
 PLUGIN = Path('/usr/lib/ladspa/librnnoise_ladspa.so')
 CAMERA = Path(__file__).resolve().with_name('zenbook-camera')
+MIC_CONTROLS = {
+    'rnnoise:VAD Threshold (%)': 50.0,
+    'rnnoise:VAD Grace Period (ms)': 150.0,
+    'rnnoise:Retroactive VAD Grace (ms)': 0.0,
+    'rnnoise:Dry Mix': 0.0,
+}
 
 
 class Unavailable(Exception):
@@ -142,6 +148,54 @@ def save(path, record):
     tmp.replace(path)
 
 
+def mic_controls(items, record):
+    node = node_named(items, CAPTURE)
+    client = next((n for n in items if node and n.get('id') == props(node).get('client.id')
+                   and n['type'].endswith(':Client')), None)
+    if not alive(record) or cookie(items) != record['cookie'] or not node or not client \
+            or int(props(client).get('application.process.id', -1)) != record['pid']:
+        raise Unavailable('owner kontrol RNNoise tidak cocok; tidak mengubah node lain.')
+    values = {}
+    for entry in node.get('info', {}).get('params', {}).get('Props', []):
+        params = entry.get('params', [])
+        values.update(zip(params[::2], params[1::2]))
+    if not MIC_CONTROLS.keys() <= values.keys():
+        raise Unavailable('kontrol RNNoise tidak lengkap; perlu review provider.')
+    return node, {key: values[key] for key in MIC_CONTROLS}
+
+
+def tune_mic(record):
+    """Change only owned DSP controls; keep PID, routes, gain and mute intact."""
+    node, before = mic_controls(graph(), record)
+    if before == MIC_CONTROLS:
+        return
+    identity = (node['id'], props(node).get('object.serial'))
+
+    def write(values):
+        current, _ = mic_controls(graph(), record)
+        if (current['id'], props(current).get('object.serial')) != identity:
+            raise Unavailable('identitas kontrol RNNoise berubah.')
+        params = [value for pair in values.items() for value in pair]
+        command('pw-cli', 'set-param', str(current['id']), 'Props', json.dumps({'params': params}))
+        for _ in range(12):
+            current, actual = mic_controls(graph(), record)
+            if (current['id'], props(current).get('object.serial')) != identity:
+                raise Unavailable('node RNNoise berubah saat readback.')
+            if actual == values:
+                return
+            time.sleep(.02)
+        raise Unavailable('kontrol RNNoise readback tidak cocok.')
+
+    try:
+        write(MIC_CONTROLS)
+    except BaseException as original:
+        try:
+            write(before)
+        except BaseException as recovery:
+            raise Unavailable(f'{original}; RECOVERY_FAILED: {recovery}') from original
+        raise
+
+
 def filter_config(physical):
     base = BASE.read_text()
     # Keep native startup errors visible in the private runtime log.
@@ -159,7 +213,12 @@ def filter_config(physical):
           nodes = [ { type = ladspa name = rnnoise
             plugin = "librnnoise_ladspa"
             label = noise_suppressor_stereo
-            control = { "VAD Threshold (%)" = 50.0 }
+            control = {
+              "VAD Threshold (%)" = 50.0
+              "VAD Grace Period (ms)" = 150.0
+              "Retroactive VAD Grace (ms)" = 0.0
+              "Dry Mix" = 0.0
+            }
           } ]
         }
         capture.props = {
@@ -294,6 +353,7 @@ def run(args):
             if not record.get('ready', True) or not alive(record) or cookie(items) != record['cookie'] or not raw \
                     or props(raw).get('object.serial') != record['serial'] or not source_named(SOURCE):
                 raise Unavailable('receipt belum dipulihkan; jalankan ai mic off dahulu.')
+            tune_mic(record)
             command('pactl', 'set-default-source', SOURCE)
             if current_default() != SOURCE:
                 raise Unavailable('default readback tidak cocok.')
@@ -335,6 +395,7 @@ def run(args):
                     raise Unavailable(f'filter gagal start (exit={child.poll()}): '
                                       + (root / 'filter.log').read_text()[-1800:])
                 time.sleep(0.08)
+            tune_mic(record)
             set_mute(SOURCE, original['mute'])
             command('pactl', 'set-source-volume', SOURCE, '100%')
             command('pactl', 'set-default-source', SOURCE)

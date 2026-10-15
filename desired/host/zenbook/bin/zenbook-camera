@@ -18,14 +18,15 @@ import select
 import signal
 import subprocess
 import sys
+import threading
 import time
 import uuid
 
 SCRIPT = str(Path(__file__).resolve())
 GROUP = 'blueprint-camera'
 LABEL = 'Camera AI'
-MODEL = Path.home() / 'bin/.ai/pphumanseg.onnx'
-MODEL_SHA = '552d8a984054e59b5d773d24b9b12022b22046ceb2bbc4c9aaeaceb36a9ddf24'
+MODEL = Path.home() / 'bin/.ai/selfie_segmenter_landscape.tflite'
+MODEL_SHA = '490e9ea734313e0de10fa0cd9e3c6133e36ea4db2b7a49bde9ef019f72796b8e'
 RGB_PATH = 'pci-0000:63:00.4-usb-0:1:1.0'
 SYSVIDEO = Path('/sys/class/video4linux')
 DEV = Path('/dev')
@@ -175,6 +176,13 @@ class Output:
                     break
                 time.sleep(.1)
             self.fd = os.open(self.node, os.O_RDWR | os.O_NONBLOCK)
+            # set-caps enables sustain_framerate: v4l2loopback repeats the last
+            # buffer with its old timestamp. Own every emitted frame instead.
+            control = (ctypes.c_int * 2)(0x0098F901, 0)
+            fcntl.ioctl(self.fd, 0xC008561C, control)  # VIDIOC_S_CTRL
+            fcntl.ioctl(self.fd, 0xC008561B, control)  # VIDIOC_G_CTRL
+            if control[1] != 0:
+                raise Unavailable('output masih menduplikasi timestamp frame lama.')
             if ctypes.sizeof(Event) != 136:
                 raise Unavailable('ABI event V4L2 belum didukung pada arsitektur ini.')
             subscription = (ctypes.c_uint32 * 8)(CLIENT_USAGE, 0, 1, 0, 0, 0, 0, 0)
@@ -276,6 +284,54 @@ class Capture:
             self.pidfd = None
 
 
+class LatestCapture(Capture):
+    """Drain capture continuously; inference consumes one latest complete frame.
+
+    Never send an unprocessed frame while the AI is busy. A slow consumer skips
+    old frames instead of increasing video delay relative to independent audio.
+    """
+    def __init__(self, source, root, np):
+        super().__init__(source, root)
+        self.condition = threading.Condition()
+        self.halt = threading.Event()
+        self.latest = self.error = None
+        self.dropped = 0
+        self.reader = threading.Thread(target=self._read, args=(np,), daemon=True)
+        self.reader.start()
+
+    def _read(self, np):
+        try:
+            while not self.halt.is_set():
+                frame = super().frame(np)
+                if frame is not None:
+                    with self.condition:
+                        if self.latest is not None:
+                            self.dropped += 1
+                        self.latest = (frame, time.monotonic())
+                        self.condition.notify()
+        except Exception as exc:
+            with self.condition:
+                self.error = str(exc)
+                self.condition.notify()
+
+    def frame(self, np):
+        with self.condition:
+            self.condition.wait_for(lambda: self.latest is not None or self.error is not None,
+                                    timeout=.05)
+            if self.error is not None:
+                raise Unavailable(self.error)
+            result, self.latest = self.latest, None
+            return result
+
+    def close(self):
+        self.halt.set()
+        self.reader.join(timeout=.2)
+        super().close()
+        self.reader.join(timeout=.2)
+        if self.reader.is_alive():
+            raise Unavailable('capture reader belum berhenti; cleanup tidak lengkap.')
+
+
 def capture_exec(parent, source):
     # A fresh interpreter sets parent-death handling before exec; no preexec_fn
     # after OpenCV's thread pool has been created in the parent.
@@ -285,9 +341,11 @@ def capture_exec(parent, source):
     if source != str(raw_source()):
         raise Unavailable('identitas source RGB berubah.')
     args = ['/usr/bin/ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'warning',
+            '-fflags', 'nobuffer', '-flags', 'low_delay', '-probesize', '32', '-analyzeduration', '0',
             '-threads', '2', '-f', 'v4l2', '-input_format', 'mjpeg',
             '-video_size', f'{WIDTH}x{HEIGHT}', '-framerate', str(FPS), '-i', source,
-            '-an', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-threads', '1', 'pipe:1']
+            '-an', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-threads', '1',
+            '-flush_packets', '1', 'pipe:1']
     os.execv(args[0], args)
 
 
@@ -296,30 +354,31 @@ def load_model(cv):
         raise Unavailable('checksum model salah; apply ulang model canonical, tidak fallback raw.')
     if not callable(getattr(getattr(cv, 'ximgproc', None), 'guidedFilter', None)):
         raise Unavailable('OpenCV guided filter tidak tersedia untuk tepi portrait.')
+    if not callable(getattr(cv.dnn, 'readNetFromTFLite', None)):
+        raise Unavailable('OpenCV TFLite loader tidak tersedia untuk model selfie.')
     cv.setNumThreads(2)
     cv.ocl.setUseOpenCL(False)
-    # OpenCV 5 AUTO selects NEW, which misclassifies visible person regions on
-    # this pinned model. CLASSIC restores them on the same unprocessed inputs.
-    # OpenCV 4 already uses the classic engine and lacks the engine argument.
+    # Use the explicitly tested CPU engine for this pinned selfie model.
+    # OpenCV 4 uses the classic engine and lacks the engine argument.
     major = int(cv.__version__.split('.', 1)[0])
     if major >= 5:
         if not hasattr(cv.dnn, 'ENGINE_CLASSIC'):
             raise Unavailable('OpenCV classic engine tidak tersedia; tidak memakai AUTO.')
-        net = cv.dnn.readNetFromONNX(str(MODEL), cv.dnn.ENGINE_CLASSIC)
+        net = cv.dnn.readNetFromTFLite(str(MODEL), cv.dnn.ENGINE_CLASSIC)
     else:
-        net = cv.dnn.readNetFromONNX(str(MODEL))
+        net = cv.dnn.readNetFromTFLite(str(MODEL))
     net.setPreferableBackend(cv.dnn.DNN_BACKEND_OPENCV)
     net.setPreferableTarget(cv.dnn.DNN_TARGET_CPU)
     return net
 
 
 def blur(cv, np, net, frame):
-    blob = cv.dnn.blobFromImage(frame, 1 / 127.5, (192, 192), (127.5,) * 3, swapRB=True)
+    blob = cv.dnn.blobFromImage(frame, 1 / 255, (256, 144), (0,) * 3, swapRB=True)
     net.setInput(blob)
     output = net.forward()
-    if output.shape != (1, 2, 192, 192) or not np.isfinite(output).all():
+    if output.shape != (1, 1, 144, 256) or not np.isfinite(output).all():
         raise Unavailable('output model tidak valid; tidak mengirim raw saat AI ON.')
-    return portrait(cv, np, frame, output[0, 1])
+    return portrait(cv, np, frame, output[0, 0])
 
 
 def portrait(cv, np, frame, probability):
@@ -388,22 +447,29 @@ def watch(root, token):
                     if capture is not None:
                         capture.close()
                         capture = None
-                        output.write(black)
+                    # Keep initial black-frame timestamps fresh without opening
+                    # physical RGB. Otherwise a new reader starts minutes ago.
+                    output.write(black)
                     record.update(active=False, state='READY')
                     save(root / 'owner.json', record)
                     time.sleep(.1)
                     continue
                 if capture is None:
-                    capture = Capture(source, root)
+                    capture = LatestCapture(source, root, np)
                     count, started = 0, time.monotonic()
-                frame = capture.frame(np)
-                if frame is None:
+                sample = capture.frame(np)
+                if sample is None:
                     continue
+                frame, received = sample
+                processing = time.monotonic()
                 if record['enabled']:
                     frame = blur(cv, np, net, frame)
                 output.write(cv.cvtColor(frame, cv.COLOR_BGR2YUV_I420))
                 count += 1
-                record.update(active=True, state='READY', fps=round(count / (time.monotonic() - started), 1))
+                record.update(active=True, state='READY', fps=round(count / (time.monotonic() - started), 1),
+                              queue_ms=round((processing - received) * 1000, 1),
+                              processing_ms=round((time.monotonic() - processing) * 1000, 1),
+                              dropped_frames=capture.dropped)
                 save(root / 'owner.json', record)
         except Exception as exc:
             record.update(state='UNAVAILABLE', reason=str(exc))

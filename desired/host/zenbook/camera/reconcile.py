@@ -107,13 +107,13 @@ def preflight():
         if target.is_symlink() or not target.is_file() or sha(target) != sha(BIN / name):
             raise RuntimeError('materialisasi CLI canonical dahulu: ' + str(target))
     metadata = json.loads((HERE / 'model.json').read_text())
-    if sha(HERE / 'pphumanseg.onnx') != metadata['sha256']:
+    if sha(HERE / 'selfie_segmenter_landscape.tflite') != metadata['sha256']:
         raise RuntimeError('checksum model canonical salah.')
     if RULE.is_symlink() or RULE.exists() and sha(RULE) != sha(HERE / RULE_NAME):
         raise RuntimeError('rule live berbeda; review drift sebelum apply.')
     if ASSETS.is_symlink():
         raise RuntimeError('direktori model live berupa symlink.')
-    for name in ('pphumanseg.onnx', 'model.json', 'LICENSE.model'):
+    for name in ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model'):
         target = ASSETS / name
         if target.is_symlink() or target.exists() and sha(target) != sha(HERE / name):
             raise RuntimeError('asset live berbeda; review drift: ' + str(target))
@@ -134,7 +134,7 @@ def verify(items=None):
         raise RuntimeError('group capture harus tanpa anggota/login operator.')
     if not RULE.is_file() or sha(RULE) != sha(HERE / RULE_NAME):
         raise RuntimeError('rule camera canonical belum diterapkan.')
-    for name in ('pphumanseg.onnx', 'model.json', 'LICENSE.model'):
+    for name in ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model'):
         if not (ASSETS / name).is_file() or sha(ASSETS / name) != sha(HERE / name):
             raise RuntimeError('model/metadata/license belum cocok: ' + name)
     for item in items:
@@ -221,7 +221,7 @@ def apply():
         if group.gr_mem or group.gr_gid in os.getgroups() or os.getgid() == group.gr_gid:
             raise RuntimeError('group capture tidak private; tidak mengubah keanggotaan user.')
         ASSETS.mkdir(parents=True, exist_ok=True, mode=0o700)
-        for name in ('pphumanseg.onnx', 'model.json', 'LICENSE.model'):
+        for name in ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model'):
             target = ASSETS / name
             if not target.exists():
                 temporary = target.with_name(target.name + '.candidate')
