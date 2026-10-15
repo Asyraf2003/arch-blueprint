@@ -22,7 +22,7 @@ Issue utama: [#27](https://github.com/Asyraf2003/arch-blueprint/issues/27). Wall
 - Sambil menunggu, analisis fitur independen berikutnya boleh berjalan.
 - Bila gagal, kembali ke fitur yang gagal dan perbaiki sebelum melanjutkan implementasi.
 - GREEN memerlukan proof sesuai risiko, termasuk konfirmasi operator untuk perilaku visual/audio.
-- Tambahkan fitur ke bagian paling bawah `helpme` hanya sesudah operator mengonfirmasi berhasil. Jangan hapus atau ubah bagian lama.
+- `helpme` hanya untuk perintah/shortcut yang dipakai operator. Tambahkan kontrol baru ke bagian paling bawah sesudah dikonfirmasi berhasil; pertahankan bagian lama. Fitur murni otomatis tanpa kontrol baru (TaskFirst, Smart Wi-Fi, startup Wi-Fi/vault) cukup dicatat di checklist/dokumentasi rekonstruksi, tanpa entri `helpme` atau CLI buatan. Ini memperjelas instruksi awal “setiap fitur”; bagian SmartConnect yang sempat ditambahkan dihapus atas koreksi operator, bukan menghapus bantuan CLI lama.
 - Semua perubahan blueprint dicatat melalui Issue, branch, commit/push dan PR di `Asyraf2003/arch-blueprint`. Jangan merge otomatis.
 - CLI pengguna berada di `~/bin`. Konfigurasi sistem tetap memakai lokasi native Linux. Jangan membuat framework atau service bila primitive yang ada cukup.
 - Existing GREEN dan seluruh semantik `bat`, `vol`, `mic`, `light`, `wifi`, `bt`, serta CLI lain tetap kontrak.
@@ -531,7 +531,7 @@ Lifecycle/apply/verify/disable/recovery and native private profile ownership are
 - [ ]Implement bounded hidden helper/native timer and files-only lifecycle; no extra public CLI/framework.
 - [ ]Fixture selection/scan freshness/manual takeover/rollback/hotspot coordination proof.
 - [ ]Real two-network handover, internet fallback and hotspot recovery proof; prerequisite second visible eligible saved Wi-Fi.
-- [ ]Default automatic enablement/reconstruction proof and operator acceptance before helpme append.
+- [ ]Default automatic enablement/reconstruction proof and operator acceptance; no helpme entry for this automatic-only feature.
 
 ### Koreksi SmartConnect setelah Wi-Fi kedua terlihat
 
@@ -569,7 +569,7 @@ Operator mengizinkan aktif otomatis/default tanpa CLI dan akan menguji5GHz↔2.4
 - [x]16 policy/failure tests dan7 deployment/reconstruction/recovery tests PASS. Installed-libnm/current connectivity/hash/hotspot coordinator API proof PASS. Fresh aggregate reconstruction enables default; existing deployment only verifies, preserves manual disable and running handover, refuses incomplete/drifted files.
 - [x]Native files apply/verify + default automatic enable PASS; first strict state0700 guard caught0755 parent without network write, fixed owned parent/reapplied; service SETTLING success then exits MainPID0. Synthetic non-group gate stops timer; root dispatcher restores timer for current group, network activation unchanged.
 - [x]Resource observation: readonly0.114s/~39MiB peak transient RSS; service no-op+postcheck~0.257CPU seconds/~18MiB peak cgroup-accounted memory; worker exits. Not a measured battery saving or real handover cost.
-- [x]Operator location/handover/Internet report “berhasil”; native journal06:32:56 SWITCHED/Internet verified/cooldown300s corroborates actual handover. WI-FI SMARTCONNECT appended bottom helpme preserving old exact output prefix, complete canonical/live/receipt MATCH. Host aggregate includes accepted reconstruction; native existing reconstruction PASS without network mutation.
+- [x]Operator location/handover/Internet report “berhasil”; native journal06:32:56 SWITCHED/Internet verified/cooldown300s corroborates actual handover. Host aggregate includes accepted reconstruction; native existing reconstruction PASS without network mutation. Entri WI-FI SMARTCONNECT yang sempat ditambahkan dihapus sesuai koreksi operator: fitur murni otomatis tidak masuk helpme. Seluruh bantuan sebelumnya kembali persis; canonical/live/receipt diverifikasi.
 - [ ]Actual failure fallback/hotspot-on handover, next boot/logout and standalone physical session observations remain separate. Sudden-kill unfinished journal fails/stops checks for discussion; no blind network/AP takeover.
 
 Apply/verify/enable/disable/rollback and exact resource/selection limitations: desired/host/zenbook/wifi-smart/README.md. Original absent-files backup and latest materialization proof are in CURRENT_STATE. TaskFirst selected automatic without CLI across common calling apps, no per-app setup; provider/classification/congestion proof is separate #63. No additional traffic rules installed.
@@ -586,7 +586,7 @@ Progress snapshot16October: about50% of relevant parity domains have a working L
 - [x]Persyaratan aplikasi dipisahkan dari policy umum: [Google Meet QoS guidance](https://knowledge.workspace.google.com/admin/meet/meet-qos-best-practices) meminta alasan kemacetan dan penanganan end-to-end sebelum menambah QoS; [Zoom DSCP](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0066617) menjelaskan marking/provisioning tersendiri. Tidak ada klaim satu rule otomatis menjamin semua aplikasi/jaringan. Pertanyaan uji bebas aplikasi+download sudah dikirim, tidak perlu setup per-app.
 - [ ]Pilih mekanisme terkecil setelah gap terbukti. [CAKE upstream manual](https://github.com/iproute2/iproute2/blob/main/man/man8/tc-cake.8) membedakan Diffserv/FQ dari shaping ber-rate; unlimited bukan pengendali bottleneck WAN otomatis dan estimator autorate tidak mengukur link setelahnya. PHY Wi-Fi bukan kecepatan internet. Jangan membatasi jaringan/cafe atau menambah daemon berdasarkan angka tebak.
 - [ ]Jika perlu pengaturan baru: canonical/apply/verify, ownership dan OFF/recovery; uji terisolasi sebelum live, pertahankan SmartConnect/hotspot/network native.
-- [ ]Operator membandingkan call+download dengan kondisi yang setara, lalu helpme di bagian bawah setelah diterima. Synthetic queue test bukan proof kualitas panggilan atau kendali bandwidth perangkat lain.
+- [ ]Operator membandingkan call+download dengan kondisi yang setara, lalu dokumentasikan acceptance/recovery. TaskFirst otomatis tanpa CLI: tidak ada entri helpme, termasuk setelah berhasil. Synthetic queue test bukan proof kualitas panggilan atau kendali bandwidth perangkat lain.
 
 Belum ada CLI/deployment/enablement TaskFirst; tahap ini menemukan apa yang sudah tersedia dan apa yang benar-benar perlu ditambah.
 
@@ -627,8 +627,8 @@ Hasil bukan network/VC laptop: menunjukkan fairness kernel dapat membantu aliran
 - [x]Feedback hanya RTT/load; tidak diberi angka kapasitas router atau profil aplikasi/Wi-Fi. Saat kapasitas sintetis berubah20→8→28Mbps, mean RX pada window yang telah menyesuaikan18.619/7.542/25.708Mbps, mean RTT feedback5.435/8.789/5.845ms. Ini windowed link rate, bukan TCP average seluruh durasi.
 - [x]Canonical repeat72detik(5detik warmup):3350/3350 UDP diterima; RTTavg8.830/p95~36.643/max~99.478ms. Mean TCP15.468Mbps mencakup tiga kapasitas berbeda, sehingga tidak dibandingkan langsung dengan static20Mbps. Ada transient latency saat adaptasi; belum berarti panggilan sempurna.
 - [x]Canonical static controls:19.063Mbps/p95~201.441ms tanpa shaping;6.992Mbps/~2.105ms kernel autorate;16.966Mbps/~0.855ms fixed18Mbps control. Hasil ini menguatkan alasan tidak memakai kernel autorate langsung, bukan memilih static policy yang sudah ditolak operator.
-- [ ]Busy-start/RTT baseline dan kegagalan/blocked ICMP: fixture baru memakai baseline bersih; jangan deploy seolah failure measurement sudah aman.
+- [ ]Busy-start/RTT baseline: counterexample deterministik membuktikan controller belum memenuhi startup saat sibuk. Dengan calibration+6sample RTT200ms dan trafik20Mbps, extra_ms tetap0/rateNone/tidak ada koreksi. Mock run/clock,0network command, proof private busy-start-counterexample.json. Temuan disampaikan ke operator; tahan deployment dan perbaiki akuisisi baseline/fallback otomatis. Kegagalan/blocked ICMP tetap gap terpisah; jangan deploy seolah sudah aman.
 - [ ]Upload/bidirectional/multi-flow, route/roaming/VPN/hotspot coexistence, idle resource/battery cost.
-- [ ]Worker minimum + ownership/journal/foreign-qdisc guards, safe unlimit/bypass saat data gagal, apply/verify/recovery/reconstruction; baru kemudian uji live/operator. Belum ada unit/controller produk atau helpme TaskFirst.
+- [ ]Worker minimum + ownership/journal/foreign-qdisc guards, safe unlimit/bypass saat data gagal, apply/verify/recovery/reconstruction; baru kemudian uji live/operator. Belum ada unit/controller produk. TaskFirst tidak memerlukan entri helpme karena otomatis tanpa CLI.
 
 Private aggregate/source/summary: taskfirst-load-proof.p3epvevf/canonical-fixture*. Skrip canonical dipertahankan untuk eksperimen yang bisa diperiksa ulang; jangan mengaktifkannya sebagai service atau memperluas proof sintetis menjadi klaim semua aplikasi panggilan.

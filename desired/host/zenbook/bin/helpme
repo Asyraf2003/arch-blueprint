@@ -413,11 +413,4 @@ HOTSPOT
   hotspot tanpa argumen menampilkan keadaan dan petunjuk. Tidak autostart.
   Wi-Fi utama tetap terhubung; adaptor yang sama harus memakai kanal yang sama.
   Untuk uji HP, matikan data seluler agar internet benar-benar melalui hotspot.
-
-WI-FI SMARTCONNECT
-  Otomatis memilih antara Wifi deket dan Wifi jauh berdasarkan band/sinyal/internet.
-  Jaringan lain tetap memakai NetworkManager biasa, tanpa pemeriksaan tambahan.
-  Perpindahan menunggu bukti stabil dan cooldown 5 menit; bukan tes kecepatan.
-  Tidak ada CLI baru: wifi status, wifi list dan wifi connect tetap berlaku.
-  Berpindah Wi-Fi bisa memutus panggilan sesaat; hotspot harus mendukung kanal baru.
 HELP
