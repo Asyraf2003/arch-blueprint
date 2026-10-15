@@ -56,3 +56,7 @@ thunar --daemon &
 # BEGIN arch-blueprint automatic keyboard backlight
 "$HOME/bin/kbd" on &
 # END arch-blueprint automatic keyboard backlight
+
+# BEGIN arch-blueprint AI camera
+"$HOME/bin/zenbook-camera" start &
+# END arch-blueprint AI camera

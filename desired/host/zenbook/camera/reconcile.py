@@ -52,8 +52,12 @@ def nodes():
 
 def trigger(items):
     command('sudo', '-n', 'udevadm', 'control', '--reload')
-    for item in items:
-        command('sudo', '-n', 'udevadm', 'trigger', '--action=change', item['sysfs'])
+    targets = [item['sysfs'] for item in items]
+    for node in Path('/sys/class/video4linux').glob('video*'):
+        if (node / 'name').read_text().strip() == 'Camera AI':
+            targets.append(str(node))
+    for target in targets:
+        command('sudo', '-n', 'udevadm', 'trigger', '--action=change', target)
     command('sudo', '-n', 'udevadm', 'settle', '--timeout=5')
 
 
