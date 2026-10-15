@@ -68,7 +68,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Splendid Normal/Vivid | UI dan MyASUS_Splendid | V | Transform warna tervalidasi | warna 1/2 | Tuning ASUS belum diketahui | Sedang | 3 |
 | Eye Care/manual temperature | UI diamati | G filter hangat Linux diterima operator | Redshift/RandR CPU display LUT | malam on/off | Bukan tuning Splendid OEM; jangan tumpuk owner ICC | Rendah–sedang | 2 selesai |
 | E-Reading | UI grayscale | U | Shader/matrix lintas kanal | warna baca on/off | Gamma RGB sederhana tidak cukup | Sedang | 3 |
-| Target Mode | Window aktif normal, area lain redup | U | Compositor/dim/overlay | layar fokus on/off | Coverage area, fokus, fullscreen | Sedang | 3 |
+| Target Mode | Window aktif normal, area lain redup | U native isolated proof PASS; operator pending | X11 XShape overlay + Picom on-demand | fokus on/off | Kenyamanan/real apps; default OFF | Sedang | 3 aktif |
 | HDR | Spesifikasi panel UM3406GA | X desktop Openbox/Xorg sekarang | Jalur display HDR berbeda | UNAVAILABLE pada sesi ini | Perubahan stack perlu keputusan terpisah | Tinggi | — |
 | Refresh rate/resolusi | 1920x1200 60Hz capture | G active eDP-1 1920x1200 60.00Hz | RandR/EDID existing | Tidak perlu wrapper untuk mode yang sudah benar | Tidak ada 120Hz yang ditawarkan; monitor eksternal tetap terpisah | Rendah–sedang | — |
 | Night Light | Quick Settings | G runtime diterima; V startup/jam/resume nyata | Native Redshift clock + RandR | malam on/off/auto | Startup, pergantian jam nyata dan resume pending | Rendah–sedang | 2 selesai runtime |
@@ -426,3 +426,15 @@ Backup `/home/asyraf/.local/state/arch-blueprint/ai-mic-follow-deploy.pf40rorx`:
 - [x] Mode pesawat ditolak: operator memilih wifi/bt existing sudah cukup. Tidak membuat radio.
 - [x] External display: read-only RandR hanya eDP-1 connected; HDMI/semua DP disconnected. Prasyarat monitor belum tersedia.
 - [x] Target Mode dipilih: `fokus on/off`. Default OFF, uji visual setelah meeting; implementasi/proof awal di display X11 terisolasi. Tidak memakai gamma/brightness sehingga owner malam/light tetap.
+
+## Target Mode `fokus on/off` — kandidat 16 Oktober
+
+[Issue #50](https://github.com/Asyraf2003/arch-blueprint/issues/50). Operator memilih perlu, CLI `fokus on/off`, kemudian tersedia penuh untuk uji. Default OFF, tidak autostart. Native X11 overlay 55% hitam hanya di luar frame aktif pada layar utama; input-shape kosong agar klik lewat. Bukan gamma/brightness, tidak mengubah malam/light. Picom dipakai on-demand bila belum ada compositor; tidak menambah service.
+
+- [x]9 tes ownership/geometry PASS, termasuk PID reuse/foreign/session dan partition tanpa gap/overlap.
+- [x]10 native synthetic-display checks PASS: piksel active tetap, outside~45%, klik/focus, move/resize/fullscreen, ON idempotent, OFF restore, foreign compositor retained, kehilangan compositor→cleanup/UNAVAILABLE, worker SIGKILL→own compositor mati, file apply/verify/rollback + drift refusal. `/tmp/fokus-native-gechs733/proof.json`.
+- [x]Provider Picom13-2 dipasang (+libconfig/libev); intent native manifest. Xvfb test binary hanya diekstrak ke temporary, bukan paket runtime baru. Belum menjalankan compositor di layar operator.
+- [x]File live apply/verify + CLI receipt MATCH; FOKUS=OFF. Backup dan hash di CURRENT_STATE; operator A/B/C sudah dikirim. Push/PR berikut.
+- [ ]Uji operator A/B/C; append helpme setelah berhasil.
+
+Source/helper/deployment lifecycle: `desired/host/zenbook/fokus/README.md`. Build helper native ke `~/bin/.fokus`, script `~/bin/fokus`; binary/runtime owner receipt bukan Git. Tuning Dolby #48 kembali setelah iterasi fokus; BT voice tidak diam-diam diklaim selesai.

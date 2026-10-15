@@ -73,6 +73,7 @@ php-fpm
 php-gd
 php-sqlite
 phpmyadmin
+picom
 pipewire-alsa
 pipewire-libcamera
 pipewire-pulse

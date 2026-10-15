@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-15
+Updated: 2026-10-16
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: TARGET MODE FOKUS ON-OFF SELECTED / AUDIO AND BT DEFERRED
+Status: FOKUS ISOLATED PROOF PASS / PREPARING OPERATOR TEST / AUDIO NEXT
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -19,7 +19,11 @@ without depending on undocumented state or chat history.
 
 ## CURRENT FACT
 
-Current operator-directed slice (2026-10-15):
+Current operator-directed slice (2026-10-16):
+- LATEST availability: operator is now free to test features together; meeting restriction lifted. Finish chosen fokus on/off first, deploy OFF and ask operator visual A/B/C, then resume audio on/off speaker tuning. BT voice remains an explicitly deferred gap, no global mic changes.
+- Fokus candidate native proof PASS:9 ownership/geometry tests plus10 synthetic Xvfb/Openbox checks (pixels unchanged inside active frame, outside~45% residual brightness, click-through/focus, move/resize, fullscreen, idempotence, OFF restore, foreign compositor retained, compositor-loss cleanup/UNAVAILABLE, SIGKILL worker parent-death cleanup, file rollback/drift refusal). Proof `/tmp/fokus-native-gechs733/proof.json`; temporary test display only, no operator screen capture/input injection. Picom13-2 (+libconfig/libev) installed, not started on live display. No helpme append before acceptance.
+- Fokus file-only deployment PASS: `~/bin/fokus`, `.fokus/overlay` and generated build.json; apply/verify did not activate effect. Native query FOKUS=OFF. Backup `/home/asyraf/.local/state/arch-blueprint/fokus/deploy/backup.fdfqpdpl`; canonical/live/CLI receipt MATCH c9b905d0bd758dabce199bb8e726c38b7211902bb8feac97f4b02de00c8c802c. Operator A/B/C sent (focus/move/resize/fullscreen/click-through/OFF/comfort), awaiting report. Helpme unchanged, host aggregate not yet. Script pkg manifest includes picom; no system service/autostart.
+
 - LATEST MEETING DECISION: operator says “ganti dlu yg inni soalnya lagi meeting” after speaker-test request. Defer audio activation/listening and continue a non-audio checklist item. No live output/default/profile/gain/mute/filter/service was changed during speaker investigation. Touchpad pointer-toggle was subsequently explicitly declined (no pad CLI). Radio wrapper also explicitly declined (wifi/bt enough). Target Mode selected as fokus on/off; implement/test on isolated display, default OFF, operator visual test after meeting.
 
 - LATEST DECISION supersedes BT-first instructions below: operator explicitly defers BT/headset preparation and requests next checklist feature. Preserve accepted laptop+AI; BT voice/active-unplug gaps remain OPEN/DEFERRED, no tuning now. Next priority2 slice is OEM speaker tuning. Operator rejected generic EQ presets and selected `audio on` / `audio off` only, OFF raw/no feature. Analyze exact UM3406GA Dolby XML, port supported tuning to existing PipeWire; do not claim proprietary Atmos renderer or apply laptop correction to headset/BT. No helpme append before operator acceptance.
@@ -228,7 +232,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Operator is in a meeting: defer audio Issue #48 listening/deployment and BT Issue #40 testing. OEM speaker tuning remains selected as audio on/off, no numeric presets, but no implementation activated. Pin/source conversion evidence is in the checklist. Touchpad pointer toggle explicitly declined: no pad CLI. Airplane-mode wrapper also explicitly declined. No external monitor connected. Next authorized slice: Target Mode fokus on/off; native X11 overlay with click-through, active window untouched, outside dimmed. Default OFF, no autostart or live display change during meeting. Prepare lifecycle/recovery and isolated-display proof before operator test. Camera #46/#47 final quality scope still open.
+Finish Fokus Issue #50 on feat/zenbook-fokus (stacked on #49/#47): files-only apply/verify and CLI receipt, commit/push/PR, operator visual test on/off. Meeting restriction lifted; do not activate until operator test. Helpme/host aggregate after acceptance only. Then resume selected OEM audio on/off Issue #48 with isolated native DSP and headphone-port-aware routing prerequisite. Touchpad/radio wrappers explicitly declined; BT #40 voice/active-unplug stays deferred; camera #46 sync accepted for one call, final quality scope open.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 
