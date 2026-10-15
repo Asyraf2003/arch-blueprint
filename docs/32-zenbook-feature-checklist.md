@@ -1,6 +1,6 @@
 # Checklist fitur Zenbook UM3406GA
 
-Keyboard auto: [Issue #43](https://github.com/Asyraf2003/arch-blueprint/issues/43). Gestur: [Issue #42](https://github.com/Asyraf2003/arch-blueprint/issues/42) / [PR #44](https://github.com/Asyraf2003/arch-blueprint/pull/44).
+Keyboard auto: [Issue #43](https://github.com/Asyraf2003/arch-blueprint/issues/43) / [PR #45](https://github.com/Asyraf2003/arch-blueprint/pull/45). Gestur: [Issue #42](https://github.com/Asyraf2003/arch-blueprint/issues/42) / [PR #44](https://github.com/Asyraf2003/arch-blueprint/pull/44).
 
 AI mic: [Issue #40](https://github.com/Asyraf2003/arch-blueprint/issues/40) / [PR #41](https://github.com/Asyraf2003/arch-blueprint/pull/41). NumberPad docs: [Issue #38](https://github.com/Asyraf2003/arch-blueprint/issues/38) / [PR #39](https://github.com/Asyraf2003/arch-blueprint/pull/39).
 
@@ -90,7 +90,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Gestures | Precision Touchpad | G runtime3/4jari diterima; V restart sesi | Existing Touchégg/Openbox | Tanpa CLI baru; shortcut helpme | Observasi next-startx persistence terpisah | Rendah–sedang | 2 selesai runtime |
 | Fn Lock | UI MyASUS | V no checked sysfs fnlock | Firmware/interface native bila ada | UNAVAILABLE sementara | Tidak memaksa ACPI | Sedang | 3 |
 | Keyboard backlight manual | UI/Fn firmware | G F4 + LED 0..3 + OSD | Firmware dan watcher existing | Tidak ada wrapper baru; dokumentasi F4 | Operator menolak kbd karena redundan; kandidat dihapus | Rendah | — |
-| ALS | Sensor ambient untuk keyboard | G pembacaan/scaling native; V respons lingkungan | IIO (raw+offset)×scale | Internal kbd auto | Ambang10/30lux perlu uji kenyamanan | Rendah | 2 |
+| ALS | Sensor ambient untuk keyboard | G pembacaan/scaling native; V respons lingkungan | IIO (raw+offset)×scale | Internal kbd | Ambang10/30lux perlu uji kenyamanan | Rendah | 2 |
 | Auto keyboard backlight | Gelap terang + AC/baterai | U diterapkan; native proof PASS; V operator | IIO/LED + hysteresis + F4 override | kbd on/off | Uji cahaya/F4, startx/resume; tidak menyalin timeout/AC OEM | Sedang | 2 uji operator |
 | Keyboard timeout | UI timeout | U | Native bila ada; idle policy bila tidak | kbd timeout | Keyboard idle berbeda dari mouse idle | Sedang | 3 |
 | Hotkeys/media/OSD | ASUS Optimization/OSD | G canonical bindings/watcher | Openbox/playerctl/Dunst | Existing | Tidak perlu service OEM | Rendah | — |
@@ -287,3 +287,5 @@ Backup `/home/asyraf/.local/state/arch-blueprint/kbd-auto-deploy.t0i0dbt0`: auto
 - [ ] Keyboard auto: operator uji cahaya/F4/OFF dan kenyamanan ambang.
 - [ ] Keyboard auto: setelah berhasil, append bagian baru helpme.
 - [ ] Keyboard auto: observasi next-startx dan resume nyata.
+
+Analisis independen berikutnya—blur kamera: native OBS32.2.2 dan OpenCV5.0.0 terpasang; package/module v4l2loopback dan plugin background-removal tidak ditemukan pada probe paket/plugin. Tidak membuka atau merekam kamera. [OBS upstream](https://obsproject.com/kb/virtual-camera-troubleshooting) mensyaratkan v4l2loopback untuk virtual camera Linux; efek hanya di OBS tidak memerlukan device virtual untuk rekaman. [Candidate background-removal](https://github.com/royshil/obs-backgroundremoval) mendukung segmentasi/blur, CPU dan backend GPU tertentu; bukan bukti AMD NPU. Upstream build terbaru menyebut Debian Forky, jadi kompatibilitas native Arch/OBS dan distribusi paket belum terbukti; jangan menyalin instruksi dpkg ke Arch. Pertanyaan operator pending: webcam virtual lintas aplikasi vs OBS saja vs belum perlu; usulan CLI ai kamera on/off. Tidak ada paket/module/model/config kamera yang dipasang/diubah. Pilihan ini mengubah dependency dan implementasi, jadi cabang mutasi kamera menunggu jawaban.
