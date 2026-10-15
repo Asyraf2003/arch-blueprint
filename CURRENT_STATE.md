@@ -2,7 +2,7 @@
 
 Updated: 2026-10-15
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: WALLPAPER RUNTIME ACCEPTED / AUTO-ON CONFIGURED / NEXT FEATURE ANALYSIS
+Status: WALLPAPER ACCEPTED / KBD CANDIDATE AWAITS OPERATOR CLI + RUNTIME PROOF
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -20,13 +20,16 @@ without depending on undocumented state or chat history.
 ## CURRENT FACT
 
 Current operator-directed slice (2026-10-15):
+- latest workflow decision: before implementing each new feature, explain its purpose and ask the operator to choose CLI naming/semantics. The earlier blanket CLI freedom is superseded; do not infer acceptance of the first suggested option;
+- wallpaper is published in PR #28 (Issue #27); manual keyboard candidate is tracked in Issue #29. `~/bin/kbd` and canonical payload were prepared under the earlier freedom, but its final name and on semantics now await an explicit operator answer. No keyboard helpme entry or GREEN claim yet;
+- keyboard candidate syntax + isolated on/off/levels/invalid-input/provider-failure/unsupported-range/readback-mismatch checks PASS. No new packages/services, ALS automation or firmware/Fn changes. Operator hardware proof pending;
 - comprehensive Windows/MyASUS → Arch capability checklist is `docs/32-zenbook-feature-checklist.md`, tracked in Issue #27;
 - operator authorized implementation per feature, canonical scripts/reconstruction, commit/push + Issue/PR; while waiting for behavioral reports, independent analysis may continue. Failed feature proof returns focus to that feature. No automatic merge;
 - wallpaper policy: `wp on/off` only (no status or second preset); user CLI in `~/bin/wp`, media moved from `/home/asyraf/download/wp6899583-dark-mountain-wallpapers.jpg` to `~/bin/.wp/mountain.jpg`, full image without cropping and black remainder;
 - operator reported wallpaper successful and requested helpme plus automatic ON at startx. Runtime on/off is accepted GREEN; the new auto-on hook is materialized but its next-startx visual observation has not been separately reported;
 - Openbox now runs `"$HOME/bin/wp" on &` each session. No mode is saved/read anymore; off applies only to the current session. No wallpaper daemon, package addition or DPMS change. WALLPAPER was appended at the bottom of helpme after confirmation, with old output proven unchanged;
 - wallpaper recovery artifact: `/home/asyraf/.local/state/arch-blueprint/wp/deploy/backup.M8YBUXr5`; use wallpaper reconciler rollback. The source JPEG was moved only after canonical/live hash equality, SHA256 `3522f064cab97ff06c97a5e9d9ca09000fe16b990da53dee669993d5e934b4ad`;
-- current managed CLI batch canonical/live/receipt equality is `sha256:5fd4193170fb1c3c4afcca516d7849eae9311030d04bc85ea21745c2abfb5be6`;
+- current managed CLI batch including keyboard candidate canonical/live/receipt equality is `sha256:4d7a7df9974195f43b899e3f0762d742d072496a74efd3db283079a9cc43ca53`;
 - CLI regression suite: 19/21 PASS, two Bash integration failures in unchanged baseline (`test_essential_shell_integrations`: hardcoded `/home/asyraf/.local/bin`; `test_optional_providers_may_be_absent`: unconditional optional-provider calls). Audio/brightness tests PASS. Do not claim suite GREEN or change unrelated shell scope;
 - read-only mapping additionally found native UMA carveout options 512 MB/1/2/4/6 GB, current index 0 with 512 MiB VRAM. No write; changes require next boot and separate recovery/proof;
 - power idle config now reads display-off 10 minutes / suspend 30 minutes. Historical 3/10 references below describe earlier default/proof, not authority to reset this live preference;
@@ -175,7 +178,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Finish the wallpaper PR/Issue checkpoint, then implement the low-risk manual keyboard-backlight CLI using already-proven LED/brightnessctl. Request operator proof before adding that feature to helpme. Wallpaper auto-on observation may arrive independently; if it fails, return focus to its startup path. Do not claim pending tests GREEN.
+Wait for the operator's keyboard CLI decision and A/B/C results; adjust only the keyboard candidate to the selected semantics, then append helpme only after confirmed success. Wallpaper auto-on observation may arrive independently; if it fails, return focus to its startup path. Mic analysis found an already-installed native RNNoise filter-chain example/plugin, but actual routing is not accessible from this namespace. Ask its CLI/routing choice before implementing audio. Do not claim pending tests GREEN.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 

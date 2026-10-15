@@ -1,9 +1,10 @@
 # Checklist fitur Zenbook UM3406GA
 
-Issue: [#27](https://github.com/Asyraf2003/arch-blueprint/issues/27).
+Issue utama: [#27](https://github.com/Asyraf2003/arch-blueprint/issues/27). Wallpaper: [PR #28](https://github.com/Asyraf2003/arch-blueprint/pull/28). Keyboard manual: [Issue #29](https://github.com/Asyraf2003/arch-blueprint/issues/29).
 
 ## Cara kerja yang disepakati
 
+- Sebelum mengimplementasikan fitur baru, jelaskan fungsinya dan tanyakan CLI/perilaku yang diinginkan operator. Nama, on/off/start/preset dan arti tiap perintah ditentukan operator; jangan membuat keputusan UX itu sendiri.
 - Satu fitur diimplementasikan dalam satu iterasi yang bisa diuji.
 - Sesudah implementasi, berikan langkah uji A/B/C dan tunggu hasil operator.
 - Sambil menunggu, analisis fitur independen berikutnya boleh berjalan.
@@ -119,7 +120,13 @@ Referensi upstream: [ASUS UM3406GA specs](https://www.asus.com/ph/laptops/for-ho
 - [x] WP: auto-on tiap startx dimaterialisasi sebagai `"$HOME/bin/wp" on &`; tidak menyimpan mode runtime lagi.
 - [ ] WP C: observasi setelah `wp off` → keluar sesi → `startx`: gambar harus otomatis ON. C lama (remember last choice) diganti oleh keputusan operator terbaru.
 - [x] WP: operator mengonfirmasi berhasil; bagian WALLPAPER ditambahkan paling bawah helpme tanpa mengubah output lama.
-- [ ] Pilih slice independen berikut dari analisis, tanpa membuat ulang GREEN.
+- [x] Slice berikut: alias manual keyboard backlight, memakai backend existing.
+- [x] KBD: kandidat canonical/live sudah tersedia dan isolated checks PASS berdasarkan otorisasi CLI bebas sebelumnya.
+- [ ] KBD: operator menetapkan nama dan arti on (level 3 atau ingat level terakhir). Pertanyaan sudah dikirim; keputusan belum diasumsikan.
+- [ ] KBD A: off/on bekerja sesuai semantik yang dipilih.
+- [ ] KBD B: level 1/2/3 bekerja.
+- [ ] KBD C: Fn lampu keyboard tetap bekerja.
+- [ ] KBD: operator mengonfirmasi berhasil, baru append helpme.
 
 ## Kontrak rekonstruksi dan recovery wallpaper
 
@@ -143,4 +150,6 @@ Setiap fitur berikut harus mencatat owner, persistensi boot/session/resume, appl
 
 ## Analisis berikutnya
 
-Kandidat rendah risiko: alias keyboard backlight manual melalui LED/brightnessctl yang sudah GREEN; tidak memerlukan paket/service baru. Kandidat AI pertama: `ai mic`, karena EasyEffects dan RNNoise sudah tersedia. Sebelum implementasi mic, tentukan routing actual dan API versi EasyEffects yang terpasang; jangan mengubah default device sembarang atau melabelinya NPU. Analisis boleh berjalan sambil menunggu uji wallpaper; failure wallpaper mengembalikan fokus ke wallpaper.
+Kandidat keyboard manual sudah dimaterialisasi sebagai alias tipis brightnessctl pada LED `asus::kbd_backlight`. Draft saat ini `kbd on`=3, `off`=0, angka 1/2/3 level absolut. Setelah instruksi operator terbaru, nama/perilaku CLI menunggu keputusan operator sebelum ditetapkan. Tidak ada service, paket, ALS automation atau perubahan Fn. Baca max harus 3; setelah set, get harus sama sebelum melaporkan sukses. Rekonstruksi memakai materialisasi dynamic `~/bin` yang sudah ada. Recovery untuk command baru: setelah memastikan hash masih cocok dengan canonical, hapus hanya command kandidat di `~/bin`; hardware tetap bisa dikendalikan Fn/native. Helpme keyboard belum ditambah.
+
+Analisis mic read-only menemukan primitive yang sudah terpasang: `/usr/share/pipewire/filter-chain/source-rnnoise.conf` dan `/usr/lib/ladspa/librnnoise_ladspa.so`, sehingga ada kandidat filter CPU tanpa paket tambahan. EasyEffects 8.3.0 juga menyediakan service-mode/preset, tetapi bypass global berpotensi menggabungkan toggle input/output; jangan pilih tanpa menilai isolasi fitur. `wpctl status` tidak dapat terhubung ke PipeWire dari namespace ini (bus Operation not permitted); routing actual tetap GAP. Sebelum implementasi, tanyakan CLI dan cakupan routing kepada operator. Tidak ada konfigurasi/filter audio yang diubah, dan tidak ada klaim NPU.
