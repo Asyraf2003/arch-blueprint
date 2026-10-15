@@ -167,6 +167,41 @@ class CameraBroker(unittest.TestCase):
             cam.load_model(cv)
         cv.dnn.readNetFromONNX.assert_not_called()
 
+    def test_missing_edge_filter_is_unavailable_before_model_load(self):
+        self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/pphumanseg.onnx')
+        cv = Mock()
+        cv.ximgproc = SimpleNamespace()
+        with self.assertRaisesRegex(cam.Unavailable, 'guided filter tidak tersedia'):
+            cam.load_model(cv)
+        cv.dnn.readNetFromONNX.assert_not_called()
+
+    def test_portrait_does_not_spread_foreground_colour_into_background(self):
+        import cv2 as cv
+        import numpy as np
+        frame = np.full((96, 128, 3), (230, 230, 230), np.uint8)
+        frame[:, :64] = (0, 0, 200)
+        mask = np.zeros((96, 128), np.float32)
+        mask[:, :64] = 1
+        result = cam.portrait(cv, np, frame, mask)
+        # Uniform background right beside a contrasting person must stay
+        # neutral, rather than acquiring a red/dark halo from their clothing.
+        near_background = result[:, 68:85].astype(int)
+        self.assertLessEqual(int(np.max(np.abs(near_background - 230))), 3)
+        self.assertLessEqual(int(np.max(np.abs(result[:, :55].astype(int)
+                                               - frame[:, :55].astype(int)))), 1)
+
+    def test_portrait_softens_background_without_erasing_its_large_shapes(self):
+        import cv2 as cv
+        import numpy as np
+        x = np.arange(384)
+        values = (128 + 90 * np.sin(x * 2 * np.pi / 96)).astype(np.uint8)
+        frame = np.repeat(np.tile(values, (216, 1))[:, :, None], 3, axis=2)
+        mask = np.zeros((192, 192), np.float32)
+        result = cam.portrait(cv, np, frame, mask)
+        ratio = float(result[40:-40, 48:-48].std() / frame[40:-40, 48:-48].std())
+        self.assertGreater(ratio, .5)
+        self.assertLess(ratio, .95)
+
     def test_blur_preserves_foreground_and_changes_only_background(self):
         try:
             import cv2 as cv

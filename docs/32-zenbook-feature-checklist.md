@@ -1,6 +1,6 @@
 # Checklist fitur Zenbook UM3406GA
 
-Kamera AI: [Issue #46](https://github.com/Asyraf2003/arch-blueprint/issues/46) / draft [PR #47](https://github.com/Asyraf2003/arch-blueprint/pull/47). Kandidat live; single-app browser/OBS native proof PASS, engine klasik sudah memperbaiki defect utama pada retest visual; penerimaan kualitas dan keputusan pemakaian bersamaan pending.
+Kamera AI: [Issue #46](https://github.com/Asyraf2003/arch-blueprint/issues/46) / draft [PR #47](https://github.com/Asyraf2003/arch-blueprint/pull/47). Kandidat live; single-app browser/OBS native proof PASS, engine klasik memperbaiki defect utama; kandidat bokeh lembut sudah live sesuai koreksi operator, menunggu uji kualitas dan keputusan pemakaian bersamaan.
 
 Keyboard auto: [Issue #43](https://github.com/Asyraf2003/arch-blueprint/issues/43) / [PR #45](https://github.com/Asyraf2003/arch-blueprint/pull/45). Gestur: [Issue #42](https://github.com/Asyraf2003/arch-blueprint/issues/42) / [PR #44](https://github.com/Asyraf2003/arch-blueprint/pull/44).
 
@@ -334,3 +334,11 @@ Proof lokal (metadata/log saja, tidak ada file gambar/video) dan snapshot deploy
 Perbaikan engine CPU (15Oktober): OpenCV5 AUTO memilih engine baru. Pada dua gambar OFF dari operator, model/input yang sama memberi class agreement hanya~83–85% antara NEW dan CLASSIC; bahu yang nyata terlihat diberi foreground~0.001 oleh NEW dan~0.999 oleh CLASSIC. Source loader kini memaksa engine klasik pada5+, backend OpenCV/target CPU, tanpa mengganti model/mask atau menambah paket. API klasik tersedia di headers/library terpasang; ini bukti lokal untuk model/version ini, bukan laporan bug upstream yang sudah diakui. OpenCV4 menggunakan signature native lamanya;5+ tanpa CLASSIC menampilkan UNAVAILABLE, bukan diam-diam AUTO.
 
 Raw comparison sudah cukup dan tidak boleh diminta ulang hanya karena file screenshot kemudian dihapus/diganti. Retest terbaru memakai ulang nama Screenshot2.png/Screenshot.png dan terlihat jauh lebih baik, tetapi masih ada halo tipis/sofa leakage. Operator menilai perbaikan segmentasi maju, tetapi blur terlalu berat/kasar; target lanjut ialah bokeh potret lembut dan transisi rapi. Helpme tetap menunggu penerimaan operator. Snapshot helper/recovery dan numeric proof ada di CURRENT_STATE. Foto tetap di luar Git.26broker+10ownership+17mic tests PASS; native classic model synthetic FullHD PASS; native permissions verify tetap PASS. Reload dilakukan idle dengan mode OFF dipertahankan, tidak mengubah konfigurasi OBS.
+
+
+Koreksi efek portrait: operator menolak blur yang terlalu berat dan meminta bokeh lembut dengan transisi orang/latar yang rapi. Kandidat berikut telah dimaterialisasi: nominal blur FullHD~10px (sebelumnya~48px), mask dibimbing tepi gambar melalui guidedFilter existing, dan background-only weighted/normalized blur mencegah warna baju/kulit menyebar menjadi halo. Model/engine/CLI tetap; tidak menambah paket/service. [Primitive upstream guided filter](https://github.com/opencv/opencv_contrib/blob/4.x/modules/ximgproc/include/opencv2/ximgproc/edge_filter.hpp) tersedia di OpenCV terpasang; bila hilang worker menolak UNAVAILABLE sebelum READY.
+
+- [x]29broker+10ownership+17mic tests PASS (56total); uji warna latar dekat orang tetap netral, foreground opaque tetap, bentuk latar besar tidak dihapus, missing edge provider failclosed.
+- [x] CLASSIC/model synthetic FullHD6frame PASS; warmed~21–26ms di blank input, bukan benchmark FPS/latensi kamera.
+- [x] Deploy idle, OFF manual operator dipertahankan, native permissions/model verify dan CLI receipt PASS. Snapshot recovery di CURRENT_STATE.
+- [ ] Uji operator kandidat baru: kelembutan bokeh, rambut/bahu/jari, halo/tepi berkedip saat bergerak, OFF tetap gambar normal. Pertanyaan sudah dikirim. Belum helpme/host aggregate.

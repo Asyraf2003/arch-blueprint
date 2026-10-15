@@ -294,6 +294,8 @@ def capture_exec(parent, source):
 def load_model(cv):
     if hashlib.sha256(MODEL.read_bytes()).hexdigest() != MODEL_SHA:
         raise Unavailable('checksum model salah; apply ulang model canonical, tidak fallback raw.')
+    if not callable(getattr(getattr(cv, 'ximgproc', None), 'guidedFilter', None)):
+        raise Unavailable('OpenCV guided filter tidak tersedia untuk tepi portrait.')
     cv.setNumThreads(2)
     cv.ocl.setUseOpenCL(False)
     # OpenCV 5 AUTO selects NEW, which misclassifies visible person regions on
@@ -317,10 +319,29 @@ def blur(cv, np, net, frame):
     output = net.forward()
     if output.shape != (1, 2, 192, 192) or not np.isfinite(output).all():
         raise Unavailable('output model tidak valid; tidak mengirim raw saat AI ON.')
-    mask = cv.resize(np.clip(output[0, 1], 0, 1), (WIDTH, HEIGHT))
-    mask = cv.GaussianBlur(mask, (5, 5), 1)
-    small = cv.resize(frame, (320, 180), interpolation=cv.INTER_AREA)
-    background = cv.resize(cv.GaussianBlur(small, (31, 31), 8), (WIDTH, HEIGHT))
+    return portrait(cv, np, frame, output[0, 1])
+
+
+def portrait(cv, np, frame, probability):
+    height, width = frame.shape[:2]
+    half = (max(1, width // 2), max(1, height // 2))
+    quarter = (max(1, width // 4), max(1, height // 4))
+    image = cv.resize(frame, half, interpolation=cv.INTER_AREA).astype(np.float32)
+    guide = cv.cvtColor(image, cv.COLOR_BGR2GRAY) / 255
+    mask = cv.resize(np.clip(probability, 0, 1), half)
+    # Refine the coarse model boundary against actual image edges. No broad
+    # feather that makes skin/clothing translucent on both sides of an edge.
+    mask = np.clip(cv.ximgproc.guidedFilter(guide, mask, 8, .0004), 0, 1)
+    # Blur known background colours only: whole-frame Gaussian blur spreads
+    # foreground clothing/skin into the background and creates a visible halo.
+    weight = (1 - mask) ** 2
+    colour = cv.resize(image * weight[:, :, None], quarter, interpolation=cv.INTER_AREA)
+    weight = cv.resize(weight, quarter, interpolation=cv.INTER_AREA)
+    colour = cv.GaussianBlur(colour, (0, 0), 2.5)
+    weight = cv.GaussianBlur(weight, (0, 0), 2.5)
+    background = np.clip(colour / np.maximum(weight[:, :, None], 1e-6), 0, 255)
+    background = cv.resize(np.rint(background).astype(np.uint8), (width, height))
+    mask = cv.resize(mask, (width, height))
     return cv.blendLinear(frame, background, mask, 1 - mask)
 
 
