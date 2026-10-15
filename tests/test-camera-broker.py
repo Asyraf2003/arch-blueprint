@@ -142,10 +142,30 @@ class CameraBroker(unittest.TestCase):
     def test_checked_canonical_model_loads_cpu_primitive_without_opencl(self):
         self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/pphumanseg.onnx')
         cv = Mock()
+        cv.__version__ = '5.0.0'
         result = cam.load_model(cv)
         self.assertIs(result, cv.dnn.readNetFromONNX.return_value)
         cv.setNumThreads.assert_called_once_with(2)
         cv.ocl.setUseOpenCL.assert_called_once_with(False)
+        cv.dnn.readNetFromONNX.assert_called_once_with(str(cam.MODEL), cv.dnn.ENGINE_CLASSIC)
+        result.setPreferableBackend.assert_called_once_with(cv.dnn.DNN_BACKEND_OPENCV)
+        result.setPreferableTarget.assert_called_once_with(cv.dnn.DNN_TARGET_CPU)
+
+    def test_opencv4_uses_native_classic_signature(self):
+        self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/pphumanseg.onnx')
+        cv = Mock()
+        cv.__version__ = '4.13.0'
+        cam.load_model(cv)
+        cv.dnn.readNetFromONNX.assert_called_once_with(str(cam.MODEL))
+
+    def test_opencv5_without_classic_never_falls_back_to_auto(self):
+        self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/pphumanseg.onnx')
+        cv = Mock()
+        cv.__version__ = '5.0.0'
+        del cv.dnn.ENGINE_CLASSIC
+        with self.assertRaisesRegex(cam.Unavailable, 'classic engine tidak tersedia'):
+            cam.load_model(cv)
+        cv.dnn.readNetFromONNX.assert_not_called()
 
     def test_blur_preserves_foreground_and_changes_only_background(self):
         try:

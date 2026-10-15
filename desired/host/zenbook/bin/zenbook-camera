@@ -296,7 +296,19 @@ def load_model(cv):
         raise Unavailable('checksum model salah; apply ulang model canonical, tidak fallback raw.')
     cv.setNumThreads(2)
     cv.ocl.setUseOpenCL(False)
-    return cv.dnn.readNetFromONNX(str(MODEL))
+    # OpenCV 5 AUTO selects NEW, which misclassifies visible person regions on
+    # this pinned model. CLASSIC restores them on the same unprocessed inputs.
+    # OpenCV 4 already uses the classic engine and lacks the engine argument.
+    major = int(cv.__version__.split('.', 1)[0])
+    if major >= 5:
+        if not hasattr(cv.dnn, 'ENGINE_CLASSIC'):
+            raise Unavailable('OpenCV classic engine tidak tersedia; tidak memakai AUTO.')
+        net = cv.dnn.readNetFromONNX(str(MODEL), cv.dnn.ENGINE_CLASSIC)
+    else:
+        net = cv.dnn.readNetFromONNX(str(MODEL))
+    net.setPreferableBackend(cv.dnn.DNN_BACKEND_OPENCV)
+    net.setPreferableTarget(cv.dnn.DNN_TARGET_CPU)
+    return net
 
 
 def blur(cv, np, net, frame):
