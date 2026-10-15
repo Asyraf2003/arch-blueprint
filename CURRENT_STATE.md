@@ -2,7 +2,7 @@
 
 Updated: 2026-10-15
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: EPP IMPLEMENTED / OPERATOR TEST PENDING / BAT REBOOT AND WP STARTX PENDING
+Status: EPP RUNTIME ACCEPTED / NIGHT LIGHT UX PENDING / BAT REBOOT AND WP STARTX PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -28,11 +28,11 @@ Current operator-directed slice (2026-10-15):
 - bat recovery snapshot is `/home/asyraf/.local/state/arch-blueprint/bat-deploy.9VpRdiC1` (bat, power-idle.conf, charge-limit, profile, helpme). Generated boot receipt is `${XDG_STATE_HOME:-~/.local/state}/arch-blueprint/bat/initialized-boot`; it does not belong in Git. Review any later manual changes before restoring the snapshot;
 - operator selected numeric-only EPP presets: epp 1=power, 2=balance_performance, 3=performance; no on/off/status. No args shows current/all policy values plus usage. Canonical/live ~/bin/epp now implemented; 11 isolated tests PASS including preflight, partial-write/readback failure and honest recovery failure;
 - EPP live proof: 1→2→3→2 read back correctly across all 12 policies; scaling_driver/governor and platform_profile unchanged, final balance_performance. Runtime-only native preference; no saved preset, autostart, service or package. Reboot/resume preference persistence not claimed. Competing power managers power-profiles-daemon/tlp/tuned/auto-cpufreq inactive at apply;
-- EPP backup `/home/asyraf/.local/state/arch-blueprint/epp-deploy.9hs4j41r` contains all native before values and live proof; live command previously absent. Host runtime recovery epp 2 matches snapshot; deployment rollback requires revision/file identity review and receipt refresh, not blind removal. Operator A/B/C question sent; helpme not appended yet. Issue #34 / draft PR #35 tracks this slice; implementation commit c915670 was pushed on feat/zenbook-epp based on PR #33;
+- EPP backup `/home/asyraf/.local/state/arch-blueprint/epp-deploy.9hs4j41r` contains all native before values and live proof; live command previously absent. Host runtime recovery epp 2 matches snapshot; deployment rollback requires revision/file identity review and receipt refresh, not blind removal. Operator answered “bisa” to A/B/C test; EPP runtime accepted. CPU EPP appended at bottom of helpme with previous output preserved as exact prefix; backup /home/asyraf/.local/state/arch-blueprint/helpme-epp.mne6jrmn. Issue #34 / draft PR #35 tracks this slice; implementation commit c915670 was pushed on feat/zenbook-epp based on PR #33;
 - bat pushed as 21a346d, draft PR #33 based on shortcut-docs PR #31; runtime accepted but real reboot proof remains pending;
-- EPP CLI batch equality after apply: canonical/live/receipt sha256:affc3d175ba07ed402de5a7fd7b20e9e494a48e93507c4d13a0d14cdbb1c5e74;
+- EPP/helpme final batch equality: canonical/live/receipt sha256:bcf37a73d1a5002080e34a2b6f560e846a94a5947b459dc564a687a5f85e584c;
 - next independent checklist gaps: Sleep Assistant kernel state freeze/mem/disk and mem_sleep only s2idle; no active swapon entries, resume=0:0. Hibernation storage/resume prerequisite not ready; no swap/boot changes authorized by this observation. Need actual drain/use-case before that high-risk branch;
-- Night Light/Eye Care analysis only: xrandr available, active eDP-1 Gamma 1.0:1.0:1.0/Brightness 1.0; redshift/gammastep/xcalib/picom absent on PATH, no checked color-manager process active. Operator asked to choose malam on/off manual vs auto-on startx or defer. No transform/CLI/package applied; exact restore/lifecycle must be solved before implementation;
+- Night Light/Eye Care analysis only: xrandr available, active eDP-1 Gamma 1.0:1.0:1.0/Brightness 1.0; redshift/gammastep/xcalib/picom absent on PATH, no checked color-manager process active. Operator wants manual control with clock-based warmth from 19:00. Clarification pending: scheduled activation at 19:00 versus check only on invocation/startx, and morning restore hour (06:00/07:00/manual off). No transform/CLI/package applied; exact restore/lifecycle must be solved before implementation;
 - comprehensive Windows/MyASUS → Arch capability checklist is `docs/32-zenbook-feature-checklist.md`, tracked in Issue #27;
 - operator authorized implementation per feature, canonical scripts/reconstruction, commit/push + Issue/PR; while waiting for behavioral reports, independent analysis may continue. Failed feature proof returns focus to that feature. No automatic merge;
 - wallpaper policy: `wp on/off` only (no status or second preset); user CLI in `~/bin/wp`, media moved from `/home/asyraf/download/wp6899583-dark-mountain-wallpapers.jpg` to `~/bin/.wp/mountain.jpg`, full image without cropping and black remainder;
@@ -189,7 +189,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Receive operator runtime test for EPP (Issue #34 / draft PR #35); append helpme only after acceptance. Continue checklist with the next decision-bearing gaps (Sleep Assistant drain/storage, then safe display/input features), asking only unresolved operator policy/CLI choices. Real boot observation for bat and auto-on startup observation for wallpaper may arrive independently; return focus if any feature fails. Native shortcuts are already documented. Do not claim pending tests GREEN.
+EPP runtime accepted and helpme appended (Issue #34 / PR #35). Receive operator clarification for clock-based Night Light/Eye Care (automatic trigger at 19:00 versus check on invocation/startx, and end hour); do not implement before that decision. Continue checklist with the next decision-bearing gaps (Sleep Assistant drain/storage, then safe display/input features), asking only unresolved operator policy/CLI choices. Real boot observation for bat and auto-on startup observation for wallpaper may arrive independently; return focus if any feature fails. Native shortcuts are already documented. Do not claim pending tests GREEN.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 

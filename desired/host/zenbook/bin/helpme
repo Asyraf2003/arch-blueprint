@@ -298,4 +298,18 @@ BATTERY / POWER IDLE — DEFAULT BOOT
   Bat pertama atau startx setelah boot menginisialisasi default tersebut sekali.
   Perubahan bat bertahan selama boot yang sama, termasuk memulai ulang Openbox.
   Contoh: bat 80 1 .5 ..40; kembali default: bat 100 2 .3 ..30.
+
+CPU EPP
+  epp 1
+    Hemat: power.
+
+  epp 2
+    Seimbang: balance_performance.
+
+  epp 3
+    Performa: performance.
+
+  epp tanpa argumen menampilkan nilai CPU saat ini dan pilihan.
+  Berlaku runtime; pilihan tidak disimpan untuk boot berikutnya.
+  EPP terpisah dari profile bat dan tidak mengubah governor CPU.
 HELP

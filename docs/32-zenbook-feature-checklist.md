@@ -46,7 +46,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Battery Care | UI limit 80% | G threshold dan bat | BAT0 charge_control_end_threshold | bat desk/mobile/full/40..100 existing | Replay boot belum terbukti dari setter | Rendah | — |
 | Instant Full-Charge 24 jam | UI kembali ke Care setelah 24 jam | N untuk workflow operator saat ini | Manual threshold bat existing | Tidak dibuat CLI/timer baru | Operator memilih sintaks bat existing dan reset default saat boot | Rendah | — |
 | Fan/power profile | Whisper/Standard/Performance | G quiet/balanced/performance | platform_profile | bat 1/2/3 existing | Tidak membuktikan kurva manual/sync EPP | Rendah | — |
-| AMD EPP | Windows power policy, AMD PMF | G native readback; V penerimaan operator | cpufreq EPP runtime, 12 policy | epp 1/2/3 | Uji operator pending; tidak menyimpan preset boot | Rendah–sedang | 2 sedang diuji |
+| AMD EPP | Windows power policy, AMD PMF | G native readback + operator berhasil | cpufreq EPP runtime, 12 policy | epp 1/2/3 | Tidak menyimpan preset boot; bukan benchmark efisiensi | Rendah–sedang | 2 selesai |
 | Idle display/suspend | Windows power settings | G bat runtime; default boot 3/30 | DPMS/xprintidle/systemctl | Sintaks titik bat existing | Reboot nyata dan behavioral wait/resume pending | Sedang | — |
 | Sleep Assistant | Modern Standby ke hibernate | V s2idle; belum ada swap aktif; resume=0:0 | Pengukuran drain; suspend-then-hibernate bila perlu | sleepp on/off belum diputuskan | Kebutuhan drain, storage/resume dan recovery boot belum siap | Tinggi | 3 tertunda |
 | GPU memory allocation | UI alokasi shared GPU diamati | H UMA carveout tersedia | amdgpu uma/carveout | gpu mem 1..5/off | Write tertunda sampai reboot, restore baseline | Tinggi | 3 |
@@ -137,11 +137,11 @@ Referensi upstream: [ASUS UM3406GA specs](https://www.asus.com/ph/laptops/for-ho
 - [x] EPP: operator memilih angka 1/2/3 saja; tanpa on/off/status tambahan.
 - [x] EPP: canonical/live ~/bin/epp, 11 tes fixture PASS termasuk preflight dan rollback kegagalan sebagian.
 - [x] EPP: native preset 1 → 2 → 3 → 2 PASS pada seluruh 12 policy; governor dan platform profile tidak berubah.
-- [ ] EPP: operator menguji CLI; helpme baru ditambah sesudah konfirmasi.
+- [x] EPP: operator menjawab “bisa” setelah uji A/B/C; runtime diterima. CPU EPP ditambahkan paling bawah helpme, output lama tetap prefix utuh.
 - [x] Sleep Assistant: gap minimum dicatat — `/sys/power/state` freeze/mem/disk, mem_sleep hanya s2idle, swapon tanpa entri, resume=0:0. Kernel menyediakan hibernasi tetapi target storage/resume belum siap.
 - [ ] Sleep Assistant: tentukan kebutuhan dari drain s2idle; belum ada perubahan swap, boot atau sleep policy.
 - [x] Night Light/Eye Care: X11 xrandr tersedia; gamma 1.0:1.0:1.0 dan brightness 1.0. Tidak ada redshift/gammastep/xcalib/picom pada PATH, dan proses color manager yang diperiksa tidak berjalan.
-- [ ] Night Light/Eye Care: pilihan CLI/perilaku dikirim ke operator (`malam on/off` manual atau startx, atau lewati). Jangan menulis transform sebelum keputusan.
+- [ ] Night Light/Eye Care: operator meminta manual tetapi membaca jam, mulai 19:00 hangat otomatis. Klarifikasi trigger nyata vs saat command/startx dan jam akhir sedang ditanyakan. Jangan menulis transform sebelum keputusan.
 
 ## Kontrak rekonstruksi dan recovery wallpaper
 
@@ -179,7 +179,7 @@ Owner runtime adalah native amd-pstate-epp. Tidak ada governor/platform-profile 
 
 Apply: materialisasi `desired/host/zenbook/bin/epp` ke `~/bin/epp` mode 0755 melalui workflow CLI existing. Preflight semua policy/driver/choices/governor sebelum menulis; snapshot nilai, write, readback seluruh policy. Kegagalan/interrupt mencoba mengembalikan nilai sebelumnya; RECOVERY_FAILED menunjukkan rollback belum berhasil, bukan sukses. Tidak ada service privilege baru; menggunakan sudo -n/tee existing. Verify: `epp` read-only dan preset 1/2/3 pada seluruh policy; jangan menyimpulkan efisiensi baterai hanya dari readback.
 
-Proof 15 Oktober: 11 fixture PASS; live 1/2/3/2 seluruh 12 policy PASS dan governor powersave/platform profile tidak berubah. Dikembalikan ke balance_performance. Snapshot native sebelum apply dan proof lokal ada di `/home/asyraf/.local/state/arch-blueprint/epp-deploy.9hs4j41r`; command sebelumnya absent. Recovery runtime host ini: `epp 2` mengembalikan semua policy ke baseline yang disnapshot. Untuk membatalkan deployment, restore revision canonical sebelumnya dan hapus live epp hanya setelah cocok dengan versi yang dibatalkan, lalu refresh receipt. Menghapus script saja tidak membalik nilai kernel saat itu. Konfirmasi operator dan helpme masih pending.
+Proof 15 Oktober: 11 fixture PASS; live 1/2/3/2 seluruh 12 policy PASS dan governor powersave/platform profile tidak berubah. Dikembalikan ke balance_performance. Snapshot native sebelum apply dan proof lokal ada di `/home/asyraf/.local/state/arch-blueprint/epp-deploy.9hs4j41r`; command sebelumnya absent. Recovery runtime host ini: `epp 2` mengembalikan semua policy ke baseline yang disnapshot. Untuk membatalkan deployment, restore revision canonical sebelumnya dan hapus live epp hanya setelah cocok dengan versi yang dibatalkan, lalu refresh receipt. Menghapus script saja tidak membalik nilai kernel saat itu. Operator menjawab “bisa” pada uji A/B/C; runtime diterima dan bagian CPU EPP ditambahkan paling bawah helpme. Backup helpme sebelum append: `/home/asyraf/.local/state/arch-blueprint/helpme-epp.mne6jrmn`. Output lama dibuktikan tetap prefix utuh; canonical/live sama.
 
 Catatan rekonstruksi: perubahan screenshot yang sudah ada di canonical lokal f69179c dipertahankan tanpa perubahan setelah terbukti sama dengan live ss; remote main belum memuatnya. Ini menutup mismatch batch sebelum receipt diperbarui, bukan implementasi ulang screenshot. Worktree baru `~/projects/arch-blueprint-features` mengikuti parent commit GitHub yang benar; worktree maintenance `arch-blueprint-main` dikembalikan ke cabang main aslinya tanpa menyentuh untracked files.
 
@@ -188,4 +188,4 @@ Analisis mic terdahulu sudah menemukan primitive terpasang: `/usr/share/pipewire
 
 Sleep Assistant tetap gap prioritas 3: disk sleep capability saja tidak membuktikan hibernasi aman atau drain s2idle bermasalah. Tidak mengalokasikan swap atau mengubah UKI/resume tanpa kebutuhan dan proof recovery yang dipilih operator. Drain perlu pengamatan sesi sleep nyata; tidak dibuat daemon monitoring baru.
 
-Night Light/Eye Care adalah branch display prioritas 2 yang aman untuk dianalisis sambil menunggu EPP. Interface gamma X11 tersedia, tetapi scalar gamma xrandr bukan proof color-temperature Kelvin, gamut clamp atau kompensasi/flicker-free OLED. Transform harus punya satu owner, snapshot/restore LUT bila diperlukan dan failure/restart lifecycle yang jelas. Belum ada transform/paket/CLI yang diterapkan; keputusan UX masih pending.
+Night Light/Eye Care adalah branch display prioritas 2 yang aman untuk dianalisis sambil menunggu EPP. Interface gamma X11 tersedia, tetapi scalar gamma xrandr bukan proof color-temperature Kelvin, gamut clamp atau kompensasi/flicker-free OLED. Transform harus punya satu owner, snapshot/restore LUT bila diperlukan dan failure/restart lifecycle yang jelas. Belum ada transform/paket/CLI yang diterapkan; operator ingin aturan jam mulai 19:00, tetapi trigger dan jam akhir masih menunggu klarifikasi.
