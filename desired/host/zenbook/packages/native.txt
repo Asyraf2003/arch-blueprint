@@ -48,6 +48,7 @@ libnotify
 libwebp-utils
 linux
 linux-firmware
+linux-headers
 linux-lts
 linux-lts-headers
 lsp-plugins-lv2
@@ -107,6 +108,8 @@ ttf-nerd-fonts-symbols
 tumbler
 upower
 uv
+v4l2loopback-dkms
+v4l2loopback-utils
 vulkan-radeon
 webkit2gtk-4.1
 wireplumber

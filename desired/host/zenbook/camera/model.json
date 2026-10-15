@@ -1,0 +1,9 @@
+{
+  "provider": "OpenCV Zoo PPHumanSeg",
+  "revision": "47534e27c9851bb1128ccc0102f1145e27f23f98",
+  "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/47534e27c9851bb1128ccc0102f1145e27f23f98/models/human_segmentation_pphumanseg/human_segmentation_pphumanseg_2023mar.onnx",
+  "sha256": "552d8a984054e59b5d773d24b9b12022b22046ceb2bbc4c9aaeaceb36a9ddf24",
+  "size": 6163938,
+  "license": "Apache-2.0",
+  "source": "https://raw.githubusercontent.com/opencv/opencv_zoo/47534e27c9851bb1128ccc0102f1145e27f23f98/models/human_segmentation_pphumanseg/pphumanseg.py"
+}
