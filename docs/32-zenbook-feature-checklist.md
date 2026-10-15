@@ -1,6 +1,6 @@
 # Checklist fitur Zenbook UM3406GA
 
-Kamera AI: [Issue #46](https://github.com/Asyraf2003/arch-blueprint/issues/46) / draft [PR #47](https://github.com/Asyraf2003/arch-blueprint/pull/47). Kandidat live; single-app browser/OBS native proof PASS, visual operator dan keputusan pemakaian bersamaan pending.
+Kamera AI: [Issue #46](https://github.com/Asyraf2003/arch-blueprint/issues/46) / draft [PR #47](https://github.com/Asyraf2003/arch-blueprint/pull/47). Kandidat live; single-app browser/OBS native proof PASS, screenshot operator memperlihatkan sebagian orang ikut blur; pembanding normal dan keputusan pemakaian bersamaan pending.
 
 Keyboard auto: [Issue #43](https://github.com/Asyraf2003/arch-blueprint/issues/43) / [PR #45](https://github.com/Asyraf2003/arch-blueprint/pull/45). Gestur: [Issue #42](https://github.com/Asyraf2003/arch-blueprint/issues/42) / [PR #44](https://github.com/Asyraf2003/arch-blueprint/pull/44).
 
@@ -303,7 +303,10 @@ Keyboard runtime diterima operator (“berhasil”, `kbd on` berhasil dan sensor
 - [x] Real Chromium getUserMedia memilih satu-satunya Camera AI secara default, FullHD live track tetap sama selama ON/OFF/ON;75 displayed frames/2.5s per fase; close -> IDLE/release PASS. Angka displayed frames bukan FPS inference/latensi.
 - [x] Installed OBS V4L2 private source menerima93 real frames dan hanya menawarkan Camera AI; tidak mengubah profil/scene operator. Visual GUI/quality belum dinilai.
 - [ ] Konkurensi: dua reader FFmpeg dapat EBUSY (satu60frames, satunya0). Pertanyaan operator pending: cukup satu aplikasi sekali waktu atau wajib OBS/browser bersamaan. Tahan perluasan implementasi sampai jawaban. Repeated DTS pada null muxer juga dicatat sebagai gap timestamp/startup compatibility.
-- [ ] Operator A/B/C visual blur/normal/source-close, kualitas tepi objek, shutter dan latensi yang dirasakan.
+- [x] Screenshot OBS operator ditinjau: gambar/efek tampil, tetapi sebagian wajah, hoodie/bahu dan tangan ikut blur. Ini defect kualitas, bukan penerimaan GREEN.
+- [x] Preprocessing sesuai pinned upstream (max input error5.96e-8); output Softmax/probability. Current mask langsung probability alpha, upstream argmax setelah resize dua kelas. Perbedaan ini kandidat penyebab kabut/transparansi, bukan bukti semua klasifikasi tubuh akan pulih dengan threshold.
+- [ ] Pembanding `ai kamera off` pada pose/cahaya serupa untuk menentukan perbaikan mask vs model; screenshot yang sudah diproses tidak dapat menggantikan raw comparison. Tidak ada model/package/worker/OBS/live change pada inspeksi ini.
+- [ ] Selesaikan A/B/C visual blur/normal/source-close, kualitas tepi objek, shutter dan latensi yang dirasakan sebelum helpme.
 - [ ] Next-startx/resume dan Howdy authentication setelah policy baru.
 - [ ] Tambah kamera paling bawah helpme dan integrasi host reconcile hanya setelah kontrak kamera diterima/terbukti. Belum append, belum klaim universal GREEN.
 

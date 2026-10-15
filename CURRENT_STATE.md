@@ -2,7 +2,7 @@
 
 Updated: 2026-10-15
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: AI MIC RUNTIME ACCEPTED / GESTURES ACCEPTED / KBD AUTO RUNTIME ACCEPTED / CAMERA SINGLE-APP NATIVE PROOF PASS / CAMERA VISUAL AND MULTI-APP DECISION PENDING / STARTUP AND REBOOT OBSERVATIONS PENDING
+Status: AI MIC RUNTIME ACCEPTED / GESTURES ACCEPTED / KBD AUTO RUNTIME ACCEPTED / CAMERA SINGLE-APP NATIVE PROOF PASS / CAMERA VISUAL QUALITY DEFECT OBSERVED / RAW COMPARISON AND MULTI-APP DECISION PENDING / STARTUP AND REBOOT OBSERVATIONS PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -201,7 +201,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Keyboard auto runtime is accepted and documented in helpme / PR #45. Active camera Issue #46 / draft PR #47 has a live candidate with single-app Chromium and OBS-native capture proof. Public CLI is ai kamera on/off; default ON at each new startx, capture only on demand, OFF normal image. Operator visual A/B/C and concurrent-app policy questions are pending. Concurrent FFmpeg readers can fail EBUSY; do not promise simultaneous all-app operation, widen the architecture, mark camera GREEN, append helpme, or start another feature implementation before discussing this failure. Native provider remains CPU, not NPU. Finish reviewable documentation/commit/push/PR checkpoint while awaiting the answer. Cached/hardcoded physical selections may need Camera AI selection/reopen; do not call them transparently redirected. Actual next-startx, suspend/resume and Howdy authentication after policy remain unproven.
+Camera remains the active slice (Issue #46 / draft PR #47). Operator supplied /home/asyraf/Screenshot2.png from OBS: rendered camera/blur works, but part of face, hoodie/shoulder and hand are blurred. Do not interpret “sudah” as full visual acceptance or append helpme. RGB preprocessing matches pinned upstream within5.96e-8; the current postprocess uses foreground probability as alpha, whereas upstream resizes both classes then argmax. This is a plausible contributor to translucent/foggy edges, not proof that argmax alone restores missing person parts. Screenshot is already processed, so re-inference on it cannot measure original segmentation quality. Ask for comparable ai kamera off screenshot/pose before choosing a mask correction versus different model/provider; do not touch the running OBS profile, capture new frames or replace live worker during this analysis. No code/native mutation in this visual inspection. Concurrent readers EBUSY/timestamps remain separate unresolved compatibility gaps; operator has not yet specified mandatory concurrent OBS/browser use. Hold other feature implementation until the camera defect is discussed. Current CLI/default-on/lazy capture contract remains unchanged, CPU not NPU.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 
@@ -276,4 +276,6 @@ Lifecycle/reconstruction/recovery:
 
 GitHub checks on implementation1be0096 PASS: ownership-and-recovery, routing-recovery, contracts, GitGuardian. Those results do not by themselves prove later commits.
 
-Pending user questions: (1) one camera application at a time versus mandatory simultaneous OBS/browser; (2) OBS Camera AI A=ON blur, B=OFF normal on same source, C=close/deactivate source releases physical camera. Do not mark runtime accepted from automated native proof alone. PR #47 remains draft; no merge.
+Operator visual update: inspected supplied Screenshot2.png (OBS1920×1200 screenshot). Partial person blur/large halo is visibly present; camera output reachability is confirmed, quality acceptance is NOT closed. Numerical re-inference only on the already-processed preview shows class probabilities sum to~1; model ends in Softmax, so output is probability, not unnormalized logits. Combined BGR→RGB/resize/normalization blob matches pinned upstream preprocessing with max absolute difference5.96e-8. Upstream postprocess argmax differs from current direct probability alpha; that can explain extra translucent mixing, but missing-body classification and image quality cannot be attributed/corrected conclusively without an unprocessed comparison. No new capture, model/package install, worker restart, OBS modification, helpme append or implementation change performed for this analysis. Screenshot stays outside Git; only text/metadata findings retained. Do not publish/copy the operator portrait into the repository.
+
+Pending user evidence: comparable ai kamera off screenshot (same pose/lighting, especially face/hoodie/raised hand) to separate mask blending vs model segmentation failure. Concurrent-use question remains pending, not re-asked as a backend-choice question. Prior A/B/C operator test is not fully closed by this one screenshot. PR #47 remains draft; no merge.
