@@ -94,7 +94,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Keyboard backlight manual | UI/Fn firmware | G F4 + LED 0..3 + OSD | Firmware dan watcher existing | Tidak ada wrapper baru; dokumentasi F4 | Operator menolak kbd karena redundan; kandidat dihapus | Rendah | — |
 | ALS | Sensor ambient untuk keyboard | G pembacaan/scaling native; V respons lingkungan | IIO (raw+offset)×scale | Internal kbd | Ambang10/30lux perlu uji kenyamanan | Rendah | 2 |
 | Auto keyboard backlight | Gelap terang + AC/baterai | G runtime diterima; V startx/resume | IIO/LED + hysteresis + F4 override | kbd on/off | Startx/resume nyata; tidak menyalin timeout/AC OEM | Sedang | 2 selesai runtime |
-| Keyboard timeout | UI sleep timeout | U deployed; operator timing pending | Existing kbd + native XInput2 typing-only idle | kbd on/off existing | Native backend/fixtures PASS;30s/F4 operator pending | Sedang | 3 aktif |
+| Keyboard timeout | UI sleep timeout | G fixtures/native/operator “ok bisa” | Existing kbd + native XInput2 typing-only idle | kbd on/off existing | Reboot/resume extended observation belum diklaim | Sedang | 3 selesai runtime |
 | Hotkeys/media/OSD | ASUS Optimization/OSD | G canonical bindings/watcher | Openbox/playerctl/Dunst | Existing | Tidak perlu service OEM | Rendah | — |
 | Wi-Fi/6E | MT7922, tiga band | G driver/network workflow | Existing NetworkManager | wifi existing | Linux 6GHz channel/throughput belum proof | Rendah | — |
 | Wi-Fi SmartConnect | Prioritas known router/hotspot | U sebagian native | NM priority/roaming | wifi smart bila perlu | Prioritas != selalu sinyal terkuat | Sedang | 3 |
@@ -464,6 +464,8 @@ Audio publication: [PR #52](https://github.com/Asyraf2003/arch-blueprint/pull/52
 - [x]30s no typing→0; typing→ALS target. Hysteresis10/30lux terpisah dari idle0 agar wake tidak kehilangan target sebelumnya. F4/manual override/off-preserves-level/startx auto tetap.
 - [x]21 lifecycle fixtures PASS;4 native XI2 checks pada Xvfb private PASS, termasuk mouse/button bukan typing, key/modifier reset, missing displayUNAVAILABLE. Tidak mengirim input ke X11 operator.
 - [x]Guarded live upgrade old AUTO preserving3, new AUTO3/0lux; canonical/live/receipt MATCH, backup/proof di CURRENT_STATE.
-- [ ]Operator30s/mouse/wake/F4 test dikirim. Timeout helpme belum ditambah.
+- [x]Operator30s/mouse/wake/F4 menjawab “ok bisa”. KEYBOARD TYPING TIMEOUT appended bottom helpme, old output exact prefix PASS. [PR #54](https://github.com/Asyraf2003/arch-blueprint/pull/54).
 
 Recovery: pakai kbd off yang memvalidasi PID/starttime/script/token dan mempertahankan level. Review drift terhadap deployed hash, restore hanya kbd.before dari snapshot (bukan runtime owner.json), kemudian kbd on bila auto sebelumnya dipilih; verify/readback dan refresh CLI receipt. Jika F4/manual berubah selama recovery, jangan melawan level manual. Tidak menyalin autostart/helpme lama secara keseluruhan.
+
+E-Reading berikutnya: usulan `baca on/off`, menunggu kebutuhan operator dan verifikasi jalur warna yang tidak mengganggu malam/fokus.

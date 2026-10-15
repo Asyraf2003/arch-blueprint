@@ -385,4 +385,10 @@ OEM SPEAKER TUNING
   Headset kabel/BT/HDMI tidak memakai koreksi speaker laptop.
   vol dan F1/F2/F3 tetap mengatur volume/mute. Tidak autostart.
   Ini port tuning ke DSP Linux, bukan renderer Dolby Atmos Windows.
+
+KEYBOARD TYPING TIMEOUT
+  Saat kbd on, lampu mati setelah 30 detik tidak mengetik.
+  Mengetik lagi mengembalikan level sesuai cahaya; mouse tidak mengulang timer.
+  F4 tetap menghentikan auto dan memilih level manual.
+  kbd off tetap mempertahankan level saat itu. Tidak ada CLI timeout tambahan.
 HELP

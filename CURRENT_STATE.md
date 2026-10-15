@@ -2,7 +2,7 @@
 
 Updated: 2026-10-16
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: KEYBOARD TIMEOUT DEPLOYED / OPERATOR TEST PENDING / AUDIO JACK C PENDING
+Status: KEYBOARD TIMEOUT ACCEPTED / AUDIO JACK C PENDING / E-READING PREFERENCE PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -20,6 +20,8 @@ without depending on undocumented state or chat history.
 ## CURRENT FACT
 
 Current operator-directed slice (2026-10-16):
+- LATEST keyboard timeout operator “ok bisa” accepts A/B/C; append KEYBOARD TYPING TIMEOUT at bottom helpme preserving prior exact output prefix, backup /home/asyraf/.local/state/arch-blueprint/helpme-kbd-timeout.u0umdxb5. PR #54 tracks #53. Existing kbd command only, no new timeout parameter. No false physical audio jack acceptance: audio C still pending. Next candidate E-Reading black/white baca on/off, preference asked; check native color path/shared compositor dependencies before implementation.
+
 - Keyboard timeout Issue #53 / feat/zenbook-kbd-timeout based on #52: existing kbd enhanced with30s typing-only idle via libXi/XInput2 event headers. No keycode/text/cookie payload requested or logged; no new package/service/helper. Key press/release resets timer; mouse does not. ALS hysteresis target retained separately from idle LED0, so waking at10–30lux recovers ambient level. Existing F4/manual/off/startx semantics preserved.21 tests PASS (17 prior +4 new),4 native private-Xvfb XI2 checks PASS (mouse ignored, keys reset, modifier press/release reset, missing display UNAVAILABLE). No live X input injection.
 - Guarded deployment PASS: old AUTO owner163481 stopped through existing pidfd/off preserving level3, no manual/F4 intervention, exact old SHA b96eeb8618c00a2b4cb0fb51626d3e306fc3a1c4945f364ac3a6fcea6c9f890f, new SHA f7ee7db2ed9c6330bd3671d886da063a74ea3ef0ac00ced03c761f06c4d6644a. New AUTO on/readback3,0lux. Backup `/home/asyraf/.local/state/arch-blueprint/kbd-timeout-deploy.s8g_hepa` includes prior CLI/forensic receipt/deployment proof; generated old PID receipt must never be restored. CLI canonical/live/receipt53c747aee5286433aad8d9f2789e04bd3d00b917f8bf6b79f5f2b204452f08fe MATCH. Operator A/B/C30s/mouse/key/F4 question sent; no timeout helpme yet.
 
@@ -246,7 +248,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Publish keyboard timeout candidate Issue #53/new PR stacked on #52; await operator A/B/C already sent (30s no typing/mouse movement, wake key, F4 manual). If failed, return to this slice. Helpme append only after acceptance; prior help output preserved. Audio speaker A/B accepted and documented; physical cable C still pending, default/ON operator-owned. BT #40 deferred, no global mic changes. No automatic PR merges.
+Publish keyboard timeout acceptance/helpme prefix/CLI receipt and ready #54 after CI PASS; no merge. Next candidate E-Reading baca on/off: preference pending, native color/compositor path verification before coding. Preserve accepted fokus/malam; no compositor takeover/reset for grayscale. Audio #48 speaker A/B accepted, actual cable C still pending. BT #40 remains deferred.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 
