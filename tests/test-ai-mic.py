@@ -11,6 +11,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
@@ -219,7 +220,26 @@ class Routing(unittest.TestCase):
         self.assertFalse(self.calls)
 
     def test_other_domains_are_unavailable(self):
-        with self.assertRaises(ai.Unavailable): ai.run(['kamera', 'on'])
+        with self.assertRaises(ai.Unavailable): ai.run(['speaker', 'on'])
+
+    def test_missing_camera_provider_does_not_touch_audio(self):
+        with patch.object(ai, 'CAMERA', self.root/'missing-camera'):
+            with self.assertRaisesRegex(ai.Unavailable, 'provider Camera AI'):
+                ai.run(['kamera', 'on'])
+        self.assertFalse(self.calls)
+
+    def test_camera_dispatch_preserves_mic_state_and_only_accepts_on_off(self):
+        helper = self.root/'camera'
+        helper.write_text('#!/bin/true\n'); helper.chmod(0o755)
+        with patch.object(ai, 'CAMERA', helper), \
+                patch.object(ai.subprocess, 'run', return_value=SimpleNamespace(returncode=0)) as run:
+            self.assertEqual(ai.run(['kamera', 'on']), 0)
+            run.assert_called_once_with([str(helper), 'on'], check=False)
+            run.reset_mock()
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(ai.run(['kamera', 'stop']), 2)
+            run.assert_not_called()
+        self.assertFalse(self.calls)
 
 
 if __name__ == '__main__':

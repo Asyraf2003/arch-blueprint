@@ -1,0 +1,2 @@
+# Model protobuf starts with long text headers; keep the pinned bytes on checkout.
+desired/host/zenbook/camera/*.onnx binary

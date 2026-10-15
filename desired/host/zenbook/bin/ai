@@ -14,6 +14,7 @@ SOURCE = 'blueprint_mic_ai'
 CAPTURE = 'blueprint_mic_ai_capture'
 BASE = Path('/usr/share/pipewire/filter-chain.conf')
 PLUGIN = Path('/usr/lib/ladspa/librnnoise_ladspa.so')
+CAMERA = Path(__file__).resolve().with_name('zenbook-camera')
 
 
 class Unavailable(Exception):
@@ -220,10 +221,19 @@ ai mic off  pulihkan input sebelumnya dan hentikan filter
 ai / ai mic: nilai saat ini, pilihan dan contoh.
 Contoh: ai mic on; mic status; ai mic off
 OBS: pilih perangkat Default; matikan filter noise suppression OBS untuk A/B.
-Kamera/speaker AI dan workload NPU belum diimplementasikan.''')
+ai kamera on/off: blur/gambar normal pada input Camera AI (CPU).
+ai kamera tanpa argumen: keadaan kamera dan petunjuk.
+Speaker AI dan workload NPU belum diimplementasikan.''')
 
 
 def run(args):
+    if args[:1] == ['kamera']:
+        if args[1:] not in ([], ['on'], ['off']):
+            usage()
+            return 2
+        if not CAMERA.is_file() or not os.access(CAMERA, os.X_OK):
+            raise Unavailable('provider Camera AI belum tersedia: ' + str(CAMERA))
+        return subprocess.run([str(CAMERA), *args[1:]], check=False).returncode
     if args and args[0] != 'mic':
         raise Unavailable('domain AI ini belum diimplementasikan. Gunakan ai mic on/off.')
     if len(args) > 2 or (len(args) == 2 and args[1] not in ('on', 'off')):

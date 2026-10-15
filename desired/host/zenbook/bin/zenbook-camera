@@ -1,0 +1,526 @@
+#!/usr/bin/env python3
+"""Internal camera broker for `ai kamera`; one virtual input, lazy RGB capture.
+
+A private native group permits only the broker's capture process to read RGB.
+Physical permissions are deployed separately, after the broker is proven.
+"""
+import ctypes
+import errno
+import fcntl
+import grp
+import hashlib
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import select
+import signal
+import subprocess
+import sys
+import time
+import uuid
+
+SCRIPT = str(Path(__file__).resolve())
+GROUP = 'blueprint-camera'
+LABEL = 'Camera AI'
+MODEL = Path.home() / 'bin/.ai/pphumanseg.onnx'
+MODEL_SHA = '552d8a984054e59b5d773d24b9b12022b22046ceb2bbc4c9aaeaceb36a9ddf24'
+RGB_PATH = 'pci-0000:63:00.4-usb-0:1:1.0'
+SYSVIDEO = Path('/sys/class/video4linux')
+DEV = Path('/dev')
+RECOVERY = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state'))) / 'arch-blueprint/ai-camera/node.json'
+WIDTH, HEIGHT, FPS = 1920, 1080, 30
+CLIENT_USAGE = 0x10E00001
+
+
+class Unavailable(Exception):
+    pass
+
+
+def command(*args):
+    result = subprocess.run(args, capture_output=True, text=True, timeout=8)
+    if result.returncode:
+        raise Unavailable(f'{args[0]}: {result.stderr.strip() or result.stdout.strip()}')
+    return result.stdout.strip()
+
+
+def identity(pid):
+    try:
+        root = Path('/proc') / str(int(pid))
+        stat = (root / 'stat').read_text().rsplit(')', 1)[1].split()
+        if root.stat().st_uid != os.getuid() or stat[0] == 'Z':
+            return None
+        return stat[19], (root / 'cmdline').read_bytes().decode().rstrip('\0').split('\0')
+    except (OSError, ValueError, IndexError, UnicodeError):
+        return None
+
+
+def alive(record):
+    info = identity(record.get('pid', -1))
+    return bool(info and info[0] == record.get('start') and record.get('script') == SCRIPT
+                and info[1][1:] == [SCRIPT, '_watch', record.get('token')])
+
+
+def session():
+    match = re.fullmatch(r':([0-9]+)(?:\.[0-9]+)?', os.environ.get('DISPLAY', ''))
+    if not match:
+        raise Unavailable('perlu DISPLAY sesi X11 lokal (:N).')
+    pid = int(Path(f'/tmp/.X{match[1]}-lock').read_text().strip())
+    stat = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()
+    if stat[0] == 'Z':
+        raise Unavailable('server X11 berhenti.')
+    return f'{pid}:{stat[19]}'
+
+
+def read(path):
+    try:
+        record = json.loads(path.read_text())
+        if not isinstance(record, dict):
+            raise ValueError('not an object')
+        return record
+    except FileNotFoundError:
+        return {}
+
+
+def save(path, value):
+    if path.is_symlink():
+        raise Unavailable('receipt berupa symlink.')
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    temporary = path.with_name(path.name + f'.{os.getpid()}.tmp')
+    with temporary.open('w') as stream:
+        json.dump(value, stream)
+    temporary.replace(path)
+
+
+def raw_source():
+    matches = []
+    for path in sorted(SYSVIDEO.glob('video*')):
+        props = dict(line.split('=', 1) for line in command(
+            'udevadm', 'info', '--query=property', '--path=' + str(path)).splitlines() if '=' in line)
+        if (props.get('ID_PATH') == RGB_PATH and props.get('ID_VENDOR_ID') == '3277'
+                and props.get('ID_MODEL_ID') == '0055' and (path / 'index').read_text().strip() == '0'):
+            matches.append(DEV / path.name)
+    if len(matches) != 1:
+        raise Unavailable('RGB onboard ASUS tidak ditemukan secara unik; IR tidak digunakan sebagai fallback.')
+    return matches[0]
+
+
+def boot_id():
+    return Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+
+
+def recover_node():
+    """Explicit restart can undo a known dead owner's kernel node, never adopt it."""
+    record = read(RECOVERY)
+    if not record:
+        return
+    if record.get('uid') != os.getuid() or record.get('script') != SCRIPT:
+        raise Unavailable('recovery node bukan milik controller ini.')
+    if record.get('boot') != boot_id():
+        RECOVERY.unlink()  # Kernel nodes cannot survive a reboot; do not use old IDs.
+        return
+    info = identity(record.get('pid', -1))
+    if info and info[0] == record.get('start'):
+        raise Unavailable('owner node masih hidup; tidak mengambil alih proses lain.')
+    name = record.get('name', '')
+    if not re.fullmatch(r'video[0-9]+', name):
+        raise Unavailable('nama node recovery tidak valid.')
+    node = DEV / name
+    if node.exists():
+        if (not node.is_char_device() or node.stat().st_rdev != record.get('rdev')
+                or (SYSVIDEO / name / 'name').read_text().strip() != LABEL):
+            raise Unavailable('identitas node recovery berubah; tidak menghapus device asing.')
+        command('sudo', '-n', 'v4l2loopback-ctl', 'query', str(node))
+        command('sudo', '-n', 'v4l2loopback-ctl', 'delete', str(node))
+        if node.exists():
+            raise Unavailable('node lama masih ada; tutup pemakai Camera AI lalu ulangi.')
+    if read(RECOVERY) != record:
+        raise Unavailable('receipt recovery berubah; perlu review.')
+    RECOVERY.unlink()
+
+
+class Event(ctypes.Structure):
+    _fields_ = [('type', ctypes.c_uint32), ('data', ctypes.c_uint64 * 8),
+                ('pending', ctypes.c_uint32), ('sequence', ctypes.c_uint32),
+                ('timestamp', ctypes.c_long * 2), ('id', ctypes.c_uint32),
+                ('reserved', ctypes.c_uint32 * 8)]
+
+
+class Output:
+    def __init__(self):
+        self.node = self.fd = self.rdev = None
+        self.marker = None
+        self.introduced = not Path('/sys/module/v4l2loopback').exists()
+        try:
+            if self.introduced:
+                command('sudo', '-n', 'modprobe', 'v4l2loopback', 'devices=0')
+            # Refuse to take over a node not created by this worker.
+            for path in SYSVIDEO.glob('video*'):
+                if (path / 'name').read_text().strip() == LABEL:
+                    raise Unavailable('Camera AI ada tanpa ownership baru; hentikan pemakai/review recovery.')
+            self.node = Path(command('sudo', '-n', 'v4l2loopback-ctl', 'add', '-n', LABEL, '-x', '1'))
+            if not str(self.node).startswith('/dev/video') or not self.node.is_char_device():
+                raise Unavailable('output v4l2loopback-ctl bukan device video.')
+            self.rdev = self.node.stat().st_rdev
+            if read(RECOVERY):
+                raise Unavailable('node recovery lama belum dibersihkan.')
+            self.marker = dict(name=self.node.name, rdev=self.rdev, uid=os.getuid(),
+                               boot=boot_id(), pid=os.getpid(), start=identity(os.getpid())[0],
+                               script=SCRIPT)
+            save(RECOVERY, self.marker)
+            command('sudo', '-n', 'v4l2loopback-ctl', 'set-caps', str(self.node), f'YU12:{WIDTH}x{HEIGHT}@{FPS}')
+            for _ in range(30):
+                if os.access(self.node, os.R_OK | os.W_OK):
+                    break
+                time.sleep(.1)
+            self.fd = os.open(self.node, os.O_RDWR | os.O_NONBLOCK)
+            if ctypes.sizeof(Event) != 136:
+                raise Unavailable('ABI event V4L2 belum didukung pada arsitektur ini.')
+            subscription = (ctypes.c_uint32 * 8)(CLIENT_USAGE, 0, 1, 0, 0, 0, 0, 0)
+            fcntl.ioctl(self.fd, 0x4020565A, subscription)
+            self.poller = select.poll()
+            self.poller.register(self.fd, select.POLLPRI)
+        except Exception as original:
+            try:
+                self.close()
+            except Exception as recovery:
+                raise Unavailable(f'{original}; RECOVERY_FAILED: {recovery}') from original
+            raise
+
+    def demand(self, previous):
+        if not self.poller.poll(0):
+            return previous
+        while True:
+            event = Event()
+            try:
+                fcntl.ioctl(self.fd, 0x80885659, event)
+            except OSError as exc:
+                if exc.errno in (errno.ENOENT, errno.EAGAIN):
+                    return previous
+                raise
+            if event.type == CLIENT_USAGE:
+                previous = bool(event.data[0] & 0xFFFFFFFF)
+
+    def write(self, frame):
+        value = memoryview(frame).cast('B')
+        if os.write(self.fd, value) != len(value):
+            raise Unavailable('frame virtual ditulis sebagian; bukan sukses.')
+
+    def close(self):
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+        if self.node is not None:
+            if not self.node.exists() or self.node.stat().st_rdev != self.rdev:
+                raise Unavailable('identitas output berubah; tidak menghapus device asing.')
+            if self.marker is not None and read(RECOVERY) != self.marker:
+                raise Unavailable('receipt output berubah; tidak menghapus node.')
+            command('sudo', '-n', 'v4l2loopback-ctl', 'delete', str(self.node))
+            if self.marker is not None:
+                RECOVERY.unlink()
+            self.node = None
+        if self.introduced and Path('/sys/module/v4l2loopback').exists():
+            # A module may acquire other users after we loaded it.
+            if not any(str(p.resolve()).startswith('/sys/devices/virtual/video4linux/')
+                       for p in SYSVIDEO.glob('video*')):
+                command('sudo', '-n', 'modprobe', '-r', 'v4l2loopback')
+
+
+class Capture:
+    def __init__(self, source, root):
+        self.log = (root / 'capture.log').open('w')
+        self.child = subprocess.Popen(
+            [sys.executable, SCRIPT, '_capture', str(os.getpid()), str(source)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=self.log)
+        self.pidfd = os.pidfd_open(self.child.pid)
+        self.buffer = bytearray()
+        os.set_blocking(self.child.stdout.fileno(), False)
+        self.poller = select.poll()
+        self.poller.register(self.child.stdout, select.POLLIN | select.POLLHUP)
+        self.deadline = time.monotonic() + 4
+
+    def frame(self, np):
+        size = WIDTH * HEIGHT * 3
+        if time.monotonic() > self.deadline:
+            raise Unavailable('kamera tidak mengirim frame dalam 4 detik; tidak fallback raw/IR.')
+        until = time.monotonic() + .05
+        while len(self.buffer) < size and time.monotonic() < until:
+            if self.poller.poll(10):
+                block = os.read(self.child.stdout.fileno(), size - len(self.buffer))
+                if not block:
+                    raise Unavailable('capture berhenti; lihat capture.log, tidak memakai kamera IR.')
+                self.buffer.extend(block)
+        if len(self.buffer) < size:
+            return None
+        frame = np.frombuffer(self.buffer, dtype=np.uint8).reshape(HEIGHT, WIDTH, 3)
+        self.buffer = bytearray()
+        self.deadline = time.monotonic() + 4
+        return frame
+
+    def close(self):
+        if self.pidfd is None:
+            if self.child.poll() is None:
+                raise Unavailable('capture belum berhenti setelah cleanup sebelumnya.')
+            return
+        try:
+            if self.child.poll() is None:
+                signal.pidfd_send_signal(self.pidfd, signal.SIGTERM)
+            # FFmpeg may flush buffered frames on TERM. Closing its output pipe
+            # first prevents a full pipe from blocking that flush indefinitely.
+            self.child.stdout.close()
+            self.child.wait(timeout=3)
+        finally:
+            self.log.close()
+            os.close(self.pidfd)
+            self.pidfd = None
+
+
+def capture_exec(parent, source):
+    # A fresh interpreter sets parent-death handling before exec; no preexec_fn
+    # after OpenCV's thread pool has been created in the parent.
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(1, signal.SIGTERM, 0, 0, 0) or os.getppid() != parent:
+        raise Unavailable('capture parent hilang.')
+    if source != str(raw_source()):
+        raise Unavailable('identitas source RGB berubah.')
+    args = ['/usr/bin/ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'warning',
+            '-threads', '2', '-f', 'v4l2', '-input_format', 'mjpeg',
+            '-video_size', f'{WIDTH}x{HEIGHT}', '-framerate', str(FPS), '-i', source,
+            '-an', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-threads', '1', 'pipe:1']
+    os.execv(args[0], args)
+
+
+def load_model(cv):
+    if hashlib.sha256(MODEL.read_bytes()).hexdigest() != MODEL_SHA:
+        raise Unavailable('checksum model salah; apply ulang model canonical, tidak fallback raw.')
+    cv.setNumThreads(2)
+    cv.ocl.setUseOpenCL(False)
+    return cv.dnn.readNetFromONNX(str(MODEL))
+
+
+def blur(cv, np, net, frame):
+    blob = cv.dnn.blobFromImage(frame, 1 / 127.5, (192, 192), (127.5,) * 3, swapRB=True)
+    net.setInput(blob)
+    output = net.forward()
+    if output.shape != (1, 2, 192, 192) or not np.isfinite(output).all():
+        raise Unavailable('output model tidak valid; tidak mengirim raw saat AI ON.')
+    mask = cv.resize(np.clip(output[0, 1], 0, 1), (WIDTH, HEIGHT))
+    mask = cv.GaussianBlur(mask, (5, 5), 1)
+    small = cv.resize(frame, (320, 180), interpolation=cv.INTER_AREA)
+    background = cv.resize(cv.GaussianBlur(small, (31, 31), 8), (WIDTH, HEIGHT))
+    return cv.blendLinear(frame, background, mask, 1 - mask)
+
+
+def watch(root, token):
+    import cv2 as cv
+    import numpy as np
+    with (root / 'run.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        record = read(root / 'owner.json')
+        if record.get('token') != token or os.getegid() != grp.getgrnam(GROUP).gr_gid:
+            raise Unavailable('worker token/private capture group tidak cocok.')
+        record.update(pid=os.getpid(), start=identity(os.getpid())[0])
+        save(root / 'owner.json', record)
+        stopping = False
+
+        def terminate(*_):
+            nonlocal stopping
+            stopping = True
+
+        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            signal.signal(sig, terminate)
+        output = capture = None
+        demand = False
+        black = cv.cvtColor(np.zeros((HEIGHT, WIDTH, 3), np.uint8), cv.COLOR_BGR2YUV_I420)
+        try:
+            source = raw_source()
+            net = load_model(cv)
+            output = Output()
+            output.write(black)
+            initial = read(root / 'request.json')
+            record.update(state='READY', node=str(output.node), rdev=output.rdev,
+                          backend='OpenCV CPU', source=str(source), active=False,
+                          enabled=initial['enabled'], applied=initial['sequence'])
+            count, started = 0, time.monotonic()
+            while not stopping:
+                if session() != record['session']:
+                    break
+                request = read(root / 'request.json')
+                if request.get('token') != token or not isinstance(request.get('enabled'), bool):
+                    raise Unavailable('request kamera tidak valid.')
+                record.update(enabled=request['enabled'], applied=request['sequence'])
+                demand = output.demand(demand)
+                if not demand:
+                    if capture is not None:
+                        capture.close()
+                        capture = None
+                        output.write(black)
+                    record.update(active=False, state='READY')
+                    save(root / 'owner.json', record)
+                    time.sleep(.1)
+                    continue
+                if capture is None:
+                    capture = Capture(source, root)
+                    count, started = 0, time.monotonic()
+                frame = capture.frame(np)
+                if frame is None:
+                    continue
+                if record['enabled']:
+                    frame = blur(cv, np, net, frame)
+                output.write(cv.cvtColor(frame, cv.COLOR_BGR2YUV_I420))
+                count += 1
+                record.update(active=True, state='READY', fps=round(count / (time.monotonic() - started), 1))
+                save(root / 'owner.json', record)
+        except Exception as exc:
+            record.update(state='UNAVAILABLE', reason=str(exc))
+        finally:
+            errors = []
+            try:
+                if capture is not None:
+                    capture.close()
+            except Exception as exc:
+                errors.append('capture: ' + str(exc))
+            try:
+                if output is not None:
+                    output.write(black)
+            except Exception as exc:
+                errors.append('blank frame: ' + str(exc))
+            try:
+                if output is not None:
+                    output.close()
+            except Exception as exc:
+                errors.append('output close: ' + str(exc))
+            if errors:
+                original = record.get('reason', '')
+                record.update(state='UNAVAILABLE', reason=(original + '; ' if original else '')
+                              + 'RECOVERY_FAILED: ' + '; '.join(errors))
+            if record.get('state') != 'UNAVAILABLE':
+                record['state'] = 'STOPPED'
+            save(root / 'owner.json', record)
+
+
+def stop(root, record):
+    if not alive(record):
+        recover_node()
+        if record.get('node') and Path(record['node']).exists():
+            raise Unavailable('owner kamera hilang; review device/receipt, tidak menebak cleanup.')
+        if record.get('state') not in (None, 'STOPPED') and not record.get('node'):
+            raise Unavailable(record.get('reason', 'owner kamera hilang sebelum output tercatat.'))
+        if record:
+            record.update(state='STOPPED', active=False)
+            save(root / 'owner.json', record)
+        return
+    fd = os.pidfd_open(record['pid'])
+    try:
+        if not alive(record):
+            raise Unavailable('identitas proses berubah.')
+        signal.pidfd_send_signal(fd, signal.SIGTERM)
+        poller = select.poll()
+        poller.register(fd, select.POLLIN)
+        if not poller.poll(5000):
+            raise Unavailable('owner belum berhenti; tutup pemakai kamera lalu review recovery.')
+    finally:
+        os.close(fd)
+    final = read(root / 'owner.json')
+    if final.get('state') == 'UNAVAILABLE':
+        raise Unavailable(final.get('reason', 'recovery kamera gagal.'))
+
+
+def usage():
+    print('ai kamera on   blur latar (CPU), satu kontrol untuk Camera AI\n'
+          'ai kamera off  gambar normal di input Camera AI yang sama\n'
+          'Bawaan ON setiap startx; capture hanya saat aplikasi memakainya.\n'
+          'Contoh: ai kamera on; ai kamera off')
+
+
+def run(args):
+    if args[:1] == ['_capture'] and len(args) == 3:
+        capture_exec(int(args[1]), args[2])
+        return
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    if not runtime:
+        raise Unavailable('XDG_RUNTIME_DIR tidak tersedia.')
+    root = Path(runtime) / 'arch-blueprint/ai-camera'
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if args[:1] == ['_watch'] and len(args) == 2:
+        watch(root, args[1])
+        return
+    if args not in ([], ['on'], ['off'], ['start'], ['stop']):
+        usage()
+        raise SystemExit(2)
+    with (root / 'api.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        record = read(root / 'owner.json')
+        if not args:
+            if not alive(record) or record.get('state') != 'READY':
+                raise Unavailable(record.get('reason', 'broker kamera belum berjalan; ai kamera on.'))
+            print(f'AI_CAMERA={"ON" if record["enabled"] else "OFF"} '
+                  f'({record["backend"]}; {"ACTIVE" if record["active"] else "IDLE"})')
+            print(f'INPUT={LABEL}; {WIDTH}x{HEIGHT}; FPS={record.get("fps", "belum diukur")}')
+            usage()
+            return
+        if args == ['stop']:
+            stop(root, record)
+            print('CAMERA_BROKER=STOPPED')
+            return
+        current_session = session()
+        if alive(record) and record.get('session') != current_session:
+            stop(root, record)
+            record = read(root / 'owner.json')
+        if not alive(record):
+            with (root / 'run.lock').open('a') as check:
+                fcntl.flock(check, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            recover_node()
+            if record.get('node') and Path(record['node']).exists():
+                raise Unavailable('node owner lama masih ada; tidak menganggap broker aktif.')
+            group = grp.getgrnam(GROUP)
+            if group.gr_mem or os.getgid() == group.gr_gid or group.gr_gid in os.getgroups():
+                raise Unavailable('private capture group sudah berisi anggota; raw bypass perlu review.')
+            record = dict(token=uuid.uuid4().hex, script=SCRIPT, session=current_session, state='STARTING')
+            save(root / 'owner.json', record)
+            request = dict(token=record['token'], sequence=uuid.uuid4().hex, enabled=args != ['off'])
+            save(root / 'request.json', request)
+            user = pwd.getpwuid(os.getuid()).pw_name
+            with (root / 'worker.log').open('w') as log:
+                child = subprocess.Popen(
+                    ['sudo', '-n', '-u', user, '-g', GROUP, '--', '/usr/bin/env',
+                     'HOME=' + str(Path.home()), 'DISPLAY=' + os.environ['DISPLAY'],
+                     'XDG_RUNTIME_DIR=' + runtime, 'PATH=/usr/bin:/bin', 'PYTHONNOUSERSITE=1',
+                     'XDG_STATE_HOME=' + str(RECOVERY.parents[2]),
+                     '/usr/bin/python3', SCRIPT, '_watch', record['token']],
+                    stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+            for _ in range(70):
+                record = read(root / 'owner.json')
+                if alive(record) and record.get('state') == 'READY':
+                    break
+                if child.poll() is not None:
+                    raise Unavailable(record.get('reason', 'worker gagal; lihat ' + str(root / 'worker.log')))
+                time.sleep(.1)
+            else:
+                stop(root, record)
+                raise Unavailable('worker belum siap; start dibatalkan.')
+        if record.get('state') != 'READY':
+            raise Unavailable(record.get('reason', 'broker tidak siap.'))
+        if args != ['start']:
+            request = dict(token=record['token'], sequence=uuid.uuid4().hex, enabled=args == ['on'])
+            save(root / 'request.json', request)
+            for _ in range(60):
+                current = read(root / 'owner.json')
+                if not alive(current) or current.get('state') != 'READY':
+                    raise Unavailable(current.get('reason', 'worker berhenti.'))
+                if current.get('applied') == request['sequence']:
+                    print('AI_CAMERA=' + ('ON' if current['enabled'] else 'OFF')
+                          + ' (Camera AI; CPU; capture sesuai pemakai)')
+                    return
+                time.sleep(.1)
+            raise Unavailable('request belum diterapkan; baca status sebelum menganggap sukses.')
+        print('CAMERA_BROKER=READY (default AI ON pada sesi baru)')
+
+
+if __name__ == '__main__':
+    try:
+        run(sys.argv[1:])
+    except (Unavailable, OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+        print('UNAVAILABLE: ' + str(exc), file=sys.stderr)
+        sys.exit(1)
