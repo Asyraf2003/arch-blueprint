@@ -312,4 +312,18 @@ CPU EPP
   epp tanpa argumen menampilkan nilai CPU saat ini dan pilihan.
   Berlaku runtime; pilihan tidak disimpan untuk boot berikutnya.
   EPP terpisah dari profile bat dan tidak mengubah governor CPU.
+
+NIGHT LIGHT / EYE CARE
+  malam on
+    Warna hangat manual (4500 K).
+
+  malam off
+    Hentikan efek dan jadwal; pulihkan warna awal.
+
+  malam auto
+    Hangat otomatis pukul 19.00–05.00 waktu lokal; normal di luar jam itu.
+
+  malam tanpa argumen menampilkan mode dan pilihan.
+  Setiap startx memulai mode auto. On/off berlaku sampai command/sesi berikutnya.
+  Brightness tetap dikontrol light; ini bukan HDR, gamut clamp, atau OLED refresh.
 HELP

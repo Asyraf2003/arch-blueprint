@@ -1,5 +1,7 @@
 # Checklist fitur Zenbook UM3406GA
 
+Night Light: [Issue #36](https://github.com/Asyraf2003/arch-blueprint/issues/36).
+
 BAT: [Issue #32](https://github.com/Asyraf2003/arch-blueprint/issues/32) / [PR #33](https://github.com/Asyraf2003/arch-blueprint/pull/33). EPP: [Issue #34](https://github.com/Asyraf2003/arch-blueprint/issues/34) / [PR #35](https://github.com/Asyraf2003/arch-blueprint/pull/35).
 
 Issue utama: [#27](https://github.com/Asyraf2003/arch-blueprint/issues/27). Wallpaper: [PR #28](https://github.com/Asyraf2003/arch-blueprint/pull/28). Kandidat keyboard [Issue #29](https://github.com/Asyraf2003/arch-blueprint/issues/29) / PR #30 dibatalkan atas keputusan operator: shortcut existing sudah cukup.
@@ -58,12 +60,12 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Flicker-Free Dimming | Slider MyASUS tersendiri | X | Brightness/gamma bukan proof ekuivalen | UNAVAILABLE | Interface dan pengukuran panel | Sedang | — |
 | Color gamut | Selector + ICC tersimpan | V | ICC-aware apps/pipeline warna | warna 1..N | ICC bukan otomatis global gamut clamp | Sedang | 3 |
 | Splendid Normal/Vivid | UI dan MyASUS_Splendid | V | Transform warna tervalidasi | warna 1/2 | Tuning ASUS belum diketahui | Sedang | 3 |
-| Eye Care/manual temperature | UI diamati | U | Gamma/temperature X11 | warna mata on/off | Berbagi owner transform dengan ICC/night light | Rendah–sedang | 2 |
+| Eye Care/manual temperature | UI diamati | G filter hangat Linux diterima operator | Redshift/RandR CPU display LUT | malam on/off | Bukan tuning Splendid OEM; jangan tumpuk owner ICC | Rendah–sedang | 2 selesai |
 | E-Reading | UI grayscale | U | Shader/matrix lintas kanal | warna baca on/off | Gamma RGB sederhana tidak cukup | Sedang | 3 |
 | Target Mode | Window aktif normal, area lain redup | U | Compositor/dim/overlay | layar fokus on/off | Coverage area, fokus, fullscreen | Sedang | 3 |
 | HDR | Spesifikasi panel UM3406GA | X desktop Openbox/Xorg sekarang | Jalur display HDR berbeda | UNAVAILABLE pada sesi ini | Perubahan stack perlu keputusan terpisah | Tinggi | — |
 | Refresh rate/resolusi | 1920x1200 60Hz capture | G active eDP-1 1920x1200 60.00Hz | RandR/EDID existing | Tidak perlu wrapper untuk mode yang sudah benar | Tidak ada 120Hz yang ditawarkan; monitor eksternal tetap terpisah | Rendah–sedang | — |
-| Night Light | Quick Settings | U | Color temperature X11 | malam on/off/1..2 | Restore dan koordinasi warna | Rendah–sedang | 2 |
+| Night Light | Quick Settings | G runtime diterima; V startup/jam/resume nyata | Native Redshift clock + RandR | malam on/off/auto | Startup, pergantian jam nyata dan resume pending | Rendah–sedang | 2 selesai runtime |
 | Wallpaper | Wallpaper/raw path tersimpan | G runtime dikonfirmasi operator | feh existing | wp on/off | Auto-on dikonfigurasi; observasi startx berikutnya belum dilaporkan | Rendah | 1 selesai |
 | Speaker/mic dasar | ALC294, Cirrus, array mic | G playback + record/playback | PipeWire/WirePlumber/firmware | vol/mic existing | Bukan Dolby/AI PASS | Rendah | — |
 | AI mic noise cancellation | MyASUS/intelliGo | U paket DSP tersedia | RNNoise/PipeWire CPU | ai mic on/off | Routing, A/B, latensi, replay | Sedang | 2 |
@@ -141,7 +143,13 @@ Referensi upstream: [ASUS UM3406GA specs](https://www.asus.com/ph/laptops/for-ho
 - [x] Sleep Assistant: gap minimum dicatat — `/sys/power/state` freeze/mem/disk, mem_sleep hanya s2idle, swapon tanpa entri, resume=0:0. Kernel menyediakan hibernasi tetapi target storage/resume belum siap.
 - [ ] Sleep Assistant: tentukan kebutuhan dari drain s2idle; belum ada perubahan swap, boot atau sleep policy.
 - [x] Night Light/Eye Care: X11 xrandr tersedia; gamma 1.0:1.0:1.0 dan brightness 1.0. Tidak ada redshift/gammastep/xcalib/picom pada PATH, dan proses color manager yang diperiksa tidak berjalan.
-- [ ] Night Light/Eye Care: operator meminta manual tetapi membaca jam, mulai 19:00 hangat otomatis. Klarifikasi trigger nyata vs saat command/startx dan jam akhir sedang ditanyakan. Jangan menulis transform sebelum keputusan.
+- [x] Night Light/Eye Care: operator menetapkan jadwal hangat 19:00–05:00, normal mulai 05:00. CLI on/off manual, auto untuk jadwal; startx memulai auto.
+- [x] Night Light/Eye Care: redshift 1.12-15 terpasang dan ditambah manifest native; CLI ~/bin/malam dan hook startup canonical/live sama.
+- [x] Night Light/Eye Care: 13 tes PASS; native dummy membuktikan 04/05/18/19/23 sesuai jadwal tanpa mengubah jam sistem/display.
+- [x] Night Light/Eye Care: native LUT berubah pada on dan seluruh LUT hash persis kembali pada off; auto/off restore juga tepat; auto berulang tidak menggandakan proses.
+- [x] Night Light/Eye Care: operator menjawab “berhasil” pada A/B/C; bagian baru ditambah paling bawah helpme, output lama tetap prefix utuh.
+- [ ] Night Light/Eye Care: observasi startx, pergantian jam nyata dan suspend/resume berikutnya; jangan menyamakan dummy-clock proof dengan observasi itu.
+- [ ] Touchpad toggle: operator ditanya apakah ada tombol Fn/Fx existing. Jika ada cukup dokumentasikan; jika belum tanyakan/terima pad on/off sebelum implementasi.
 
 ## Kontrak rekonstruksi dan recovery wallpaper
 
@@ -188,9 +196,26 @@ Analisis mic terdahulu sudah menemukan primitive terpasang: `/usr/share/pipewire
 
 Sleep Assistant tetap gap prioritas 3: disk sleep capability saja tidak membuktikan hibernasi aman atau drain s2idle bermasalah. Tidak mengalokasikan swap atau mengubah UKI/resume tanpa kebutuhan dan proof recovery yang dipilih operator. Drain perlu pengamatan sesi sleep nyata; tidak dibuat daemon monitoring baru.
 
-Night Light/Eye Care adalah branch display prioritas 2 yang aman untuk dianalisis sambil menunggu EPP. Interface gamma X11 tersedia, tetapi scalar gamma xrandr bukan proof color-temperature Kelvin, gamut clamp atau kompensasi/flicker-free OLED. Transform harus punya satu owner, snapshot/restore LUT bila diperlukan dan failure/restart lifecycle yang jelas. Belum ada transform/paket/CLI yang diterapkan; operator ingin aturan jam mulai 19:00, tetapi trigger dan jam akhir masih menunggu klarifikasi.
+Night Light/Eye Care kini runtime diterima operator, dengan satu owner Redshift/RandR. Scalar gamma xrandr bukan proof gamut clamp, tuning Splendid, flicker-free atau kompensasi OLED. Jangan menumpuk dengan loader ICC/transform lain; sumber ICC Windows tetap reference dan tidak diganti.
 
 
-Kandidat backend Night Light: paket native [Redshift](https://archlinux.org/packages/extra/x86_64/redshift/) memakai RandR. [Konfigurasi upstream](https://github.com/jonls/redshift/blob/master/redshift.conf.sample) menyediakan dawn-time/dusk-time; [backend RandR](https://github.com/jonls/redshift/blob/master/src/gamma-randr.c) menyimpan ramp awal dan [loop utama](https://github.com/jonls/redshift/blob/master/src/redshift.c) memulihkannya ketika berhenti normal. Ini kandidat untuk jadwal tanpa timer/service tambahan dan tanpa menulis ulang algoritma temperatur. Belum dipasang/diterapkan. SIGKILL/crash, session exit, resume, restore LUT dan konflik ICC tetap perlu proof sesuai implementasi terpilih; angka gamma dari xrandr saja tidak membuktikan restore LUT utuh.
+Backend Night Light terpilih: paket native [Redshift](https://archlinux.org/packages/extra/x86_64/redshift/) memakai RandR. [Konfigurasi upstream](https://github.com/jonls/redshift/blob/master/redshift.conf.sample) menyediakan dawn-time/dusk-time; [backend RandR](https://github.com/jonls/redshift/blob/master/src/gamma-randr.c) menyimpan ramp awal dan [loop utama](https://github.com/jonls/redshift/blob/master/src/redshift.c) memulihkannya ketika berhenti normal. Ini menyediakan jadwal tanpa timer/service tambahan dan tanpa menulis ulang algoritma temperatur. Native package 1.12-15 sudah diterapkan. CLI menolak owner redshift/gammastep/xiccd lain, memakai PID+starttime+command untuk menghindari PID reuse dan tidak memakai SIGKILL. Receipt yang prosesnya hilang tidak diakui sukses; recovery aman ialah memulai ulang sesi X. Angka gamma dari xrandr saja tidak dipakai sebagai proof restore LUT utuh.
 
 EPP diterima operator dan PR #35 siap review, tanpa merge. GitHub native-controls, contracts dan GitGuardian PASS pada checkpoint penerimaan. Bat reboot dan wallpaper startx tetap pending sebagai proof terpisah.
+
+
+## Lifecycle dan proof Night Light
+
+`desired/host/zenbook/bin/malam` → `~/bin/malam` mode 0755. Dependency native `redshift` tercatat di `packages/native.txt`; canonical autostart menambahkan `"$HOME/bin/malam" auto &` tanpa mengubah shortcut/CLI lain. CLI menghasilkan config Redshift dan owner/log/lock hanya di `$XDG_RUNTIME_DIR/arch-blueprint/malam-*`; generated runtime bukan payload Git. Tidak ada konfigurasi temperatur atau mode manual yang disimpan lintas boot. Setiap startx memulai AUTO, manual ON/OFF mengganti mode sampai command berikutnya atau sesi X baru. Mode AUTO membaca jam lokal terus melalui loop bawaan Redshift, bukan hanya saat CLI dipanggil. Warm 4500K adalah target software, bukan pengukuran fisik panel.
+
+Apply rekonstruksi: install native manifest lewat workflow paket existing, materialisasi CLI lewat workflow ~/bin existing, lalu canonical Openbox autostart. Dependency belum tersedia/akses X11 gagal/owner konflik menghasilkan UNAVAILABLE nonzero, tidak pura-pura aktif. CLI belum ditambah ke helpme sebelum operator menjawab berhasil. Query `malam` menampilkan mode/pilihan; on/off/auto saja, tanpa framework status baru.
+
+Proof lokal 15 Oktober: 13 fixture/native dummy PASS. Dummy memvalidasi periode malam pada04/19/23 dan normal pada05/18 menggunakan TZ hanya untuk proses dummy, tanpa mengganti jam host. Live on mengubah LUT; off mengembalikan hash seluruh ramp CRTC persis sama dengan snapshot. Auto/off restore tepat dan auto berulang memakai PID yang sama. Pembaca `tests/x11-gamma-proof.py` hanya membaca LUT melalui libX11/libXrandr. Operator menjawab “berhasil”; helpme ditambah sesudahnya. Canonical/live/receipt final MATCH `sha256:629d484c1099f6057a63c21f9c07630883b3d4d7ccbf54039375b287466b3dff`.
+
+Recovery snapshot: `/home/asyraf/.local/state/arch-blueprint/malam-deploy.nnmwpx0q` berisi autostart/helpme sebelum perubahan, identitas CLI sebelumnya absent, hash LUT sebelum, native proof dan hash file deployment. Recovery normal: `malam off` meminta Redshift berhenti dengan SIGTERM dan memulihkan ramp awal. Jika proses crash/hilang, CLI menolak reset buta dan meminta restart sesi X. Rollback file hanya sesudah hash cocok dengan deployment atau drift di-review: restore autostart/helpme dari snapshot, hapus live malam bila masih versi deployment, restore revision canonical sebelumnya, refresh receipt. Jangan memulihkan snapshot helpme di atas tambahan fitur yang lebih baru. Paket redshift lifecycle tetap milik pacman; jangan otomatis menghapus dependency milik fitur lain. Startx/jam nyata/resume tetap pending, bukan GREEN dari fixture.
+
+## Persentase persiapan (perkiraan, 15 Oktober)
+
+Sebelum Night Light: pemetaan100%; penerapan parity sekitar30% berdasarkan18 G murni dari61 baris relevan (68 total dikurangi7 N/N-V). Sebagian label G hanya hardware/topologi atau ownership; angka ini bukan bukti semua perilaku sudah selesai dan tidak dibobot menurut kesulitan. X tetap gap, tidak dihitung berhasil. Setelah Night Light/Eye Care diterima, dua baris fungsi hangat ini menjadi G runtime (sekitar33% dengan pembagi yang sama), tetapi startup/jam nyata/resume masih terbuka.
+
+Persiapan clone→run→target siap sekitar75% adalah estimasi engineering, bukan hitungan tes PASS atau klaim executor sudah replay end-to-end. Canonical config/paket/scripts/recovery dan fresh baseline sudah banyak terbukti; final executor/replay, merge PR fitur, security closure dan proof target baru belum selesai. Private secrets/login tetap input eksternal; hardware berbeda perlu adaptasi. Jangan menandai target akhir GREEN hanya dari persentase.

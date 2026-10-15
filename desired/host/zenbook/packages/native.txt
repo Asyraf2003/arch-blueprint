@@ -82,6 +82,7 @@ python-pipx
 python-systemd
 python-virtualenv
 rclone
+redshift
 ripgrep
 rofi
 rofimoji

@@ -48,3 +48,7 @@ thunar --daemon &
 # BEGIN arch-blueprint wallpaper
 "$HOME/bin/wp" on &
 # END arch-blueprint wallpaper
+
+# BEGIN arch-blueprint night light
+"$HOME/bin/malam" auto &
+# END arch-blueprint night light

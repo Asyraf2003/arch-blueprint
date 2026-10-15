@@ -2,7 +2,7 @@
 
 Updated: 2026-10-15
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: EPP RUNTIME ACCEPTED / NIGHT LIGHT UX PENDING / BAT REBOOT AND WP STARTX PENDING
+Status: NIGHT LIGHT RUNTIME ACCEPTED / TOUCHPAD UX PENDING / STARTUP AND REBOOT OBSERVATIONS PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -33,7 +33,13 @@ Current operator-directed slice (2026-10-15):
 - EPP PR #35 GitHub checks PASS: native-controls, contracts and GitGuardian. Operator acceptance is recorded; no automatic merge.
 - EPP/helpme final batch equality: canonical/live/receipt sha256:bcf37a73d1a5002080e34a2b6f560e846a94a5947b459dc564a687a5f85e584c;
 - next independent checklist gaps: Sleep Assistant kernel state freeze/mem/disk and mem_sleep only s2idle; no active swapon entries, resume=0:0. Hibernation storage/resume prerequisite not ready; no swap/boot changes authorized by this observation. Need actual drain/use-case before that high-risk branch;
-- Night Light/Eye Care analysis only: xrandr available, active eDP-1 Gamma 1.0:1.0:1.0/Brightness 1.0; redshift/gammastep/xcalib/picom absent on PATH, no checked color-manager process active. Operator wants manual control with clock-based warmth from 19:00. Clarification pending: scheduled activation at 19:00 versus check only on invocation/startx, and morning restore hour (06:00/07:00/manual off). No transform/CLI/package applied; exact restore/lifecycle must be solved before implementation;
+- Night Light operator policy: AUTO warm 19:00–05:00, normal from05:00 local time. Implemented ~/bin/malam on (4500K manual), off (native restore/stop), auto (continuous native clock). Startx calls malam auto; manual on/off lasts until another command or a new X session. No saved manual preference/timer/systemd service;
+- native provider redshift1.12-15 installed and added to canonical native manifest. Generated config/PID receipt/log/lock live only under XDG_RUNTIME_DIR/arch-blueprint/malam-*; exact local X-server identity and PID/starttime/command are checked. Missing/conflicting provider or crashed ownership reports UNAVAILABLE; recovery after lost process is a new X session rather than blind reset;
+- Night Light proof:13 tests PASS including real Redshift dummy clock at04/05/18/19/23 without touching host time/display. Live warm changes full LUT; on/off and auto/off restore every CRTC LUT hash exactly; repeated auto retains same PID. Operator answered “berhasil” on A/B/C, then NIGHT LIGHT / EYE CARE appended at bottom of helpme with old output preserved as exact prefix;
+- Night Light snapshot /home/asyraf/.local/state/arch-blueprint/malam-deploy.nnmwpx0q contains pre-change autostart/helpme, CLI previously absent, LUT/native proof and deployed file hashes. Review hashes/drift before recovery. Script/config/autostart/package intent is canonical; runtime generation is not Git state. Issue #36 tracks this slice; next-startx, real wall-clock transitions and suspend/resume observations still pending;
+- final Night Light/helpme CLI canonical/live/receipt match sha256:629d484c1099f6057a63c21f9c07630883b3d4d7ccbf54039375b287466b3dff;
+- next input gap: live XInput exposes distinct physical Touchpad, Mouse, Keyboard and virtual NumberPad named ASUP1415:00 093A:300C. Query sent: if a working Fn/Fx toggle exists document only; otherwise choose pad on/off. Do not invent a redundant wrapper or target NumberPad accidentally;
+- operator progress answer: parity approximately30% before Night Light (18 G-labelled rows /61 relevant, some G scope partial); reconstruction preparation approximately75% is engineering estimate, not final clone-to-ready proof. Checklist now notes accepted warm-color rows separately; no claim unsupported OEM runtime is ported;
 - comprehensive Windows/MyASUS → Arch capability checklist is `docs/32-zenbook-feature-checklist.md`, tracked in Issue #27;
 - operator authorized implementation per feature, canonical scripts/reconstruction, commit/push + Issue/PR; while waiting for behavioral reports, independent analysis may continue. Failed feature proof returns focus to that feature. No automatic merge;
 - wallpaper policy: `wp on/off` only (no status or second preset); user CLI in `~/bin/wp`, media moved from `/home/asyraf/download/wp6899583-dark-mountain-wallpapers.jpg` to `~/bin/.wp/mountain.jpg`, full image without cropping and black remainder;
@@ -67,7 +73,7 @@ Decision-bearing proof already established on this fresh target:
 
 
 Canonical package intent:
-- 127 native packages (125 prior + `touchegg` and `wmctrl`);
+- current native manifest:129 entries (128 on the parent branch + redshift for Night Light; older127-count prose was stale);
 - 7 AUR packages.
 
 Initial baseline exclusions:
@@ -190,7 +196,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-EPP runtime accepted and helpme appended (Issue #34 / PR #35). Receive operator clarification for clock-based Night Light/Eye Care (automatic trigger at 19:00 versus check on invocation/startx, and end hour); do not implement before that decision. Continue checklist with the next decision-bearing gaps (Sleep Assistant drain/storage, then safe display/input features), asking only unresolved operator policy/CLI choices. Real boot observation for bat and auto-on startup observation for wallpaper may arrive independently; return focus if any feature fails. Native shortcuts are already documented. Do not claim pending tests GREEN.
+EPP and Night Light runtime accepted; helpme appended after each. Publish Night Light Issue #36/PR with canonical scripts, native dependency, autostart and proof. Receive the pending touchpad-toggle preference/existing-Fn answer, then implement or document only the selected branch. Continue checklist with the next decision-bearing gaps (Sleep Assistant drain/storage, then safe display/input features), asking only unresolved operator policy/CLI choices. Real boot observation for bat and auto-on startup observation for wallpaper may arrive independently; return focus if any feature fails. Native shortcuts are already documented. Do not claim pending tests GREEN.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 
@@ -206,7 +212,7 @@ bash desired/host/zenbook/reconcile.sh verify
 The final baseline closes only when a fresh target independently proves:
 - boot/storage/security GREEN;
 - account/sudo GREEN;
-- 127 native + 7 AUR intent satisfied;
+- current native manifest +7 AUR intent satisfied;
 - Openbox/session/user-config workflows GREEN;
 - network/audio/device essentials GREEN;
 - development workflow GREEN;
