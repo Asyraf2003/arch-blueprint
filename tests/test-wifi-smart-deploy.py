@@ -51,5 +51,25 @@ class Deployment(unittest.TestCase):
         receipt['after']['/unrelated/path']='foreign';path=Path(receipt['backup'])/'receipt.json';path.write_text(json.dumps(receipt))
         with self.assertRaises(RuntimeError):d.rollback(receipt['backup'])
 
+    def test_fresh_reconstruction_enables_once(self):
+        with patch.object(d,'enable') as enable:
+            d.reconstruct();enable.assert_called_once_with()
+            self.assertTrue((d.BIN/'disabled').exists())
+            enable.reset_mock();d.reconstruct();enable.assert_not_called()
+
+    def test_existing_reconstruction_preserves_disabled_and_no_systemd_calls(self):
+        d.apply()
+        with patch.object(d,'unit') as unit,patch.object(d,'enable') as enable:
+            d.reconstruct();unit.assert_not_called();enable.assert_not_called()
+        self.assertTrue((d.BIN/'disabled').exists())
+
+    def test_incomplete_or_drifted_reconstruction_never_reapplies(self):
+        d.apply();self.files[1][0].unlink()
+        with patch.object(d,'apply') as apply,patch.object(d,'enable') as enable:
+            with self.assertRaises(RuntimeError):d.reconstruct()
+            apply.assert_not_called();enable.assert_not_called()
+        self.files[1][0].write_bytes(b'foreign')
+        with self.assertRaises(RuntimeError):d.reconstruct()
+
 
 if __name__=='__main__':unittest.main()

@@ -125,6 +125,19 @@ def enable():
     print('WIFI_SMART_ENABLED=PASS; no immediate forced handover')
 
 
+def reconstruct():
+    # First reconstruction applies approved default automatic intent. Later
+    # maintenance must preserve an explicit disable and an ongoing handover.
+    files=payloads()
+    for path,_,_ in files:safe(path)
+    if any(path.exists() for path,_,_ in files) or (STATE/'latest.json').exists():
+        verify()
+        print('WIFI_SMART_RECONSTRUCT=PASS; existing activation preserved')
+        return
+    apply();enable()
+    print('WIFI_SMART_RECONSTRUCT=PASS; fresh automatic default enabled')
+
+
 def rollback(path):
     quiet();receipt=json.loads((Path(path)/'receipt.json').read_text())
     expected={str(p) for p,_,_ in payloads()}
@@ -141,10 +154,11 @@ if __name__=='__main__':
     try:
         args=sys.argv[1:]
         if args==['apply']:apply()
+        elif args==['reconstruct']:reconstruct()
         elif args==['verify']:verify()
         elif args==['enable']:enable()
         elif args==['disable']:disable()
         elif len(args)==2 and args[0]=='rollback':rollback(args[1])
-        else:raise RuntimeError('apply | verify | enable | disable | rollback BACKUP')
+        else:raise RuntimeError('apply | reconstruct | verify | enable | disable | rollback BACKUP')
     except (OSError,ValueError,KeyError,RuntimeError,subprocess.SubprocessError) as error:
         print('UNAVAILABLE: '+str(error),file=sys.stderr);sys.exit(1)

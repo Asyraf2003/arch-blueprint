@@ -8,6 +8,7 @@ SSH_RECONCILE="$SCRIPT_DIR/ssh-agent/reconcile.sh"
 GESTURE_RECONCILE="$SCRIPT_DIR/gesture/reconcile.sh"
 FOKUS_RECONCILE="$SCRIPT_DIR/fokus/reconcile.py"
 AUDIO_RECONCILE="$SCRIPT_DIR/audio/reconcile.py"
+WIFI_SMART_RECONCILE="$SCRIPT_DIR/wifi-smart/reconcile.py"
 
 fail() {
     printf 'ERROR: %s\n' "$*" >&2
@@ -24,6 +25,7 @@ apply() {
     require_component "$GESTURE_RECONCILE"
     require_component "$FOKUS_RECONCILE"
     require_component "$AUDIO_RECONCILE"
+    require_component "$WIFI_SMART_RECONCILE"
 
     echo '=== ZENBOOK INPUT ==='
     bash "$INPUT_RECONCILE" apply
@@ -45,6 +47,10 @@ apply() {
     python "$AUDIO_RECONCILE" apply
 
     echo
+    echo '=== AUTOMATIC WI-FI PEER SELECTION ==='
+    python "$WIFI_SMART_RECONCILE" reconstruct
+
+    echo
     echo 'ZENBOOK_HOST_RECONCILE=PASS'
 }
 
@@ -54,6 +60,7 @@ verify() {
     require_component "$GESTURE_RECONCILE"
     require_component "$FOKUS_RECONCILE"
     require_component "$AUDIO_RECONCILE"
+    require_component "$WIFI_SMART_RECONCILE"
 
     echo '=== ZENBOOK INPUT VERIFY ==='
     bash "$INPUT_RECONCILE" verify
@@ -73,6 +80,10 @@ verify() {
     echo
     echo '=== OEM SPEAKER TUNING FILES VERIFY ==='
     python "$AUDIO_RECONCILE" verify
+
+    echo
+    echo '=== AUTOMATIC WI-FI PEER SELECTION VERIFY ==='
+    python "$WIFI_SMART_RECONCILE" verify
 
     echo
     echo 'ZENBOOK_HOST_VERIFY=PASS'
