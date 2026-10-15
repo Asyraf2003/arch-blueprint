@@ -2,7 +2,7 @@
 
 Updated: 2026-10-16
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: FOKUS ACCEPTED / OEM AUDIO DEPLOYED OFF / OPERATOR LISTENING PENDING
+Status: FOKUS AND SPEAKER AUDIO ACCEPTED / PHYSICAL JACK OBSERVATION PENDING / KEYBOARD TIMEOUT SELECTED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -20,6 +20,9 @@ without depending on undocumented state or chat history.
 ## CURRENT FACT
 
 Current operator-directed slice (2026-10-16):
+- LATEST OPERATOR: speaker A/B says “kereenn, nicee”; physical cable C still being tested. Explain headset intentionally bypasses speaker-only tuning; do not treat no headset effect as failure. Runtime speaker accepted, OEM SPEAKER TUNING appended bottom helpme preserving exact previous output prefix; backup /home/asyraf/.local/state/arch-blueprint/helpme-audio.narp2gas. Host aggregate includes files-only audio apply/verify, no auto-on. Physical jack observation remains pending, not falsely checked. Operator independently ON/ACTIVE again on speaker after earlier manual OFF/headphones; no forced state changes.
+- NEXT SELECTED: keyboard timeout30 seconds without typing while kbd on; typing resumes ALS-controlled brightness; F4 still exits auto. CLI remains kbd on/off, no new parameter/wrapper. Use keyboard-only native activity, not all-input idle; no key content storage, no extra service. Implement/test isolated before changing working auto.
+
 - Audio publication:99b6a03 pushed, draft PR #52 stacked on #51; CI provenance-port-ownership + GitGuardian PASS. Canonical/live/CLI receipt de42382c7ac18aff8094b194ffa7759dfc0fe70fe07a272d086610b82fabde8a. Operator independently ran ON; read-only graph proves Spotify→blueprint_audio_input→owned DSP output→exact analog speaker; default output still analog and default input still Mic AI. Status ACTIVE PID506324/filter506331/core387068235/target serial57 at capture. Metadata proof `operator-native-routing.json` in audio-oem-proof.ks4zxvdt. This is routing, not listening acceptance. Do not restart or normalize OFF while operator listens.
 
 - OEM audio Issue #48, feat/zenbook-audio-oem based on accepted Fokus #51: `audio on/off` implemented, one Dynamic/Balanced tuning from exact source XML. Files-only apply/verify PASS; initial native AUDIO=OFF. Backup `/home/asyraf/.local/state/arch-blueprint/audio/deploy/backup.ph6nd2v1`. No package/service/default/gain/mute change. Operator speaker ON/OFF listening and optional physical jack A/B/C sent; no helpme/host aggregate before acceptance.
@@ -240,7 +243,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Publish OEM audio candidate Issue #48 / new PR stacked on accepted #51, canonical/live/receipt proof, and await operator listening A/B/C already sent. If failed, repair audio before next implementation. Helpme/host aggregate after acceptance only. Fokus #50/#51 runtime accepted, bottom helpme and aggregate files-only included; no auto merge. BT #40 remains deferred; camera #46 final quality scope remains open. Continue only independent checklist analysis while listening pending.
+Publish audio speaker A/B acceptance, helpme prefix and files-only aggregate, ready #52 while explicitly retaining physical jack C pending. Operator selected next slice keyboard timeout30s inside existing kbd on/off. Detect keyboard-only activity without storing keys; preserve ALS thresholds/hysteresis, F4/manual override, off-preserves-level and startx auto. Create Issue/branch/PR, isolated proof then guarded deployment/operator test. No restart audio while listening; BT #40 remains deferred.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 

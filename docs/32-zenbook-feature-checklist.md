@@ -77,7 +77,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | AI mic noise cancellation | MyASUS/intelliGo | G awal OBS; G native BT follow; V kualitas WhatsApp terbaru | RNNoise/PipeWire CPU + native WP smart filter | ai mic on/off | Mono AZ15/demand/release/idle hotplug PASS; kualitas call/reboot masih perlu uji | Sedang | 2 aktif regresi |
 | AI speaker cancellation | UI MyASUS | U | DSP output CPU | ai speaker on/off | Speech/music; bukan peredam ruangan | Sedang | 3 |
 | Dolby Atmos OEM | XML DAX3 exact ALC294/subsys10431584 | X renderer OEM; tuning speaker sedang dianalisis | Port parameter ke PipeWire, bukan renderer Atmos | audio on/off | Validasi konversi dan kualitas operator | Sedang | 2 |
-| Tuning speaker OEM | XML Dolby unit ini, bukan preset generik | U native DSP/routing verified, listening pending | PipeWire/LSP port OEM correction/dynamics | audio on/off | Operator listening + physical jack proof | Sedang | 2 aktif |
+| Tuning speaker OEM | XML Dolby unit ini, bukan preset generik | G native + operator speaker A/B accepted | PipeWire/LSP port OEM correction/dynamics | audio on/off | Physical jack C masih menyusul; bukan Atmos renderer | Sedang | 2 selesai runtime |
 | Volume enhancement | DSP Windows; mode spesifik belum pasti | U | Compressor/loudness/limiter | audio jelas on/off | Headroom/clipping; vol tetap <=100% | Sedang | 3 |
 | RGB/IR camera | Dua fungsi UVC | G RGB FullHD; V Howdy setelah policy | UVC/private RGB broker; IR root | ai kamera on/off untuk efek RGB | Kamera fisik privat; autentikasi IR perlu proof terpisah | Sedang | 2 aktif |
 | Windows Hello/Howdy | Hello face device | G ownership PAM/config | Existing Howdy | howdy existing | Fresh enrollment/auth/fallback proof terpisah | Tinggi bila PAM berubah | — |
@@ -446,6 +446,12 @@ Source/helper/deployment lifecycle: `desired/host/zenbook/fokus/README.md`. Buil
 - [x]9 native PW/WP private policy checks PASS: speaker filter link, idempotent, simulated headphone bypass/removal, speaker re-entry/relink, other output bypass, OFF target Props unchanged, failure/provider cleanup, killed worker cleanup, initial headset no DSP. Simulated port evidence bukan actual plug/unplug.
 - [x]File apply/verify live PASS, AUDIO=OFF; backup/proof metadata di CURRENT_STATE. Tidak ada restart/service/paket audio baru atau gain/mute/default writes.
 - [ ]Operator speaker listening A/B + physical jack C; pertanyaan sudah dikirim.
-- [ ]Helpme/host aggregate sesudah diterima.
+- [x]Speaker A/B diterima “kereenn, nicee”; OEM SPEAKER TUNING appended bottom helpme dengan prefix lama tepat, aggregate files-only. Physical jack C masih menyusul, tidak ditandai selesai.
 
 Audio publication: [PR #52](https://github.com/Asyraf2003/arch-blueprint/pull/52), CI provenance-port-ownership/GitGuardian PASS. Operator memilih ON; graph aktual Spotify→DSP→speaker terbukti, default speaker/Mic AI tetap. Kualitas masih menunggu laporan operator, jangan meminta ulang aktivasi.
+
+## Keyboard timeout dipilih — 16 Oktober
+
+- [x]Operator: perlu30 detik tidak mengetik→lampu mati; mengetik→kembali mengikuti ALS. CLI tetap `kbd on/off`, F4 tetap manual/stop auto.
+- [ ]Native keyboard-only activity (bukan gerakan mouse), tanpa menyimpan kode/teks tombol, lifecycle X11 dan perubahan session.
+- [ ]Proof isolated + apply/verify/recovery/operator, append helpme hanya sesudah diterima.

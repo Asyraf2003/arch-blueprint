@@ -113,8 +113,9 @@ python desired/host/zenbook/audio/reconcile.py rollback BACKUP
 ```
 
 Recovery is hash-guarded files-only restore/removal; it never copies runtime PIDs
-or changes volume/default/mute. The host aggregate/helpme can include this slice
-only after operator acceptance.
+or changes volume/default/mute. After operator speaker A/B acceptance, helpme and the host aggregate include
+this files-only slice. Runtime ON is always explicit; physical jack observation
+can follow without claiming active-call continuity.
 
 ## Proof
 

@@ -7,6 +7,7 @@ INPUT_RECONCILE="$SCRIPT_DIR/input/reconcile.sh"
 SSH_RECONCILE="$SCRIPT_DIR/ssh-agent/reconcile.sh"
 GESTURE_RECONCILE="$SCRIPT_DIR/gesture/reconcile.sh"
 FOKUS_RECONCILE="$SCRIPT_DIR/fokus/reconcile.py"
+AUDIO_RECONCILE="$SCRIPT_DIR/audio/reconcile.py"
 
 fail() {
     printf 'ERROR: %s\n' "$*" >&2
@@ -22,6 +23,7 @@ apply() {
     require_component "$SSH_RECONCILE"
     require_component "$GESTURE_RECONCILE"
     require_component "$FOKUS_RECONCILE"
+    require_component "$AUDIO_RECONCILE"
 
     echo '=== ZENBOOK INPUT ==='
     bash "$INPUT_RECONCILE" apply
@@ -39,6 +41,10 @@ apply() {
     python "$FOKUS_RECONCILE" apply
 
     echo
+    echo '=== OEM SPEAKER TUNING FILES ==='
+    python "$AUDIO_RECONCILE" apply
+
+    echo
     echo 'ZENBOOK_HOST_RECONCILE=PASS'
 }
 
@@ -47,6 +53,7 @@ verify() {
     require_component "$SSH_RECONCILE"
     require_component "$GESTURE_RECONCILE"
     require_component "$FOKUS_RECONCILE"
+    require_component "$AUDIO_RECONCILE"
 
     echo '=== ZENBOOK INPUT VERIFY ==='
     bash "$INPUT_RECONCILE" verify
@@ -62,6 +69,10 @@ verify() {
     echo
     echo '=== TARGET MODE FILES VERIFY ==='
     python "$FOKUS_RECONCILE" verify
+
+    echo
+    echo '=== OEM SPEAKER TUNING FILES VERIFY ==='
+    python "$AUDIO_RECONCILE" verify
 
     echo
     echo 'ZENBOOK_HOST_VERIFY=PASS'

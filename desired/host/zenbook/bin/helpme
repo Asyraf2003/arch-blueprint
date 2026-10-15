@@ -373,4 +373,16 @@ TARGET MODE
 
   Klik tetap masuk ke aplikasi di bawahnya. Fullscreen aktif tidak diredupkan.
   fokus tanpa argumen menampilkan keadaan dan petunjuk. Default OFF, tanpa autostart.
+
+OEM SPEAKER TUNING
+  audio on
+    Aktifkan tuning speaker dari XML Dolby unit UM3406GA.
+
+  audio off
+    Lepas tuning; gunakan jalur suara Linux asli.
+
+  audio tanpa argumen menampilkan ACTIVE/BYPASS dan petunjuk.
+  Headset kabel/BT/HDMI tidak memakai koreksi speaker laptop.
+  vol dan F1/F2/F3 tetap mengatur volume/mute. Tidak autostart.
+  Ini port tuning ke DSP Linux, bukan renderer Dolby Atmos Windows.
 HELP
