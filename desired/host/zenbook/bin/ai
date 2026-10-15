@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+"""On-demand native RNNoise client; no audio daemon or policy replacement."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import time
+
+SOURCE = 'blueprint_mic_ai'
+CAPTURE = 'blueprint_mic_ai_capture'
+BASE = Path('/usr/share/pipewire/filter-chain.conf')
+PLUGIN = Path('/usr/lib/ladspa/librnnoise_ladspa.so')
+
+
+class Unavailable(Exception):
+    pass
+
+
+def command(*args):
+    result = subprocess.run(args, text=True, capture_output=True, timeout=8)
+    if result.returncode:
+        raise Unavailable(f'{args[0]}: {result.stderr.strip() or result.stdout.strip()}')
+    return result.stdout.strip()
+
+
+def pulse(kind):
+    return json.loads(command('pactl', '-f', 'json', 'list', kind))
+
+
+def graph():
+    return json.loads(command('pw-dump'))
+
+
+def props(node):
+    return node.get('info', {}).get('props', {})
+
+
+def node_named(items, name):
+    return next((n for n in items if n['type'].endswith(':Node') and props(n).get('node.name') == name), None)
+
+
+def cookie(items):
+    return next(n['info']['cookie'] for n in items if n['type'].endswith(':Core'))
+
+
+def configured(items):
+    for n in items:
+        if n['type'].endswith(':Metadata') and n.get('props', {}).get('metadata.name') == 'default':
+            for m in n.get('metadata', []):
+                if m['subject'] == 0 and m['key'] == 'default.configured.audio.source':
+                    value = m['value']
+                    return (json.loads(value) if isinstance(value, str) else value)['name']
+    return None
+
+
+def source_named(name):
+    return next((s for s in pulse('sources') if s['name'] == name), None)
+
+
+def current_default():
+    return command('pactl', 'get-default-source')
+
+
+def set_mute(name, mute):
+    command('pactl', 'set-source-mute', name, '1' if mute else '0')
+    source = source_named(name)
+    if not source or source['mute'] != mute:
+        raise Unavailable(f'mute readback tidak cocok: {name}')
+
+
+def restore_default(record):
+    # Only undo the default owned by this feature, retaining later user choices.
+    if current_default() == SOURCE or configured(graph()) == SOURCE:
+        if record['configured'] is None:
+            command('wpctl', 'clear-default', '1')  # Audio/Source settings ID, not a node ID.
+        else:
+            command('pw-metadata', '-n', 'default', '0', 'default.configured.audio.source',
+                    json.dumps({'name': record['configured']}), 'Spa:String:JSON')
+        if configured(graph()) != record['configured'] or current_default() == SOURCE:
+            raise Unavailable('default-source recovery tidak cocok.')
+
+
+def move_captures(old_name, new_name):
+    old = source_named(old_name)
+    if not old:
+        return
+    for stream in pulse('source-outputs'):
+        if stream['source'] == old['index'] and stream.get('properties', {}).get('node.name') != CAPTURE:
+            command('pactl', 'move-source-output', str(stream['index']), new_name)
+            remaining = next((s for s in pulse('source-outputs') if s['index'] == stream['index']), None)
+            target = source_named(new_name)
+            if remaining and (not target or remaining['source'] != target['index']):
+                raise Unavailable('capture-stream routing readback gagal.')
+
+
+def process_identity(pid):
+    try:
+        proc = Path('/proc') / str(int(pid))
+        stat = (proc / 'stat').read_text().rsplit(')', 1)[1].split()
+        if proc.stat().st_uid != os.getuid() or stat[0] == 'Z':
+            return None
+        return stat[19], (proc / 'cmdline').read_bytes().decode().rstrip('\0').split('\0')
+    except (OSError, ValueError, IndexError, UnicodeError):
+        return None
+
+
+def boot_id():
+    return Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+
+
+def alive(record):
+    if record.get('boot') != boot_id():
+        return False
+    info = process_identity(record.get('pid', -1))
+    return bool(info and info[0] == record.get('start')
+                and info[1][-2:] == ['-c', record.get('config')]
+                and Path(info[1][0]).name == 'pipewire')
+
+
+def stop(record):
+    if not alive(record):
+        return
+    os.kill(record['pid'], signal.SIGTERM)
+    for _ in range(100):
+        if not alive(record):
+            return
+        time.sleep(0.03)
+    raise Unavailable('filter client belum berhenti; receipt dipertahankan, tidak memakai SIGKILL.')
+
+
+def save(path, record):
+    tmp = path.with_suffix('.tmp')
+    if tmp.is_symlink():
+        raise Unavailable('receipt sementara berupa symlink.')
+    tmp.write_text(json.dumps(record) + '\n')
+    tmp.chmod(0o600)
+    tmp.replace(path)
+
+
+def filter_config(physical):
+    base = BASE.read_text()
+    # Keep native startup errors visible in the private runtime log.
+    base = re.sub(r'(?m)^(\s*log\.level[ \t]*=[ \t]*)0[ \t]*$', r'\g<1>1', base)
+    closing = list(re.finditer(r'(?m)^]\s*$', base))
+    if base.count('context.modules = [') != 1 or len(closing) != 1:
+        raise Unavailable('struktur config native filter-chain berubah; perlu review.')
+    module = '''
+    { name = libpipewire-module-filter-chain
+      args = {
+        node.description = "Mic AI (RNNoise CPU)"
+        audio.rate = 48000
+        audio.position = [ FL FR ]
+        filter.graph = {
+          nodes = [ { type = ladspa name = rnnoise
+            plugin = "librnnoise_ladspa"
+            label = noise_suppressor_stereo
+            control = { "VAD Threshold (%)" = 50.0 }
+          } ]
+        }
+        capture.props = {
+          node.name = "''' + CAPTURE + '''"
+          target.object = ''' + json.dumps(physical) + '''
+          node.passive = true
+          node.dont-move = true
+          node.dont-fallback = true
+        }
+        playback.props = {
+          node.name = "''' + SOURCE + '''"
+          node.description = "Mic AI (RNNoise CPU)"
+          media.class = Audio/Source
+          node.virtual = true
+          priority.session = 0
+        }
+      }
+    }
+'''
+    pos = closing[0].start()
+    return base[:pos] + module + base[pos:]
+
+
+def recover(record, rollback=False):
+    items = graph()
+    if record.get('boot') != boot_id() or cookie(items) != record['cookie']:
+        # IDs/serials from another server are never mutation targets.
+        owned = configured(items) == SOURCE or current_default() == SOURCE
+        if owned:
+            restore_default(record)
+            restored = current_default()
+            if source_named(restored):
+                set_mute(restored, True)  # Last virtual mute state is no longer observable.
+        stop(record)
+        return ('sesi berubah; default dipulihkan, mic dibisukan: mic unmute bila siap'
+                if owned else 'sesi berubah; pilihan default di luar AI dipertahankan')
+    physical = node_named(items, record['source'])
+    if not physical or props(physical).get('object.serial') != record['serial']:
+        raise Unavailable('mic asal hilang/identitas berubah; receipt dipertahankan untuk recovery.')
+    ai = source_named(SOURCE)
+    # Carry current mute intent back; a crashed filter has no trustworthy mute
+    # readback, so mute the physical mic until an explicit mic unmute.
+    raw = source_named(record['source'])
+    if not raw:
+        raise Unavailable('mic asal belum terlihat di server Pulse; receipt dipertahankan.')
+    mute = record['mute'] if rollback else ((ai['mute'] or raw['mute']) if ai else True)
+    if record.get('physical_unmuted') or not rollback:
+        set_mute(record['source'], mute)
+    restore_default(record)
+    move_captures(SOURCE, record['source'])
+    stop(record)
+    suffix = '; filter hilang, mic dibisukan: mic unmute bila siap' if not ai and not rollback else ''
+    return 'default sebelumnya dipulihkan; gain fisik dipertahankan' + suffix
+
+
+def usage():
+    print('''ai mic on   RNNoise CPU, jadikan Mic AI input default
+ai mic off  pulihkan input sebelumnya dan hentikan filter
+ai / ai mic: nilai saat ini, pilihan dan contoh.
+Contoh: ai mic on; mic status; ai mic off
+OBS: pilih perangkat Default; matikan filter noise suppression OBS untuk A/B.
+Kamera/speaker AI dan workload NPU belum diimplementasikan.''')
+
+
+def run(args):
+    if args and args[0] != 'mic':
+        raise Unavailable('domain AI ini belum diimplementasikan. Gunakan ai mic on/off.')
+    if len(args) > 2 or (len(args) == 2 and args[1] not in ('on', 'off')):
+        usage()
+        return 2
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    if not runtime:
+        raise Unavailable('XDG_RUNTIME_DIR tidak tersedia.')
+    root = Path(runtime) / 'arch-blueprint/ai-mic'
+    if root.is_symlink():
+        raise Unavailable('direktori runtime berupa symlink.')
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    for name in ('lock', 'owner.json', 'filter.conf', 'filter.log'):
+        if (root / name).is_symlink():
+            raise Unavailable(f'{name} berupa symlink.')
+    # Default selection is remembered by WirePlumber. Keep its undo receipt
+    # across reboot, without persisting an enabled preference or adding a unit.
+    state_root = Path(os.environ.get('XDG_STATE_HOME', str(Path.home()/'.local/state'))) / 'arch-blueprint/ai-mic'
+    if state_root.is_symlink():
+        raise Unavailable('direktori recovery berupa symlink.')
+    state_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    state = state_root / 'owner.json'
+    if state.is_symlink():
+        raise Unavailable('receipt recovery berupa symlink.')
+    with (root / 'lock').open('w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        record = json.loads(state.read_text()) if state.exists() else None
+        action = args[1] if len(args) == 2 else None
+        if action is None:
+            if record:
+                items = graph()
+                raw = node_named(items, record['source'])
+                if not record.get('ready', True) or not alive(record) or cookie(items) != record['cookie'] or not raw \
+                        or props(raw).get('object.serial') != record['serial'] or not source_named(SOURCE):
+                    raise Unavailable('filter/mic terhenti atau sesi berubah; ai mic off untuk recovery.')
+            default = current_default()
+            if not record and source_named(SOURCE):
+                raise Unavailable('Mic AI ada tanpa receipt pemilik; perlu review.')
+            print('AI_MIC=' + ('ON' if record else 'OFF') + ' (CPU RNNoise)')
+            print('DEFAULT_SOURCE=' + default)
+            usage()
+            return 0
+        if action == 'off':
+            if record:
+                result = recover(record, rollback=not record.get('ready', True))
+                state.unlink()
+                print('AI_MIC=OFF (' + result + ')')
+            else:
+                if configured(graph()) == SOURCE:
+                    command('wpctl', 'clear-default', '1')
+                if source_named(SOURCE):
+                    raise Unavailable('Mic AI ada tanpa receipt pemilik; perlu review, tidak dihancurkan sembarang.')
+                print('AI_MIC=OFF')
+            return 0
+        if record:
+            items = graph()
+            raw = node_named(items, record['source'])
+            if not record.get('ready', True) or not alive(record) or cookie(items) != record['cookie'] or not raw \
+                    or props(raw).get('object.serial') != record['serial'] or not source_named(SOURCE):
+                raise Unavailable('receipt belum dipulihkan; jalankan ai mic off dahulu.')
+            command('pactl', 'set-default-source', SOURCE)
+            if current_default() != SOURCE:
+                raise Unavailable('default readback tidak cocok.')
+            print('AI_MIC=ON (sudah aktif, proses tidak diduplikasi)')
+            return 0
+        if not BASE.is_file() or not PLUGIN.is_file():
+            raise Unavailable('config PipeWire filter-chain atau plugin RNNoise LADSPA tidak tersedia.')
+        items = graph()
+        if node_named(items, SOURCE) or node_named(items, CAPTURE):
+            raise Unavailable('nama node Mic AI sudah dipakai tanpa receipt.')
+        if configured(items) == SOURCE:
+            # A previous boot may have lost runtime ownership while the native
+            # session manager retained the unavailable virtual preference.
+            command('wpctl', 'clear-default', '1')
+            items = graph()
+        physical_name = current_default()
+        physical = node_named(items, physical_name)
+        if not physical or props(physical).get('media.class') != 'Audio/Source' \
+                or props(physical).get('node.virtual') or props(physical).get('audio.channels') != 2:
+            raise Unavailable('perlu mic fisik stereo sebagai default; tidak menumpuk filter virtual.')
+        original = source_named(physical_name)
+        if not original:
+            raise Unavailable('mic fisik tidak terlihat di server Pulse/PipeWire.')
+        cfg = root / 'filter.conf'
+        cfg.write_text(filter_config(physical_name))
+        record = dict(source=physical_name, serial=props(physical)['object.serial'],
+                      cookie=cookie(items), configured=configured(items), mute=original['mute'],
+                      physical_unmuted=False, config=str(cfg), boot=boot_id(), ready=False)
+        with (root / 'filter.log').open('w') as log:
+            child = subprocess.Popen(['pipewire', '-c', str(cfg)], stdin=subprocess.DEVNULL,
+                                     stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        identity = process_identity(child.pid)
+        record.update(pid=child.pid, start=identity[0] if identity else None)
+        try:
+            save(state, record)
+            deadline = time.monotonic() + 4
+            while not source_named(SOURCE):
+                if child.poll() is not None or time.monotonic() > deadline:
+                    raise Unavailable(f'filter gagal start (exit={child.poll()}): '
+                                      + (root / 'filter.log').read_text()[-1800:])
+                time.sleep(0.08)
+            set_mute(SOURCE, original['mute'])
+            command('pactl', 'set-source-volume', SOURCE, '100%')
+            command('pactl', 'set-default-source', SOURCE)
+            if current_default() != SOURCE:
+                raise Unavailable('default readback tidak cocok.')
+            move_captures(physical_name, SOURCE)
+            if original['mute']:
+                # Mute is already held at the new default before releasing raw.
+                record['physical_unmuted'] = True
+                save(state, record)
+                set_mute(physical_name, False)
+            if source_named(physical_name)['volume'] != original['volume']:
+                raise Unavailable('gain mic fisik berubah selama apply.')
+            record['ready'] = True
+            save(state, record)
+            print('AI_MIC=ON (Mic AI default; RNNoise CPU; OBS gunakan Default)')
+            return 0
+        except BaseException:
+            try:
+                recover(record, rollback=True)
+                state.unlink(missing_ok=True)
+                print('RECOVERY=RESTORED', file=sys.stderr)
+            except BaseException as exc:
+                print(f'RECOVERY_FAILED: {exc}; receipt: {state}', file=sys.stderr)
+            raise
+
+
+def main():
+    try:
+        return run(sys.argv[1:])
+    except (Unavailable, OSError, ValueError, KeyError, StopIteration, subprocess.TimeoutExpired) as exc:
+        print(f'UNAVAILABLE: {exc}', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

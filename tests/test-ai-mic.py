@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Native routing state transitions with a disposable fake audio server."""
+import contextlib
+import copy
+import importlib.machinery
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[1]
+loader = importlib.machinery.SourceFileLoader('ai_cli', str(ROOT/'desired/host/zenbook/bin/ai'))
+spec = importlib.util.spec_from_loader(loader.name, loader)
+ai = importlib.util.module_from_spec(spec)
+loader.exec_module(ai)
+RAW = 'alsa_input.fixture'
+
+
+class Routing(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix='ai-mic-test-')
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.sources = {RAW: dict(index=58, name=RAW, mute=False, volume={'L': {'value': 17990}})}
+        self.streams = {10: dict(index=10, source=58, properties={}),
+                        11: dict(index=11, source=58, properties={})}
+        self.default, self.preference, self.core = RAW, None, 111
+        self.running = False
+        self.starts = 0
+        self.calls = []
+        self.fail_move = False
+        self.raw_serial = 58
+        base = self.root/'base.conf'; base.write_text('context.modules = [\n]\n')
+        plugin = self.root/'plugin.so'; plugin.touch()
+        for target, value in [('command', self.command), ('graph', self.graph),
+                              ('process_identity', self.identity), ('BASE', base), ('PLUGIN', plugin)]:
+            p = patch.object(ai, target, value); p.start(); self.addCleanup(p.stop)
+        for p in [patch.dict(os.environ, XDG_RUNTIME_DIR=str(self.root), XDG_STATE_HOME=str(self.root)),
+                  patch.object(ai.subprocess, 'Popen', self.start),
+                  patch.object(ai.os, 'kill', self.kill)]:
+            p.start(); self.addCleanup(p.stop)
+
+    def graph(self):
+        result = [dict(id=0, type='PipeWire:Interface:Core', info={'cookie': self.core})]
+        for name, data in self.sources.items():
+            result.append(dict(id=data['index'], type='PipeWire:Interface:Node', info={'props': {
+                'node.name': name, 'object.serial': self.raw_serial if name == RAW else 100,
+                'media.class': 'Audio/Source', 'audio.channels': 2, 'node.virtual': name != RAW}}))
+        entries = [] if self.preference is None else [dict(subject=0, key='default.configured.audio.source', value={'name': self.preference})]
+        result.append(dict(type='PipeWire:Interface:Metadata', props={'metadata.name': 'default'}, metadata=entries))
+        return result
+
+    def command(self, *args):
+        self.calls.append(args)
+        if args[:4] == ('pactl', '-f', 'json', 'list'):
+            data = self.sources.values() if args[4] == 'sources' else self.streams.values()
+            return json.dumps(list(data))
+        if args == ('pactl', 'get-default-source'):
+            return self.default
+        if args[:2] == ('pactl', 'set-default-source'):
+            self.default = self.preference = args[2]
+        elif args[:2] == ('pactl', 'set-source-mute'):
+            self.sources[args[2]]['mute'] = args[3] == '1'
+        elif args[:2] == ('pactl', 'set-source-volume'):
+            self.assertEqual(args[2], ai.SOURCE, 'never write physical gain')
+        elif args[:2] == ('pactl', 'move-source-output'):
+            index = int(args[2])
+            if self.fail_move and index == 11 and args[3] == ai.SOURCE:
+                self.fail_move = False
+                raise ai.Unavailable('fixture move failure')
+            self.streams[index]['source'] = self.sources[args[3]]['index']
+        elif args == ('wpctl', 'clear-default', '1'):
+            self.preference, self.default = None, RAW
+        elif args[0] == 'pw-metadata':
+            self.preference = json.loads(args[-2])['name']
+            self.default = self.preference if self.preference in self.sources else RAW
+        else:
+            raise AssertionError(f'unexpected command {args}')
+        return ''
+
+    def identity(self, pid):
+        cfg = self.root/'arch-blueprint/ai-mic/filter.conf'
+        return ('1234', ['pipewire', '-c', str(cfg)]) if self.running else None
+
+    def start(self, *args, **kwargs):
+        self.starts += 1
+        self.running = True
+        self.sources[ai.SOURCE] = dict(index=100, name=ai.SOURCE, mute=False, volume={'L': {'value': 65536}})
+        self.streams[99] = dict(index=99, source=58, properties={'node.name': ai.CAPTURE})
+        class Child:
+            pid = 99
+            def poll(child): return None if self.running else 1
+        return Child()
+
+    def kill(self, *args):
+        self.running = False
+        self.sources.pop(ai.SOURCE, None)
+        self.streams.pop(99, None)
+        if self.default == ai.SOURCE: self.default = RAW
+
+    def invoke(self, action=None):
+        args = [] if action is None else ['mic', action]
+        with contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()):
+            result = ai.run(args)
+        self.assertEqual(result, 0)
+        return output.getvalue()
+
+    def record(self):
+        return json.loads((self.root/'arch-blueprint/ai-mic/owner.json').read_text())
+
+    def test_on_off_default_gain_and_capture_routes(self):
+        gain = copy.deepcopy(self.sources[RAW]['volume'])
+        self.invoke('on')
+        self.assertEqual(self.default, ai.SOURCE)
+        self.assertEqual([self.streams[i]['source'] for i in (10, 11)], [100, 100])
+        self.assertEqual(self.streams[99]['source'], 58, 'filter input cannot follow itself')
+        self.invoke('off')
+        self.assertEqual((self.default, self.preference), (RAW, None))
+        self.assertEqual([s['source'] for s in self.streams.values()], [58, 58])
+        self.assertEqual(self.sources[RAW]['volume'], gain)
+        self.assertFalse(self.running)
+
+    def test_initial_mute_moves_to_virtual_before_raw_is_released(self):
+        self.sources[RAW]['mute'] = True
+        self.invoke('on')
+        self.assertTrue(self.sources[ai.SOURCE]['mute'])
+        self.assertFalse(self.sources[RAW]['mute'])
+        muted = self.calls.index(('pactl', 'set-source-mute', ai.SOURCE, '1'))
+        released = self.calls.index(('pactl', 'set-source-mute', RAW, '0'))
+        self.assertLess(muted, released)
+        self.sources[ai.SOURCE]['mute'] = False  # mic unmute on the active default
+        self.invoke('off')
+        self.assertFalse(self.sources[RAW]['mute'])
+
+    def test_current_virtual_mute_survives_off(self):
+        self.invoke('on')
+        self.sources[ai.SOURCE]['mute'] = True
+        self.invoke('off')
+        self.assertTrue(self.sources[RAW]['mute'])
+
+    def test_external_physical_mute_is_not_undone(self):
+        self.invoke('on')
+        self.sources[RAW]['mute'] = True
+        self.invoke('off')
+        self.assertTrue(self.sources[RAW]['mute'])
+
+    def test_partial_capture_failure_restores_default_and_routes(self):
+        self.fail_move = True
+        with self.assertRaisesRegex(ai.Unavailable, 'fixture move failure'):
+            self.invoke('on')
+        self.assertEqual((self.default, self.preference), (RAW, None))
+        self.assertEqual([s['source'] for s in self.streams.values()], [58, 58])
+        self.assertFalse(self.running)
+        self.assertFalse((self.root/'arch-blueprint/ai-mic/owner.json').exists())
+
+    def test_explicit_native_preference_is_restored_even_if_device_absent(self):
+        self.preference = 'alsa_input.unplugged_usb'
+        self.invoke('on'); self.invoke('off')
+        self.assertEqual(self.preference, 'alsa_input.unplugged_usb')
+        self.assertEqual(self.default, RAW)
+
+    def test_later_external_default_choice_is_retained(self):
+        self.invoke('on')
+        self.default = self.preference = 'user_selected_usb'
+        self.invoke('off')
+        self.assertEqual((self.default, self.preference), ('user_selected_usb', 'user_selected_usb'))
+
+    def test_idempotent_on_does_not_spawn_again(self):
+        self.invoke('on'); self.invoke('on')
+        self.assertEqual(self.starts, 1)
+
+    def test_lost_provider_recovery_mutes_before_restoring_default(self):
+        self.invoke('on'); self.kill()
+        with self.assertRaises(ai.Unavailable): self.invoke()
+        self.assertIn('mic dibisukan', self.invoke('off'))
+        self.assertTrue(self.sources[RAW]['mute'])
+
+    def test_changed_physical_serial_refuses_unsafe_recovery(self):
+        self.invoke('on'); self.raw_serial = 999
+        with self.assertRaisesRegex(ai.Unavailable, 'identitas berubah'): self.invoke('off')
+        self.assertTrue(self.running)
+        self.assertTrue(self.record())
+
+    def test_server_restart_never_writes_old_hardware_ids(self):
+        self.invoke('on'); self.core = 222
+        self.calls.clear(); self.invoke('off')
+        self.assertIn(('pactl', 'set-source-mute', RAW, '1'), self.calls)
+        self.assertIsNone(self.preference)
+        self.assertTrue(self.sources[RAW]['mute'])
+
+    def test_boot_change_cannot_signal_a_reused_pid(self):
+        self.invoke('on')
+        with patch.object(ai, 'boot_id', return_value='next-boot'):
+            self.assertFalse(ai.alive(self.record()))
+            with patch.object(ai.os, 'kill') as kill:
+                ai.stop(self.record())
+            kill.assert_not_called()
+
+    def test_interrupted_setup_is_not_reported_on_and_can_be_undone(self):
+        self.sources[RAW]['mute'] = True
+        self.invoke('on')
+        record = self.record(); record['ready'] = False
+        (self.root/'arch-blueprint/ai-mic/owner.json').write_text(json.dumps(record))
+        with self.assertRaises(ai.Unavailable): self.invoke()
+        with self.assertRaises(ai.Unavailable): self.invoke('on')
+        self.invoke('off')
+        self.assertEqual(self.default, RAW)
+        self.assertTrue(self.sources[RAW]['mute'])
+
+    def test_missing_plugin_does_not_mutate_audio(self):
+        ai.PLUGIN.unlink()
+        with self.assertRaisesRegex(ai.Unavailable, 'tidak tersedia'): self.invoke('on')
+        self.assertFalse(self.calls)
+
+    def test_other_domains_are_unavailable(self):
+        with self.assertRaises(ai.Unavailable): ai.run(['kamera', 'on'])
+
+
+if __name__ == '__main__':
+    unittest.main()

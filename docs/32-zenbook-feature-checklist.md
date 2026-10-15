@@ -1,5 +1,7 @@
 # Checklist fitur Zenbook UM3406GA
 
+AI mic: [Issue #40](https://github.com/Asyraf2003/arch-blueprint/issues/40). NumberPad docs: [Issue #38](https://github.com/Asyraf2003/arch-blueprint/issues/38) / [PR #39](https://github.com/Asyraf2003/arch-blueprint/pull/39).
+
 Night Light: [Issue #36](https://github.com/Asyraf2003/arch-blueprint/issues/36) / [PR #37](https://github.com/Asyraf2003/arch-blueprint/pull/37).
 
 BAT: [Issue #32](https://github.com/Asyraf2003/arch-blueprint/issues/32) / [PR #33](https://github.com/Asyraf2003/arch-blueprint/pull/33). EPP: [Issue #34](https://github.com/Asyraf2003/arch-blueprint/issues/34) / [PR #35](https://github.com/Asyraf2003/arch-blueprint/pull/35).
@@ -68,7 +70,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Night Light | Quick Settings | G runtime diterima; V startup/jam/resume nyata | Native Redshift clock + RandR | malam on/off/auto | Startup, pergantian jam nyata dan resume pending | Rendah–sedang | 2 selesai runtime |
 | Wallpaper | Wallpaper/raw path tersimpan | G runtime dikonfirmasi operator | feh existing | wp on/off | Auto-on dikonfigurasi; observasi startx berikutnya belum dilaporkan | Rendah | 1 selesai |
 | Speaker/mic dasar | ALC294, Cirrus, array mic | G playback + record/playback | PipeWire/WirePlumber/firmware | vol/mic existing | Bukan Dolby/AI PASS | Rendah | — |
-| AI mic noise cancellation | MyASUS/intelliGo | U paket DSP tersedia | RNNoise/PipeWire CPU | ai mic on/off | Routing, A/B, latensi, replay | Sedang | 2 |
+| AI mic noise cancellation | MyASUS/intelliGo | V native graph/routing PASS; kualitas menunggu operator | RNNoise/PipeWire CPU | ai mic on/off | OBS A/B, latensi, boot/core restart nyata | Sedang | 2 sedang diuji |
 | AI speaker cancellation | UI MyASUS | U | DSP output CPU | ai speaker on/off | Speech/music; bukan peredam ruangan | Sedang | 3 |
 | Dolby Atmos OEM | Components/XML/wrapper | X runtime Linux belum terbukti | DSP generik hanya alternatif | UNAVAILABLE | Lisensi/runtime/tuning OEM | Sedang | — |
 | EQ/sound presets | Stack pemrosesan Windows | U EasyEffects/LSP/Calf tersedia | PipeWire EQ/filter | audio on/off/1..N | Preset dan proof speaker/headphone | Sedang | 2 |
@@ -152,7 +154,13 @@ Referensi upstream: [ASUS UM3406GA specs](https://www.asus.com/ph/laptops/for-ho
 - [x] NumberPad: operator menjelaskan sudut kanan tahan~1s ON, kiri ketuk terang biasa/max, kanan ketuk OFF; didokumentasikan di INPUT / MEDIA helpme. Driver/UX existing tidak diubah (Issue #38).
 - [ ] Touchpad pointer toggle: belum dipilih; jawaban operator menjelaskan NumberPad existing. Tidak menganggapnya persetujuan wrapper pad.
 - [x] AI mic: nama dipilih `ai mic on/off`; operator ingin panduan uji OBS.
-- [x] AI mic: operator memilih ON mengganti default sistem ke Mic AI, OFF memulihkan default sebelumnya. Rancang proof routing, gain/mute dan recovery sebelum apply.
+- [x] AI mic: operator memilih ON mengganti default sistem ke Mic AI, OFF memulihkan default sebelumnya.
+- [x] AI mic: canonical/live ~/bin/ai,15 fixture PASS untuk routing, partial failure, default preference, gain/mute, PID/boot identity dan interrupted setup.
+- [x] AI mic: native RNNoise library loaded di client PipeWire; ON/OFF dan idempotence PASS. Capture sementara ke null dipindahkan fisik→AI→fisik; default speaker/kamera dan gain fisik tidak berubah.
+- [x] AI mic: existing mic37/mute/unmute dan initial-muted path native PASS; source volume manual tidak direset oleh ON yang idempotent.
+- [x] AI mic: default-source dipersistenkan oleh WirePlumber, sehingga receipt undo disimpan di user state (bukan preferensi auto-on). Cookie + boot ID + PID/starttime mencegah target stale/reused.
+- [ ] AI mic: uji OBS A/B diberikan; kualitas noise/ucapan belum diterima. Helpme belum ditambah.
+- [ ] AI mic: observasi reboot/PipeWire restart nyata dan recovery masih pending; fixture bukan pengganti observasi itu.
 
 ## Kontrak rekonstruksi dan recovery wallpaper
 
@@ -232,3 +240,24 @@ CI rerun pada2ec2197 kini GREEN: native-clock-lifecycle, contracts dan GitGuardi
 
 
 NumberPad documentation-only: source/user helpme sama, seluruh teks lain dipertahankan. Snapshot helpme sebelum penambahan: `/home/asyraf/.local/state/arch-blueprint/helpme-numberpad.ft1kagh6`. Tidak ada perubahan driver, corner policy, gesture, firmware, service atau CLI baru. Touchpad pointer disable bukan keputusan yang sudah diterima.
+
+
+## Lifecycle dan proof AI mic
+
+Kontrak dipilih operator: `ai mic on/off` saja. ON membuat source `blueprint_mic_ai` (Mic AI / RNNoise CPU), menjadikannya default dan memindahkan capture yang sedang memakai mic asal. OFF mengembalikan mode pemilihan default sebelumnya (explicit atau automatic) dan capture ke mic asal. Capture internal selalu dipin ke mic fisik dengan dont-move/dont-fallback agar tidak mengikuti default virtual ke dirinya sendiri. Source fisik stereo dipilih dari default aktual; ID node bukan konstanta repo. Kamera/speaker AI dan aplikasi NPU lain menampilkan UNAVAILABLE karena belum diimplementasikan.
+
+Provider sudah terpasang: native PipeWire1.6.9 + RNNoise LADSPA. Tidak menambah paket, service, autostart atau framework. Config sementara dibuat dari base filter-chain native dan satu module RNNoise di `$XDG_RUNTIME_DIR/arch-blueprint/ai-mic/filter.conf`; log/lock di direktori yang sama. Library dimuat dalam process PipeWire CPU, bukan NPU. Input filter passive; klien yang merekam Mic AI mengaktifkan graph. Jangan menyebut graph tersedia sebagai bukti kualitas peredaman.
+
+`mic` existing tidak diubah: tetap mengontrol @DEFAULT_AUDIO_SOURCE@. Mic AI punya volume virtual sendiri (unity/100% saat aktivasi baru); gain fisik tidak dinaikkan/ditulis. ON berulang mempertahankan volume virtual yang telah dipilih dan PID yang sama. Mute asal dipasang di virtual lebih dulu, capture dipindahkan, baru hardware mute lama dilepas bila perlu. OFF membawa mute virtual/physical yang masih aktif ke mic fisik. Perubahan default oleh operator di luar ai dipertahankan. Source gain fisik tetap, sehingga pemilihan mic virtual tidak diam-diam mengubah amplifier gain hardware.
+
+Karena pilihan default native WirePlumber disimpan antar-restart, undo receipt disimpan di `${XDG_STATE_HOME:-~/.local/state}/arch-blueprint/ai-mic/owner.json`. Ini generated recovery state, bukan payload Git atau saved-enabled preference. Receipt menyimpan original source/name/serial/configured choice, boot ID/core cookie dan PID/starttime. Setup yang belum mencapai ready tidak diakui ON. Reboot atau restart core tidak otomatis menjalankan AI; `ai mic off` memakai receipt untuk pemulihan logical default tanpa memakai ID lama. Bila mute terakhir tidak bisa dibaca setelah crash/restart, recovery membisukan source dan melaporkan `mic unmute` sebagai tindakan eksplisit berikutnya. Perubahan default di luar AI tetap dihormati. Mic asal hilang/serial berubah menghasilkan UNAVAILABLE dengan receipt tetap ada untuk review, bukan target salah.
+
+Apply rekonstruksi: materialisasi `desired/host/zenbook/bin/ai` ke `~/bin/ai`0755 melalui workflow CLI existing; dependency sudah pada manifest native. Apply/verify runtime: `ai mic on`, `ai mic`, OBS A/B, `ai mic off`. Tidak ada boolean sukses jika plugin, graph, default/readback atau routing gagal. Persistent receipt dan runtime config/log tidak direkonstruksi dari repo.
+
+Proof 15 Oktober:15 fixture PASS. Native ON memuat `/usr/lib/ladspa/librnnoise_ladspa.so`; default menjadi Mic AI dan kembali ke fisik pada OFF, configured automatic choice pulih, raw gain/mute awal sama, ON berulang PID sama. Client pw-record sementara mengalir ke null (tanpa file audio); route berubah fisik→AI→fisik. `mic37`, mute, initial-muted activation/unmute, serta pemulihan mute pada OFF terbukti. Default speaker/video tidak berubah. Human OBS quality proof, latensi dan restart nyata tetap pending. Canonical/live/receipt MATCH `sha256:73cbe88548193738543c896ab61cbbb2fef6daeee68da9541994209d257e0e82`.
+
+Kegagalan native pertama: kandidat memakai path plugin absolut tanpa suffix; loader LADSPA menganggapnya nama dan tidak menemukannya. Default/gain/mute dipulihkan dan tidak ada node tertinggal (dibuktikan). Perbaikan mengikuti contoh terpasang dengan basename `librnnoise_ladspa`, serta menampilkan log native/exit code agar alasan gagal tidak kosong. Seluruh native proof di atas terjadi sesudah perbaikan. Percobaan probe awal tidak menemukan application.process.id pada node; probe diberi node.name unik lalu routing berhasil. Ini perbaikan harness, bukan bukti audio gagal.
+
+Snapshot deployment/recovery: `/home/asyraf/.local/state/arch-blueprint/ai-mic-deploy.fcta0unt` berisi native-before.json, graph-before.json, CLI sebelumnya absent, kandidat gagal dan native-proof.json. Recovery normal `ai mic off`; sesudah crash/restart ikuti alasan UNAVAILABLE/recovery, periksa mic mute sebelum merekam. Rollback file hanya setelah identitas CLI cocok dengan candidate yang dibatalkan dan drift di-review, kemudian restore revision canonical, hapus file baru yang masih cocok dan refresh receipt. Tidak menghapus paket atau memodifikasi source default speaker. Jangan blind-restore graph-before.json ke live.
+
+Uji operator OBS: satu input perangkat Default, filter noise suppression OBS dimatikan untuk A/B. Rekam~15detik raw (`ai mic off`), ulangi kalimat/noise sama dengan AI ON, lalu OFF untuk memeriksa mic normal kembali. Tidak mengubah volume di antara A/B. Noise harus berkurang, ucapan jelas/tidak terpotong. Pertanyaan uji sudah dikirim; helpme menunggu jawaban.
