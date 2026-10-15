@@ -2,7 +2,7 @@
 
 Updated: 2026-10-16
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: FOKUS OPERATOR ACCEPTED / HELPME APPENDED / AUDIO NEXT
+Status: FOKUS ACCEPTED / OEM AUDIO DEPLOYED OFF / OPERATOR LISTENING PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -20,6 +20,10 @@ without depending on undocumented state or chat history.
 ## CURRENT FACT
 
 Current operator-directed slice (2026-10-16):
+- OEM audio Issue #48, feat/zenbook-audio-oem based on accepted Fokus #51: `audio on/off` implemented, one Dynamic/Balanced tuning from exact source XML. Files-only apply/verify PASS; initial native AUDIO=OFF. Backup `/home/asyraf/.local/state/arch-blueprint/audio/deploy/backup.ph6nd2v1`. No package/service/default/gain/mute change. Operator speaker ON/OFF listening and optional physical jack A/B/C sent; no helpme/host aggregate before acceptance.
+- Audio proof:12 unit/provenance/port/identity/recovery tests PASS. All6 nodes/324 LV2 control symbols/ranges validate using temporarily extracted lilv-tools0.28.0 (not installed). Private native DSP 48k captured140544frames, finite, L440/R880Hz preserved, peak0.891250014 (−1dBFS); alignment608samples/12.67ms includes client/capture buffering, not DSP-only or call latency.9 private PW/WP policy checks PASS: smart app→DSP→exact target, same-owner ON, simulated headphone→DSP removed/native app bypass, speaker return→fresh DSP/relink, other output bypass, OFF target Props unchanged (actual nonempty bound values), provider exit→UNAVAILABLE, worker death→child cleanup, initially-headphone→no filter. Latest fixture `/tmp/audio-native-policy-rpeoy0sq/proof.json`. Physical jack/BT transition and listening remain operator proof.
+- Private audio proof scripts/configs/logs/metrics and native policy result persisted metadata-only under `/home/asyraf/.local/state/arch-blueprint/audio-oem-proof.ks4zxvdt`; no user media/mic capture. Initial private prototype server/filter/WP explicitly stopped by exact argv+private-runtime ownership checks. Canonical runtime graph/FIR/license/provenance committed assets need no converter/SciPy/XML on fresh rebuild. Complete Atmos/companion DRC/autogain/experimental bass not claimed or enabled.
+
 - Fokus operator answered “berhasil” to A/B/C. Runtime accepted; TARGET MODE appended at bottom helpme with previous output exact prefix preserved. Helpme backup /home/asyraf/.local/state/arch-blueprint/helpme-fokus.74r36e5h. Host aggregate now includes files-only fokus apply/verify; no runtime autostart. PR #51 CI all PASS (overlay-lifecycle33s, contracts, GitGuardian). Latest native fixture after CI portability change PASS `/tmp/fokus-native-jdm_waw7/proof.json`.
 
 - LATEST availability: operator is now free to test features together; meeting restriction lifted. Finish chosen fokus on/off first, deploy OFF and ask operator visual A/B/C, then resume audio on/off speaker tuning. BT voice remains an explicitly deferred gap, no global mic changes.
@@ -234,7 +238,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Fokus acceptance published; final canonical/live/receipt424b545c034d29138909e6acd83a119a7fbb396259b990e035c753c84284a8da. Ready PR #51; no merge. Resume selected OEM audio on/off Issue #48: isolated native DSP followed by port-aware on-demand lifecycle and operator speaker A/B. Current output now speaker (user-selected),30% unmuted; preserve gain/mute. Schema validation now PASS all6 nodes/324 controls using temporarily extracted lv2info, not a system package. Full Atmos/companion leveler not claimed. BT #40 stays deferred; no global mic tuning.
+Publish OEM audio candidate Issue #48 / new PR stacked on accepted #51, canonical/live/receipt proof, and await operator listening A/B/C already sent. If failed, repair audio before next implementation. Helpme/host aggregate after acceptance only. Fokus #50/#51 runtime accepted, bottom helpme and aggregate files-only included; no auto merge. BT #40 remains deferred; camera #46 final quality scope remains open. Continue only independent checklist analysis while listening pending.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 

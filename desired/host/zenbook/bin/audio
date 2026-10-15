@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+"""On-demand OEM speaker DSP using PipeWire/WirePlumber native smart linking."""
+import ctypes
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import selectors
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+ASSETS = Path(__file__).resolve().with_name('.audio')
+BASE = Path('/usr/share/pipewire/filter-chain.conf')
+INPUT = 'blueprint_audio_input'
+OUTPUT = 'blueprint_audio_output'
+SINK = 'alsa_output.pci-0000_63_00.6.analog-stereo'
+CODEC = 'HDA:10ec0294,10431584'
+PORT = 'analog-output-speaker'
+STOPPING = False
+
+
+class Unavailable(Exception):
+    pass
+
+
+def command(*args):
+    r = subprocess.run(args, capture_output=True, text=True, timeout=8)
+    if r.returncode:
+        raise Unavailable(f'{args[0]}: {r.stderr.strip() or r.stdout.strip()}')
+    return r.stdout.strip()
+
+
+def process(pid):
+    try:
+        p = Path('/proc') / str(int(pid))
+        stat = (p/'stat').read_text().rsplit(')',1)[1].split()
+        if p.stat().st_uid != os.getuid() or stat[0] == 'Z':
+            return None
+        return stat[19], (p/'cmdline').read_bytes().decode().rstrip('\0').split('\0')
+    except (OSError,ValueError,IndexError,UnicodeError):
+        return None
+
+
+def alive(record):
+    argv = record.get('argv', [])
+    if (not isinstance(argv,list) or len(argv)!=5 or argv[1]!=str(Path(__file__).resolve())
+            or argv[2]!='--worker' or not re.fullmatch('[0-9a-f]{32}',str(argv[4]))):
+        return False
+    info = process(record.get('pid',-1))
+    return bool(info and info[0]==record.get('start') and info[1]==argv)
+
+
+def atomic(path, value):
+    temp = path.with_suffix('.tmp')
+    if temp.is_symlink():
+        raise Unavailable('state sementara berupa symlink.')
+    temp.write_text(json.dumps(value)+'\n');temp.chmod(0o600);temp.replace(path)
+
+
+def graph():
+    return json.loads(command('pw-dump'))
+
+
+def props(n):
+    return n.get('info',{}).get('props',{})
+
+
+def core(items):
+    return next(n['info']['cookie'] for n in items if n['type'].endswith(':Core'))
+
+
+def preflight():
+    meta = json.loads((ASSETS/'tuning.json').read_text())
+    for name, digest in meta['files'].items():
+        if name not in ('graph.json','speaker.irs','LICENSE.converter'):
+            raise Unavailable('manifest tuning tidak dikenali.')
+        path=ASSETS/name
+        if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest()!=digest:
+            raise Unavailable(f'tuning {name} berubah/hilang; apply/verify blueprint dahulu.')
+    if set(meta['files'])!={'graph.json','speaker.irs','LICENSE.converter'}:
+        raise Unavailable('aset tuning tidak lengkap.')
+    if not BASE.is_file() or not all(shutil.which(x) for x in ('pipewire','pactl','pw-dump')):
+        raise Unavailable('provider PipeWire/pactl/pw-dump tidak tersedia.')
+    if Path('/sys/class/dmi/id/product_name').read_text().strip()!='Zenbook 14 UM3406GA':
+        raise Unavailable('tuning ini hanya diverifikasi untuk DMI Zenbook 14 UM3406GA.')
+
+
+def speaker_state(items):
+    nodes=[n for n in items if n['type'].endswith(':Node') and props(n).get('node.name')==SINK]
+    sinks=json.loads(command('pactl','-f','json','list','sinks'))
+    sink=next((s for s in sinks if s['name']==SINK),None)
+    if len(nodes)!=1 or sink is None:
+        return False,'speaker analog belum tersedia',None
+    node=nodes[0];p=props(node)
+    if p.get('media.class')!='Audio/Sink' or CODEC not in str(p.get('alsa.components','')):
+        raise Unavailable('identitas codec/sink berbeda; tidak menerapkan tuning laptop lain.')
+    port=sink.get('active_port')
+    if port!=PORT:
+        return False,f'output analog memakai {port or "port tidak dikenal"}; tuning speaker dibypass',node
+    return True,'speaker',node
+
+
+def conflicts(items):
+    for n in items:
+        p=props(n)
+        if p.get('media.class')=='Audio/Sink' and p.get('node.name')!=INPUT:
+            if p.get('node.name','').startswith('easyeffects') or p.get('filter.smart') in (True,'true'):
+                raise Unavailable('filter output lain aktif; hindari tuning bertumpuk dahulu.')
+
+
+def spa(value):
+    if isinstance(value,dict):
+        return '{ '+' '.join(json.dumps(k)+' = '+spa(v) for k,v in value.items())+' }'
+    if isinstance(value,list):
+        return '[ '+' '.join(spa(v) for v in value)+' ]'
+    return json.dumps(value)
+
+
+def config(target, token):
+    g=json.loads((ASSETS/'graph.json').read_text())
+    for node in g['nodes']:
+        if node.get('label')=='convolver':
+            node['config']['filename']=str(ASSETS/'speaker.irs')
+    group='blueprint_audio_'+token
+    a={'node.description':'Zenbook OEM speaker tuning', 'media.name':'Zenbook OEM speaker tuning',
+       'filter.graph':g,'audio.channels':2,'audio.position':['FL','FR'],
+       'capture.props':{'node.name':INPUT,'media.class':'Audio/Sink','node.link-group':group,
+                        'filter.smart':True,'filter.smart.name':group,
+                        'filter.smart.target':{'node.name':target},'filter.smart.targetable':False,
+                        'priority.session':-10000,'node.virtual':True},
+       'playback.props':{'node.name':OUTPUT,'node.passive':True,'node.link-group':group,
+                         'node.dont-fallback':True}}
+    base=BASE.read_text()
+    base=re.sub(r'(?m)^(\s*log\.level\s*=\s*)0\b',r'\g<1>1',base)
+    closing=list(re.finditer(r'^\]\s*$',base,re.M))
+    if base.count('context.modules = [')!=1 or len(closing)!=1:
+        raise Unavailable('format base filter-chain berubah; perlu review provider.')
+    i=closing[0].start()
+    return base[:i]+spa({'name':'libpipewire-module-filter-chain','args':a})+'\n'+base[i:]
+
+
+def owned_nodes(items, child):
+    clients={n['id'] for n in items if n['type'].endswith(':Client')
+             and str(props(n).get('application.process.id'))==str(child.pid)}
+    found={props(n).get('node.name'):n for n in items if n['type'].endswith(':Node')
+           and props(n).get('client.id') in clients}
+    if INPUT not in found or OUTPUT not in found:
+        raise Unavailable('node DSP belum dimiliki child PipeWire yang benar.')
+    return found
+
+
+def child_setup(parent):
+    def prepare():
+        signal.signal(signal.SIGTERM,signal.SIG_DFL)
+        libc=ctypes.CDLL(None,use_errno=True)
+        if libc.prctl(1,signal.SIGTERM,0,0,0)!=0 or os.getppid()!=parent:
+            os._exit(1)
+    return prepare
+
+
+def stop_child(child):
+    if child and child.poll() is None:
+        child.terminate()
+        try:
+            child.wait(timeout=4)
+        except subprocess.TimeoutExpired as e:
+            raise Unavailable('child belum berhenti; tidak menyentuh proses audio lain.') from e
+
+
+def worker(root,token):
+    global STOPPING
+    def stopping(sig, frame):
+        global STOPPING
+        STOPPING=True
+    for sig in (signal.SIGTERM,signal.SIGINT,signal.SIGHUP):
+        signal.signal(sig,stopping)
+    preflight()
+    child=None; subscriber=None; serial=None; state=root/'status.json'
+    try:
+        initial=core(graph())
+        # Subscribe BEFORE the first snapshot so port changes cannot be missed.
+        subscriber=subprocess.Popen(['pactl','subscribe'],stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL,preexec_fn=child_setup(os.getpid()))
+        os.set_blocking(subscriber.stdout.fileno(),False)
+        selector=selectors.DefaultSelector();selector.register(subscriber.stdout,selectors.EVENT_READ)
+        changed=True; detail='';phase='WAITING'; buffer=b''
+        while not STOPPING:
+            if subscriber.poll() is not None:
+                raise Unavailable('subscription audio berhenti; DSP dihentikan.')
+            if child and child.poll() is not None:
+                raise Unavailable('provider DSP berhenti; lihat filter.log, tidak restart otomatis.')
+            if changed:
+                items=graph()
+                if core(items)!=initial:
+                    raise Unavailable('server PipeWire berubah; jalankan off lalu on setelah siap.')
+                enabled,detail,target=speaker_state(items)
+                target_serial=props(target).get('object.serial') if target else None
+                if child and (not enabled or target_serial!=serial):
+                    stop_child(child);child=None;serial=None
+                if enabled and child is None:
+                    conflicts(items)
+                    if any(props(n).get('node.name') in (INPUT,OUTPUT) for n in items):
+                        raise Unavailable('nama node DSP dimiliki proses lain.')
+                    cfg=root/'filter.conf';cfg.write_text(config(SINK,token));cfg.chmod(0o600)
+                    with (root/'filter.log').open('w') as log:
+                        child=subprocess.Popen(['pipewire','-c',str(cfg)],stdin=subprocess.DEVNULL,
+                                               stdout=log,stderr=subprocess.STDOUT,
+                                               preexec_fn=child_setup(os.getpid()))
+                    for _ in range(100):
+                        if STOPPING: break
+                        if child.poll() is not None:
+                            raise Unavailable('filter gagal dimuat; lihat filter.log.')
+                        try:
+                            owned_nodes(graph(),child);break
+                        except Unavailable:time.sleep(.03)
+                    else: raise Unavailable('node DSP tidak siap dalam batas startup.')
+                    # Recheck the port before claiming readiness.
+                    now=graph()
+                    if core(now)!=initial:
+                        raise Unavailable('server berubah saat startup.')
+                    enabled,detail,current=speaker_state(now)
+                    if not enabled or props(current).get('object.serial')!=target_serial:
+                        stop_child(child);child=None;changed=True;continue
+                    serial=target_serial
+                phase='ACTIVE' if child else 'BYPASS'
+                changed=False
+            atomic(state,dict(pid=os.getpid(),phase=phase,reason=detail,updated=time.monotonic(),
+                              filter_pid=child.pid if child else None,core=initial,target_serial=serial))
+            for key,mask in selector.select(.75):
+                data=os.read(key.fd,65536)
+                if not data: raise Unavailable('subscription audio ditutup.')
+                buffer+=data
+                lines=buffer.split(b'\n');buffer=lines.pop()
+                if any(b' on sink ' in line or b' on card ' in line or b' on server ' in line for line in lines):
+                    changed=True
+        stop_child(child);child=None
+        atomic(state,dict(pid=os.getpid(),phase='STOPPED',reason='',updated=time.monotonic(),filter_pid=None))
+        return 0
+    except BaseException as e:
+        atomic(state,dict(pid=os.getpid(),phase='FAILED',reason=str(e),updated=time.monotonic()))
+        raise
+    finally:
+        stop_child(child)
+        stop_child(subscriber)
+
+
+def ready(record,path):
+    if not alive(record):
+        raise Unavailable('worker hilang; node DSP dilepas. Jalankan audio off untuk membersihkan receipt, lalu on.')
+    s=json.loads(path.read_text())
+    if s.get('pid')!=record['pid'] or s.get('phase') not in ('ACTIVE','BYPASS') or not 0<=time.monotonic()-s['updated']<3:
+        raise Unavailable(s.get('reason') or 'worker belum siap/tidak merespons.')
+    return s
+
+
+def usage():
+    print('''audio on    tuning speaker OEM UM3406GA (port parameter Dolby ke DSP Linux)
+audio off   lepas tuning, gunakan jalur audio asli
+Tanpa argumen: keadaan dan petunjuk. Tidak autostart.
+Khusus speaker laptop; headset kabel/BT/HDMI tidak memakai koreksi speaker.
+Volume tetap vol/F1–F3. Ini bukan renderer Dolby Atmos Windows.''')
+
+
+def run(args):
+    if len(args)>1 or (args and args[0] not in ('on','off')):
+        usage();return 2
+    runtime=os.environ.get('XDG_RUNTIME_DIR')
+    if not runtime: raise Unavailable('XDG_RUNTIME_DIR tidak tersedia.')
+    root=Path(runtime)/'arch-blueprint/audio'
+    if any(p.is_symlink() for p in [root.parent,root]):raise Unavailable('runtime berupa symlink.')
+    owner=root/'owner.json';status=root/'status.json'
+    if not args and not owner.exists():print('AUDIO=OFF');usage();return 0
+    root.mkdir(parents=True,exist_ok=True,mode=0o700)
+    if root.stat().st_uid!=os.getuid() or root.stat().st_mode&0o077:raise Unavailable('runtime harus privat0700.')
+    for name in ('lock','owner.json','owner.tmp','status.json','status.tmp','filter.conf','filter.log','worker.log'):
+        if (root/name).is_symlink():raise Unavailable(f'runtime {name} berupa symlink.')
+    with (root/'lock').open('w') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        record=json.loads(owner.read_text()) if owner.exists() else None
+        if not args:
+            if record:
+                s=ready(record,status);print(f'AUDIO=ON / {s["phase"]}: {s["reason"]}')
+            else:print('AUDIO=OFF')
+            usage();return 0
+        if args[0]=='off':
+            if record and alive(record):
+                os.kill(record['pid'],signal.SIGTERM)
+                for _ in range(250):
+                    if not alive(record):break
+                    time.sleep(.02)
+                else:raise Unavailable('worker belum berhenti; receipt dipertahankan.')
+            owner.unlink(missing_ok=True)
+            print('AUDIO=OFF (tuning dilepas; gain/mute/default tidak diubah)');return 0
+        if record:
+            s=ready(record,status);print(f'AUDIO=ON / {s["phase"]} (sudah aktif, tidak ditumpuk): {s["reason"]}');return 0
+        preflight();items=graph();speaker_state(items);conflicts(items)
+        if any(props(n).get('node.name') in (INPUT,OUTPUT) for n in items):raise Unavailable('node audio existing tidak dimiliki controller ini.')
+        status.unlink(missing_ok=True)
+        argv=[sys.executable,str(Path(__file__).resolve()),'--worker',str(root),secrets.token_hex(16)]
+        with (root/'worker.log').open('w') as log:
+            child=subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,
+                                   close_fds=True,start_new_session=True)
+        try:
+            info=process(child.pid)
+            if not info:raise Unavailable('worker gagal start.')
+            record=dict(pid=child.pid,start=info[0],argv=argv)
+            atomic(owner,record)
+            for _ in range(250):
+                if child.poll() is not None:
+                    reason=json.loads(status.read_text()).get('reason','') if status.exists() else ''
+                    raise Unavailable(reason or 'worker gagal; lihat worker.log.')
+                try:
+                    s=ready(record,status)
+                    print(f'AUDIO=ON / {s["phase"]}: {s["reason"]}');return 0
+                except (Unavailable,FileNotFoundError):time.sleep(.02)
+            raise Unavailable('startup timeout; lihat worker.log.')
+        except BaseException:
+            if child.poll() is None:
+                child.terminate()
+                try:child.wait(timeout=5)
+                except subprocess.TimeoutExpired:raise Unavailable('recovery startup belum selesai; receipt dipertahankan.')
+            owner.unlink(missing_ok=True);raise
+
+
+if __name__=='__main__':
+    try:
+        if len(sys.argv)==4 and sys.argv[1]=='--worker':
+            sys.exit(worker(Path(sys.argv[2]),sys.argv[3]))
+        sys.exit(run(sys.argv[1:]))
+    except (Unavailable,OSError,ValueError,KeyError,StopIteration,subprocess.SubprocessError) as e:
+        print(f'UNAVAILABLE: {e}',file=sys.stderr);sys.exit(1)

@@ -1,0 +1,20 @@
+{
+  "host": "UM3406GA",
+  "codec": "HDA:10ec0294,10431584",
+  "sink": "alsa_output.pci-0000_63_00.6.analog-stereo",
+  "speaker_port": "analog-output-speaker",
+  "profile": "dynamic",
+  "voicing": "balanced",
+  "source_xml": "DEV_0294_SUBSYS_10431584_PCI_SUBSYS_15841043.xml",
+  "source_xml_sha256": "8487b7bfeca9f246924325a60cf82f6d617ed4e696e2e64272a9b9e61f747598",
+  "source_repo": "https://github.com/Asyraf2003/pc",
+  "converter": "https://github.com/antoinecellerier/speaker-tuning-to-easyeffects",
+  "converter_commit": "edfe4e0040cc41b2793581be1922fe79036e4f2c",
+  "numpy": "2.5.4",
+  "scipy": "1.18.1",
+  "files": {
+    "graph.json": "e0705dd10a41ba3ef5d10b4dc7db3dbe129b33c6e010a28ef4f63b3beb75a71f",
+    "speaker.irs": "bf3296e84e8d341b66faefa264cf1d043cc6f0345068b842d9a2b4ed323b7240",
+    "LICENSE.converter": "37a4e0886c11d67bae17e5e8a8637490fd18c2ff808685c830f7893fb44aa9c2"
+  }
+}

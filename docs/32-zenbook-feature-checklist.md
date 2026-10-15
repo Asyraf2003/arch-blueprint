@@ -77,7 +77,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | AI mic noise cancellation | MyASUS/intelliGo | G awal OBS; G native BT follow; V kualitas WhatsApp terbaru | RNNoise/PipeWire CPU + native WP smart filter | ai mic on/off | Mono AZ15/demand/release/idle hotplug PASS; kualitas call/reboot masih perlu uji | Sedang | 2 aktif regresi |
 | AI speaker cancellation | UI MyASUS | U | DSP output CPU | ai speaker on/off | Speech/music; bukan peredam ruangan | Sedang | 3 |
 | Dolby Atmos OEM | XML DAX3 exact ALC294/subsys10431584 | X renderer OEM; tuning speaker sedang dianalisis | Port parameter ke PipeWire, bukan renderer Atmos | audio on/off | Validasi konversi dan kualitas operator | Sedang | 2 |
-| Tuning speaker OEM | XML Dolby unit ini, bukan preset generik | U PipeWire/LSP/Calf tersedia | Koreksi speaker + dynamics yang dapat dipetakan | audio on/off | Output speaker-only, DSP/routing/recovery proof | Sedang | 2 |
+| Tuning speaker OEM | XML Dolby unit ini, bukan preset generik | U native DSP/routing verified, listening pending | PipeWire/LSP port OEM correction/dynamics | audio on/off | Operator listening + physical jack proof | Sedang | 2 aktif |
 | Volume enhancement | DSP Windows; mode spesifik belum pasti | U | Compressor/loudness/limiter | audio jelas on/off | Headroom/clipping; vol tetap <=100% | Sedang | 3 |
 | RGB/IR camera | Dua fungsi UVC | G RGB FullHD; V Howdy setelah policy | UVC/private RGB broker; IR root | ai kamera on/off untuk efek RGB | Kamera fisik privat; autentikasi IR perlu proof terpisah | Sedang | 2 aktif |
 | Windows Hello/Howdy | Hello face device | G ownership PAM/config | Existing Howdy | howdy existing | Fresh enrollment/auth/fallback proof terpisah | Tinggi bila PAM berubah | — |
@@ -438,3 +438,12 @@ Backup `/home/asyraf/.local/state/arch-blueprint/ai-mic-follow-deploy.pf40rorx`:
 - [x]Operator A/B/C menjawab berhasil. TARGET MODE appended paling bawah helpme, old output exact prefix PASS; host aggregate files-only ditambahkan. PR #51 CI PASS.
 
 Source/helper/deployment lifecycle: `desired/host/zenbook/fokus/README.md`. Build helper native ke `~/bin/.fokus`, script `~/bin/fokus`; binary/runtime owner receipt bukan Git. Tuning Dolby #48 kembali setelah iterasi fokus; BT voice tidak diam-diam diklaim selesai.
+
+## Audio OEM kandidat live — 16 Oktober
+
+- [x]CLI operator `audio on/off` satu tuning, tanpa angka; default OFF. Source XML SHA/pinned converter/batas tahap lengkap di `desired/host/zenbook/audio/README.md`, graph/FIR/license/provenance canonical. Tidak perlu Windows/converter/SciPy untuk rekonstruksi.
+- [x]12 tests provenance/port/codec/identity/file recovery PASS.6 native nodes/324 LV2 controls schema PASS. Private DSP finite, L440/R880Hz terpisah, limiter peak0.891250014 (−1dBFS),140544frames48k. Bukan proof respons Windows identik/latensi call.
+- [x]9 native PW/WP private policy checks PASS: speaker filter link, idempotent, simulated headphone bypass/removal, speaker re-entry/relink, other output bypass, OFF target Props unchanged, failure/provider cleanup, killed worker cleanup, initial headset no DSP. Simulated port evidence bukan actual plug/unplug.
+- [x]File apply/verify live PASS, AUDIO=OFF; backup/proof metadata di CURRENT_STATE. Tidak ada restart/service/paket audio baru atau gain/mute/default writes.
+- [ ]Operator speaker listening A/B + physical jack C; pertanyaan sudah dikirim.
+- [ ]Helpme/host aggregate sesudah diterima.
