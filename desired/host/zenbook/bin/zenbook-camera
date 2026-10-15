@@ -337,8 +337,8 @@ def portrait(cv, np, frame, probability):
     weight = (1 - mask) ** 2
     colour = cv.resize(image * weight[:, :, None], quarter, interpolation=cv.INTER_AREA)
     weight = cv.resize(weight, quarter, interpolation=cv.INTER_AREA)
-    colour = cv.GaussianBlur(colour, (0, 0), 2.5)
-    weight = cv.GaussianBlur(weight, (0, 0), 2.5)
+    colour = cv.GaussianBlur(colour, (0, 0), 3.0)
+    weight = cv.GaussianBlur(weight, (0, 0), 3.0)
     background = np.clip(colour / np.maximum(weight[:, :, None], 1e-6), 0, 255)
     background = cv.resize(np.rint(background).astype(np.uint8), (width, height))
     mask = cv.resize(mask, (width, height))

@@ -342,3 +342,11 @@ Koreksi efek portrait: operator menolak blur yang terlalu berat dan meminta boke
 - [x] CLASSIC/model synthetic FullHD6frame PASS; warmed~21–26ms di blank input, bukan benchmark FPS/latensi kamera.
 - [x] Deploy idle, OFF manual operator dipertahankan, native permissions/model verify dan CLI receipt PASS. Snapshot recovery di CURRENT_STATE.
 - [ ] Uji operator kandidat baru: kelembutan bokeh, rambut/bahu/jari, halo/tepi berkedip saat bergerak, OFF tetap gambar normal. Pertanyaan sudah dikirim. Belum helpme/host aggregate.
+
+
+Umpan balik kandidat bokeh: operator menyatakan gaya sudah OK, minta sedikit lebih tebal (+20%) dan mengatasi latar yang sempat jelas saat kamera diputar. Video bergerak langsung, mask yang terlihat terlambat; tidak ada timer1detik pada kode karena inferensi untuk frame yang sama dilakukan setiap frame. Ini gap kestabilan/klasifikasi mask, bukan proof antrean video. Operator memilih wajah tetap tajam, perbaikan mask saja; full-frame blur/freeze/black fallback tidak dipilih. Model mengenali semua orang sebagai foreground, sehingga tidak ada janji privacy barrier.
+
+- [x] Perubahan sigma2.5->3.0 (~10->12pxFullHD) canonical,29broker tests PASS.
+- [ ] Reload tweak setelah source OBS idle; live masih versi~10px dan sedang dipakai. Canonical/live mismatch ini pending materialisasi, receipt lama bukan proof equality baru.
+- [ ] Rekaman OFF3–5detik dengan pan yang sama, path lokal diminta. Analisis mask offline per frame menentukan koreksi berikutnya; screenshot tidak cukup untuk membuktikan transient1detik.
+- [ ] Uji runtime tweak dan kestabilan mask sebelum helpme. Belum menambah provider/model/paket atau mengubah native policy.
