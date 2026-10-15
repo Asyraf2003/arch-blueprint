@@ -17,6 +17,7 @@ composer
 cryptsetup
 ddrescue
 dmidecode
+dnsmasq
 docker
 docker-compose
 dosfstools
@@ -40,6 +41,7 @@ htop
 i2c-tools
 ibus
 imagemagick
+iw
 jdk21-openjdk
 kotlin
 less
@@ -79,6 +81,7 @@ pipewire-libcamera
 pipewire-pulse
 playerctl
 postgresql
+python-gobject
 python-opencv
 python-pipx
 python-systemd

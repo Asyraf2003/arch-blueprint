@@ -99,7 +99,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Wi-Fi/6E | MT7922, tiga band | G driver/network workflow | Existing NetworkManager | wifi existing | Linux 6GHz channel/throughput belum proof | Rendah | — |
 | Wi-Fi SmartConnect | Prioritas known router/hotspot | U sebagian native | NM priority/roaming | wifi smart bila perlu | Prioritas != selalu sinyal terkuat | Sedang | 3 |
 | TaskFirst | Prioritas workload | U | tc/qdisc/classification | qos on/off/1..N | Bottleneck/use case dan manfaat terukur | Sedang–tinggi | 3 |
-| Mobile hotspot | UI tersedia; legacy Hosted Network No | V AP/concurrency Linux | NM hotspot bila didukung | hotspot on/off | AP/uplink/concurrency/DHCP/secrets | Sedang | 3 |
+| Mobile hotspot | UI tersedia; legacy Hosted Network No | V native AP/DHCP/NAT PASS; perbaikan forwarding menunggu HP | NM shared + owned AP + scoped Docker USER rules | hotspot on/off | Operator internet/OFF-ON setelah fix; 5GHz/Ethernet/resume terpisah | Sedang | 3 aktif |
 | Cast/Wireless Display | Driver Windows melaporkan supported | V | Miracast userspace candidate | cast on/off | P2P/capture/encoder/receiver nyata | Sedang | 3 |
 | Bluetooth | Controller tersedia | G boot daemon, radio manual OFF | Existing BlueZ/rfkill | bt existing | Jangan auto-on | Rendah | — |
 | Airplane mode | Quick Settings | N operator tidak perlu wrapper | wifi/bt existing | Tidak dibuat | Operator memilih wifi/bt sudah cukup | Rendah | — |
@@ -499,3 +499,23 @@ Next: pilihan final operator1GB (`vram 2`); request diterima, aktif512MiB sampai
 Lifecycle: firmware ATCS menyimpan request; tidak ada config daemon/systemd/boot-arg baru dan tidak replay otomatis setiap boot. CLI melakukan sudo-n tee native hanya bila nilai berubah. Journal private XDG_STATE_HOME/arch-blueprint/vram/last-request.json memuat sebelum/request/boot/device/options hash SEBELUM write; bounded recovery hanya jika identitas dan current index masih sesuai request, bukan foreign update. RECOVERY_FAILED tidak disembunyikan. Recovery software adalah pilihan nomor sebelumnya, lalu reboot; menghapus script/clone tidak membatalkan firmware. Jika firmware setting mencegah boot, gunakan opsi UMA/default setup firmware bila tersedia, atau prosedur recovery perangkat ASUS; jangan menjamin Linux rollback dapat berjalan sebelum OS boot. Snapshot/journal hardware-specific tidak dipindah ke mesin baru; rekonstruksi mematerialisasi CLI lalu explicit approved preset saat native identity cocok.
 
 Rekomendasi konteks non-game: baseline512MiB belum terbukti kurang;1GB juga masuk akal tetapi mengambil tambahan512MiB RAM sistem. Angka ini dedicated carveout, bukan maksimum seluruh memori GPU: [amdgpu GTT](https://docs.kernel.org/gpu/amdgpu/driver-core.html#memory-domains) memungkinkan akses RAM sistem. Naikkan bila kebutuhan aplikasi terbukti; jangan menjanjikan browser/VC/blur CPU lebih cepat. [AMD PA-280](https://www.amd.com/en/resources/support-articles/faqs/Pa-280.html) menjelaskan default Auto dan kasus game tertentu, tetapi cakupannya desktop dan bukan sumber default UM3406GA.
+
+## Hotspot `hotspot on/off` — 16 Oktober
+
+[Issue #59](https://github.com/Asyraf2003/arch-blueprint/issues/59). Operator perlu hotspot; setiap ON menanyakan nama/password, Enter mempertahankan nilai tersimpan. Nama awal zenbook; password pilihan operator hanya disimpan lokal di NetworkManager, tidak dalam Git. Rekonstruksi tanpa profil meminta password lokal pada ON pertama; tidak ada auto-on.
+
+- [x]Readonly hardware proof: AP dan managed+AP satu kanal didukung; uplink sekarang2.4GHz channel1. Advertised capability bukan proof forwarding.
+- [x]Native packages iw/dnsmasq ditambahkan; existing python-gobject dicatat dependency. dnsmasq.service tetap disabled/inactive; NM owns DHCP/DNS/NAT.
+- [x]CLI canonical/live,15 fixtures PASS: no-TTY/invalid input before mutation, Enter reuse, private no-secret journal, idempotence, partial creation/activation/udev failure, interrupt cleanup, foreign origin/phy/boot/ifindex refusal, failed cleanup explicit, reconfiguration preserves uplink.
+- [x]Native libnm API/profile serialization/metadata guard PASS; initial getter incompatibility fixed before AP creation.
+- [x]Native udev boundary proof: reason71 initially unmanaged, settles managed; NM scan mode/MAC change handled by original creation MAC + ifindex. No unmanaged-policy rewrite, no NetworkManager restart.
+- [x]Native ON→sameON→OFF→ON: AP/interface lifecycle, profile retention, current channel and main uplink/default route preserved. NM NAT exists. Phone association + DHCP lease observed.
+- [x]Initial HP internet failure explained by Docker FORWARD DROP, not missing Wi-Fi association. Native DHCP/NAT/forwarding were present.
+- [x]Bounded fix: exactly2 tagged DOCKER-USER permissions for AP subnet/current uplink and established-related replies, receipt before writes, exact cleanup on OFF. Foreign custom rules refused. Global DROP/container/Tailscale rules unchanged.
+- [x]Private native network namespace HTTP proof: blocked-before/works-after/blocked-after-OFF; idempotence, foreign chain and DROP preserved. No live namespace test packets.
+- [x]Live forwarding fix readback: exactly2 owned rules, all other iptables rules unchanged, AP not restarted, uplink unchanged. Proof paths/hash in CURRENT_STATE.
+- [ ]Operator HP internet retry and OFF/ON internet recovery after fix; until then feature not accepted GREEN.
+- [ ]Append helpme after acceptance only. No next-feature installation while current behavioral failure remains open.
+- [ ]Real next-boot/startx, suspend/resume,5GHz/Ethernet and Docker-restart observation; fixtures do not close these.
+
+Lifecycle/apply/verify/disable/recovery and native private profile ownership are in `desired/host/zenbook/hotspot/README.md`. 6GHz and no-IR/DFS channels return UNAVAILABLE; no regulatory override. Existing wifi/bt semantics unchanged. Removing CLI alone does not stop AP or erase native credentials. Docker policy retained: see [official Docker forwarding guidance](https://docs.docker.com/engine/network/firewall-iptables/#allow-forwarding-between-host-interfaces).
