@@ -351,4 +351,16 @@ AI MICROPHONE
   Gain mic fisik tidak dinaikkan; Mic AI memakai volume virtual sendiri.
   OBS: pilih perangkat Default. Untuk A/B, matikan noise suppression OBS.
   AI tidak otomatis ON setelah boot. Jika recovery membisukan mic, gunakan mic unmute.
+
+KEYBOARD AUTO
+  kbd on
+    Aktifkan otomatis: gelap (<=10 lux) level 3, terang (>=30 lux) mati.
+
+  kbd off
+    Hentikan otomatis; level lampu saat ini tetap.
+
+  F4 tetap mengubah level lampu sekaligus menghentikan auto untuk sesi ini.
+  Setiap startx mengaktifkan auto lagi; kbd on juga bisa mengaktifkannya kembali.
+  kbd tanpa argumen menampilkan mode, level, cahaya dan petunjuk.
+  Memakai sensor ALS bawaan, tidak membuka kamera. Di antara ambang, level tetap.
 HELP
