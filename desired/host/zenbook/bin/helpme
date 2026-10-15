@@ -402,4 +402,15 @@ E-READING
   baca tanpa argumen menampilkan keadaan dan petunjuk. Tidak autostart.
   light tetap mengatur kecerahan; efek hangat malam tetap berlaku.
   Tidak mengubah compositor/fokus, ICC, atau layar eksternal.
+
+HOTSPOT
+  hotspot on
+    Bagikan koneksi internet; tanya nama/password, Enter mempertahankan nilai.
+
+  hotspot off
+    Matikan hotspot saja; kredensial tetap tersimpan.
+
+  hotspot tanpa argumen menampilkan keadaan dan petunjuk. Tidak autostart.
+  Wi-Fi utama tetap terhubung; adaptor yang sama harus memakai kanal yang sama.
+  Untuk uji HP, matikan data seluler agar internet benar-benar melalui hotspot.
 HELP

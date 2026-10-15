@@ -99,7 +99,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Wi-Fi/6E | MT7922, tiga band | G driver/network workflow | Existing NetworkManager | wifi existing | Linux 6GHz channel/throughput belum proof | Rendah | — |
 | Wi-Fi SmartConnect | Prioritas known router/hotspot | U sebagian native | NM priority/roaming | wifi smart bila perlu | Prioritas != selalu sinyal terkuat | Sedang | 3 |
 | TaskFirst | Prioritas workload | U | tc/qdisc/classification | qos on/off/1..N | Bottleneck/use case dan manfaat terukur | Sedang–tinggi | 3 |
-| Mobile hotspot | UI tersedia; legacy Hosted Network No | V native AP/DHCP/NAT PASS; perbaikan forwarding menunggu HP | NM shared + owned AP + scoped Docker USER rules | hotspot on/off | Operator internet/OFF-ON setelah fix; 5GHz/Ethernet/resume terpisah | Sedang | 3 aktif |
+| Mobile hotspot | UI tersedia; legacy Hosted Network No | G AP/DHCP/internet diterima; V OFF-ON C | NM shared + owned AP + scoped Docker USER rules | hotspot on/off | Internet fix diterima; OFF-ON C/5GHz/Ethernet/resume terpisah | Sedang | 3 aktif |
 | Cast/Wireless Display | Driver Windows melaporkan supported | V | Miracast userspace candidate | cast on/off | P2P/capture/encoder/receiver nyata | Sedang | 3 |
 | Bluetooth | Controller tersedia | G boot daemon, radio manual OFF | Existing BlueZ/rfkill | bt existing | Jangan auto-on | Rendah | — |
 | Airplane mode | Quick Settings | N operator tidak perlu wrapper | wifi/bt existing | Tidak dibuat | Operator memilih wifi/bt sudah cukup | Rendah | — |
@@ -514,8 +514,9 @@ Rekomendasi konteks non-game: baseline512MiB belum terbukti kurang;1GB juga masu
 - [x]Bounded fix: exactly2 tagged DOCKER-USER permissions for AP subnet/current uplink and established-related replies, receipt before writes, exact cleanup on OFF. Foreign custom rules refused. Global DROP/container/Tailscale rules unchanged.
 - [x]Private native network namespace HTTP proof: blocked-before/works-after/blocked-after-OFF; idempotence, foreign chain and DROP preserved. No live namespace test packets.
 - [x]Live forwarding fix readback: exactly2 owned rules, all other iptables rules unchanged, AP not restarted, uplink unchanged. Proof paths/hash in CURRENT_STATE.
-- [ ]Operator HP internet retry and OFF/ON internet recovery after fix; until then feature not accepted GREEN.
-- [ ]Append helpme after acceptance only. No next-feature installation while current behavioral failure remains open.
+- [x]Operator sesudah fix menjawab “wifi jalan”: internet runtime diterima.
+- [ ]Post-fix physical OFF/ON C belum dikonfirmasi eksplisit; jangan menyimpulkan dari jawaban singkat.
+- [x]HOTSPOT appended paling bawah helpme sesudah operator menerima internet; output lama exact prefix, receipt refreshed. Backup dan hash di CURRENT_STATE.
 - [ ]Real next-boot/startx, suspend/resume,5GHz/Ethernet and Docker-restart observation; fixtures do not close these.
 
 Lifecycle/apply/verify/disable/recovery and native private profile ownership are in `desired/host/zenbook/hotspot/README.md`. 6GHz and no-IR/DFS channels return UNAVAILABLE; no regulatory override. Existing wifi/bt semantics unchanged. Removing CLI alone does not stop AP or erase native credentials. Docker policy retained: see [official Docker forwarding guidance](https://docs.docker.com/engine/network/firewall-iptables/#allow-forwarding-between-host-interfaces).
