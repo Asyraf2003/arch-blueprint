@@ -544,3 +544,16 @@ Sumber resmi dan batas interpretasi:
 - [Windows11 WiFiCx CONNECT](https://learn.microsoft.com/en-us/windows-hardware/drivers/netcx/oid-wdi-task-connect): host RSSI ordering dengan driver boleh reorder. [ROAM](https://learn.microsoft.com/en-us/windows-hardware/drivers/netcx/oid-wdi-task-roam) boleh mempertahankan AP, [quality hints](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/dot11wificxtypes/ne-dot11wificxtypes-wdi_connection_quality_hint) membatasi scan/roam tak perlu untuk latency. Ini bukan WindowsPhone policy atau ASUS router band-steering.
 
 Keputusan pemilih final dibuka kembali: usulan Linux mempertahankan manual healthy connection; pengganti saat putus/no-internet/quality drop berkelanjutan, mempertimbangkan band/capability dan sinyal, tanpa speedtest rutin. Alternatif literal strongest RSSI disampaikan operator. Belum ada helper/timer/service SmartConnect diimplementasikan/diaktifkan. Original persetujuan hotspot boleh terputus selama perpindahan tetap ada, tetapi restore harus mematuhi kanal/regulatory: jangan berpura-pura AP5GHz no-IR/DFS bisa disiarkan.
+
+### Rancangan efisien sesuai klarifikasi operator
+
+Operator meminta analisis tambahan hanya ketika ada alternatif yang relevan: standalone mobile hotspot/cafe tidak perlu dibandingkan; pasangan jaringan rumah boleh dipilih otomatis. Ini menggantikan pertanyaan binary RSSI-terkuat vs stabilitas sebelumnya, bukan persetujuan mesin speedtest atau model ML.
+
+| Konteks | Rancangan perilaku |
+|---|---|
+| Profil standalone/mobile/cafe | NetworkManager native; tidak ada timer/analisis tambahan. Tidak menganggap semua jaringan terlihat layak menggantikan koneksi ini. |
+| Grup peer rumah, hanya satu kandidat fresh | Tetap di koneksi yang tersedia; tidak mencoba-coba profil lain. |
+| Grup peer rumah, dua kandidat fresh | Pertimbangkan internet/kestabilan/sinyal memadai/band dan kemampuan;5GHz tidak dikalahkan hanya karena2.4GHz sedikit lebih kuat RSSI. PHY/advertised rate bukan internet throughput. |
+| Jaringan gagal atau kualitas grup turun terus | Evaluasi terbatas, hysteresis/cooldown, validasi kandidat dan fallback; bukan pindah karena satu pembacaan. |
+
+Grup harus eksplisit melalui native profile metadata/local intent, bukan ditebak dari SSID/nama/lokasi atau semua riwayat. Proposed minimum topology: [NetworkManager dispatcher](https://networkmanager.dev/docs/api/latest/NetworkManager-dispatcher.html) hanya memicu pekerjaan native ketika konteks berubah; timer/oneshot terbatas hanya saat group aktif, proses keluar setelah cek. Reuse [NM wireless scan/cache/LastScan](https://networkmanager.dev/docs/api/latest/gdbus-org.freedesktop.NetworkManager.Device.Wireless.html); tidak menganggap cached AP lama sebagai fresh. Tidak ada model AI, daemon Python global, speedtest berkala atau scan agresif tambahan saat standalone. Penghematan aktual RAM/daya belum diukur; tidak menjanjikan0biaya atau deteksi kandidat baru seketika. Tidak ada implementasi/enablement/live handover SmartConnect pada checkpoint desain ini.
