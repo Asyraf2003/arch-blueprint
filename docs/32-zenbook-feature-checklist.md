@@ -67,7 +67,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Color gamut | Selector + ICC tersimpan | V | ICC-aware apps/pipeline warna | warna 1..N | ICC bukan otomatis global gamut clamp | Sedang | 3 |
 | Splendid Normal/Vivid | UI dan MyASUS_Splendid | V | Transform warna tervalidasi | warna 1/2 | Tuning ASUS belum diketahui | Sedang | 3 |
 | Eye Care/manual temperature | UI diamati | G filter hangat Linux diterima operator | Redshift/RandR CPU display LUT | malam on/off | Bukan tuning Splendid OEM; jangan tumpuk owner ICC | Rendah–sedang | 2 selesai |
-| E-Reading | UI grayscale | U | Shader/matrix lintas kanal | warna baca on/off | Gamma RGB sederhana tidak cukup | Sedang | 3 |
+| E-Reading | UI grayscale | G native CTM/gamma/operator “berhasil, nyaman” | RandR native CTM, no compositor change | baca on/off | Next-startx/resume belum diklaim; custom CTM/clone refused | Sedang | 3 selesai runtime |
 | Target Mode | Window aktif normal, area lain redup | G native + operator A/B/C berhasil | X11 XShape overlay + Picom on-demand | fokus on/off | Default OFF; extended session/suspend belum diuji | Sedang | 3 selesai runtime |
 | HDR | Spesifikasi panel UM3406GA | X desktop Openbox/Xorg sekarang | Jalur display HDR berbeda | UNAVAILABLE pada sesi ini | Perubahan stack perlu keputusan terpisah | Tinggi | — |
 | Refresh rate/resolusi | 1920x1200 60Hz capture | G active eDP-1 1920x1200 60.00Hz | RandR/EDID existing | Tidak perlu wrapper untuk mode yang sudah benar | Tidak ada 120Hz yang ditawarkan; monitor eksternal tetap terpisah | Rendah–sedang | — |
@@ -469,3 +469,16 @@ Audio publication: [PR #52](https://github.com/Asyraf2003/arch-blueprint/pull/52
 Recovery: pakai kbd off yang memvalidasi PID/starttime/script/token dan mempertahankan level. Review drift terhadap deployed hash, restore hanya kbd.before dari snapshot (bukan runtime owner.json), kemudian kbd on bila auto sebelumnya dipilih; verify/readback dan refresh CLI receipt. Jika F4/manual berubah selama recovery, jangan melawan level manual. Tidak menyalin autostart/helpme lama secara keseluruhan.
 
 E-Reading berikutnya: usulan `baca on/off`, menunggu kebutuhan operator dan verifikasi jalur warna yang tidak mengganggu malam/fokus.
+
+## E-Reading `baca on/off` diterima — 16 Oktober
+
+[Issue #55](https://github.com/Asyraf2003/arch-blueprint/issues/55). Operator “berhasil, nyaman” untuk A/B/C.
+
+- [x]Native CTM INTEGER32/18word S31.32, grayscale RGB rows sama/white sum tepat1. Bukan gamma brightness atau profil Splendid OEM. Mata rantai CTM didokumentasikan [kernel KMS](https://www.kernel.org/doc/html/latest/gpu/drm-kms.html); data RandR/Xlib diverifikasi native.
+- [x]Exact snapshot sebelum apply, readback, OFF bit-identical; session/EDID/custom-owner/drift checks. Shared CRTC dengan external clone menolak agar tidak mengubah layar lain. Default tidak autostart, tanpa daemon/paket.
+- [x]11 fixtures PASS; native ON/idempotent/OFF raw property PASS, seluruh gamma LUT hashes dan brightness tidak berubah. Malam bisa tetap hangat pada grayscale.
+- [x]E-READING appended bottom helpme dengan old output exact prefix; snapshot/proof dan hash di CURRENT_STATE.
+
+Rekonstruksi: CLI canonical→~/bin/baca mode755 melalui materialisasi CLI existing, verify status/native/operator. Tidak ada asset/config/receipt yang harus disalin dari mesin lama. Receipt snapshot hanya di XDG_RUNTIME_DIR/arch-blueprint/baca; jangan commit/copy ke sesi atau panel lain. Recovery runtime `baca off` hanya bila identity dan currentCTM masih cocok. Jika pemilik lain mengubah CTM, UNAVAILABLE dan diskusikan konflik; jangan reset buta. Recovery file: setelah OFF dan cek drift/hash, hapus CLI baru bila rollback ke revision sebelum fitur, lalu refresh CLI receipt; jangan menghapus snapshot saat warna belum pulih. Observasi startx/resume nyata tetap terpisah.
+
+Next: operator memilih `vram 1/2/3/4/5` untuk512MB/1GB/2GB/4GB/6GB. Belum ada nilai baru dipilih dan belum ada write firmware/UMA.

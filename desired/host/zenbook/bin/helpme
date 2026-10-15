@@ -391,4 +391,15 @@ KEYBOARD TYPING TIMEOUT
   Mengetik lagi mengembalikan level sesuai cahaya; mouse tidak mengulang timer.
   F4 tetap menghentikan auto dan memilih level manual.
   kbd off tetap mempertahankan level saat itu. Tidak ada CLI timeout tambahan.
+
+E-READING
+  baca on
+    Konten layar laptop menjadi hitam-putih melalui matriks warna native.
+
+  baca off
+    Pulihkan matriks warna sebelumnya.
+
+  baca tanpa argumen menampilkan keadaan dan petunjuk. Tidak autostart.
+  light tetap mengatur kecerahan; efek hangat malam tetap berlaku.
+  Tidak mengubah compositor/fokus, ICC, atau layar eksternal.
 HELP

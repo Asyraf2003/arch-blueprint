@@ -2,7 +2,7 @@
 
 Updated: 2026-10-16
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: KEYBOARD TIMEOUT ACCEPTED / AUDIO JACK C PENDING / E-READING BACA ON-OFF SELECTED
+Status: E-READING ACCEPTED / VRAM CLI SELECTED / AUDIO JACK C PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -20,6 +20,9 @@ without depending on undocumented state or chat history.
 ## CURRENT FACT
 
 Current operator-directed slice (2026-10-16):
+- E-Reading Issue #55/feat/zenbook-baca: baca on/off implemented via native RandR CTM on eDP-1, exact18-word S31.32 snapshot/restore, X-server identity + EDID + custom-owner/drift guards, shared-clone-CRTC refused. No compositor/package/service/daemon or gamma write.11 fixtures PASS including gray rows/white sum, idempotence/exact restore, before/after write failures, foreign CTM refusal, session/panel changes and clone guard. Native ON/OFF/readback PASS and all CRTC gamma LUT hashes + hardware brightness unchanged; backup `/home/asyraf/.local/state/arch-blueprint/baca-deploy.d4_mfhuk`. Clone guard added after native matrix trial without CTM change. Operator A/B/C answered “berhasil, nyaman”; E-READING appended bottom helpme with exact prefix preserved, backup /home/asyraf/.local/state/arch-blueprint/helpme-baca.uk7gp715. Current state stays operator-owned.
+- Next operator selection: VRAM numeric presets1/2/3/4/5 =512MB/1GB/2GB/4GB/6GB. Prepare CLI/proof and persistent apply/verify/recovery, but NO real allocation write until operator chooses the value. Next-boot effective hardware proof is required; do not call delayed write immediate success.
+
 - E-Reading selected by operator: baca on/off. Read-only native eDP-1 RandR outputID0x42 exposes CTM INTEGER/type19, format32,18 words [0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1], exact identity S31.32 low/high word pairs. EDID available; gamma/malam is separate pipeline stage. This enables native output-property grayscale, no new compositor or service. Need exact raw snapshot/readback/restore + session/EDID/drift guard; do not override custom CTM owners. Fixed outputID is runtime only, not hardcoded in CLI. Native Xrandr ABI headers inspected; kernel KMS docs confirm sign-magnitude S31.32 matrix between degamma and gamma. No CTM write yet.
 
 - LATEST keyboard timeout operator “ok bisa” accepts A/B/C; append KEYBOARD TYPING TIMEOUT at bottom helpme preserving prior exact output prefix, backup /home/asyraf/.local/state/arch-blueprint/helpme-kbd-timeout.u0umdxb5. PR #54 tracks #53. Existing kbd command only, no new timeout parameter. No false physical audio jack acceptance: audio C still pending. Next candidate E-Reading black/white baca on/off, preference asked; check native color path/shared compositor dependencies before implementation.
@@ -250,7 +253,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Publish keyboard timeout acceptance/helpme prefix/CLI receipt and ready #54 after CI PASS; no merge. Next selected E-Reading baca on/off: implement using native CTM on internal panel, exact snapshot/readback/restore, session/EDID/drift guard and gamma invariance. Preserve accepted fokus/malam; no compositor takeover/reset for grayscale. Audio #48 speaker A/B accepted, actual cable C still pending. BT #40 remains deferred.
+Publish accepted baca #55/new PR stacked on #54 with raw CTM/gamma proof, helpme prefix and CLI receipt. Then selected VRAM controller vram1..5: read-only native UMA boundary first, CLI tests + files-only installation. Do not write real allocation until operator chooses value; post-reboot effective value and recovery remain explicit. Audio physical cable C pending; BT voice deferred. No automatic PR merge.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 
