@@ -8,7 +8,10 @@ profile_path="/sys/firmware/acpi/platform_profile"
 idle_dir="${XDG_CONFIG_HOME:-$HOME/.config}/arch-blueprint"
 idle_conf="$idle_dir/power-idle.conf"
 default_off_minutes=3
-default_suspend_minutes=10
+default_suspend_minutes=30
+boot_id_path="/proc/sys/kernel/random/boot_id"
+boot_dir="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/bat"
+boot_marker="$boot_dir/initialized-boot"
 
 ensure_idle_config() {
     mkdir -p "$idle_dir"
@@ -50,14 +53,81 @@ write_idle_config() {
         return 2
     fi
 
-    mkdir -p "$idle_dir"
-    tmp="$(mktemp "$idle_dir/.power-idle.conf.XXXXXX")"
-    printf 'OFF_MINUTES=%s\nSUSPEND_MINUTES=%s\n' "$off" "$suspend" > "$tmp"
-    mv "$tmp" "$idle_conf"
+    mkdir -p "$idle_dir" || return 1
+    tmp="$(mktemp "$idle_dir/.power-idle.conf.XXXXXX")" || return 1
+    if ! printf 'OFF_MINUTES=%s\nSUSPEND_MINUTES=%s\n' "$off" "$suspend" > "$tmp" \
+        || ! mv "$tmp" "$idle_conf"; then
+        rm -f -- "$tmp"
+        return 1
+    fi
 
     OFF_MINUTES="$off"
     SUSPEND_MINUTES="$suspend"
 }
+
+# Existing bat owns the policy. A persistent boot-ID receipt avoids resetting
+# manual choices on each command or startx. No extra boot service is needed.
+initialize_boot_defaults() (
+    unavailable() { printf 'UNAVAILABLE: %s\n' "$*" >&2; exit 1; }
+    local current_boot saved_boot='' old_limit old_profile old_idle='' pending=''
+    current_boot=$(cat "$boot_id_path") || unavailable 'kernel boot ID tidak dapat dibaca'
+    [[ $current_boot =~ ^[0-9a-fA-F-]{36}$ ]] || unavailable 'kernel boot ID tidak valid'
+    [[ -r "$threshold" && -r "$profile_path" ]] || unavailable 'charge threshold / platform_profile tidak tersedia'
+    [[ ! -L "$boot_marker" ]] || unavailable 'boot receipt tidak boleh berupa symlink'
+    if [[ -f "$boot_marker" ]]; then
+        IFS= read -r saved_boot < "$boot_marker" || true
+        [[ $saved_boot != "$current_boot" ]] || exit 0
+    fi
+
+    mkdir -p -m 700 "$boot_dir" || unavailable 'state bat tidak dapat dibuat'
+    exec 9>"$boot_dir/boot.lock"
+    flock 9 || unavailable 'boot lock tidak tersedia'
+    # Another concurrent bat may have initialized while this caller waited.
+    if [[ -f "$boot_marker" ]]; then
+        IFS= read -r saved_boot < "$boot_marker" || true
+        [[ $saved_boot != "$current_boot" ]] || exit 0
+    fi
+    old_limit=$(cat "$threshold") || unavailable 'charge threshold tidak dapat dibaca'
+    old_profile=$(cat "$profile_path") || unavailable 'platform profile tidak dapat dibaca'
+    [[ ! -L "$idle_conf" ]] || unavailable 'power-idle.conf bukan file lokal biasa'
+    mkdir -p "$idle_dir" || unavailable 'direktori power idle tidak dapat dibuat'
+    if [[ -e "$idle_conf" ]]; then
+        [[ -f "$idle_conf" ]] || unavailable 'power-idle.conf bukan file biasa'
+        old_idle=$(mktemp "$idle_dir/.power-idle.before-boot.XXXXXX")
+        cp -p -- "$idle_conf" "$old_idle"
+    fi
+    cleanup_boot() { [[ -z $old_idle ]] || rm -f -- "$old_idle"; [[ -z $pending ]] || rm -f -- "$pending"; }
+    trap cleanup_boot EXIT
+    restore_power() {
+        printf '%s\n' "$old_limit" | sudo -n tee "$threshold" >/dev/null || echo 'BOOT_RECOVERY=threshold-write-failed' >&2
+        printf '%s\n' "$old_profile" | sudo -n tee "$profile_path" >/dev/null || echo 'BOOT_RECOVERY=profile-write-failed' >&2
+    }
+    restore_idle() {
+        if [[ -n $old_idle ]]; then
+            cp -p -- "$old_idle" "$idle_conf" || echo 'BOOT_RECOVERY=idle-restore-failed' >&2
+        else
+            rm -f -- "$idle_conf" || echo 'BOOT_RECOVERY=idle-remove-failed' >&2
+        fi
+    }
+    if ! { printf '100\n' | sudo -n tee "$threshold" >/dev/null \
+        && printf 'balanced\n' | sudo -n tee "$profile_path" >/dev/null \
+        && [[ $(cat "$threshold") == 100 && $(cat "$profile_path") == balanced ]]; }; then
+        restore_power
+        unavailable 'boot defaults gagal ditulis/diverifikasi; receipt tidak ditandai sukses'
+    fi
+    if ! write_idle_config "$default_off_minutes" "$default_suspend_minutes"; then
+        restore_power
+        unavailable 'boot idle defaults gagal disimpan; receipt tidak ditandai sukses'
+    fi
+    if ! { pending=$(mktemp "$boot_dir/.boot.XXXXXXXX") \
+        && printf '%s\n' "$current_boot" > "$pending" \
+        && mv -fT -- "$pending" "$boot_marker"; }; then
+        restore_power
+        restore_idle
+        unavailable 'boot receipt gagal disimpan; pemulihan dicoba'
+    fi
+    pending=''
+)
 
 apply_display_idle() {
     command -v xset >/dev/null 2>&1 || {
@@ -71,6 +141,7 @@ apply_display_idle() {
 }
 
 show_status() {
+    initialize_boot_defaults
     load_idle_config
 
     printf 'BATTERY=%s%%\n' "$(cat "$bat/capacity")"
@@ -85,6 +156,7 @@ show_status() {
 
 set_limit() {
     local val="$1"
+    initialize_boot_defaults
     printf '%s\n' "$val" | sudo tee "$threshold" >/dev/null
     printf 'CHARGE_LIMIT=%s%%\n' "$(cat "$threshold")"
 }
@@ -98,6 +170,7 @@ set_profile() {
         *) return 1 ;;
     esac
 
+    initialize_boot_defaults
     if [[ -f "$profile_path" ]]; then
         printf '%s\n' "$target" | sudo tee "$profile_path" >/dev/null
         printf 'PROFILE=%s\n' "$(cat "$profile_path")"
@@ -113,6 +186,7 @@ REQUESTED_SUSPEND=""
 apply_idle_requests() {
     [[ -n "$REQUESTED_OFF" || -n "$REQUESTED_SUSPEND" ]] || return 0
 
+    initialize_boot_defaults
     load_idle_config
     local off="$OFF_MINUTES"
     local suspend="$SUSPEND_MINUTES"
@@ -131,6 +205,7 @@ idle_daemon() {
         return 1
     }
 
+    initialize_boot_defaults
     load_idle_config
     apply_display_idle
 

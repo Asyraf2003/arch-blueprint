@@ -28,7 +28,7 @@ Keputusan wallpaper terbaru: cukup `wp on` dan `wp off`, tanpa subcommand status
 - Matriks `docs/26-hardware-feature-parity.md` di branch `feat/zenbook-reconstruction-installer` adalah referensi historis. Bukti main terbaru dan live yang relevan lebih tinggi.
 - Main lokal saat pemetaan: `f69179c` (13 Oktober); remote main melalui konektor: `3457974`. Commit screenshot lokal tidak termasuk scope wallpaper.
 - Status hardware yang sudah tersimpan tidak ditemukan ulang tanpa alasan. Sesi eksekusi ini tidak dapat membuka X11 `:0` dan tidak melihat device nodes kamera/DRM/accel, meskipun sysfs dan checkpoint hardware tersedia. Jangan menafsirkan namespace ini sebagai hardware tidak ada.
-- Nilai idle aktual `~/.config/arch-blueprint/power-idle.conf`: display-off 10 menit, suspend 30 menit. Angka 3/10 dalam checkpoint adalah default/proof sebelumnya, bukan alasan mereset preferensi aktual.
+- Pada pemetaan awal, idle actual adalah 10/30 dan checkpoint historis 3/10. Operator kemudian menetapkan default boot 3/30, dengan limit 100% dan balanced. Implementasi/proof terbaru dicatat pada Issue #32; snapshot lama tidak mengalahkan pilihan operator ini.
 - Threshold terbaca 100%, platform profile balanced, kernel `7.2.9-arch1-1` saat pemetaan. Setter `bat` tidak dengan sendirinya membuktikan replay threshold/profile setelah reboot.
 - Raw OLED menyimpan `ShiftInterval=200`; satuan, urutan offset dan perilaku runtime belum terbukti. Jangan mengeklaim interval 200 detik/ms.
 - ICC `UM3406GA_1002_834C420D_CMDEF.icm` dan `ASUS_DisplayP3.icm` cocok dengan identitas panel tersimpan. Tag P3 memuat `MHC2`; pemeriksaan tidak menemukan `vcgt`. File profil saja tidak membuktikan gamut clamp desktop atau Splendid.
@@ -127,8 +127,12 @@ Referensi upstream: [ASUS UM3406GA specs](https://www.asus.com/ph/laptops/for-ho
 - [x] F1–F4 didokumentasikan di bagian INPUT / MEDIA helpme; tidak menambahkan CLI baru.
 - [x] Display: xrandr membuktikan active eDP-1 1920x1200 60.00Hz; native current mode sesuai Windows reference.
 - [x] Operator menolak kebutuhan full24/timer baru: gunakan bat existing.
-- [ ] BAT: default setiap boot 100%, balanced, display-off 3 menit, suspend 30 menit; perubahan manual bertahan dalam boot yang sama.
-- [ ] BAT: proof sintaks legacy, reset sekali per boot, persistence selama boot berjalan dan recovery.
+- [x] BAT: default boot 100%, balanced, 3/30 diterapkan dalam bat existing; tanpa CLI/service/daemon baru.
+- [x] BAT: 10 tes terisolasi PASS untuk legacy args, boot change, same-boot persistence, concurrent init dan unavailable/failure recovery.
+- [x] BAT: live readback 100%/balanced/3/30, DPMS 180 detik enabled, canonical/live/receipt MATCH.
+- [x] BAT: operator melaporkan berhasil untuk uji status dan perubahan selama boot berjalan; helpme diperbarui sesudah konfirmasi.
+- [ ] BAT: observasi reboot nyata berikutnya; fixture boot-ID change bukan pengganti proof reboot operator.
+- [x] EPP: operator menginginkan kontrol terpisah; bentuk CLI harus dipilih sebelum implementasi.
 
 ## Kontrak rekonstruksi dan recovery wallpaper
 
@@ -157,6 +161,10 @@ Keyboard manual CLOSED melalui fungsi existing, bukan wrapper. Operator menyatak
 Sesi sekarang memiliki akses X11/PipeWire setelah permission berubah. Probe minimum baru menutup gap active display: eDP-1 primary 1920x1200 60.00Hz; DPMS Off=600 dan enabled, cocok dengan config 10 menit. PipeWire 1.6.9 aktif: default sink 57 dan source 58, keduanya Ryzen HD Audio Controller Analog Stereo; tidak ada filter aktif. ID node adalah runtime/generated dan tidak boleh di-hardcode. System Touchégg active; user unit inactive memang bukan daemon owner-nya. Proof gestures 4 jari tetap membutuhkan operator, bukan sekadar service aktif.
 
 Keputusan operator untuk domain berikut: tidak butuh Instant Full-Charge/timer baru. Gunakan bat yang sudah ada (profile, persen, .N dan ..N); saat PC dinyalakan kembali, default adalah 100%, balanced, display-off 3 menit dan suspend 30 menit. Implementasi boot-lifecycle memakai owner bat existing dan mempertahankan perubahan manual dalam boot yang sama. Tidak ada public CLI baru, full24 timer atau power-manager baru.
+
+Implementasi bat memakai kernel boot ID dan receipt generated `~/.local/state/arch-blueprint/bat/initialized-boot`, dengan flock singkat untuk mencegah inisialisasi ganda. Defaults diterapkan pada bat pertama / existing Openbox idle-daemon setelah boot. Bukan klaim perubahan sebelum login. Tidak reset saat restart startx atau suspend/resume dengan boot ID yang sama. Preflight interfaces, readback threshold/profile, atomic idle config/receipt, dan recovery saat gagal disertai exit nonzero. Rekonstruksi cukup materialisasi bat melalui workflow existing; receipt bukan payload Git. Recovery: salinan bat/config dan nilai native sebelum apply disimpan pada path checkpoint di CURRENT_STATE. Bila rollback diperlukan, restore script/config/nilai native dan DPMS dari snapshot; jangan menimpa perubahan manual yang lebih baru tanpa review.
+
+EPP berikutnya: seluruh 12 policy CPU mengekspos amd-pstate-epp, governor powersave dan preferences yang sama. Operator meminta kontrol terpisah; usulkan nama/nomor sebelum menulis pengaturan. Jangan mengubah governor, profile bat atau menambah daemon untuk menyediakan EPP.
 
 Catatan rekonstruksi: perubahan screenshot yang sudah ada di canonical lokal f69179c dipertahankan tanpa perubahan setelah terbukti sama dengan live ss; remote main belum memuatnya. Ini menutup mismatch batch sebelum receipt diperbarui, bukan implementasi ulang screenshot. Worktree baru `~/projects/arch-blueprint-features` mengikuti parent commit GitHub yang benar; worktree maintenance `arch-blueprint-main` dikembalikan ke cabang main aslinya tanpa menyentuh untracked files.
 

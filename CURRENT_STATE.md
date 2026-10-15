@@ -2,7 +2,7 @@
 
 Updated: 2026-10-15
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: EXISTING FX CONTROLS DOCUMENTED / BAT BOOT DEFAULT POLICY SELECTED
+Status: BAT RUNTIME ACCEPTED / REBOOT OBSERVATION PENDING / EPP CLI CHOICE PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -23,7 +23,10 @@ Current operator-directed slice (2026-10-15):
 - latest operator decision: use existing Fn/Fx and rc.xml functions directly; document the shortcut and purpose in upper helpme sections, without adding redundant wrapper scripts. Existing GREEN CLI vol/mic/light remain unchanged. Candidate kbd was withdrawn from canonical/live after equality proof; Issue #29 and PR #30 are closed, not merged;
 - operator confirms F1 mute, F2/F3 volume and F4 keyboard backlight already work. Those shortcuts are now documented in INPUT / MEDIA helpme; native firmware, bindings and OSD watcher were preserved;
 - proceed through the checklist continuously. Audio/Dolby was an example, not a priority decision. Ask CLI/UX questions only for real new functions and continue independent work while waiting; preserve a handoff when session capacity becomes low;
-- operator declined additional bat full24/timer semantics: keep the existing bat profile/percentage/dot syntax. Selected boot defaults: charge limit 100%, balanced profile, display-off 3 minutes and suspend 30 minutes. Preserve changes during the running boot; next boot returns to these defaults. Implementation/proof is the next slice;
+- operator declined additional bat full24/timer semantics: keep existing profile/percentage/dot syntax. Defaults are 100%, balanced, display-off 3 minutes and suspend 30 minutes. Implemented in existing bat with generated boot-ID receipt and short flock, initialized on first bat/existing idle-daemon after a new boot. Same-boot invocations/startx retain manual choices; no new public CLI/service/daemon;
+- bat tests: 10/10 isolated PASS for legacy syntax/aliases, same-boot persistence, changed boot ID, concurrent initialization, unavailable interfaces and failure recovery. Live apply read back 100%/balanced/3/30 and X11 DPMS Off=180 enabled. Operator reported successful status/manual-setting tests; helpme appended after confirmation. Real next-boot observation remains pending; don't count fixture boot change as real reboot proof;
+- bat recovery snapshot is `/home/asyraf/.local/state/arch-blueprint/bat-deploy.9VpRdiC1` (bat, power-idle.conf, charge-limit, profile, helpme). Generated boot receipt is `${XDG_STATE_HOME:-~/.local/state}/arch-blueprint/bat/initialized-boot`; it does not belong in Git. Review any later manual changes before restoring the snapshot;
+- EPP is selected by operator as a separate needed control; actual CLI is pending explicit choice (`epp ...` vs `bat epp ...`). All 12 native CPU policies currently expose amd-pstate-epp/powersave/balance_performance with consistent choices. Do not change governor or platform profile to implement it;
 - comprehensive Windows/MyASUS → Arch capability checklist is `docs/32-zenbook-feature-checklist.md`, tracked in Issue #27;
 - operator authorized implementation per feature, canonical scripts/reconstruction, commit/push + Issue/PR; while waiting for behavioral reports, independent analysis may continue. Failed feature proof returns focus to that feature. No automatic merge;
 - wallpaper policy: `wp on/off` only (no status or second preset); user CLI in `~/bin/wp`, media moved from `/home/asyraf/download/wp6899583-dark-mountain-wallpapers.jpg` to `~/bin/.wp/mountain.jpg`, full image without cropping and black remainder;
@@ -31,10 +34,10 @@ Current operator-directed slice (2026-10-15):
 - Openbox now runs `"$HOME/bin/wp" on &` each session. No mode is saved/read anymore; off applies only to the current session. No wallpaper daemon, package addition or DPMS change. WALLPAPER was appended at the bottom of helpme after confirmation, with old output proven unchanged;
 - wallpaper recovery artifact: `/home/asyraf/.local/state/arch-blueprint/wp/deploy/backup.M8YBUXr5`; use wallpaper reconciler rollback. The source JPEG was moved only after canonical/live hash equality, SHA256 `3522f064cab97ff06c97a5e9d9ca09000fe16b990da53dee669993d5e934b4ad`;
 - the pre-existing local screenshot fix from canonical commit f69179c was retained unchanged in this branch after proving it equals live ~/bin/ss. Remote main lacked this already-working change; it was the sole unrelated batch mismatch. No screenshot behavior was reimplemented;
-- current managed CLI canonical/live/receipt batch is `sha256:eb60334b62d0137b3434290ae85524ce6f88e473da180aa3b48744f87f6b54c9`; helpme-before-shortcuts backup is `/home/asyraf/.local/state/arch-blueprint/helpme-shortcuts.laI6EW64/helpme`;
+- helpme-before-shortcuts backup is `/home/asyraf/.local/state/arch-blueprint/helpme-shortcuts.laI6EW64/helpme`; latest bat/helpme canonical/live/receipt equality was refreshed after deployment;
 - CLI regression suite: 19/21 PASS, two Bash integration failures in unchanged baseline (`test_essential_shell_integrations`: hardcoded `/home/asyraf/.local/bin`; `test_optional_providers_may_be_absent`: unconditional optional-provider calls). Audio/brightness tests PASS. Do not claim suite GREEN or change unrelated shell scope;
 - read-only mapping additionally found native UMA carveout options 512 MB/1/2/4/6 GB, current index 0 with 512 MiB VRAM. No write; changes require next boot and separate recovery/proof;
-- power idle config now reads display-off 10 minutes / suspend 30 minutes. Historical 3/10 references below describe earlier default/proof, not authority to reset this live preference;
+- historical idle snapshots 3/10 and 10/30 below predate the selected 100%/balanced/3/30 boot policy. Operator may change values during a boot; those changes are expected and must not be normalized away;
 - full-access execution now reaches X11 and PipeWire. Read-only proof: eDP-1 primary 1920x1200 at 60.00Hz; DPMS enabled Off=600; PipeWire 1.6.9 default hardware sink 57/source 58 and no filters. Runtime node IDs are generated, not portable constants. Prior namespace-access limitation below is historical;
 
 A genuinely fresh Arch target is now running on the UM3406GA and the first clean reconstruction is in progress.
@@ -180,7 +183,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Publish the shortcut/checklist checkpoint, then implement the selected boot-default lifecycle inside existing bat, without new public CLI, full24 timer or duplicate daemon. Prove the unchanged legacy argument semantics, one reset per boot, preservation of same-boot changes, unavailable interface failures, then ask for operator behavior/reboot proof while continuing independent checklist work. Audio remains in checklist order, not selected by the earlier example. Do not claim pending tests GREEN.
+Publish bat Issue #32/PR checkpoint and proceed to EPP after the operator chooses its CLI. Real boot observation for bat and auto-on startup observation for wallpaper may arrive independently; return focus if either fails. Continue independent checklist work while waiting. Native shortcuts are already documented and the redundant kbd candidate is retired. Audio remains in checklist order. Do not claim pending tests GREEN.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 

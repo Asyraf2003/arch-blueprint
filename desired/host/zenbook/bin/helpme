@@ -280,4 +280,22 @@ WALLPAPER
 
   Setiap startx otomatis menjalankan wp on.
   wp tanpa argumen menampilkan petunjuk. Media ada di ~/bin/.wp/.
+
+BATTERY / POWER IDLE — DEFAULT BOOT
+  bat 1 | bat 2 | bat 3
+    Profile quiet / balanced / performance.
+
+  bat 40..100
+    Atur batas pengisian baterai; desk/mobile/full tetap 60/80/100.
+
+  bat .N | bat N.
+    Layar mati setelah N menit idle.
+
+  bat ..N | bat N..
+    Suspend setelah N menit idle.
+
+  Default boot: limit 100%, balanced, layar mati 3 menit, suspend 30 menit.
+  Bat pertama atau startx setelah boot menginisialisasi default tersebut sekali.
+  Perubahan bat bertahan selama boot yang sama, termasuk memulai ulang Openbox.
+  Contoh: bat 80 1 .5 ..40; kembali default: bat 100 2 .3 ..30.
 HELP

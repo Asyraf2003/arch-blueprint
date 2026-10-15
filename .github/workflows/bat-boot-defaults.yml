@@ -1,0 +1,23 @@
+name: Bat Boot Defaults
+on:
+  pull_request:
+    paths:
+      - "desired/host/zenbook/bin/bat"
+      - "tests/test-bat-boot-defaults.py"
+      - ".github/workflows/bat-boot-defaults.yml"
+  push:
+    branches: [main]
+    paths:
+      - "desired/host/zenbook/bin/bat"
+      - "tests/test-bat-boot-defaults.py"
+      - ".github/workflows/bat-boot-defaults.yml"
+
+jobs:
+  boot-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax and isolated boot lifecycle
+        run: |
+          bash -n desired/host/zenbook/bin/bat
+          python3 tests/test-bat-boot-defaults.py
