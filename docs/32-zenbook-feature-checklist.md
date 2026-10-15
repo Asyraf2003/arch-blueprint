@@ -1,6 +1,6 @@
 # Checklist fitur Zenbook UM3406GA
 
-BAT: [Issue #32](https://github.com/Asyraf2003/arch-blueprint/issues/32) / [PR #33](https://github.com/Asyraf2003/arch-blueprint/pull/33). EPP: [Issue #34](https://github.com/Asyraf2003/arch-blueprint/issues/34).
+BAT: [Issue #32](https://github.com/Asyraf2003/arch-blueprint/issues/32) / [PR #33](https://github.com/Asyraf2003/arch-blueprint/pull/33). EPP: [Issue #34](https://github.com/Asyraf2003/arch-blueprint/issues/34) / [PR #35](https://github.com/Asyraf2003/arch-blueprint/pull/35).
 
 Issue utama: [#27](https://github.com/Asyraf2003/arch-blueprint/issues/27). Wallpaper: [PR #28](https://github.com/Asyraf2003/arch-blueprint/pull/28). Kandidat keyboard [Issue #29](https://github.com/Asyraf2003/arch-blueprint/issues/29) / PR #30 dibatalkan atas keputusan operator: shortcut existing sudah cukup.
 
@@ -47,8 +47,8 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Instant Full-Charge 24 jam | UI kembali ke Care setelah 24 jam | N untuk workflow operator saat ini | Manual threshold bat existing | Tidak dibuat CLI/timer baru | Operator memilih sintaks bat existing dan reset default saat boot | Rendah | — |
 | Fan/power profile | Whisper/Standard/Performance | G quiet/balanced/performance | platform_profile | bat 1/2/3 existing | Tidak membuktikan kurva manual/sync EPP | Rendah | — |
 | AMD EPP | Windows power policy, AMD PMF | G native readback; V penerimaan operator | cpufreq EPP runtime, 12 policy | epp 1/2/3 | Uji operator pending; tidak menyimpan preset boot | Rendah–sedang | 2 sedang diuji |
-| Idle display/suspend | Windows power settings | G owner bat; actual 10/30 | DPMS/xprintidle/systemctl | Sintaks titik bat existing | Behavioral wait dan resume | Sedang | — |
-| Sleep Assistant | Modern Standby ke hibernate | V s2idle exposed | Pengukuran drain; suspend-then-hibernate bila perlu | sleepp on/off | Drain, swap/resume, recovery boot | Tinggi | 3 |
+| Idle display/suspend | Windows power settings | G bat runtime; default boot 3/30 | DPMS/xprintidle/systemctl | Sintaks titik bat existing | Reboot nyata dan behavioral wait/resume pending | Sedang | — |
+| Sleep Assistant | Modern Standby ke hibernate | V s2idle; belum ada swap aktif; resume=0:0 | Pengukuran drain; suspend-then-hibernate bila perlu | sleepp on/off belum diputuskan | Kebutuhan drain, storage/resume dan recovery boot belum siap | Tinggi | 3 tertunda |
 | GPU memory allocation | UI alokasi shared GPU diamati | H UMA carveout tersedia | amdgpu uma/carveout | gpu mem 1..5/off | Write tertunda sampai reboot, restore baseline | Tinggi | 3 |
 | AMD NPU | 1022:17f0, VitisAI, Studio Effects | H amdxdna/accel exposed | Runtime/model XDNA yang cocok | npu bila ada workload | Hasil benar + bukti accelerator dipakai | Sedang–tinggi | 3 |
 | Brightness | Kontrol Windows | G light/OSD | brightnessctl amdgpu_bl1 | light existing | Persen driver bukan nits/flicker | Rendah | — |
@@ -112,7 +112,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Taskbar hide/transparency | OLED Care UI | N setup tanpa taskbar Windows | Tidak perlu dibuat | Tidak ada | Evaluasi jika panel ditambah | — | — |
 | Tru2Life/MUX/dGPU mode | Tidak terbukti pada unit | N | Tidak diusulkan | Tidak ada | Jangan wariskan fitur MyASUS umum | — | — |
 
-Referensi upstream: [ASUS UM3406GA specs](https://www.asus.com/ph/laptops/for-home/zenbook/asus-zenbook-14-oled-um3406/techspec/), [ASUS Device Settings](https://www.asus.com/support/faq/1045651/), [kernel UMA](https://www.kernel.org/doc/html/latest/gpu/amdgpu/driver-misc.html#uma-carveout), [AMD EPP](https://cdn.kernel.org/doc/html/latest/admin-guide/pm/amd-pstate.html), [AMD NPU](https://docs.kernel.org/accel/amdxdna/amdnpu.html), [ICC](https://wiki.archlinux.org/title/ICC_profiles), [HDR](https://wiki.archlinux.org/title/HDR), [feh](https://man.finalrewind.org/1/feh/), [EasyEffects](https://github.com/wwmm/easyeffects), [NetworkManager](https://networkmanager.pages.freedesktop.org/NetworkManager/NetworkManager/nmcli.html), [Miracast](https://github.com/GNOME/gnome-network-displays/blob/master/README.md), [OBS virtual camera](https://obsproject.com/kb/virtual-camera-troubleshooting).
+Referensi upstream: [ASUS UM3406GA specs](https://www.asus.com/ph/laptops/for-home/zenbook/asus-zenbook-14-oled-um3406/techspec/), [ASUS Device Settings](https://www.asus.com/support/faq/1045651/), [kernel UMA](https://www.kernel.org/doc/html/latest/gpu/amdgpu/driver-misc.html#uma-carveout), [AMD EPP](https://docs.kernel.org/admin-guide/pm/amd-pstate.html), [AMD NPU](https://docs.kernel.org/accel/amdxdna/amdnpu.html), [ICC](https://wiki.archlinux.org/title/ICC_profiles), [HDR](https://wiki.archlinux.org/title/HDR), [feh](https://man.finalrewind.org/1/feh/), [EasyEffects](https://github.com/wwmm/easyeffects), [NetworkManager](https://networkmanager.pages.freedesktop.org/NetworkManager/NetworkManager/nmcli.html), [Miracast](https://github.com/GNOME/gnome-network-displays/blob/master/README.md), [OBS virtual camera](https://obsproject.com/kb/virtual-camera-troubleshooting).
 
 ## Checklist eksekusi
 
@@ -138,7 +138,10 @@ Referensi upstream: [ASUS UM3406GA specs](https://www.asus.com/ph/laptops/for-ho
 - [x] EPP: canonical/live ~/bin/epp, 11 tes fixture PASS termasuk preflight dan rollback kegagalan sebagian.
 - [x] EPP: native preset 1 → 2 → 3 → 2 PASS pada seluruh 12 policy; governor dan platform profile tidak berubah.
 - [ ] EPP: operator menguji CLI; helpme baru ditambah sesudah konfirmasi.
-- [ ] Sleep Assistant: tentukan kebutuhan dari drain s2idle; jangan mengaktifkan hibernasi tanpa proof storage/resume.
+- [x] Sleep Assistant: gap minimum dicatat — `/sys/power/state` freeze/mem/disk, mem_sleep hanya s2idle, swapon tanpa entri, resume=0:0. Kernel menyediakan hibernasi tetapi target storage/resume belum siap.
+- [ ] Sleep Assistant: tentukan kebutuhan dari drain s2idle; belum ada perubahan swap, boot atau sleep policy.
+- [x] Night Light/Eye Care: X11 xrandr tersedia; gamma 1.0:1.0:1.0 dan brightness 1.0. Tidak ada redshift/gammastep/xcalib/picom pada PATH, dan proses color manager yang diperiksa tidak berjalan.
+- [ ] Night Light/Eye Care: pilihan CLI/perilaku dikirim ke operator (`malam on/off` manual atau startx, atau lewati). Jangan menulis transform sebelum keputusan.
 
 ## Kontrak rekonstruksi dan recovery wallpaper
 
@@ -181,3 +184,8 @@ Proof 15 Oktober: 11 fixture PASS; live 1/2/3/2 seluruh 12 policy PASS dan gover
 Catatan rekonstruksi: perubahan screenshot yang sudah ada di canonical lokal f69179c dipertahankan tanpa perubahan setelah terbukti sama dengan live ss; remote main belum memuatnya. Ini menutup mismatch batch sebelum receipt diperbarui, bukan implementasi ulang screenshot. Worktree baru `~/projects/arch-blueprint-features` mengikuti parent commit GitHub yang benar; worktree maintenance `arch-blueprint-main` dikembalikan ke cabang main aslinya tanpa menyentuh untracked files.
 
 Analisis mic terdahulu sudah menemukan primitive terpasang: `/usr/share/pipewire/filter-chain/source-rnnoise.conf` dan `/usr/lib/ladspa/librnnoise_ladspa.so`. EasyEffects 8.3.0 juga punya service-mode/preset. Ini bukti untuk dipakai kelak saat domain audio mencapai giliran checklist, bukan alasan mendahulukannya. Tidak ada konfigurasi/filter audio yang diubah dan tidak ada klaim NPU. Artefak Dolby Windows tetap reference, bukan runtime Linux yang sudah terbukti.
+
+
+Sleep Assistant tetap gap prioritas 3: disk sleep capability saja tidak membuktikan hibernasi aman atau drain s2idle bermasalah. Tidak mengalokasikan swap atau mengubah UKI/resume tanpa kebutuhan dan proof recovery yang dipilih operator. Drain perlu pengamatan sesi sleep nyata; tidak dibuat daemon monitoring baru.
+
+Night Light/Eye Care adalah branch display prioritas 2 yang aman untuk dianalisis sambil menunggu EPP. Interface gamma X11 tersedia, tetapi scalar gamma xrandr bukan proof color-temperature Kelvin, gamut clamp atau kompensasi/flicker-free OLED. Transform harus punya satu owner, snapshot/restore LUT bila diperlukan dan failure/restart lifecycle yang jelas. Belum ada transform/paket/CLI yang diterapkan; keputusan UX masih pending.
