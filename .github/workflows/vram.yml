@@ -1,0 +1,13 @@
+name: Native UMA Controls
+on:
+  pull_request:
+    paths: ["desired/host/zenbook/bin/vram", "tests/test-vram.py", ".github/workflows/vram.yml"]
+  push:
+    branches: [main]
+    paths: ["desired/host/zenbook/bin/vram", "tests/test-vram.py", ".github/workflows/vram.yml"]
+jobs:
+  requested-effective-recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/test-vram.py

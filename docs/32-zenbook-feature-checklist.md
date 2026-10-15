@@ -57,7 +57,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | AMD EPP | Windows power policy, AMD PMF | G native readback + operator berhasil | cpufreq EPP runtime, 12 policy | epp 1/2/3 | Tidak menyimpan preset boot; bukan benchmark efisiensi | Rendah–sedang | 2 selesai |
 | Idle display/suspend | Windows power settings | G bat runtime; default boot 3/30 | DPMS/xprintidle/systemctl | Sintaks titik bat existing | Reboot nyata dan behavioral wait/resume pending | Sedang | — |
 | Sleep Assistant | Modern Standby ke hibernate | V s2idle; belum ada swap aktif; resume=0:0 | Pengukuran drain; suspend-then-hibernate bila perlu | sleepp on/off belum diputuskan | Kebutuhan drain, storage/resume dan recovery boot belum siap | Tinggi | 3 tertunda |
-| GPU memory allocation | UI alokasi shared GPU diamati | H UMA carveout tersedia | amdgpu uma/carveout | gpu mem 1..5/off | Write tertunda sampai reboot, restore baseline | Tinggi | 3 |
+| GPU memory allocation | UI alokasi shared GPU diamati | H native controller deployed, no write yet | amdgpu uma/carveout + effective VRAM accounting | vram 1/2/3/4/5 | Value choice/postboot effective proof pending | Tinggi | 3 aktif |
 | AMD NPU | 1022:17f0, VitisAI, Studio Effects | H amdxdna/accel exposed | Runtime/model XDNA yang cocok | npu bila ada workload | Hasil benar + bukti accelerator dipakai | Sedang–tinggi | 3 |
 | Brightness | Kontrol Windows | G light/OSD | brightnessctl amdgpu_bl1 | light existing | Persen driver bukan nits/flicker | Rendah | — |
 | OLED display-off | OLED Care | G DPMS baseline | Owner bat existing | bat existing | Proof sesi aktual | Rendah | — |
@@ -482,3 +482,16 @@ E-Reading berikutnya: usulan `baca on/off`, menunggu kebutuhan operator dan veri
 Rekonstruksi: CLI canonical→~/bin/baca mode755 melalui materialisasi CLI existing, verify status/native/operator. Tidak ada asset/config/receipt yang harus disalin dari mesin lama. Receipt snapshot hanya di XDG_RUNTIME_DIR/arch-blueprint/baca; jangan commit/copy ke sesi atau panel lain. Recovery runtime `baca off` hanya bila identity dan currentCTM masih cocok. Jika pemilik lain mengubah CTM, UNAVAILABLE dan diskusikan konflik; jangan reset buta. Recovery file: setelah OFF dan cek drift/hash, hapus CLI baru bila rollback ke revision sebelum fitur, lalu refresh CLI receipt; jangan menghapus snapshot saat warna belum pulih. Observasi startx/resume nyata tetap terpisah.
 
 Next: operator memilih `vram 1/2/3/4/5` untuk512MB/1GB/2GB/4GB/6GB. Belum ada nilai baru dipilih dan belum ada write firmware/UMA.
+
+## UMA controller `vram 1..5` — 16 Oktober
+
+[Issue #57](https://github.com/Asyraf2003/arch-blueprint/issues/57). Operator menerima CLI angka, belum memilih alokasi baru.
+
+- [x]Discover card dynamically dengan DMI exact/AMD1002:1902/ASUS1043/amdgpu, tepat1device. Validasi daftar512MB/1/2/4/6GB exact sebelum setter; jangan hardcode card1 atau indeks dari laptop lain.
+- [x]No args membedakan setting firmware dan mem_info_vram_total efektif. Native setting1/512MiB dan aktif512MiB MATCH; belum ada firmware write. Kernel readback setelah setter adalah requested index, bukan memory runtime; [kernel UMA](https://www.kernel.org/doc/html/latest/gpu/amdgpu/driver-misc.html#uma-carveout) dan amdgpu_device.c menjadi referensi.
+- [x]13 fixtures PASS: pending allocation, journal-before-write, same-choice no rewrite, partial/write/readback failure + bounded recovery, foreign state refused, next-boot effective proof, symlink/unknown interface/changed boot refused. File-only apply/status native dan CLI receipt MATCH; backup di CURRENT_STATE.
+- [ ]Pilih nilai operator (pertanyaan sudah dikirim). Jangan menulis1 sekalipun hanya untuk “test” sebelum pilihan.
+- [ ]Actual native request/readback + next-boot effective proof; tidak reboot otomatis.
+- [ ]Canonical allocation intent setelah nilai disetujui; helpme setelah acceptance.
+
+Lifecycle: firmware ATCS menyimpan request; tidak ada config daemon/systemd/boot-arg baru dan tidak replay otomatis setiap boot. CLI melakukan sudo-n tee native hanya bila nilai berubah. Journal private XDG_STATE_HOME/arch-blueprint/vram/last-request.json memuat sebelum/request/boot/device/options hash SEBELUM write; bounded recovery hanya jika identitas dan current index masih sesuai request, bukan foreign update. RECOVERY_FAILED tidak disembunyikan. Recovery software adalah pilihan nomor sebelumnya, lalu reboot; menghapus script/clone tidak membatalkan firmware. Jika firmware setting mencegah boot, gunakan opsi UMA/default setup firmware bila tersedia, atau prosedur recovery perangkat ASUS; jangan menjamin Linux rollback dapat berjalan sebelum OS boot. Snapshot/journal hardware-specific tidak dipindah ke mesin baru; rekonstruksi mematerialisasi CLI lalu explicit approved preset saat native identity cocok.

@@ -2,7 +2,7 @@
 
 Updated: 2026-10-16
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: E-READING ACCEPTED / VRAM CLI SELECTED / AUDIO JACK C PENDING
+Status: VRAM CLI DEPLOYED READ-ONLY / ALLOCATION CHOICE PENDING / BACA ACCEPTED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -20,6 +20,8 @@ without depending on undocumented state or chat history.
 ## CURRENT FACT
 
 Current operator-directed slice (2026-10-16):
+- VRAM Issue #57 / feat/zenbook-vram: ~/bin/vram1..5 implemented, files-only deployed with native no-args proof setting1/512MiB effective512MiB MATCH; UMA index still0, no firmware write.13 fixtures PASS for exact mapping/delayed effective memory/journal before write/idempotence/failure+restore/foreign drift/postboot proof. No new provider/service/package/bootloader write. Backup `/home/asyraf/.local/state/arch-blueprint/vram-deploy.x77s96o_`; CLI canonical/live/receipt68a0012870b9793320c90231781cd216d045c097211a3d90a2ca586af7fdec1f MATCH. Operator asked to choose numeric allocation before any live write; do not infer value from general CLI acceptance. No VRAM helpme before operator proof.
+
 - Native UMA read-only boundary: card1→PCI0000:63:00.0, amdgpu1002:1902/subvendor1043; `uma` is a directory, exact files `uma/carveout_options` + `uma/carveout`. Options0=512MB,1=1GB,2=2GB,3=4GB,4=6GB; setting0, mem_info_vram_total536870912, MemTotal15485716kB. Kernel amdgpu_device.c carveout_store updates uma_option_index only AFTER successful ACPI request; readback index is accepted requested setting, not proof current VRAM grew. mem_info_vram_total + next boot needed. No UMA write. Baca #56 CI ctm-ownership-recovery/contracts/GitGuardian PASS, accepted; final CLI receipt4708bd8004ff8a4de3c2eb2383aa1da966919d4285f6270e82540c17d738b585.
 
 - E-Reading Issue #55/feat/zenbook-baca: baca on/off implemented via native RandR CTM on eDP-1, exact18-word S31.32 snapshot/restore, X-server identity + EDID + custom-owner/drift guards, shared-clone-CRTC refused. No compositor/package/service/daemon or gamma write.11 fixtures PASS including gray rows/white sum, idempotence/exact restore, before/after write failures, foreign CTM refusal, session/panel changes and clone guard. Native ON/OFF/readback PASS and all CRTC gamma LUT hashes + hardware brightness unchanged; backup `/home/asyraf/.local/state/arch-blueprint/baca-deploy.d4_mfhuk`. Clone guard added after native matrix trial without CTM change. Operator A/B/C answered “berhasil, nyaman”; E-READING appended bottom helpme with exact prefix preserved, backup /home/asyraf/.local/state/arch-blueprint/helpme-baca.uk7gp715. Current state stays operator-owned.
@@ -255,7 +257,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Publish accepted baca #55/new PR stacked on #54 with raw CTM/gamma proof, helpme prefix and CLI receipt. Then selected VRAM controller vram1..5: read-only native UMA boundary first, CLI tests + files-only installation. Do not write real allocation until operator chooses value; post-reboot effective value and recovery remain explicit. Audio physical cable C pending; BT voice deferred. No automatic PR merge.
+Publish VRAM #57/new PR stacked on accepted baca #56; await numeric allocation choice already requested. Do not invoke live vram setter before that answer and never reboot automatically. If selected, journal/set/readback firmware request while preserving active VRAM, then operator reboot/read-only verification; canonical allocation intent after explicit value approval, not automatic sysfs replay. Helpme after acceptance with delayed-boot proof gap explicit. Baca/Fokus/audio speaker/kbd timeout accepted; audio actual jack C pending; BT voice deferred.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 
