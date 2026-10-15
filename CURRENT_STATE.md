@@ -2,7 +2,7 @@
 
 Updated: 2026-10-15
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: LAPTOP AI VOICE ACCEPTED AGAIN / BT+AI COMPATIBILITY GAP / NO GLOBAL TUNING / CAMERA SYNC ACCEPTED
+Status: BT TRIAL DEFERRED BY OPERATOR / OEM SPEAKER TUNING SELECTED / AUDIO ON-OFF
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -20,6 +20,8 @@ without depending on undocumented state or chat history.
 ## CURRENT FACT
 
 Current operator-directed slice (2026-10-15):
+- LATEST DECISION supersedes BT-first instructions below: operator explicitly defers BT/headset preparation and requests next checklist feature. Preserve accepted laptop+AI; BT voice/active-unplug gaps remain OPEN/DEFERRED, no tuning now. Next priority2 slice is OEM speaker tuning. Operator rejected generic EQ presets and selected `audio on` / `audio off` only, OFF raw/no feature. Analyze exact UM3406GA Dolby XML, port supported tuning to existing PipeWire; do not claim proprietary Atmos renderer or apply laptop correction to headset/BT. No helpme append before operator acceptance.
+
 - LATEST LAPTOP RESULT: operator says direct-PC microphone is excellent, asks whether BT/headset hardware rather than AI is at fault. Read-only contemporaneous proof: AI actually ON, ready follow receipt PID435441/origin analog58, default Mic AI, Brave capture→Mic AI, filter capture→analog laptop, both running/unmuted. Thus the reported good result is laptop+AI, not merely recovered raw audio; baseline audibility is restored and earlier request to reopen browser is obsolete. Operator turned AI back ON; do not normalize it OFF or retune its working controls.
 - Interpretation: combined headset/codec/filter/browser compatibility remains the strongest bounded hypothesis. Same-AZ15 prior raw-OFF100% versus AI-ON~60% muffled means the AI path still contributes; no proof defective hardware, Bluetooth-only cause, or AI innocence. Protect accepted laptop+AI; global gate/volume/model changes are not justified. Planned threshold0 diagnostic must be isolated to the BT trial after readiness and never silently alter laptop's accepted behavior. No new tuning/code/runtime mutation this turn, no repeat direct-PC/ON-OFF proof. Echo direction and active-unplug process/input failure remain unresolved.
 - LATEST BT-OFF SILENCE: operator reports no sound after Bluetooth OFF, asks whether effect remains tied to BT. Direct probe proves **no** remaining AI process/node/undo receipt; default input/output already analog laptop, speaker unmuted100%, hardware mic muted27%, Brave playback present but **no** browser capture stream. No inference that mute alone explains the absent application input or that BT still owns routing. Current symptom is hardware mute plus closed browser input; active-call fallback continuity remains unproven.
@@ -224,7 +226,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Active mic regression Issue #40 / camera Issue #46 / draft PR #47. Laptop+AI audibility/quality accepted again with actual Brave→Mic AI→analog proof; preserve active operator ON state and working tuning. Do not request browser reopen or laptop A/B again. BT+AI compatibility remains open because same-BT OFF clearer than ON; don't label hardware broken or AI exonerated. Next BT gate diagnostic must be bounded/isolated to that trial after headset/test readiness; no global changes, no additional service/profile framework. Active-unplug filter exit/input closure and echo direction still unknown. Camera sync accepted for one call, other camera quality scope open. Publish current proof/limits, no new feature/helpme acceptance or dependent BT mutation now.
+Next authorized slice: OEM-derived speaker tuning controlled by `audio on/off`, no numeric presets. Pin and inspect converter/source XML, prove generated DSP offline and native in isolation, then guarded live deployment and operator listening test. Create Issue/branch/PR, preserve working mic/vol and gains/mutes, append helpme only after acceptance. BT Issue #40 stays OPEN/DEFERRED by explicit operator decision; do not resume headset tests now. Camera Issue #46 / draft PR #47 retains accepted one-call sync and pending final quality scope. Historical BT-first/no-next-feature directions below are superseded by this checkpoint.
 
 Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
 

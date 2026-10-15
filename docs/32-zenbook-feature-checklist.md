@@ -76,8 +76,8 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Speaker/mic dasar | ALC294, Cirrus, array mic | G playback + record/playback | PipeWire/WirePlumber/firmware | vol/mic existing | Bukan Dolby/AI PASS | Rendah | — |
 | AI mic noise cancellation | MyASUS/intelliGo | G awal OBS; G native BT follow; V kualitas WhatsApp terbaru | RNNoise/PipeWire CPU + native WP smart filter | ai mic on/off | Mono AZ15/demand/release/idle hotplug PASS; kualitas call/reboot masih perlu uji | Sedang | 2 aktif regresi |
 | AI speaker cancellation | UI MyASUS | U | DSP output CPU | ai speaker on/off | Speech/music; bukan peredam ruangan | Sedang | 3 |
-| Dolby Atmos OEM | Components/XML/wrapper | X runtime Linux belum terbukti | DSP generik hanya alternatif | UNAVAILABLE | Lisensi/runtime/tuning OEM | Sedang | — |
-| EQ/sound presets | Stack pemrosesan Windows | U EasyEffects/LSP/Calf tersedia | PipeWire EQ/filter | audio on/off/1..N | Preset dan proof speaker/headphone | Sedang | 2 |
+| Dolby Atmos OEM | XML DAX3 exact ALC294/subsys10431584 | X renderer OEM; tuning speaker sedang dianalisis | Port parameter ke PipeWire, bukan renderer Atmos | audio on/off | Validasi konversi dan kualitas operator | Sedang | 2 |
+| Tuning speaker OEM | XML Dolby unit ini, bukan preset generik | U PipeWire/LSP/Calf tersedia | Koreksi speaker + dynamics yang dapat dipetakan | audio on/off | Output speaker-only, DSP/routing/recovery proof | Sedang | 2 |
 | Volume enhancement | DSP Windows; mode spesifik belum pasti | U | Compressor/loudness/limiter | audio jelas on/off | Headroom/clipping; vol tetap <=100% | Sedang | 3 |
 | RGB/IR camera | Dua fungsi UVC | G RGB FullHD; V Howdy setelah policy | UVC/private RGB broker; IR root | ai kamera on/off untuk efek RGB | Kamera fisik privat; autentikasi IR perlu proof terpisah | Sedang | 2 aktif |
 | Windows Hello/Howdy | Hello face device | G ownership PAM/config | Existing Howdy | howdy existing | Fresh enrollment/auth/fallback proof terpisah | Tinggi bila PAM berubah | — |
@@ -396,3 +396,11 @@ Backup mic `/home/asyraf/.local/state/arch-blueprint/ai-mic-tune-deploy.wx83q6v8
 `ai mic` menampilkan INPUT_SOURCE aktual `(AUTO)` dari graph link milik filter yang PID/core-nya valid. Missing/ambiguous/internal input menghasilkan UNAVAILABLE. OFF memulihkan preferensi native sebelumnya, mempertahankan pilihan default manual lebih baru, membawa mute ke input pemulihan yang identitasnya diverifikasi; physical origin lama tidak disentuh setelah disconnect/replacement. Receipt lama tanpa follow masih memakai recovery pinned sebelumnya. Undo receipt generated, tidak disalin ke Git/mesin baru.
 
 Backup `/home/asyraf/.local/state/arch-blueprint/ai-mic-follow-deploy.pf40rorx`: helper/config/owner/source before dan native deployment/routing/unplug/reconnect/reconnected-OFF-ON proof. Rollback: tutup app capture, cek drift/hash/controller/source/core, OFF known owner, restore helper lama lalu buat ulang pinned filter hanya pada input fisik yang tersedia; bawa preferensi undo native, jangan menyalin PID/runtime lama. Jika origin hilang atau muncul app baru, hentikan recovery dan diskusikan, jangan memutus stream asing. Provider lifecycle tetap PipeWire/WirePlumber; konfigurasi runtime dibangkitkan oleh CLI, tidak perlu restart daemon.
+
+## Keputusan lanjut: tuning speaker OEM
+
+- [x] Operator menunda persiapan/uji BT; laptop+AI diterima. BT voice dan active-unplug tetap OPEN/DEFERRED, tidak diklaim selesai.
+- [x] CLI dipilih operator: `audio on/off`; tanpa preset angka. OFF melepas fitur. Tujuan memaksimalkan tuning Dolby OEM yang dapat diterjemahkan, bukan EQ musik/film generik.
+- [ ] Periksa konversi XML exact unit, batas pemetaan dan output speaker-only. Renderer Atmos Windows tetap tidak dibuktikan di Linux.
+- [ ] Issue/branch/PR; proof DSP terisolasi, lifecycle/recovery, gain/mute/routing lama tetap.
+- [ ] Uji operator ON/OFF; helpme baru setelah diterima.
