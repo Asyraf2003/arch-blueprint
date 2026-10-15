@@ -447,3 +447,5 @@ Source/helper/deployment lifecycle: `desired/host/zenbook/fokus/README.md`. Buil
 - [x]File apply/verify live PASS, AUDIO=OFF; backup/proof metadata di CURRENT_STATE. Tidak ada restart/service/paket audio baru atau gain/mute/default writes.
 - [ ]Operator speaker listening A/B + physical jack C; pertanyaan sudah dikirim.
 - [ ]Helpme/host aggregate sesudah diterima.
+
+Audio publication: [PR #52](https://github.com/Asyraf2003/arch-blueprint/pull/52), CI provenance-port-ownership/GitGuardian PASS. Operator memilih ON; graph aktual Spotify→DSP→speaker terbukti, default speaker/Mic AI tetap. Kualitas masih menunggu laporan operator, jangan meminta ulang aktivasi.
