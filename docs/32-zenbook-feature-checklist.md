@@ -87,7 +87,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Studio Effects paket Microsoft | Device/driver/VitisAI | X paket tidak terporting | Nilai efek satu per satu | ai menu kapabilitas | Bukan satu switch universal | Sedang | — |
 | Privacy shutter | Spesifikasi ASUS | N penutup fisik manual | Tidak dapat digeser software | Info saja | Efek off bukan hardware kamera off | Rendah | — |
 | Touchpad dasar | ASUP1415 Precision Touchpad | G tap/accel 0.7 CLOSED | Existing libinput/Xorg | Existing | Jangan dibuat ulang | Rendah | — |
-| Touchpad toggle | MyASUS lock/unlock | H, belum dipilih operator | XInput exact physical device | Belum dipilih | Jawaban operator menjelaskan NumberPad; jangan disable virtual device keliru | Sedang | 2 opsional |
+| Touchpad toggle | MyASUS lock/unlock | N operator tidak membutuhkan | Existing touchpad/NumberPad dipertahankan | Tidak dibuat | Operator memilih lewatkan | Rendah | — |
 | NumberPad | OEM filter/service/hardware | G protocol/UX/reboot CLOSED | Existing driver/custom policy | Existing corner UX | CLI toggle hanya bila interface terbukti | Sedang | — |
 | Gestures | Precision Touchpad | G runtime3/4jari diterima; V restart sesi | Existing Touchégg/Openbox | Tanpa CLI baru; shortcut helpme | Observasi next-startx persistence terpisah | Rendah–sedang | 2 selesai runtime |
 | Fn Lock | UI MyASUS | V no checked sysfs fnlock | Firmware/interface native bila ada | UNAVAILABLE sementara | Tidak memaksa ACPI | Sedang | 3 |
@@ -156,7 +156,7 @@ Referensi upstream: [ASUS UM3406GA specs](https://www.asus.com/ph/laptops/for-ho
 - [x] Night Light/Eye Care: operator menjawab “berhasil” pada A/B/C; bagian baru ditambah paling bawah helpme, output lama tetap prefix utuh.
 - [ ] Night Light/Eye Care: observasi startx, pergantian jam nyata dan suspend/resume berikutnya; jangan menyamakan dummy-clock proof dengan observasi itu.
 - [x] NumberPad: operator menjelaskan sudut kanan tahan~1s ON, kiri ketuk terang biasa/max, kanan ketuk OFF; didokumentasikan di INPUT / MEDIA helpme. Driver/UX existing tidak diubah (Issue #38).
-- [ ] Touchpad pointer toggle: belum dipilih; jawaban operator menjelaskan NumberPad existing. Tidak menganggapnya persetujuan wrapper pad.
+- [x] Touchpad pointer toggle: akhirnya ditolak operator; tidak membuat wrapper pad.
 - [x] AI mic: nama dipilih `ai mic on/off`; operator ingin panduan uji OBS.
 - [x] AI mic: operator memilih ON mengganti default sistem ke Mic AI, OFF memulihkan default sebelumnya.
 - [x] AI mic: canonical/live ~/bin/ai,15 fixture PASS untuk routing, partial failure, default preference, gain/mute, PID/boot identity dan interrupted setup.
@@ -404,3 +404,23 @@ Backup `/home/asyraf/.local/state/arch-blueprint/ai-mic-follow-deploy.pf40rorx`:
 - [ ] Periksa konversi XML exact unit, batas pemetaan dan output speaker-only. Renderer Atmos Windows tetap tidak dibuktikan di Linux.
 - [ ] Issue/branch/PR; proof DSP terisolasi, lifecycle/recovery, gain/mute/routing lama tetap.
 - [ ] Uji operator ON/OFF; helpme baru setelah diterima.
+
+### Tuning speaker: analisis tersimpan, ditunda selama meeting
+
+[Issue #48](https://github.com/Asyraf2003/arch-blueprint/issues/48). Operator memilih `audio on/off`, kemudian meminta ganti fitur karena sedang meeting. Belum ada CLI/filter/config audio live yang dipasang atau diaktifkan.
+
+- XML SHA2568487b7bfeca9f246924325a60cf82f6d617ed4e696e2e64272a9b9e61f747598; FIR hasil awal SHA256bf3296e84e8d341b66faefa264cf1d043cc6f0345068b842d9a2b4ed323b7240.
+- XML hanya mempunyai endpoint internal_speaker/normal; profil dynamic dipakai untuk konversi awal Balanced. Bukti exact ALC294/subsys10431584 berasal dari repo PC, bukan XML laptop lain.
+- Converter MIT [speaker-tuning-to-easyeffects](https://github.com/antoinecellerier/speaker-tuning-to-easyeffects/tree/edfe4e0040cc41b2793581be1922fe79036e4f2c), pinned edfe4e0040cc41b2793581be1922fe79036e4f2c. Perintah `dolby_to_pipewire.py XML --profile dynamic --variant balanced --prefix Zenbook --output-dir TEMP --target-sink alsa_output.pci-0000_63_00.6.analog-stereo --no-activate --no-color`. Inspeksi kode mendahului eksekusi; tidak menjalankan perintah restart yang dicetak converter.
+- Build memakai NumPy existing2.5.4 dan SciPy1.18.1 dalam venv sementara `/tmp/zenbook-audio-build`; bukan instalasi paket sistem/runtime. Hasil sementara `/tmp/zenbook-audio-generated`, log `/tmp/zenbook-audio-conversion.log`.
+- Port awal: FIR audio-optimizer + IEQ10%, PEQ bell534Hz -8dB, low-shelf430Hz +4dB, high-pass70Hz, shelf10kHz +5dB kiri saja sesuai XML, dialog~+1.9dB2.5kHz, regulator6/20band, volmax+3.4dB, final limiter. Koreksi FIR converter melaporkan deviasi0.03dB; ini internal design check, BELUM native audio/quality proof.
+- Autogain/companion DRC tidak lengkap dan default bypass; virtual-bass experimental tidak diaktifkan. Tidak mengklaim Atmos renderer, surround stereo ekuivalen, zero latency, atau kualitas Windows sudah tercapai.
+- Existing PipeWire1.6.9/WirePlumber0.5.18/LSP-LV2 1.2.35/Calf0.90.9 tersedia. `lv2info` belum ada; converter schema-validation dilewati secara eksplisit, jadi output BELUM verified. Native isolated proof tetap diperlukan; jangan memasang ke daemon.
+- Causal routing boundary: speaker dan jack kabel sama-sama sink analog-stereo, active_port saat probe=analog-output-headphones. Smart-target node.name saja dapat menerapkan koreksi speaker pada headset kabel; wajib port-aware bypass atau primitive native setara sebelum deployment. Tidak memilih ulang port/default, volume80%/unmuted dan Brave playback tidak diubah.
+- [ ] Lanjut setelah meeting: native isolated DSP/stereo/peak/latency, port-aware lifecycle/recovery, operator speaker A/B, baru helpme setelah penerimaan.
+
+### Kandidat non-audio saat meeting
+
+- [x] Touchpad pointer toggle: operator memilih “Tidak perlu; lewatkan”. Tidak membuat `pad`, NumberPad/gesture tidak diubah.
+
+- [ ] Mode pesawat: usulan `radio off` mematikan Wi-Fi/BT, `radio on` restore state sebelum OFF. Menunggu pilihan operator; tidak memutus jaringan selama meeting.
