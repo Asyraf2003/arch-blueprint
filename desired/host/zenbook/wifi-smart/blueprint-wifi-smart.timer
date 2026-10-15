@@ -1,0 +1,10 @@
+[Unit]
+Description=Bounded checks only while the approved Wi-Fi peer group is active
+
+[Timer]
+OnActiveSec=60
+OnUnitActiveSec=60
+AccuracySec=10
+Persistent=false
+WakeSystem=false
+Unit=blueprint-wifi-smart.service

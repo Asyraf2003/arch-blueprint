@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Policy/ownership/failure proofs; no real Wi-Fi or saved credential access."""
+import contextlib
+import copy
+import importlib.machinery
+import importlib.util
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.dont_write_bytecode=True
+ROOT=Path(__file__).resolve().parents[1]
+loader=importlib.machinery.SourceFileLoader('smart',str(ROOT/'desired/host/zenbook/wifi-smart/helper'))
+spec=importlib.util.spec_from_loader(loader.name,loader);h=importlib.util.module_from_spec(spec);loader.exec_module(h)
+POLICY=json.loads((ROOT/'desired/host/zenbook/wifi-smart/policy.json').read_text())
+OLD=dict(uuid='old',active_path='/old/1',signal=75,frequency=2412,bssid='02:00:00:00:00:01',device='wlan0',group='home')
+NEW=dict(uuid='new',path='/ap/2',signal=70,frequency=5805,bssid='02:00:00:00:00:02')
+
+
+class HS:
+    def __init__(self):self.active=False;self.events=[];self.fail=None
+    def preflight(self,target):
+        self.events.append('preflight')
+        if self.fail=='preflight':raise h.Unavailable('no-IR channel')
+    def pause(self):self.events.append('pause')
+    def resume(self):
+        self.events.append('resume')
+        if self.fail=='resume':raise h.Unavailable('restore failed')
+
+
+class Native:
+    def __init__(self):
+        self.link=copy.deepcopy(OLD);self.peers=[copy.deepcopy(OLD),copy.deepcopy(NEW)]
+        self.hs=HS();self.calls=[];self.fail=None;self.scan_time=1000000;self.good=True
+    def current(self):return copy.deepcopy(self.link)
+    def same(self,current):return self.link is not None and all(self.link[k]==current[k] for k in ('uuid','active_path','device','group'))
+    def freshness(self):return self.scan_time
+    def scan(self,current):self.calls.append('scan');self.scan_time+=120000
+    def candidates(self,current):return self.peers
+    def healthy(self):return self.good
+    def identity(self,uuid):return uuid+'-hash'
+    def connection_uuid(self):return self.link['uuid'] if self.link else None
+    def activate(self,uuid,bssid=None):
+        self.calls.append(('activate',uuid))
+        self.link=copy.deepcopy(OLD if uuid=='old' else {**OLD,**NEW,'active_path':'/new/2'})
+        if self.fail=='partial' and uuid=='new':raise h.Unavailable('partial activation')
+        if self.fail=='foreign' and uuid=='new':self.link['uuid']='manual';raise h.Unavailable('manual choice')
+    def internet(self,uuid):
+        self.calls.append(('internet',uuid))
+        return not (self.fail in ('internet','both-fail') and uuid=='new') and not(self.fail=='both-fail' and uuid=='old')
+    def can_recover(self,j):return self.connection_uuid() in (None,'old','new') and self.fail!='refuse'
+    @contextlib.contextmanager
+    def hotspot(self):yield self.hs
+
+
+class Smart(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory(prefix='wifi-smart-fixture-');self.addCleanup(temp.cleanup)
+        env=patch.dict(os.environ,XDG_STATE_HOME=temp.name);env.start();self.addCleanup(env.stop)
+        self.store=h.Store();self.state=self.store.load();self.n=Native()
+
+    def choose(self,current=OLD,peers=None,now=1000,scan=1000000,healthy=True):
+        return h.choose(current,peers or [NEW],self.state,now,scan,POLICY,healthy)
+
+    def test_good_5ghz_survives_stronger_24ghz_signal(self):
+        current={**OLD,'signal':65,'frequency':5805}
+        self.assertIsNone(self.choose(current,[{**NEW,'signal':100,'frequency':2412}]))
+        self.assertNotIn('candidate',self.state)
+
+    def test_5ghz_advantage_and_two_distinct_scans_required(self):
+        self.assertIsNone(self.choose())
+        self.assertIsNone(self.choose(scan=1000000))
+        self.assertEqual(self.state['candidate']['count'],1)
+        self.assertEqual(self.choose(scan=1120000)['uuid'],'new')
+
+    def test_weak_5ghz_loses_to_usable_24ghz(self):
+        current={**OLD,'signal':40,'frequency':5805}
+        peer={**NEW,'signal':65,'frequency':2412}
+        self.assertIsNone(self.choose(current,[peer]))
+        self.assertEqual(self.choose(current,[peer],scan=1120000)['uuid'],'new')
+
+    def test_cooldown_failed_backoff_and_low_signal(self):
+        self.state['last_switch']=950;self.assertIsNone(self.choose())
+        self.state.clear();self.state['failed']={'new':950};self.assertIsNone(self.choose())
+        self.state.clear();self.assertIsNone(self.choose(peers=[{**NEW,'signal':20}]))
+
+    def test_only_current_network_never_probes_other_profile(self):
+        self.assertIsNone(self.choose(peers=[OLD]));self.assertNotIn('candidate',self.state)
+
+    def test_standalone_no_scan_no_handover(self):
+        self.n.link=None
+        h.tick(self.n,self.store,self.state,POLICY)
+        self.assertEqual(self.n.calls,[])
+
+    def test_settling_and_cooldown_avoid_scans(self):
+        with patch.object(h,'clock',return_value=1000):
+            h.tick(self.n,self.store,self.state,POLICY)
+        self.assertEqual(self.n.calls,[])
+        self.state.update(settle_until=0,last_switch=950)
+        with patch.object(h,'clock',return_value=1000):h.tick(self.n,self.store,self.state,POLICY)
+        self.assertEqual(self.n.calls,[])
+
+    def test_stale_scan_waits_for_bounded_scan_budget(self):
+        self.state.update(observed_uuid='old',observed_active_path='/old/1',settle_until=0,last_scan_request=990)
+        self.n.scan_time=100
+        with patch.object(h,'clock',return_value=1000):h.tick(self.n,self.store,self.state,POLICY)
+        self.assertEqual(self.n.calls,[])
+
+    def test_success_journal_before_activation_and_hotspot_resume(self):
+        self.n.hs.active=True
+        original=self.n.activate
+        def activate(*args):
+            j=self.store.load()['handover'];self.assertEqual(j['phase'],'ACTIVATING');original(*args)
+        with patch.object(self.n,'activate',side_effect=activate):
+            self.assertTrue(h.handover(self.n,self.store,self.state,OLD,NEW,1000))
+        self.assertEqual(self.n.hs.events,['preflight','pause','resume'])
+        self.assertEqual(self.store.load()['handover']['phase'],'VERIFIED')
+
+    def test_failed_internet_and_partial_activation_restore_previous(self):
+        for mode in ('internet','partial'):
+            self.n=Native();self.n.fail=mode
+            self.assertFalse(h.handover(self.n,self.store,self.state,OLD,NEW,1000))
+            self.assertEqual(self.n.connection_uuid(),'old')
+            self.assertEqual(self.store.load()['handover']['phase'],'RESTORED')
+            self.assertIn('new',self.store.load()['failed'])
+
+    def test_foreign_manual_takeover_is_not_overwritten(self):
+        self.n.fail='foreign'
+        with self.assertRaisesRegex(h.Unavailable,'ownership changed'):
+            h.handover(self.n,self.store,self.state,OLD,NEW,1000)
+        self.assertNotIn(('activate','old'),self.n.calls)
+        self.assertEqual(self.store.load()['handover']['phase'],'RECOVERY_REFUSED')
+
+    def test_recovery_failure_explicit_and_blocks_future_handover(self):
+        self.n.fail='both-fail'
+        with self.assertRaisesRegex(h.Unavailable,'RECOVERY_FAILED'):
+            h.handover(self.n,self.store,self.state,OLD,NEW,1000)
+        with self.assertRaisesRegex(h.Unavailable,'unfinished'):
+            h.tick(self.n,self.store,self.state,POLICY)
+
+    def test_hotspot_unsupported_channel_refused_before_network_mutation(self):
+        self.n.hs.active=True;self.n.hs.fail='preflight'
+        with self.assertRaises(h.Unavailable):h.handover(self.n,self.store,self.state,OLD,NEW,1000)
+        self.assertEqual(self.n.calls,[]);self.assertNotIn('handover',self.state)
+
+    def test_same_profile_manual_reactivation_guard_before_handover(self):
+        self.n.link['active_path']='/manually-reconnected/3'
+        with self.assertRaises(h.Unavailable):h.handover(self.n,self.store,self.state,OLD,NEW,1000)
+        self.assertEqual(self.n.calls,[])
+
+    def test_user_timer_gate_is_stopped_outside_group(self):
+        self.n.link=None
+        with patch.object(h.subprocess,'run') as run:
+            h.gate(self.n)
+        self.assertEqual(run.call_args.args[0],['systemctl','--user','stop',h.TIMER])
+
+    def test_private_state_and_new_boot_forgets_old_session_journal(self):
+        self.state.update(secret_free='metadata');self.store.save(self.state)
+        self.assertEqual(self.store.path.stat().st_mode&0o777,0o600)
+        self.state['boot']='old';self.store.save(self.state)
+        self.assertNotIn('secret_free',self.store.load())
+
+
+if __name__=='__main__':unittest.main()

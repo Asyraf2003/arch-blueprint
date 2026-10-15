@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+case ${2:-} in
+    up|down|connectivity-change)
+        [[ -S /run/user/@UID@/bus ]] || exit 0
+        /usr/bin/systemctl --user --machine=@USER@@.host --no-block start blueprint-wifi-smart-gate.service
+        ;;
+esac

@@ -1,0 +1,361 @@
+#!/usr/bin/env python3
+"""Group-only Wi-Fi handover. No model, speed test, secret access or resident loop."""
+import contextlib
+import fcntl
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import time
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+POLICY = HERE/'policy.json'
+TIMER = 'blueprint-wifi-smart.timer'
+BOOT = Path('/proc/sys/kernel/random/boot_id')
+
+
+class Unavailable(Exception): pass
+
+
+def clock(): return time.clock_gettime(time.CLOCK_BOOTTIME)
+
+
+def score(signal, frequency):
+    # Explicit host heuristic, not a measurement of Internet speed.
+    if 4900 <= frequency < 5900:
+        return min(signal, 75)+25 if signal >= 55 else signal-10
+    if 2400 <= frequency < 2500: return min(signal, 75)
+    return -1000
+
+
+def choose(current, candidates, state, now, scan, policy, healthy=True):
+    """Pure selection. Evidence must advance through distinct fresh scans."""
+    if now-state.get('last_switch', -100000) < policy['switch_cooldown_seconds']:
+        return None
+    ranked = [a for a in candidates if a['uuid'] != current['uuid'] and
+              a['signal'] >= policy['minimum_signal'] and
+              state.get('failed', {}).get(a['uuid'], -100000)+policy['failure_backoff_seconds'] <= now and
+              score(a['signal'], a['frequency']) > -1000]
+    best = max(ranked, key=lambda a: (score(a['signal'], a['frequency']), a['uuid']), default=None)
+    if best is None or (healthy and score(best['signal'], best['frequency']) <
+                        score(current['signal'], current['frequency'])+policy['advantage']):
+        state.pop('candidate', None); return None
+    old = state.get('candidate', {})
+    count = old.get('count', 0) if old.get('uuid') == best['uuid'] else 0
+    if old.get('scan') != scan: count += 1
+    state['candidate'] = dict(uuid=best['uuid'], scan=scan, count=count)
+    return best if count >= policy['confirmation_scans'] else None
+
+
+class Store:
+    def __init__(self):
+        self.root=Path(os.environ.get('XDG_STATE_HOME',str(Path.home()/'.local/state')))/'arch-blueprint/wifi-smart'
+        if any(p.is_symlink() for p in [self.root,*self.root.parents]): raise Unavailable('state directory symlink')
+        self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
+        if self.root.stat().st_uid!=os.getuid() or self.root.stat().st_mode&0o077:
+            raise Unavailable('state directory must be private0700')
+        for name in ('state.json','state.tmp','lock'):
+            if (self.root/name).is_symlink():raise Unavailable('state symlink')
+        self.path=self.root/'state.json'
+
+    def load(self):
+        data=json.loads(self.path.read_text()) if self.path.exists() else {}
+        if data.get('boot')!=BOOT.read_text().strip():return dict(boot=BOOT.read_text().strip())
+        return data
+
+    def save(self,data):
+        temp=self.root/'state.tmp';temp.write_text(json.dumps(data)+'\n');temp.chmod(0o600);temp.replace(self.path)
+
+    @contextlib.contextmanager
+    def lock(self):
+        with (self.root/'lock').open('w') as handle:
+            try:fcntl.flock(handle,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:raise Unavailable('another handover owns the lock')
+            yield
+
+
+class Native:
+    def __init__(self, policy):
+        import gi
+        gi.require_version('NM','1.0')
+        from gi.repository import NM,GLib,Gio
+        self.NM,self.GLib,self.Gio=NM,GLib,Gio
+        self.client=NM.Client.new(None);self.policy=policy
+        if not self.client.get_nm_running():raise Unavailable('NetworkManager unavailable')
+        matches=[]
+        for d in self.client.get_devices():
+            p=Path('/sys/class/net')/d.get_iface()/'device'
+            if d.get_iface()=='bp-hotspot0':continue
+            if isinstance(d,NM.DeviceWifi) and (p/'vendor').is_file() and (p/'device').is_file():
+                if (p/'vendor').read_text().strip()=='0x14c3' and (p/'device').read_text().strip()=='0x0616': matches.append(d)
+        if len(matches)!=1:raise Unavailable('need exactly one onboard MT7922')
+        self.device=matches[0]
+
+    def pump(self):
+        context=self.GLib.MainContext.default()
+        while context.pending():context.iteration(False)
+
+    def wait(self, obj, method, *args):
+        loop=self.GLib.MainLoop();cancel=self.Gio.Cancellable();answer={}
+        def done(source,response,*_):
+            try:answer['value']=getattr(source,method.replace('_async','_finish'))(response)
+            except Exception:answer['failed']=True
+            loop.quit()
+        def expired():answer['failed']=True;cancel.cancel();loop.quit();return False
+        timer=self.GLib.timeout_add_seconds(25,expired)
+        getattr(obj,method)(*args,cancel,done,None);loop.run()
+        if self.GLib.MainContext.default().find_source_by_id(timer):self.GLib.source_remove(timer)
+        if answer.get('failed'):raise Unavailable('native '+method+' failed/timeout')
+        return answer.get('value')
+
+    def groups(self):
+        result={}
+        for group,names in self.policy['groups'].items():
+            for name in names:
+                matches=[]
+                for c in self.client.get_connections():
+                    w=c.get_setting_wireless()
+                    if w and w.get_ssid() and bytes(w.get_ssid().get_data()).decode(errors='replace')==name:
+                        if w.props.mode in (None,'infrastructure') and c.get_setting_connection().props.autoconnect: matches.append(c)
+                if len(matches)>1:raise Unavailable('ambiguous peer profile; no automatic takeover')
+                if matches:result[matches[0].get_uuid()]=(group,matches[0])
+        return result
+
+    def current(self):
+        self.pump()
+        if not self.client.wireless_get_enabled():return None
+        if self.device.get_state()!=self.NM.DeviceState.ACTIVATED:return None
+        a=self.device.get_active_connection();ap=self.device.get_active_access_point()
+        if not a or not ap:return None
+        group=self.groups().get(a.get_uuid())
+        if not group:return None
+        return dict(uuid=a.get_uuid(),active_path=a.get_path(),group=group[0],
+                    signal=ap.get_strength(),frequency=ap.get_frequency(),bssid=ap.get_bssid(),
+                    device=self.device.get_iface())
+
+    def freshness(self):return self.device.get_last_scan()
+
+    def scan(self, current):
+        if not self.same(current):raise Unavailable('manual/radio change before scan')
+        old=self.freshness();self.wait(self.device,'request_scan_async')
+        deadline=clock()+15
+        while clock()<deadline:
+            self.pump()
+            if not self.same(current):raise Unavailable('manual/radio change during scan')
+            if self.freshness()>old:return
+            time.sleep(.1)
+        raise Unavailable('scan did not produce fresh evidence')
+
+    def same(self,current):
+        now=self.current()
+        return bool(now and all(now[k]==current[k] for k in ('uuid','active_path','group','device')))
+
+    def candidates(self,current):
+        now=clock();available={c.get_uuid() for c in self.device.get_available_connections()}
+        peers=self.groups();result=[]
+        for ap in self.device.get_access_points():
+            seen=ap.get_last_seen()
+            if seen<0 or now-seen>self.policy['scan_max_age_seconds']:continue
+            for ident,(group,c) in peers.items():
+                if group==current['group'] and ident in available and ap.connection_valid(c):
+                    result.append(dict(uuid=ident,path=ap.get_path(),signal=ap.get_strength(),
+                                       frequency=ap.get_frequency(),bssid=ap.get_bssid()))
+        return result
+
+    def healthy(self):return self.device.get_connectivity(socket.AF_INET)==self.NM.ConnectivityState.FULL
+
+    def identity(self,uuid):
+        found=next((c for c in self.client.get_connections() if c.get_uuid()==uuid),None)
+        if not found:raise Unavailable('saved profile disappeared')
+        # Never request secrets; private hash guards later profile changes.
+        raw=found.to_dbus(self.NM.ConnectionSerializationFlags.NO_SECRETS).unpack()
+        raw.get('connection',{}).pop('timestamp',None)
+        raw.get('802-11-wireless',{}).pop('seen-bssids',None)
+        return hashlib.sha256(json.dumps(raw,sort_keys=True,default=str).encode()).hexdigest()
+
+    def connection_uuid(self):
+        self.pump();a=self.device.get_active_connection()
+        return a.get_uuid() if a else None
+
+    def activate(self, uuid, bssid=None):
+        args=['nmcli','--wait','25','connection','up','uuid',uuid,'ifname',self.device.get_iface()]
+        if bssid:args+=['ap',bssid]
+        r=subprocess.run(args,text=True,capture_output=True,timeout=30)
+        if r.returncode:raise Unavailable('Wi-Fi activation failed; attempting bounded recovery')
+        self.pump()
+        if self.connection_uuid()!=uuid:raise Unavailable('different profile active after activation')
+
+    def internet(self, uuid):
+        for _ in range(2):
+            self.pump()
+            if self.connection_uuid()!=uuid:return False
+            self.wait(self.client,'check_connectivity_async')
+            if self.healthy():return True
+            time.sleep(1)
+        return False
+
+    def can_recover(self,journal):
+        if self.identity(journal['old_uuid'])!=journal['old_hash']:return False
+        ident=self.connection_uuid()
+        if ident not in (None,journal['old_uuid'],journal['target_uuid']):return False
+        if not self.client.wireless_get_enabled():return False
+        if ident is None and self.device.get_state_reason()==self.NM.DeviceStateReason.USER_REQUESTED:return False
+        return True
+
+    @contextlib.contextmanager
+    def hotspot(self):
+        path=Path.home()/'bin/hotspot'
+        loader=importlib.machinery.SourceFileLoader('blueprint_hotspot',str(path))
+        spec=importlib.util.spec_from_loader(loader.name,loader);module=importlib.util.module_from_spec(spec);loader.exec_module(module)
+        store=module.Store()
+        with store.lock():
+            state=store.load();native=module.Native();conn=native.profile(state)
+            present=module.owned(native,state)
+            if present and not native.active(state):raise Unavailable('existing hotspot is not healthy; refusing handover')
+            yield Hotspot(module,store,state,native,bool(present and conn))
+
+
+class Hotspot:
+    def __init__(self,module,store,state,native,active):
+        self.module,self.store,self.state,self.native,self.active=module,store,state,native,active
+    def preflight(self,target):
+        if not self.active:return
+        info=self.module.command(['iw','dev',self.native.uplink()['station'],'info'])
+        import re
+        phy=re.search(r'wiphy (\d+)',info)[1]
+        caps=self.module.command(['iw','phy','phy'+phy,'info'])
+        # Candidate frequency maps to a channel without changing regulatory policy.
+        line=next((line for line in caps.splitlines() if re.search(rf"\b{target['frequency']}(?:\.0)? MHz \[",line)),None)
+        if not line:raise Unavailable('candidate AP channel unavailable')
+        ch=re.search(r'\[(\d+)\]',line)[1]
+        self.module.channel(f"channel {ch} ({target['frequency']} MHz)",caps)
+    def pause(self):
+        if self.active:self.module.stop(self.native,self.store,self.state)
+    def resume(self):
+        if self.active:
+            # Reload libnm objects after the connection/channel changed.
+            self.native=self.module.Native();self.state=self.store.load()
+            self.module.start(self.native,self.store,self.state,lambda name,password:(name,password))
+
+
+def handover(native, store, state, current, target, now):
+    if not native.same(current):raise Unavailable('connection changed before handover')
+    with native.hotspot() as hotspot:
+        hotspot.preflight(target)
+        journal=dict(phase='PREPARED',old_uuid=current['uuid'],old_bssid=current['bssid'],
+                     target_uuid=target['uuid'],old_hash=native.identity(current['uuid']),target_hash=native.identity(target['uuid']),
+                     hotspot_was_on=hotspot.active,started=now)
+        state['handover']=journal;store.save(state)
+        try:
+            if not native.same(current):raise Unavailable('manual takeover before handover')
+            if native.identity(current['uuid'])!=journal['old_hash'] or native.identity(target['uuid'])!=journal['target_hash']:
+                raise Unavailable('peer profile changed before handover')
+            journal['phase']='PAUSING';store.save(state);hotspot.pause()
+            if not native.same(current):raise Unavailable('manual takeover after hotspot pause')
+            if native.identity(current['uuid'])!=journal['old_hash'] or native.identity(target['uuid'])!=journal['target_hash']:
+                raise Unavailable('peer profile changed after hotspot pause')
+            journal['phase']='ACTIVATING';store.save(state)
+            native.activate(target['uuid'],target['bssid'])
+            if not native.internet(target['uuid']):raise Unavailable('candidate Internet not verified')
+            journal['phase']='RESUMING';store.save(state);hotspot.resume()
+        except BaseException as error:
+            journal['phase']='RECOVERING';store.save(state)
+            if not native.can_recover(journal):
+                journal['phase']='RECOVERY_REFUSED';store.save(state)
+                raise Unavailable('manual/radio/profile ownership changed; not restoring blindly') from error
+            try:
+                if native.connection_uuid()!=journal['old_uuid']:
+                    native.activate(journal['old_uuid'],journal['old_bssid'])
+                if not native.internet(journal['old_uuid']):raise Unavailable('previous connection Internet not restored')
+                hotspot.resume()
+            except BaseException as recovery:
+                journal['phase']='RECOVERY_FAILED';store.save(state)
+                raise Unavailable('RECOVERY_FAILED; stop automatic handover and inspect journal') from recovery
+            state.setdefault('failed',{})[target['uuid']]=clock()
+            state['last_switch']=clock();state.pop('candidate',None);journal['phase']='RESTORED';store.save(state)
+            print('WIFI_SMART=RESTORED; candidate failed, previous connection restored')
+            return False
+        journal['phase']='VERIFIED';state['last_switch']=clock();state.pop('candidate',None);store.save(state)
+        print('WIFI_SMART=SWITCHED; Internet verified; cooldown300s')
+        return True
+
+
+def tick(native,store,state,policy):
+    current=native.current()
+    if not current:
+        print('WIFI_SMART=NATIVE_ONLY');return
+    journal=state.get('handover',{})
+    if journal.get('phase') not in (None,'VERIFIED','RESTORED'):
+        raise Unavailable('unfinished handover; automatic changes stopped for recovery')
+    now=clock()
+    if (state.get('observed_uuid'),state.get('observed_active_path'))!=(current['uuid'],current['active_path']):
+        state['observed_uuid']=current['uuid'];state['observed_active_path']=current['active_path']
+        state['settle_until']=now+120;state.pop('candidate',None)
+        store.save(state)
+    if now<state.get('settle_until',0):print('WIFI_SMART=SETTLING');return
+    if now-state.get('last_switch',-100000)<policy['switch_cooldown_seconds']:
+        print('WIFI_SMART=COOLDOWN');return
+    scan=native.freshness()
+    if scan<0 or now-scan/1000>policy['scan_max_age_seconds']:
+        if now-state.get('last_scan_request',-100000)<policy['scan_min_interval_seconds']:
+            print('WIFI_SMART=WAIT_FRESH_SCAN');return
+        state['last_scan_request']=now;store.save(state);native.scan(current);scan=native.freshness()
+    if clock()-scan/1000>policy['scan_max_age_seconds']:raise Unavailable('stale scan evidence')
+    if not native.same(current):raise Unavailable('manual takeover during evaluation')
+    candidates=native.candidates(current)
+    for peer in candidates:
+        if peer['uuid']==current['uuid'] and peer['bssid']==current['bssid']:current.update(peer)
+    best=choose(current,candidates,state,clock(),scan,policy,native.healthy());store.save(state)
+    if best is None:print('WIFI_SMART=KEEP; no stable better eligible peer');return
+    handover(native,store,state,current,best,clock())
+
+
+def gate(native):
+    enabled=not (HERE/'disabled').exists() and native.current() is not None
+    subprocess.run(['systemctl','--user','start' if enabled else 'stop',TIMER],check=True,timeout=10)
+    print('WIFI_SMART_TIMER='+('GROUP_ONLY' if enabled else 'OFF_NATIVE_ONLY'))
+
+
+def run(args):
+    if args not in (['gate'],['tick'],['inspect'],['recover']):raise Unavailable('internal worker argument invalid')
+    policy=json.loads(POLICY.read_text());native=Native(policy)
+    if args==['gate']:gate(native);return
+    if (HERE/'disabled').exists() and args==['tick']:
+        print('WIFI_SMART=DISABLED');return
+    if args==['inspect']:
+        current=native.current()
+        print('WIFI_SMART='+('GROUP_ELIGIBLE' if current else 'NATIVE_ONLY'))
+        if current:
+            peers=native.candidates(current)
+            print('CURRENT_BAND_MHZ='+str(current['frequency'])+'; SIGNAL='+str(current['signal']))
+            print('ELIGIBLE_PEER_COUNT='+str(len({p['uuid'] for p in peers})))
+        return
+    store=Store()
+    with store.lock():
+        state=store.load()
+        if args==['recover']:
+            j=state.get('handover',{})
+            if j.get('phase') not in (None,'VERIFIED','RESTORED'):
+                # Abrupt death loses in-process hotspot lock ownership. Do not
+                # blindly restore AP/user choices from a persistent old record.
+                subprocess.run(['systemctl','--user','--no-block','stop',TIMER],timeout=10,check=False)
+                raise Unavailable('interrupted handover; inspect private journal; no blind automatic recovery')
+            return
+        try:tick(native,store,state,policy)
+        except BaseException:
+            phase=state.get('handover',{}).get('phase')
+            if phase not in (None,'VERIFIED','RESTORED'):
+                subprocess.run(['systemctl','--user','--no-block','stop',TIMER],timeout=10,check=False)
+            raise
+
+
+if __name__=='__main__':
+    try:run(sys.argv[1:])
+    except (Unavailable,OSError,ValueError,KeyError,ImportError,subprocess.SubprocessError) as error:
+        print('UNAVAILABLE: '+str(error),file=sys.stderr);sys.exit(1)

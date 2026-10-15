@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "groups": {
+    "home": [
+      "Wifi deket",
+      "Wifi jauh"
+    ]
+  },
+  "interval_seconds": 60,
+  "scan_max_age_seconds": 90,
+  "scan_min_interval_seconds": 120,
+  "confirmation_scans": 2,
+  "switch_cooldown_seconds": 300,
+  "failure_backoff_seconds": 900,
+  "minimum_signal": 35,
+  "advantage": 15
+}

@@ -1,0 +1,11 @@
+[Unit]
+Description=Gate extra Wi-Fi evaluation to the approved peer group
+
+[Service]
+Type=oneshot
+ExecStart=%h/bin/.wifi-smart/helper gate
+TimeoutStartSec=15
+UMask=0077
+
+[Install]
+WantedBy=default.target

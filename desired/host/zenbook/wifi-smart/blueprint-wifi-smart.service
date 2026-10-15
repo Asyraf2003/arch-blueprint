@@ -1,0 +1,10 @@
+[Unit]
+Description=Evaluate the approved Wi-Fi peer group once
+
+[Service]
+Type=oneshot
+ExecStart=%h/bin/.wifi-smart/helper tick
+ExecStopPost=%h/bin/.wifi-smart/helper recover
+TimeoutStartSec=120
+TimeoutStopSec=20
+UMask=0077

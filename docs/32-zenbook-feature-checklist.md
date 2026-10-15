@@ -57,7 +57,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | AMD EPP | Windows power policy, AMD PMF | G native readback + operator berhasil | cpufreq EPP runtime, 12 policy | epp 1/2/3 | Tidak menyimpan preset boot; bukan benchmark efisiensi | Rendah–sedang | 2 selesai |
 | Idle display/suspend | Windows power settings | G bat runtime; default boot 3/30 | DPMS/xprintidle/systemctl | Sintaks titik bat existing | Reboot nyata dan behavioral wait/resume pending | Sedang | — |
 | Sleep Assistant | Modern Standby ke hibernate | V s2idle; belum ada swap aktif; resume=0:0 | Pengukuran drain; suspend-then-hibernate bila perlu | sleepp on/off belum diputuskan | Kebutuhan drain, storage/resume dan recovery boot belum siap | Tinggi | 3 tertunda |
-| GPU memory allocation | UI alokasi shared GPU diamati | H request 1GB accepted; aktif 512MiB | amdgpu uma/carveout + effective VRAM accounting | vram 1/2/3/4/5 | Operator memilih1GB; acceptance/postboot proof pending | Tinggi | 3 aktif |
+| GPU memory allocation | UI alokasi shared GPU diamati | G native1GB MATCH + VERIFIED_AFTER_BOOT | amdgpu uma/carveout + effective VRAM accounting | vram 1/2/3/4/5 | Operator memilih1GB; postboot native PASS, helpme acceptance terpisah | Tinggi | 3 aktif |
 | AMD NPU | 1022:17f0, VitisAI, Studio Effects | H amdxdna/accel exposed | Runtime/model XDNA yang cocok | npu bila ada workload | Hasil benar + bukti accelerator dipakai | Sedang–tinggi | 3 |
 | Brightness | Kontrol Windows | G light/OSD | brightnessctl amdgpu_bl1 | light existing | Persen driver bukan nits/flicker | Rendah | — |
 | OLED display-off | OLED Care | G DPMS baseline | Owner bat existing | bat existing | Proof sesi aktual | Rendah | — |
@@ -97,7 +97,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Keyboard timeout | UI sleep timeout | G fixtures/native/operator “ok bisa” | Existing kbd + native XInput2 typing-only idle | kbd on/off existing | Reboot/resume extended observation belum diklaim | Sedang | 3 selesai runtime |
 | Hotkeys/media/OSD | ASUS Optimization/OSD | G canonical bindings/watcher | Openbox/playerctl/Dunst | Existing | Tidak perlu service OEM | Rendah | — |
 | Wi-Fi/6E | MT7922, tiga band | G driver/network workflow | Existing NetworkManager | wifi existing | Linux 6GHz channel/throughput belum proof | Rendah | — |
-| Wi-Fi SmartConnect | Prioritas known router/hotspot | U auto handover dipilih; persiapan | libnm scan/activate/connectivity + bounded timer | Tanpa CLI baru; otomatis | Dua jaringan kini terlihat; policy kualitas vs RSSI sedang dikonfirmasi | Sedang | 3 aktif |
+| Wi-Fi SmartConnect | Prioritas known router/hotspot | V auto enabled; location trial pending | libnm scan/activate/connectivity + bounded timer | Tanpa CLI baru; otomatis | Group-only/Internet+band+signal policy dipasang; physical handover pending | Sedang | 3 aktif |
 | TaskFirst | Prioritas workload | U | tc/qdisc/classification | qos on/off/1..N | Bottleneck/use case dan manfaat terukur | Sedang–tinggi | 3 |
 | Mobile hotspot | UI tersedia; legacy Hosted Network No | G AP/DHCP/internet diterima; V OFF-ON C | NM shared + owned AP + scoped Docker USER rules | hotspot on/off | Internet fix diterima; OFF-ON C/5GHz/Ethernet/resume terpisah | Sedang | 3 aktif |
 | Cast/Wireless Display | Driver Windows melaporkan supported | V | Miracast userspace candidate | cast on/off | P2P/capture/encoder/receiver nyata | Sedang | 3 |
@@ -492,7 +492,7 @@ Next: pilihan final operator1GB (`vram 2`); request diterima, aktif512MiB sampai
 - [x]13 fixtures PASS: pending allocation, journal-before-write, same-choice no rewrite, partial/write/readback failure + bounded recovery, foreign state refused, next-boot effective proof, symlink/unknown interface/changed boot refused. File-only apply/status native dan CLI receipt MATCH; backup di CURRENT_STATE.
 - [x]Pilihan final operator “1GB — vram2”; agent menjalankan vram2 dan request1GB diterima. Proof private di CURRENT_STATE.
 - [x]Actual native request/readback final: index1/1GB accepted; aktif tetap512MiB. Tidak ada reboot atau perubahan RAM aktif dalam boot ini.
-- [ ]Next-boot effective proof: request1GB, aktif512MiB saat ini; require aktif1024MiB setelah reboot. Tidak reboot otomatis.
+- [x]Native postboot proof terbaru: request/aktif1024MiB MATCH, VERIFIED_AFTER_BOOT. Boot dilakukan operator, tidak ada reboot agent.
 - [x]Canonical intent final1GiB di desired/host/zenbook/vram/README.md; apply eksplisit, tidak replay otomatis.
 - [ ]Acceptance CLI operator, kemudian append helpme dengan gap next-boot eksplisit.
 
@@ -557,3 +557,21 @@ Operator meminta analisis tambahan hanya ketika ada alternatif yang relevan: sta
 | Jaringan gagal atau kualitas grup turun terus | Evaluasi terbatas, hysteresis/cooldown, validasi kandidat dan fallback; bukan pindah karena satu pembacaan. |
 
 Grup harus eksplisit melalui native profile metadata/local intent, bukan ditebak dari SSID/nama/lokasi atau semua riwayat. Proposed minimum topology: [NetworkManager dispatcher](https://networkmanager.dev/docs/api/latest/NetworkManager-dispatcher.html) hanya memicu pekerjaan native ketika konteks berubah; timer/oneshot terbatas hanya saat group aktif, proses keluar setelah cek. Reuse [NM wireless scan/cache/LastScan](https://networkmanager.dev/docs/api/latest/gdbus-org.freedesktop.NetworkManager.Device.Wireless.html); tidak menganggap cached AP lama sebagai fresh. Tidak ada model AI, daemon Python global, speedtest berkala atau scan agresif tambahan saat standalone. Penghematan aktual RAM/daya belum diukur; tidak menjanjikan0biaya atau deteksi kandidat baru seketika. Tidak ada implementasi/enablement/live handover SmartConnect pada checkpoint desain ini.
+
+### SmartConnect implementasi dan aktivasi untuk uji posisi
+
+Operator mengizinkan aktif otomatis/default tanpa CLI dan akan menguji5GHz↔2.4GHz dengan berpindah posisi; laporan bisa menyusul sambil pekerjaan independen dilanjutkan. Proposal desain sebelumnya sudah ditindaklanjuti, bukan status latest “belum diimplementasikan”.
+
+- [x]Helper/policy canonical→~/bin/.wifi-smart,3 unit native user systemd dan root dispatcher; tidak ada model AI/paket baru/daemon resident. Native profile/password dan wifi existing unchanged.
+- [x]Grup rumah saja: timer60s accuracy10s; standalone/mobile/cafe mematikan timer tambahan. Gate saat user-manager startup dan NM up/down/connectivity events; root hanya memicu user service.
+- [x]Fresh NM evidence/hysteresis: settle120s, cached<=90s, explicit scan>=120s interval bila stale,2fresh scans/15point margin/min35;5GHz usable bonus mulai55, bukan throughput measurement. Switch cooldown300s, failed peer backoff900s.
+- [x]Journal-before-mutation, boot/UUID/activation-path/device/config hashes, manual/radio takeover refusal, bounded original connection/Internet/hotspot restoration. Existing hotspot lifecycle/lock/credentials/owned forwarding reused; unsupported no-IR/DFS/6GHz candidate refused before AP pause.
+- [x]16 policy/failure tests dan4 deployment/recovery tests PASS. Installed-libnm/current connectivity/hash/hotspot coordinator API proof PASS. Replay/rollback/drift/symlink/partial-write fixtures bukan physical handover proof.
+- [x]Native files apply/verify + default automatic enable PASS; first strict state0700 guard caught0755 parent without network write, fixed owned parent/reapplied; service SETTLING success then exits MainPID0. Synthetic non-group gate stops timer; root dispatcher restores timer for current group, network activation unchanged.
+- [x]Resource observation: readonly0.114s/~39MiB peak transient RSS; service no-op+postcheck~0.257CPU seconds/~18MiB peak cgroup-accounted memory; worker exits. Not a measured battery saving or real handover cost.
+- [ ]Operator location/handover/Internet/comfort report, then append helpme preserving old output prefix.
+- [ ]Actual failure fallback/hotspot-on handover, next boot/logout and standalone physical session observations remain separate. Sudden-kill unfinished journal fails/stops checks for discussion; no blind network/AP takeover.
+
+Apply/verify/enable/disable/rollback and exact resource/selection limitations: desired/host/zenbook/wifi-smart/README.md. Original absent-files backup and latest materialization proof are in CURRENT_STATE. No host aggregate promotion before operator acceptance. Next TaskFirst use-case question pending; no additional traffic rules installed.
+
+Progress snapshot16October: about50% of relevant parity domains have a working Linux scope. The prior count was30 primary-G rows out of59 relevant (68 total minus9 N-prefixed), with3 additional mixed G rows not counted as full closure; UMA postboot proof now closes its native effective-allocation gap. Rows overlap (e.g. Eye Care/Night Light) and some G labels retain lifecycle/quality gaps, so this is a rough checklist coverage estimate, not a percentage of all Windows11 or a claim of full clean-rebuild proof.
