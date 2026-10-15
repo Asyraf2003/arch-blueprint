@@ -29,11 +29,10 @@ class Manual(Exception):
 
 
 def usage():
-    print('''kbd auto on   lampu otomatis: gelap level 3, terang mati
-kbd auto off  hentikan auto, kembalikan level sebelum auto
-kbd off       alias kbd auto off
+    print('''kbd on   aktifkan lampu otomatis: gelap level 3, terang mati
+kbd off  hentikan otomatis, pertahankan level lampu saat ini
 F4: hentikan auto dan pertahankan level manual.
-Setiap startx memulai auto lagi. Contoh: kbd auto on''')
+Setiap startx memulai auto lagi. Contoh: kbd on''')
 
 
 def number(path):
@@ -166,10 +165,10 @@ def save(root, record):
     temporary.replace(root / 'owner.json')
 
 
-def stop(root, record):
+def stop(root, record, preserve=True):
     if not alive(record):
         if record.get('state') in ('AUTO', 'STARTING'):
-            raise Unavailable('owner auto hilang; F4 untuk manual, kbd auto on untuk mulai baru.')
+            raise Unavailable('owner auto hilang; F4 untuk manual, kbd on untuk mulai baru.')
         if record.get('state') == 'UNAVAILABLE':
             raise Unavailable(record.get('reason', 'recovery belum terbukti; gunakan F4 untuk manual.'))
         return
@@ -178,7 +177,7 @@ def stop(root, record):
     try:
         if not alive(record):
             raise Unavailable('identitas owner berubah; tidak mengirim sinyal.')
-        signal.pidfd_send_signal(fd, signal.SIGTERM)
+        signal.pidfd_send_signal(fd, signal.SIGUSR1 if preserve else signal.SIGTERM)
         waiter = select.poll()
         waiter.register(fd, select.POLLIN)
         if not waiter.poll(5000):
@@ -199,14 +198,17 @@ def watch(root, token):
         record.update(pid=os.getpid(), start=process(os.getpid())[0])
         save(root, record)
         stopping = False
+        preserve = False
 
-        def terminate(*_):
-            nonlocal stopping
+        def terminate(signum, _frame):
+            nonlocal stopping, preserve
+            preserve = signum == signal.SIGUSR1
             stopping = True
 
         signal.signal(signal.SIGTERM, terminate)
         signal.signal(signal.SIGINT, terminate)
         signal.signal(signal.SIGHUP, terminate)
+        signal.signal(signal.SIGUSR1, terminate)
         events = None
         previous = last = None
         writing = False
@@ -248,6 +250,9 @@ def watch(root, token):
         except (Unavailable, OSError, ValueError, subprocess.SubprocessError) as exc:
             record.update(state='UNAVAILABLE', reason=str(exc))
         finally:
+            if preserve and record.get('state') == 'AUTO':
+                can_restore = False
+                record.update(state='OFF', reason='Auto OFF; level lampu dipertahankan.')
             if events is not None:
                 try:
                     # Never undo a firmware/manual change, including during stop.
@@ -279,25 +284,25 @@ def run(args):
     if args[:1] == ['_watch'] and len(args) == 2:
         watch(root, args[1])
         return
-    if args not in ([], ['auto'], ['auto', 'on'], ['auto', 'off'], ['off']):
+    if args not in ([], ['on'], ['off']):
         usage()
         raise SystemExit(2)
     with (root / 'api.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         record = read_record(root)
-        if args in ([], ['auto']):
+        if not args:
             state = record.get('state', 'OFF')
             if state in ('AUTO', 'STARTING') and not alive(record):
-                raise Unavailable('owner auto hilang; F4 untuk manual atau kbd auto on.')
+                raise Unavailable('owner auto hilang; F4 untuk manual atau kbd on.')
             if state == 'UNAVAILABLE':
                 raise Unavailable(record.get('reason', 'worker gagal.'))
             path = sensor()
             print(f'KBD={state} level={level()} cahaya={lux(path):.1f} lux')
             usage()
             return
-        if args in (['off'], ['auto', 'off']):
+        if args == ['off']:
             stop(root, record)
-            print(f'KBD=AUTO OFF level={level()} (F4 manual; startx berikutnya auto)')
+            print(f'KBD=AUTO OFF level={level()} (level dipertahankan; F4 manual; startx berikutnya auto)')
             return
         identity = session()
         if alive(record):
@@ -325,7 +330,7 @@ def run(args):
             if child.poll() is not None:
                 raise Unavailable(current.get('reason', 'worker gagal; lihat ' + str(root / 'worker.log')))
             time.sleep(0.1)
-        stop(root, read_record(root))
+        stop(root, read_record(root), preserve=False)
         raise Unavailable('worker belum siap; auto dibatalkan.')
 
 

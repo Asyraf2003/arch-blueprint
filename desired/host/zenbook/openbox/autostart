@@ -54,5 +54,5 @@ thunar --daemon &
 # END arch-blueprint night light
 
 # BEGIN arch-blueprint automatic keyboard backlight
-"$HOME/bin/kbd" auto on &
+"$HOME/bin/kbd" on &
 # END arch-blueprint automatic keyboard backlight

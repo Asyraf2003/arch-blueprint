@@ -120,21 +120,21 @@ path.write_text(value)
     def level(self):
         return (self.led / 'brightness').read_text().strip()
 
-    def test_on_off_restore_and_idempotence(self):
-        self.call('auto', 'on')
+    def test_on_off_keeps_current_level_and_idempotence(self):
+        self.call('on')
         self.assertEqual(self.level(), '3')
         pid = self.record()['pid']
-        self.call('auto', 'on')
+        self.call('on')
         self.assertEqual(self.record()['pid'], pid)
         self.assertIn('KBD=AUTO', self.call().stdout)
-        self.call('auto', 'off')
-        self.assertEqual(self.level(), '2')
         self.call('off')
-        self.assertEqual(self.level(), '2')
+        self.assertEqual(self.level(), '3')
+        self.call('off')
+        self.assertEqual(self.level(), '3')
         self.assertIn('KBD=OFF', self.call().stdout)
 
     def test_sensor_transitions_and_hysteresis(self):
-        self.call('auto', 'on')
+        self.call('on')
         for raw, wanted in [('200', '3'), ('400', '0'), ('200', '0'), ('50', '3')]:
             (self.als / 'in_illuminance_raw').write_text(raw)
             if raw == '200':
@@ -143,8 +143,15 @@ path.write_text(value)
             else:
                 self.wait_for(lambda: self.level() == wanted)
 
+    def test_normal_worker_termination_restores_snapshot(self):
+        self.call('on')
+        os.kill(self.record()['pid'], signal.SIGTERM)
+        self.wait_for(lambda: self.record().get('state') == 'OFF')
+        self.assertEqual(self.level(), '2')
+        self.assertEqual(self.record()['recovery'], 'RESTORED')
+
     def test_f4_event_at_same_level_stops_auto_and_preserves_manual(self):
-        self.call('auto', 'on')
+        self.call('on')
         (self.led / 'brightness_hw_changed').write_text('3')
         self.wait_for(lambda: self.record().get('state') == 'MANUAL')
         self.assertEqual(self.level(), '3')
@@ -152,17 +159,17 @@ path.write_text(value)
         self.assertEqual(self.level(), '3')
 
     def test_external_level_change_stops_without_hardware_event(self):
-        self.call('auto', 'on')
+        self.call('on')
         (self.led / 'brightness').write_text('1')
         self.wait_for(lambda: self.record().get('state') == 'MANUAL')
-        self.call('auto', 'off')
+        self.call('off')
         self.assertEqual(self.level(), '1')
-        self.call('auto', 'on')
-        self.call('auto', 'off')
-        self.assertEqual(self.level(), '1')
+        self.call('on')
+        self.call('off')
+        self.assertEqual(self.level(), '3')
 
     def test_native_trigger_takeover_is_manual_and_never_cleared(self):
-        self.call('auto', 'on')
+        self.call('on')
         (self.led / 'trigger').write_text('none [timer]')
         self.wait_for(lambda: self.record().get('state') == 'MANUAL')
         self.call('off')
@@ -173,7 +180,7 @@ path.write_text(value)
         self.state.mkdir(parents=True)
         with (self.state / 'run.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            self.assertIn('worker lain', self.call('auto', 'on', ok=False).stderr)
+            self.assertIn('worker lain', self.call('on', ok=False).stderr)
             self.assertFalse((self.state / 'owner.json').exists())
             self.assertFalse((self.root / 'writes').exists())
 
@@ -194,13 +201,13 @@ path.write_text(value)
             close.assert_called_once_with(123)
 
     def test_new_x_session_stops_without_restoring_into_new_session(self):
-        self.call('auto', 'on')
+        self.call('on')
         self.session.write_text('new-x-server:2')
         self.wait_for(lambda: self.record().get('state') == 'OFF')
         self.assertEqual(self.level(), '3')
 
     def test_sensor_failure_recovers_then_reports_unavailable(self):
-        self.call('auto', 'on')
+        self.call('on')
         (self.als / 'in_illuminance_raw').write_text('nan')
         self.wait_for(lambda: self.record().get('state') == 'UNAVAILABLE')
         self.assertEqual(self.level(), '2')
@@ -209,14 +216,14 @@ path.write_text(value)
     def test_failed_write_including_partial_write_restores_previous(self):
         for mode in ('before', 'after', 'mismatch'):
             (self.root / 'fail').write_text(mode)
-            result = self.call('auto', 'on', ok=False)
+            result = self.call('on', ok=False)
             self.assertIn('UNAVAILABLE', result.stderr)
             self.assertEqual(self.level(), '2')
             self.assertEqual(self.record()['recovery'], 'RESTORED')
 
     def test_recovery_failure_is_not_success(self):
         (self.root / 'fail').write_text('always')
-        result = self.call('auto', 'on', ok=False)
+        result = self.call('on', ok=False)
         self.assertIn('RECOVERY_FAILED', result.stderr)
         self.assertEqual(self.record()['state'], 'UNAVAILABLE')
         self.assertIn('RECOVERY_FAILED', self.call('off', ok=False).stderr)
@@ -227,13 +234,13 @@ path.write_text(value)
             path = self.als / filename
             before = path.read_text()
             path.write_text(text)
-            self.assertIn('UNAVAILABLE', self.call('auto', 'on', ok=False).stderr)
+            self.assertIn('UNAVAILABLE', self.call('on', ok=False).stderr)
             path.write_text(before)
         (self.led / 'trigger').write_text('none [timer]')
-        self.call('auto', 'on', ok=False)
+        self.call('on', ok=False)
         (self.led / 'trigger').write_text('[none]')
         self.als.rename(self.root / 'missing-als')
-        self.call('auto', 'on', ok=False)
+        self.call('on', ok=False)
         self.assertFalse((self.root / 'writes').exists())
 
     def test_stale_pid_is_not_signalled_or_claimed_on(self):
@@ -243,7 +250,7 @@ path.write_text(value)
         self.module.save(self.state, record)
         self.assertIn('owner auto hilang', self.call(ok=False).stderr)
         self.assertIn('owner auto hilang', self.call('off', ok=False).stderr)
-        self.call('auto', 'on')
+        self.call('on')
         self.call('off')
 
     def test_pid_identity_is_strict_about_starttime_command_and_script(self):
@@ -262,7 +269,7 @@ path.write_text(value)
         self.assertEqual(self.module.target(20, 2), 2)
 
     def test_invalid_cli_never_writes(self):
-        for args in [('on',), ('1',), ('status',), ('auto', 'bad')]:
+        for args in [('auto', 'on'), ('auto', 'off'), ('1',), ('status',), ('auto', 'bad')]:
             self.call(*args, ok=False)
         self.assertFalse((self.root / 'writes').exists())
 
