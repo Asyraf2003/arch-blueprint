@@ -1,6 +1,6 @@
 # Checklist fitur Zenbook UM3406GA
 
-AI mic: [Issue #40](https://github.com/Asyraf2003/arch-blueprint/issues/40). NumberPad docs: [Issue #38](https://github.com/Asyraf2003/arch-blueprint/issues/38) / [PR #39](https://github.com/Asyraf2003/arch-blueprint/pull/39).
+AI mic: [Issue #40](https://github.com/Asyraf2003/arch-blueprint/issues/40) / [PR #41](https://github.com/Asyraf2003/arch-blueprint/pull/41). NumberPad docs: [Issue #38](https://github.com/Asyraf2003/arch-blueprint/issues/38) / [PR #39](https://github.com/Asyraf2003/arch-blueprint/pull/39).
 
 Night Light: [Issue #36](https://github.com/Asyraf2003/arch-blueprint/issues/36) / [PR #37](https://github.com/Asyraf2003/arch-blueprint/pull/37).
 
@@ -263,3 +263,5 @@ Snapshot deployment/recovery: `/home/asyraf/.local/state/arch-blueprint/ai-mic-d
 Uji operator OBS: satu input perangkat Default, filter noise suppression OBS dimatikan untuk A/B. Rekam~15detik raw (`ai mic off`), ulangi kalimat/noise sama dengan AI ON, lalu OFF untuk memeriksa mic normal kembali. Tidak mengubah volume di antara A/B. Noise harus berkurang, ucapan jelas/tidak terpotong. Operator menjawab berhasil; helpme ditambah sesudah penerimaan. Snapshot helpme sebelumnya: `/home/asyraf/.local/state/arch-blueprint/helpme-ai-mic.bazd5yv6`. Jangan menganggap jawaban ini bukti angka latensi atau restart nyata.
 
 Gestures15October: existing reconciler verify PASS (canonical/live config and startup block, service enabled/active, exactly one client). Operator A/B/C question sent for3-finger show/restore/app switch and4-finger desktop next/previous. No new CLI or implementation change; behavioral/persistence gaps remain until observed.
+
+AI mic PR #41 CI PASS: routing-recovery, contracts, GitGuardian. Runtime diterima operator; tidak auto-merge.
