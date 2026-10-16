@@ -2,7 +2,7 @@
 
 ## Ringkasan untuk operator — 16 Oktober 2026
 
-**Tidak perlu mempertahankan telepon/download. NumberPad dan IR berhasil; lihat ulang tampilan F8 dan laporan pc-health. Keyring Spotify: pilihan sudah terenkripsi + otomatis via TPM; sudah diterima: Spotify/Brave masuk tanpa form GNOME.**
+**Tidak perlu mempertahankan telepon/download. NumberPad, IR, tampilan F8, cleaner dan output pc-health sudah berhasil diuji. Keyring Spotify: pilihan sudah terenkripsi + otomatis via TPM; sudah diterima: Spotify/Brave masuk tanpa form GNOME.**
 
 | Bagian | Status sekarang | Berikutnya |
 |---|---|---|
@@ -13,6 +13,15 @@
 | Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 34 dari 59 baris relevan memiliki status utama G, sekitar58%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti34fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
+
+### Penutupan koreksi harian —16Oktober, Issue70/73/75
+
+- [x] Video operator membuktikan baris terakhir geser8px, bukan sekadar glyph/tinggi. Source Rofi2.0 horizontal flow menambahkan sisa pembagian kolom ke baris terakhir.
+- [x] Width672 memberi lebar konten634=10×58+9×6 tanpa sisa. Search entry-only dengan border, lebar sejajar grid. Native real-provider image100ubin, semua10baris x19..653 PASS; sebelumnya baris terakhir x27..661.
+- [x] Canonical/live theme dan native input verify PASS; operator F8/search/hapus menyatakan sudah rapi dan nyaman. Tidak ada library/package patch atau shortcut/clipboard baru.
+- [x] Operator clean system konfirmasi y: thumbnail15,8KiB dan Mesa2,1MiB dibersihkan, pacman tidak punya kandidat, CLEAN=PASS. Dokumen/Downloads/browser profiles/paket terpasang tetap di luar scope.
+- [x] Operator full pc-health: hardware FAILURE_COUNT0, FEATURE_UNAVAILABLE_COUNT1 hanya reader wallpaper. Mic OFF normal, keyringUNLOCKED, TaskFirstAUTO/ON.
+- [x] Bantuan clean, clean system, pc-health --features ditambahkan PALING BAWAH helpme sesuai format, bagian lama dipertahankan. Proof/backup emoji-align.7mgnth3o; CLI receipt ebad6c4c5eed52f7091c81bbcde6fa4d6cd27ee232f841c93e146879a1a4a56f MATCH.
 
 ### Keyring otomatis terenkripsi — Issue #72 / draft PR #77
 
@@ -92,7 +101,8 @@ Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md, dan bagian
 TaskFirst ON otomatis dan diterima setelah regresi/proof dan uji OFF/ON/OFF baru.
 Smart Wi-Fi tetap aktif dan diterima; jangan ulang discovery atau ubah GREEN.
 Keyring dan TaskFirst otomatis diterima; pertahankan versi/current state terbaru.
-Tunggu penerimaan visual emoji, pc-health dan clean system yang sudah dipasang.
+Emoji rapi diterima, clean system y PASS, output pc-health hardware PASS.
+Sisa reader wallpaper jangan disamakan dengan wallpaper rusak.
 Pertahankan versi TaskFirst terbaru yang diterima; hasil ping belum membuktikan
 RTT gain. Tidak ada panggilan/download yang perlu saya pertahankan.
 helpme: judul kelompok lalu perintah : fungsi; on/off satu baris.

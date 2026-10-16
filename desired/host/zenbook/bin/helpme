@@ -174,7 +174,7 @@ maria phpstatus : status PHP-FPM
 maria nginxstatus : status nginx
 
 SISTEM
-pc-health : pemeriksaan read-only RAM, zram, root storage, dan NVMe
+pc-health : pemeriksaan read-only RAM, zram, storage, NVMe, dan status fitur
 update pc [update-pc options] : maintenance melalui ~/bin/update-pc
 
 REPOSITORI
@@ -198,4 +198,9 @@ CATATAN
 Desktop : Openbox dengan 4 desktop
 Steam / Android / Waydroid : di luar baseline rekonstruksi
 ChatGPT Desktop : di luar baseline karena gangguan GUI; gunakan ChatGPT Web + Codex CLI
+
+PEMERIKSAAN DAN PEMBERSIHAN
+pc-health --features : status fitur auto/manual dan on/off saja
+clean : pratinjau cache dan petunjuk
+clean system : pratinjau lalu konfirmasi pembersihan cache sistem
 HELP
