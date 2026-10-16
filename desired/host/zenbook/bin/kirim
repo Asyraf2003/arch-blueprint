@@ -174,6 +174,8 @@ def transfer(path, receive, iface, address, root, provider, opener, duration=900
                 if receive:
                     if 'File transfer completed' not in report or 'Upload error:' in report or 'Unable to ' in report:
                         raise Unavailable('upload tidak dilaporkan lengkap; file parsial dipertahankan')
+                    if not any(p.name != '.INCOMPLETE' for p in inbox.iterdir()):
+                        raise Unavailable('tidak ada file diterima; bukan transfer yang berhasil')
                     (inbox/'.INCOMPLETE').unlink()
                     complete = True
                     print('Terima selesai : '+str(inbox))

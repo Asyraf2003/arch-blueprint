@@ -20,8 +20,8 @@ Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 34 dari
 - [x] qrcp-bin0.11.7-1 AUR/upstream checksum diperiksa, dibangun lalu dipasang lewat pacman. Provider masuk foreign manifest, tidak menambah service/library QR; OpenCV existing dipakai untuk QR lokal.
 - [x] Route192bit baru per sesi; satu alamat LAN pribadi, hotspot existing diprioritaskan. Tidak mengubah Wi-Fi/firewall/QoS. Server berhenti setelah transfer, Ctrl+C atau batas15menit; parent-death native juga menutup listener.
 - [x] Local-file QR page menghindari endpoint QR publik upstream. Config sementara/env override dibersihkan; working directory kosong privat karena upstream mendaftarkan kedua arah. HTTP bukan TLS/pairing atau sandbox klien jahat.
-- [x]11 tes native loopback PASS pada binary upstream dan paket terpasang: byte send/receive, nama kembar/traversal, QR decode, /qr404, cancel/timeout/browser failure, partial marker, killed-parent cleanup.
-- [x] Source/live/CLI receipt2839c1d55287a2285d7a00d574aaac877120de9617a94e7ba7cea1f6c4c1a46a MATCH. Dua CLI baru saja dipasang; helpme dan kontrol lain dipertahankan. Proof privat transfer-deploy.1724xmnq.
+- [x]12 tes native loopback PASS pada binary upstream dan paket terpasang: byte send/receive, nama kembar/traversal, QR decode, /qr404, cancel/timeout/browser failure, partial marker, killed-parent cleanup.
+- [x] Source/live/CLI receiptcd64005fe22b4f1c59fb6f2033c2583de7cbc7101ce07f003993701814377c5d MATCH. Dua CLI baru saja dipasang; helpme dan kontrol lain dipertahankan. Proof privat transfer-deploy.1724xmnq.
 - [ ] Operator A kirim ~/download/uji-kirim-zenbook.txt -> scan/unduh/buka; B terima ~/download -> scan/pilih file HP/unggah; C Ctrl+C sebelum scan. Pertanyaan sudah dikirim, termasuk tampilan QR. Tidak ada LAN listener aktif akibat deployment.
 - [ ] Setelah diterima, append kirim/terima di bagian paling bawah helpme. Jangan mengklaim berhasil di Android atau menaikkan progres dari loopback saja. Dokumen diterima disimpan dalam subfolder baru; partial ditandai .INCOMPLETE, tidak ditimpa/dihapus otomatis.
 
@@ -301,7 +301,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Airplane mode | Quick Settings | N operator tidak perlu wrapper | wifi/bt existing | Tidak dibuat | Operator memilih wifi/bt sudah cukup | Rendah | — |
 | USB4 | Host/router Windows, specs ASUS | G host/security=user | Native kernel USB-C/Thunderbolt | usb4 bila diperlukan | Dock/auth/throughput nyata | Sedang | 3 |
 | External display | Project UI dan port | H HDMI/DP/eDP | RandR | Belum dibuat | Operator tidak punya monitor/TV saat ini; mode/hotplug/restore belum diuji | Sedang | 2 menunggu perangkat |
-| File/Nearby sharing | UI; ASUS Switch | U; Android QR deployed/local11tests PASS, operator pending | qrcp HTTP private-LAN + local OpenCV QR; ds cloud tetap | kirim FILE / terima FOLDER | Actual Android A/B/C, browser QR dan lifecycle lanjut; bukan Quick Share protocol | Sedang | 3 aktif #84 |
+| File/Nearby sharing | UI; ASUS Switch | U; Android QR deployed/local12tests PASS, operator pending | qrcp HTTP private-LAN + local OpenCV QR; ds cloud tetap | kirim FILE / terima FOLDER | Actual Android A/B/C, browser QR dan lifecycle lanjut; bukan Quick Share protocol | Sedang | 3 aktif #84 |
 | ScreenXpert window UX | Model mencantumkan app | G/U tiling/switch/desktop existing | Openbox/wmctrl | Existing shortcuts | Subfitur spesifik belum dibuktikan | Rendah | — |
 | ScreenPad/Duo | Tidak terbukti pada unit | N NumberPad bukan ScreenPad | Tidak ada | Tidak dibuat | Jangan menyalin fitur model lain | — | — |
 | GlideX | Model mencantumkan app | V | Provider berbagi layar sesuai peer | Belum dipilih | Android/iOS/PC, arah kontrol, audio/input | Sedang–tinggi | 3 |

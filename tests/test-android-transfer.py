@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import re
 from pathlib import Path
 import runpy
 import shutil
@@ -137,12 +138,21 @@ class NativeTransfer(unittest.TestCase):
         self.assert_closed()
 
     def test_browser_failure_never_leaves_listener_or_reports_success(self):
-        def opener(uri):raise OSError('private fake browser failure')
+        def opener(uri):
+            with urllib.request.urlopen(uri) as page:content=page.read().decode()
+            self.urls.append(re.search(r'<code>(http[^<]+)</code>',content).group(1))
+            raise OSError('private fake browser failure')
         with self.assertRaises(OSError):self.transfer(False, lambda *_:None, opener=opener)
-        self.assertEqual(list(self.runtime.iterdir()),[])
+        self.assert_closed()
 
     def test_timeout_closes_listener(self):
         with self.assertRaises(API['Unavailable']):self.transfer(False,lambda *_:None,duration=.1)
+        self.assert_closed()
+
+    def test_empty_upload_is_not_reported_as_received_file(self):
+        with self.assertRaises(API['Unavailable']):
+            self.transfer(True, lambda url,child:self.upload(url,[]))
+        self.assertEqual(list(self.dest.iterdir()),[])
         self.assert_closed()
 
     def test_truncated_upload_is_not_success_and_partial_is_retained(self):

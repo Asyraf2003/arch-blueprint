@@ -75,7 +75,7 @@ do not apply the entire CLI/host batch merely to deploy these files.
 Proof: `tests/test-android-transfer.py`, native loopback qrcp0.11.7, no browser
 launch/HOME writes. Covers exact downloaded/uploaded bytes, duplicate/traversal
 basenames, local QR decode, absent LAN QR/foreign paths, cancellation, timeout,
-browser-open failure, truncated upload with retained partial and parent death.
+browser-open failure, empty-upload rejection, truncated upload with retained partial and parent death.
 Actual Android scan, transfer both directions and browser appearance remain the
 operator acceptance gate; only then append usable controls to bottom of helpme.
 
