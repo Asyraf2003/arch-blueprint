@@ -2,7 +2,7 @@
 
 Updated: 2026-10-16
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: NUMBERPAD/IR ACCEPTED / EMOJI, HEALTH, CLEANER DEPLOYED / ENCRYPTED KEYRING IMPLEMENTATION
+Status: KEYRING/NUMBERPAD/IR ACCEPTED / TASKFIRST OFFLINE REGRESSION / LIVE TASKFIRST OFF
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -18,6 +18,23 @@ Prove that a fresh Arch installation can be rebuilt into the accepted Personal A
 without depending on undocumented state or chat history.
 
 ## OPERATOR CHECKPOINT — READ THIS FIRST
+
+- Workspace `/home/asyraf/projects/arch-blueprint-features`; active branch `fix/zenbook-taskfirst-bursts`, parent `feat/zenbook-keyring-tpm` / draft PR77 (Issue72), then PR76 cleaner, PR74 health, PR71 emoji, PR69 IR, PR67 input, PR64 TaskFirst. All unmerged. Do not assume main reconstructs this feature stack.
+- CURRENT SLICE: deterministic TaskFirst regression only, Issue63. Physical TaskFirst stays disabled/inactive; Smart Wi-Fi accepted/ON. No call/download or operator action required. Existing private live trial identified repeated calibrate/idle on bursty traffic. Now reproduced: .76Mbps observation => .456Mbps cap is below old fixed .5Mbps idle gate, so it cancels itself and learns congested100ms as baseline. Candidate shares cap-relative activity test between worker/feedback, waits3s for real idle, preserves learned baseline between bursts and keeps probe timeout/bypass. Fourteen feedback tests + two real-worker fake-clock/no-network tests + four private deployment tests PASS. Isolated adaptive/busy-start native fixture PASS,3350/3350 UDP each/no loss; normal15.512Mbps RTTavg8.722/p9535.893/max98.986ms; busy-start13.760Mbps RTTavg5.009/p9529.253/max44.047ms. These are synthetic mixed20->8->28Mbps results, NOT call-quality acceptance. All private namespaces removed, host interface names/Wi-Fi qdisc unchanged. Files-only apply PASS; TaskFirst remains inactive/disabled, no live queue/policy activation. Backup taskfirst/deploy/backup.5kwhyv4x; proof taskfirst-burst-proof.0v0m7mbc inclsource hashes, native-results/summary/apply/activation. Next: commit/push new regression PR then bounded actual call/download comparison when operator is ready; never re-enable old failed files.
+- KEYRING OPERATOR ACCEPTED (Issue72 / draft PR77): Spotify SUPER+S and Brave SUPER+B A/B success, no extra GNOME form, face/password preserved. Existing native daemon/socket + one drop-in; helper ~/bin/.keyring/helper execs daemon with independent64hex random vault password through stdin. TPM system-scoped mechanism reuses SSH DESIGN, never its secret. No added resident service/PAM/browser-backend weakening. Native encrypted binary vault/defaultUNLOCKED/root0600credential/canonical modes/unit provider ownership PASS. Nine fault tests, isolated helper restart/dummy item and age SSH recovery PASS. PR77 implementation CI contracts/security/fault/status PASS on6b98bff. Next-login/boot and external private backup remain unproven; no auto reboot/merge. No helpme entry because automatic-only.
+- Keyring lifecycle/recovery: desired/host/zenbook/keyring/README.md and docs19/21. Private proof keyring-deploy.wj20zy6d. Initial apply correctly rejected helper mode0700 caused by umask077; fchmod regression fixed, SAME vault/credential reapplied successfully. No data reset. Encrypted local recovery ~/.local/state/arch-blueprint/keyring/recovery.age; native ~/.local/share/keyrings/ private state. Never print/commit/upload these without authorization. External backup must be independently available before declaring new vault reconstructable. Do not rerun setup over existing data; apply reuses credential; recover requires operatorTTY with native age/SSH key -> TPM reseal; disable retains data.
+- pc-health DEPLOYED, operator dashboard readability pending. Hardware/RAM/storage fields preserved; --features query-only status. Keyring AUTO/MANUAL + UNLOCKED/LOCKED row uses D-Bus --auto-start=no, no secret read/decrypt/unlock. Six tests PASS/native KeyringAUTO|UNLOCKED PASS. Two honest existing gaps: current wallpaper mode has no reader; Mic AI owner/filter stale. No mic recovery/default/gain change performed; headset/BT gap remains. Native hardware FAILURE_COUNT0; feature exit1 expected for these gaps, not fake success.
+- Current full CLI canonical/live/receipt74ac6708e9caef2ddd15cf13dbfd9b86942c2cd41883a1766f85700225376cb5 MATCH; pc-health SHA dd40e6b541c275bc8a9bdc00b32ca389927f48de3ee98739e8cf7932fb499f96. Only pc-health changed for keyring row; previous backup keyring-deploy.wj20zy6d/pc-health-before. Receipt proof there. Preserve all operator runtime selections.
+- Cleaner DEPLOYED, Issue75 / draft PR76: clean preview/help; clean system interactive y/ya/defaultNO. Scope same existing update-pc: thumbnails, classic Mesa cache, paccache keep0. No installed-package/document/Downloads/browser-profile deletion. Nine private tests + native preview/n-cancel PASS; NO live cleanup by agent. Operator cleanup acceptance pending; no helpme addition. Backup clean-system.2a4im2ci. CLI Python replay validator fixed and three mixed-shell/syntax-only/receipt tests PASS; no whole-host replay claim.
+- NumberPad physical typing/corners and IR face/password ACCEPTED. IR elevates only pamtester under existing sudo policy; app remains user, protected RGB/IR untouched. secure-launch special receipt bf16082f7e452ffcd3bfee3370b3d8bbd020172046199f8dc5c50e56f2596bbe. Preserve live-only SUPER+A AppFlowy binding when editing Openbox; never replace full rc.xml blindly.
+- Emoji function accepted; latest dark square10x10/search/panel alignment visual acceptance pending, PR71. Scoped real provider screenshot /tmp/zenbook-emoji-native-rofimoji.png already inspected. No need to reopen implementation before feedback. Pending combined operator test asks health readability and clean system confirmation; do not treat silence as acceptance.
+- Communication/help contract: report status/operator action/next step. helpme headings then command : purpose, on/off combined; physical shortcuts at top. Automatic-only features get no entry; newly accepted public controls append after prior sections. No new script solely for already-working physical Fx controls. No live TaskFirst test setup until explicitly notified SIAP UJI.
+
+## CURRENT FACT — HISTORICAL EVIDENCE LOG
+
+The operator checkpoint above supersedes stale status/next-step language in the chronological evidence below. Preserve proof; do not act on historical pending gates already accepted above.
+
+### Earlier daily-correction checkpoints (superseded operational status)
 
 - Keyring PR77 CI PASS: fault-boundaries, feature-query-contracts, contracts and GitGuardian on6b98bff. No automatic merge. Operator A/B ACCEPTED: Spotify SUPER+S and Brave SUPER+B no extra GNOME form, existing face/password retained. pc-health now includes native query-only Keyring AUTO / vaultUNLOCKED or LOCKED using D-Bus --auto-start=no; no decrypt/GetSecret/unlock or daemon startup. Six status tests PASS, native row AUTO|UNLOCKED PASS. Only pc-health materialized; previous backup in keyring-deploy.wj20zy6d/pc-health-before. CLI canonical/live/receipt74ac6708e9caef2ddd15cf13dbfd9b86942c2cd41883a1766f85700225376cb5 MATCH; pc-health SHA dd40e6b541c275bc8a9bdc00b32ca389927f48de3ee98739e8cf7932fb499f96. Two pre-existing honest dashboard gaps remain wallpaper current-mode reader and stale Mic AI; no audio/device recovery performed. No keyring helpme entry because behavior is automatic.
 
@@ -42,7 +59,6 @@ without depending on undocumented state or chat history.
 - Keyring discovery: canonical login PAM has Howdy sufficient, no pam_gnome_keyring; no login.keyring or persistent files in ~/.local/share/keyrings; D-Bus ReadAlias(default)="/", Collections only session. Do not misclassify as an existing encrypted login vault requiring reset. Policy now closed: encrypted automatic TPM opening, no passwordless vault. This discovery did not create/delete vaults or enumerate credential contents.
 - Next work: preserve accepted Spotify/Brave no-dialog behavior for deployed TPM-backed encrypted keyring; operator review of deployed cleaner/dashboard/emoji is pending. Passwordless keyring option is rejected; do not re-ask it. TaskFirst remains OFF. NumberPad/media/F8 corrections and keyring must stay visible; TaskFirst postponed until daily-control corrections close. Session handoff prompt must use the latest branch above, not historical branch strings below.
 
-## CURRENT FACT
 
 Latest operator results (2026-10-16): NumberPad + emoji launch accepted; IR face/fallback accepted after root-only auth fix. Operator rejects default emoji appearance: centered searchable10-row grid now deployed via canonical Rasi theme, F8/W-period bindings and existing input reconciler; native theme parse/XML/reconfigure/input verify PASS, visual acceptance pending. Backup /home/asyraf/.local/state/arch-blueprint/emoji-grid.vquwtckj. Operator also requests permanent GNOME keyring prompt removal; inspect login/keyring unlock ownership before deciding an implementation, never silently erase credentials or disable storage encryption. pc-health dashboard and clean system remain pending; TaskFirst OFF.
 
@@ -322,16 +338,9 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Operator corrections now take priority: #66 input changes await physical test; restore IR/Howdy privilege boundary next, then expand read-only pc-health and approved clean system preview/confirmation. Keep TaskFirst OFF. The deferred TaskFirst #63/draft#64 regression boundary remains: actual ~56s live automatic trial found repeated startup calibration on bursty traffic. Service DISABLED/INACTIVE; exact original noqueue/default route/NM activation restored, Smart Wi-Fi unchanged. New failure disclosed; do not request another live call/download until a deterministic bursty/self-throttle/idle-reset regression and calibration fix have passed appropriate proof. No new CLI/per-Wi-Fi/app setup. Continuous-flow and busy-start private proofs plus22 checks PASS are insufficient for live-quality acceptance. Do not re-enable the failed version or promote host aggregate. TaskFirst gets no helpme entry. State operator action explicitly: no action now; future test instructions must include start/end, expected duration and report. Existing Issue/PR, no automatic merge.
+TaskFirst offline regression/native fixture and files-only deployment passed on fix/zenbook-taskfirst-bursts, Issue63. Keep live service OFF and retain original queues/route/Smart Wi-Fi. Commit/push a PR stacked on keyring PR77, then prepare one bounded actual call/download comparison when operator signals readiness. No user call/download currently required or assumed running. Do not turn synthetic success into a call-quality claim or silently re-enable the failed live implementation. Operator needs no call/download now. Daily-control visual/readability/clean confirmation and keyring next-boot/external recovery backup remain independent pending reports; record them without discarding current progress.
 
-Reuse the preserved PC evidence and existing GREEN; do not repeat broad hardware discovery. Secure Boot/sbctl remains a late closure item unless it becomes causally required earlier.
-
-The host-level reconciler remains the canonical entry point for already-CLOSED specializations:
-
-```bash
-bash desired/host/zenbook/reconcile.sh apply
-bash desired/host/zenbook/reconcile.sh verify
-```
+Reuse preserved PC evidence/GREEN and private live trial; no broad hardware rediscovery. Host aggregate is still entry point only for accepted/CLOSED specializations. Fresh rebuild remains unproven; do not merge/reboot automatically.
 
 ## PROOF REQUIRED TO CLOSE PROJECT BASELINE
 

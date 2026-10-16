@@ -7,7 +7,7 @@
 | Bagian | Status sekarang | Berikutnya |
 |---|---|---|
 | Smart Wi-Fi | Diterima operator, otomatis aktif | Gunakan seperti biasa; uji hotspot-ON/reboot masih terpisah |
-| TaskFirst | Belum lulus; service OFF dan antrean jaringan asli sudah kembali | Ditunda selama koreksi input, IR, pc-health dan cleaner; regresi lokal tetap prasyarat uji berikutnya |
+| TaskFirst | Belum lulus; service OFF dan antrean jaringan asli sudah kembali | Regresi offline dilanjutkan setelah keyring diterima; live tetap OFF sampai proof berikutnya |
 | Kontrol harian | wp, bat, epp, malam, kbd, fokus, audio, baca, hotspot dan gestur sudah diterima pada cakupan uji masing-masing | Pertahankan fungsi; observasi startup/resume/perangkat tambahan tetap sesuai gap di matriks |
 | Mic dan kamera AI | Mic laptop diterima; kualitas mic headset/BT dan final kamera belum ditutup | Bukan syarat untuk mempertahankan panggilan sekarang; lanjutkan iterasi terpisah setelah TaskFirst |
 | Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
@@ -27,6 +27,31 @@ Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 33 dari
 
 Recovery/lifecycle: desired/host/zenbook/keyring/README.md, docs19/21. Proof privat keyring-deploy.wj20zy6d. Fitur otomatis ini tidak menambah CLI/helpme.
 
+### TaskFirst — regresi burst/idle, Issue #63
+
+TaskFirst tetap OFF. Setelah keyring diterima, regresi offline dilanjutkan tanpa
+meminta operator menahan panggilan/download. Kegagalan lama direproduksi tepat:
+load0,76Mbps menghasilkan probe0,456Mbps, lalu dianggap idle oleh ambang0,5Mbps
+dan baseline salah menjadi100ms. Bukan bukti bahwa jaringan cafe benar-benar idle.
+
+- [x] Activity gate worker dan feedback kini menghitung ambang sesuai cap yang
+  sedang diterapkan; arah RX/TX dan pengurangan cap berikutnya tercakup.
+- [x] Jeda singkat ditahan sampai3detik low-load, tanpa ping saat jeda; setelah
+  trafik berhenti pembatas dilepas dan RTT probe berhenti.
+- [x] Baseline yang sudah dipelajari dipertahankan melewati idle; measurement
+  failure, route/context baru dan no-relief tetap melepas/reset dengan bypass.
+- [x] Empat belas feedback tests + dua real-worker fake-clock tests + empat
+  private files-only deployment/rollback tests PASS. Tidak ada network I/O pada
+  fake-worker tests, tidak ada perubahan qdisc/Wi-Fi host pada unit tests.
+- [x] Fixture native adaptive/busy-start PASS di namespace terisolasi: masing-masing
+ 3350/3350 UDP/no loss. Normal15,512Mbps RTTavg8,722/p9535,893/max98,986ms;
+ busy-start13,760Mbps RTTavg5,009/p9529,253/max44,047ms. Kapasitas20→8→28Mbps,
+ hasil sintetis; semua namespace dibersihkan dan Wi-Fi host tidak berubah.
+- [x] Files-only apply PASS, native TaskFirst tetap inactive/disabled. Backup
+ taskfirst/deploy/backup.5kwhyv4x; proof taskfirst-burst-proof.0v0m7mbc.
+- [ ] Uji kualitas panggilan/live kandidat terpasang. Jangan
+  menyatakan synthetic PASS sebagai kualitas WhatsApp yang telah diterima.
+
 ### Alur komunikasi dan uji berikutnya
 
 - Setiap pembaruan menyebut **status**, **tindakan operator** (termasuk “tidak perlu apa-apa”), dan **langkah agen berikutnya**. Bedakan terpasang, aktif, teruji, dan diterima.
@@ -43,13 +68,13 @@ Pindah sesi tidak wajib. Jika memilih sesi baru, gunakan instruksi ini agar tida
 ```text
 Lanjutkan proyek di /home/asyraf/projects/arch-blueprint-features,
 Gunakan branch aktif yang dicatat pada OPERATOR CHECKPOINT di CURRENT_STATE.md.
-Checkpoint saat ini feat/zenbook-keyring-tpm, Issue #72; parent PR #76 (clean), #74 (health), #71 (emoji), #69 (IR), #67 (input).
+Checkpoint saat ini fix/zenbook-taskfirst-bursts, Issue #63; parent PR #77 (keyring), #76 (clean), #74 (health), #71 (emoji), #69 (IR), #67 (input).
 Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md, dan bagian
 “Ringkasan untuk operator” docs/32-zenbook-feature-checklist.md.
 TaskFirst terpasang tetapi OFF setelah uji nyata gagal kalibrasi berulang.
 Smart Wi-Fi tetap aktif dan diterima; jangan ulang discovery atau ubah GREEN.
-Prioritas: selesaikan keyring terenkripsi/otomatis via TPM; tunggu penerimaan
-visual emoji, pc-health dan clean system yang sudah dipasang.
+Keyring terenkripsi/otomatis diterima; lanjut regresi TaskFirst offline saja.
+Tunggu penerimaan visual emoji, pc-health dan clean system yang sudah dipasang.
 TaskFirst ditunda; regresi lokal tetap wajib sebelum uji jaringan lagi.
 Jangan aktifkan versi gagal. Tidak ada panggilan/download yang perlu saya pertahankan.
 helpme: judul kelompok lalu perintah : fungsi; on/off satu baris.

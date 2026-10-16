@@ -54,7 +54,7 @@ def rtt(iface):
 def serve():
     owner=Owned(STATE)
     last_reason=None;previous_context=object();previous_counters=None;previous_time=None
-    feedback=Feedback();last_rates=(None,None);idle_since=None;delay=3.
+    feedback=Feedback();last_rates=(None,None);delay=3.
     current=None;next_context=0.
     try:
         if owner.record:raise Unavailable('unfinished transaction; inspect/recover before restart')
@@ -65,7 +65,7 @@ def serve():
             if current!=previous_context:
                 if owner.record:owner.cleanup()
                 previous_context=current;previous_counters=None;previous_time=None
-                feedback=Feedback();last_rates=(None,None);idle_since=None
+                feedback=Feedback();last_rates=(None,None)
                 if current:
                     # No module loading here: dependencies are explicit in the unit.
                     owner.start(current[0])
@@ -76,8 +76,7 @@ def serve():
                 if previous_counters is not None:
                     elapsed=now-previous_time
                     loads=tuple(max(0,(v-old)*8/elapsed/1e6) for v,old in zip(values,previous_counters))
-                    if max(loads)>=.5:
-                        idle_since=None
+                    if feedback.load_active(*loads):
                         measured=rtt(current[0])
                         # Do not write using a sample from a superseded activation.
                         rates=feedback.sample(now,measured,*loads)
@@ -87,12 +86,12 @@ def serve():
                         delay=.5
                         reason=feedback.reason
                     else:
-                        if idle_since is None:idle_since=now
-                        if now-idle_since>=3:
-                            if last_rates!=(None,None):owner.rates(None,None);last_rates=(None,None)
-                            feedback.release('IDLE; bypass')
-                            delay=3.
-                        reason='IDLE; no probes'
+                        rates=feedback.idle(now)
+                        if rates!=last_rates:
+                            if context()!=current:next_context=0.;continue
+                            owner.rates(*rates);last_rates=rates
+                        delay=.5 if rates!=(None,None) else 3.
+                        reason=feedback.reason
                     if reason!=last_reason:
                         print('TASKFIRST='+reason,flush=True);last_reason=reason
                 previous_counters=values;previous_time=now

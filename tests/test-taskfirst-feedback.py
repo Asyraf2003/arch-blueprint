@@ -46,9 +46,11 @@ class FeedbackTests(unittest.TestCase):
             self.assertIsNone(f.baseline)
             self.assertIn('UNAVAILABLE',f.reason)
 
-    def test_traffic_ends_during_probe_immediately_bypasses(self):
+    def test_sustained_idle_releases_probe_without_learning_congested_gap(self):
         f=m.Feedback();f.sample(.5,200,20);f.sample(1,200,20)
-        self.assertEqual(f.sample(1.5,40,.02),(None,None))
+        self.assertNotEqual(f.sample(1.5,140,.02),(None,None))
+        self.assertIsNone(f.baseline)
+        self.assertEqual(f.sample(4.5,40,.02),(None,None))
         self.assertEqual(f.reason,'IDLE; bypass')
 
     def test_idle_releases_previous_cap_and_uses_idle_baseline(self):
@@ -81,6 +83,44 @@ class FeedbackTests(unittest.TestCase):
         for t in (1,1.5,2,3,4,5,6,7,8):f.sample(t,200,20)
         self.assertEqual(f.rates,(None,None))
         self.assertIn('NO_RELIEF',f.reason)
+
+    def test_native_low_cap_does_not_cancel_itself_as_idle(self):
+        # Actual failure boundary: observed .76 => probe .456 < old .5 gate.
+        for rx,tx in ((.76,0),(0,.76)):
+            f=m.Feedback();f.sample(.5,120,rx,tx);f.sample(1,120,rx,tx)
+            loads=(.456,0) if rx else (0,.456)
+            self.assertTrue(f.load_active(*loads))
+            for t,rtt in ((1.5,90),(2,30),(2.5,8),(3,4)):
+                f.sample(t,rtt,*loads)
+            self.assertEqual(f.phase,'TRACK')
+            self.assertLessEqual(f.baseline,8)
+            self.assertNotEqual(f.rates,(None,None))
+            f.sample(4,50,*loads);f.sample(4.5,50,*loads)
+            self.assertNotEqual(f.rates,(None,None))
+            self.assertEqual(f.reason,'REDUCE_DELAY')
+
+    def test_bursty_probe_gaps_do_not_reset_or_claim_dirty_baseline(self):
+        f=m.Feedback();f.sample(.5,200,20);f.sample(1,200,20)
+        f.idle(1.5)
+        self.assertEqual(f.phase,'CALIBRATE');self.assertIsNone(f.baseline)
+        f.sample(2,80,12);f.idle(2.5)
+        f.sample(3,5,12);f.sample(3.5,4,12)
+        self.assertEqual(f.phase,'TRACK')
+        self.assertEqual(f.rates,(12,None))
+
+    def test_worker_idle_path_preserves_learned_baseline_for_next_burst(self):
+        f=m.Feedback();f.sample(.5,3,20);f.sample(1,3,20)
+        for t in (2,3,4,5):f.idle(t)
+        self.assertEqual(f.baseline,3)
+        f.sample(6,60,20);f.sample(6.5,60,20)
+        self.assertNotEqual(f.rates,(None,None))
+        self.assertEqual(f.reason,'REDUCE_DELAY')
+
+    def test_idle_without_measurements_still_respects_probe_deadline(self):
+        f=m.Feedback();f.sample(.5,200,20);f.sample(1,200,20)
+        f.sample(6,200,12)
+        self.assertEqual(f.idle(7),(None,None))
+        self.assertIn('probe did not help',f.reason)
 
 
 if __name__=='__main__':unittest.main()

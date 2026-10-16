@@ -11,4 +11,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -B tests/test-taskfirst-feedback.py
+      - run: python3 -B tests/test-taskfirst-worker.py
       - run: sudo python3 -B tests/test-taskfirst-deploy.py

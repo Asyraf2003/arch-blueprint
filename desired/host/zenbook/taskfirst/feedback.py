@@ -1,7 +1,7 @@
 """Experimental RTT/load feedback. No I/O, persistence, app or network profiles.
 
 Rates are Mbps; None means unlimited. A caller must actually apply returned
-rates and release its owned caps on exceptions. This is not a deployed worker.
+rates and release its owned caps on exceptions. This module performs no I/O.
 """
 from collections import deque
 import math
@@ -30,15 +30,35 @@ class Feedback:
     def bounded(rate):
         return max(.256,min(2500.,rate))
 
-    def release(self,reason):
+    def release(self,reason,keep_baseline=False):
         self.rates=(None,None)
-        self.phase='OBSERVE'
+        if not keep_baseline:self.baseline=None
+        self.phase='TRACK' if self.baseline is not None else 'OBSERVE'
         self.reason=reason
-        self.baseline=None
         self.samples.clear()
         self.high=0
         self.relief_until=None
         self.relief_reference=None
+        return self.rates
+
+    def load_active(self,rx,tx=0.):
+        # A cap below the normal idle threshold must not classify itself idle.
+        return any(load>=self.activity_threshold(cap)
+                   for cap,load in zip(self.rates,(rx,tx)))
+
+    @staticmethod
+    def activity_threshold(cap):
+        return min(.5,cap*.5) if cap is not None else .5
+
+    def idle(self,now):
+        # HTTP/video bursts have gaps: require sustained low load, not one tick.
+        if self.idle_since is None:self.idle_since=now
+        if now-self.idle_since>=3:
+            return self.release('IDLE; bypass',keep_baseline=True)
+        if self.phase=='CALIBRATE' and now>=self.probe_until:
+            self.retry_at=now+60
+            return self.release('UNAVAILABLE_BASELINE; probe did not help; bypass')
+        self.reason='BURST_GAP; no probe; waiting for sustained idle'
         return self.rates
 
     def sample(self,now,rtt,rx,tx=0.):
@@ -54,11 +74,12 @@ class Feedback:
             raise ValueError('invalid RTT')
         loads=(rx,tx)
         peak=max(loads)
-        if peak<.5:
-            if self.idle_since is None:self.idle_since=now
-            if self.phase=='CALIBRATE' or now-self.idle_since>=3:
-                self.release('IDLE; bypass')
-            self.baseline=rtt if self.baseline is None else min(self.baseline,rtt)
+        if not self.load_active(*loads):
+            calibrating=self.phase=='CALIBRATE'
+            self.idle(now)
+            # A congested gap during calibration is not a clean baseline.
+            if not calibrating and (rtt<=15 or now-self.idle_since>=3):
+                self.baseline=rtt if self.baseline is None else min(self.baseline,rtt)
             return self.rates
         self.idle_since=None
         if now<self.retry_at:
@@ -120,7 +141,7 @@ class Feedback:
                 self.relief_until=now+6
                 self.relief_reference=rtt
             self.rates=tuple(self.bounded(min(cap*.87 if cap is not None else load*.87,load*.93))
-                             if load>=max(.5,peak*.20) else None
+                             if load>=max(self.activity_threshold(cap),peak*.20) else None
                              for cap,load in zip(self.rates,loads))
             self.reason='REDUCE_DELAY'
             self.next_change=now+2
