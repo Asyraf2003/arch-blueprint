@@ -14,7 +14,7 @@
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 36 dari 59 baris relevan memiliki status utama G, sekitar61%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
-### Fn Lock — Issue88 / docs/zenbook-fn-lock
+### Fn Lock — Issue88 / ready PR89 / docs/zenbook-fn-lock
 
 - [x] Operator mengonfirmasi Fn+Esc sudah bekerja sejak awal; setiap startx digunakan agar fungsi volume/kecerahan langsung tanpa Fn.
 - [x] Satu baris Fn + Esc : fungsi ditambahkan pada INPUT DAN MEDIA di atas helpme. Seluruh baris lainnya dipertahankan; tanpa CLI/paket/service/ACPI write atau remap baru.
@@ -27,6 +27,7 @@ Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 36 dari
 
 - [x] CLI pilihan operator ai speaker on/off terpasang; efek tetap OFF. RNNoise CPU existing, tanpa paket/service/autostart baru, bukan AMD NPU.
 - [x] 7 tes speaker,30 mic/dispatch,14 OEM,6 health query-only PASS. Graph PipeWire/WirePlumber privat membuktikan urutan RNNoise -> OEM untuk kedua urutan ON, default-output switch, masing-masing OFF, filter death/worker SIGKILL dan native fallback. Gain/mute/default/perangkat mic tidak diubah. Stream senyap sintetis; tidak merekam panggilan.
+- [x] PR87 CI speaker, mic/routing, OEM ownership, health, wallpaper and GitGuardian PASS on ac7f723.
 - [x] Source/live/full CLI receipt 920da3695d23bec5f4bf7a4fbca824f287da6ec7e43a608145e74ea98e33a48e MATCH; proof privat ai-speaker-deploy.mo9yx2gj, native /tmp/audio-native-policy-2layixgl; lifecycle/recovery di audio/SPEAKER-AI.md.
 - [ ] **BELUM LOLOS UJI DENGAR — DITUNDA atas permintaan operator.** Jangan mengaktifkan otomatis, meminta setup sekarang, menaikkan G atau menambah helpme. Speech/music/headset/latensi panggilan belum terbukti.
 
