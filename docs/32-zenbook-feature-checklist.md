@@ -14,6 +14,17 @@
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 34 dari 59 baris relevan memiliki status utama G, sekitar58%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti34fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
+### GPU video HD — Issue82 / feat/zenbook-video-proof
+
+- [x] Native Mesa/libva/radeonsi sudah tersedia; tidak memasang paket atau menambah CLI/flags browser. Provider tetap dependency pacman melalui manifest existing, bukan state baru di luar blueprint.
+- [x] FFmpeg VA-API eksplisit mendekode H.264 1920×1080@60:300 frame output,304 decoded,0 error dekode,exit0; surface vaapi dan per-process engine time bertambah. Tidak menyimpan frame/audio. Proof privat gpu-video-proof.k5tm6rxo.
+- [x] Operator menyiapkan video Brave; uji10detik diumumkan mulai/selesai. Proses GPU Brave/DRM client7: delta engine enc194610574ns; FD duplikat tidak dijumlahkan. Proof privat brave-video-proof.cd8h4jht. Label enc bukan bukti encoding; decode lokal juga memakai counter ini.
+- [x] Pembacaan proses awal salah menganggap semua browser-type karena process title menggabungkan argv dengan spasi; marker --type=gpu-process mengonfirmasi identitas. Tidak ada pengaturan yang diubah.
+- [ ] Per-player Brave: operator diminta nilai kVideoDecoderName dan kIsPlatformVideoDecoder dari brave://media-internals. Aktivitas engine belum memastikan codec/backend setiap video. Tidak perlu mempertahankan video untuk sampling lagi.
+- [ ] Codec lain, encode/OBS, kualitas visual jangka panjang dan manfaat daya belum dibuktikan. Baris matriks tetap V, progres34/59 tidak dinaikkan dari capability/aktivitas saja.
+
+Rujukan perilaku: [FFmpeg hardware acceleration](https://ffmpeg.org/ffmpeg.html#Advanced-Video-options), [Chromium verification](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/gpu/vaapi.md), [field hardware decoder upstream](https://chromium.googlesource.com/chromium/src/media/+/refs/heads/main/base/media_log_properties.h), [kernel DRM accounting/deduplication](https://docs.kernel.org/gpu/drm-usage-stats.html). Bukti penggunaan host berasal dari proof native di atas, bukan dokumentasi upstream.
+
 ### Pembacaan wallpaper — Issue80 / ready PR81 / feat/zenbook-wallpaper-health
 
 - [x] Operator mengonfirmasi ON/OFF cocok di pc-health, gambar tetap benar/tanpa crop.
@@ -105,14 +116,14 @@ Pindah sesi tidak wajib. Jika memilih sesi baru, gunakan instruksi ini agar tida
 ```text
 Lanjutkan proyek di /home/asyraf/projects/arch-blueprint-features,
 Gunakan branch aktif yang dicatat pada OPERATOR CHECKPOINT di CURRENT_STATE.md.
-Checkpoint saat ini feat/zenbook-wallpaper-health / PR81, Issue80; parent PR79 (emoji), PR78 (TaskFirst), PR77 (keyring), PR76 (clean), PR74 (health), PR71 (emoji), PR69 (IR), PR67 (input).
+Checkpoint saat ini feat/zenbook-video-proof / Issue82; parent PR81 (wallpaper reader), PR79 (emoji), PR78 (TaskFirst), PR77 (keyring), PR76 (clean), PR74 (health), PR71 (emoji), PR69 (IR), PR67 (input).
 Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md, dan bagian
 “Ringkasan untuk operator” docs/32-zenbook-feature-checklist.md.
 TaskFirst ON otomatis dan diterima setelah regresi/proof dan uji OFF/ON/OFF baru.
 Smart Wi-Fi tetap aktif dan diterima; jangan ulang discovery atau ubah GREEN.
 Keyring dan TaskFirst otomatis diterima; pertahankan versi/current state terbaru.
 Emoji rapi diterima, clean system y PASS, output pc-health hardware PASS.
-Reader wallpaper diterima; gap berikutnya GPU video workload, mulai read-only tanpa mengubah browser.
+Reader wallpaper diterima; GPU lokal H264 terbukti, tunggu dua field Brave media-internals yang sudah diminta. Uji10detik selesai; video boleh dihentikan.
 Pertahankan versi TaskFirst terbaru yang diterima; hasil ping belum membuktikan
 RTT gain. Tidak ada panggilan/download yang perlu saya pertahankan.
 helpme: judul kelompok lalu perintah : fungsi; on/off satu baris.
@@ -285,7 +296,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | OEM Live Update | ASUS updater services | G/N package lifecycle Linux | Existing pacman/update pc | update pc existing | Firmware update terpisah | Tinggi untuk firmware | — |
 | ASUS Switch/Recovery | Service/cantuman OEM | N Windows workflow | Existing blueprint/private recovery | Existing reconstruction | Jangan membawa service Windows | — | — |
 | StoryCube | Model mencantumkan app | N/V kebutuhan AI organizer belum ada | Existing Thunar; AI hanya bila perlu | Tidak ditambah | Tidak mengasumsikan NPU dibutuhkan | Rendah–sedang | 3 |
-| GPU video encode/decode | Radeon/codec extensions | V driver/OBS tersedia | Mesa/VA-API per codec | gpu video bila perlu | Workload/kualitas/accelerator proof | Sedang | 3 |
+| GPU video encode/decode | Radeon/codec extensions | V; local H264 VA-API decode terbukti, Brave engine aktif | Mesa/VA-API per codec existing | Tidak ada CLI baru untuk native yang bekerja | Per-player Brave decoder/codec, codec lain dan encode belum terbukti | Sedang | 3 aktif #82 |
 | Streaming DRM | Belum ada layanan spesifik terbukti | V browser tersedia | Provider CDM/browser | Tidak perlu wrapper | Login/lisensi/resolusi layanan | Rendah | 3 |
 | Live captions | Quick Settings | U | ASR lokal + audio capture | ai teks on/off | Bahasa/model/privacy/backend | Sedang | 3 |
 | Geolocation | Windows location; tanpa GPS teridentifikasi | V | Network provider bila perlu | Belum diperlukan | Bukan proof GNSS | Sedang | 3 |
