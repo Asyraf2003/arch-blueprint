@@ -14,7 +14,7 @@
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 33 dari 59 baris relevan memiliki status utama G, sekitar56%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti33fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
-### Keyring otomatis terenkripsi — Issue #72
+### Keyring otomatis terenkripsi — Issue #72 / draft PR #77
 
 - [x] Penyebab nyata: Spotify meminta membuat Default Keyring karena vault permanen belum ada; bukan kegagalan wajah. Browser-only flag workaround dibatalkan.
 - [x] Operator menolak passwordless; gunakan TPM native seperti SSH existing, dengan password vault baru independen.
