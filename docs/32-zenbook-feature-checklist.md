@@ -14,6 +14,15 @@
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 34 dari 59 baris relevan memiliki status utama G, sekitar58%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti34fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
+### Pembacaan wallpaper — Issue80 / feat/zenbook-wallpaper-health
+
+- [x] Operator mengonfirmasi ON/OFF cocok di pc-health, gambar tetap benar/tanpa crop.
+- [x] Tetap hanya wp on/off dan help tanpa argumen; tidak ada public wp status, preferensi persisten, daemon, atau entri helpme baru.
+- [x] Receipt runtime0600 terikat boot/proses X/pixmap native, setter diserialisasi. Pembaca query-only menolak state hilang/usang/asing; bukan pemeriksaan isi piksel.
+- [x] Sembilan tes wallpaper +enam tes health PASS, files verify PASS; snapshot native terbaru WallpaperON, FEATURE_UNAVAILABLE_COUNT0, exit0. Tidak mengubah wallpaper saat deployment/query.
+- [x] Source/live/CLI receipt f3a8edfe7dff1d282f4c8725e755267b408cdf8835fc653f3ea75d3d4e06076c MATCH; proof privat wallpaper-state-deploy.re8_rnne. xorg-xprop existing dicatat untuk rekonstruksi, tanpa install.
+- [ ] Observasi startx berikutnya tetap terpisah; receipt runtime tidak disalin sebagai recovery input. Detail lifecycle: desired/host/zenbook/wallpaper/README.md.
+
 ### Penutupan koreksi harian —16Oktober, Issue70/73/75 / ready PR79
 
 - [x] Video operator membuktikan baris terakhir geser8px, bukan sekadar glyph/tinggi. Source Rofi2.0 horizontal flow menambahkan sisa pembagian kolom ke baris terakhir.
@@ -95,14 +104,14 @@ Pindah sesi tidak wajib. Jika memilih sesi baru, gunakan instruksi ini agar tida
 ```text
 Lanjutkan proyek di /home/asyraf/projects/arch-blueprint-features,
 Gunakan branch aktif yang dicatat pada OPERATOR CHECKPOINT di CURRENT_STATE.md.
-Checkpoint saat ini fix/zenbook-emoji-alignment / PR79, Issue70/73/75; parent PR78 (TaskFirst), PR77 (keyring), PR76 (clean), PR74 (health), PR71 (emoji), PR69 (IR), PR67 (input).
+Checkpoint saat ini feat/zenbook-wallpaper-health / Issue80; parent PR79 (emoji), PR78 (TaskFirst), PR77 (keyring), PR76 (clean), PR74 (health), PR71 (emoji), PR69 (IR), PR67 (input).
 Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md, dan bagian
 “Ringkasan untuk operator” docs/32-zenbook-feature-checklist.md.
 TaskFirst ON otomatis dan diterima setelah regresi/proof dan uji OFF/ON/OFF baru.
 Smart Wi-Fi tetap aktif dan diterima; jangan ulang discovery atau ubah GREEN.
 Keyring dan TaskFirst otomatis diterima; pertahankan versi/current state terbaru.
 Emoji rapi diterima, clean system y PASS, output pc-health hardware PASS.
-Sisa reader wallpaper jangan disamakan dengan wallpaper rusak.
+Reader wallpaper diterima; gap berikutnya GPU video workload, mulai read-only tanpa mengubah browser.
 Pertahankan versi TaskFirst terbaru yang diterima; hasil ping belum membuktikan
 RTT gain. Tidak ada panggilan/download yang perlu saya pertahankan.
 helpme: judul kelompok lalu perintah : fungsi; on/off satu baris.

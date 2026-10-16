@@ -55,6 +55,7 @@ class FeatureStatus(unittest.TestCase):
             dropin.mkdir(parents=True)
             (dropin/'10-blueprint-tpm.conf').write_text('ExecStart=%h/bin/.keyring/helper daemon\n')
             env=dict(os.environ,HOME=str(root),XDG_CONFIG_HOME=str(root/'.config'),
+                     XDG_RUNTIME_DIR=str(root/'run'),DISPLAY=':99999',
                      PATH=str(bin_dir)+':/usr/bin',QUERY_LOG=str(root/'queries'),BROKEN=broken,MALFORMED=malformed,
                      KEYRING_LOCKED='1' if keyring_locked else '0')
             r=subprocess.run(['bash',str(SOURCE),'--features'],text=True,capture_output=True,env=env,timeout=20)

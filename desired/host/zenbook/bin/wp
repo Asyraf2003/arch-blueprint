@@ -28,6 +28,30 @@ esac
 
 [[ -n ${DISPLAY:-} ]] || unavailable 'sesi X11 tidak tersedia; jalankan dari terminal Openbox'
 command -v feh >/dev/null 2>&1 || unavailable 'feh tidak terpasang'
+command -v xprop >/dev/null 2>&1 || unavailable 'xprop tidak tersedia untuk verify pixmap'
+
+# Private generated state for pc-health, not a saved preference/public command.
+# Serialize the setter and its receipt so simultaneous wp calls cannot mislabel.
+[[ ${XDG_RUNTIME_DIR:-} == /* ]] || unavailable 'XDG_RUNTIME_DIR tidak tersedia'
+state_root="$XDG_RUNTIME_DIR/arch-blueprint/wp"
+for dir in "$XDG_RUNTIME_DIR" "$XDG_RUNTIME_DIR/arch-blueprint" "$state_root"; do
+    [[ ! -L "$dir" ]] || unavailable 'direktori runtime berupa symlink'
+    [[ ! -e "$dir" || ( -d "$dir" && $(stat -c '%u' -- "$dir") == "$UID" ) ]] || unavailable 'pemilik runtime tidak cocok'
+done
+umask 077
+mkdir -p -m 700 -- "$state_root"
+[[ ! -L "$state_root/lock" && ! -L "$state_root/last.tsv" ]] || unavailable 'state runtime berupa symlink'
+exec 9>"$state_root/lock"
+flock -x 9
+
+[[ $DISPLAY =~ ^:([0-9]+)(\.[0-9]+)?$ ]] || unavailable 'perlu X11 lokal untuk identitas sesi'
+xdisplay=${BASH_REMATCH[1]}
+read -r xpid < "/tmp/.X$xdisplay-lock" || unavailable 'identitas X11 tidak tersedia'
+[[ $xpid =~ ^[0-9]+$ && -r /proc/$xpid/stat ]] || unavailable 'server X11 tidak terbaca'
+xstat=$(<"/proc/$xpid/stat")
+read -ra fields <<< "${xstat##*) }"
+[[ ${#fields[@]} -ge 20 && ${fields[0]} != Z ]] || unavailable 'identitas proses X11 tidak valid'
+server="$(</proc/sys/kernel/random/boot_id):$xpid:${fields[19]}"
 
 if [[ $mode == on ]]; then
     image="$media/mountain.jpg"
@@ -40,4 +64,16 @@ fi
 
 # Do not report success if the actual X11 background setter fails.
 feh --no-fehbg --image-bg black "$layout" "$image" || unavailable 'feh gagal menetapkan wallpaper'
+props=$(LC_ALL=C timeout 3s xprop -root _XROOTPMAP_ID ESETROOT_PMAP_ID 2>/dev/null) || unavailable 'wallpaper disetel, verify pixmap gagal'
+mapfile -t pixmaps < <(printf '%s\n' "$props" | sed -nE 's/^(_XROOTPMAP_ID|ESETROOT_PMAP_ID)\(PIXMAP\): pixmap id # (0x[0-9a-fA-F]+)$/\2/p')
+[[ ${#pixmaps[@]} == 2 && ${pixmaps[0]} == "${pixmaps[1]}" ]] || unavailable 'wallpaper disetel, properti pixmap tidak cocok'
+read -r current_xpid < "/tmp/.X$xdisplay-lock" || unavailable 'sesi X11 berakhir saat apply'
+[[ $current_xpid == "$xpid" && -r /proc/$xpid/stat ]] || unavailable 'sesi X11 berubah saat apply'
+xstat_after=$(<"/proc/$xpid/stat")
+read -ra after_fields <<< "${xstat_after##*) }"
+[[ ${after_fields[19]:-} == "${fields[19]}" && ${after_fields[0]:-Z} != Z ]] || unavailable 'sesi X11 berubah saat apply'
+state_tmp=$(mktemp -- "$state_root/.last.XXXXXX")
+trap '[[ -z ${state_tmp:-} ]] || rm -f -- "$state_tmp"' EXIT
+printf '1\t%s\t%s\t%s\t%s\n' "${mode^^}" "$DISPLAY" "$server" "${pixmaps[0]}" > "$state_tmp"
+mv -fT -- "$state_tmp" "$state_root/last.tsv"
 printf 'WALLPAPER=%s\n' "${mode^^}"

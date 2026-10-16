@@ -1,0 +1,13 @@
+name: Wallpaper mode observation
+on:
+  pull_request:
+    paths: ['desired/host/zenbook/bin/wp', 'desired/host/zenbook/bin/pc-health', 'tests/test-wallpaper-state.py', '.github/workflows/wallpaper-state.yml']
+  push:
+    branches: [main]
+    paths: ['desired/host/zenbook/bin/wp', 'desired/host/zenbook/bin/pc-health', 'tests/test-wallpaper-state.py', '.github/workflows/wallpaper-state.yml']
+jobs:
+  private-wallpaper-state:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/test-wallpaper-state.py

@@ -130,6 +130,7 @@ xorg-server
 xorg-xev
 xorg-xinit
 xorg-xinput
+xorg-xprop
 xorg-xset
 xprintidle
 zam-plugins-lv2

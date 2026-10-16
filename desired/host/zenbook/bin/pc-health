@@ -71,6 +71,39 @@ feature_keyring() {
     esac
 }
 
+feature_wallpaper() {
+    local base=${XDG_RUNTIME_DIR:-} root file dir version mode display server pixmap extra xpid xstat props
+    local -a fields ids
+    root="$base/arch-blueprint/wp"; file="$root/last.tsv"
+    if [[ "$base" != /* || ! -f "$file" ]]; then
+        feature_unavailable 'Wallpaper saat ini' 'mode sesi belum tercatat; tetap gunakan wp on/off sesuai pilihan'
+        return
+    fi
+    for dir in "$base" "$base/arch-blueprint" "$root" "$file"; do
+        if [[ -L "$dir" || $(stat -c '%u' -- "$dir" 2>/dev/null) != "$UID" ]]; then
+            feature_unavailable 'Wallpaper saat ini' 'pemilik/symlink state tidak valid'; return
+        fi
+    done
+    if [[ $(stat -c '%a' -- "$file") != 600 ]] || ! IFS=$'\t' read -r version mode display server pixmap extra < "$file" \
+        || [[ "$version" != 1 || ! "$mode" =~ ^(ON|OFF)$ || -n "$extra" || "$display" != "${DISPLAY:-}" || ! "$pixmap" =~ ^0x[0-9a-fA-F]+$ ]]; then
+        feature_unavailable 'Wallpaper saat ini' 'state tidak valid / DISPLAY berbeda'; return
+    fi
+    if [[ ! ${DISPLAY:-} =~ ^:([0-9]+)(\.[0-9]+)?$ ]] || ! read -r xpid < "/tmp/.X${BASH_REMATCH[1]}-lock" \
+        || [[ ! "$xpid" =~ ^[0-9]+$ || ! -r /proc/$xpid/stat ]]; then
+        feature_unavailable 'Wallpaper saat ini' 'identitas server X11 tidak tersedia'; return
+    fi
+    xstat=$(<"/proc/$xpid/stat"); read -ra fields <<< "${xstat##*) }"
+    if [[ ${#fields[@]} -lt 20 || ${fields[0]} == Z || "$server" != "$(</proc/sys/kernel/random/boot_id):$xpid:${fields[19]}" ]]; then
+        feature_unavailable 'Wallpaper saat ini' 'state berasal dari sesi X11/boot lain'; return
+    fi
+    props=$(LC_ALL=C timeout 3s xprop -root _XROOTPMAP_ID ESETROOT_PMAP_ID 2>/dev/null)
+    mapfile -t ids < <(printf '%s\n' "$props" | sed -nE 's/^(_XROOTPMAP_ID|ESETROOT_PMAP_ID)\(PIXMAP\): pixmap id # (0x[0-9a-fA-F]+)$/\2/p')
+    if [[ ${#ids[@]} != 2 || ${ids[0]} != "$pixmap" || ${ids[1]} != "$pixmap" ]]; then
+        feature_unavailable 'Wallpaper saat ini' 'pixmap berubah di luar wp / query gagal'; return
+    fi
+    printf 'Wallpaper saat ini : %s (state wp cocok dengan pixmap X11 sesi ini)\n' "$mode"
+}
+
 features() {
     local value profile state line unit_on epp_values vram_status
     printf '\n===== STATUS FITUR =====\n'
@@ -102,7 +135,7 @@ features() {
         feature_unavailable 'VRAM' "${vram_status%%$'\n'*}"
     fi
     printf 'Wallpaper : AUTO saat startx\n'
-    feature_unavailable 'Wallpaper saat ini' 'wp belum punya pembaca status native; tidak menebak ON/OFF'
+    feature_wallpaper
     feature_cli 'Lampu keyboard' '' 'KBD=' "$HOME/bin/kbd"
     feature_cli 'Warna hangat' '' 'MALAM=' "$HOME/bin/malam"
     feature_cli 'Baca hitam-putih' 'MANUAL | ' 'BACA=' "$HOME/bin/baca"
