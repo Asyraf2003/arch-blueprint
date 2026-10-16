@@ -420,6 +420,8 @@ class Framing:
             raise Unavailable('detektor bingkai CPU tidak dapat dimuat.')
         self.view = (.5, .5, 1.)
         self.target = self.view
+        self.previous_target = self.view
+        self.speed = (0., 0., 0.)
         self.face = None
         self.gray = self.points = None
         self.last_seen = self.last_scan = self.last_update = None
@@ -494,18 +496,28 @@ class Framing:
             cx = min(1-size/2, max(size/2, x+w/2))
             cy = min(1-size/2, max(size/2, y+h/2+.15*size))
             self.target, self.state = (cx, cy, size), 'TRACKING'
+        self.advance(now)
+
+    def advance(self, now):
+        """Speed-adaptive low-pass: steady at rest, shorter lag during motion."""
         dt = 1/30 if self.last_update is None else min(.1, max(0., now - self.last_update))
         self.last_update = now
-        alpha = -math.expm1(-dt / .12)
-        next_view = []
-        for old, target in zip(self.view, self.target):
-            delta = target - old
-            # No distance gate: small continuous movement starts adjusting on
-            # its next detection, rather than waiting for a large accumulated
-            # difference and then visibly catching up. Easing limits jitter.
-            limit = .45 * dt
-            step = min(limit, max(-limit, alpha * delta))
+        if not dt:
+            return
+        derivative_alpha = 1 / (1 + .05 / dt)
+        next_view, speeds = [], []
+        for i, (old, target, previous, speed) in enumerate(zip(
+                self.view, self.target, self.previous_target, self.speed)):
+            speed += derivative_alpha * ((target-previous)/dt - speed)
+            cutoff = min(15., 2. + 18.*abs(speed))
+            alpha = 1 / (1 + 1/(2*math.pi*cutoff*dt))
+            # Normalized image coordinates, not physical cm or a claimed
+            # zero-latency prediction. No extrapolation beyond measured target.
+            limit = (1.8 if i < 2 else .95) * dt
+            step = min(limit, max(-limit, alpha * (target-old)))
             next_view.append(old + step)
+            speeds.append(speed)
+        self.previous_target, self.speed = self.target, tuple(speeds)
         cx, cy, size = next_view
         size = min(1., max(2/3, size))
         self.view = (min(1-size/2, max(size/2, cx)),
@@ -514,11 +526,16 @@ class Framing:
     def render(self, cv, frame):
         height, width = frame.shape[:2]
         cx, cy, size = self.view
-        if size > .9999:
+        if size == 1.:
             return frame
-        x0, y0 = round((cx-size/2)*width), round((cy-size/2)*height)
-        x1, y1 = round((cx+size/2)*width), round((cy+size/2)*height)
-        return cv.resize(frame[y0:y1, x0:x1], (width, height), interpolation=cv.INTER_LINEAR)
+        # One continuous isotropic map; rounding each crop edge separately
+        # makes fine pans step and changes aspect/zoom in whole-pixel jumps.
+        matrix = cv.getRotationMatrix2D((0., 0.), 0., size)
+        matrix[0, 2] = (cx-size/2)*width + (size-1)/2
+        matrix[1, 2] = (cy-size/2)*height + (size-1)/2
+        return cv.warpAffine(frame, matrix, (width, height),
+                             flags=cv.INTER_LINEAR | cv.WARP_INVERSE_MAP,
+                             borderMode=cv.BORDER_REPLICATE)
 
 
 def effects(cv, np, net, frame, enabled, framing, now):

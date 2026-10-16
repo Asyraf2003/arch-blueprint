@@ -60,7 +60,7 @@ class FramingTests(unittest.TestCase):
             self.assertLessEqual(cx+size/2, 1+1e-9)
             self.assertGreaterEqual(cy-size/2, -1e-9)
             self.assertLessEqual(cy+size/2, 1+1e-9)
-            self.assertLessEqual(max(abs(a-b) for a,b in zip(previous,tracker.view)), .45/30+1e-9)
+            self.assertLessEqual(max(abs(a-b) for a,b in zip(previous,tracker.view)), 1.8/30+1e-9)
             previous = tracker.view
         self.assertEqual(tracker.state, 'TRACKING')
         self.assertGreater(tracker.view[0], .6)
@@ -71,6 +71,45 @@ class FramingTests(unittest.TestCase):
         w=round((cx+size/2)*320)-round((cx-size/2)*320)
         h=round((cy+size/2)*180)-round((cy-size/2)*180)
         self.assertLess(abs(w/h-320/180), .025)
+
+    def test_subpixel_pan_has_intermediate_images_instead_of_integer_crop_jump(self):
+        tracker=self.tracker()
+        frame=np.zeros((180,320,3),np.uint8);frame[:,160:]=255
+        images=[]
+        for shift in (0., .2, .4, .6):
+            tracker.view=(.5+shift/320,.5,.8)
+            images.append(tracker.render(cv,frame))
+        # All shifts below one pixel must produce distinct edge positions.
+        for a,b in zip(images,images[1:]):self.assertTrue(np.any(a!=b))
+        # The floating map has the same scale in x/y; no independently rounded
+        # left/right/top/bottom crop edges.
+        with patch.object(cv,'warpAffine',wraps=cv.warpAffine) as warp:
+            tracker.render(cv,frame)
+        matrix=warp.call_args.args[1]
+        self.assertEqual(matrix[0,0],matrix[1,1])
+        self.assertEqual(matrix[0,1],0)
+
+    def test_adaptive_motion_keeps_up_with_ramp_without_overshoot(self):
+        tracker=self.tracker();tracker.view=(.5,.5,.75)
+        tracker.target=tracker.previous_target=tracker.view
+        errors=[]
+        for i in range(1,31):
+            target=.5+.12*i/30
+            tracker.target=(target,.5,.75);tracker.advance(i/30)
+            self.assertLessEqual(tracker.view[0],target+1e-9)
+            if i>8:errors.append(target-tracker.view[0])
+        # <2 frames of following error for this known 0.12-width/sec path.
+        self.assertLess(max(errors),.12*2/30)
+
+    def test_adaptive_rest_damps_small_alternating_noise(self):
+        tracker=self.tracker();tracker.view=(.5,.5,.8)
+        tracker.target=tracker.previous_target=tracker.view
+        positions=[]
+        for i in range(120):
+            tracker.target=(.5+(.0005 if i%2 else -.0005),.5,.8)
+            tracker.advance(i/30)
+            if i>30:positions.append(tracker.view[0])
+        self.assertLess(max(positions)-min(positions),.0004)
 
     def test_detection_is_bounded_and_loss_widens(self):
         tracker = self.tracker(); frame=np.zeros((180,320,3),np.uint8)

@@ -19,7 +19,15 @@ The detector reads a 384px-wide image at most once per120ms. A nearby face stays
 the primary subject while tracking; initial/reacquired subject uses largest face.
 This is proximity selection, not recognition or a promise to exclude other people.
 Target face height28% of crop, maximum1.5x digital zoom; output remains1920x1080.
-Crop/pan uses time-based easing and a bounded movement rate. Small movement has
+Crop/pan uses speed-adaptive low-pass smoothing and a bounded movement rate.
+A filtered target derivative raises cutoff from2Hz toward15Hz during fast motion;
+normalized movement limits are1.8 frame-width/height per second for pan and.95
+frame-scale per second for zoom. These are image coordinates, not cm/Mach.
+At rest it damps small noise, with no target extrapolation/overshoot. The
+controller is a small local 1€-style speed-adaptive filter, not a new framework.
+Rendering uses one floating-point isotropic affine sample map instead of rounding
+each ROI edge; fine pans can produce intermediate subpixel images without
+aspect/zoom steps from integer crop edges. Small movement has
 no distance deadzone: it starts adjusting on the next valid motion update.
 Between Haar detections, sparse Lucas-Kanade optical flow tracks up to32 points
 in the primary face on each processed frame. One previous384px grayscale image
@@ -66,7 +74,7 @@ state is not copied as recovery input; the new broker starts framing OFF.
 
 ## Evidence and remaining proof
 
-Thirteen synthetic framing tests,32 broker tests,10 camera-system recovery tests,
+Sixteen synthetic framing tests,32 broker tests,10 camera-system recovery tests,
 31 mic/dispatch tests and6 read-only health tests pass. They cover model rejection,
 crop bounds/aspect/zoom/slew, face loss, primary selection, empty scenes,
 next-frame small-retreat optical motion, missing primitives and lost points,
@@ -95,9 +103,27 @@ updates on the next frame without another Haar detection.
 Current flow update was deployed only with native IDLE/no app readers, preserving
 operator blurON/framingON, no physical capture; native model/ownership/IR and full
 CLI receipt MATCH. Private flow-deploy.json/flow-summary.json and prior broker
-backup share camera-framing-proof.gn5wtaby. Retrial request sent; not GREEN,
+backup share camera-framing-proof.gn5wtaby. This flow-only candidate was still
+rejected by the operator as delayed and unnatural.
+
+Latest refinement uses adaptive smoothing plus fractional affine rendering,
+without changing detection/model/capture rates or training.16 framing tests
+PASS, including fractional0.2px pans, synthetic ramp following without overshoot
+and stationary-noise damping;32 broker regressions PASS. On one synthetic legal
+0.12-width/sec path, worst following error after startup decreased from3.122 to
+1.160 frames; this is controller error, not measured end-to-end camera latency.
+In-memory processing90frames per existing clip: median23.60/17.91ms,
+p9536.33/26.33ms, maximum40.00/33.40ms. No media saved/uploaded.
+
+Adaptive update applied after IDLE/no-reader and old-hash checks, restoring prior
+blurON/framingON. Native ownership/IR/model and full CLI receipt MATCH.
+Private adaptive-summary.json/adaptive-deploy.json and
+zenbook-camera-before-adaptive share the same proof directory. Latest operator
+naturalness/stop-start trial request sent; not GREEN,
 not in helpme until accepted. AI speaker listening remains separately deferred.
 
-Sources: [OpenCV optical flow](https://docs.opencv.org/4.x/d4/dee/tutorial_optical_flow.html),
+Sources: [speed-adaptive filtering research](https://gery.casiez.net/1euro/),
+[OpenCV affine/interpolation](https://docs.opencv.org/4.x/da/d54/group__imgproc__transform.html),
+[OpenCV optical flow](https://docs.opencv.org/4.x/d4/dee/tutorial_optical_flow.html),
 [OpenCV cascade classifier](https://docs.opencv.org/4.x/db/d28/tutorial_cascade_classifier.html),
 [pinned model and embedded license](https://github.com/opencv/opencv/blob/4.13.0/data/haarcascades/haarcascade_frontalface_alt2.xml).
