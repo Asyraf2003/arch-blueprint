@@ -3,4 +3,5 @@ debtap
 howdy-git
 pamtester
 python-dlib
+qrcp-bin
 yay

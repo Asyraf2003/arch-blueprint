@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Temporary private-LAN transfers; qrcp owns HTTP, OpenCV renders local QR."""
+import base64
+from contextlib import ExitStack
+import html
+import ipaddress
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+
+class Unavailable(Exception):
+    pass
+
+
+def usage(receive=False):
+    if receive:
+        print('terima <folder> : terima file dari browser HP ke subfolder baru')
+        print('Contoh: terima ~/download')
+    else:
+        print('kirim <file> : kirim satu file ke browser HP')
+        print('Contoh: kirim ~/download/contoh.pdf')
+    print('QR dibuka di browser laptop. HP harus pada jaringan Wi-Fi pribadi yang sama.')
+    print('HTTP lokal; tidak melalui cloud. Selesai otomatis; Ctrl+C membatalkan.')
+
+
+def checked_path(path, directory=False):
+    path = Path(os.path.abspath(Path(path).expanduser()))
+    if any(p.is_symlink() for p in (path, *path.parents)):
+        raise Unavailable('path/salah satu parent berupa symlink')
+    if directory:
+        if not path.is_dir() or path.stat().st_uid != os.getuid():
+            raise Unavailable('folder tujuan harus sudah ada dan dimiliki pengguna')
+    elif not path.is_file():
+        raise Unavailable('pilih satu file biasa yang sudah ada; bukan folder/device')
+    return path
+
+
+def select_address(addresses, defaults, physical):
+    candidates = []
+    networks = [ipaddress.ip_network(n) for n in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')]
+    for item in addresses:
+        name = item['ifname']
+        if name != 'bp-hotspot0' and name not in physical:
+            continue
+        for address in item.get('addr_info', []):
+            if address.get('family') != 'inet' or address.get('scope') != 'global':
+                continue
+            ip = ipaddress.ip_address(address['local'])
+            if any(ip in net for net in networks):
+                candidates.append((name, str(ip)))
+    hotspot = [x for x in candidates if x[0] == 'bp-hotspot0']
+    preferred = hotspot or [x for x in candidates if x[0] in defaults] or candidates
+    if len(preferred) != 1:
+        raise Unavailable('perlu satu alamat LAN IPv4 pribadi yang jelas; hotspot atau Wi-Fi/Ethernet aktif')
+    return preferred[0]
+
+
+def network():
+    addresses = json.loads(subprocess.check_output(['ip', '-j', '-4', 'address', 'show', 'up'], timeout=5))
+    routes = json.loads(subprocess.check_output(['ip', '-j', '-4', 'route', 'show', 'default'], timeout=5))
+    physical = {p.name for p in Path('/sys/class/net').iterdir() if (p/'device').exists()}
+    return select_address(addresses, {x.get('dev') for x in routes}, physical)
+
+
+def runtime_root():
+    value = os.environ.get('XDG_RUNTIME_DIR', '')
+    root = Path(value)
+    if not root.is_absolute():
+        raise Unavailable('XDG_RUNTIME_DIR tidak tersedia')
+    for path in (root, root/'arch-blueprint'):
+        if path.is_symlink() or (path.exists() and (not path.is_dir() or path.stat().st_uid != os.getuid())):
+            raise Unavailable('runtime bukan direktori pribadi milik pengguna')
+    target = root/'arch-blueprint'
+    target.mkdir(mode=0o700, exist_ok=True)
+    return target
+
+
+def qr_page(url, label, work):
+    import cv2
+    matrix = cv2.QRCodeEncoder_create().encode(url)
+    matrix = cv2.copyMakeBorder(matrix, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255)
+    ok, encoded = cv2.imencode('.png', matrix)
+    if not ok:
+        raise Unavailable('gagal merender QR lokal')
+    picture = base64.b64encode(encoded.tobytes()).decode('ascii')
+    page = work/'qr.html'
+    page.write_text('<!doctype html><html lang="id"><meta charset="utf-8">'
+                    '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; form-action \'none\'">'
+                    '<title>Transfer Android</title><style>body{background:#111318;color:#eee;font:18px sans-serif;text-align:center;padding:3vh 1em}'
+                    'main{max-width:640px;margin:auto}img{width:360px;max-width:90%;image-rendering:pixelated;background:white}'
+                    'code{overflow-wrap:anywhere;font-size:14px;color:#aaa}</style><main><h1>'+html.escape(label)+
+                    '</h1><p>Scan QR dengan HP pada Wi-Fi pribadi yang sama.</p><img alt="QR transfer" src="data:image/png;base64,'+
+                    picture+'"><p>File dipindahkan lewat HTTP lokal, tanpa cloud.</p><p>QR berlaku selama perintah di terminal berjalan.</p><code>'+
+                    html.escape(url)+'</code></main></html>')
+    return page, matrix
+
+
+def stop_child(child):
+    if child is None or child.poll() is not None:
+        return
+    os.killpg(child.pid, signal.SIGINT)
+    try:
+        child.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        os.killpg(child.pid, signal.SIGKILL)
+        child.wait(timeout=3)
+
+
+def transfer(path, receive, iface, address, root, provider, opener, duration=900, ready=None):
+    # New private inbox avoids overwriting existing files and receiving through
+    # pre-existing symlinks. Incomplete inboxes are retained, never called PASS.
+    inbox = None
+    complete = False
+    child = None
+    if receive:
+        inbox = Path(tempfile.mkdtemp(prefix='terima-', dir=path))
+        (inbox/'.INCOMPLETE').write_text('Transfer belum terverifikasi selesai.\n')
+    try:
+        with tempfile.TemporaryDirectory(prefix='transfer.', dir=root) as temp, ExitStack() as cleanup:
+            work = Path(temp)
+            scratch = work/'scratch'; scratch.mkdir(mode=0o700)
+            token = secrets.token_urlsafe(24)
+            with socket.socket() as reservation:
+                reservation.bind((address, 0))
+                port = reservation.getsockname()[1]
+            url = f'http://{address}:{port}/{"receive" if receive else "send"}/{token}'
+            page, _ = qr_page(url, 'Terima file dari HP' if receive else 'Kirim '+path.name, work)
+            config = work/'config.json'
+            config.write_text(json.dumps({'interface': iface, 'bind': address, 'port': port,
+                                          'path': token, 'keepAlive': False,
+                                          'output': str(inbox) if receive else str(scratch)}))
+            # Native parent-death signal closes the listener even if this
+            # controller is killed and Python cannot run its finally clauses.
+            command = ['setpriv', '--pdeathsig', 'KILL', provider, '--config', str(config), '--interface', iface, '--bind', address,
+                       '--port', str(port), '--path', token]
+            command += ['receive', '--output', str(inbox)] if receive else ['send', '--', str(path)]
+            env = {k: v for k, v in os.environ.items() if not k.startswith('QRCP_')}
+            with (work/'provider.log').open('w+') as log:
+                child = subprocess.Popen(command, cwd=scratch, env=env, stdin=subprocess.DEVNULL,
+                                         stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                cleanup.callback(stop_child, child)
+                started = time.monotonic()
+                while True:
+                    log.seek(0); report = log.read(131072)
+                    if url in report:
+                        break
+                    if child.poll() is not None or time.monotonic()-started > 8:
+                        raise Unavailable('server transfer tidak siap: '+report[-1000:].strip())
+                    time.sleep(.05)
+                # Never use qrcp --browser: its /qr endpoint reveals the token to
+                # the LAN. The QR is instead a local file, with existing OpenCV.
+                opener(page.as_uri())
+                print(f'Jaringan : {iface} ({address})', flush=True)
+                print('Scan QR di browser laptop; Ctrl+C untuk membatalkan.', flush=True)
+                if ready:
+                    ready(url, child)
+                try:
+                    result = child.wait(timeout=duration)
+                except subprocess.TimeoutExpired as exc:
+                    raise Unavailable('batas sesi 15 menit tercapai; transfer dihentikan') from exc
+                log.seek(0); report = log.read()
+                if result != 0:
+                    raise Unavailable('provider transfer gagal: '+report[-1000:].strip())
+                if receive:
+                    if 'File transfer completed' not in report or 'Upload error:' in report or 'Unable to ' in report:
+                        raise Unavailable('upload tidak dilaporkan lengkap; file parsial dipertahankan')
+                    (inbox/'.INCOMPLETE').unlink()
+                    complete = True
+                    print('Terima selesai : '+str(inbox))
+                else:
+                    # qrcp does not acknowledge the phone saving/verifying bytes.
+                    print('Sesi kirim selesai; periksa file yang diterima di HP.')
+    finally:
+        if inbox is not None and not complete:
+            if set(inbox.iterdir()) == {inbox/'.INCOMPLETE'}:
+                (inbox/'.INCOMPLETE').unlink(); inbox.rmdir()
+            else:
+                print('Upload belum lengkap; periksa : '+str(inbox), file=sys.stderr)
+
+
+def run(args):
+    receive = bool(args and args[0] == '--receive')
+    if receive:
+        args = args[1:]
+    if not args or args in (['-h'], ['--help']):
+        usage(receive); return 0
+    if len(args) != 1:
+        usage(receive); return 2
+    if os.geteuid() == 0:
+        raise Unavailable('jalankan sebagai pengguna biasa')
+    if not os.environ.get('DISPLAY'):
+        raise Unavailable('perlu sesi grafis untuk QR di browser')
+    path = checked_path(args[0], directory=receive)
+    for name in ('qrcp', 'ip', 'xdg-open', 'setpriv'):
+        if not shutil.which(name):
+            raise Unavailable(name+' belum tersedia')
+    iface, address = network()
+    def opener(uri):
+        subprocess.run(['xdg-open', uri], check=True, timeout=10,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    transfer(path, receive, iface, address, runtime_root(), shutil.which('qrcp'), opener)
+    return 0
+
+
+if __name__ == '__main__':
+    os.umask(0o077)
+    def interrupted(signum, frame):
+        raise KeyboardInterrupt()
+    signal.signal(signal.SIGTERM, interrupted)
+    signal.signal(signal.SIGHUP, interrupted)
+    try:
+        raise SystemExit(run(sys.argv[1:]))
+    except KeyboardInterrupt:
+        print('Transfer dibatalkan; server ditutup.', file=sys.stderr)
+        raise SystemExit(130)
+    except (Unavailable, OSError, subprocess.SubprocessError, ValueError, ImportError) as error:
+        print('UNAVAILABLE: '+str(error), file=sys.stderr)
+        raise SystemExit(1)

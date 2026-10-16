@@ -14,6 +14,19 @@
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 34 dari 59 baris relevan memiliki status utama G, sekitar58%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti34fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
+### Android berbagi file — Issue84 / feat/zenbook-android-transfer
+
+- [x] Operator memilih Android, QR/browser tanpa aplikasi HP, jaringan pribadi. CLI terpisah kirim FILE / terima FOLDER, tanpa argumen petunjuk; foto/file unggahan dipilih di HP.
+- [x] qrcp-bin0.11.7-1 AUR/upstream checksum diperiksa, dibangun lalu dipasang lewat pacman. Provider masuk foreign manifest, tidak menambah service/library QR; OpenCV existing dipakai untuk QR lokal.
+- [x] Route192bit baru per sesi; satu alamat LAN pribadi, hotspot existing diprioritaskan. Tidak mengubah Wi-Fi/firewall/QoS. Server berhenti setelah transfer, Ctrl+C atau batas15menit; parent-death native juga menutup listener.
+- [x] Local-file QR page menghindari endpoint QR publik upstream. Config sementara/env override dibersihkan; working directory kosong privat karena upstream mendaftarkan kedua arah. HTTP bukan TLS/pairing atau sandbox klien jahat.
+- [x]11 tes native loopback PASS pada binary upstream dan paket terpasang: byte send/receive, nama kembar/traversal, QR decode, /qr404, cancel/timeout/browser failure, partial marker, killed-parent cleanup.
+- [x] Source/live/CLI receipt2839c1d55287a2285d7a00d574aaac877120de9617a94e7ba7cea1f6c4c1a46a MATCH. Dua CLI baru saja dipasang; helpme dan kontrol lain dipertahankan. Proof privat transfer-deploy.1724xmnq.
+- [ ] Operator A kirim ~/download/uji-kirim-zenbook.txt -> scan/unduh/buka; B terima ~/download -> scan/pilih file HP/unggah; C Ctrl+C sebelum scan. Pertanyaan sudah dikirim, termasuk tampilan QR. Tidak ada LAN listener aktif akibat deployment.
+- [ ] Setelah diterima, append kirim/terima di bagian paling bawah helpme. Jangan mengklaim berhasil di Android atau menaikkan progres dari loopback saja. Dokumen diterima disimpan dalam subfolder baru; partial ditandai .INCOMPLETE, tidak ditimpa/dihapus otomatis.
+
+Lifecycle/recovery/provider: desired/host/zenbook/transfer/README.md. ds/rclone tetap cloud sync existing, tidak dibuat ulang.
+
 ### GPU video HD — Issue82 / ready PR83 / feat/zenbook-video-proof
 
 - [x] Native Mesa/libva/radeonsi sudah tersedia; tidak memasang paket atau menambah CLI/flags browser. Provider tetap dependency pacman melalui manifest existing, bukan state baru di luar blueprint.
@@ -116,14 +129,14 @@ Pindah sesi tidak wajib. Jika memilih sesi baru, gunakan instruksi ini agar tida
 ```text
 Lanjutkan proyek di /home/asyraf/projects/arch-blueprint-features,
 Gunakan branch aktif yang dicatat pada OPERATOR CHECKPOINT di CURRENT_STATE.md.
-Checkpoint saat ini feat/zenbook-video-proof / PR83, Issue82; parent PR81 (wallpaper reader), PR79 (emoji), PR78 (TaskFirst), PR77 (keyring), PR76 (clean), PR74 (health), PR71 (emoji), PR69 (IR), PR67 (input).
+Checkpoint saat ini feat/zenbook-android-transfer / Issue84; parent PR83 (GPU proof), PR81 (wallpaper reader), PR79 (emoji), PR78 (TaskFirst), PR77 (keyring), PR76 (clean), PR74 (health), PR71 (emoji), PR69 (IR), PR67 (input).
 Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md, dan bagian
 “Ringkasan untuk operator” docs/32-zenbook-feature-checklist.md.
 TaskFirst ON otomatis dan diterima setelah regresi/proof dan uji OFF/ON/OFF baru.
 Smart Wi-Fi tetap aktif dan diterima; jangan ulang discovery atau ubah GREEN.
 Keyring dan TaskFirst otomatis diterima; pertahankan versi/current state terbaru.
 Emoji rapi diterima, clean system y PASS, output pc-health hardware PASS.
-Reader wallpaper diterima; GPU lokal H264 dan Brave VaapiVideoDecoder/true terbukti. Uji selesai; monitor eksternal tidak tersedia. Berikutnya Android QR/browser; CLI sedang dipilih operator.
+Reader wallpaper diterima; GPU lokal H264 dan Brave VaapiVideoDecoder/true terbukti. Uji selesai; monitor eksternal tidak tersedia. Android QR/browser sudah dipasang, tunggu uji A/B/C yang sudah dikirim; helpme belum ditambah.
 Pertahankan versi TaskFirst terbaru yang diterima; hasil ping belum membuktikan
 RTT gain. Tidak ada panggilan/download yang perlu saya pertahankan.
 helpme: judul kelompok lalu perintah : fungsi; on/off satu baris.
@@ -288,7 +301,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Airplane mode | Quick Settings | N operator tidak perlu wrapper | wifi/bt existing | Tidak dibuat | Operator memilih wifi/bt sudah cukup | Rendah | — |
 | USB4 | Host/router Windows, specs ASUS | G host/security=user | Native kernel USB-C/Thunderbolt | usb4 bila diperlukan | Dock/auth/throughput nyata | Sedang | 3 |
 | External display | Project UI dan port | H HDMI/DP/eDP | RandR | Belum dibuat | Operator tidak punya monitor/TV saat ini; mode/hotplug/restore belum diuji | Sedang | 2 menunggu perangkat |
-| File/Nearby sharing | UI; ASUS Switch | U cloud existing, peer belum | ds/rclone existing; SFTP/LAN bila perlu | ds existing, kirim opsional | Peer/auth/protokol/arah | Sedang | 3 |
+| File/Nearby sharing | UI; ASUS Switch | U; Android QR deployed/local11tests PASS, operator pending | qrcp HTTP private-LAN + local OpenCV QR; ds cloud tetap | kirim FILE / terima FOLDER | Actual Android A/B/C, browser QR dan lifecycle lanjut; bukan Quick Share protocol | Sedang | 3 aktif #84 |
 | ScreenXpert window UX | Model mencantumkan app | G/U tiling/switch/desktop existing | Openbox/wmctrl | Existing shortcuts | Subfitur spesifik belum dibuktikan | Rendah | — |
 | ScreenPad/Duo | Tidak terbukti pada unit | N NumberPad bukan ScreenPad | Tidak ada | Tidak dibuat | Jangan menyalin fitur model lain | — | — |
 | GlideX | Model mencantumkan app | V | Provider berbagi layar sesuai peer | Belum dipilih | Android/iOS/PC, arah kontrol, audio/input | Sedang–tinggi | 3 |

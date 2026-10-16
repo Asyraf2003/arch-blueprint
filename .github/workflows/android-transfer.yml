@@ -1,0 +1,20 @@
+name: Temporary Android transfer
+on:
+  pull_request:
+    paths: ['desired/host/zenbook/bin/kirim', 'desired/host/zenbook/bin/terima', 'tests/test-android-transfer.py', '.github/workflows/android-transfer.yml']
+  push:
+    branches: [main]
+    paths: ['desired/host/zenbook/bin/kirim', 'desired/host/zenbook/bin/terima', 'tests/test-android-transfer.py', '.github/workflows/android-transfer.yml']
+jobs:
+  native-loopback-transfer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Existing-provider fixture dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-opencv
+          curl -fsSL https://github.com/claudiodangelis/qrcp/releases/download/v0.11.7/qrcp_0.11.7_linux_amd64.tar.gz -o /tmp/qrcp.tar.gz
+          echo '84220cc93e6e33ba63658b46619c9946c65a86d62ba063d4eac5be34753e786e  /tmp/qrcp.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/qrcp.tar.gz -C /tmp qrcp
+      - run: QRCP_TEST_PROVIDER=/tmp/qrcp /usr/bin/python3 -B tests/test-android-transfer.py
