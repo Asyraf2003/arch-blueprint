@@ -399,6 +399,16 @@ class Routing(unittest.TestCase):
             run.assert_not_called()
         self.assertFalse(self.calls)
 
+    def test_framing_dispatch_preserves_audio_and_rejects_internal_commands(self):
+        helper=self.root/'camera';helper.write_text('#!/bin/true\n');helper.chmod(0o755)
+        with patch.object(ai,'CAMERA',helper),patch.object(ai.subprocess,'run',return_value=SimpleNamespace(returncode=0)) as run:
+            self.assertEqual(ai.run(['bingkai','on']),0)
+            run.assert_called_once_with([str(helper),'bingkai','on'],check=False)
+            run.reset_mock()
+            with contextlib.redirect_stdout(io.StringIO()): self.assertEqual(ai.run(['bingkai','start']),2)
+            run.assert_not_called()
+        self.assertFalse(self.calls)
+
 
 if __name__ == '__main__':
     unittest.main()

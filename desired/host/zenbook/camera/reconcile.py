@@ -17,6 +17,8 @@ BIN = HERE.parent / 'bin'
 RULE_NAME = '71-zenbook-camera-ai.rules'
 RULE = Path('/etc/udev/rules.d') / RULE_NAME
 ASSETS = Path.home() / 'bin/.ai'
+ASSET_NAMES = ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model',
+               'haarcascade_frontalface_alt2.xml', 'framing-model.json')
 STATE = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state'))) / 'arch-blueprint/camera-system'
 GROUP = 'blueprint-camera'
 RGB = 'pci-0000:63:00.4-usb-0:1:1.0'
@@ -109,11 +111,14 @@ def preflight():
     metadata = json.loads((HERE / 'model.json').read_text())
     if sha(HERE / 'selfie_segmenter_landscape.tflite') != metadata['sha256']:
         raise RuntimeError('checksum model canonical salah.')
+    framing = json.loads((HERE / 'framing-model.json').read_text())
+    if sha(HERE / 'haarcascade_frontalface_alt2.xml') != framing['sha256']:
+        raise RuntimeError('checksum detektor bingkai canonical salah.')
     if RULE.is_symlink() or RULE.exists() and sha(RULE) != sha(HERE / RULE_NAME):
         raise RuntimeError('rule live berbeda; review drift sebelum apply.')
     if ASSETS.is_symlink():
         raise RuntimeError('direktori model live berupa symlink.')
-    for name in ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model'):
+    for name in ASSET_NAMES:
         target = ASSETS / name
         if target.is_symlink() or target.exists() and sha(target) != sha(HERE / name):
             raise RuntimeError('asset live berbeda; review drift: ' + str(target))
@@ -134,7 +139,7 @@ def verify(items=None):
         raise RuntimeError('group capture harus tanpa anggota/login operator.')
     if not RULE.is_file() or sha(RULE) != sha(HERE / RULE_NAME):
         raise RuntimeError('rule camera canonical belum diterapkan.')
-    for name in ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model'):
+    for name in ASSET_NAMES:
         if not (ASSETS / name).is_file() or sha(ASSETS / name) != sha(HERE / name):
             raise RuntimeError('model/metadata/license belum cocok: ' + name)
     for item in items:
@@ -221,7 +226,7 @@ def apply():
         if group.gr_mem or group.gr_gid in os.getgroups() or os.getgid() == group.gr_gid:
             raise RuntimeError('group capture tidak private; tidak mengubah keanggotaan user.')
         ASSETS.mkdir(parents=True, exist_ok=True, mode=0o700)
-        for name in ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model'):
+        for name in ASSET_NAMES:
             target = ASSETS / name
             if not target.exists():
                 temporary = target.with_name(target.name + '.candidate')

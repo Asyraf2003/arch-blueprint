@@ -144,6 +144,7 @@ features() {
     feature_cli 'Mic AI' 'MANUAL | ' 'AI_MIC=' "$HOME/bin/ai" mic
     feature_cli 'Audio diterima AI' 'MANUAL | ' 'AI_SPEAKER=' "$HOME/bin/ai" speaker
     feature_cli 'Kamera AI' 'saat dipakai | ' 'AI_CAMERA=' "$HOME/bin/ai" kamera
+    feature_cli 'Bingkai kamera' 'MANUAL | ' 'AI_FRAMING=' "$HOME/bin/ai" bingkai
     feature_cli 'Hotspot' 'MANUAL | ' 'HOTSPOT=' "$HOME/bin/hotspot"
     value=$(timeout 4s nmcli -g WIFI general 2>/dev/null)
     case "$value" in

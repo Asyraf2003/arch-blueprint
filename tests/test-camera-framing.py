@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Synthetic crop/selection/control regressions; no physical camera or media."""
+import contextlib
+import importlib.machinery
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+import cv2 as cv
+import numpy as np
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[1]
+loader = importlib.machinery.SourceFileLoader('framing_camera', str(ROOT/'desired/host/zenbook/bin/zenbook-camera'))
+spec = importlib.util.spec_from_loader(loader.name, loader)
+cam = importlib.util.module_from_spec(spec)
+loader.exec_module(cam)
+MODEL = ROOT/'desired/host/zenbook/camera/haarcascade_frontalface_alt2.xml'
+
+
+class FramingTests(unittest.TestCase):
+    def tracker(self, faces=((270, 50, 38, 38),)):
+        with patch.object(cam, 'FACE_MODEL', MODEL):
+            result = cam.Framing(cv)
+        result.detector = Mock()
+        result.detector.detectMultiScale.return_value = np.array(faces).reshape(-1, 4)
+        return result
+
+    def test_pinned_model_is_a_loadable_native_cascade(self):
+        with patch.object(cam, 'FACE_MODEL', MODEL):
+            self.assertFalse(cam.Framing(cv).detector.empty())
+
+    def test_corrupt_model_refuses_before_native_load(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            model = Path(tmp)/'bad.xml'; model.write_text('corrupt')
+            with patch.object(cam, 'FACE_MODEL', model), self.assertRaisesRegex(cam.Unavailable, 'checksum'):
+                cam.Framing(cv)
+
+    def test_moving_face_is_centered_with_bounded_smooth_aspect_crop(self):
+        tracker = self.tracker()
+        frame = np.zeros((180, 320, 3), np.uint8)
+        previous = tracker.view
+        for i in range(120):
+            tracker.update(cv, frame, i/30)
+            cx, cy, size = tracker.view
+            self.assertGreaterEqual(size, 2/3)
+            self.assertLessEqual(size, 1)
+            self.assertGreaterEqual(cx-size/2, -1e-9)
+            self.assertLessEqual(cx+size/2, 1+1e-9)
+            self.assertGreaterEqual(cy-size/2, -1e-9)
+            self.assertLessEqual(cy+size/2, 1+1e-9)
+            self.assertLessEqual(max(abs(a-b) for a,b in zip(previous,tracker.view)), .45/30+1e-9)
+            previous = tracker.view
+        self.assertEqual(tracker.state, 'TRACKING')
+        self.assertGreater(tracker.view[0], .6)
+        self.assertLess(tracker.view[2], .75)
+        self.assertEqual(tracker.render(cv, frame).shape, frame.shape)
+        # Render normalized coordinates at the same scale in both dimensions.
+        cx,cy,size=tracker.view
+        w=round((cx+size/2)*320)-round((cx-size/2)*320)
+        h=round((cy+size/2)*180)-round((cy-size/2)*180)
+        self.assertLess(abs(w/h-320/180), .025)
+
+    def test_detection_is_throttled_and_loss_widens_without_freezing(self):
+        tracker = self.tracker(); frame=np.zeros((180,320,3),np.uint8)
+        for i in range(60): tracker.update(cv,frame,i/30)
+        self.assertLessEqual(tracker.detector.detectMultiScale.call_count,16)
+        self.assertLess(tracker.view[2],.8)
+        tracker.detector.detectMultiScale.return_value=[]
+        for i in range(60,210): tracker.update(cv,frame,i/30)
+        self.assertEqual(tracker.state,'LOST')
+        self.assertGreater(tracker.view[2],.999)
+        # Render takes the *current* input even when no face can be detected.
+        fresh=np.full_like(frame,173)
+        self.assertTrue(np.all(tracker.render(cv,fresh)==173))
+
+    def test_primary_nearby_face_retained_when_larger_face_appears(self):
+        tracker=self.tracker(((70,50,38,38),));frame=np.zeros((180,320,3),np.uint8)
+        tracker.update(cv,frame,0)
+        tracker.detector.detectMultiScale.return_value=np.array([(73,50,38,38),(260,10,80,80)])
+        tracker.update(cv,frame,.2)
+        self.assertLess(tracker.face[0],.3)
+
+    def test_empty_scene_keeps_full_view_and_no_invalid_resize(self):
+        tracker=self.tracker(());frame=np.zeros((180,320,3),np.uint8)
+        tracker.update(cv,frame,0)
+        self.assertEqual(tracker.state,'SEARCHING')
+        self.assertIs(tracker.render(cv,frame),frame)
+
+    def test_blur_and_framing_are_independent_and_detection_precedes_blur(self):
+        frame=np.zeros((180,320,3),np.uint8);processed=np.ones_like(frame);net=Mock()
+        with patch.object(cam,'blur',return_value=processed) as blur:
+            self.assertIs(cam.effects(cv,np,net,frame,False,None,0),frame)
+            blur.assert_not_called()
+            self.assertIs(cam.effects(cv,np,net,frame,True,None,0),processed)
+            tracker=Mock();tracker.render.side_effect=lambda _cv,image:image
+            self.assertIs(cam.effects(cv,np,net,frame,False,tracker,0),frame)
+            tracker.update.assert_called_once_with(cv,frame,0)
+            self.assertIs(cam.effects(cv,np,net,frame,True,tracker,1),processed)
+            tracker.render.assert_called_with(cv,processed)
+
+    def test_toggle_preserves_other_effect_and_status_is_query_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/'arch-blueprint/ai-camera';root.mkdir(parents=True)
+            owner=root/'owner.json'
+            cam.save(owner,dict(state='READY',session='fixture',token='t',enabled=False,
+                                framing=False,active=False,backend='OpenCV CPU'))
+            save=cam.save
+            def acknowledge(path,value):
+                save(path,value)
+                if path.name=='request.json':
+                    record=cam.read(owner)
+                    record.update(enabled=value['enabled'],framing=value['framing'],applied=value['sequence'])
+                    save(owner,record)
+            with patch.dict(os.environ,XDG_RUNTIME_DIR=tmp), patch.object(cam,'session',return_value='fixture'), \
+                    patch.object(cam,'alive',return_value=True),patch.object(cam,'save',side_effect=acknowledge), \
+                    patch.object(cam,'Framing'),patch.object(cam.subprocess,'Popen') as launch, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                cam.run(['bingkai','on'])
+                self.assertFalse(cam.read(owner)['enabled'])
+                self.assertTrue(cam.read(owner)['framing'])
+                cam.run(['on'])
+                self.assertTrue(cam.read(owner)['enabled'])
+                self.assertTrue(cam.read(owner)['framing'])
+                cam.run(['bingkai','off'])
+                self.assertTrue(cam.read(owner)['enabled'])
+                self.assertFalse(cam.read(owner)['framing'])
+                before=(root/'request.json').read_bytes()
+                cam.run(['bingkai'])
+                self.assertEqual((root/'request.json').read_bytes(),before)
+                launch.assert_not_called()
+
+    def test_old_worker_does_not_silently_claim_framing_off(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/'arch-blueprint/ai-camera';root.mkdir(parents=True)
+            cam.save(root/'owner.json',dict(state='READY',enabled=True))
+            with patch.dict(os.environ,XDG_RUNTIME_DIR=tmp),patch.object(cam,'alive',return_value=True), \
+                    self.assertRaisesRegex(cam.Unavailable,'broker lama'):
+                cam.run(['bingkai'])
+
+
+if __name__=='__main__': unittest.main(verbosity=2)

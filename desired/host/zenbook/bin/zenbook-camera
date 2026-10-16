@@ -10,6 +10,7 @@ import fcntl
 import grp
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import pwd
@@ -27,6 +28,8 @@ GROUP = 'blueprint-camera'
 LABEL = 'Camera AI'
 MODEL = Path.home() / 'bin/.ai/selfie_segmenter_landscape.tflite'
 MODEL_SHA = '490e9ea734313e0de10fa0cd9e3c6133e36ea4db2b7a49bde9ef019f72796b8e'
+FACE_MODEL = MODEL.with_name('haarcascade_frontalface_alt2.xml')
+FACE_SHA = '7b0c967d9abbdfbde025eb9c786947d151b6426040d07a8f9562ed8fd90724b4'
 RGB_PATH = 'pci-0000:63:00.4-usb-0:1:1.0'
 SYSVIDEO = Path('/sys/class/video4linux')
 DEV = Path('/dev')
@@ -404,6 +407,86 @@ def portrait(cv, np, frame, probability):
     return cv.blendLinear(frame, background, mask, 1 - mask)
 
 
+class Framing:
+    """One bounded crop state; no capture, image history or additional queue."""
+    def __init__(self, cv):
+        if hashlib.sha256(FACE_MODEL.read_bytes()).hexdigest() != FACE_SHA:
+            raise Unavailable('checksum detektor bingkai salah; apply asset canonical dahulu.')
+        self.detector = cv.CascadeClassifier(str(FACE_MODEL))
+        if self.detector.empty():
+            raise Unavailable('detektor bingkai CPU tidak dapat dimuat.')
+        self.view = (.5, .5, 1.)
+        self.target = self.view
+        self.face = None
+        self.last_seen = self.last_scan = self.last_update = None
+        self.state = 'SEARCHING'
+
+    def update(self, cv, frame, now):
+        height, width = frame.shape[:2]
+        if self.last_scan is None or now - self.last_scan >= .12:
+            small = cv.resize(frame, (384, max(1, round(height * 384 / width))))
+            gray = cv.cvtColor(small, cv.COLOR_BGR2GRAY)
+            faces = self.detector.detectMultiScale(gray, scaleFactor=1.15,
+                                                   minNeighbors=5, minSize=(24, 24))
+            candidates = [(x / small.shape[1], y / small.shape[0],
+                           w / small.shape[1], h / small.shape[0]) for x, y, w, h in faces]
+            self.last_scan = now
+            if candidates:
+                if self.face is not None and now - self.last_seen < 1.2:
+                    old_x, old_y, old_w, old_h = self.face
+                    # Retain the nearby primary face; no biometric identity or
+                    # promise to exclude other people in the scene.
+                    face = min(candidates, key=lambda f:
+                               (f[0] + f[2]/2 - old_x - old_w/2)**2
+                               + (f[1] + f[3]/2 - old_y - old_h/2)**2)
+                else:
+                    face = max(candidates, key=lambda f: f[2] * f[3])
+                self.face, self.last_seen = face, now
+                x, y, w, h = face
+                size = min(1., max(2/3, h / .28))  # At most 1.5x digital zoom.
+                cx = min(1 - size/2, max(size/2, x + w/2))
+                cy = min(1 - size/2, max(size/2, y + h/2 + .15 * size))
+                self.target = (cx, cy, size)
+                self.state = 'TRACKING'
+        if self.last_seen is None or now - self.last_seen > .8:
+            # Widen smoothly when detection is lost; never freeze an old frame.
+            self.target = (.5, .5, 1.)
+            self.state = 'SEARCHING' if self.last_seen is None else 'LOST'
+        dt = 1/30 if self.last_update is None else min(.1, max(0., now - self.last_update))
+        self.last_update = now
+        alpha = -math.expm1(-dt / .35)
+        next_view = []
+        for old, target, deadzone in zip(self.view, self.target, (.015, .015, .025)):
+            delta = target - old
+            # Full view on loss has no deadzone: eventually recover exact edges.
+            if self.state == 'TRACKING' and abs(delta) < deadzone:
+                delta = 0.
+            limit = .45 * dt
+            step = min(limit, max(-limit, alpha * delta))
+            next_view.append(old + step)
+        cx, cy, size = next_view
+        size = min(1., max(2/3, size))
+        self.view = (min(1-size/2, max(size/2, cx)),
+                     min(1-size/2, max(size/2, cy)), size)
+
+    def render(self, cv, frame):
+        height, width = frame.shape[:2]
+        cx, cy, size = self.view
+        if size > .9999:
+            return frame
+        x0, y0 = round((cx-size/2)*width), round((cy-size/2)*height)
+        x1, y1 = round((cx+size/2)*width), round((cy+size/2)*height)
+        return cv.resize(frame[y0:y1, x0:x1], (width, height), interpolation=cv.INTER_LINEAR)
+
+
+def effects(cv, np, net, frame, enabled, framing, now):
+    if framing is not None:
+        framing.update(cv, frame, now)  # Detect on normal image, before blur.
+    if enabled:
+        frame = blur(cv, np, net, frame)
+    return framing.render(cv, frame) if framing is not None else frame
+
+
 def watch(root, token):
     import cv2 as cv
     import numpy as np
@@ -422,7 +505,7 @@ def watch(root, token):
 
         for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(sig, terminate)
-        output = capture = None
+        output = capture = framing = None
         demand = False
         black = cv.cvtColor(np.zeros((HEIGHT, WIDTH, 3), np.uint8), cv.COLOR_BGR2YUV_I420)
         try:
@@ -433,7 +516,8 @@ def watch(root, token):
             initial = read(root / 'request.json')
             record.update(state='READY', node=str(output.node), rdev=output.rdev,
                           backend='OpenCV CPU', source=str(source), active=False,
-                          enabled=initial['enabled'], applied=initial['sequence'])
+                          enabled=initial['enabled'], framing=initial.get('framing', False),
+                          tracking='IDLE', applied=initial['sequence'])
             count, started = 0, time.monotonic()
             while not stopping:
                 if session() != record['session']:
@@ -441,16 +525,25 @@ def watch(root, token):
                 request = read(root / 'request.json')
                 if request.get('token') != token or not isinstance(request.get('enabled'), bool):
                     raise Unavailable('request kamera tidak valid.')
-                record.update(enabled=request['enabled'], applied=request['sequence'])
+                if not isinstance(request.get('framing', False), bool):
+                    raise Unavailable('request bingkai tidak valid.')
+                if request.get('framing', False) and framing is None:
+                    framing = Framing(cv)
+                elif not request.get('framing', False):
+                    framing = None
+                record.update(enabled=request['enabled'], framing=request.get('framing', False),
+                              applied=request['sequence'])
                 demand = output.demand(demand)
                 if not demand:
                     if capture is not None:
                         capture.close()
                         capture = None
+                        if framing is not None:
+                            framing = Framing(cv)  # Forget previous caller's crop.
                     # Keep initial black-frame timestamps fresh without opening
                     # physical RGB. Otherwise a new reader starts minutes ago.
                     output.write(black)
-                    record.update(active=False, state='READY')
+                    record.update(active=False, state='READY', tracking='IDLE', zoom=1.)
                     save(root / 'owner.json', record)
                     time.sleep(.1)
                     continue
@@ -462,13 +555,14 @@ def watch(root, token):
                     continue
                 frame, received = sample
                 processing = time.monotonic()
-                if record['enabled']:
-                    frame = blur(cv, np, net, frame)
+                frame = effects(cv, np, net, frame, record['enabled'], framing, processing)
                 output.write(cv.cvtColor(frame, cv.COLOR_BGR2YUV_I420))
                 count += 1
                 record.update(active=True, state='READY', fps=round(count / (time.monotonic() - started), 1),
                               queue_ms=round((processing - received) * 1000, 1),
                               processing_ms=round((time.monotonic() - processing) * 1000, 1),
+                              tracking=framing.state if framing else 'OFF',
+                              zoom=round(1/framing.view[2], 2) if framing else 1.,
                               dropped_frames=capture.dropped)
                 save(root / 'owner.json', record)
         except Exception as exc:
@@ -530,7 +624,8 @@ def usage():
     print('ai kamera on   blur latar (CPU), satu kontrol untuk Camera AI\n'
           'ai kamera off  gambar normal di input Camera AI yang sama\n'
           'Bawaan ON setiap startx; capture hanya saat aplikasi memakainya.\n'
-          'Contoh: ai kamera on; ai kamera off')
+          'ai bingkai on/off : ikuti wajah dengan crop/pan CPU; bawaan OFF\n'
+          'Contoh: ai kamera on; ai bingkai on; ai bingkai off')
 
 
 def run(args):
@@ -545,7 +640,11 @@ def run(args):
     if args[:1] == ['_watch'] and len(args) == 2:
         watch(root, args[1])
         return
-    if args not in ([], ['on'], ['off'], ['start'], ['stop']):
+    framing_command = args[:1] == ['bingkai']
+    if framing_command:
+        args = args[1:]
+    if args not in ([], ['on'], ['off'], ['start'], ['stop']) or \
+            framing_command and args in (['start'], ['stop']):
         usage()
         raise SystemExit(2)
     with (root / 'api.lock').open('a') as lock:
@@ -554,8 +653,15 @@ def run(args):
         if not args:
             if not alive(record) or record.get('state') != 'READY':
                 raise Unavailable(record.get('reason', 'broker kamera belum berjalan; ai kamera on.'))
-            print(f'AI_CAMERA={"ON" if record["enabled"] else "OFF"} '
-                  f'({record["backend"]}; {"ACTIVE" if record["active"] else "IDLE"})')
+            if framing_command:
+                if 'framing' not in record:
+                    raise Unavailable('broker lama belum mendukung bingkai; tutup kamera untuk update.')
+                print(f'AI_FRAMING={"ON" if record["framing"] else "OFF"} '
+                      f'(CPU; {"ACTIVE" if record["active"] else "IDLE"}; '
+                      f'{record.get("tracking", "IDLE")}; zoom={record.get("zoom", 1)}x)')
+            else:
+                print(f'AI_CAMERA={"ON" if record["enabled"] else "OFF"} '
+                      f'({record["backend"]}; {"ACTIVE" if record["active"] else "IDLE"})')
             print(f'INPUT={LABEL}; {WIDTH}x{HEIGHT}; FPS={record.get("fps", "belum diukur")}')
             usage()
             return
@@ -564,6 +670,9 @@ def run(args):
             print('CAMERA_BROKER=STOPPED')
             return
         current_session = session()
+        if framing_command and args == ['on']:
+            import cv2 as cv
+            Framing(cv)  # Validate native model/provider before changing request.
         if alive(record) and record.get('session') != current_session:
             stop(root, record)
             record = read(root / 'owner.json')
@@ -578,7 +687,9 @@ def run(args):
                 raise Unavailable('private capture group sudah berisi anggota; raw bypass perlu review.')
             record = dict(token=uuid.uuid4().hex, script=SCRIPT, session=current_session, state='STARTING')
             save(root / 'owner.json', record)
-            request = dict(token=record['token'], sequence=uuid.uuid4().hex, enabled=args != ['off'])
+            request = dict(token=record['token'], sequence=uuid.uuid4().hex,
+                           enabled=True if framing_command else args != ['off'],
+                           framing=framing_command and args == ['on'])
             save(root / 'request.json', request)
             user = pwd.getpwuid(os.getuid()).pw_name
             with (root / 'worker.log').open('w') as log:
@@ -602,14 +713,22 @@ def run(args):
         if record.get('state') != 'READY':
             raise Unavailable(record.get('reason', 'broker tidak siap.'))
         if args != ['start']:
-            request = dict(token=record['token'], sequence=uuid.uuid4().hex, enabled=args == ['on'])
+            if framing_command and 'framing' not in record:
+                raise Unavailable('broker lama belum mendukung bingkai; tutup kamera untuk update.')
+            request = dict(token=record['token'], sequence=uuid.uuid4().hex,
+                           enabled=record['enabled'] if framing_command else args == ['on'],
+                           framing=args == ['on'] if framing_command else record.get('framing', False))
             save(root / 'request.json', request)
             for _ in range(60):
                 current = read(root / 'owner.json')
                 if not alive(current) or current.get('state') != 'READY':
                     raise Unavailable(current.get('reason', 'worker berhenti.'))
                 if current.get('applied') == request['sequence']:
-                    print('AI_CAMERA=' + ('ON' if current['enabled'] else 'OFF')
+                    field = 'framing' if framing_command else 'enabled'
+                    prefix = 'AI_FRAMING=' if framing_command else 'AI_CAMERA='
+                    if current.get(field) != request[field]:
+                        raise Unavailable('mode readback tidak cocok; bukan sukses.')
+                    print(prefix + ('ON' if current[field] else 'OFF')
                           + ' (Camera AI; CPU; capture sesuai pemakai)')
                     return
                 time.sleep(.1)

@@ -368,6 +368,7 @@ OBS: pilih perangkat Default; matikan filter noise suppression OBS untuk A/B.
 Mic AI mengikuti headset Bluetooth saat mic dipakai; tanpa headset kembali ke input native.
 ai kamera on/off: blur/gambar normal pada input Camera AI (CPU).
 ai kamera tanpa argumen: keadaan kamera dan petunjuk.
+ai bingkai on/off: crop/pan mengikuti wajah pada Camera AI (CPU).
 ai speaker on/off: redam noise audio yang didengar (CPU RNNoise; bisa memengaruhi musik).
 ai speaker tanpa argumen: keadaan dan petunjuk. Workload NPU belum diimplementasikan.''')
 
@@ -610,13 +611,14 @@ def speaker_run(args):
 def run(args):
     if args[:1] == ['speaker']:
         return speaker_run(args[1:])
-    if args[:1] == ['kamera']:
+    if args[:1] in (['kamera'], ['bingkai']):
         if args[1:] not in ([], ['on'], ['off']):
             usage()
             return 2
         if not CAMERA.is_file() or not os.access(CAMERA, os.X_OK):
             raise Unavailable('provider Camera AI belum tersedia: ' + str(CAMERA))
-        return subprocess.run([str(CAMERA), *args[1:]], check=False).returncode
+        camera_args = args if args[0] == 'bingkai' else args[1:]
+        return subprocess.run([str(CAMERA), *camera_args], check=False).returncode
     if args and args[0] != 'mic':
         raise Unavailable('domain AI ini belum diimplementasikan. Gunakan ai mic on/off.')
     if len(args) > 2 or (len(args) == 2 and args[1] not in ('on', 'off')):
