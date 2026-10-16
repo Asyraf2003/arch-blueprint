@@ -7,12 +7,12 @@
 | Bagian | Status sekarang | Berikutnya |
 |---|---|---|
 | Smart Wi-Fi | Diterima operator, otomatis aktif | Gunakan seperti biasa; uji hotspot-ON/reboot masih terpisah |
-| TaskFirst | Belum lulus; service OFF dan antrean jaringan asli sudah kembali | Regresi offline dilanjutkan setelah keyring diterima; live tetap OFF sampai proof berikutnya |
+| TaskFirst | Diterima: ON terasa lebih stabil/jelas; otomatis aktif | RTT gain belum terbukti; postboot/route/hotspot tetap observasi terpisah |
 | Kontrol harian | wp, bat, epp, malam, kbd, fokus, audio, baca, hotspot dan gestur sudah diterima pada cakupan uji masing-masing | Pertahankan fungsi; observasi startup/resume/perangkat tambahan tetap sesuai gap di matriks |
 | Mic dan kamera AI | Mic laptop diterima; kualitas mic headset/BT dan final kamera belum ditutup | Bukan syarat untuk mempertahankan panggilan sekarang; lanjutkan iterasi terpisah setelah TaskFirst |
 | Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
 
-Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 33 dari 59 baris relevan memiliki status utama G, sekitar56%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti33fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
+Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 34 dari 59 baris relevan memiliki status utama G, sekitar58%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti34fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
 ### Keyring otomatis terenkripsi — Issue #72 / draft PR #77
 
@@ -29,7 +29,7 @@ Recovery/lifecycle: desired/host/zenbook/keyring/README.md, docs19/21. Proof pri
 
 ### TaskFirst — regresi burst/idle, Issue #63 / draft PR #78
 
-TaskFirst tetap OFF. Setelah keyring diterima, regresi offline dilanjutkan tanpa
+Histori sebelum uji nyata: TaskFirst OFF. Setelah keyring diterima, regresi offline dilanjutkan tanpa
 meminta operator menahan panggilan/download. Kegagalan lama direproduksi tepat:
 load0,76Mbps menghasilkan probe0,456Mbps, lalu dianggap idle oleh ambang0,5Mbps
 dan baseline salah menjadi100ms. Bukan bukti bahwa jaringan cafe benar-benar idle.
@@ -48,13 +48,22 @@ dan baseline salah menjadi100ms. Bukan bukti bahwa jaringan cafe benar-benar idl
  busy-start13,760Mbps RTTavg5,009/p9529,253/max44,047ms. Kapasitas20→8→28Mbps,
  hasil sintetis; semua namespace dibersihkan dan Wi-Fi host tidak berubah.
 - [x] PR78 didorong, feedback-counterexamples + GitGuardian PASS pada46bdc9c.
-- [x] Files-only apply PASS, native TaskFirst tetap inactive/disabled. Backup
+- [x] Tahap sebelum acceptance: files-only apply PASS, native TaskFirst inactive/disabled. Backup
  taskfirst/deploy/backup.5kwhyv4x; proof taskfirst-burst-proof.0v0m7mbc.
-- [ ] Operator akan menyiapkan panggilan/download dan mengabari “siap uji”.
- Jangan anggap jawaban “saya siapkan” sebagai siap. Rencana OFF→ON→OFF ±3menit,
- MULAI/SELESAI eksplisit dan akhir kembali OFF.
-- [ ] Uji kualitas panggilan/live kandidat terpasang. Jangan
-  menyatakan synthetic PASS sebagai kualitas WhatsApp yang telah diterima.
+- [x] Operator menyiapkan lalu menyatakan siap uji; OFF45/ON90/OFF45 selesai,
+ tanda MULAI/SELESAI diberikan, OFF/qdisc/konteks asli pulih persis. RTTavg
+ 51,643/52,081/59,341ms, p9592,987/102,794/104,099ms;45/90/45 replies tanpa loss.
+ RXavg42,351/42,302/50,628Mbps. Tidak ada RTT gain yang terbukti.
+- [x] Operator menilai ON lebih stabil/jelas. Ini acceptance perilaku panggilan
+ pada uji tersebut; bukan bukti DSCP tiap app atau semua jaringan. Dua probe
+ ON tidak menemukan baseline lebih bersih sehingga bypass; tidak ada idle-loop lama.
+- [x] Sesudah acceptance, otomatis ON/enabled sesuai pilihan awal. Reconstruct
+ mempertahankan PID worker saat files sudah cocok; verify-auto + native startup
+ enabled/active PASS. Enam tes deployment/replay (total14+2+6) PASS.
+- [x] Komposisi host native ditambah reconstruct/verify-auto; full host apply tidak
+ dijalankan ulang atas GREEN lain. Tidak ada CLI/helpme baru untuk fitur otomatis.
+- [ ] Postboot, hotspot/route/VPN/ICMP-failure dan keuntungan terukur di skenario
+ lain belum ditutup. Proof taskfirst-live-v2.4nzemcc4; guard runtime sementara sudah dihapus.
 
 ### Alur komunikasi dan uji berikutnya
 
@@ -62,7 +71,7 @@ dan baseline salah menjadi100ms. Bukan bukti bahwa jaringan cafe benar-benar idl
 - Agen tidak meminta operator memilih detail teknis yang sudah ditentukan bukti. Tanya hanya keputusan kenyamanan/policy yang benar-benar baru.
 - Sebelum uji operator: sebut fitur, kondisi awal, langkah A/B/C seperlunya, perkiraan durasi, dan apa yang harus dilaporkan. Untuk uji langsung oleh agen, tandai MULAI dan SELESAI secara eksplisit; jangan meninggalkan telepon/download menggantung.
 - Saat gagal: jelaskan hasilnya, keadaan pemulihan, dan apakah operator perlu bertindak. Agen memperbaiki secara lokal; jangan berulang meminta setup pengujian yang belum siap.
-- Sampai ada pemberitahuan **SIAP UJI** baru, operator tidak perlu menyiapkan panggilan/download untuk TaskFirst. Versi sekarang tetap OFF; tidak ada monitor TaskFirst aktif di latar.
+- Sampai ada pemberitahuan **SIAP UJI** baru, operator tidak perlu menyiapkan panggilan/download untuk TaskFirst. Uji terakhir sudah SELESAI; TaskFirst sekarang otomatis ON sesuai acceptance. Tidak ada sesi uji panggilan/download yang perlu dipertahankan.
 - `helpme` mengikuti bentuk yang dipilih operator: judul kelompok, lalu `perintah : fungsi` satu baris; toggle ditulis `perintah on/off : fungsi`. Semua shortcut/perintah lama dipertahankan. Perapian struktur kali ini diizinkan oleh koreksi operator; tambahan kontrol yang selesai berikutnya tetap di bawah. Fitur otomatis tanpa kontrol baru tidak dimasukkan.
 
 ### Pegangan jika pindah sesi
@@ -75,12 +84,12 @@ Gunakan branch aktif yang dicatat pada OPERATOR CHECKPOINT di CURRENT_STATE.md.
 Checkpoint saat ini fix/zenbook-taskfirst-bursts, Issue #63; parent PR #77 (keyring), #76 (clean), #74 (health), #71 (emoji), #69 (IR), #67 (input).
 Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md, dan bagian
 “Ringkasan untuk operator” docs/32-zenbook-feature-checklist.md.
-TaskFirst terpasang tetapi OFF setelah uji nyata gagal kalibrasi berulang.
+TaskFirst ON otomatis dan diterima setelah regresi/proof dan uji OFF/ON/OFF baru.
 Smart Wi-Fi tetap aktif dan diterima; jangan ulang discovery atau ubah GREEN.
-Keyring terenkripsi/otomatis diterima; lanjut regresi TaskFirst offline saja.
+Keyring dan TaskFirst otomatis diterima; pertahankan versi/current state terbaru.
 Tunggu penerimaan visual emoji, pc-health dan clean system yang sudah dipasang.
-TaskFirst ditunda; regresi lokal tetap wajib sebelum uji jaringan lagi.
-Jangan aktifkan versi gagal. Tidak ada panggilan/download yang perlu saya pertahankan.
+Pertahankan versi TaskFirst terbaru yang diterima; hasil ping belum membuktikan
+RTT gain. Tidak ada panggilan/download yang perlu saya pertahankan.
 helpme: judul kelompok lalu perintah : fungsi; on/off satu baris.
 Semua perubahan lewat Issue/commit/push/PR; jangan merge otomatis.
 Laporkan status, tindakan saya, dan langkah berikutnya dengan jelas.
@@ -236,7 +245,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Hotkeys/media/OSD | ASUS Optimization/OSD | G canonical bindings/watcher | Openbox/playerctl/Dunst | Existing | Tidak perlu service OEM | Rendah | — |
 | Wi-Fi/6E | MT7922, tiga band | G driver/network workflow | Existing NetworkManager | wifi existing | Linux 6GHz channel/throughput belum proof | Rendah | — |
 | Wi-Fi SmartConnect | Prioritas known router/hotspot | G runtime lokasi/Internet diterima; V lifecycle lanjut | libnm scan/activate/connectivity + bounded timer | Tanpa CLI baru; otomatis | Actual failure/hotspot-ON/reboot tetap terpisah | Sedang | 3 selesai runtime |
-| TaskFirst | Prioritas workload tercatat di capability map | V controller installed; live trial menemukan kalibrasi berulang; OFF | CAKE/IFB + bounded RTT/load worker native | Otomatis, tanpa CLI/per-app/per-Wi-Fi setup | Stabilkan trafik bursty; belum acceptance kualitas call | Sedang–tinggi | 3 aktif #63 |
+| TaskFirst | Prioritas workload tercatat di capability map | G native AUTO ON; operator ON lebih stabil/jelas | CAKE/IFB + bounded RTT/load worker native, bypass saat baseline tidak terbukti | Otomatis, tanpa CLI/per-app/per-Wi-Fi setup | RTT gain/postboot/route/hotspot belum terbukti; bukan marking semua app | Sedang–tinggi | 3 diterima #63 |
 | Mobile hotspot | UI tersedia; legacy Hosted Network No | G AP/DHCP/internet diterima; V OFF-ON C | NM shared + owned AP + scoped Docker USER rules | hotspot on/off | Internet fix diterima; OFF-ON C/5GHz/Ethernet/resume terpisah | Sedang | 3 aktif |
 | Cast/Wireless Display | Driver Windows melaporkan supported | V | Miracast userspace candidate | cast on/off | P2P/capture/encoder/receiver nyata | Sedang | 3 |
 | Bluetooth | Controller tersedia | G boot daemon, radio manual OFF | Existing BlueZ/rfkill | bt existing | Jangan auto-on | Rendah | — |

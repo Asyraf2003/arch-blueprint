@@ -9,6 +9,7 @@ GESTURE_RECONCILE="$SCRIPT_DIR/gesture/reconcile.sh"
 FOKUS_RECONCILE="$SCRIPT_DIR/fokus/reconcile.py"
 AUDIO_RECONCILE="$SCRIPT_DIR/audio/reconcile.py"
 WIFI_SMART_RECONCILE="$SCRIPT_DIR/wifi-smart/reconcile.py"
+TASKFIRST_RECONCILE="$SCRIPT_DIR/taskfirst/reconcile.py"
 
 fail() {
     printf 'ERROR: %s\n' "$*" >&2
@@ -26,6 +27,7 @@ apply() {
     require_component "$FOKUS_RECONCILE"
     require_component "$AUDIO_RECONCILE"
     require_component "$WIFI_SMART_RECONCILE"
+    require_component "$TASKFIRST_RECONCILE"
 
     echo '=== ZENBOOK INPUT ==='
     bash "$INPUT_RECONCILE" apply
@@ -51,6 +53,10 @@ apply() {
     python "$WIFI_SMART_RECONCILE" reconstruct
 
     echo
+    echo '=== AUTOMATIC CALL FLOW FAIRNESS ==='
+    python "$TASKFIRST_RECONCILE" reconstruct
+
+    echo
     echo 'ZENBOOK_HOST_RECONCILE=PASS'
 }
 
@@ -61,6 +67,7 @@ verify() {
     require_component "$FOKUS_RECONCILE"
     require_component "$AUDIO_RECONCILE"
     require_component "$WIFI_SMART_RECONCILE"
+    require_component "$TASKFIRST_RECONCILE"
 
     echo '=== ZENBOOK INPUT VERIFY ==='
     bash "$INPUT_RECONCILE" verify
@@ -84,6 +91,10 @@ verify() {
     echo
     echo '=== AUTOMATIC WI-FI PEER SELECTION VERIFY ==='
     python "$WIFI_SMART_RECONCILE" verify
+
+    echo
+    echo '=== AUTOMATIC CALL FLOW FAIRNESS VERIFY ==='
+    python "$TASKFIRST_RECONCILE" verify-auto
 
     echo
     echo 'ZENBOOK_HOST_VERIFY=PASS'

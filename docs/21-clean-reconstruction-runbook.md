@@ -316,3 +316,21 @@ Do not run setup over restored application credentials. This addition is not yet
 in the aggregate host reconciler: operator no-dialog/next-login acceptance and
 external private backup are pending. Never claim clone-only reconstruction of
 these private credentials. No public keyring control is added to helpme.
+
+
+### Accepted automatic TaskFirst (#63 / PR78)
+
+After native packages and NetworkManager/host prerequisites, the host aggregate
+now delegates to `python3 -B desired/host/zenbook/taskfirst/reconcile.py reconstruct`
+and its read-only `verify-auto` path. Matching installed files on an active worker
+are verified/reused without redeployment/restart; missing/changed files still pass
+the explicit quiet/ownership/rollback gate. Startup uses the existing canonical
+blueprint-taskfirst.service; no app/per-Wi-Fi setup or public CLI.
+
+Operator accepted a bounded OFF45/ON90/OFF45 call/download trial as clearer/more
+stable ON. Ping RTT gain was not demonstrated; failed baseline probes bypassed
+safely. Automatic native unit was enabled after acceptance and same-PID replay
+proved. Actual next-boot/roaming/hotspot/VPN and new-network behavior remain runtime
+observations, not implied by installed-file equality or whole-host rebuild proof.
+For fault recovery, native lifecycle disable stops/removes owned queues; rollback
+requires receipt/drift review. Do not restore a stale runtime owner journal.

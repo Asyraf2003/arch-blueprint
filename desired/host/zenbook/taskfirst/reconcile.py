@@ -105,7 +105,23 @@ def disable():
 def enable():
     verify();ctl('enable','--now',UNIT)
     if ctl('is-active',UNIT,check=False).returncode:raise RuntimeError('native service failed; inspect journal before proceeding')
-    print('TASKFIRST_ENABLED=PASS; automatic native observer; operator quality trial pending')
+    print('TASKFIRST_ENABLED=PASS; automatic native observer')
+
+
+def reconstruct():
+    # Exact canonical files on an active worker need no deployment/restart.
+    # Changed files still pass through apply's quiet/drift/rollback boundary.
+    try:verify()
+    except RuntimeError:apply()
+    enable()
+    verify_auto()
+
+
+def verify_auto():
+    verify()
+    if ctl('is-enabled',UNIT,check=False).returncode or ctl('is-active',UNIT,check=False).returncode:
+        raise RuntimeError('automatic TaskFirst is not enabled and active')
+    print('TASKFIRST_AUTO=PASS')
 
 
 def rollback(directory):
@@ -125,7 +141,9 @@ if __name__=='__main__':
         elif args==['verify']:verify()
         elif args==['enable']:enable()
         elif args==['disable']:disable()
+        elif args==['reconstruct']:reconstruct()
+        elif args==['verify-auto']:verify_auto()
         elif len(args)==2 and args[0]=='rollback':rollback(args[1])
-        else:raise RuntimeError('apply | verify | enable | disable | rollback BACKUP')
+        else:raise RuntimeError('apply | verify | reconstruct | verify-auto | enable | disable | rollback BACKUP')
     except (OSError,ValueError,KeyError,RuntimeError,subprocess.SubprocessError) as error:
         print('UNAVAILABLE: '+str(error),file=sys.stderr);sys.exit(1)

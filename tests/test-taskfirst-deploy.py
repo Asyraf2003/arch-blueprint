@@ -65,5 +65,21 @@ class Deploy(unittest.TestCase):
         receipt['before'][0]['path']='/unrelated/path'
         with self.assertRaises(RuntimeError):d.restore(receipt)
 
+    def test_reconstruct_matching_active_files_does_not_redeploy(self):
+        d.apply()
+        receipt=(d.STATE/'latest.json').read_bytes()
+        with patch.object(d,'quiet',side_effect=AssertionError('must not stop active matching worker')), \
+             patch.object(d,'install',side_effect=AssertionError('must not rewrite matching files')), \
+             patch.object(d,'enable') as enable, patch.object(d,'verify_auto'):
+            d.reconstruct()
+        enable.assert_called_once_with()
+        self.assertEqual(receipt,(d.STATE/'latest.json').read_bytes())
+
+    def test_reconstruct_drift_does_not_overwrite_active_worker(self):
+        d.apply();target=self.files[0][1];target.write_bytes(b'operator drift')
+        with patch.object(d,'quiet',side_effect=RuntimeError('worker active')):
+            with self.assertRaisesRegex(RuntimeError,'worker active'):d.reconstruct()
+        self.assertEqual(target.read_bytes(),b'operator drift')
+
 
 if __name__=='__main__':unittest.main()
