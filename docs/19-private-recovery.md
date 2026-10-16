@@ -127,3 +127,25 @@ The private recovery policy and current minimal materialization are CLOSED.
 Bitwarden Secure Notes are the accepted initial recovery mechanism for the three exact private artifacts.
 
 Final clean reconstruction proof may begin.
+
+
+## Added native encrypted keyring — 16 October 2026
+
+The three historical Bitwarden artifacts above remain confirmed. A new private
+recovery input is now required for TPM-backed GNOME Keyring automation (#72):
+
+- `~/.local/state/arch-blueprint/keyring/recovery.age`: mode0600 armored age
+  ciphertext encrypted to the already documented operator SSH public key; keep
+  outside this disk, e.g. a new Bitwarden Secure Note `zenbook-keyring-recovery.age`.
+- `~/.local/share/keyrings/`: native encrypted vault/provider state. Preserve
+  privately when retaining app credentials; it is never canonical Git payload.
+- `/etc/credstore.encrypted/zenbook-keyring.cred`: root0600 generated TPM credential.
+  Recreate after a TPM/reinstall change using the restored recovery artifact and
+  existing independently recoverable SSH private key/passphrase.
+
+Local encrypted artifact and native recovery fixture are proven; **external copy
+of these new inputs is not yet operator-confirmed**. Earlier baseline closure
+does not prove this addition is backed up. Do not declare fresh reconstruction
+of the new vault GREEN until private recovery prerequisites are available.
+No actual SSH passphrase/private key is read or copied by enrollment.
+Procedure and trust boundary: `desired/host/zenbook/keyring/README.md`.

@@ -1,0 +1,13 @@
+name: Encrypted keyring lifecycle
+on:
+  pull_request:
+    paths: ['desired/host/zenbook/keyring/**', 'tests/test-keyring-tpm.py', '.github/workflows/keyring-tpm.yml']
+  push:
+    branches: [main]
+    paths: ['desired/host/zenbook/keyring/**', 'tests/test-keyring-tpm.py', '.github/workflows/keyring-tpm.yml']
+jobs:
+  fault-boundaries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/test-keyring-tpm.py

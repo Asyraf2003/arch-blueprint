@@ -303,3 +303,16 @@ FINAL CLEAN RECONSTRUCTION PROOF PENDING
 Do not label the project end-to-end GREEN merely because the current live machine matches canonicalized slices.
 
 After a successful fresh reconstruction, record only the decision-bearing proof in `CURRENT_STATE.md` and move optional experiment/specialization work behind explicit later decisions.
+
+
+### Native encrypted keyring addition (#72)
+
+After baseline GNOME Keyring, systemd/TPM and accepted operator sudo policy exist,
+restore the private native keyring directory, `recovery.age` and independently
+recoverable SSH key. Use the explicit recovery/apply/verify procedure in
+`desired/host/zenbook/keyring/README.md`. A genuinely new empty vault instead uses
+`reconcile.py setup`; setup refuses existing vaults/artifacts and is not a reset.
+Do not run setup over restored application credentials. This addition is not yet
+in the aggregate host reconciler: operator no-dialog/next-login acceptance and
+external private backup are pending. Never claim clone-only reconstruction of
+these private credentials. No public keyring control is added to helpme.

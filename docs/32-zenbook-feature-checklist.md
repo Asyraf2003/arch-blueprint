@@ -2,7 +2,7 @@
 
 ## Ringkasan untuk operator — 16 Oktober 2026
 
-**Tidak perlu mempertahankan telepon/download. NumberPad dan IR berhasil; lihat ulang tampilan F8 dan laporan pc-health. Pilihan keyring Spotify masih menunggu keputusan.**
+**Tidak perlu mempertahankan telepon/download. NumberPad dan IR berhasil; lihat ulang tampilan F8 dan laporan pc-health. Keyring Spotify: pilihan sudah terenkripsi + otomatis via TPM; sudah diterima: Spotify/Brave masuk tanpa form GNOME.**
 
 | Bagian | Status sekarang | Berikutnya |
 |---|---|---|
@@ -13,6 +13,18 @@
 | Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 33 dari 59 baris relevan memiliki status utama G, sekitar56%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti33fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
+
+### Keyring otomatis terenkripsi — Issue #72
+
+- [x] Penyebab nyata: Spotify meminta membuat Default Keyring karena vault permanen belum ada; bukan kegagalan wajah. Browser-only flag workaround dibatalkan.
+- [x] Operator menolak passwordless; gunakan TPM native seperti SSH existing, dengan password vault baru independen.
+- [x] Helper di ~/bin/.keyring, drop-in pada service GNOME existing; stdin langsung ke daemon, tanpa service resident/paket baru/PAM rewrite. age sudah tersedia dan dicatat pada native manifest untuk recovery.
+- [x] Sembilan fault/regression tests PASS; native private helper restart/dummy item/encrypted vault/age recovery PASS; systemd syntax PASS.
+- [x] Pemasangan native: defaultUNLOCKED, TPMPASS, encrypted binary vaultPASS, canonical/mode/unit-ownerPASS. Apply pertama gagal mode karena umask; sudah diperbaiki dan SAME vault/credential dipakai ulang, bukan reset data.
+- [x] Operator mengonfirmasi A/B berhasil: SUPER+S Spotify dan SUPER+B Brave tanpa form GNOME kedua; auth wajah/password tetap berfungsi.
+- [ ] Startup/login/reboot nyata dan external backup recovery.age + native keyrings; jangan reboot otomatis atau menganggap private copy sudah diamankan di luar disk.
+
+Recovery/lifecycle: desired/host/zenbook/keyring/README.md, docs19/21. Proof privat keyring-deploy.wj20zy6d. Fitur otomatis ini tidak menambah CLI/helpme.
 
 ### Alur komunikasi dan uji berikutnya
 
@@ -30,13 +42,13 @@ Pindah sesi tidak wajib. Jika memilih sesi baru, gunakan instruksi ini agar tida
 ```text
 Lanjutkan proyek di /home/asyraf/projects/arch-blueprint-features,
 Gunakan branch aktif yang dicatat pada OPERATOR CHECKPOINT di CURRENT_STATE.md.
-Checkpoint saat ini feat/zenbook-clean-system, Issue #75; parent PR #74 (health), #71 (emoji), #69 (IR), #67 (input).
+Checkpoint saat ini feat/zenbook-keyring-tpm, Issue #72; parent PR #76 (clean), #74 (health), #71 (emoji), #69 (IR), #67 (input).
 Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md, dan bagian
 “Ringkasan untuk operator” docs/32-zenbook-feature-checklist.md.
 TaskFirst terpasang tetapi OFF setelah uji nyata gagal kalibrasi berulang.
 Smart Wi-Fi tetap aktif dan diterima; jangan ulang discovery atau ubah GREEN.
-Prioritas koreksi harian: tunggu visual emoji, selesaikan kebijakan keyring,
-perluas pc-health read-only dan buat clean system preview + konfirmasi.
+Prioritas: selesaikan keyring terenkripsi/otomatis via TPM; tunggu penerimaan
+visual emoji, pc-health dan clean system yang sudah dipasang.
 TaskFirst ditunda; regresi lokal tetap wajib sebelum uji jaringan lagi.
 Jangan aktifkan versi gagal. Tidak ada panggilan/download yang perlu saya pertahankan.
 helpme: judul kelompok lalu perintah : fungsi; on/off satu baris.

@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Start the package-owned Secret Service with its TPM-protected vault key."""
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+NAME = 'zenbook-keyring'
+CREDENTIAL = '/etc/credstore.encrypted/zenbook-keyring.cred'
+SERVICE = 'org.freedesktop.secrets'
+INTERFACE = 'org.freedesktop.Secret.Collection'
+
+
+def run(args, **kw):
+    return subprocess.run(args, capture_output=True, timeout=15, **kw)
+
+
+def password():
+    result = run(['/usr/bin/sudo', '-n', '/usr/bin/systemd-creds',
+                  '--name=' + NAME, '--newline=no', '--no-ask-password',
+                  'decrypt', CREDENTIAL, '-'])
+    if result.returncode or not re.fullmatch(rb'[0-9a-f]{64}', result.stdout):
+        raise RuntimeError('TPM credential unavailable; use documented encrypted recovery')
+    return result.stdout
+
+
+def runtime():
+    path = Path(os.environ.get('XDG_RUNTIME_DIR', ''))
+    if not path.is_absolute() or path.is_symlink():
+        raise RuntimeError('invalid XDG_RUNTIME_DIR')
+    info = path.stat()
+    if info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise RuntimeError('unsafe runtime directory ownership/mode')
+    return path
+
+
+def daemon():
+    control = str(runtime() / 'keyring')
+    value = password()
+    reader, writer = os.pipe()
+    try:
+        # Fixed 64-byte input fits the pipe. No password in argv/env/disk.
+        os.write(writer, value)
+        os.close(writer)
+        writer = -1
+        os.dup2(reader, 0)
+    finally:
+        os.close(reader)
+        if writer >= 0:
+            os.close(writer)
+    del value
+    os.execv('/usr/bin/gnome-keyring-daemon', [
+        '/usr/bin/gnome-keyring-daemon', '--foreground',
+        '--components=pkcs11,secrets', '--control-directory=' + control, '--unlock'])
+
+
+def bus(*args):
+    result = run(['/usr/bin/busctl', '--user', '--auto-start=no', *args])
+    if result.returncode:
+        return ''
+    return result.stdout.decode().strip()
+
+
+def unlocked():
+    alias = bus('call', SERVICE, '/org/freedesktop/secrets',
+                'org.freedesktop.Secret.Service', 'ReadAlias', 's', 'default')
+    # Never accept the temporary session collection as a persistent vault.
+    if alias != 'o "/org/freedesktop/secrets/collection/login"':
+        return False
+    return bus('get-property', SERVICE, '/org/freedesktop/secrets/collection/login',
+               INTERFACE, 'Locked') == 'b false'
+
+
+def verify():
+    end = time.monotonic() + 8
+    while time.monotonic() < end:
+        if unlocked():
+            print('KEYRING_DEFAULT=UNLOCKED')
+            return
+        time.sleep(0.1)
+    raise RuntimeError('persistent default keyring did not unlock; no success claimed')
+
+
+def main():
+    if sys.argv[1:] == ['daemon']:
+        daemon()
+    elif sys.argv[1:] == ['verify']:
+        verify()
+    else:
+        raise RuntimeError('internal usage: helper daemon|verify')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+        print('UNAVAILABLE: ' + str(error), file=sys.stderr)
+        sys.exit(1)
