@@ -39,7 +39,7 @@ Regenerated rather than restored:
 Current package intent:
 - 125 native repository packages:
   `desired/host/zenbook/packages/native.txt`;
-- 6 AUR packages:
+- 6 AUR packages plus one local patched native package (qrcp-blueprint):
   `desired/host/zenbook/packages/foreign.txt`;
 
 Initial-baseline exclusions:
@@ -85,7 +85,7 @@ Proof must establish UID/GID/home/shell, wheel membership, usable password state
 Install native packages from:
 - `desired/host/zenbook/packages/native.txt`.
 
-Then bootstrap `yay` through the native AUR source-build path and install the remaining five entries from:
+Then bootstrap `yay` through the native AUR source-build path and install the remaining five AUR entries (exclude qrcp-blueprint, built separately from its canonical recipe) from:
 - `desired/host/zenbook/packages/foreign.txt`.
 
 Follow:
@@ -138,7 +138,7 @@ Use the existing bounded pilot/materialization contracts where applicable. Do no
 
 Wallpaper slice (runtime accepted; Issue #27): after feh and the baseline CLI/session payloads are present, run `bash desired/host/zenbook/wallpaper/reconcile.sh apply` and `bash desired/host/zenbook/wallpaper/reconcile.sh verify`. This installs `~/bin/wp`, media under `~/bin/.wp/`, accepted helpme text and the canonical Openbox auto-on hook without relying on Downloads. In Openbox, prove `wp on`, `wp off`, and automatic ON after leaving the session and starting X again. Off is session-local by operator policy. The complete contract, test checklist and recovery command are in `docs/32-zenbook-feature-checklist.md`. The reconciler handles an absent user autostart on a fresh target; an existing autostart must match a reviewed baseline or current candidate before it is replaced. The native manifest declares existing xorg-xprop for private mode observation. After an explicit wp on/off or the normal startx hook, pc-health can validate the generated session receipt against native root pixmap properties; do not restore that runtime receipt from another boot/session. Missing state is honestly UNAVAILABLE without changing the wallpaper. See desired/host/zenbook/wallpaper/README.md.
 
-Android QR transfer (Issue84, operator test pending): native reviewed AUR/pacman provider qrcp-bin is declared in foreign.txt; existing python-opencv, iproute2, util-linux and xdg-utils supply the other primitives. Materialize only canonical bin/kirim and bin/terima through the existing CLI workflow, mode0755, then verify hashes/full CLI receipt and noarg help. This does not start a server or change network policy. Temporary configs/QR/partial markers are generated, received documents stay user data; lifecycle and exact reviewed provider checksum live in desired/host/zenbook/transfer/README.md. Prove actual Android both directions before declaring this workflow GREEN or adding its controls to helpme.
+Android QR transfer (Issue84, operator test pending): local native pacman provider qrcp-blueprint is declared in foreign.txt; build desired/host/zenbook/transfer/package/PKGBUILD with makepkg and install the resulting package before CLI materialization (not an AUR target). The one-line upstream form patch is required, and its canonical source/patch hashes prevent silently dropping it; existing python-opencv, iproute2, util-linux and xdg-utils supply the other primitives. Materialize only canonical bin/kirim and bin/terima through the existing CLI workflow, mode0755, then verify hashes/full CLI receipt and noarg help. This does not start a server or change network policy. Temporary configs/QR/partial markers are generated, received documents stay user data; lifecycle and exact reviewed provider checksum live in desired/host/zenbook/transfer/README.md. Prove actual Android both directions before declaring this workflow GREEN or adding its controls to helpme.
 
 For the maintenance workflow, materialize `desired/host/zenbook/bin/update-pc` to `~/bin/update-pc` using its bounded pilot and preserve the accepted policy from `docs/13-local-workflow-scripts.md`: `~/bin` is the managed operator-script directory boundary, new/modified scripts require explicit interactive review before promotion, historical exclusions remain excluded, orphan handling is report-only, and pacman cache retention is 0/0. The historical `clean-system` and `update` wrappers are not required reconstruction payloads.
 

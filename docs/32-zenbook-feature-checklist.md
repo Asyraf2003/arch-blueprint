@@ -12,20 +12,19 @@
 | Mic dan kamera AI | Mic laptop diterima; kualitas mic headset/BT dan final kamera belum ditutup | Bukan syarat untuk mempertahankan panggilan sekarang; lanjutkan iterasi terpisah setelah TaskFirst |
 | Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
 
-Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 34 dari 59 baris relevan memiliki status utama G, sekitar58%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti34fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
+Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 35 dari 59 baris relevan memiliki status utama G, sekitar59%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti35fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
-### Android berbagi file — Issue84 / feat/zenbook-android-transfer
+### Android berbagi file — Issue84 / PR85 / feat/zenbook-android-transfer
 
-- [x] Operator memilih Android, QR/browser tanpa aplikasi HP, jaringan pribadi. CLI terpisah kirim FILE / terima FOLDER, tanpa argumen petunjuk; foto/file unggahan dipilih di HP.
-- [x] qrcp-bin0.11.7-1 AUR/upstream checksum diperiksa, dibangun lalu dipasang lewat pacman. Provider masuk foreign manifest, tidak menambah service/library QR; OpenCV existing dipakai untuk QR lokal.
-- [x] Route192bit baru per sesi; satu alamat LAN pribadi, hotspot existing diprioritaskan. Tidak mengubah Wi-Fi/firewall/QoS. Server berhenti setelah transfer, Ctrl+C atau batas15menit; parent-death native juga menutup listener.
-- [x] Local-file QR page menghindari endpoint QR publik upstream. Config sementara/env override dibersihkan; working directory kosong privat karena upstream mendaftarkan kedua arah. HTTP bukan TLS/pairing atau sandbox klien jahat.
-- [x]12 tes native loopback PASS pada binary upstream dan paket terpasang: byte send/receive, nama kembar/traversal, QR decode, /qr404, cancel/timeout/browser failure, partial marker, killed-parent cleanup.
-- [x] Source/live/CLI receiptcd64005fe22b4f1c59fb6f2033c2583de7cbc7101ce07f003993701814377c5d MATCH. Dua CLI baru saja dipasang; helpme dan kontrol lain dipertahankan. Proof privat transfer-deploy.1724xmnq.
-- [ ] Operator A kirim ~/download/uji-kirim-zenbook.txt -> scan/unduh/buka; B terima ~/download -> scan/pilih file HP/unggah; C Ctrl+C sebelum scan. Pertanyaan sudah dikirim, termasuk tampilan QR. Tidak ada LAN listener aktif akibat deployment.
-- [ ] Setelah diterima, append kirim/terima di bagian paling bawah helpme. Jangan mengklaim berhasil di Android atau menaikkan progres dari loopback saja. Dokumen diterima disimpan dalam subfolder baru; partial ditandai .INCOMPLETE, tidak ditimpa/dihapus otomatis.
+- [x] Operator memilih Android QR/browser tanpa aplikasi HP; kirim FILE / terima FOLDER, noargs help. Jaringan pribadi sama/hotspot existing.
+- [x] Kegagalan operator pertama: klik Transfer mereset pemilih file, server tetap menunggu. Stock HTML kehilangan method/action/enctype; regression native menunjukkan defaultGET gagal, patch satu baris POST/multipart lolos. Penyebab JS di HP belum dibuktikan, tidak diklaim pasti.
+- [x] Native provider qrcp-blueprint0.11.7-2 dari canonical transfer/package/PKGBUILD +patch, source/hash diverifikasi, dipasang pacman mengganti qrcp-bin. Nama khusus menjaga patch dari update AUR qrcp; rekonstruksi membangun recipe lokal, bukan mencari nama itu di AUR. Go/OpenCV existing, tanpa service/library/framework baru.
+- [x]13 tes patched native loopback PASS: byte send/receive, form native tanpa JS, nama kembar/traversal, QR decode, /qr404, empty/truncated upload, cancel/timeout/browser failure, killed-parent cleanup. Enam tes exclusion PASS; jumlah foreign lama6 bukan lagi kontrak paket tak terkait.
+- [x] Operator retry terima selesai; native1file2681636byte,subfolder0700,tanpa marker parsial. Operator send/download/open dan Ctrl+C mengonfirmasi keduanya berhasil. Isi file tidak dibaca; server runtime sudah tidak ada.
+- [x] Bantuan kirim/terima append PALING BAWAH helpme sesudah acceptance. Full CLI receipt f20e978d2fdfd9137acdcbee9b336e3a7112c6c64d84b0a8a8179708641d9a6f MATCH; proof/backups privat transfer-deploy.1724xmnq. PR85 belum merge, CI perbaikan baru perlu diperiksa.
+- [ ] Pengamatan jaringan lain/large files/provider update/fresh target terpisah; runtime diterima bukan semua lifecycle. HTTP lokal/bearer link bukan TLS/pairing. Tidak mengubah firewall/NM/QoS; partial ditandai dan dipertahankan. ds/rclone cloud tetap existing.
 
-Lifecycle/recovery/provider: desired/host/zenbook/transfer/README.md. ds/rclone tetap cloud sync existing, tidak dibuat ulang.
+Lifecycle/build/update/recovery: desired/host/zenbook/transfer/README.md. Berikutnya ai speaker on/off diminta operator; mulai dari graph native existing, belum mengalihkan audio.
 
 ### GPU video HD — Issue82 / ready PR83 / feat/zenbook-video-proof
 
@@ -34,7 +33,7 @@ Lifecycle/recovery/provider: desired/host/zenbook/transfer/README.md. ds/rclone 
 - [x] Operator menyiapkan video Brave; uji10detik diumumkan mulai/selesai. Proses GPU Brave/DRM client7: delta engine enc194610574ns; FD duplikat tidak dijumlahkan. Proof privat brave-video-proof.cd8h4jht. Label enc bukan bukti encoding; decode lokal juga memakai counter ini.
 - [x] Pembacaan proses awal salah menganggap semua browser-type karena process title menggabungkan argv dengan spasi; marker --type=gpu-process mengonfirmasi identitas. Tidak ada pengaturan yang diubah.
 - [x] Operator media-internals: kVideoDecoderName=VaapiVideoDecoder, kIsPlatformVideoDecoder=true, H264 High864×368, kPlaying. Browser benar memakai decoder GPU; resolusi stream ini bukan FullHD. Pertahankan bawaan, tidak perlu tuning/CLI baru. Metadata keputusan disanitasi lokal tanpa URL/judul tontonan. Uji sudah selesai.
-- [ ] Codec lain, encode/OBS, kualitas visual jangka panjang dan manfaat daya belum dibuktikan. Baris matriks tetap V, progres34/59 tidak dinaikkan dari capability/aktivitas saja.
+- [ ] Codec lain, encode/OBS, kualitas visual jangka panjang dan manfaat daya belum dibuktikan. Baris video tetap V, tidak dinaikkan dari decode H264 saja; progres35/59 saat ini bertambah dari penerimaan transfer Android.
 
 Rujukan perilaku: [FFmpeg hardware acceleration](https://ffmpeg.org/ffmpeg.html#Advanced-Video-options), [Chromium verification](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/gpu/vaapi.md), [field hardware decoder upstream](https://chromium.googlesource.com/chromium/src/media/+/refs/heads/main/base/media_log_properties.h), [kernel DRM accounting/deduplication](https://docs.kernel.org/gpu/drm-usage-stats.html). Bukti penggunaan host berasal dari proof native di atas, bukan dokumentasi upstream.
 
@@ -129,14 +128,14 @@ Pindah sesi tidak wajib. Jika memilih sesi baru, gunakan instruksi ini agar tida
 ```text
 Lanjutkan proyek di /home/asyraf/projects/arch-blueprint-features,
 Gunakan branch aktif yang dicatat pada OPERATOR CHECKPOINT di CURRENT_STATE.md.
-Checkpoint saat ini feat/zenbook-android-transfer / Issue84; parent PR83 (GPU proof), PR81 (wallpaper reader), PR79 (emoji), PR78 (TaskFirst), PR77 (keyring), PR76 (clean), PR74 (health), PR71 (emoji), PR69 (IR), PR67 (input).
+Checkpoint saat ini feat/zenbook-android-transfer / PR85, Issue84; parent PR83 (GPU proof), PR81 (wallpaper reader), PR79 (emoji), PR78 (TaskFirst), PR77 (keyring), PR76 (clean), PR74 (health), PR71 (emoji), PR69 (IR), PR67 (input).
 Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md, dan bagian
 “Ringkasan untuk operator” docs/32-zenbook-feature-checklist.md.
 TaskFirst ON otomatis dan diterima setelah regresi/proof dan uji OFF/ON/OFF baru.
 Smart Wi-Fi tetap aktif dan diterima; jangan ulang discovery atau ubah GREEN.
 Keyring dan TaskFirst otomatis diterima; pertahankan versi/current state terbaru.
 Emoji rapi diterima, clean system y PASS, output pc-health hardware PASS.
-Reader wallpaper diterima; GPU lokal H264 dan Brave VaapiVideoDecoder/true terbukti. Uji selesai; monitor eksternal tidak tersedia. Android QR/browser sudah dipasang, tunggu uji A/B/C yang sudah dikirim; helpme belum ditambah.
+Reader wallpaper diterima; GPU lokal H264 dan Brave VaapiVideoDecoder/true terbukti. Uji selesai; monitor eksternal tidak tersedia. Android kirim/terima/cancel diterima, helpme ditambah. Berikut ai speaker on/off telah diminta operator.
 Pertahankan versi TaskFirst terbaru yang diterima; hasil ping belum membuktikan
 RTT gain. Tidak ada panggilan/download yang perlu saya pertahankan.
 helpme: judul kelompok lalu perintah : fungsi; on/off satu baris.
@@ -301,7 +300,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Airplane mode | Quick Settings | N operator tidak perlu wrapper | wifi/bt existing | Tidak dibuat | Operator memilih wifi/bt sudah cukup | Rendah | — |
 | USB4 | Host/router Windows, specs ASUS | G host/security=user | Native kernel USB-C/Thunderbolt | usb4 bila diperlukan | Dock/auth/throughput nyata | Sedang | 3 |
 | External display | Project UI dan port | H HDMI/DP/eDP | RandR | Belum dibuat | Operator tidak punya monitor/TV saat ini; mode/hotplug/restore belum diuji | Sedang | 2 menunggu perangkat |
-| File/Nearby sharing | UI; ASUS Switch | U; Android QR deployed/local12tests PASS, operator pending | qrcp HTTP private-LAN + local OpenCV QR; ds cloud tetap | kirim FILE / terima FOLDER | Actual Android A/B/C, browser QR dan lifecycle lanjut; bukan Quick Share protocol | Sedang | 3 aktif #84 |
+| File/Nearby sharing | UI; ASUS Switch | G runtime Android kirim/terima/cancel diterima | qrcp HTTP private-LAN + local OpenCV QR; ds cloud tetap | kirim FILE / terima FOLDER | Jaringan lain/large files/lifecycle lanjut; bukan Quick Share protocol | Sedang | 3 selesai runtime #84 |
 | ScreenXpert window UX | Model mencantumkan app | G/U tiling/switch/desktop existing | Openbox/wmctrl | Existing shortcuts | Subfitur spesifik belum dibuktikan | Rendah | — |
 | ScreenPad/Duo | Tidak terbukti pada unit | N NumberPad bukan ScreenPad | Tidak ada | Tidak dibuat | Jangan menyalin fitur model lain | — | — |
 | GlideX | Model mencantumkan app | V | Provider berbagi layar sesuai peer | Belum dipilih | Android/iOS/PC, arah kontrol, audio/input | Sedang–tinggi | 3 |

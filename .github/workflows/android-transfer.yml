@@ -1,20 +1,26 @@
 name: Temporary Android transfer
 on:
   pull_request:
-    paths: ['desired/host/zenbook/bin/kirim', 'desired/host/zenbook/bin/terima', 'tests/test-android-transfer.py', '.github/workflows/android-transfer.yml']
+    paths: ['desired/host/zenbook/bin/kirim', 'desired/host/zenbook/bin/terima', 'desired/host/zenbook/transfer/package/**', 'tests/test-android-transfer.py', '.github/workflows/android-transfer.yml']
   push:
     branches: [main]
-    paths: ['desired/host/zenbook/bin/kirim', 'desired/host/zenbook/bin/terima', 'tests/test-android-transfer.py', '.github/workflows/android-transfer.yml']
+    paths: ['desired/host/zenbook/bin/kirim', 'desired/host/zenbook/bin/terima', 'desired/host/zenbook/transfer/package/**', 'tests/test-android-transfer.py', '.github/workflows/android-transfer.yml']
 jobs:
   native-loopback-transfer:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
       - name: Existing-provider fixture dependencies
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y python3-opencv
-          curl -fsSL https://github.com/claudiodangelis/qrcp/releases/download/v0.11.7/qrcp_0.11.7_linux_amd64.tar.gz -o /tmp/qrcp.tar.gz
-          echo '84220cc93e6e33ba63658b46619c9946c65a86d62ba063d4eac5be34753e786e  /tmp/qrcp.tar.gz' | sha256sum -c -
-          tar -xzf /tmp/qrcp.tar.gz -C /tmp qrcp
+          curl -fsSL https://github.com/claudiodangelis/qrcp/archive/refs/tags/v0.11.7.tar.gz -o /tmp/qrcp-source.tar.gz
+          echo 'e3dcc23b85e2f37f378cf95b41a7a7c2ee5cd9941e3935a3325e3a0c8c770a06  /tmp/qrcp-source.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/qrcp-source.tar.gz -C /tmp
+          patch -d /tmp/qrcp-0.11.7 -p1 < desired/host/zenbook/transfer/package/0001-native-upload-form.patch
+          cd /tmp/qrcp-0.11.7
+          CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -mod=readonly -o /tmp/qrcp .
       - run: QRCP_TEST_PROVIDER=/tmp/qrcp /usr/bin/python3 -B tests/test-android-transfer.py

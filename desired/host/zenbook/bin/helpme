@@ -203,4 +203,8 @@ PEMERIKSAAN DAN PEMBERSIHAN
 pc-health --features : status fitur auto/manual dan on/off saja
 clean : pratinjau cache dan petunjuk
 clean system : pratinjau lalu konfirmasi pembersihan cache sistem
+
+TRANSFER HP
+kirim <file> : kirim file ke HP lewat QR dan browser pada Wi-Fi yang sama
+terima <folder> : terima file dari HP lewat QR ke subfolder baru
 HELP

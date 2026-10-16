@@ -3,5 +3,5 @@ debtap
 howdy-git
 pamtester
 python-dlib
-qrcp-bin
+qrcp-blueprint
 yay

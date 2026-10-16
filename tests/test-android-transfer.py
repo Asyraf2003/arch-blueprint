@@ -2,6 +2,7 @@
 """Native qrcp tests bind loopback only, never launch a browser or touch HOME."""
 import contextlib
 import io
+from html.parser import HTMLParser
 import json
 import os
 import re
@@ -129,6 +130,26 @@ class NativeTransfer(unittest.TestCase):
         self.assertFalse((inbox/'.INCOMPLETE').exists())
         self.assertEqual(sorted(p.read_bytes() for p in inbox.iterdir()),[b'one',b'three',b'two'])
         self.assertEqual(inbox.stat().st_mode & 0o777,0o700)
+        self.assert_closed()
+
+    def test_upload_form_supports_native_post_without_javascript(self):
+        class Form(HTMLParser):
+            attrs = None
+            def handle_starttag(self,tag,attrs):
+                values=dict(attrs)
+                if tag=='form' and values.get('id')=='upload-form':self.attrs=values
+        def action(url,child):
+            form=Form();form.feed(self.request(url).decode())
+            self.assertIsNotNone(form.attrs)
+            self.assertEqual(form.attrs.get('method','get').lower(),'post')
+            self.assertEqual(form.attrs.get('enctype','application/x-www-form-urlencoded'),'multipart/form-data')
+            self.assertEqual(form.attrs.get('action'),urlsplit(url).path)
+            # A standard browser uses the declared method/encoding even when
+            # no script runs. Exercise that same native multipart POST.
+            self.upload(url,[('native-form.txt',b'HTML upload without JavaScript')])
+        self.transfer(True,action)
+        inbox=next(self.dest.iterdir())
+        self.assertEqual((inbox/'native-form.txt').read_bytes(),b'HTML upload without JavaScript')
         self.assert_closed()
 
     def test_interrupt_stops_own_child_and_removes_empty_inbox(self):
