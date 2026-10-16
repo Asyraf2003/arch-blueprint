@@ -12,7 +12,16 @@
 | Mic dan kamera AI | Mic laptop diterima; kualitas mic headset/BT dan final kamera belum ditutup | Bukan syarat untuk mempertahankan panggilan sekarang; lanjutkan iterasi terpisah setelah TaskFirst |
 | Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
 
-Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 35 dari 59 baris relevan memiliki status utama G, sekitar59%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti35fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
+Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 36 dari 59 baris relevan memiliki status utama G, sekitar61%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
+
+### Fn Lock — Issue88 / docs/zenbook-fn-lock
+
+- [x] Operator mengonfirmasi Fn+Esc sudah bekerja sejak awal; setiap startx digunakan agar fungsi volume/kecerahan langsung tanpa Fn.
+- [x] Satu baris Fn + Esc : fungsi ditambahkan pada INPUT DAN MEDIA di atas helpme. Seluruh baris lainnya dipertahankan; tanpa CLI/paket/service/ACPI write atau remap baru.
+- [x] Status G hanya shortcut fisik runtime yang diterima; progres36/59 (~61%). Default startup/persistence firmware tidak diubah atau diklaim.
+- [ ] Berikutnya automatic framing: kebutuhan operator sedang ditanyakan, belum ada mutasi kamera. AI speaker tetap OFF/belum lolos uji dengar.
+
+[Dokumentasi ASUS](https://www.asus.com/support/faq/1038312/) menerangkan Fn+Esc dan memperingatkan dukungan berbeda antar model. Proof unit ini adalah laporan operator, bukan asumsi fitur MyASUS umum.
 
 ### Audio diterima AI — Issue86 / draft PR87 / feat/zenbook-ai-speaker
 
@@ -294,7 +303,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Touchpad toggle | MyASUS lock/unlock | N operator tidak membutuhkan | Existing touchpad/NumberPad dipertahankan | Tidak dibuat | Operator memilih lewatkan | Rendah | — |
 | NumberPad | OEM filter/service/hardware | G patch live dipulihkan + operator berhasil | Existing driver/custom policy | Existing corner UX | CLI toggle hanya bila interface terbukti | Sedang | — |
 | Gestures | Precision Touchpad | G runtime3/4jari diterima; V restart sesi | Existing Touchégg/Openbox | Tanpa CLI baru; shortcut helpme | Observasi next-startx persistence terpisah | Rendah–sedang | 2 selesai runtime |
-| Fn Lock | UI MyASUS | V no checked sysfs fnlock | Firmware/interface native bila ada | UNAVAILABLE sementara | Tidak memaksa ACPI | Sedang | 3 |
+| Fn Lock | UI MyASUS shortcut-first / F1-F12-first | G operator Fn+Esc bekerja sejak awal | Shortcut bawaan/firmware; tanpa sysfs write | Fn+Esc existing; dicatat helpme atas | Operator memakai setelah startx; default lintas sesi tidak diubah/diklaim | Rendah | 3 selesai runtime #88 |
 | Keyboard backlight manual | UI/Fn firmware | G F4 + LED 0..3 + OSD | Firmware dan watcher existing | Tidak ada wrapper baru; dokumentasi F4 | Operator menolak kbd karena redundan; kandidat dihapus | Rendah | — |
 | ALS | Sensor ambient untuk keyboard | G pembacaan/scaling native; V respons lingkungan | IIO (raw+offset)×scale | Internal kbd | Ambang10/30lux perlu uji kenyamanan | Rendah | 2 |
 | Auto keyboard backlight | Gelap terang + AC/baterai | G runtime diterima; V startx/resume | IIO/LED + hysteresis + F4 override | kbd on/off | Startx/resume nyata; tidak menyalin timeout/AC OEM | Sedang | 2 selesai runtime |

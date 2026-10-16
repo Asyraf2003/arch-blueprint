@@ -42,6 +42,7 @@ Alt + Print : jendela aktif
 Shift + Print : pilih area
 
 INPUT DAN MEDIA
+Fn + Esc : ganti mode F1-F12 / fungsi langsung; dipakai setelah startx
 F1 : mute / unmute speaker
 F2 / F3 : turunkan / naikkan volume
 F4 : ganti level lampu keyboard; hentikan auto kbd
