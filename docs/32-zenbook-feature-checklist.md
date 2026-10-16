@@ -29,13 +29,14 @@ Pindah sesi tidak wajib. Jika memilih sesi baru, gunakan instruksi ini agar tida
 
 ```text
 Lanjutkan proyek di /home/asyraf/projects/arch-blueprint-features,
-branch feat/zenbook-taskfirst, PR #64 dan Issue #63; perapian helpme Issue #65.
+branch terbaru feat/zenbook-emoji-grid, Issue #70; parent PR #69 (IR) dan #67 (input).
 Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md, dan bagian
 “Ringkasan untuk operator” docs/32-zenbook-feature-checklist.md.
 TaskFirst terpasang tetapi OFF setelah uji nyata gagal kalibrasi berulang.
 Smart Wi-Fi tetap aktif dan diterima; jangan ulang discovery atau ubah GREEN.
-Berikutnya reproduksi bursty/self-throttle/idle-reset secara lokal,
-perbaiki kalibrasi dan buktikan sebelum mengajak saya uji lagi.
+Prioritas koreksi harian: tunggu visual emoji, selesaikan kebijakan keyring,
+perluas pc-health read-only dan buat clean system preview + konfirmasi.
+TaskFirst ditunda; regresi lokal tetap wajib sebelum uji jaringan lagi.
 Jangan aktifkan versi gagal. Tidak ada panggilan/download yang perlu saya pertahankan.
 helpme: judul kelompok lalu perintah : fungsi; on/off satu baris.
 Semua perubahan lewat Issue/commit/push/PR; jangan merge otomatis.
@@ -67,6 +68,14 @@ Issue utama: [#27](https://github.com/Asyraf2003/arch-blueprint/issues/27). Wall
 ## IR/Howdy saat membuka aplikasi — Issue #68
 
 Kandidat perbaikan sudah dimaterialisasi: hanya autentikasi face-first `pamtester browser-auth` yang berjalan melalui `sudo -n`, memakai izin sudo canonical existing. Aplikasi tetap berjalan sebagai operator. Password fallback, PAM, model wajah, ambang pengenalan dan privasi kamera tidak diubah. Lima tes alur terisolasi PASS, source/live/special receipt MATCH. Backup ~/.local/state/arch-blueprint/ir-auth.vt94va35. Belum ada konfirmasi autentikasi fisik; minta uji SUPER+B dengan wajah terlihat, kemudian fallback saat kamera ditutup. Menutup kamera di sini uji penolakan face, bukan perubahan enrollment. Jangan mengklaim penyebab lain telah tertutup sebelum hasil operator.
+
+## Emoji grid dan hasil koreksi harian —16Oktober
+
+Issue#70, branch feat/zenbook-emoji-grid. Backup ~/.local/state/arch-blueprint/emoji-grid.vquwtckj; theme sebelumnya tidak ada. Recovery setelah review drift: pulihkan hanya kedua binding dari backup rc.xml, hapus theme hanya bila hash masih deployment; jangan menimpa SUPER+A atau perubahan lain. Rekonstruksi memakai input/reconcile.sh existing untuk theme, workflow Openbox existing untuk keybind; tidak ada service baru.
+
+- Operator mengonfirmasi NumberPad dan fungsi emoji berhasil; gaya emoji default ditolak. Rofimoji mendukung theme grid secara upstream; canonical `rofi/emoji-grid.rasi` kini memberi kotak tengah720px, pencarian dan grid10kolom×10baris dengan Noto Color Emoji existing. F8 dan SUPER+Period memakai theme itu; arrow kiri/kanan menavigasi grid. Theme masuk apply/verify input existing agar tidak hilang pada rekonstruksi. Native parser, XML, Openbox reconfigure dan input verify PASS; menunggu penilaian visual.
+- Operator mengonfirmasi IR face/fallback berhasil. Perubahan root hanya auth, browser tetap user. PR#69 tests/GitGuardian PASS; tidak ada enrollment/PAM/threshold change.
+- Ada prompt unlock GNOME keyring pada beberapa aplikasi; operator meminta hilang permanen. Ini cabang baru yang perlu bukti login/unlock; jangan menghapus vault atau mengganti backend ke plaintext diam-diam.
 
 ## Cara kerja yang disepakati
 
@@ -144,7 +153,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Privacy shutter | Spesifikasi ASUS | N penutup fisik manual | Tidak dapat digeser software | Info saja | Efek off bukan hardware kamera off | Rendah | — |
 | Touchpad dasar | ASUP1415 Precision Touchpad | G tap/accel 0.7 CLOSED | Existing libinput/Xorg | Existing | Jangan dibuat ulang | Rendah | — |
 | Touchpad toggle | MyASUS lock/unlock | N operator tidak membutuhkan | Existing touchpad/NumberPad dipertahankan | Tidak dibuat | Operator memilih lewatkan | Rendah | — |
-| NumberPad | OEM filter/service/hardware | V koreksi operator: patch live baru dipulihkan, menunggu uji fisik | Existing driver/custom policy | Existing corner UX | CLI toggle hanya bila interface terbukti | Sedang | — |
+| NumberPad | OEM filter/service/hardware | G patch live dipulihkan + operator berhasil | Existing driver/custom policy | Existing corner UX | CLI toggle hanya bila interface terbukti | Sedang | — |
 | Gestures | Precision Touchpad | G runtime3/4jari diterima; V restart sesi | Existing Touchégg/Openbox | Tanpa CLI baru; shortcut helpme | Observasi next-startx persistence terpisah | Rendah–sedang | 2 selesai runtime |
 | Fn Lock | UI MyASUS | V no checked sysfs fnlock | Firmware/interface native bila ada | UNAVAILABLE sementara | Tidak memaksa ACPI | Sedang | 3 |
 | Keyboard backlight manual | UI/Fn firmware | G F4 + LED 0..3 + OSD | Firmware dan watcher existing | Tidak ada wrapper baru; dokumentasi F4 | Operator menolak kbd karena redundan; kandidat dihapus | Rendah | — |

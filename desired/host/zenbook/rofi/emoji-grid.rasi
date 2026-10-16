@@ -1,0 +1,60 @@
+/* Rofimoji's documented Rofi grid layout, adapted for the Zenbook. */
+@theme "default"
+
+* {
+    font: "Noto Sans 12";
+    background-color: #20242b;
+    text-color: #e7eaf0;
+    border-color: #515967;
+}
+window {
+    location: center;
+    anchor: center;
+    width: 720px;
+    padding: 16px;
+    border: 1px;
+    border-radius: 12px;
+}
+mainbox {
+    children: [ inputbar, listview ];
+    spacing: 12px;
+}
+inputbar {
+    children: [ prompt, entry ];
+    padding: 10px;
+    spacing: 10px;
+    background-color: #2c323c;
+    border-radius: 8px;
+}
+entry {
+    placeholder: "Cari emoji...";
+    placeholder-color: #a9b1bf;
+}
+listview {
+    columns: 10;
+    lines: 10;
+    cycle: true;
+    dynamic: false;
+    layout: vertical;
+    flow: horizontal;
+    fixed-height: true;
+    fixed-columns: true;
+    scrollbar: true;
+    spacing: 4px;
+}
+element {
+    children: [ element-text ];
+    padding: 6px;
+    border: 0px;
+    border-radius: 6px;
+}
+element-text {
+    font: "Noto Color Emoji 22";
+    horizontal-align: 0.5;
+    vertical-align: 0.5;
+    background-color: transparent;
+}
+element selected.normal {
+    background-color: #455a7a;
+    text-color: #ffffff;
+}

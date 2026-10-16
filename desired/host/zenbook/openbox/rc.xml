@@ -260,15 +260,15 @@
 
   <!-- Phase 1: Zenbook input / Fn-Fx -->
 
-  <!-- Emoji: firmware Super+Period and direct F8; use the installed rofi default theme. -->
+  <!-- Emoji: firmware Super+Period and direct F8; use the canonical searchable emoji grid. -->
   <keybind key="F8">
     <action name="Execute">
-      <command>rofimoji --selector rofi --max-recent 0 --hidden-descriptions --action clipboard --clipboarder xclip</command>
+      <command>rofimoji --selector rofi --max-recent 0 --hidden-descriptions --action clipboard --clipboarder xclip --selector-args='-theme /home/asyraf/.config/rofi/emoji-grid.rasi -kb-row-left Left -kb-row-right Right -kb-move-char-back Control+b -kb-move-char-forward Control+f'</command>
     </action>
   </keybind>
   <keybind key="W-period">
     <action name="Execute">
-      <command>rofimoji --selector rofi --max-recent 0 --hidden-descriptions --action clipboard --clipboarder xclip</command>
+      <command>rofimoji --selector rofi --max-recent 0 --hidden-descriptions --action clipboard --clipboarder xclip --selector-args='-theme /home/asyraf/.config/rofi/emoji-grid.rasi -kb-row-left Left -kb-row-right Right -kb-move-char-back Control+b -kb-move-char-forward Control+f'</command>
     </action>
   </keybind>
 

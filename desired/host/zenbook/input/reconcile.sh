@@ -15,6 +15,8 @@ SERVICE_NAME="asus_numberpad_driver@$USER.service"
 SERVICE_LIVE="$HOME/.config/systemd/user/asus_numberpad_driver@.service"
 OPENBOX_CANONICAL="$REPO_ROOT/desired/host/zenbook/openbox/autostart"
 OPENBOX_LIVE="$HOME/.config/openbox/autostart"
+EMOJI_THEME_CANONICAL="$SCRIPT_DIR/../rofi/emoji-grid.rasi"
+EMOJI_THEME_LIVE="${XDG_CONFIG_HOME:-$HOME/.config}/rofi/emoji-grid.rasi"
 UPSTREAM_DIR=""
 
 # shellcheck source=/dev/null
@@ -194,6 +196,12 @@ ensure_touchpad_rule() {
     sudo install -Dm644 "$TOUCHPAD_CANONICAL" "$TOUCHPAD_LIVE"
 }
 
+ensure_emoji_theme() {
+    [[ -f "$EMOJI_THEME_CANONICAL" ]] || fail "canonical emoji theme missing"
+    [[ ! -L "$EMOJI_THEME_LIVE" ]] || fail "emoji theme target is a symlink"
+    install -Dm644 "$EMOJI_THEME_CANONICAL" "$EMOJI_THEME_LIVE"
+}
+
 ensure_openbox_lifecycle() {
     [[ -f "$OPENBOX_CANONICAL" ]] || fail "canonical Openbox autostart missing"
     [[ -f "$OPENBOX_LIVE" ]] || fail "live Openbox autostart missing"
@@ -252,6 +260,7 @@ apply() {
     apply_patch
     ensure_numberpad_config
     ensure_touchpad_rule
+    ensure_emoji_theme
     ensure_openbox_lifecycle
     ensure_service_lifecycle
     echo 'ZENBOOK_INPUT_APPLY=PASS'
@@ -262,6 +271,8 @@ verify() {
     assert_target_host
 
     cmp -s "$TOUCHPAD_CANONICAL" "$TOUCHPAD_LIVE" || fail "touchpad rule drift"
+    [[ ! -L "$EMOJI_THEME_LIVE" ]] && cmp -s "$EMOJI_THEME_CANONICAL" "$EMOJI_THEME_LIVE" \
+        || fail "emoji theme missing/drifted"
     [[ -f "$INSTALL_DIR/numberpad.py" ]] || fail "NumberPad driver missing"
     sudo patch --dry-run --batch --reverse -p1 -d "$INSTALL_DIR" < "$PATCH_FILE" >/dev/null 2>&1 \
         || fail "canonical NumberPad UX patch missing/drifted"

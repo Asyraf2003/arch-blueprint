@@ -2,7 +2,7 @@
 
 Updated: 2026-10-16
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: OPERATOR GUIDE CORRECTED / TASKFIRST OFF AFTER FAILED LIVE TRIAL / SMART WI-FI ACCEPTED AND ENABLED
+Status: NUMBERPAD AND IR ACCEPTED / EMOJI GRID AWAITS VISUAL TEST / KEYRING POLICY QUESTION / HEALTH AND CLEANER NEXT
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -17,7 +17,16 @@ Prove that a fresh Arch installation can be rebuilt into the accepted Personal A
 
 without depending on undocumented state or chat history.
 
+## OPERATOR CHECKPOINT — READ THIS FIRST
+
+- Working directory /home/asyraf/projects/arch-blueprint-features; current branch feat/zenbook-emoji-grid (#70). Parent fix/zenbook-ir-auth (#68/PR69) and fix/zenbook-input-corrections (#66/PR67). #64 TaskFirst remains OFF; Smart Wi-Fi ON. No operator call/download setup needed.
+- Operator confirmed NumberPad + emoji function, then IR face/fallback. Emoji visual grid now deployed; requested centered search +10rows, visual acceptance pending. Root authentication only; browser remains user.
+- Keyring discovery: canonical login PAM has Howdy sufficient, no pam_gnome_keyring; no login.keyring or persistent files in ~/.local/share/keyrings; D-Bus ReadAlias(default)="/", Collections only session. Do not misclassify as an existing encrypted login vault requiring reset. Ask policy: create passwordless native keyring for no prompts versus encrypted and one password per session. Answer pending; no keyring mutation/credential enumeration or deletion.
+- Next independent work: expand pc-health into read-only mode/state view and implement approved clean system cache preview + confirmation. NumberPad/media/F8 corrections and keyring must stay visible; TaskFirst postponed until daily-control corrections close. Session handoff prompt must use the latest branch above, not historical branch strings below.
+
 ## CURRENT FACT
+
+Latest operator results (2026-10-16): NumberPad + emoji launch accepted; IR face/fallback accepted after root-only auth fix. Operator rejects default emoji appearance: centered searchable10-row grid now deployed via canonical Rasi theme, F8/W-period bindings and existing input reconciler; native theme parse/XML/reconfigure/input verify PASS, visual acceptance pending. Backup /home/asyraf/.local/state/arch-blueprint/emoji-grid.vquwtckj. Operator also requests permanent GNOME keyring prompt removal; inspect login/keyring unlock ownership before deciding an implementation, never silently erase credentials or disable storage encryption. pc-health dashboard and clean system remain pending; TaskFirst OFF.
 
 Operator-facing checkpoint (2026-10-16, #65; input #66/PR#67; IR #68 on fix/zenbook-ir-auth):
 - IR auth correction DEPLOYED: secure-launch elevates only the existing pamtester browser-auth subprocess via sudo -n under existing canonical NOPASSWD ALL policy. Browser remains original-user exec; rofi/password fallback unchanged. Protected raw RGB/IR permissions, PAM files, face model and certainty unchanged. Five isolated control-flow tests PASS; syntax/canonical-live and special secure-launch receipt MATCH at bf16082f7e452ffcd3bfee3370b3d8bbd020172046199f8dc5c50e56f2596bbe. Initial old-source backup ~/.local/state/arch-blueprint/ir-auth.vt94va35; same-version pilot apply refreshes receipt, does not launch auth/app. Actual face/fallback test pending; no GREEN claim yet.
