@@ -1,5 +1,47 @@
 # Checklist fitur Zenbook UM3406GA
 
+## Ringkasan untuk operator — 16 Oktober 2026
+
+**Tindakan Anda sekarang: tidak ada uji yang perlu dipertahankan. Telepon dan download boleh dihentikan.**
+
+| Bagian | Status sekarang | Berikutnya |
+|---|---|---|
+| Smart Wi-Fi | Diterima operator, otomatis aktif | Gunakan seperti biasa; uji hotspot-ON/reboot masih terpisah |
+| TaskFirst | Belum lulus; service OFF dan antrean jaringan asli sudah kembali | Agen reproduksi dan perbaiki kalibrasi berulang secara lokal sebelum uji nyata berikutnya |
+| Kontrol harian | wp, bat, epp, malam, kbd, fokus, audio, baca, hotspot dan gestur sudah diterima pada cakupan uji masing-masing | Pertahankan fungsi; observasi startup/resume/perangkat tambahan tetap sesuai gap di matriks |
+| Mic dan kamera AI | Mic laptop diterima; kualitas mic headset/BT dan final kamera belum ditutup | Bukan syarat untuk mempertahankan panggilan sekarang; lanjutkan iterasi terpisah setelah TaskFirst |
+| Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
+
+Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 33 dari 59 baris relevan memiliki status utama G, sekitar56%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti33fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
+
+### Alur komunikasi dan uji berikutnya
+
+- Setiap pembaruan menyebut **status**, **tindakan operator** (termasuk “tidak perlu apa-apa”), dan **langkah agen berikutnya**. Bedakan terpasang, aktif, teruji, dan diterima.
+- Agen tidak meminta operator memilih detail teknis yang sudah ditentukan bukti. Tanya hanya keputusan kenyamanan/policy yang benar-benar baru.
+- Sebelum uji operator: sebut fitur, kondisi awal, langkah A/B/C seperlunya, perkiraan durasi, dan apa yang harus dilaporkan. Untuk uji langsung oleh agen, tandai MULAI dan SELESAI secara eksplisit; jangan meninggalkan telepon/download menggantung.
+- Saat gagal: jelaskan hasilnya, keadaan pemulihan, dan apakah operator perlu bertindak. Agen memperbaiki secara lokal; jangan berulang meminta setup pengujian yang belum siap.
+- Sampai ada pemberitahuan **SIAP UJI** baru, operator tidak perlu menyiapkan panggilan/download untuk TaskFirst. Versi sekarang tetap OFF; tidak ada monitor TaskFirst aktif di latar.
+- `helpme` mengikuti bentuk yang dipilih operator: judul kelompok, lalu `perintah : fungsi` satu baris; toggle ditulis `perintah on/off : fungsi`. Semua shortcut/perintah lama dipertahankan. Perapian struktur kali ini diizinkan oleh koreksi operator; tambahan kontrol yang selesai berikutnya tetap di bawah. Fitur otomatis tanpa kontrol baru tidak dimasukkan.
+
+### Pegangan jika pindah sesi
+
+Pindah sesi tidak wajib. Jika memilih sesi baru, gunakan instruksi ini agar tidak mengandalkan riwayat chat lain:
+
+```text
+Lanjutkan proyek di /home/asyraf/projects/arch-blueprint-features,
+branch feat/zenbook-taskfirst, PR #64 dan Issue #63; perapian helpme Issue #65.
+Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md, dan bagian
+“Ringkasan untuk operator” docs/32-zenbook-feature-checklist.md.
+TaskFirst terpasang tetapi OFF setelah uji nyata gagal kalibrasi berulang.
+Smart Wi-Fi tetap aktif dan diterima; jangan ulang discovery atau ubah GREEN.
+Berikutnya reproduksi bursty/self-throttle/idle-reset secara lokal,
+perbaiki kalibrasi dan buktikan sebelum mengajak saya uji lagi.
+Jangan aktifkan versi gagal. Tidak ada panggilan/download yang perlu saya pertahankan.
+helpme: judul kelompok lalu perintah : fungsi; on/off satu baris.
+Semua perubahan lewat Issue/commit/push/PR; jangan merge otomatis.
+Laporkan status, tindakan saya, dan langkah berikutnya dengan jelas.
+```
+
 Kamera AI: [Issue #46](https://github.com/Asyraf2003/arch-blueprint/issues/46) / draft [PR #47](https://github.com/Asyraf2003/arch-blueprint/pull/47). Kandidat selfie CPU + antrean frame terbaru sudah live; uji operator latensi/kualitas belum selesai. Mic [Issue #40](https://github.com/Asyraf2003/arch-blueprint/issues/40) dibuka kembali untuk kualitas WhatsApp/latensi serta perbedaan headset. Detail terbaru di bawah; proof model sebelumnya adalah histori.
 
 Keyboard auto: [Issue #43](https://github.com/Asyraf2003/arch-blueprint/issues/43) / [PR #45](https://github.com/Asyraf2003/arch-blueprint/pull/45). Gestur: [Issue #42](https://github.com/Asyraf2003/arch-blueprint/issues/42) / [PR #44](https://github.com/Asyraf2003/arch-blueprint/pull/44).
@@ -42,7 +84,7 @@ Keputusan wallpaper terbaru: cukup `wp on` dan `wp off`, tanpa subcommand status
 - Threshold terbaca 100%, platform profile balanced, kernel `7.2.9-arch1-1` saat pemetaan. Setter `bat` tidak dengan sendirinya membuktikan replay threshold/profile setelah reboot.
 - Raw OLED menyimpan `ShiftInterval=200`; satuan, urutan offset dan perilaku runtime belum terbukti. Jangan mengeklaim interval 200 detik/ms.
 - ICC `UM3406GA_1002_834C420D_CMDEF.icm` dan `ASUS_DisplayP3.icm` cocok dengan identitas panel tersimpan. Tag P3 memuat `MHC2`; pemeriksaan tidak menemukan `vcgt`. File profil saja tidak membuktikan gamut clamp desktop atau Splendid.
-- UMA live tersedia di `card1/device/uma`: indeks 0=512 MB, 1=1 GB, 2=2 GB, 3=4 GB, 4=6 GB; baseline awal current=0 dan VRAM=536870912 byte. Request1GB sempat teramati tetapi belum efektif; operator sempat kembali512MiB lalu memperjelas pilihan final1GB (`vram 2`). Request indeks1/1GB diterima, aktif512MiB; proof efektif setelah boot masih pending.
+- UMA live tersedia di `card1/device/uma`: indeks 0=512 MB, 1=1 GB, 2=2 GB, 3=4 GB, 4=6 GB; baseline awal current=0 dan VRAM=536870912 byte. Operator memperjelas pilihan final1GB (`vram 2`); native proof setelah boot kemudian MATCH/VERIFIED_AFTER_BOOT. Riwayat request-belum-efektif di bawah tidak mengalahkan proof terbaru pada baris matriks dan CURRENT_STATE.
 - Beberapa bagian capture Windows berisi error pencarian service/task. Tidak adanya hasil pada bagian error tidak membuktikan fitur tidak ada.
 
 ## Matriks lengkap
@@ -76,7 +118,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Speaker/mic dasar | ALC294, Cirrus, array mic | G playback + record/playback | PipeWire/WirePlumber/firmware | vol/mic existing | Bukan Dolby/AI PASS | Rendah | — |
 | AI mic noise cancellation | MyASUS/intelliGo | G awal OBS; G native BT follow; V kualitas WhatsApp terbaru | RNNoise/PipeWire CPU + native WP smart filter | ai mic on/off | Mono AZ15/demand/release/idle hotplug PASS; kualitas call/reboot masih perlu uji | Sedang | 2 aktif regresi |
 | AI speaker cancellation | UI MyASUS | U | DSP output CPU | ai speaker on/off | Speech/music; bukan peredam ruangan | Sedang | 3 |
-| Dolby Atmos OEM | XML DAX3 exact ALC294/subsys10431584 | X renderer OEM; tuning speaker sedang dianalisis | Port parameter ke PipeWire, bukan renderer Atmos | audio on/off | Validasi konversi dan kualitas operator | Sedang | 2 |
+| Dolby Atmos OEM | XML DAX3 exact ALC294/subsys10431584 | G tuning speaker diterima; X renderer Atmos OEM | Port parameter ke PipeWire, bukan renderer Atmos | audio on/off | Physical jack C dan lifecycle lanjut terpisah | Sedang | 2 selesai runtime |
 | Tuning speaker OEM | XML Dolby unit ini, bukan preset generik | G native + operator speaker A/B accepted | PipeWire/LSP port OEM correction/dynamics | audio on/off | Physical jack C masih menyusul; bukan Atmos renderer | Sedang | 2 selesai runtime |
 | Volume enhancement | DSP Windows; mode spesifik belum pasti | U | Compressor/loudness/limiter | audio jelas on/off | Headroom/clipping; vol tetap <=100% | Sedang | 3 |
 | RGB/IR camera | Dua fungsi UVC | G RGB FullHD; V Howdy setelah policy | UVC/private RGB broker; IR root | ai kamera on/off untuk efek RGB | Kamera fisik privat; autentikasi IR perlu proof terpisah | Sedang | 2 aktif |

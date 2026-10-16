@@ -2,415 +2,200 @@
 set -euo pipefail
 
 cat <<'HELP'
-ZENBOOK ARCH — QUICK HELP
-=========================
-
-SESSION
-  startx
-    Mulai sesi Openbox dari TTY melalui canonical ~/.xinitrc.
-
-APPS
-  SUPER + Enter
-    Buka Alacritty.
-
-  SUPER + B
-    Buka Brave.
-
-  SUPER + C
-    Buka Chromium.
-
-  SUPER + F
-    Buka Thunar.
-
-  SUPER + O
-    Buka OBS Studio.
-
-  SUPER + S
-    Buka Spotify.
-
-  SUPER + T
-    Buka Telegram.
-
-  SUPER + W
-    Buka WhatsApp Web.
-
-WINDOW
-  Alt + F4
-    Tutup window aktif.
-
-  Alt + Tab
-    Fokus window berikutnya.
-
-  Alt + Shift + Tab
-    Fokus window sebelumnya.
-
-  Alt + M
-    Toggle maximize.
-
-  Alt + Space
-    Buka client menu Openbox.
-
-  SUPER + Left/Right
-    Tempatkan window ke separuh kiri/kanan layar.
-
-  SUPER + Up/Down
-    Tempatkan window ke separuh atas/bawah layar.
-
-  SUPER + Shift + Arrow
-    Tempatkan window ke salah satu kuadran layar.
-
-  Alt + drag mouse kiri
-    Geser window.
-
-  Alt + drag mouse kanan
-    Resize window.
-
-DESKTOPS
-  SUPER + 1 ... 4
-    Pindah ke desktop 1 ... 4.
-
-  SUPER + Shift + 1 ... 4
-    Kirim window aktif ke desktop tujuan tanpa ikut berpindah.
-
-  SUPER + F1 ... F4
-    Alternatif pindah ke desktop 1 ... 4.
-
-  Ctrl + Alt + Arrow
-    Pindah desktop secara arah.
-
-  Shift + Alt + Arrow
-    Kirim window ke desktop secara arah.
-
-  SUPER + D
-    Toggle show desktop.
-
-SCREENSHOT
-  Print
-    Screenshot seluruh layar.
-
-  Alt + Print
-    Screenshot window aktif.
-
-  Shift + Print
-    Pilih area screenshot.
-
-INPUT / MEDIA
-  F1
-    Mute / unmute speaker melalui shortcut yang sudah ada.
-
-  F2 / F3
-    Turunkan / naikkan volume melalui shortcut yang sudah ada.
-
-  F4
-    Ganti level lampu keyboard melalui firmware; OSD menampilkan × / 1 / 2 / 3.
-
-  Gunakan Fn bersama tombol tersebut bila mode Fn keyboard mengharuskannya.
-
-  NumberPad — sudut permukaan touchpad
-    Sudut kanan: tahan sekitar 1 detik untuk menampilkan NumberPad.
-    Sudut kiri: ketuk untuk berganti terang biasa / maksimum.
-    Sudut kanan saat aktif: ketuk untuk mematikan NumberPad.
-
-  Gestur touchpad (Touchégg existing)
-    3 jari bawah / atas: tampilkan desktop / kembalikan window.
-    3 jari kiri / kanan: pindah aplikasi (seperti Alt-Tab).
-    4 jari kiri / kanan: desktop berikutnya / sebelumnya.
-
-  F8 / SUPER + Period
-    Buka emoji picker.
-
-  Tombol volume
-    Mute / turunkan / naikkan volume.
-
-  Tombol mic mute
-    Toggle mute microphone.
-
-  Tombol brightness
-    Turunkan / naikkan brightness.
-
-  Tombol media
-    Previous / play-pause / next.
-
-CLI AUDIO / BRIGHTNESS
-  vol [0..100 | mute | unmute | status]
-    Atur volume output default PipeWire melalui wpctl, maksimum 100%.
-
-  mic [0..100 | mute | unmute | status]
-    Atur volume microphone default PipeWire melalui wpctl, maksimum 100%.
-
-  light [0..100 | status]
-    Atur brightness amdgpu_bl1 melalui brightnessctl.
-    Persen adalah rentang backlight driver, bukan pengukuran nits.
-
-  Contoh: vol 50, mic 80, light 40, vol mute, mic unmute.
-  Gunakan bilangan bulat 0..100 tanpa tanda persen; nilai di luar rentang ditolak.
-  Tanpa argumen: status. -h / --help: petunjuk penggunaan.
-  Status audio menampilkan volume dan penanda MUTED dari wpctl.
-  Mengatur volume tidak mengubah mute; gunakan unmute bila diperlukan.
-
-MINIMAL OSD (OPENBOX)
-  zenbook-osd volume up | down | toggle | status
-    Speaker +/-5 poin; maksimum 100. Saat mute: ×; unmute: ○.
-
-  zenbook-osd mic toggle | status
-    Mic mute/unmute, menampilkan × atau ○.
-
-  zenbook-osd screen up | down | status
-    Kecerahan layar +/-5 poin, menampilkan angka tanpa %.
-
-  zenbook-osd keyboard up | down | status
-    Lampu keyboard 0..3, menampilkan × ketika off atau 1/2/3.
-    XF86KbdBrightnessUp/Down hanya bekerja bila event terpapar oleh X11.
-
-  Semua kontrol menampilkan satu kotak kecil kiri atas selama 0,8 detik.
-  Angka adalah persen kontrol backlight, bukan nits.
-  Shortcut media mengakses OSD; perintah vol/mic/light tetap berfungsi.
-
-KEYBOARD BACKLIGHT OSD
-  Tombol Fn lampu keyboard (firmware)
-    Watcher membaca perubahan level asus::kbd_backlight setiap 0,1 detik.
-    Tampil otomatis × untuk mati, atau 1, 2, 3 untuk level menyala.
-    Tombol ini tidak mengirim event X11; keybinding XF86 saja tidak cukup.
-    Watcher hanya membaca level, tidak mengubah brightness keyboard.
-    OSD menampilkan angka/simbol kiri atas selama sekitar 0,8 detik.
-
-POWER
-  SUPER + R
-    Reboot.
-
-  SUPER + Q
-    Power off.
-
-  SUPER + Shift + Q
-    Suspend.
-
-BATTERY
-  bat status
-    Lihat battery, charging state, dan charge limit.
-
-  bat desk
-    Set charge limit 60%.
-
-  bat mobile
-    Set charge limit 80%.
-
-  bat full
-    Set charge limit 100%.
-
-BLUETOOTH
-  bt status
-    Lihat status Bluetooth.
-
-  bt on | bt off
-    Nyalakan / matikan Bluetooth.
-
-  bt scan [seconds]
-    Scan device Bluetooth.
-
-  bt list | bt paired
-    Lihat device yang terdeteksi / paired.
-
-  bt connect <MAC> | bt disconnect <MAC>
-    Connect / disconnect device.
-
-  bt pair <MAC> | bt trust <MAC> | bt untrust <MAC>
-    Kelola pairing dan trust.
-
-  bt info <MAC> | bt remove <MAC>
-    Lihat info / hapus device.
-
-WI-FI
-  wifi status
-    Lihat status Wi-Fi dan koneksi aktif.
-
-  wifi on | wifi off
-    Nyalakan / matikan Wi-Fi.
-
-  wifi list
-    Lihat jaringan Wi-Fi yang tersedia.
-
-  wifi saved
-    Lihat profile Wi-Fi tersimpan.
-
-  wifi connect "SSID" [PASSWORD]
-    Connect ke Wi-Fi.
-
-  wifi disconnect
-    Disconnect interface Wi-Fi Zenbook.
-
-  wifi forget "PROFILE"
-    Hapus profile tersimpan.
-
-  wifi pass "PROFILE"
-    Tampilkan password profile Wi-Fi tersimpan.
-
-LOCAL WEB STACK
-  maria start | maria stop | maria restart
-    Kontrol MariaDB + PHP-FPM + nginx.
-
-  maria stackstatus
-    Lihat status ketiga service.
-
-  maria status
-  maria phpstatus
-  maria nginxstatus
-    Lihat status service tertentu.
-
-SYSTEM HEALTH
-  pc-health
-    Read-only check untuk RAM, zram, root storage, dan NVMe health.
-
-MAINTENANCE
-  update pc [update-pc options]
-    Dispatcher Bash menuju ~/bin/update-pc; menjalankan maintenance canonical.
-
-GIT
-  git DD MM - DD MM
-    Wrapper Bash untuk laporan read-only melalui ~/.local/bin/github-audit.
-    Perintah Git lainnya diteruskan tanpa perubahan argumen ke Git standar.
-
-  sai pull
-    Git pull pada repository aktif.
-
-  sai push [optional commit message]
-    Stage semua perubahan, buat commit bila diperlukan, lalu push.
-
-NOTES
-  - Window manager saat ini: Openbox.
-  - Desktop aktif: 4.
-  - Steam dan Android/Waydroid tidak termasuk baseline reconstruction saat ini.
-  - ChatGPT Desktop dikeluarkan dari baseline karena gangguan GUI; gunakan ChatGPT Web + Codex CLI.
+ZENBOOK ARCH
+SUPER : tombol Windows
+
+SESI DAN APLIKASI
+startx : mulai sesi Openbox dari TTY
+SUPER + Enter : Alacritty
+SUPER + B : Brave
+SUPER + C : Chromium
+SUPER + F : Thunar
+SUPER + O : OBS Studio
+SUPER + S : Spotify
+SUPER + T : Telegram
+SUPER + W : WhatsApp Web
+
+JENDELA
+Alt + F4 : tutup jendela aktif
+Alt + Tab : fokus jendela berikutnya
+Alt + Shift + Tab : fokus jendela sebelumnya
+Alt + M : maximize / kembalikan ukuran
+Alt + Space : menu jendela Openbox
+SUPER + Left/Right : jendela ke separuh kiri/kanan
+SUPER + Up/Down : jendela ke separuh atas/bawah
+SUPER + Shift + Arrow : jendela ke salah satu kuadran
+Alt + drag mouse kiri : geser jendela
+Alt + drag mouse kanan : ubah ukuran jendela
+
+DESKTOP
+SUPER + 1 ... 4 : pindah ke desktop 1 ... 4
+SUPER + Shift + 1 ... 4 : kirim jendela ke desktop tujuan tanpa ikut berpindah
+SUPER + F1 ... F4 : alternatif pindah ke desktop 1 ... 4
+Ctrl + Alt + Arrow : pindah desktop sesuai arah
+Shift + Alt + Arrow : kirim jendela ke desktop sesuai arah
+SUPER + D : tampilkan desktop / kembalikan jendela
+
+TANGKAPAN LAYAR
+Print : seluruh layar
+Alt + Print : jendela aktif
+Shift + Print : pilih area
+
+INPUT DAN MEDIA
+F1 : mute / unmute speaker
+F2 / F3 : turunkan / naikkan volume
+F4 : ganti level lampu keyboard; hentikan auto kbd
+Fn : gunakan bersama tombol F bila mode keyboard mengharuskannya
+NumberPad kanan tahan ~1 detik : aktifkan NumberPad
+NumberPad kiri ketuk : terang biasa / maksimum
+NumberPad kanan ketuk saat aktif : matikan NumberPad
+3 jari bawah / atas : tampilkan desktop / kembalikan jendela
+3 jari kiri / kanan : pindah aplikasi seperti Alt-Tab
+4 jari kiri / kanan : desktop berikutnya / sebelumnya
+F8 / SUPER + Period : emoji picker
+Tombol volume : mute / turunkan / naikkan volume
+Tombol mic mute : mute / unmute mikrofon
+Tombol brightness : turunkan / naikkan kecerahan layar
+Tombol media : previous / play-pause / next
+
+DAYA
+SUPER + R : reboot
+SUPER + Q : matikan PC
+SUPER + Shift + Q : suspend
+
+VOLUME DAN KECERAHAN
+vol [0..100 | mute | unmute | status] : volume output default PipeWire
+mic [0..100 | mute | unmute | status] : volume mikrofon default PipeWire
+light [0..100 | status] : kecerahan layar melalui brightnessctl / amdgpu_bl1
+Tanpa argumen : status; -h / --help untuk petunjuk
+Nilai : bilangan bulat 0..100 tanpa tanda persen; di luar rentang ditolak
+Mute : mengatur volume tidak menghapus mute; gunakan unmute bila diperlukan
+Status audio : volume dan penanda MUTED dari wpctl
+Kecerahan : persen rentang backlight driver, bukan pengukuran nits
+Contoh : vol 50; mic 80; light 40; vol mute; mic unmute
+
+BATERAI DAN IDLE
+bat status : baterai, status pengisian, dan batas pengisian
+bat desk / mobile / full : batas pengisian 60 / 80 / 100 persen
+bat 40..100 : atur batas pengisian baterai
+bat 1 / 2 / 3 : quiet / balanced / performance
+bat .N / N. : layar mati setelah N menit idle
+bat ..N / N.. : suspend setelah N menit idle
+Default boot : 100 persen, balanced, layar mati 3 menit, suspend 30 menit
+Inisialisasi : bat pertama atau startx setelah boot; sekali per boot
+Perubahan manual : bertahan selama boot yang sama, termasuk restart Openbox
+Contoh : bat 80 1 .5 ..40; kembali default: bat 100 2 .3 ..30
+
+PREFERENSI CPU
+epp 1 / 2 / 3 : power / balance_performance / performance
+epp : nilai CPU saat ini dan pilihan; berlaku runtime, tidak disimpan untuk boot berikutnya
+EPP : terpisah dari profile bat; tidak mengubah governor CPU
 
 WALLPAPER
-  wp on
-    Tampilkan gambar gunung utuh tanpa crop; ruang sisa hitam.
+wp on/off : gambar gunung utuh tanpa crop, ruang sisa hitam
+wp : petunjuk; media di ~/bin/.wp/
+Awal sesi : otomatis ON setiap startx; OFF hanya menghitamkan background sesi ini
 
-  wp off
-    Background hitam untuk sesi ini. Tidak mematikan monitor atau aplikasi.
+WARNA HANGAT
+malam on/off : warna hangat manual 4500 K
+malam auto : hangat 19.00–04.59, normal 05.00–18.59 waktu lokal
+malam : mode dan pilihan; startx memulai AUTO
+Mode manual : berlaku sampai perintah/sesi berikutnya; OFF memulihkan warna awal dan menghentikan jadwal
+Kecerahan : tetap light; bukan HDR, gamut clamp, atau OLED refresh
 
-  Setiap startx otomatis menjalankan wp on.
-  wp tanpa argumen menampilkan petunjuk. Media ada di ~/bin/.wp/.
+MIKROFON AI
+ai mic on/off : peredam noise RNNoise di CPU, bukan NPU
+ai / ai mic : keadaan dan pilihan
+Input : ON menjadikan Mic AI default dan memindahkan capture aktif; OFF memulihkan input sebelumnya
+Volume : mic mengatur input default; gain fisik tidak dinaikkan, Mic AI memiliki volume virtual sendiri
+OBS : pilih Default; matikan noise suppression OBS saat membandingkan ON/OFF
+Awal boot : AI tidak otomatis ON; mic unmute bila recovery membisukan input
+Headset / BT : kualitas masih diperbaiki; mic laptop sudah diterima
 
-BATTERY / POWER IDLE — DEFAULT BOOT
-  bat 1 | bat 2 | bat 3
-    Profile quiet / balanced / performance.
+LAMPU KEYBOARD
+kbd on/off : kontrol otomatis berdasarkan sensor cahaya ALS, tanpa kamera
+kbd : mode, level, lux, dan petunjuk
+Cahaya : <=10 lux level 3; >=30 lux mati; di antaranya mempertahankan level
+Timeout : mati setelah 30 detik tidak mengetik; mengetik menyalakan sesuai cahaya
+Mouse : tidak mengulang timer lampu
+F4 : kembali manual dan ganti level; kbd off mempertahankan level saat itu
+Awal sesi : otomatis ON setiap startx; kbd on mengaktifkan kembali
 
-  bat 40..100
-    Atur batas pengisian baterai; desk/mobile/full tetap 60/80/100.
+FOKUS
+fokus on/off : redupkan area di luar jendela aktif sebesar 55 persen
+fokus : keadaan dan petunjuk; default OFF, tanpa autostart
+Interaksi : klik tetap masuk; jendela fullscreen aktif tidak diredupkan
 
-  bat .N | bat N.
-    Layar mati setelah N menit idle.
+SPEAKER LAPTOP
+audio on/off : tuning speaker dari XML Dolby UM3406GA melalui DSP Linux
+audio : ACTIVE/BYPASS dan petunjuk; tanpa autostart
+Output lain : headset kabel, BT, dan HDMI melewati tuning speaker laptop
+Volume : tetap vol dan F1–F3
+Pemrosesan : port tuning speaker, bukan renderer Dolby Atmos Windows
 
-  bat ..N | bat N..
-    Suspend setelah N menit idle.
+BACA
+baca on/off : layar laptop hitam-putih melalui matriks warna native
+baca : keadaan dan petunjuk; tanpa autostart
+Warna : OFF memulihkan matriks awal; tidak mengubah ICC, compositor/fokus, atau layar eksternal
+Kecerahan : tetap light; efek hangat malam tetap berlaku
 
-  Default boot: limit 100%, balanced, layar mati 3 menit, suspend 30 menit.
-  Bat pertama atau startx setelah boot menginisialisasi default tersebut sekali.
-  Perubahan bat bertahan selama boot yang sama, termasuk memulai ulang Openbox.
-  Contoh: bat 80 1 .5 ..40; kembali default: bat 100 2 .3 ..30.
+WI-FI
+wifi status : status Wi-Fi dan koneksi aktif
+wifi on/off : nyalakan / matikan Wi-Fi
+wifi list : jaringan tersedia
+wifi saved : profil tersimpan
+wifi connect "SSID" [KATA_SANDI] : hubungkan ke Wi-Fi
+wifi disconnect : putuskan interface Wi-Fi Zenbook
+wifi forget "PROFILE" : hapus profil tersimpan
+wifi pass "PROFILE" : tampilkan password profil tersimpan
 
-CPU EPP
-  epp 1
-    Hemat: power.
-
-  epp 2
-    Seimbang: balance_performance.
-
-  epp 3
-    Performa: performance.
-
-  epp tanpa argumen menampilkan nilai CPU saat ini dan pilihan.
-  Berlaku runtime; pilihan tidak disimpan untuk boot berikutnya.
-  EPP terpisah dari profile bat dan tidak mengubah governor CPU.
-
-NIGHT LIGHT / EYE CARE
-  malam on
-    Warna hangat manual (4500 K).
-
-  malam off
-    Hentikan efek dan jadwal; pulihkan warna awal.
-
-  malam auto
-    Hangat otomatis pukul 19.00–05.00 waktu lokal; normal di luar jam itu.
-
-  malam tanpa argumen menampilkan mode dan pilihan.
-  Setiap startx memulai mode auto. On/off berlaku sampai command/sesi berikutnya.
-  Brightness tetap dikontrol light; ini bukan HDR, gamut clamp, atau OLED refresh.
-
-AI MICROPHONE
-  ai mic on
-    RNNoise di CPU; Mic AI menjadi input default dan capture aktif ikut berpindah.
-
-  ai mic off
-    Pulihkan pilihan input sebelumnya dan hentikan filter.
-
-  ai / ai mic
-    Tampilkan keadaan dan pilihan. Kamera/speaker AI belum diimplementasikan.
-
-  mic tetap mengatur volume/mute input default yang sedang aktif.
-  Gain mic fisik tidak dinaikkan; Mic AI memakai volume virtual sendiri.
-  OBS: pilih perangkat Default. Untuk A/B, matikan noise suppression OBS.
-  AI tidak otomatis ON setelah boot. Jika recovery membisukan mic, gunakan mic unmute.
-
-KEYBOARD AUTO
-  kbd on
-    Aktifkan otomatis: gelap (<=10 lux) level 3, terang (>=30 lux) mati.
-
-  kbd off
-    Hentikan otomatis; level lampu saat ini tetap.
-
-  F4 tetap mengubah level lampu sekaligus menghentikan auto untuk sesi ini.
-  Setiap startx mengaktifkan auto lagi; kbd on juga bisa mengaktifkannya kembali.
-  kbd tanpa argumen menampilkan mode, level, cahaya dan petunjuk.
-  Memakai sensor ALS bawaan, tidak membuka kamera. Di antara ambang, level tetap.
-
-TARGET MODE
-  fokus on
-    Jendela aktif tetap normal; area lain di layar utama diredupkan 55%.
-
-  fokus off
-    Lepas efek; tampilan kembali normal.
-
-  Klik tetap masuk ke aplikasi di bawahnya. Fullscreen aktif tidak diredupkan.
-  fokus tanpa argumen menampilkan keadaan dan petunjuk. Default OFF, tanpa autostart.
-
-OEM SPEAKER TUNING
-  audio on
-    Aktifkan tuning speaker dari XML Dolby unit UM3406GA.
-
-  audio off
-    Lepas tuning; gunakan jalur suara Linux asli.
-
-  audio tanpa argumen menampilkan ACTIVE/BYPASS dan petunjuk.
-  Headset kabel/BT/HDMI tidak memakai koreksi speaker laptop.
-  vol dan F1/F2/F3 tetap mengatur volume/mute. Tidak autostart.
-  Ini port tuning ke DSP Linux, bukan renderer Dolby Atmos Windows.
-
-KEYBOARD TYPING TIMEOUT
-  Saat kbd on, lampu mati setelah 30 detik tidak mengetik.
-  Mengetik lagi mengembalikan level sesuai cahaya; mouse tidak mengulang timer.
-  F4 tetap menghentikan auto dan memilih level manual.
-  kbd off tetap mempertahankan level saat itu. Tidak ada CLI timeout tambahan.
-
-E-READING
-  baca on
-    Konten layar laptop menjadi hitam-putih melalui matriks warna native.
-
-  baca off
-    Pulihkan matriks warna sebelumnya.
-
-  baca tanpa argumen menampilkan keadaan dan petunjuk. Tidak autostart.
-  light tetap mengatur kecerahan; efek hangat malam tetap berlaku.
-  Tidak mengubah compositor/fokus, ICC, atau layar eksternal.
+BLUETOOTH
+bt status : status Bluetooth
+bt on/off : nyalakan / matikan Bluetooth
+bt scan [seconds] : cari perangkat
+bt list / paired : perangkat terdeteksi / sudah dipasangkan
+bt connect <MAC> / disconnect <MAC> : hubungkan / putuskan perangkat
+bt pair <MAC> / trust <MAC> / untrust <MAC> : pairing dan kepercayaan perangkat
+bt info <MAC> / remove <MAC> : informasi / hapus perangkat
 
 HOTSPOT
-  hotspot on
-    Bagikan koneksi internet; tanya nama/password, Enter mempertahankan nilai.
+hotspot on/off : bagikan koneksi internet laptop
+hotspot : keadaan dan petunjuk; tanpa autostart
+Saat ON : tanya nama/password; Enter mempertahankan nilai tersimpan
+Saat OFF : kredensial tetap tersimpan; Wi-Fi utama tetap terhubung
+Adaptor : Wi-Fi utama dan hotspot harus memakai kanal yang sama
+Uji HP : data seluler OFF agar internet benar-benar melalui hotspot
 
-  hotspot off
-    Matikan hotspot saja; kredensial tetap tersimpan.
+SERVER WEB LOKAL
+maria start / stop / restart : kontrol MariaDB, PHP-FPM, dan nginx
+maria stackstatus : status ketiga service
+maria status : status MariaDB
+maria phpstatus : status PHP-FPM
+maria nginxstatus : status nginx
 
-  hotspot tanpa argumen menampilkan keadaan dan petunjuk. Tidak autostart.
-  Wi-Fi utama tetap terhubung; adaptor yang sama harus memakai kanal yang sama.
-  Untuk uji HP, matikan data seluler agar internet benar-benar melalui hotspot.
+SISTEM
+pc-health : pemeriksaan read-only RAM, zram, root storage, dan NVMe
+update pc [update-pc options] : maintenance melalui ~/bin/update-pc
+
+REPOSITORI
+git DD MM - DD MM : laporan read-only melalui ~/.local/bin/github-audit
+git lainnya : diteruskan ke Git standar tanpa perubahan argumen
+sai pull : git pull pada repository aktif
+sai push [optional commit message] : stage semua, commit bila perlu, lalu push
+
+INDIKATOR LAYAR OPENBOX
+zenbook-osd volume up | down | toggle | status : volume +/-5 poin, maksimum 100
+zenbook-osd mic toggle | status : mute / unmute mikrofon
+zenbook-osd screen up | down | status : kecerahan layar +/-5 poin
+zenbook-osd keyboard up | down | status : lampu keyboard level 0..3, bila event X11 tersedia
+Tampilan : kotak kiri atas selama ~0,8 detik; × mute/mati, ○ unmute, angka untuk level
+Shortcut media : memakai OSD; vol / mic / light tetap berfungsi
+Lampu firmware : watcher read-only asus::kbd_backlight tiap 0,1 detik, menampilkan × / 1 / 2 / 3
+Event keyboard : tombol firmware tidak mengirim event X11; keybinding XF86 saja tidak cukup
+Angka kecerahan : rentang kontrol backlight tanpa tanda persen, bukan nits
+
+CATATAN
+Desktop : Openbox dengan 4 desktop
+Steam / Android / Waydroid : di luar baseline rekonstruksi
+ChatGPT Desktop : di luar baseline karena gangguan GUI; gunakan ChatGPT Web + Codex CLI
 HELP
