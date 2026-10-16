@@ -19,6 +19,8 @@ without depending on undocumented state or chat history.
 
 ## OPERATOR CHECKPOINT — READ THIS FIRST
 
+- Emoji first grid rejected: cropped glyphs. Corrected native font metrics (Noto Sans22 with installed color-emoji fallback), black panel/dark near-square tiles,10×10, search above. Scoped owned-popup render visually inspected at /tmp/zenbook-emoji-grid-tiles.png; full emojis and tiles now fit. Only sample-popup window captured, not desktop. Current theme differs from initial candidate; operator visual re-test still needed. Initial theme backup emoji-grid.vquwtckj/theme-first-grid.rasi.
+
 - Working directory /home/asyraf/projects/arch-blueprint-features; current branch feat/zenbook-emoji-grid (#70). Parent fix/zenbook-ir-auth (#68/PR69) and fix/zenbook-input-corrections (#66/PR67). #64 TaskFirst remains OFF; Smart Wi-Fi ON. No operator call/download setup needed.
 - Operator confirmed NumberPad + emoji function, then IR face/fallback. Emoji visual grid now deployed; requested centered search +10rows, visual acceptance pending. Root authentication only; browser remains user.
 - Keyring discovery: canonical login PAM has Howdy sufficient, no pam_gnome_keyring; no login.keyring or persistent files in ~/.local/share/keyrings; D-Bus ReadAlias(default)="/", Collections only session. Do not misclassify as an existing encrypted login vault requiring reset. Ask policy: create passwordless native keyring for no prompts versus encrypted and one password per session. Answer pending; no keyring mutation/credential enumeration or deletion.

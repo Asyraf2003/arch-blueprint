@@ -71,6 +71,8 @@ Kandidat perbaikan sudah dimaterialisasi: hanya autentikasi face-first `pamteste
 
 ## Emoji grid dan hasil koreksi harian —16Oktober
 
+Koreksi visual: grid pertama ditolak karena glyph terpotong. Native preview menemukan font metric Noto Color Emoji menghasilkan baris terlalu pendek; memakai Noto Sans22 dengan fallback emoji berwarna memperbaiki tinggi aktual. Kandidat sekarang panel hitam680×720, search di atas dan10×10ubin gelap dengan jarak; scoped popup image sudah diperiksa langsung. Menunggu penerimaan operator untuk kandidat ini, bukan mengulang klaim parser saja cukup.
+
 Issue#70, branch feat/zenbook-emoji-grid. Backup ~/.local/state/arch-blueprint/emoji-grid.vquwtckj; theme sebelumnya tidak ada. Recovery setelah review drift: pulihkan hanya kedua binding dari backup rc.xml, hapus theme hanya bila hash masih deployment; jangan menimpa SUPER+A atau perubahan lain. Rekonstruksi memakai input/reconcile.sh existing untuk theme, workflow Openbox existing untuk keybind; tidak ada service baru.
 
 - Operator mengonfirmasi NumberPad dan fungsi emoji berhasil; gaya emoji default ditolak. Rofimoji mendukung theme grid secara upstream; canonical `rofi/emoji-grid.rasi` kini memberi kotak tengah720px, pencarian dan grid10kolom×10baris dengan Noto Color Emoji existing. F8 dan SUPER+Period memakai theme itu; arrow kiri/kanan menavigasi grid. Theme masuk apply/verify input existing agar tidak hilang pada rekonstruksi. Native parser, XML, Openbox reconfigure dan input verify PASS; menunggu penilaian visual.
