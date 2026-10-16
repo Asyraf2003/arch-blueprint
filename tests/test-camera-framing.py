@@ -42,6 +42,11 @@ class FramingTests(unittest.TestCase):
             with patch.object(cam, 'FACE_MODEL', model), self.assertRaisesRegex(cam.Unavailable, 'checksum'):
                 cam.Framing(cv)
 
+    def test_missing_motion_primitive_is_unavailable_before_activation(self):
+        with patch.object(cam,'FACE_MODEL',MODEL),patch.object(cv,'calcOpticalFlowPyrLK',None), \
+                self.assertRaisesRegex(cam.Unavailable,'primitive pelacakan'):
+            cam.Framing(cv)
+
     def test_moving_face_is_centered_with_bounded_smooth_aspect_crop(self):
         tracker = self.tracker()
         frame = np.zeros((180, 320, 3), np.uint8)
@@ -67,7 +72,7 @@ class FramingTests(unittest.TestCase):
         h=round((cy+size/2)*180)-round((cy-size/2)*180)
         self.assertLess(abs(w/h-320/180), .025)
 
-    def test_detection_is_throttled_and_loss_widens_without_freezing(self):
+    def test_detection_is_bounded_and_loss_widens(self):
         tracker = self.tracker(); frame=np.zeros((180,320,3),np.uint8)
         for i in range(60): tracker.update(cv,frame,i/30)
         self.assertLessEqual(tracker.detector.detectMultiScale.call_count,16)
@@ -79,6 +84,48 @@ class FramingTests(unittest.TestCase):
         # Render takes the *current* input even when no face can be detected.
         fresh=np.full_like(frame,173)
         self.assertTrue(np.all(tracker.render(cv,fresh)==173))
+
+    def test_small_continuous_retreat_starts_zooming_on_next_frame(self):
+        tracker=self.tracker(((150,60,45,45),))
+        rng=np.random.default_rng(9)
+        image=np.zeros((216,384),np.uint8)
+        image[60:105,150:195]=rng.integers(0,256,(45,45),dtype=np.uint8)
+        # Band-limit the texture like a real camera: white-noise resampling
+        # otherwise violates LK's brightness-consistency assumption.
+        image=cv.GaussianBlur(image,(5,5),0)
+        frame=cv.cvtColor(image,cv.COLOR_GRAY2BGR)
+        tracker.update(cv,frame,0)
+        self.assertIsNotNone(tracker.points)
+        tracker.view=tracker.target
+        before=tracker.view[2]
+        # Native optical flow detects a 2% retreat in the next frame, before
+        # another Haar detection. No accumulated distance threshold.
+        matrix=cv.getRotationMatrix2D((172.5,82.5),0,.98)
+        moved=cv.warpAffine(frame,matrix,(384,216))
+        tracker.update(cv,moved,1/30)
+        self.assertEqual(tracker.detector.detectMultiScale.call_count,1)
+        self.assertLess(tracker.view[2],before)
+
+    def test_optical_flow_cannot_keep_a_lost_face_alive_indefinitely(self):
+        tracker=self.tracker(((150,60,45,45),))
+        rng=np.random.default_rng(2)
+        frame=rng.integers(0,256,(216,384,3),dtype=np.uint8)
+        tracker.update(cv,frame,0)
+        tracker.detector.detectMultiScale.return_value=[]
+        for i in range(1,36): tracker.update(cv,frame,i/30)
+        self.assertEqual(tracker.state,'LOST')
+        self.assertIsNone(tracker.points)
+
+    def test_lost_optical_points_wait_for_detector_without_stopping_video(self):
+        tracker=self.tracker(((150,60,45,45),))
+        frame=np.random.default_rng(3).integers(0,256,(216,384,3),dtype=np.uint8)
+        tracker.update(cv,frame,0)
+        self.assertIsNotNone(tracker.points)
+        with patch.object(cv,'calcOpticalFlowPyrLK',return_value=(None,None,None)):
+            tracker.update(cv,frame,1/30)
+        self.assertIsNone(tracker.points)
+        self.assertEqual(tracker.state,'TRACKING')
+        self.assertEqual(tracker.render(cv,frame).shape,frame.shape)
 
     def test_primary_nearby_face_retained_when_larger_face_appears(self):
         tracker=self.tracker(((70,50,38,38),));frame=np.zeros((180,320,3),np.uint8)

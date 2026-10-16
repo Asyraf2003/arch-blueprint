@@ -19,7 +19,14 @@ The detector reads a 384px-wide image at most once per120ms. A nearby face stays
 the primary subject while tracking; initial/reacquired subject uses largest face.
 This is proximity selection, not recognition or a promise to exclude other people.
 Target face height28% of crop, maximum1.5x digital zoom; output remains1920x1080.
-Crop/pan uses time-based easing, deadzones and a bounded movement rate. Face loss
+Crop/pan uses time-based easing and a bounded movement rate. Small movement has
+no distance deadzone: it starts adjusting on the next valid motion update.
+Between Haar detections, sparse Lucas-Kanade optical flow tracks up to32 points
+in the primary face on each processed frame. One previous384px grayscale image
+and these points are retained in memory, with no accumulated video queue.
+Detector refresh corrects drift gradually. Flow cannot extend the800ms face-loss
+window indefinitely. Missing optical primitives refuse activation before a
+request is written; lost points defer to the detector without stopping video. Face loss
 holds the last crop for800ms, then widens smoothly using current live frames.
 Profiles, fast movement, occlusion, dim light or multiple faces can confuse this
 classic detector; operator movement/comfort proof is required. Digital crop
@@ -59,9 +66,10 @@ state is not copied as recovery input; the new broker starts framing OFF.
 
 ## Evidence and remaining proof
 
-Nine synthetic framing tests,32 broker tests,10 camera-system recovery tests,
+Thirteen synthetic framing tests,32 broker tests,10 camera-system recovery tests,
 31 mic/dispatch tests and6 read-only health tests pass. They cover model rejection,
 crop bounds/aspect/zoom/slew, face loss, primary selection, empty scenes,
+next-frame small-retreat optical motion, missing primitives and lost points,
 independent toggles, old-worker refusal, latest-frame and native ownership guards.
 
 Two existing operator-supplied recordings were processed locally in memory,
@@ -74,8 +82,22 @@ Slow processing can drop old frames through the existing latest-frame policy.
 Bounded live deployment: IDLE/opener checks, exact old-file hashes, two new assets,
 prior blurON preserved, framingOFF, no physical camera opened. Native toggle
 ON/OFF/readback, model/RGB/IR ownership and full CLI equality PASS. Private proof
-camera-framing-proof.gn5wtaby. Operator movement/quality test PENDING; not GREEN,
+camera-framing-proof.gn5wtaby. First operator trial requested smoother response; clarified that small retreat
+should start adjusting while moving rather than wait and catch up. Initial
+distance deadzones and350ms easing contributed. Running full detection every
+frame was rejected locally (median37.48/27.97ms, p9543.27/35.49ms), not deployed.
+Current candidate removes the distance gate, uses120ms easing and lightweight
+per-frame optical motion between detections. Local90frame tests: combined
+blur/framing median26.32/21.75ms, p9543.18/34.10ms; these are processing samples,
+not an end-to-end or universal frame-rate guarantee. Synthetic small2% retreat
+updates on the next frame without another Haar detection.
+
+Current flow update was deployed only with native IDLE/no app readers, preserving
+operator blurON/framingON, no physical capture; native model/ownership/IR and full
+CLI receipt MATCH. Private flow-deploy.json/flow-summary.json and prior broker
+backup share camera-framing-proof.gn5wtaby. Retrial request sent; not GREEN,
 not in helpme until accepted. AI speaker listening remains separately deferred.
 
-Sources: [OpenCV cascade classifier](https://docs.opencv.org/4.x/db/d28/tutorial_cascade_classifier.html),
+Sources: [OpenCV optical flow](https://docs.opencv.org/4.x/d4/dee/tutorial_optical_flow.html),
+[OpenCV cascade classifier](https://docs.opencv.org/4.x/db/d28/tutorial_cascade_classifier.html),
 [pinned model and embedded license](https://github.com/opencv/opencv/blob/4.13.0/data/haarcascades/haarcascade_frontalface_alt2.xml).
