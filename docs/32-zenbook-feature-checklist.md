@@ -64,6 +64,10 @@ Issue utama: [#27](https://github.com/Asyraf2003/arch-blueprint/issues/27). Wall
 - IR/Howdy dilaporkan gagal saat membuka Brave. Jalur secure-launch masih face-first nonroot pamtester; policy kamera AI membuat IR root-only. Batas privilege perlu diperbaiki tanpa menjalankan browser sebagai root, tanpa membuat RGB mentah publik, dan tetap menjaga password fallback. Belum ada proof autentikasi baru.
 - Operator meminta pc-health menampilkan status native fitur auto/manual/on/off, tetap read-only. Operator menyetujui cleaner terpisah `clean system`, rincian cache/ukuran + konfirmasi sebelum menghapus; tidak menyentuh dokumen/Downloads/profil browser/paket terpasang. Belum diimplementasikan.
 
+## IR/Howdy saat membuka aplikasi — Issue #68
+
+Kandidat perbaikan sudah dimaterialisasi: hanya autentikasi face-first `pamtester browser-auth` yang berjalan melalui `sudo -n`, memakai izin sudo canonical existing. Aplikasi tetap berjalan sebagai operator. Password fallback, PAM, model wajah, ambang pengenalan dan privasi kamera tidak diubah. Lima tes alur terisolasi PASS, source/live/special receipt MATCH. Backup ~/.local/state/arch-blueprint/ir-auth.vt94va35. Belum ada konfirmasi autentikasi fisik; minta uji SUPER+B dengan wajah terlihat, kemudian fallback saat kamera ditutup. Menutup kamera di sini uji penolakan face, bukan perubahan enrollment. Jangan mengklaim penyebab lain telah tertutup sebelum hasil operator.
+
 ## Cara kerja yang disepakati
 
 - Sebelum mengimplementasikan fitur baru, jelaskan fungsinya dan tanyakan CLI/perilaku yang diinginkan operator. Nama, on/off/start/preset dan arti tiap perintah ditentukan operator; jangan membuat keputusan UX itu sendiri.

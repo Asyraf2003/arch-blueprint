@@ -1,0 +1,19 @@
+name: Face-first app authentication
+on:
+  pull_request:
+    paths:
+      - 'desired/host/zenbook/bin/secure-launch'
+      - 'tests/test-secure-launch-auth.py'
+      - '.github/workflows/secure-launch-auth.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'desired/host/zenbook/bin/secure-launch'
+      - 'tests/test-secure-launch-auth.py'
+      - '.github/workflows/secure-launch-auth.yml'
+jobs:
+  auth-control-flow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/test-secure-launch-auth.py

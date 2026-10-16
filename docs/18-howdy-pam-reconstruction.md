@@ -74,6 +74,16 @@ This service is operator-authored rather than package-owned and is stored exactl
 
 Any reconstruction implementation must fail closed if the expected package-owned PAM anchors are absent or ambiguous. It must not blindly overwrite entire `sudo` or `login` PAM files.
 
+## Protected IR and application launcher
+
+The camera AI policy makes onboard IR root-only. A nonroot `pamtester` caller does not become root merely by loading `pam_howdy.so`; the installed upstream module spawns its comparison process with caller privileges. This exposed a regression in the previous `secure-launch` face-first path.
+
+`secure-launch` now runs only the face-auth subprocess as `/usr/bin/sudo -n /usr/bin/pamtester browser-auth "$USER" authenticate`, with closed stdin. This uses the existing canonical `sudoers/10-asyraf-nopasswd` permission; it does not add a new privilege grant. After success the original user process launches the app. Failure preserves the original rofi password/system-auth fallback. Never run the browser itself as root or reopen private RGB/IR device access to work around this boundary.
+
+Fresh reconstruction requires the existing sudo policy, Howdy/PAM inputs, protected IR path and a newly enrolled face. Check face success and password fallback as the actual desktop user; package/config ownership or root device access alone does not satisfy that proof. Five isolated auth-control-flow tests cover face success, fallback, rejection, cancel and unknown app without camera or credentials. Native operator authentication remains pending until reported.
+
+Reference: [installed Howdy source revision, identify/posix_spawnp](https://github.com/boltgolt/howdy/blob/d3ab99382f88f043d15f15c1450ab69433892a1c/howdy/src/pam/main.cc).
+
 ## Face Enrollment
 
 Face models are sensitive generated biometric state.
