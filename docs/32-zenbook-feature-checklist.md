@@ -22,6 +22,7 @@ Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 33 dari
 - [x] Sembilan fault/regression tests PASS; native private helper restart/dummy item/encrypted vault/age recovery PASS; systemd syntax PASS.
 - [x] Pemasangan native: defaultUNLOCKED, TPMPASS, encrypted binary vaultPASS, canonical/mode/unit-ownerPASS. Apply pertama gagal mode karena umask; sudah diperbaiki dan SAME vault/credential dipakai ulang, bukan reset data.
 - [x] Operator mengonfirmasi A/B berhasil: SUPER+S Spotify dan SUPER+B Brave tanpa form GNOME kedua; auth wajah/password tetap berfungsi.
+- [x] pc-health menampilkan AUTO/MANUAL dan vaultUNLOCKED/LOCKED dari D-Bus query-only --auto-start=no, tanpa decrypt/baca secret/unlock. Enam tes status PASS; native AUTO|UNLOCKED PASS.
 - [ ] Startup/login/reboot nyata dan external backup recovery.age + native keyrings; jangan reboot otomatis atau menganggap private copy sudah diamankan di luar disk.
 
 Recovery/lifecycle: desired/host/zenbook/keyring/README.md, docs19/21. Proof privat keyring-deploy.wj20zy6d. Fitur otomatis ini tidak menambah CLI/helpme.

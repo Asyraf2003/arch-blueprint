@@ -71,7 +71,9 @@ python3 -B desired/host/zenbook/keyring/reconcile.py disable
 The current daemon is left alone. At its next start, stock behavior resumes and
 may prompt for the existing vault password. For implementation rollback select
 the previous Git version and review materialized drift; do not erase the vault.
-To re-enable use `apply`. No new public CLI/help entry is needed.
+To re-enable use `apply`. No new public CLI/help entry is needed. `pc-health` reports AUTO/MANUAL and
+UNLOCKED/LOCKED through query-only D-Bus with auto-start disabled; it never reads
+application secrets or decrypts the TPM credential.
 
 ## Recovery before reinstall, TPM clear or replacement
 
