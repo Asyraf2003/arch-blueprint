@@ -77,6 +77,10 @@ targetable and has low default priority. Its gain stays at native unity, with
 the physical speaker's existing volume control. Avoid selecting the filter
 manually in GUI tools. An existing output smart filter/EasyEffects blocks
 activation to avoid stacked correction; the AI mic is a source and is unaffected.
+The bounded exception is the exact verified owned `ai speaker` denoiser,
+explicitly ordered before this tuning. Stable filter name `blueprint_audio`
+does not change the per-process random link group. Composition and recovery
+contracts: [SPEAKER-AI.md](SPEAKER-AI.md); listening acceptance is still deferred.
 
 `audio off` sends TERM only to a verified worker (UID/PID/starttime/exact argv
 and random token). Its Popen children are reaped; parent-death signalling also

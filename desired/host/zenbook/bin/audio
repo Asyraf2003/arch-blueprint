@@ -111,7 +111,24 @@ def conflicts(items):
         p=props(n)
         if p.get('media.class')=='Audio/Sink' and p.get('node.name')!=INPUT:
             if p.get('node.name','').startswith('easyeffects') or p.get('filter.smart') in (True,'true'):
+                if known_speaker_filter(items,n):continue
                 raise Unavailable('filter output lain aktif; hindari tuning bertumpuk dahulu.')
+
+
+def known_speaker_filter(items,node):
+    p=props(node)
+    if p.get('node.name')!='blueprint_speaker_ai' or p.get('filter.smart.name')!='blueprint_speaker_ai':return False
+    root=Path(os.environ.get('XDG_RUNTIME_DIR','/nonexistent'))/'arch-blueprint/ai-speaker'
+    try:
+        if any(x.is_symlink() for x in (root,root/'owner.json')):return False
+        r=json.loads((root/'owner.json').read_text());identity=process(r['pid'])
+        clients={n['id'] for n in items if n['type'].endswith(':Client')
+                 and str(props(n).get('application.process.id'))==str(r['pid'])}
+        return bool(identity and identity[0]==r['start'] and Path(identity[1][0]).name=='pipewire'
+                    and identity[1][-2:]==['-c',str(root/'filter.conf')]
+                    and r['boot']==Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+                    and r['cookie']==core(items) and p.get('client.id') in clients)
+    except (OSError,ValueError,KeyError,IndexError,TypeError):return False
 
 
 def spa(value):
@@ -131,7 +148,8 @@ def config(target, token):
     a={'node.description':'Zenbook OEM speaker tuning', 'media.name':'Zenbook OEM speaker tuning',
        'filter.graph':g,'audio.channels':2,'audio.position':['FL','FR'],
        'capture.props':{'node.name':INPUT,'media.class':'Audio/Sink','node.link-group':group,
-                        'filter.smart':True,'filter.smart.name':group,
+                        'filter.smart':True,'filter.smart.name':'blueprint_audio',
+                        'filter.smart.after':['blueprint_speaker_ai'],
                         'filter.smart.target':{'node.name':target},'filter.smart.targetable':False,
                         'priority.session':-10000,'node.virtual':True},
        'playback.props':{'node.name':OUTPUT,'node.passive':True,'node.link-group':group,

@@ -372,7 +372,13 @@ class Routing(unittest.TestCase):
         self.assertFalse(self.calls)
 
     def test_other_domains_are_unavailable(self):
-        with self.assertRaises(ai.Unavailable): ai.run(['speaker', 'on'])
+        with self.assertRaises(ai.Unavailable): ai.run(['npu', 'on'])
+
+    def test_speaker_dispatch_does_not_run_mic_state_machine(self):
+        with patch.object(ai,'speaker_run',return_value=0) as speaker:
+            self.assertEqual(ai.run(['speaker','on']),0)
+            speaker.assert_called_once_with(['on'])
+        self.assertFalse(self.calls)
 
     def test_missing_camera_provider_does_not_touch_audio(self):
         with patch.object(ai, 'CAMERA', self.root/'missing-camera'):

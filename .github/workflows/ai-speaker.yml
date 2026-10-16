@@ -1,0 +1,13 @@
+name: Received audio noise suppression
+on:
+  pull_request:
+    paths: ['desired/host/zenbook/bin/ai', 'desired/host/zenbook/bin/audio', 'tests/test-ai-speaker.py', '.github/workflows/ai-speaker.yml']
+  push:
+    branches: [main]
+    paths: ['desired/host/zenbook/bin/ai', 'desired/host/zenbook/bin/audio', 'tests/test-ai-speaker.py', '.github/workflows/ai-speaker.yml']
+jobs:
+  speaker-ownership-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/test-ai-speaker.py

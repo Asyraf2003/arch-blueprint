@@ -14,6 +14,15 @@
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 35 dari 59 baris relevan memiliki status utama G, sekitar59%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti35fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
+### Audio diterima AI — Issue86 / feat/zenbook-ai-speaker
+
+- [x] CLI pilihan operator ai speaker on/off terpasang; efek tetap OFF. RNNoise CPU existing, tanpa paket/service/autostart baru, bukan AMD NPU.
+- [x] 7 tes speaker,30 mic/dispatch,14 OEM,6 health query-only PASS. Graph PipeWire/WirePlumber privat membuktikan urutan RNNoise -> OEM untuk kedua urutan ON, default-output switch, masing-masing OFF, filter death/worker SIGKILL dan native fallback. Gain/mute/default/perangkat mic tidak diubah. Stream senyap sintetis; tidak merekam panggilan.
+- [x] Source/live/full CLI receipt 920da3695d23bec5f4bf7a4fbca824f287da6ec7e43a608145e74ea98e33a48e MATCH; proof privat ai-speaker-deploy.mo9yx2gj, native /tmp/audio-native-policy-2layixgl; lifecycle/recovery di audio/SPEAKER-AI.md.
+- [ ] **BELUM LOLOS UJI DENGAR — DITUNDA atas permintaan operator.** Jangan mengaktifkan otomatis, meminta setup sekarang, menaikkan G atau menambah helpme. Speech/music/headset/latensi panggilan belum terbukti.
+
+Berikutnya Fn Lock: pertanyaan uji tombol Fn+Esc sudah dikirim. Bukti MyASUS bukan bukti shortcut bekerja di Linux; tidak menulis ACPI atau menambah wrapper sebelum hasil.
+
 ### Android berbagi file — Issue84 / PR85 / feat/zenbook-android-transfer
 
 - [x] Operator memilih Android QR/browser tanpa aplikasi HP; kirim FILE / terima FOLDER, noargs help. Jaringan pribadi sama/hotspot existing.
@@ -21,10 +30,10 @@ Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 35 dari
 - [x] Native provider qrcp-blueprint0.11.7-2 dari canonical transfer/package/PKGBUILD +patch, source/hash diverifikasi, dipasang pacman mengganti qrcp-bin. Nama khusus menjaga patch dari update AUR qrcp; rekonstruksi membangun recipe lokal, bukan mencari nama itu di AUR. Go/OpenCV existing, tanpa service/library/framework baru.
 - [x]13 tes patched native loopback PASS: byte send/receive, form native tanpa JS, nama kembar/traversal, QR decode, /qr404, empty/truncated upload, cancel/timeout/browser failure, killed-parent cleanup. Enam tes exclusion PASS; jumlah foreign lama6 bukan lagi kontrak paket tak terkait.
 - [x] Operator retry terima selesai; native1file2681636byte,subfolder0700,tanpa marker parsial. Operator send/download/open dan Ctrl+C mengonfirmasi keduanya berhasil. Isi file tidak dibaca; server runtime sudah tidak ada.
-- [x] Bantuan kirim/terima append PALING BAWAH helpme sesudah acceptance. Full CLI receipt f20e978d2fdfd9137acdcbee9b336e3a7112c6c64d84b0a8a8179708641d9a6f MATCH; proof/backups privat transfer-deploy.1724xmnq. PR85 belum merge, CI perbaikan baru perlu diperiksa.
+- [x] Bantuan kirim/terima append PALING BAWAH helpme sesudah acceptance. Full CLI receipt f20e978d2fdfd9137acdcbee9b336e3a7112c6c64d84b0a8a8179708641d9a6f MATCH; proof/backups privat transfer-deploy.1724xmnq. PR85 ready/belum merge; native-loopback-transfer, contracts dan GitGuardian PASS pada f58a409.
 - [ ] Pengamatan jaringan lain/large files/provider update/fresh target terpisah; runtime diterima bukan semua lifecycle. HTTP lokal/bearer link bukan TLS/pairing. Tidak mengubah firewall/NM/QoS; partial ditandai dan dipertahankan. ds/rclone cloud tetap existing.
 
-Lifecycle/build/update/recovery: desired/host/zenbook/transfer/README.md. Berikutnya ai speaker on/off diminta operator; mulai dari graph native existing, belum mengalihkan audio.
+Lifecycle/build/update/recovery: desired/host/zenbook/transfer/README.md. AI speaker sudah terpasang OFF; uji dengar ditunda operator, lihat checkpoint di atas.
 
 ### GPU video HD — Issue82 / ready PR83 / feat/zenbook-video-proof
 
@@ -270,7 +279,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Wallpaper | Wallpaper/raw path tersimpan | G runtime dikonfirmasi operator | feh existing | wp on/off | Auto-on dikonfigurasi; observasi startx berikutnya belum dilaporkan | Rendah | 1 selesai |
 | Speaker/mic dasar | ALC294, Cirrus, array mic | G playback + record/playback | PipeWire/WirePlumber/firmware | vol/mic existing | Bukan Dolby/AI PASS | Rendah | — |
 | AI mic noise cancellation | MyASUS/intelliGo | G awal OBS; G native BT follow; V kualitas WhatsApp terbaru | RNNoise/PipeWire CPU + native WP smart filter | ai mic on/off | Mono AZ15/demand/release/idle hotplug PASS; kualitas call/reboot masih perlu uji | Sedang | 2 aktif regresi |
-| AI speaker cancellation | UI MyASUS | U | DSP output CPU | ai speaker on/off | Speech/music; bukan peredam ruangan | Sedang | 3 |
+| AI speaker cancellation | UI MyASUS | U terpasang; tes teknis PASS, uji dengar DITUNDA | RNNoise CPU + native smart filters, default-output event follow | ai speaker on/off | BELUM lolos operator; speech/music/headset/latensi; tetap OFF/no helpme | Sedang | 3 terpasang #86 |
 | Dolby Atmos OEM | XML DAX3 exact ALC294/subsys10431584 | G tuning speaker diterima; X renderer Atmos OEM | Port parameter ke PipeWire, bukan renderer Atmos | audio on/off | Physical jack C dan lifecycle lanjut terpisah | Sedang | 2 selesai runtime |
 | Tuning speaker OEM | XML Dolby unit ini, bukan preset generik | G native + operator speaker A/B accepted | PipeWire/LSP port OEM correction/dynamics | audio on/off | Physical jack C masih menyusul; bukan Atmos renderer | Sedang | 2 selesai runtime |
 | Volume enhancement | DSP Windows; mode spesifik belum pasti | U | Compressor/loudness/limiter | audio jelas on/off | Headroom/clipping; vol tetap <=100% | Sedang | 3 |
