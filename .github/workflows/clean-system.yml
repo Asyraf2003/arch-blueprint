@@ -1,0 +1,14 @@
+name: Confirmed cache cleanup and CLI replay
+on:
+  pull_request:
+    paths: ['desired/host/zenbook/bin/clean', 'pilot/local-workflow-scripts.sh', 'tests/test-clean-system.py', 'tests/test-cli-python-replay.py', '.github/workflows/clean-system.yml']
+  push:
+    branches: [main]
+    paths: ['desired/host/zenbook/bin/clean', 'pilot/local-workflow-scripts.sh', 'tests/test-clean-system.py', 'tests/test-cli-python-replay.py', '.github/workflows/clean-system.yml']
+jobs:
+  cleanup-and-replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/test-clean-system.py
+      - run: python3 -B tests/test-cli-python-replay.py

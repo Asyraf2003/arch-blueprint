@@ -30,7 +30,7 @@ Pindah sesi tidak wajib. Jika memilih sesi baru, gunakan instruksi ini agar tida
 ```text
 Lanjutkan proyek di /home/asyraf/projects/arch-blueprint-features,
 Gunakan branch aktif yang dicatat pada OPERATOR CHECKPOINT di CURRENT_STATE.md.
-Checkpoint saat ini feat/zenbook-health-status, Issue #73; parent PR #71 (emoji), #69 (IR), #67 (input).
+Checkpoint saat ini feat/zenbook-clean-system, Issue #75; parent PR #74 (health), #71 (emoji), #69 (IR), #67 (input).
 Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md, dan bagian
 “Ringkasan untuk operator” docs/32-zenbook-feature-checklist.md.
 TaskFirst terpasang tetapi OFF setelah uji nyata gagal kalibrasi berulang.
@@ -95,6 +95,18 @@ Canonical/live pc-health sekarang menampilkan RAM, root/NVMe seperti sebelumnya,
 AUTO/MANUAL keyboard mengikuti provider serta LED/lux/idle; audio membedakan ON/ACTIVE/BYPASS; kamera melaporkan ON dengan ACTIVE/IDLE, bukan menyamakan broker terpasang dengan capture. Smart gate ARMЕD berarti otomasi disiapkan; timer boleh OFF ketika di luar grup. TaskFirst OFF/disabled ditampilkan jujur. VRAM setting/aktif/effective berasal dari satu query. Wallpaper current mode UNAVAILABLE karena tidak punya pembaca native; tidak menambahkan wp status yang ditolak operator.
 
 Lima tes query-only, provider stale, malformed output, tidak memanggil bat/sudo dan tidak mengarang wallpaper PASS. Native hardware PASS (FAILURE_COUNT0). Ada dua gap status sehingga exit1 dan FEATURE_UNAVAILABLE_COUNT2: wallpaper reader, serta Mic AI stale owner/filter. Tidak melakukan recovery mic atau mengubah default input. Ini penemuan nyata untuk iterasi recovery tersendiri, bukan ditutupi sebagai OFF/berhasil. Backup/proof ~/.local/state/arch-blueprint/pc-health.yngt16dl; materialisasi dan rekonstruksi memakai workflow CLI existing, tanpa service/paket/framework baru. Operator readability belum dikonfirmasi; helpme belum ditambah usage baru sebelum diterima.
+
+## Cleaner `clean system` — Issue #75
+
+CLI sudah dimaterialisasi. Tanpa argumen preview/petunjuk saja; `clean system` memperlihatkan ukuran dua cache pengguna dan native paccache preview lalu menunggu y/ya di TTY. Scope sama dengan update-pc existing: thumbnail, shader Mesa klasik, dan seluruh salinan cache paket (keep0 existing). Tidak menghapus paket terpasang, dokumen, Downloads atau profil browser; tidak melakukan update, orphan removal atau vacuum journal. Cache dibentuk/diunduh lagi; salinan paket rollback tidak dipertahankan sesuai policy yang sudah ada.
+
+Refuse root, symlink/owner/target replacement, XDG cache di luar baseline, pacman lock dan maintenance existing yang bersamaan. Preflight lock bukan klaim mutual exclusion terhadap semua package manager pihak lain; native paccache tetap owner penghapusan cache paket. Kegagalan paccache tidak menghapus cache pengguna; partial cache-package failure dilaporkan, tidak disebut rollback. Tidak ada native live deletion untuk proof:9tes disposable deletion/failure PASS; preview aktual dan jawaban n PASS. Angka snapshot: thumbnail672.6KiB, shader8.4MiB,29paket219.06MiB. Operator actual-delete test masih pending.
+
+Rekonstruksi memakai CLI pilot existing; ditemukan dan diperbaiki unconditional bash -n saat staging/post-apply untuk script Python. validate_payload kini dipakai konsisten dan Python diperiksa AST tanpa dieksekusi.3tes isolated mixed-payload native apply/receipt dan invalid syntax PASS. Tidak melakukan apply semua CLI live. Backup source/proof clean-system.2a4im2ci; cleanup data cache sendiri tidak dibackup karena generated. Disable/uninstall CLI: hapus hanya file yang identik deployment, kembalikan canonical dan refresh receipt. Tidak ada timer/preference/service untuk dinonaktifkan. Helpme baru ditambah sesudah operator menerima fitur.
+
+## Arah keyring setelah koreksi operator
+
+Operator menolak jalan pintas keyring tanpa password dan meminta kombinasi Linux yang tetap otomatis. Reuse pola TPM-backed SSH yang sudah GREEN pada mesin ini (docs/24), bukan mengulang pencarian primitive. systemd262+TPM2 tersedia; credential harus system-scoped, terpisah dari secret SSH dan bukan payload Git. Native GNOME daemon mendukung unlock dari stdin. Sebelum live: buktikan create/lock/unlock pada D-Bus/HOME terisolasi dan rancang recovery credential/keyring agar clone/reinstall tidak kehilangan akses. Tidak ada enrollment/PAM/keyring change pada checkpoint ini. Form awal Spotify memang pembuatan vault, bukan kegagalan root/face auth.
 
 ## Cara kerja yang disepakati
 
