@@ -14,7 +14,7 @@
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 34 dari 59 baris relevan memiliki status utama G, sekitar58%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti34fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
-### GPU video HD — Issue82 / PR83 / feat/zenbook-video-proof
+### GPU video HD — Issue82 / ready PR83 / feat/zenbook-video-proof
 
 - [x] Native Mesa/libva/radeonsi sudah tersedia; tidak memasang paket atau menambah CLI/flags browser. Provider tetap dependency pacman melalui manifest existing, bukan state baru di luar blueprint.
 - [x] FFmpeg VA-API eksplisit mendekode H.264 1920×1080@60:300 frame output,304 decoded,0 error dekode,exit0; surface vaapi dan per-process engine time bertambah. Tidak menyimpan frame/audio. Proof privat gpu-video-proof.k5tm6rxo.
@@ -123,7 +123,7 @@ TaskFirst ON otomatis dan diterima setelah regresi/proof dan uji OFF/ON/OFF baru
 Smart Wi-Fi tetap aktif dan diterima; jangan ulang discovery atau ubah GREEN.
 Keyring dan TaskFirst otomatis diterima; pertahankan versi/current state terbaru.
 Emoji rapi diterima, clean system y PASS, output pc-health hardware PASS.
-Reader wallpaper diterima; GPU lokal H264 dan Brave VaapiVideoDecoder/true terbukti. Uji selesai; tunggu ketersediaan monitor eksternal yang sudah ditanyakan.
+Reader wallpaper diterima; GPU lokal H264 dan Brave VaapiVideoDecoder/true terbukti. Uji selesai; monitor eksternal tidak tersedia. Berikutnya Android QR/browser; CLI sedang dipilih operator.
 Pertahankan versi TaskFirst terbaru yang diterima; hasil ping belum membuktikan
 RTT gain. Tidak ada panggilan/download yang perlu saya pertahankan.
 helpme: judul kelompok lalu perintah : fungsi; on/off satu baris.
@@ -287,7 +287,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Bluetooth | Controller tersedia | G boot daemon, radio manual OFF | Existing BlueZ/rfkill | bt existing | Jangan auto-on | Rendah | — |
 | Airplane mode | Quick Settings | N operator tidak perlu wrapper | wifi/bt existing | Tidak dibuat | Operator memilih wifi/bt sudah cukup | Rendah | — |
 | USB4 | Host/router Windows, specs ASUS | G host/security=user | Native kernel USB-C/Thunderbolt | usb4 bila diperlukan | Dock/auth/throughput nyata | Sedang | 3 |
-| External display | Project UI dan port | H HDMI/DP/eDP | RandR | layar 1..3 | Mode, hotplug, restore saat lepas | Sedang | 2 |
+| External display | Project UI dan port | H HDMI/DP/eDP | RandR | Belum dibuat | Operator tidak punya monitor/TV saat ini; mode/hotplug/restore belum diuji | Sedang | 2 menunggu perangkat |
 | File/Nearby sharing | UI; ASUS Switch | U cloud existing, peer belum | ds/rclone existing; SFTP/LAN bila perlu | ds existing, kirim opsional | Peer/auth/protokol/arah | Sedang | 3 |
 | ScreenXpert window UX | Model mencantumkan app | G/U tiling/switch/desktop existing | Openbox/wmctrl | Existing shortcuts | Subfitur spesifik belum dibuktikan | Rendah | — |
 | ScreenPad/Duo | Tidak terbukti pada unit | N NumberPad bukan ScreenPad | Tidak ada | Tidak dibuat | Jangan menyalin fitur model lain | — | — |
