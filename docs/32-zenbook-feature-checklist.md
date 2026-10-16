@@ -2,12 +2,12 @@
 
 ## Ringkasan untuk operator — 16 Oktober 2026
 
-**Tindakan Anda sekarang: tidak ada uji yang perlu dipertahankan. Telepon dan download boleh dihentikan.**
+**Tidak perlu mempertahankan telepon/download. Uji baru hanya NumberPad dan emoji (~1 menit); agen sedang memulihkan IR/Howdy.**
 
 | Bagian | Status sekarang | Berikutnya |
 |---|---|---|
 | Smart Wi-Fi | Diterima operator, otomatis aktif | Gunakan seperti biasa; uji hotspot-ON/reboot masih terpisah |
-| TaskFirst | Belum lulus; service OFF dan antrean jaringan asli sudah kembali | Agen reproduksi dan perbaiki kalibrasi berulang secara lokal sebelum uji nyata berikutnya |
+| TaskFirst | Belum lulus; service OFF dan antrean jaringan asli sudah kembali | Ditunda selama koreksi input, IR, pc-health dan cleaner; regresi lokal tetap prasyarat uji berikutnya |
 | Kontrol harian | wp, bat, epp, malam, kbd, fokus, audio, baca, hotspot dan gestur sudah diterima pada cakupan uji masing-masing | Pertahankan fungsi; observasi startup/resume/perangkat tambahan tetap sesuai gap di matriks |
 | Mic dan kamera AI | Mic laptop diterima; kualitas mic headset/BT dan final kamera belum ditutup | Bukan syarat untuk mempertahankan panggilan sekarang; lanjutkan iterasi terpisah setelah TaskFirst |
 | Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
@@ -53,6 +53,16 @@ Night Light: [Issue #36](https://github.com/Asyraf2003/arch-blueprint/issues/36)
 BAT: [Issue #32](https://github.com/Asyraf2003/arch-blueprint/issues/32) / [PR #33](https://github.com/Asyraf2003/arch-blueprint/pull/33). EPP: [Issue #34](https://github.com/Asyraf2003/arch-blueprint/issues/34) / [PR #35](https://github.com/Asyraf2003/arch-blueprint/pull/35).
 
 Issue utama: [#27](https://github.com/Asyraf2003/arch-blueprint/issues/27). Wallpaper: [PR #28](https://github.com/Asyraf2003/arch-blueprint/pull/28). Kandidat keyboard [Issue #29](https://github.com/Asyraf2003/arch-blueprint/issues/29) / PR #30 dibatalkan atas keputusan operator: shortcut existing sudah cukup.
+
+## Koreksi operator setelah perapian helpme — Issue #66
+
+- NumberPad: klaim lama G ditantang operator. Driver live belum memuat patch canonical, bukan sekadar belum diuji. Forward patch dry-run PASS; patch existing dipasang dengan backup dan service existing dimuat ulang. Native input verify PASS. Sudut kanan tap-OFF dan kiri tap-min/max sekarang ada di kode yang berjalan; menunggu uji fisik operator, tidak diklaim GREEN dari service saja.
+- Emoji: rofimoji/rofi/xclip tersedia, tetapi binding merujuk tema emoji-grid.rasi yang tidak ada. Binding F8 dan W-period sekarang memakai tema rofi native tanpa dependency baru; XML parse/Openbox reconfigure PASS. Menunggu uji fisik/paste operator.
+- Help: tombol media playback fiktif pada keyboard bawaan dihapus atas koreksi operator; mapping XF86 existing tidak dihapus. Perbedaan bat profile versus EPP diperjelas. Format tetap judul + perintah : fungsi.
+- Drift Openbox terbatas: live memiliki SUPER+A → ~/.local/bin/AppFlowy.AppImage yang tidak ada di canonical; perubahan emoji menyentuh anchor yang sama secara terpisah dan mempertahankan binding tambahan ini. Jangan menimpa rc.xml live dengan file canonical seluruhnya tanpa review drift.
+- Backup lokal ~/.local/state/arch-blueprint/input-corrections.y944xgey menyimpan numberpad.py, numberpad_dev, rc.xml, dan helpme sebelum koreksi. Runtime source patch dapat dipulihkan dari backup setelah identity/drift review, lalu restart unit existing; tidak perlu mengubah grup/paket/hardware. CLI full receipt5b7d67edb9e51bf598e9afac2c4307311728aa9ec2740505ccc2c61a5099e8aa MATCH. Tidak ada perubahan jaringan.
+- IR/Howdy dilaporkan gagal saat membuka Brave. Jalur secure-launch masih face-first nonroot pamtester; policy kamera AI membuat IR root-only. Batas privilege perlu diperbaiki tanpa menjalankan browser sebagai root, tanpa membuat RGB mentah publik, dan tetap menjaga password fallback. Belum ada proof autentikasi baru.
+- Operator meminta pc-health menampilkan status native fitur auto/manual/on/off, tetap read-only. Operator menyetujui cleaner terpisah `clean system`, rincian cache/ukuran + konfirmasi sebelum menghapus; tidak menyentuh dokumen/Downloads/profil browser/paket terpasang. Belum diimplementasikan.
 
 ## Cara kerja yang disepakati
 
@@ -130,7 +140,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Privacy shutter | Spesifikasi ASUS | N penutup fisik manual | Tidak dapat digeser software | Info saja | Efek off bukan hardware kamera off | Rendah | — |
 | Touchpad dasar | ASUP1415 Precision Touchpad | G tap/accel 0.7 CLOSED | Existing libinput/Xorg | Existing | Jangan dibuat ulang | Rendah | — |
 | Touchpad toggle | MyASUS lock/unlock | N operator tidak membutuhkan | Existing touchpad/NumberPad dipertahankan | Tidak dibuat | Operator memilih lewatkan | Rendah | — |
-| NumberPad | OEM filter/service/hardware | G protocol/UX/reboot CLOSED | Existing driver/custom policy | Existing corner UX | CLI toggle hanya bila interface terbukti | Sedang | — |
+| NumberPad | OEM filter/service/hardware | V koreksi operator: patch live baru dipulihkan, menunggu uji fisik | Existing driver/custom policy | Existing corner UX | CLI toggle hanya bila interface terbukti | Sedang | — |
 | Gestures | Precision Touchpad | G runtime3/4jari diterima; V restart sesi | Existing Touchégg/Openbox | Tanpa CLI baru; shortcut helpme | Observasi next-startx persistence terpisah | Rendah–sedang | 2 selesai runtime |
 | Fn Lock | UI MyASUS | V no checked sysfs fnlock | Firmware/interface native bila ada | UNAVAILABLE sementara | Tidak memaksa ACPI | Sedang | 3 |
 | Keyboard backlight manual | UI/Fn firmware | G F4 + LED 0..3 + OSD | Firmware dan watcher existing | Tidak ada wrapper baru; dokumentasi F4 | Operator menolak kbd karena redundan; kandidat dihapus | Rendah | — |

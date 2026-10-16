@@ -56,7 +56,6 @@ F8 / SUPER + Period : emoji picker
 Tombol volume : mute / turunkan / naikkan volume
 Tombol mic mute : mute / unmute mikrofon
 Tombol brightness : turunkan / naikkan kecerahan layar
-Tombol media : previous / play-pause / next
 
 DAYA
 SUPER + R : reboot
@@ -89,7 +88,8 @@ Contoh : bat 80 1 .5 ..40; kembali default: bat 100 2 .3 ..30
 PREFERENSI CPU
 epp 1 / 2 / 3 : power / balance_performance / performance
 epp : nilai CPU saat ini dan pilihan; berlaku runtime, tidak disimpan untuk boot berikutnya
-EPP : terpisah dari profile bat; tidak mengubah governor CPU
+Perbedaan : bat 1/2/3 memilih profil platform/kipas; epp 1/2/3 memilih preferensi CPU, bukan profil kipas
+Governor : epp tidak mengubah governor CPU
 
 WALLPAPER
 wp on/off : gambar gunung utuh tanpa crop, ruang sisa hitam
