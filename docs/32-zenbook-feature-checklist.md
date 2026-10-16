@@ -71,6 +71,8 @@ Kandidat perbaikan sudah dimaterialisasi: hanya autentikasi face-first `pamteste
 
 ## Emoji grid dan hasil koreksi harian —16Oktober
 
+Feedback baris bawah/search ditindaklanjuti: native popup Rofimoji asli diperiksa, prompt eksplisit Emoji, padding/align search disamakan dan tinggi window tidak dipaksa.10×10ubin lengkap kini masuk border; screenshot lokal /tmp/zenbook-emoji-native-rofimoji.png. Visual acceptance masih pending.
+
 Koreksi visual: grid pertama ditolak karena glyph terpotong. Native preview menemukan font metric Noto Color Emoji menghasilkan baris terlalu pendek; memakai Noto Sans22 dengan fallback emoji berwarna memperbaiki tinggi aktual. Kandidat sekarang panel hitam680×720, search di atas dan10×10ubin gelap dengan jarak; scoped popup image sudah diperiksa langsung. Menunggu penerimaan operator untuk kandidat ini, bukan mengulang klaim parser saja cukup.
 
 Issue#70, branch feat/zenbook-emoji-grid. Backup ~/.local/state/arch-blueprint/emoji-grid.vquwtckj; theme sebelumnya tidak ada. Recovery setelah review drift: pulihkan hanya kedua binding dari backup rc.xml, hapus theme hanya bila hash masih deployment; jangan menimpa SUPER+A atau perubahan lain. Rekonstruksi memakai input/reconcile.sh existing untuk theme, workflow Openbox existing untuk keybind; tidak ada service baru.
@@ -78,6 +80,12 @@ Issue#70, branch feat/zenbook-emoji-grid. Backup ~/.local/state/arch-blueprint/e
 - Operator mengonfirmasi NumberPad dan fungsi emoji berhasil; gaya emoji default ditolak. Rofimoji mendukung theme grid secara upstream; canonical `rofi/emoji-grid.rasi` kini memberi kotak tengah720px, pencarian dan grid10kolom×10baris dengan Noto Color Emoji existing. F8 dan SUPER+Period memakai theme itu; arrow kiri/kanan menavigasi grid. Theme masuk apply/verify input existing agar tidak hilang pada rekonstruksi. Native parser, XML, Openbox reconfigure dan input verify PASS; menunggu penilaian visual.
 - Operator mengonfirmasi IR face/fallback berhasil. Perubahan root hanya auth, browser tetap user. PR#69 tests/GitGuardian PASS; tidak ada enrollment/PAM/threshold change.
 - Ada prompt unlock GNOME keyring pada beberapa aplikasi; operator meminta hilang permanen. Ini cabang baru yang perlu bukti login/unlock; jangan menghapus vault atau mengganti backend ke plaintext diam-diam.
+
+## Dialog GNOME setelah Spotify — analisis Issue #72
+
+SUPER+S menjalankan spotify-launcher langsung. Pemicu nyata direproduksi: proses gcr-prompter menampilkan **Choose password for new keyring**, membuat **Default Keyring** baru. Ini tahap penyimpanan rahasia aplikasi, bukan kegagalan scan wajah/password dan bukan permintaan unlock keyring login existing. D-Bus default alias kosong dan hanya session collection; direktori persistent kosong. Esc membatalkan pembuatan vault dan Spotify tetap berjalan.
+
+Perubahan browser-only yang sempat melepas forced libsecret telah dikembalikan; itu tidak menjelaskan Spotify. Auth IR yang diterima tetap ada. Belum ada mutasi keyring/backend/credentials. Keputusan konkret pending: buat native keyring tanpa password untuk no-prompt (tanpa enkripsi keyring), atau pertahankan perlindungan dan tunda. Jangan hilangkan UI dengan diam-diam menghapus vault atau mengganti backend. Ketika keputusan tiba, kerjakan hanya cabang terpilih dan verifikasi next-launch/next-session terpisah.
 
 ## Cara kerja yang disepakati
 

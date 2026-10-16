@@ -19,7 +19,6 @@ window {
     location: center;
     anchor: center;
     width: 680px;
-    height: 720px;
     padding: 18px;
     border: 1px;
     border-radius: 12px;
@@ -39,8 +38,10 @@ inputbar {
     background-color: #242832;
     text-color: #e9edf5;
 }
-prompt { background-color: transparent; text-color: #aab7cf; }
+prompt { padding: 0px; vertical-align: 0.5; background-color: transparent; text-color: #aab7cf; }
 entry {
+    padding: 0px;
+    vertical-align: 0.5;
     placeholder: "Cari emoji...";
     placeholder-color: #8e9aaf;
     background-color: transparent;
