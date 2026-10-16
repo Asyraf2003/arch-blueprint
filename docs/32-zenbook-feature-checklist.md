@@ -27,7 +27,7 @@ Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 33 dari
 
 Recovery/lifecycle: desired/host/zenbook/keyring/README.md, docs19/21. Proof privat keyring-deploy.wj20zy6d. Fitur otomatis ini tidak menambah CLI/helpme.
 
-### TaskFirst — regresi burst/idle, Issue #63
+### TaskFirst — regresi burst/idle, Issue #63 / draft PR #78
 
 TaskFirst tetap OFF. Setelah keyring diterima, regresi offline dilanjutkan tanpa
 meminta operator menahan panggilan/download. Kegagalan lama direproduksi tepat:
@@ -47,8 +47,12 @@ dan baseline salah menjadi100ms. Bukan bukti bahwa jaringan cafe benar-benar idl
  3350/3350 UDP/no loss. Normal15,512Mbps RTTavg8,722/p9535,893/max98,986ms;
  busy-start13,760Mbps RTTavg5,009/p9529,253/max44,047ms. Kapasitas20→8→28Mbps,
  hasil sintetis; semua namespace dibersihkan dan Wi-Fi host tidak berubah.
+- [x] PR78 didorong, feedback-counterexamples + GitGuardian PASS pada46bdc9c.
 - [x] Files-only apply PASS, native TaskFirst tetap inactive/disabled. Backup
  taskfirst/deploy/backup.5kwhyv4x; proof taskfirst-burst-proof.0v0m7mbc.
+- [ ] Operator akan menyiapkan panggilan/download dan mengabari “siap uji”.
+ Jangan anggap jawaban “saya siapkan” sebagai siap. Rencana OFF→ON→OFF ±3menit,
+ MULAI/SELESAI eksplisit dan akhir kembali OFF.
 - [ ] Uji kualitas panggilan/live kandidat terpasang. Jangan
   menyatakan synthetic PASS sebagai kualitas WhatsApp yang telah diterima.
 
