@@ -20,7 +20,7 @@ Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 36 dari
 - [x] CPU Haar OpenCV pada gambar kecil, easing/deadzone/zoom maksimal1,5×; kehilangan wajah memperlebar gambar. Tidak ada queue/capture/package/service baru, bukan NPU/face identity/privacy filter. XML upstream4.13.0/hash/license canonical.
 - [x]9 framing +32 broker +10 camera-system +31 mic/dispatch +6 health PASS. Dua rekaman lama90frame per file diproses in-memory; combined median18–24ms/p9529–36ms, bukan latensi call. Tidak menyimpan/mengunggah media.
 - [x] Deploy hanya saat IDLE dan tanpa app reader, pertahankan blurON; framingakhirOFF. Toggle/readback tanpa kamera fisik, native ownership/model/IR dan full CLI receipt1efb14e345824e53866743acfde77b6c8e999bbe9d3f95efc670b7877bdf4d82 MATCH. Proof privat camera-framing-proof.gn5wtaby.
-- [ ] **SIAP UJI; gerak/kualitas/lag operator belum diterima.** Pertanyaan A/B/C sudah dikirim; tidak masuk helpme/G sebelum hasil. AI speaker tetap OFF dan uji dengarnya ditunda.
+- [ ] **BELUM DITERIMA: operator meminta lebih smooth.** Fokus refine gerak; pertanyaan jenis jolt/breathing/stutter dikirim. Tidak masuk helpme/G sebelum hasil baru. AI speaker tetap OFF dan uji dengarnya ditunda.
 
 Lifecycle/recovery/reconstruction: desired/host/zenbook/camera/FRAMING.md.
 
