@@ -14,7 +14,7 @@
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 34 dari 59 baris relevan memiliki status utama G, sekitar58%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti34fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
-### Penutupan koreksi harian —16Oktober, Issue70/73/75
+### Penutupan koreksi harian —16Oktober, Issue70/73/75 / ready PR79
 
 - [x] Video operator membuktikan baris terakhir geser8px, bukan sekadar glyph/tinggi. Source Rofi2.0 horizontal flow menambahkan sisa pembagian kolom ke baris terakhir.
 - [x] Width672 memberi lebar konten634=10×58+9×6 tanpa sisa. Search entry-only dengan border, lebar sejajar grid. Native real-provider image100ubin, semua10baris x19..653 PASS; sebelumnya baris terakhir x27..661.
@@ -95,7 +95,7 @@ Pindah sesi tidak wajib. Jika memilih sesi baru, gunakan instruksi ini agar tida
 ```text
 Lanjutkan proyek di /home/asyraf/projects/arch-blueprint-features,
 Gunakan branch aktif yang dicatat pada OPERATOR CHECKPOINT di CURRENT_STATE.md.
-Checkpoint saat ini fix/zenbook-taskfirst-bursts, Issue #63; parent PR #77 (keyring), #76 (clean), #74 (health), #71 (emoji), #69 (IR), #67 (input).
+Checkpoint saat ini fix/zenbook-emoji-alignment / PR79, Issue70/73/75; parent PR78 (TaskFirst), PR77 (keyring), PR76 (clean), PR74 (health), PR71 (emoji), PR69 (IR), PR67 (input).
 Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md, dan bagian
 “Ringkasan untuk operator” docs/32-zenbook-feature-checklist.md.
 TaskFirst ON otomatis dan diterima setelah regresi/proof dan uji OFF/ON/OFF baru.
