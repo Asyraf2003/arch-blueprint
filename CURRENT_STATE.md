@@ -2,7 +2,7 @@
 
 Updated: 2026-10-16
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
-Status: NUMBERPAD AND IR ACCEPTED / EMOJI GRID AWAITS VISUAL TEST / KEYRING POLICY QUESTION / HEALTH AND CLEANER NEXT
+Status: NUMBERPAD/IR ACCEPTED / EMOJI VISUAL AND HEALTH DASHBOARD LIVE / KEYRING DECISION PENDING / CLEANER NEXT
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -19,15 +19,18 @@ without depending on undocumented state or chat history.
 
 ## OPERATOR CHECKPOINT — READ THIS FIRST
 
+- pc-health dashboard DEPLOYED (#73), original RAM/root/NVMe fields retained; default also shows feature states, --features shows dashboard only. Native hardware checks PASS; five isolated query-only/unavailable/malformed tests PASS; bat threshold/platform/EPP/default input/output gain+mute before/after MATCH. No status activates an app/feature, media capture, network scan or cleanup; existing provider APIs may acquire normal generated query locks. Full CLI canonical/live/receiptd4a40ebf46b0507244fc73eb9b86a179285f82bdcd1b68f0cdf2d2aac4d27675 MATCH, pc-health SHA901015f7a24d91a32cf0952875fbd260f0167868e8a4611a6a92df6bfebbf69f. Backup/proof ~/.local/state/arch-blueprint/pc-health.yngt16dl.
+- Dashboard revealed FACT: Mic AI stale owner/filter; ai mic noarg returns UNAVAILABLE, no recovery/default input change performed. Existing headset/reboot recovery gap reopened and disclosed, not hidden by status. Wallpaper current mode has no native reader; explicitly UNAVAILABLE instead of guessing. Hardware FAILURE_COUNT0, FEATURE_UNAVAILABLE_COUNT2, exit1 expected for gaps. Other native states: battery100/balanced, EPPbalance_performance, VRAM1024MiBMATCH, keyboardAUTO/level0, malamAUTO, fokusON, audioON/ACTIVE, cameraAI ON/IDLE CPU, hotspotOFF, Wi-FiON, BTOFF, Smart gateARMED/timerON, TaskFirstOFF/disabled, NumberPadOFF driverON. Runtime values are snapshot, not desired defaults; future operator changes must be preserved.
+
 - MOST RECENT keyring discriminator (#72): operator identified SUPER+S Spotify trigger. Actual launch reproduced gcr-prompter dialog “Choose password for new keyring” / “Default Keyring”, fields empty. It is vault CREATION after app start, not failed face/root auth. Spotify W-s directly runs spotify-launcher, not secure-launch. Browser-only flag change could not solve this case and was reverted canonical/live/secure-launch receipt to accepted bf16082f7e452ffcd3bfee3370b3d8bbd020172046199f8dc5c50e56f2596bbe. No keyring created/deleted/unlocked, no app data/storage change. Dialog-only private screenshot /tmp/zenbook-spotify-keyring-dialog.png. Updated explicit policy question pending: passwordless native keyring/no GNOME UI versus retain encryption/defer. Do not assume no-prompt UX alone authorizes a silent backend/encryption change. #72 currently analysis only, no PR/implementation.
 - Emoji lower-row/search feedback: actual rofimoji provider rendered, not only sample Latin prompt. Now explicit prompt Emoji, zero prompt/entry padding, aligned search and no forced window height. Actual10×10 dark-tile popup /tmp/zenbook-emoji-native-rofimoji.png visually inspected, last row fully inside border and search aligned; user visual acceptance pending. Same #70/PR71, native input/theme verify still applies.
 
 - Emoji first grid rejected: cropped glyphs. Corrected native font metrics (Noto Sans22 with installed color-emoji fallback), black panel/dark near-square tiles,10×10, search above. Scoped owned-popup render visually inspected at /tmp/zenbook-emoji-grid-tiles.png; full emojis and tiles now fit. Only sample-popup window captured, not desktop. Current theme differs from initial candidate; operator visual re-test still needed. Initial theme backup emoji-grid.vquwtckj/theme-first-grid.rasi.
 
-- Working directory /home/asyraf/projects/arch-blueprint-features; current branch feat/zenbook-emoji-grid (#70). Parent fix/zenbook-ir-auth (#68/PR69) and fix/zenbook-input-corrections (#66/PR67). #64 TaskFirst remains OFF; Smart Wi-Fi ON. No operator call/download setup needed.
+- Working directory /home/asyraf/projects/arch-blueprint-features; current branch feat/zenbook-health-status (#73), parent feat/zenbook-emoji-grid (#70/PR71). Parent fix/zenbook-ir-auth (#68/PR69) and fix/zenbook-input-corrections (#66/PR67). #64 TaskFirst remains OFF; Smart Wi-Fi ON. No operator call/download setup needed.
 - Operator confirmed NumberPad + emoji function, then IR face/fallback. Emoji visual grid now deployed; requested centered search +10rows, visual acceptance pending. Root authentication only; browser remains user.
 - Keyring discovery: canonical login PAM has Howdy sufficient, no pam_gnome_keyring; no login.keyring or persistent files in ~/.local/share/keyrings; D-Bus ReadAlias(default)="/", Collections only session. Do not misclassify as an existing encrypted login vault requiring reset. Ask policy: create passwordless native keyring for no prompts versus encrypted and one password per session. Answer pending; no keyring mutation/credential enumeration or deletion.
-- Next independent work: expand pc-health into read-only mode/state view and implement approved clean system cache preview + confirmation. NumberPad/media/F8 corrections and keyring must stay visible; TaskFirst postponed until daily-control corrections close. Session handoff prompt must use the latest branch above, not historical branch strings below.
+- Next independent work: implement approved clean system cache preview + confirmation; pc-health deployed, operator readability check pending. NumberPad/media/F8 corrections and keyring must stay visible; TaskFirst postponed until daily-control corrections close. Session handoff prompt must use the latest branch above, not historical branch strings below.
 
 ## CURRENT FACT
 

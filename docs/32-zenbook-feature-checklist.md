@@ -2,7 +2,7 @@
 
 ## Ringkasan untuk operator — 16 Oktober 2026
 
-**Tidak perlu mempertahankan telepon/download. Uji baru hanya NumberPad dan emoji (~1 menit); agen sedang memulihkan IR/Howdy.**
+**Tidak perlu mempertahankan telepon/download. NumberPad dan IR berhasil; lihat ulang tampilan F8 dan laporan pc-health. Pilihan keyring Spotify masih menunggu keputusan.**
 
 | Bagian | Status sekarang | Berikutnya |
 |---|---|---|
@@ -29,7 +29,8 @@ Pindah sesi tidak wajib. Jika memilih sesi baru, gunakan instruksi ini agar tida
 
 ```text
 Lanjutkan proyek di /home/asyraf/projects/arch-blueprint-features,
-branch terbaru feat/zenbook-emoji-grid, Issue #70; parent PR #69 (IR) dan #67 (input).
+Gunakan branch aktif yang dicatat pada OPERATOR CHECKPOINT di CURRENT_STATE.md.
+Checkpoint saat ini feat/zenbook-health-status, Issue #73; parent PR #71 (emoji), #69 (IR), #67 (input).
 Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md, dan bagian
 “Ringkasan untuk operator” docs/32-zenbook-feature-checklist.md.
 TaskFirst terpasang tetapi OFF setelah uji nyata gagal kalibrasi berulang.
@@ -86,6 +87,14 @@ Issue#70, branch feat/zenbook-emoji-grid. Backup ~/.local/state/arch-blueprint/e
 SUPER+S menjalankan spotify-launcher langsung. Pemicu nyata direproduksi: proses gcr-prompter menampilkan **Choose password for new keyring**, membuat **Default Keyring** baru. Ini tahap penyimpanan rahasia aplikasi, bukan kegagalan scan wajah/password dan bukan permintaan unlock keyring login existing. D-Bus default alias kosong dan hanya session collection; direktori persistent kosong. Esc membatalkan pembuatan vault dan Spotify tetap berjalan.
 
 Perubahan browser-only yang sempat melepas forced libsecret telah dikembalikan; itu tidak menjelaskan Spotify. Auth IR yang diterima tetap ada. Belum ada mutasi keyring/backend/credentials. Keputusan konkret pending: buat native keyring tanpa password untuk no-prompt (tanpa enkripsi keyring), atau pertahankan perlindungan dan tunda. Jangan hilangkan UI dengan diam-diam menghapus vault atau mengganti backend. Ketika keputusan tiba, kerjakan hanya cabang terpilih dan verifikasi next-launch/next-session terpisah.
+
+## pc-health: kesehatan dan status fitur — Issue #73
+
+Canonical/live pc-health sekarang menampilkan RAM, root/NVMe seperti sebelumnya, ditambah mode/status fitur. `pc-health --features` hanya bagian fitur. Membaca bat/sysfs langsung agar tidak memicu default boot dari bat. Query provider existing tidak mengaktifkan/menghentikan efek, tidak merekam/scan jaringan, dan tidak menjalankan pembersihan. Query bisa memakai lock generated normal milik provider; tidak mengubah pengaturan. Native readback threshold/platform/EPP/gain+mute sebelum/sesudah sama.
+
+AUTO/MANUAL keyboard mengikuti provider serta LED/lux/idle; audio membedakan ON/ACTIVE/BYPASS; kamera melaporkan ON dengan ACTIVE/IDLE, bukan menyamakan broker terpasang dengan capture. Smart gate ARMЕD berarti otomasi disiapkan; timer boleh OFF ketika di luar grup. TaskFirst OFF/disabled ditampilkan jujur. VRAM setting/aktif/effective berasal dari satu query. Wallpaper current mode UNAVAILABLE karena tidak punya pembaca native; tidak menambahkan wp status yang ditolak operator.
+
+Lima tes query-only, provider stale, malformed output, tidak memanggil bat/sudo dan tidak mengarang wallpaper PASS. Native hardware PASS (FAILURE_COUNT0). Ada dua gap status sehingga exit1 dan FEATURE_UNAVAILABLE_COUNT2: wallpaper reader, serta Mic AI stale owner/filter. Tidak melakukan recovery mic atau mengubah default input. Ini penemuan nyata untuk iterasi recovery tersendiri, bukan ditutupi sebagai OFF/berhasil. Backup/proof ~/.local/state/arch-blueprint/pc-health.yngt16dl; materialisasi dan rekonstruksi memakai workflow CLI existing, tanpa service/paket/framework baru. Operator readability belum dikonfirmasi; helpme belum ditambah usage baru sebelum diterima.
 
 ## Cara kerja yang disepakati
 

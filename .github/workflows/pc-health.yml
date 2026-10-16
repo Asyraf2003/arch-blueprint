@@ -1,0 +1,13 @@
+name: Read-only workstation feature status
+on:
+  pull_request:
+    paths: ['desired/host/zenbook/bin/pc-health', 'tests/test-pc-health-features.py', '.github/workflows/pc-health.yml']
+  push:
+    branches: [main]
+    paths: ['desired/host/zenbook/bin/pc-health', 'tests/test-pc-health-features.py', '.github/workflows/pc-health.yml']
+jobs:
+  feature-query-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/test-pc-health-features.py
