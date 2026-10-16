@@ -27,7 +27,7 @@ Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 34 dari
 
 Recovery/lifecycle: desired/host/zenbook/keyring/README.md, docs19/21. Proof privat keyring-deploy.wj20zy6d. Fitur otomatis ini tidak menambah CLI/helpme.
 
-### TaskFirst — regresi burst/idle, Issue #63 / draft PR #78
+### TaskFirst — regresi burst/idle, Issue #63 / ready PR #78
 
 Histori sebelum uji nyata: TaskFirst OFF. Setelah keyring diterima, regresi offline dilanjutkan tanpa
 meminta operator menahan panggilan/download. Kegagalan lama direproduksi tepat:
@@ -64,6 +64,11 @@ dan baseline salah menjadi100ms. Bukan bukti bahwa jaringan cafe benar-benar idl
  dijalankan ulang atas GREEN lain. Tidak ada CLI/helpme baru untuk fitur otomatis.
 - [ ] Postboot, hotspot/route/VPN/ICMP-failure dan keuntungan terukur di skenario
  lain belum ditutup. Proof taskfirst-live-v2.4nzemcc4; guard runtime sementara sudah dihapus.
+
+Status Mic AI terbaru setelah panggilan: `AI_MIC=OFF` normal, default mic laptop,
+receipt lama tidak ada. Agen hanya membaca status, tidak menjalankan recovery atau
+mengubah mute/gain/default. Snapshot UNAVAILABLE sebelumnya adalah histori;
+kualitas headset/BT dan lifecycle restart tetap gap terpisah.
 
 ### Alur komunikasi dan uji berikutnya
 
