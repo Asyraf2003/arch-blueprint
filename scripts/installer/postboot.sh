@@ -57,6 +57,13 @@ payloads() {
     sudo install -Dm0644 "$REPO/desired/host/zenbook/howdy/config.ini" /etc/howdy/config.ini
     # Do not replace the package-owned sudo/login PAM stacks before face enrollment.
     sudo install -Dm0644 "$REPO/desired/host/zenbook/etc/X11/xorg.conf.d/30-touchpad.conf" /etc/X11/xorg.conf.d/30-touchpad.conf
+    say 'Materialize Drive Sync with native systemd and sudo ownership'
+    install -Dm0644 "$REPO/desired/host/zenbook/systemd/user/drive-sync.service" "$HOME/.config/systemd/user/drive-sync.service"
+    install -Dm0644 "$REPO/desired/host/zenbook/systemd/user/drive-sync.timer" "$HOME/.config/systemd/user/drive-sync.timer"
+    sudo install -Dm0755 "$REPO/desired/host/zenbook/libexec/arch-drive-sync" /usr/local/libexec/arch-drive-sync
+    sudo install -Dm0440 "$REPO/desired/host/zenbook/sudoers/arch-drive-sync" /etc/sudoers.d/arch-drive-sync
+    sudo visudo -cf /etc/sudoers.d/arch-drive-sync
+    systemctl --user daemon-reload
     install -d "$HOME/.config/arch-blueprint"
     done_step payloads
 }
@@ -92,6 +99,55 @@ AUTOSTART
     sudo chmod 0644 /home/guest/.xinitrc /home/guest/.bash_profile /home/guest/.config/openbox/*
     sudo visudo -c
     done_step guest
+}
+howdy_setup() {
+    has_step howdy && return 0
+    say 'Enroll Howdy face biometrics and insert bounded native PAM rules'
+    if ! has_step face; then
+        printf 'Face enrollment opens the camera; password fallback must remain usable.\n'
+        sudo howdy add
+        done_step face
+    fi
+    # Preflight all PAM anchors before changing either package-owned file.
+    # Keep a root-only recovery copy and change only the specific auth rule.
+    sudo python3 - <<'PY'
+import os, pathlib, re, shutil, tempfile
+root = pathlib.Path("/var/lib/arch-blueprint-install/pam-backup")
+root.mkdir(parents=True, exist_ok=True, mode=0o700)
+specs = [
+    (pathlib.Path("/etc/pam.d/sudo"), "system-auth"),
+    (pathlib.Path("/etc/pam.d/login"), "system-local-login"),
+]
+changes = []
+for path, included in specs:
+    original = path.read_text()
+    lines = original.splitlines(keepends=True)
+    anchor = re.compile(r"^\s*auth\s+include\s+" + re.escape(included) + r"\s*$")
+    where = [i for i, line in enumerate(lines) if anchor.fullmatch(line.rstrip("\n"))]
+    if len(where) != 1:
+        raise SystemExit(f"Refuse ambiguous PAM anchor: {path}")
+    existing = [i for i, line in enumerate(lines) if re.search(r"^\s*auth\s+sufficient\s+pam_howdy\.so\s*$", line)]
+    if existing:
+        if len(existing) != 1 or existing[0] >= where[0]:
+            raise SystemExit(f"Refuse unexpected pre-existing Howdy PAM position: {path}")
+        continue
+    if path.name == "login" and not any("pam_nologin.so" in x for x in lines[:where[0]]):
+        raise SystemExit("Refuse login PAM change: missing pam_nologin gate")
+    lines.insert(where[0], "auth        sufficient      pam_howdy.so\n")
+    changes.append((path, original, "".join(lines)))
+for path, original, replacement in changes:
+    backup = root / (path.name + ".before-blueprint")
+    if not backup.exists():
+        shutil.copy2(path, backup)
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".blueprint-", delete=False) as tmp:
+        os.fchmod(tmp.fileno(), path.stat().st_mode & 0o777)
+        tmp.write(replacement.encode())
+        tmp.flush()
+        os.fsync(tmp.fileno())
+        candidate = pathlib.Path(tmp.name)
+    os.replace(candidate, path)
+PY
+    done_step howdy
 }
 database() {
     has_step database && return 0
@@ -208,6 +264,7 @@ install_resume() {
     packages
     payloads
     guest_session
+    howdy_setup
     database
     providers
     recover
