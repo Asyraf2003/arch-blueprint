@@ -214,6 +214,36 @@ providers() {
     fi
     done_step providers
 }
+vault_setup() {
+    has_step vault && return 0
+    say 'Recover private Vaultwarden server (Asyraf2003/vault)'
+    require_network
+    if ! gh auth status -h github.com >/dev/null 2>&1; then
+        say 'Authenticate GitHub for private recovery repositories'
+        gh auth login --hostname github.com --git-protocol https --web
+    fi
+    gh auth setup-git
+    local path=$HOME/projects/vault remote confirm
+    if [[ ! -e $path ]]; then
+        gh repo clone Asyraf2003/vault "$path"
+    fi
+    [[ -d $path/.git ]] || fail "Vault path exists but is not a Git checkout"
+    remote=$(git -C "$path" remote get-url origin)
+    case "$remote" in
+        https://github.com/Asyraf2003/vault|https://github.com/Asyraf2003/vault.git|git@github.com:Asyraf2003/vault|git@github.com:Asyraf2003/vault.git) ;;
+        *) fail 'Vault origin is not the approved private recovery repository' ;;
+    esac
+    [[ -f $path/scripts/bootstrap.sh ]] || fail "Vault bootstrap missing"
+    bash -n "$path/scripts/bootstrap.sh" || fail "Vault bootstrap syntax invalid"
+    echo 'Vault restore requires a USB age recovery key, its passphrase, and Tailscale login.'
+    echo 'The OLD vault server must be OFF to prevent divergent password databases.'
+    echo 'No existing Vaultwarden database or container may already be running here.'
+    read -r -p "Type RESTORE_VAULT only if the old server is OFF and recovery USB is available: " confirm
+    [[ $confirm == RESTORE_VAULT ]] || fail 'Vault recovery deferred; resume after recovery prerequisites are ready'
+    bash "$path/scripts/bootstrap.sh"
+    command -v vault >/dev/null 2>&1 || fail 'Vault bootstrap returned but vault command is missing'
+    done_step vault
+}
 recover() {
     if [[ ! -f $HOME/.ssh/id_ed25519 ]]; then
         say 'Bitwarden recovery gate: restore SSH private key from secure note'
@@ -317,6 +347,7 @@ install_resume() {
     howdy_setup
     database
     providers
+    vault_setup
     recover
     if ! github_projects; then
         printf 'PROJECTS=PENDING: edit projects.list and run bash install resume again.\n'
@@ -402,6 +433,8 @@ verify() {
     check 'GITHUB_AUTH' gh auth status
     check 'CODEX_PROVIDER' command -v codex
     check 'CODEX_AUTH' codex login status
+    check 'VAULT_RECOVERY' test -f "$STATE/vault.done"
+    check 'VAULT_COMMAND' command -v vault
     check 'RCLONE_USER_CONFIG' test -s "$HOME/.config/rclone/rclone.conf"
     check 'RCLONE_ROOT_CONFIG' sudo test -s /root/.config/rclone/rclone.conf
     check 'DRIVE_SYNC_UNIT' test -s "$HOME/.config/systemd/user/drive-sync.service"
