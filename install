@@ -80,12 +80,12 @@ resolve_packages() {
     [[ -n ${NATIVE[0]:-} ]] || fail 'Native package manifest empty'
     pacman -Sp --noconfirm -- "${NATIVE[@]}" zram-generator tpm2-tss >/dev/null ||
         fail 'Native packages unavailable (check mirrors/ISO)'
-    printf 'NATIVE_PACKAGE_COUNT=%s\\n' "${#NATIVE[@]}"
+    printf 'NATIVE_PACKAGE_COUNT=%s\n' "${#NATIVE[@]}"
 }
 show_plan() {
     check
     resolve_packages
-    printf '\\nDISKS (no default):\\n'
+    printf '\nDISKS (no default):\n'
     lsblk -d -o NAME,PATH,SIZE,MODEL,TRAN,TYPE
     cat <<'PLAN'
 PLAN=READ_ONLY
