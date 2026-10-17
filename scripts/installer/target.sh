@@ -34,7 +34,7 @@ passwd guest
 say 'Configure direct UKI boot using target LUKS UUID'
 grep -q '^HOOKS=' /etc/mkinitcpio.conf || { echo 'mkinitcpio.conf missing HOOKS' >&2; exit 4; }
 sed -i 's/^HOOKS=.*/HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)/' /etc/mkinitcpio.conf
-printf 'rd.luks.name=%s=cryptroot root=/dev/mapper/cryptroot rw\n' "$UUID" > /etc/kernel/cmdline
+printf 'rd.luks.name=%s=cryptroot rd.luks.options=%s=tpm2-device=auto root=/dev/mapper/cryptroot rw\n' "$UUID" "$UUID" > /etc/kernel/cmdline
 mkdir -p /boot/EFI/Linux
 for kernel in linux linux-lts; do
     cat > "/etc/mkinitcpio.d/$kernel.preset" <<PRESET
