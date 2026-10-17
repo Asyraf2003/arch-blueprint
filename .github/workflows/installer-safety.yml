@@ -1,0 +1,33 @@
+name: Arch Blueprint Installer Safety Checks
+on:
+  push:
+    branches: ["feat/one-command-clean-installer"]
+  pull_request:
+    paths:
+      - "install"
+      - "scripts/installer/**"
+      - ".github/workflows/installer-safety.yml"
+jobs:
+  syntax-and-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bash parser
+        run: |
+          bash -n install
+          bash -n scripts/installer/target.sh
+          bash -n scripts/installer/postboot.sh
+      - name: Non-Arch environment must fail safely
+        run: |
+          if bash install check > /tmp/check.out 2>&1; then
+            echo "FAIL: installer accepted unsupported host"
+            exit 1
+          fi
+          grep -q "ARCH_INSTALL=FAIL:" /tmp/check.out
+      - name: No implicit disk choice
+        run: |
+          grep -q "Type exactly ERASE" install
+          grep -q "SetupMode" install
+          grep -q "cryptsetup luksFormat" install
+          grep -q "sbctl enroll-keys" scripts/installer/target.sh
+          grep -q "ARCH_BLUEPRINT=NOT_YET_100_PERCENT_VERIFIED" scripts/installer/postboot.sh
