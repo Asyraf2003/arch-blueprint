@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+# Postboot provisioning and read-only proof; runs as the operator, never as root.
+set -Eeuo pipefail
+umask 077
+REPO=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
+STATE=$HOME/.local/state/arch-blueprint-install
+ROOT_STATE=/var/lib/arch-blueprint-install
+mkdir -p "$STATE"
+[[ $EUID -ne 0 && $USER == asyraf ]] || { echo 'POSTBOOT=REFUSED (login as asyraf)' >&2; exit 2; }
+say() { printf '\n==> %s\n' "$*"; }
+fail() { printf 'POSTBOOT=FAIL: %s\n' "$*" >&2; exit 1; }
+done_step() { touch "$STATE/$1.done"; }
+has_step() { [[ -f $STATE/$1.done ]]; }
+require_network() {
+    getent hosts github.com >/dev/null || fail 'No DNS/network. Connect using nmcli, then run bash install resume'
+}
+packages() {
+    has_step packages && return 0
+    require_network
+    if ! command -v yay >/dev/null 2>&1; then
+        say 'Build yay from native AUR source as an unprivileged user'
+        local src
+        src=$(mktemp -d "$STATE/yay.XXXXXXXX")
+        git clone --depth 1 https://aur.archlinux.org/yay.git "$src"
+        (cd "$src" && makepkg -si --noconfirm)
+        rm -rf -- "$src"
+    fi
+    mapfile -t FOREIGN < <(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$REPO/desired/host/zenbook/packages/foreign.txt" | sed '/^yay$/d')
+    if [[ -n ${FOREIGN[0]:-} ]]; then
+        yay -S --needed --noconfirm -- "${FOREIGN[@]}"
+    fi
+    done_step packages
+}
+payloads() {
+    has_step payloads && return 0
+    say 'Materialize canonical workstation payloads'
+    install -Dm0644 "$REPO/desired/portable/bash/bash_profile" "$HOME/.bash_profile.canonical"
+    install -Dm0644 "$REPO/desired/host/zenbook/bash/bashrc" "$HOME/.bashrc"
+    install -Dm0644 "$REPO/desired/portable/alacritty/alacritty.toml" "$HOME/.config/alacritty/alacritty.toml"
+    install -Dm0644 "$REPO/desired/host/zenbook/openbox/rc.xml" "$HOME/.config/openbox/rc.xml"
+    install -Dm0755 "$REPO/desired/host/zenbook/openbox/autostart" "$HOME/.config/openbox/autostart"
+    install -Dm0755 "$REPO/desired/portable/openbox/openbox-session-start" "$HOME/.local/bin/openbox-session-start"
+    install -Dm0644 "$REPO/desired/portable/openbox/xinitrc" "$HOME/.xinitrc"
+    install -Dm0644 "$REPO/desired/host/zenbook/dunst/dunstrc" "$HOME/.config/dunst/dunstrc"
+    install -Dm0644 "$REPO/desired/portable/nvim/init.lua" "$HOME/.config/nvim/init.lua"
+    install -Dm0644 "$REPO/desired/portable/nvim/lazy-lock.json" "$HOME/.config/nvim/lazy-lock.json"
+    mkdir -p "$HOME/bin"
+    for src in "$REPO"/desired/host/zenbook/bin/*; do
+        [[ -f $src ]] || continue
+        install -m 0755 "$src" "$HOME/bin/$(basename "$src")"
+    done
+    say 'Reconcile packages, input devices and guest desktop separately'
+    bash "$REPO/desired/host/zenbook/input/reconcile.sh" apply
+    bash "$REPO/desired/host/zenbook/gesture/reconcile.sh" apply
+    install -Dm0644 "$REPO/desired/host/zenbook/pam/browser-auth" "$STATE/browser-auth.candidate"
+    sudo install -Dm0644 "$STATE/browser-auth.candidate" /etc/pam.d/browser-auth
+    sudo install -Dm0644 "$REPO/desired/host/zenbook/howdy/config.ini" /etc/howdy/config.ini
+    # Do not replace the package-owned sudo/login PAM stacks before face enrollment.
+    sudo install -Dm0644 "$REPO/desired/host/zenbook/etc/X11/xorg.conf.d/30-touchpad.conf" /etc/X11/xorg.conf.d/30-touchpad.conf
+    install -d "$HOME/.config/arch-blueprint"
+    done_step payloads
+}
+guest_session() {
+    has_step guest && return 0
+    say 'Minimal guest GUI: no sudo, separate private home, Brave and Thunar launchers'
+    sudo install -d -m 0700 -o guest -g guest /home/guest/.config/openbox
+    sudo tee /home/guest/.xinitrc >/dev/null <<'INIT'
+exec /usr/bin/openbox-session
+INIT
+    sudo tee /home/guest/.bash_profile >/dev/null <<'GUEST'
+# Login at a TTY starts a minimal graphical session, never an administrator shell.
+if [[ -z $DISPLAY && $(tty 2>/dev/null) == /dev/tty* ]]; then
+    exec /usr/bin/startx
+fi
+GUEST
+    sudo tee /home/guest/.config/openbox/rc.xml >/dev/null <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <keyboard>
+    <keybind key="W-b"><action name="Execute"><command>brave</command></action></keybind>
+    <keybind key="W-e"><action name="Execute"><command>thunar</command></action></keybind>
+  </keyboard>
+  <menu><file></file><hideDelay>200</hideDelay></menu>
+</openbox_config>
+XML
+    sudo tee /home/guest/.config/openbox/autostart >/dev/null <<'AUTOSTART'
+brave >/dev/null 2>&1 &
+thunar >/dev/null 2>&1 &
+AUTOSTART
+    sudo chown guest:guest /home/guest/.xinitrc /home/guest/.bash_profile /home/guest/.config/openbox/*
+    sudo chmod 0700 /home/guest
+    sudo chmod 0644 /home/guest/.xinitrc /home/guest/.bash_profile /home/guest/.config/openbox/*
+    sudo visudo -c
+    done_step guest
+}
+database() {
+    has_step database && return 0
+    say 'Restore accepted localhost-only development database'
+    bash "$REPO/scripts/setup-local-dev-db.sh" apply
+    bash "$REPO/scripts/setup-local-dev-db.sh" verify
+    done_step database
+}
+providers() {
+    has_step providers && return 0
+    say 'Restore NVM and the accepted Node default'
+    if [[ ! -d $HOME/.nvm/.git ]]; then
+        git clone https://github.com/nvm-sh/nvm.git "$HOME/.nvm"
+        git -C "$HOME/.nvm" checkout --detach v0.40.7
+    fi
+    set +u
+    # shellcheck source=/dev/null
+    source "$HOME/.nvm/nvm.sh"
+    set -u
+    nvm install 24.20.0
+    nvm alias default 24.20.0
+    if ! command -v codex >/dev/null 2>&1; then
+        printf 'Official Codex standalone provider must be installed and logged in.\n'
+        printf 'See docs/15-ai-coding-provider-ownership.md (no token copy to Git).\n'
+    fi
+    done_step providers
+}
+recover() {
+    if [[ ! -f $HOME/.ssh/id_ed25519 ]]; then
+        say 'Bitwarden recovery gate: restore SSH private key from secure note'
+        printf 'Restore to ~/.ssh/id_ed25519 (mode 600); do not paste its contents into chat or Git.\n'
+        read -r -p 'Press Enter after restoring (Ctrl+C to resume later): ' _
+    fi
+    [[ -s $HOME/.ssh/id_ed25519 ]] || fail 'SSH identity not restored'
+    chmod 0600 "$HOME/.ssh/id_ed25519"
+    bash "$REPO/desired/host/zenbook/ssh-agent/reconcile.sh" setup
+    if [[ ! -s $HOME/.config/rclone/rclone.conf || ! -s /root/.config/rclone/rclone.conf ]]; then
+        printf 'Restore BOTH distinct rclone configs from Bitwarden, separately, with 0600 permissions.\n'
+        printf 'Paths: ~/.config/rclone/rclone.conf and /root/.config/rclone/rclone.conf (sudo).\n'
+        read -r -p 'Press Enter after restoring (Ctrl+C to resume later): ' _
+    fi
+    [[ -s $HOME/.config/rclone/rclone.conf ]] || fail 'Operator rclone recovery not completed'
+    sudo test -s /root/.config/rclone/rclone.conf || fail 'Root rclone recovery not completed'
+    bash "$REPO/desired/host/zenbook/reconcile.sh" apply
+    done_step recovery
+}
+github_projects() {
+    has_step projects && return 0
+    require_network
+    if ! gh auth status >/dev/null 2>&1; then
+        say 'Connect GitHub for private projects using the browser/device authorization flow'
+        gh auth login --hostname github.com --git-protocol https --web
+    fi
+    gh auth setup-git
+    local list=$HOME/.config/arch-blueprint/projects.list
+    if [[ ! -f $list ]]; then
+        printf '# One explicit owner/repository per line (no wildcards)\n' > "$list"
+        printf 'Project repository list not defined. Add repos to: %s\n' "$list"
+        printf 'Example: Asyraf2003/GlassPos\n'
+        return 1
+    fi
+    while IFS= read -r entry; do
+        [[ -z $entry || $entry == \#* ]] && continue
+        [[ $entry =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]] || fail "Invalid projects.list entry: $entry"
+        local name
+        name=$(basename "$entry")
+        if [[ ! -d $HOME/projects/$name/.git ]]; then
+            gh repo clone "$entry" "$HOME/projects/$name"
+        fi
+    done < "$list"
+    # Secrets are restored only from explicit mappings, never guessed or crawled.
+    local maps=$HOME/.config/arch-blueprint/private-recovery.tsv
+    if [[ -f $maps ]]; then
+        while IFS=$'\t' read -r source path dest; do
+            [[ -z $source || $source == \#* ]] && continue
+            [[ $source =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]] || fail 'Invalid secret source repository'
+            [[ $path != /* && $path != *..* && -n $path ]] || fail 'Invalid secret source path'
+            [[ $dest == projects/* && $dest != *..* ]] || fail 'Secret destination must be a relative projects/ path'
+            local output=$HOME/$dest tmp
+            [[ ! -L $output ]] || fail 'Refusing symlink destination for secret'
+            mkdir -p "$(dirname "$output")"
+            tmp=$(mktemp "$STATE/private.XXXXXXXX")
+            if ! gh api -H 'Accept: application/vnd.github.raw' "repos/$source/contents/$path" > "$tmp"; then
+                rm -f "$tmp"
+                fail "Private recovery failed: $source:$path"
+            fi
+            install -m 0600 "$tmp" "$output"
+            rm -f "$tmp"
+        done < "$maps"
+    fi
+    done_step projects
+}
+install_resume() {
+    [[ -f $STATE/pending ]] || fail 'No active first-boot installation'
+    packages
+    payloads
+    guest_session
+    database
+    providers
+    recover
+    if ! github_projects; then
+        printf 'PROJECTS=PENDING: edit projects.list and run bash install resume again.\n'
+        return 1
+    fi
+    say 'Install finished phases; final runtime proof remains mandatory'
+    install -m 0644 "$HOME/.bash_profile.canonical" "$HOME/.bash_profile"
+    rm -f "$STATE/pending" "$HOME/.bash_profile.canonical"
+    sudo sh -c "printf 'POSTBOOT\n' > '$ROOT_STATE/phase'"
+    sudo rm -rf -- /opt/arch-blueprint-install
+    printf 'PROVISIONING=PASS\nNEXT=startx, then bash install verify inside Alacritty\n'
+}
+verify() {
+    local failcount=0 pending=0
+    check() { local label=$1; shift; if "$@" >/dev/null 2>&1; then printf '%s=PASS\n' "$label"; else printf '%s=FAIL\n' "$label"; failcount=$((failcount+1)); fi; }
+    check 'ROOT_LUKS' sudo cryptsetup status cryptroot
+    check 'SECURE_BOOT' sudo sbctl status
+    check 'DIRECT_UKI' test -s /boot/EFI/Linux/arch-linux.efi
+    check 'MAIN_ACCOUNT' test "$(id -u)" = 1000
+    check 'SUDO' sudo -n true
+    check 'OPENBOX_RCXML' cmp "$REPO/desired/host/zenbook/openbox/rc.xml" "$HOME/.config/openbox/rc.xml"
+    check 'OPENBOX_AUTOSTART' cmp "$REPO/desired/host/zenbook/openbox/autostart" "$HOME/.config/openbox/autostart"
+    check 'SSH_IDENTITY' test -s "$HOME/.ssh/id_ed25519"
+    check 'GITHUB_AUTH' gh auth status
+    check 'HOST_RECONCILE' bash "$REPO/desired/host/zenbook/reconcile.sh" verify
+    check 'DEV_DATABASE' bash "$REPO/scripts/setup-local-dev-db.sh" verify
+    check 'GUEST_NOSUDO' bash -c '! id -nG guest | grep -Eq "(^| )wheel( |$)"'
+    if [[ -n ${DISPLAY:-} ]]; then printf 'GRAPHICAL_SESSION=PRESENT\n'; else printf 'GRAPHICAL_SESSION=PENDING (run from startx)\n'; pending=$((pending+1)); fi
+    printf 'HARDWARE_BEHAVIOR=REQUIRES_OPERATOR_ACCEPTANCE\n'
+    pending=$((pending+1))
+    printf 'REPORT_FAIL=%s\nREPORT_PENDING=%s\n' "$failcount" "$pending"
+    if ((failcount==0 && pending==0)); then printf 'Welcome %s to Arch Linux\n' "$USER"; else printf 'ARCH_BLUEPRINT=NOT_YET_100_PERCENT_VERIFIED\n'; fi
+    ((failcount==0 && pending==0))
+}
+case ${1:-} in
+    resume) install_resume ;;
+    verify) verify ;;
+    *) echo 'Usage: bash install [resume|verify]' >&2; exit 64 ;;
+esac
