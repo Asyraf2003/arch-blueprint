@@ -53,8 +53,9 @@ if [[ $(passwd -S guest | awk '{print $2}') != P ]]; then passwd guest; fi
 say 'Configure direct UKI boot using target LUKS UUID'
 grep -q '^HOOKS=' /etc/mkinitcpio.conf || { echo 'mkinitcpio.conf missing HOOKS' >&2; exit 4; }
 sed -i 's/^HOOKS=.*/HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)/' /etc/mkinitcpio.conf
-mkdir -p /etc/kernel
+install -d -m 0755 /etc/kernel
 printf 'rd.luks.name=%s=cryptroot rd.luks.options=%s=tpm2-device=auto root=/dev/mapper/cryptroot rw\n' "$UUID" "$UUID" > /etc/kernel/cmdline
+chmod 0644 /etc/locale.conf /etc/vconsole.conf /etc/hostname /etc/hosts /etc/kernel/cmdline
 mkdir -p /boot/EFI/Linux
 for kernel in linux linux-lts; do
     cat > "/etc/mkinitcpio.d/$kernel.preset" <<PRESET
@@ -77,9 +78,13 @@ if [[ ! -f $ROOT_STATE/secureboot-enrolled ]]; then
     sbctl enroll-keys -m -f
     atomic_value "$ROOT_STATE/secureboot-enrolled" yes
 fi
-if ! efibootmgr -v | grep -F 'Arch Linux UKI Direct' | grep -Fqi '\EFI\Linux\arch-linux.efi'; then
+# Match the generated ESP UUID as well as the label/path; an old NVRAM entry
+# with the same label on a replaced disk must not suppress creation of this entry.
+if ! python3 "$SOURCE/scripts/installer/runtime.py" boot-entry; then
     efibootmgr -c -d "$DISK" -p 1 -L 'Arch Linux UKI Direct' -l '\EFI\Linux\arch-linux.efi'
 fi
+python3 "$SOURCE/scripts/installer/runtime.py" boot-entry
+python3 "$SOURCE/scripts/installer/runtime.py" signatures
 systemctl enable NetworkManager.service systemd-timesyncd.service fstrim.timer bluetooth.service
 # Native BlueZ policy, preserving other package configuration.
 python3 - <<'PY'
@@ -99,6 +104,7 @@ cat > /etc/systemd/zram-generator.conf <<'ZRAM'
 zram-size = ram / 2
 compression-algorithm = zstd
 ZRAM
+chmod 0644 /etc/systemd/zram-generator.conf
 say 'Stage independent committed checkout in the operator home'
 install -d -m 0755 /home/asyraf/projects/arch
 # No .git pointer, credential helper, ignored files or token-bearing remote is copied.
@@ -109,7 +115,10 @@ if [[ ! -e /home/asyraf/projects/arch/arch-blueprint ]]; then
 fi
 snapshot_checkout "$SOURCE" /home/asyraf/projects/arch/arch-blueprint
 chown -R asyraf:asyraf /home/asyraf/projects
-install -d -m 0700 -o asyraf -g asyraf /home/asyraf/.local/state/arch-blueprint-install
+# install -d applies ownership to explicit operands only, not implicit parents.
+install -d -m 0700 -o asyraf -g asyraf \
+    /home/asyraf/.local /home/asyraf/.local/state \
+    /home/asyraf/.local/state/arch-blueprint-install
 if [[ ! -f /home/asyraf/.local/state/arch-blueprint-install/provisioned.done ]]; then
     touch /home/asyraf/.local/state/arch-blueprint-install/pending
     chown asyraf:asyraf /home/asyraf/.local/state/arch-blueprint-install/pending

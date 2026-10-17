@@ -64,6 +64,31 @@ def pe_section(path, wanted):
     raise ValueError('Missing PE section')
 
 
+def signed_files_valid(records, expected):
+    if not isinstance(records, list) or len(records) != len(expected):
+        return False
+    if any(not isinstance(r, dict) or type(r.get('is_signed')) is not int or r['is_signed'] != 1 for r in records):
+        return False
+    names = [r.get('file_name') for r in records]
+    return len(set(names)) == len(names) and set(names) == set(expected)
+
+
+def direct_entry(text, partuuid, current_only=True):
+    current = re.search(r'^BootCurrent: ([A-Fa-f0-9]{4})$', text, re.M)
+    if current_only and not current:
+        return False
+    for line in text.splitlines():
+        entry = re.fullmatch(r'Boot([A-Fa-f0-9]{4})\*?\s+(.+)', line)
+        if not entry or (current_only and entry[1].lower() != current[1].lower()):
+            continue
+        description = entry[2].lower()
+        if ('arch linux uki direct' in description and partuuid and
+                f',gpt,{partuuid.lower()},' in description and
+                r'\efi\linux\arch-linux.efi' in description):
+            return True
+    return False
+
+
 def main(mode, repo):
     if mode == 'pam':
         return (pam_valid(Path('/etc/pam.d/sudo').read_text(), 'system-auth')
@@ -71,17 +96,16 @@ def main(mode, repo):
     if mode == 'fingerprint':
         print(fingerprint(repo))
         return True
-    if mode == 'boot-path':
-        # BootCurrent must refer to this ESP, direct UKI entry, and current kernel.
+    if mode == 'signatures':
+        expected = ['/boot/EFI/Linux/arch-linux.efi', '/boot/EFI/Linux/arch-linux-lts.efi']
+        # sbctl intentionally returns zero for unsigned, missing and invalid files.
+        # Parse its structured per-file result; exit status alone cannot prove signing.
+        records = json.loads(output('sudo', 'sbctl', '--json', 'verify', *expected))
+        return signed_files_valid(records, expected)
+    if mode in ('boot-path', 'boot-entry'):
         text = output('sudo', 'efibootmgr', '-v').decode()
-        current = re.search(r'^BootCurrent: ([A-Fa-f0-9]{4})$', text, re.M)
-        if not current:
-            return False
-        entry = re.search(r'^Boot' + current[1] + r'\*?\s+(.+)$', text, re.M)
-        if not entry or 'Arch Linux UKI Direct' not in entry[1] or '\\efi\\linux\\arch-linux.efi' not in entry[1].lower():
-            return False
-        partuuid = output('findmnt', '-nro', 'PARTUUID', '/boot').decode().strip().lower()
-        return bool(partuuid and partuuid in entry[1].lower())
+        partuuid = output('findmnt', '-nro', 'PARTUUID', '/boot').decode().strip()
+        return direct_entry(text, partuuid, current_only=mode == 'boot-path')
     if mode == 'editor':
         data = Path.home() / '.local/share/nvim'
         lock = json.loads((repo / 'desired/portable/nvim/lazy-lock.json').read_text())
@@ -109,6 +133,6 @@ def main(mode, repo):
 if __name__ == '__main__':
     try:
         success = main(sys.argv[1], Path(sys.argv[2]) if len(sys.argv) > 2 else Path.cwd())
-    except (OSError, ValueError, struct.error, subprocess.CalledProcessError):
+    except (OSError, ValueError, TypeError, struct.error, subprocess.CalledProcessError):
         success = False
     sys.exit(0 if success else 1)

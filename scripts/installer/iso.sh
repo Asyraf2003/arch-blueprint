@@ -130,7 +130,7 @@ install_live() {
     mkfs.fat -F32 "$ESP"
     local temporary
     temporary=$(mktemp -d "$ISO_RUNTIME/blueprint-esp.XXXXXXXX")
-    mount "$ESP" "$temporary"
+    mount -o umask=022 "$ESP" "$temporary"
     JOURNAL=$temporary/arch-blueprint-install
     mkdir -p "$JOURNAL"
     atomic_value "$JOURNAL/esp-partuuid" "$(blkid -s PARTUUID -o value "$ESP")"
@@ -222,7 +222,7 @@ resume_iso() {
     mkdir -p "$TARGET_ROOT/boot"
     umount "$temporary"
     rmdir "$temporary"
-    mount "$ESP" "$TARGET_ROOT/boot"
+    mount -o umask=022 "$ESP" "$TARGET_ROOT/boot"
     JOURNAL=$TARGET_ROOT/boot/arch-blueprint-install
     # Disk identity is established. Only native package/configuration work follows.
     if [[ $current == ROOT_READY ]]; then pacman -Sy --noconfirm; resolve_packages; fi

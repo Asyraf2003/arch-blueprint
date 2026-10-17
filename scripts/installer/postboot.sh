@@ -504,7 +504,11 @@ guest_no_sudo() {
     sudo -u guest test ! -r /home/asyraf/.ssh/id_ed25519 || return 1
     sudo -u guest test ! -r /root/.config/rclone/rclone.conf
 }
-source_clean() { [[ -z $(git -C "$REPO" status --porcelain) ]]; }
+source_clean() {
+    local status
+    status=$(git -C "$REPO" status --porcelain) || return 1
+    [[ -z $status ]]
+}
 graphical_session() { [[ -n ${DISPLAY:-} ]] && pgrep -u "$USER" -x openbox >/dev/null; }
 provider_runtime() {
     [[ -f $HOME/.nvm/nvm.sh ]] || return 1
@@ -543,7 +547,7 @@ verify_report() {
     check BOOT DIRECT_UKI_BOOT python3 "$REPO/scripts/installer/runtime.py" boot-path
     check BOOT UKI_KERNEL_MATCH python3 "$REPO/scripts/installer/runtime.py" uki
     check SECURITY SECURE_BOOT_ENABLED secure_boot_active
-    check SECURITY SIGNED_BOOT_ARTIFACTS sudo sbctl verify /boot/EFI/Linux/arch-linux.efi /boot/EFI/Linux/arch-linux-lts.efi
+    check SECURITY SIGNED_BOOT_ARTIFACTS python3 "$REPO/scripts/installer/runtime.py" signatures
     check SECURITY TPM_ENROLLMENT tpm_token_ok
     pending_check SECURITY TPM_REBOOTED tpm_reboot_observed
     check SECURITY PAM_HOWDY_SEMANTICS howdy_semantics

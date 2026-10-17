@@ -544,6 +544,54 @@ class PrivateFileIntegration(unittest.TestCase):
 
 
 class BinaryAndProof(unittest.TestCase):
+
+    def test_sbctl_success_exit_cannot_hide_unsigned_or_missing_artifacts(self):
+        paths = ['/boot/EFI/Linux/arch-linux.efi', '/boot/EFI/Linux/arch-linux-lts.efi']
+        valid = [{'file_name': path, 'is_signed': 1} for path in paths]
+        self.assertTrue(runtime.signed_files_valid(valid, paths))
+        for records in ([], valid[:1], valid + valid[:1], [valid[0], valid[0]],
+                        [{'file_name': paths[0], 'is_signed': True}, valid[1]],
+                        [{'file_name': paths[0], 'is_signed': 0}, valid[1]],
+                        [{'file_name': paths[0], 'is_signed': -1}, valid[1]],
+                        [{'file_name': '/boot/foreign.efi', 'is_signed': 1}, valid[1]]):
+            with self.subTest(records=records), mock.patch.object(runtime, 'output', return_value=json.dumps(records).encode()):
+                self.assertFalse(runtime.main('signatures', ROOT))
+        with mock.patch.object(runtime, 'output', return_value=json.dumps(valid).encode()):
+            self.assertTrue(runtime.main('signatures', ROOT))
+
+    def test_uefi_entry_requires_exact_current_disk_and_path(self):
+        partuuid = 'cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee'
+        entry = (f'Boot0005* Arch Linux UKI Direct HD(1,GPT,{partuuid},0x800,0x400000)'
+                 r'/File(\EFI\Linux\arch-linux.efi)' + '\n')
+        self.assertTrue(runtime.direct_entry('BootCurrent: 0005\n' + entry, partuuid))
+        self.assertFalse(runtime.direct_entry('BootCurrent: 0004\n' + entry, partuuid))
+        self.assertFalse(runtime.direct_entry('BootCurrent: 0005\n' + entry, 'wrong-disk'))
+        self.assertFalse(runtime.direct_entry('BootCurrent: 0005\n' + entry.replace('arch-linux.efi', 'arch-linux-lts.efi'), partuuid))
+        self.assertFalse(runtime.direct_entry(entry, partuuid))
+        self.assertTrue(runtime.direct_entry(entry, partuuid, current_only=False))
+
+    def test_first_login_parent_directories_have_explicit_operator_ownership(self):
+        # Execute the exact directory creation command with a recording provider;
+        # implicit install -d parents do not inherit -o/-g from its last operand.
+        target = (ROOT / 'scripts/installer/target.sh').read_text()
+        command = target.split('# install -d applies ownership', 1)[1].split('if [[ ! -f', 1)[0]
+        command = command[command.index('install -d'):]
+        p = shell('install() { printf "%s\\n" "$@"; }\n' + command)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        args = p.stdout.splitlines()
+        self.assertIn('asyraf', args)
+        self.assertEqual([a for a in args if a.startswith('/home/')], [
+            '/home/asyraf/.local', '/home/asyraf/.local/state',
+            '/home/asyraf/.local/state/arch-blueprint-install'])
+
+    def test_boot_config_modes_are_public_while_journal_remains_private(self):
+        target = (ROOT / 'scripts/installer/target.sh').read_text()
+        self.assertIn('install -d -m 0755 /etc/kernel', target)
+        self.assertIn('/etc/kernel/cmdline', target.split('chmod 0644 ', 1)[1].split('\n', 1)[0])
+        iso_text = (ROOT / 'scripts/installer/iso.sh').read_text()
+        self.assertIn('mount -o umask=022 "$ESP" "$temporary"', iso_text)
+        self.assertIn('mount -o umask=022 "$ESP" "$TARGET_ROOT/boot"', iso_text)
+
     def test_pe_payload_uses_virtual_length_and_rejects_bad_bounds(self):
         data = bytearray(512)
         struct.pack_into('<I', data, 0x3c, 64)

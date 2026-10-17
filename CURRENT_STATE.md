@@ -35,7 +35,7 @@ This current authorization supersedes historical per-slice no-push/no-branch gat
   canonical revision, package set and security artifacts; compatibility is bounded to
   the tested package transaction plus accepted runtime, without future update immunity.
 
-**PROOF:** 36 installer tests PASS locally, including real temporary Git private-file
+**PROOF:** 40 installer tests PASS locally, including real temporary Git private-file
 restore/drift/refusal, worktree-snapshot independence, disk refusal/error cases, PAM
 semantic gates, UKI PE section bounds, report omission/permission gates, failure-stop
 semantics and a mocked fresh-ISO pacstrap failure followed by resume. That simulation
@@ -46,6 +46,17 @@ CLI suite has two pre-existing Bash failures (hardcoded /home/asyraf PATH and un
 optional zoxide/fzf providers); both reproduce on the unchanged upstream bashrc.
 These are feature-owned baseline/test conflicts and were not changed by the installer. No disk/enrollment/firmware/recovery action
 was executed on the development workstation. CI result is recorded in PR #92.
+
+**Latest boot correctness delta:** upstream `sbctl` verify implementation returns zero
+for unsigned/missing artifacts. Verification now requires JSON records for both exact
+UKI paths with integer `is_signed=1`; absent/duplicate/wrong/unsigned records refuse
+PASS. UEFI entry creation and BootCurrent checks match the generated ESP GPT UUID,
+not merely an old identical label. Explicit operator ownership for `.local` and
+`.local/state`, public mode for nonsecret kernel/config files, and ESP `umask=022`
+remove root-created path/permission blockers to first-login materialization and proof.
+ShellCheck 0.11.0 runs from a temporary downloaded binary; the host package set was
+not changed. The preceding push/PR CI at `855d281` passed; final head CI is linked in
+PR #92. No merge was performed.
 
 **GAP / blockers:**
 - No disposable-disk/real-UEFI/fresh-UM3406GA end-to-end installer proof. QEMU is not

@@ -92,7 +92,8 @@ account, **not a proven security sandbox**.
 Reports are `~/.local/state/arch-blueprint-install/installation-report.{txt,json}`,
 mode `0600`, with BOOT, SECURITY, ACCOUNTS, PACKAGES, OPENBOX, FEATURES, VAULT,
 PROJECTS, PRIVATE_ENV and UPDATE_COMPATIBILITY. Every required check must pass for
-`FINAL: READY` and `Welcome asyraf to Arch Linux`. Unknown physical proof remains
+`FINAL: READY` and `Welcome asyraf to Arch Linux`. Signing proof parses both exact UKI records from sbctl JSON; its exit code alone
+is insufficient. Direct boot proof matches the generated ESP UUID. Unknown physical proof remains
 `UNVERIFIED`/`PARTIAL`; actual check failures produce `FAILED`. Acceptance is bound
 to the revision, boot, package set and security artifacts. Compatibility proof covers
 that tested package transaction and behavioral smoke only; it cannot certify future
