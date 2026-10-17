@@ -36,6 +36,7 @@ go
 go-tools
 gopls
 gradle
+gtk3
 gvfs
 gvfs-mtp
 htop
@@ -117,6 +118,7 @@ v4l2loopback-dkms
 v4l2loopback-utils
 vulkan-radeon
 webkit2gtk-4.1
+whisper-cpp
 wireplumber
 wmctrl
 xarchiver

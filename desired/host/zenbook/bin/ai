@@ -17,6 +17,7 @@ CAPTURE = 'blueprint_mic_ai_capture'
 BASE = Path('/usr/share/pipewire/filter-chain.conf')
 PLUGIN = Path('/usr/lib/ladspa/librnnoise_ladspa.so')
 CAMERA = Path(__file__).resolve().with_name('zenbook-camera')
+CAPTIONS = Path(__file__).resolve().with_name('zenbook-captions')
 SPEAKER_INPUT = 'blueprint_speaker_ai'
 SPEAKER_OUTPUT = 'blueprint_speaker_ai_output'
 MIC_CONTROLS = {
@@ -370,7 +371,9 @@ ai kamera on/off: blur/gambar normal pada input Camera AI (CPU).
 ai kamera tanpa argumen: keadaan kamera dan petunjuk.
 ai bingkai on/off: crop/pan mengikuti wajah pada Camera AI (CPU).
 ai speaker on/off: redam noise audio yang didengar (CPU RNNoise; bisa memengaruhi musik).
-ai speaker tanpa argumen: keadaan dan petunjuk. Workload NPU belum diimplementasikan.''')
+ai speaker tanpa argumen: keadaan dan petunjuk.
+ai teks on/off: teks lokal dari audio aplikasi, bahasa otomatis, awal OFF (CPU).
+Workload NPU belum diimplementasikan.''')
 
 
 def speaker_config(target):
@@ -609,6 +612,12 @@ def speaker_run(args):
 
 
 def run(args):
+    if args[:1] == ['teks']:
+        if args[1:] not in ([], ['on'], ['off']):
+            usage(); return 2
+        if not CAPTIONS.is_file() or not os.access(CAPTIONS, os.X_OK):
+            raise Unavailable('provider Live Captions belum tersedia: ' + str(CAPTIONS))
+        return subprocess.run([str(CAPTIONS), *args[1:]], check=False).returncode
     if args[:1] == ['speaker']:
         return speaker_run(args[1:])
     if args[:1] in (['kamera'], ['bingkai']):

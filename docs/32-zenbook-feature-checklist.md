@@ -14,6 +14,14 @@
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 36 dari 59 baris relevan memiliki status utama G, sekitar61%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
+### Live Captions — Issue93 / feat/zenbook-live-captions
+
+- [x] Operator memilih `ai teks on/off`, lokal, awal OFF; tidak meminta grup work/idle atau mic-auto. Contoh grup ditunda, bukan scope implementasi.
+- [x] Provider native whisper-cpp1.9.5-1/ggml0.26.0-1 terpasang via pacman; model multilingual base-q5_1 pinned sekitar57MiB, CPU2thread, bukan NPU. GTK/PipeWire existing; tidak ada daemon/autostart/cloud API baru.
+- [x] Kandidat membatasi audio ke6detik terakhir di RAM, satu inference, output aplikasi lewat native sink monitor, bukan mic. Popup bawah layar tanpa mengambil fokus; OFF/× menghentikan semuanya. Teks bahasa asli/auto, bukan terjemahan; ada jeda beberapa detik.
+- [x]18caption+31mic+7speaker+6health+6package tests PASS; native10skenario Xvfb/private PipeWire/null sinks PASS, termasuk no-mic/outputfollow/senyap/ON/OFF/×/workercrash/sessionexit. Popup publik diperiksa visual. Deploy OFF selesai tanpa capture; native asset dan CLI receipt41efe458d8014b5e688d495707d8aa0a8155d108f901195404a02bc171ab2c2c MATCH, default/gain/mute audio tetap.
+- [ ] Uji A/B/C teks/tampilan operator sudah diminta, belum helpme/G. Kualitas Indonesia/perangkat/long-session belum dibuktikan. Lifecycle/recovery di desired/host/zenbook/captions/README.md.
+
 ### Automatic framing — Issue90 / draft PR91 / feat/zenbook-camera-framing
 
 - [x] Operator memilih perlu, ai bingkai on/off. Kontrol terpisah dari blur ai kamera; input Camera AI existing, default OFF.
@@ -343,7 +351,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | StoryCube | Model mencantumkan app | N/V kebutuhan AI organizer belum ada | Existing Thunar; AI hanya bila perlu | Tidak ditambah | Tidak mengasumsikan NPU dibutuhkan | Rendah–sedang | 3 |
 | GPU video encode/decode | Radeon/codec extensions | V; local H2641080p60 + Brave H264864×368 GPU decode terbukti | Mesa/VA-API per codec existing | Native existing; tidak perlu CLI | Codec lain, encode/OBS, kualitas lanjut dan manfaat daya belum terbukti | Sedang | 3 proof parsial #82 |
 | Streaming DRM | Belum ada layanan spesifik terbukti | V browser tersedia | Provider CDM/browser | Tidak perlu wrapper | Login/lisensi/resolusi layanan | Rendah | 3 |
-| Live captions | Quick Settings | U | ASR lokal + audio capture | ai teks on/off | Bahasa/model/privacy/backend | Sedang | 3 |
+| Live captions | Quick Settings | U terpasang OFF; teknis PASS, operator pending | whisper.cpp CPU + native PipeWire sink monitor + GTK | ai teks on/off | Akurasi/tampilan operator; awal OFF/no helpme | Sedang | 3 aktif #93 |
 | Geolocation | Windows location; tanpa GPS teridentifikasi | V | Network provider bila perlu | Belum diperlukan | Bukan proof GNSS | Sedang | 3 |
 | Taskbar hide/transparency | OLED Care UI | N setup tanpa taskbar Windows | Tidak perlu dibuat | Tidak ada | Evaluasi jika panel ditambah | — | — |
 | Tru2Life/MUX/dGPU mode | Tidak terbukti pada unit | N | Tidak diusulkan | Tidak ada | Jangan wariskan fitur MyASUS umum | — | — |

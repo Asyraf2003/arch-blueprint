@@ -1,0 +1,14 @@
+name: Local Live Captions
+on:
+  pull_request:
+    paths: ['desired/host/zenbook/bin/zenbook-captions', 'desired/host/zenbook/bin/ai', 'desired/host/zenbook/captions/**', 'tests/test-live-captions.py', 'tests/native-live-captions.py', '.github/workflows/live-captions.yml']
+  push:
+    branches: [main]
+    paths: ['desired/host/zenbook/bin/zenbook-captions', 'desired/host/zenbook/bin/ai', 'desired/host/zenbook/captions/**', 'tests/test-live-captions.py', 'tests/native-live-captions.py', '.github/workflows/live-captions.yml']
+jobs:
+  bounded-routing-recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/test-live-captions.py
+      - run: python3 -B tests/test-ai-mic.py
