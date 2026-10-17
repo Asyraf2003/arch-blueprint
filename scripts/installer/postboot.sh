@@ -615,7 +615,7 @@ import sys
 p=Path(sys.argv[1])
 if any(x.is_symlink() for x in (p,*p.parents)): sys.exit(1)
 PYSAFE
-        mkdir -p -m 0700 "$STATE"
+        mkdir -p "$STATE"
         [[ $(stat -c '%u:%g:%a' "$STATE") == 1000:1000:700 ]] || fail 'State must be owned privately by the operator'
         [[ ! -L $STATE ]] || fail 'State directory cannot be a symlink'
         installer_lock "$STATE/installer.lock"
