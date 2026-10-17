@@ -31,6 +31,23 @@ packages() {
     fi
     done_step packages
 }
+tpm_enroll() {
+    has_step tpm && return 0
+    say 'TPM2 LUKS auto-unlock enrollment (after first real encrypted boot)'
+    secure_boot_active || fail 'Secure Boot is not active; enable it in UEFI, boot with LUKS password, then resume'
+    local device
+    device=$(sudo cryptsetup status cryptroot | awk '/^[[:space:]]*device:/ {print $2; exit}')
+    [[ -b $device ]] || fail 'Cannot identify the active encrypted root partition'
+    [[ $(sudo blkid -s TYPE -o value "$device") == crypto_LUKS ]] || fail 'Refusing non-LUKS TPM enrollment'
+    printf 'The existing LUKS passphrase remains your offline recovery method.\n'
+    local ok
+    read -r -p 'Type TPM to enroll the current encrypted root for automatic unlock: ' ok
+    [[ $ok == TPM ]] || fail 'TPM enrollment was not authorized'
+    sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 "$device"
+    sudo cryptsetup luksDump "$device" | grep -q systemd-tpm2 || fail 'TPM token missing after enrollment'
+    done_step tpm
+    printf 'TPM_ENROLLED=PASS; automatic boot-unlock behavior still requires a reboot proof.\n'
+}
 payloads() {
     has_step payloads && return 0
     say 'Materialize canonical workstation payloads'
@@ -257,11 +274,22 @@ github_projects() {
         echo 'PRIVATE_ENV=PENDING (no mapping or NONE confirmation)'
         return 1
     fi
+    local maintenance=$HOME/projects/arch-blueprint-main
+    if [[ ! -e $maintenance ]]; then
+        git -C "$REPO" fetch origin main
+        if git -C "$REPO" show-ref --verify --quiet refs/heads/main; then
+            git -C "$REPO" worktree add "$maintenance" main
+        else
+            git -C "$REPO" worktree add -b main "$maintenance" origin/main
+        fi
+    fi
+    [[ -e $maintenance/.git ]] || fail 'Missing clean main maintenance worktree'
     done_step projects
 }
 install_resume() {
     [[ -f $STATE/pending ]] || fail 'No active first-boot installation'
     packages
+    tpm_enroll
     payloads
     guest_session
     howdy_setup
@@ -318,6 +346,7 @@ verify() {
     }
     check 'ROOT_LUKS' sudo cryptsetup status cryptroot
     check 'SECURE_BOOT_ENABLED' secure_boot_active
+    check 'TPM_ENROLLMENT' test -f "$STATE/tpm.done"
     check 'SIGNED_BOOT_ARTIFACTS' sudo sbctl verify
     check 'DIRECT_UKI' test -s /boot/EFI/Linux/arch-linux.efi
     check 'MAIN_ACCOUNT' test "$(id -u)" = 1000
