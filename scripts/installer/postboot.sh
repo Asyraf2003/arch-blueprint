@@ -128,7 +128,7 @@ recover() {
     [[ -s $HOME/.ssh/id_ed25519 ]] || fail 'SSH identity not restored'
     chmod 0600 "$HOME/.ssh/id_ed25519"
     bash "$REPO/desired/host/zenbook/ssh-agent/reconcile.sh" setup
-    if [[ ! -s $HOME/.config/rclone/rclone.conf || ! -s /root/.config/rclone/rclone.conf ]]; then
+    if [[ ! -s $HOME/.config/rclone/rclone.conf ]] || ! sudo test -s /root/.config/rclone/rclone.conf; then
         printf 'Restore BOTH distinct rclone configs from Bitwarden, separately, with 0600 permissions.\n'
         printf 'Paths: ~/.config/rclone/rclone.conf and /root/.config/rclone/rclone.conf (sudo).\n'
         read -r -p 'Press Enter after restoring (Ctrl+C to resume later): ' _
@@ -149,12 +149,18 @@ github_projects() {
     local list=$HOME/.config/arch-blueprint/projects.list
     if [[ ! -f $list ]]; then
         printf '# One explicit owner/repository per line (no wildcards)\n' > "$list"
-        printf 'Project repository list not defined. Add repos to: %s\n' "$list"
-        printf 'Example: Asyraf2003/GlassPos\n'
-        return 1
+        printf 'Enter required project repositories (an empty list is NOT complete).\n'
+        local entry
+        while :; do
+            read -r -p 'Project owner/repo (blank to finish): ' entry
+            [[ -n $entry ]] || break
+            printf '%s\n' "$entry" >> "$list"
+        done
     fi
+    local projects_seen=0
     while IFS= read -r entry; do
         [[ -z $entry || $entry == \#* ]] && continue
+        projects_seen=$((projects_seen+1))
         [[ $entry =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]] || fail "Invalid projects.list entry: $entry"
         local name
         name=$(basename "$entry")
@@ -162,8 +168,17 @@ github_projects() {
             gh repo clone "$entry" "$HOME/projects/$name"
         fi
     done < "$list"
+    ((projects_seen>0)) || { printf 'PROJECTS=PENDING: add project repos to %s\n' "$list"; return 1; }
     # Secrets are restored only from explicit mappings, never guessed or crawled.
     local maps=$HOME/.config/arch-blueprint/private-recovery.tsv
+    if [[ ! -f $maps ]]; then
+        printf '# owner/repo<TAB>source/path<TAB>projects/target/.env\n' > "$maps"
+        printf 'Exact private .env sources are not known. Add mappings, or explicitly declare NONE.\n'
+        local answer
+        read -r -p 'Type NONE if no private .env restoration is required: ' answer
+        [[ $answer == NONE ]] || return 1
+        touch "$STATE/no-private-env-confirmed"
+    fi
     if [[ -f $maps ]]; then
         while IFS=$'\t' read -r source path dest; do
             [[ -z $source || $source == \#* ]] && continue
@@ -181,6 +196,10 @@ github_projects() {
             install -m 0600 "$tmp" "$output"
             rm -f "$tmp"
         done < "$maps"
+    fi
+    if ! grep -qvE '^[[:space:]]*(#|$)' "$maps" && [[ ! -f $STATE/no-private-env-confirmed ]]; then
+        echo 'PRIVATE_ENV=PENDING (no mapping or NONE confirmation)'
+        return 1
     fi
     done_step projects
 }
@@ -200,7 +219,7 @@ install_resume() {
     install -m 0644 "$HOME/.bash_profile.canonical" "$HOME/.bash_profile"
     rm -f "$STATE/pending" "$HOME/.bash_profile.canonical"
     sudo sh -c "printf 'POSTBOOT\n' > '$ROOT_STATE/phase'"
-    sudo rm -rf -- /opt/arch-blueprint-install
+    [[ -f /opt/arch-blueprint-install/install ]] && sudo rm -rf -- /opt/arch-blueprint-install
     printf 'PROVISIONING=PASS\nNEXT=startx, then bash install verify inside Alacritty\n'
 }
 verify() {
