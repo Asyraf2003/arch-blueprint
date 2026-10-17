@@ -3,6 +3,7 @@
 set -Eeuo pipefail
 umask 077
 REPO=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
+export PATH="$HOME/.local/bin:$HOME/bin:$PATH"
 STATE=$HOME/.local/state/arch-blueprint-install
 ROOT_STATE=/var/lib/arch-blueprint-install
 mkdir -p "$STATE"
@@ -186,9 +187,26 @@ providers() {
     set -u
     nvm install 24.20.0
     nvm alias default 24.20.0
+    say 'Install AI coding providers through the documented official sources'
     if ! command -v codex >/dev/null 2>&1; then
-        printf 'Official Codex standalone provider must be installed and logged in.\n'
-        printf 'See docs/15-ai-coding-provider-ownership.md (no token copy to Git).\n'
+        curl -fL --retry 2 --max-time 120 https://chatgpt.com/codex/install.sh -o "$STATE/codex-installer.sh"
+        sh "$STATE/codex-installer.sh"
+        rm -f "$STATE/codex-installer.sh"
+    fi
+    command -v codex >/dev/null || fail 'Official Codex installer did not expose codex'
+    if ! codex login status >/dev/null 2>&1; then
+        say 'Authenticate Codex (browser/device flow; never paste a token into Git)'
+        codex login
+    fi
+    if ! command -v claude >/dev/null 2>&1; then
+        curl -fL --retry 2 --max-time 120 https://claude.ai/install.sh -o "$STATE/claude-installer.sh"
+        bash "$STATE/claude-installer.sh"
+        rm -f "$STATE/claude-installer.sh"
+    fi
+    command -v claude >/dev/null || fail 'Official Claude installer did not expose claude'
+    if ! claude auth status >/dev/null 2>&1; then
+        say 'Authenticate Claude Code via its provider'
+        claude auth login
     fi
     done_step providers
 }
@@ -357,6 +375,14 @@ verify() {
     check 'OPENBOX_AUTOSTART' cmp "$REPO/desired/host/zenbook/openbox/autostart" "$HOME/.config/openbox/autostart"
     check 'SSH_IDENTITY' test -s "$HOME/.ssh/id_ed25519"
     check 'GITHUB_AUTH' gh auth status
+    check 'CODEX_PROVIDER' command -v codex
+    check 'CODEX_AUTH' codex login status
+    check 'CLAUDE_PROVIDER' command -v claude
+    check 'CLAUDE_AUTH' claude auth status
+    check 'RCLONE_USER_CONFIG' test -s "$HOME/.config/rclone/rclone.conf"
+    check 'RCLONE_ROOT_CONFIG' sudo test -s /root/.config/rclone/rclone.conf
+    check 'DRIVE_SYNC_UNIT' test -s "$HOME/.config/systemd/user/drive-sync.service"
+    check 'PROJECT_RECOVERY' test -f "$STATE/projects.done"
     check 'PAM_SUDO_HOWDY' grep -q pam_howdy.so /etc/pam.d/sudo
     check 'PAM_LOGIN_HOWDY' grep -q pam_howdy.so /etc/pam.d/login
     check 'HOST_RECONCILE' bash "$REPO/desired/host/zenbook/reconcile.sh" verify
