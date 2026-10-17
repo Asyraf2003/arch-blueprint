@@ -62,7 +62,11 @@ ISO resume after pacstrap/chroot failure keeps the original installer revision a
 validates ESP, LUKS and filesystem identities. After restarting the ISO, clone and
 check out that same revision, then run `bash install resume`. An interruption during
 formatting before `ROOT_READY` is ambiguous and **requires manual storage recovery**;
-resume refuses to infer success or format again. Missing/foreign journals fail closed.
+resume refuses to infer success or format again. ROOT_READY is recorded after the
+filesystem UUID/type proof and before mounting, so a later mount failure is resumable.
+Missing/foreign journals fail closed. On error or interruption, cleanup releases only
+the temporary ESP, root mount and cryptroot opened by that invocation; existing or
+replaced resources are preserved and reported for inspection.
 
 Private recovery remains interactive only where an external input is necessary:
 

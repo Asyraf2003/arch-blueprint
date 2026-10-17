@@ -3,6 +3,57 @@
 TARGET_ROOT=/mnt
 ISO_RUNTIME=/run
 ISO_EXTRA=(zram-generator tpm2-tss systemd-ukify openssh acpid unzip)
+iso_cleanup() {
+    local result=$1 pending=0
+    trap - EXIT INT TERM
+    set +e
+    # Never adopt/unmount somebody else's pre-existing target here. Only mounts
+    # created by this invocation are tracked, and root identity must still match.
+    if [[ ${ISO_OWNS_ROOT:-0} == 1 ]]; then
+        if [[ -n ${ISO_ROOT_ID:-} && $(findmnt -nro MAJ:MIN "$TARGET_ROOT") == "$ISO_ROOT_ID" ]]; then
+            umount -R "$TARGET_ROOT" || pending=1
+        else
+            printf 'ISO_CLEANUP=PENDING (target mount identity changed)\n' >&2
+            pending=1
+        fi
+    fi
+    if [[ -n ${ISO_TEMP_ESP:-} ]]; then
+        if mountpoint -q "$ISO_TEMP_ESP"; then umount "$ISO_TEMP_ESP" || pending=1; fi
+        if ! mountpoint -q "$ISO_TEMP_ESP"; then rmdir "$ISO_TEMP_ESP" || pending=1; fi
+    fi
+    if [[ ${ISO_OWNS_CRYPT:-0} == 1 ]]; then
+        if [[ -n ${ISO_ROOT_ID:-} && $(lsblk -dnro MAJ:MIN /dev/mapper/cryptroot) == "$ISO_ROOT_ID" ]]; then
+            cryptsetup close cryptroot || pending=1
+        else
+            printf 'ISO_CLEANUP=PENDING (cryptroot device identity changed)\n' >&2
+            pending=1
+        fi
+    fi
+    if ((pending)); then
+        printf 'ISO_CLEANUP=PENDING: preserve journal and inspect busy resources before resume.\n' >&2
+        if ((result == 0)); then result=1; fi
+    fi
+    return "$result"
+}
+iso_track_resources() {
+    ISO_TEMP_ESP=
+    ISO_OWNS_ROOT=0
+    ISO_OWNS_CRYPT=0
+    ISO_ROOT_ID=
+    trap 'iso_cleanup "$?"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+}
+open_target_root() {
+    cryptsetup open "$LUKS" cryptroot
+    ISO_OWNS_CRYPT=1
+    ISO_ROOT_ID=$(lsblk -dnro MAJ:MIN /dev/mapper/cryptroot)
+    [[ -n $ISO_ROOT_ID ]] || fail 'Cannot record opened root device identity'
+}
+mount_target_root() {
+    mount /dev/mapper/cryptroot "$TARGET_ROOT"
+    ISO_OWNS_ROOT=1
+}
 check() {
     [[ -d /run/archiso && -f /etc/arch-release ]] || fail 'Boot official Arch ISO through Ventoy'
     [[ $EUID -eq 0 ]] || fail 'Run as root in ISO'
@@ -14,7 +65,9 @@ check() {
         need "$cmd"
     done
     [[ -f $REPO/scripts/installer/target.sh && -f $REPO/scripts/installer/postboot.sh ]] || fail 'Incomplete installer checkout'
-    [[ -z $(git -C "$REPO" status --porcelain) ]] || fail 'Installer source must be a clean committed checkout'
+    local source_status
+    source_status=$(git -C "$REPO" status --porcelain) || fail 'Cannot inspect installer source'
+    [[ -z $source_status ]] || fail 'Installer source must be a clean committed checkout'
     info 'PREFLIGHT=PASS (Arch ISO, UM3406GA, UEFI)'
 }
 setup_mode() {
@@ -107,7 +160,9 @@ continue_iso() {
     printf 'Enable Secure Boot in UEFI, retain the LUKS passphrase off-machine, then log in as asyraf.\n'
     sync
     umount -R "$TARGET_ROOT"
+    ISO_OWNS_ROOT=0
     cryptsetup close cryptroot
+    ISO_OWNS_CRYPT=0
     systemctl reboot --firmware-setup || systemctl reboot
 }
 install_live() {
@@ -115,6 +170,7 @@ install_live() {
     setup_mode
     installer_lock "$ISO_RUNTIME/arch-blueprint-install.lock"
     prepare_mountpoint
+    iso_track_resources
     info 'Refresh ISO package databases and check availability before disk writes'
     pacman -Sy --noconfirm
     resolve_packages
@@ -130,37 +186,60 @@ install_live() {
     mkfs.fat -F32 "$ESP"
     local temporary
     temporary=$(mktemp -d "$ISO_RUNTIME/blueprint-esp.XXXXXXXX")
+    ISO_TEMP_ESP=$temporary
     mount -o umask=022 "$ESP" "$temporary"
     JOURNAL=$temporary/arch-blueprint-install
     mkdir -p "$JOURNAL"
-    atomic_value "$JOURNAL/esp-partuuid" "$(blkid -s PARTUUID -o value "$ESP")"
-    atomic_value "$JOURNAL/luks-partuuid" "$(blkid -s PARTUUID -o value "$LUKS")"
-    atomic_value "$JOURNAL/revision" "$(git -C "$REPO" rev-parse HEAD)"
+    local identity
+    identity=$(blkid -s PARTUUID -o value "$ESP")
+    write_identity esp-partuuid "$identity"
+    identity=$(blkid -s PARTUUID -o value "$LUKS")
+    write_identity luks-partuuid "$identity"
+    identity=$(git -C "$REPO" rev-parse HEAD)
+    write_identity revision "$identity"
     phase LUKS_STARTED
     info 'Create LUKS2 passphrase; keep its recovery copy off-machine (never logged)'
     cryptsetup luksFormat --type luks2 --verify-passphrase "$LUKS"
-    atomic_value "$JOURNAL/luks-uuid" "$(cryptsetup luksUUID "$LUKS")"
+    identity=$(cryptsetup luksUUID "$LUKS")
+    write_identity luks-uuid "$identity"
     phase LUKS_READY
-    cryptsetup open "$LUKS" cryptroot
+    open_target_root
     phase ROOT_STARTED
     mkfs.ext4 -F /dev/mapper/cryptroot
-    atomic_value "$JOURNAL/root-uuid" "$(blkid -s UUID -o value /dev/mapper/cryptroot)"
-    mount /dev/mapper/cryptroot "$TARGET_ROOT"
+    identity=$(blkid -s UUID -o value /dev/mapper/cryptroot)
+    write_identity root-uuid "$identity"
+    [[ $(blkid -s TYPE -o value /dev/mapper/cryptroot) == ext4 ]] || fail 'Formatted root is not independently identified as ext4'
+    # Formatting is complete and independently identified. A subsequent mount
+    # failure must resume this filesystem, never return to ambiguous formatting.
+    phase ROOT_READY
+    mount_target_root
     mkdir -p "$TARGET_ROOT/boot"
     # Ordinary unmount/remount also works when the ISO /run parent is shared;
     # MS_MOVE below a shared mount is unsupported. The journal is already synced.
     umount "$temporary"
     rmdir "$temporary"
+    ISO_TEMP_ESP=
     mount -o umask=022 "$ESP" "$TARGET_ROOT/boot"
     JOURNAL=$TARGET_ROOT/boot/arch-blueprint-install
-    phase ROOT_READY
     continue_iso
+}
+valid_identity() {
+    case "$1" in
+        revision) [[ $2 =~ ^[a-fA-F0-9]{40}$ ]] ;;
+        esp-partuuid|luks-partuuid|luks-uuid|root-uuid)
+            [[ $2 =~ ^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$ ]] ;;
+        *) return 1 ;;
+    esac
+}
+write_identity() {
+    valid_identity "$1" "$2" || fail "Invalid generated identity: $1"
+    atomic_value "$JOURNAL/$1" "$2"
 }
 read_journal() {
     local name=$1 value
     [[ -f $JOURNAL/$name && ! -L $JOURNAL/$name ]] || fail "Missing journal field: $name"
     value=$(cat "$JOURNAL/$name")
-    [[ $value =~ ^[a-fA-F0-9-]{8,64}$ ]] || fail "Invalid journal identity: $name"
+    valid_identity "$name" "$value" || fail "Invalid journal identity: $name"
     printf '%s' "$value"
 }
 resume_mounted() {
@@ -193,6 +272,7 @@ resume_iso() {
         return
     fi
     prepare_mountpoint
+    iso_track_resources
     local selected root_uuid revision current temporary expected_esp expected_luks parent
     lsblk -o NAME,PATH,SIZE,PARTLABEL,PARTUUID,FSTYPE,MOUNTPOINTS
     read -r -p 'Existing Blueprint ESP partition path (resume only): ' selected
@@ -205,6 +285,7 @@ resume_iso() {
     DISK=/dev/${parent##*/}
     assert_idle_disk
     temporary=$(mktemp -d "$ISO_RUNTIME/blueprint-esp.XXXXXXXX")
+    ISO_TEMP_ESP=$temporary
     mount -o ro,nosuid,nodev,noexec "$ESP" "$temporary"
     JOURNAL=$temporary/arch-blueprint-install
     expected_esp=$(read_journal esp-partuuid)
@@ -218,13 +299,14 @@ resume_iso() {
     LUKS=$(blkid -t "PARTUUID=$expected_luks" -o device)
     is_block "$LUKS" && [[ $(lsblk -dnro PKNAME "$LUKS") == "$parent" ]] || fail 'Encrypted partition identity/topology mismatch'
     [[ $(cryptsetup luksUUID "$LUKS") == "$(read_journal luks-uuid)" ]] || fail 'LUKS identity mismatch'
-    cryptsetup open "$LUKS" cryptroot
+    open_target_root
     [[ $(blkid -s UUID -o value /dev/mapper/cryptroot) == "$root_uuid" ]] || fail 'Root filesystem identity mismatch'
     [[ $(blkid -s TYPE -o value /dev/mapper/cryptroot) == ext4 ]] || fail 'Root is not ext4'
-    mount /dev/mapper/cryptroot "$TARGET_ROOT"
+    mount_target_root
     mkdir -p "$TARGET_ROOT/boot"
     umount "$temporary"
     rmdir "$temporary"
+    ISO_TEMP_ESP=
     mount -o umask=022 "$ESP" "$TARGET_ROOT/boot"
     JOURNAL=$TARGET_ROOT/boot/arch-blueprint-install
     # Disk identity is established. Only native package/configuration work follows.

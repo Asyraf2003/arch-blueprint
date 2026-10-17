@@ -17,12 +17,14 @@ installer_lock() {
 # Copy committed objects, never ignored/private files or a linked-worktree .git pointer.
 # --no-local also prevents object hardlinks back to the live ISO checkout.
 snapshot_checkout() {
-    local source=$1 destination=$2 revision
-    revision=$(git -C "$source" rev-parse HEAD)
+    local source=$1 destination=$2 revision status
+    revision=$(git -C "$source" rev-parse HEAD) || return 1
+    [[ $revision =~ ^[a-fA-F0-9]{40}$ ]] || return 1
     if [[ -e $destination ]]; then
         [[ -d $destination/.git && ! -L $destination ]] || return 1
         [[ $(git -C "$destination" rev-parse HEAD) == "$revision" ]] || return 1
-        [[ -z $(git -C "$destination" status --porcelain) ]] || return 1
+        status=$(git -C "$destination" status --porcelain) || return 1
+        [[ -z $status ]] || return 1
         [[ $(git -C "$destination" remote get-url origin) == "$CANONICAL_URL" ]] || return 1
         return 0
     fi

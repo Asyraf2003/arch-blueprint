@@ -35,7 +35,7 @@ This current authorization supersedes historical per-slice no-push/no-branch gat
   canonical revision, package set and security artifacts; compatibility is bounded to
   the tested package transaction plus accepted runtime, without future update immunity.
 
-**PROOF:** 51 installer tests PASS locally, including real temporary Git private-file
+**PROOF:** 60 installer tests PASS locally, including real temporary Git private-file
 restore/drift/refusal, worktree-snapshot independence, disk refusal/error cases, PAM
 semantic gates, UKI PE section bounds, report omission/permission gates, failure-stop
 semantics and a mocked fresh-ISO pacstrap failure followed by resume. That simulation
@@ -75,6 +75,21 @@ these branches, including a complete mocked provisioning sequence, finalized-sta
 retry, failed X, stale READY invalidation and context whitelist. All 51 installer
 tests, Bash parser, ShellCheck 0.11.0 and Python compilation PASS locally. Latest
 head CI and commits are recorded in draft PR #92; physical success is still unproven.
+
+**Latest ISO recovery delta:** failures after read-only ESP mount previously left
+resources busy for the next resume. Fresh install and rebooted-ISO resume now track
+only their own temporary ESP, newly opened cryptroot and newly mounted target.
+Exit/signal cleanup unmounts only those resources, rechecks root/mapper device
+identity and preserves foreign or replaced resources with an explicit PENDING result.
+Adopted pre-existing mounts are never claimed for cleanup. Completed ext4 formatting
+plus valid UUID/type is durably recorded as ROOT_READY before mounting, so later
+mount failures can resume; failed/empty/malformed identity probes cannot stamp
+format completion. Journal fields now require the exact UUID/commit shape, and Git
+source/snapshot inspection failures are propagated instead of treated as empty clean
+output. Nine new tests cover cold-ISO validation/mount/cleanup, wrong metadata/root,
+failed mounts, termination, foreign identity and the formatting-to-mount boundary.
+All 60 installer tests, ShellCheck, Bash syntax and Python compilation PASS locally.
+No real disk/mount/enrollment operation was executed by these mocked tests.
 
 **GAP / blockers:**
 - No disposable-disk/real-UEFI/fresh-UM3406GA end-to-end installer proof. QEMU is not

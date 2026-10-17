@@ -135,6 +135,31 @@ show_plan
 
 
 class ResumeAndSnapshot(unittest.TestCase):
+
+    def formatting_boundary(self, provider, result):
+        text = (ROOT / 'scripts/installer/iso.sh').read_text()
+        boundary = text.split('    phase ROOT_STARTED\n', 1)[1].split('    mkdir -p "$TARGET_ROOT/boot"', 1)[0]
+        with tempfile.TemporaryDirectory() as td:
+            p = shell(iso(f'''
+JOURNAL={td!r}
+phase ROOT_STARTED
+mkfs.ext4() {{ :; }}
+blkid() {{ {provider}; }}
+mount_target_root() {{ return 67; }}
+{boundary}
+'''))
+            self.assertEqual(p.returncode, result, p.stderr)
+            return (Path(td) / 'phase').read_text().strip()
+
+    def test_completed_format_checkpoint_survives_following_mount_failure(self):
+        phase = self.formatting_boundary('if [[ $2 == UUID ]]; then echo aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee; else echo ext4; fi', 67)
+        self.assertEqual(phase, 'ROOT_READY')
+
+    def test_failed_or_empty_identity_probe_never_stamps_format_complete(self):
+        for provider, result in (('return 66', 66), ('return 0', 41), ('echo malformed', 41)):
+            with self.subTest(provider=provider):
+                self.assertEqual(self.formatting_boundary(provider, result), 'ROOT_STARTED')
+
     def test_failed_pacstrap_or_chroot_never_advances_phase(self):
         for step, expected in (('pacstrap', 'ROOT_READY'), ('arch-chroot', 'BOOTSTRAPPED')):
             with self.subTest(step=step), tempfile.TemporaryDirectory() as td:
@@ -632,7 +657,7 @@ acceptance_current
     def test_failed_snapshot_provider_never_looks_successful_in_if_context(self):
         with tempfile.TemporaryDirectory() as td:
             p = shell(f'''source {str(ROOT / 'scripts/installer/common.sh')!r}
-git() {{ if [[ $* == *rev-parse* ]]; then echo abc; else return 55; fi; }}
+git() {{ if [[ $* == *rev-parse* ]]; then printf '%040d\\n' 0; else return 55; fi; }}
 if snapshot_checkout /source {str(Path(td) / 'target')!r}; then echo FALSE_PASS; else echo REFUSED; fi
 ''')
             self.assertEqual(p.returncode, 0)
@@ -680,6 +705,7 @@ blkid() {{
       '-s PARTUUID -o value /dev/blueprint-simulation1') echo cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee ;;
       '-s PARTUUID -o value /dev/blueprint-simulation2') echo dddddddd-bbbb-cccc-dddd-eeeeeeeeeeee ;;
       '-s UUID -o value /dev/mapper/cryptroot') echo aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee ;;
+      '-s TYPE -o value /dev/mapper/cryptroot') echo ext4 ;;
       *) return 96 ;;
     esac
 }}
@@ -952,6 +978,188 @@ verify_report
             self.assertEqual(json.loads((state / 'installation-report.json').read_text())['context'], context)
             with self.assertRaises(ValueError):
                 report.write(findings, state, {'password': 'SECRET_SENTINEL'})
+
+
+class RebootedISOResume(unittest.TestCase):
+    def resume_fixture(self, fault=''):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            fixture = base / 'esp-storage'
+            journal = fixture / 'arch-blueprint-install'
+            journal.mkdir(parents=True)
+            mounts = base / 'mounts'
+            mounts.mkdir()
+            root = base / 'target'
+            revision = subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD']).decode().strip()
+            values = {'phase': 'BOOTSTRAPPED', 'revision': revision,
+                      'esp-partuuid': 'cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee',
+                      'luks-partuuid': 'dddddddd-bbbb-cccc-dddd-eeeeeeeeeeee',
+                      'luks-uuid': 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee',
+                      'root-uuid': 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'}
+            if fault == 'revision':
+                values['revision'] = 'f'*40
+            if fault == 'phase':
+                values['phase'] = 'ROOT_STARTED'
+            if fault == 'executable-journal':
+                values['revision'] = f'$(touch {base}/EXECUTED)'
+            for name, value in values.items():
+                (journal / name).write_text(value + '\n')
+            if fault == 'missing-journal':
+                (journal / 'root-uuid').unlink()
+            definitions = f'''
+TARGET_ROOT={str(root)!r}
+ISO_RUNTIME={td!r}
+FIXTURE_ESP={str(fixture)!r}
+MOUNTS={str(mounts)!r}
+LOG={str(base / 'calls')!r}
+FAULT={fault!r}
+check() {{ :; }}
+prepare_mountpoint() {{ mkdir -p "$TARGET_ROOT"; }}
+is_block() {{ [[ -n $1 ]]; }}
+mountpoint() {{ local dst=${{@: -1}}; [[ -f $MOUNTS/${{dst//\\//_}} ]]; }}
+lsblk() {{
+    case "$*" in
+        '-dnro TYPE /dev/fake1') echo part ;;
+        '-dnro TYPE /dev/fake') echo disk ;;
+        '-dnro TRAN '*) echo nvme ;;
+        '-bdnro SIZE '*) echo 137438953472 ;;
+        '-nrpo NAME,TYPE '*) printf '/dev/fake disk\\n/dev/fake1 part\\n/dev/fake2 part\\n' ;;
+        '-nrpo MOUNTPOINTS '*) : ;;
+        '-dnro PKNAME '*) echo fake ;;
+        '-dnro MAJ:MIN '*) echo 253:0 ;;
+        *) : ;;
+    esac
+}}
+swapon() {{ :; }}
+blkid() {{
+    case "$*" in
+        '-s PART_ENTRY_TYPE '*) echo c12a7328-f81f-11d2-ba4b-00a0c93ec93b ;;
+        '-s TYPE -o value /dev/fake1') echo vfat ;;
+        '-s TYPE -o value /dev/mapper/cryptroot') echo ext4 ;;
+        '-s PARTUUID -o value /dev/fake1') echo cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee ;;
+        '-t PARTUUID='*) echo /dev/fake2 ;;
+        '-s UUID -o value /dev/mapper/cryptroot')
+            if [[ $FAULT == root-uuid ]]; then echo wrong-root; else echo aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee; fi ;;
+        *) return 94 ;;
+    esac
+}}
+cryptsetup() {{
+    case "$1" in
+        luksUUID)
+            if [[ $FAULT == luks-uuid ]]; then echo wrong-luks; else echo bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee; fi ;;
+        open) echo OPEN >> "$LOG" ;;
+        close) echo CLOSE >> "$LOG" ;;
+        *) return 94 ;;
+    esac
+}}
+findmnt() {{
+    if [[ $* == '-nro MAJ:MIN '* ]]; then echo 253:0; else return 94; fi
+}}
+mount() {{
+    local dst=${{@: -1}} src=${{@: -2:1}}
+    [[ ! ( $FAULT == root-mount && $src == /dev/mapper/cryptroot ) ]] || return 55
+    [[ ! ( $FAULT == esp-mount && $dst == "$TARGET_ROOT/boot" ) ]] || return 56
+    mkdir -p "$dst"
+    if [[ $src == /dev/fake1 ]]; then cp -a "$FIXTURE_ESP/." "$dst/"; fi
+    touch "$MOUNTS/${{dst//\\//_}}"
+    echo "MOUNT $dst" >> "$LOG"
+}}
+umount() {{
+    local dst=${{@: -1}}
+    echo "UNMOUNT $dst" >> "$LOG"
+    rm -f "$MOUNTS/${{dst//\\//_}}"*
+    if [[ $dst != "$TARGET_ROOT" ]]; then rm -rf "$dst/arch-blueprint-install"; fi
+}}
+continue_iso() {{
+    if [[ $FAULT == signal ]]; then kill -TERM "$BASHPID"; fi
+    echo CONTINUED_VERIFIED_TARGET
+}}
+sgdisk() {{ echo FALSE_ERASE; exit 99; }}
+mkfs.ext4() {{ echo FALSE_FORMAT; exit 99; }}
+'''
+            p = shell(iso(definitions + '\nresume_iso'), '/dev/fake1\n')
+            calls = (base / 'calls').read_text() if (base / 'calls').exists() else ''
+            self.assertNotIn('FALSE_', p.stdout)
+            self.assertEqual(list(mounts.iterdir()), [], p.stderr + calls)
+            self.assertEqual(list(base.glob('blueprint-esp.*')), [], p.stderr + calls)
+            self.assertFalse((base / 'EXECUTED').exists())
+            return p, calls
+
+    def test_rebooted_iso_validates_then_mounts_without_formatting(self):
+        p, calls = self.resume_fixture()
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn('CONTINUED_VERIFIED_TARGET', p.stdout)
+        self.assertEqual(calls.splitlines().count('OPEN'), 1)
+        self.assertEqual(calls.splitlines().count('CLOSE'), 1)
+
+    def test_bad_metadata_releases_only_temporary_esp(self):
+        for fault in ('revision', 'phase', 'missing-journal', 'executable-journal', 'luks-uuid'):
+            with self.subTest(fault=fault):
+                p, calls = self.resume_fixture(fault)
+                self.assertNotEqual(p.returncode, 0)
+                self.assertNotIn('CONTINUED_VERIFIED_TARGET', p.stdout)
+                self.assertNotIn('OPEN', calls)
+                self.assertNotIn('CLOSE', calls)
+
+    def test_root_uuid_mismatch_closes_only_just_opened_mapping(self):
+        p, calls = self.resume_fixture('root-uuid')
+        self.assertNotEqual(p.returncode, 0)
+        self.assertEqual(calls.splitlines().count('OPEN'), 1)
+        self.assertEqual(calls.splitlines().count('CLOSE'), 1)
+        self.assertNotIn('CONTINUED_VERIFIED_TARGET', p.stdout)
+
+    def test_failed_root_mount_releases_mapping_and_temporary_esp(self):
+        p, calls = self.resume_fixture('root-mount')
+        self.assertEqual(p.returncode, 55, p.stderr)
+        self.assertEqual(calls.splitlines().count('CLOSE'), 1)
+
+    def test_failed_final_esp_mount_releases_owned_root(self):
+        p, calls = self.resume_fixture('esp-mount')
+        self.assertEqual(p.returncode, 56, p.stderr)
+        self.assertIn('UNMOUNT ', calls)
+        self.assertEqual(calls.splitlines().count('CLOSE'), 1)
+
+    def test_termination_releases_owned_resources_and_keeps_error_status(self):
+        p, calls = self.resume_fixture('signal')
+        self.assertEqual(p.returncode, 143, p.stderr)
+        self.assertEqual(calls.splitlines().count('CLOSE'), 1)
+        self.assertNotIn('CONTINUED_VERIFIED_TARGET', p.stdout)
+
+    def test_cleanup_never_unmounts_preexisting_or_replaced_root(self):
+        p = shell(iso('''
+TARGET_ROOT=/never-a-real-target
+ISO_OWNS_ROOT=0
+ISO_OWNS_CRYPT=0
+ISO_TEMP_ESP=
+umount() { echo FALSE_UNMOUNT; }
+iso_cleanup 17
+'''))
+        self.assertEqual(p.returncode, 17)
+        self.assertNotIn('FALSE_UNMOUNT', p.stdout)
+        p = shell(iso('''
+TARGET_ROOT=/never-a-real-target
+ISO_OWNS_ROOT=1
+ISO_ROOT_ID=253:0
+ISO_OWNS_CRYPT=0
+ISO_TEMP_ESP=
+findmnt() { echo 254:9; }
+umount() { echo FALSE_UNMOUNT; }
+iso_cleanup 18
+'''))
+        self.assertEqual(p.returncode, 18)
+        self.assertNotIn('FALSE_UNMOUNT', p.stdout)
+        self.assertIn('PENDING', p.stderr)
+        p = shell(iso('''ISO_OWNS_ROOT=0
+ISO_OWNS_CRYPT=1
+ISO_ROOT_ID=253:0
+ISO_TEMP_ESP=
+lsblk() { echo 254:9; }
+cryptsetup() { echo FALSE_CLOSE; }
+iso_cleanup 19
+'''))
+        self.assertEqual(p.returncode, 19)
+        self.assertNotIn('FALSE_CLOSE', p.stdout)
+        self.assertIn('PENDING', p.stderr)
 
 
 if __name__ == '__main__':
