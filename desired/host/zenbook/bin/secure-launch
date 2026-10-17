@@ -23,8 +23,9 @@ cmd=(/usr/bin/chatgpt)
     ;;
 esac
 
-# Face first
-if pamtester browser-auth "$USER" authenticate </dev/null >/dev/null 2>&1; then
+# Face first. IR is root-only; elevate authentication, never the application.
+# The existing canonical NOPASSWD policy permits this exact native subprocess.
+if /usr/bin/sudo -n /usr/bin/pamtester browser-auth "$USER" authenticate </dev/null >/dev/null 2>&1; then
   exec "${cmd[@]}"
 fi
 
