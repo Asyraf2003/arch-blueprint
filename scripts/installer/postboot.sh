@@ -13,7 +13,18 @@ fail() { printf 'POSTBOOT=FAIL: %s\n' "$*" >&2; exit 1; }
 done_step() { touch "$STATE/$1.done"; }
 has_step() { [[ -f $STATE/$1.done ]]; }
 require_network() {
-    getent hosts github.com >/dev/null || fail 'No DNS/network. Connect using nmcli, then run bash install resume'
+    if getent hosts github.com >/dev/null 2>&1; then return 0; fi
+    command -v nmcli >/dev/null 2>&1 || fail 'NetworkManager/nmcli missing'
+    say 'Network not connected: interactive Wi-Fi recovery (password is requested securely)'
+    sudo nmcli radio wifi on
+    nmcli -f IN-USE,SSID,SIGNAL,SECURITY device wifi list --rescan yes || :
+    local ssid
+    read -r -p 'Wi-Fi SSID (blank to configure connection manually): ' ssid
+    if [[ -n $ssid ]]; then
+        nmcli --ask device wifi connect "$ssid" || fail 'Wi-Fi authentication failed; retry bash install resume'
+    fi
+    getent hosts github.com >/dev/null 2>&1 ||
+        fail 'GitHub unreachable. Check nmcli connection, network and DNS, then resume'
 }
 packages() {
     has_step packages && return 0
