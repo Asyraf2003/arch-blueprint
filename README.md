@@ -32,7 +32,7 @@ At the TTY log in as asyraf; the initial Bash profile runs postboot setup automa
 Failures remain resumable by running `bash install resume` in the checkout.
 
 Postboot applies accepted Openbox payloads and host reconcilers, installs AUR/development
-packages, and requests SSH/rclone recovery from Bitwarden. It does not guess private projects.
+packages and Codex CLI, and requests SSH/rclone recovery from Bitwarden. It does not guess private projects.
 List desired projects in `~/.config/arch-blueprint/projects.list` (one owner/repo per line).
 Private environment files must be explicitly mapped in
 `~/.config/arch-blueprint/private-recovery.tsv` as three tab-separated values:
