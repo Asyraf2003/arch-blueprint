@@ -99,7 +99,8 @@ PROJECTS, PRIVATE_ENV and UPDATE_COMPATIBILITY. Every required check must pass f
 is insufficient. Direct boot proof matches the generated ESP UUID. Unknown physical proof remains
 `UNVERIFIED`/`PARTIAL`; actual check failures produce `FAILED`. Provisioning failures
 also write the failed stage to these reports without dumping the command or inputs.
-Starting verification replaces an older READY with PARTIAL before provider checks,
+Starting verification replaces an older READY with PARTIAL before acceptance prompts
+and provider checks,
 so interruption cannot retain an old success as the latest assessment. Acceptance is bound
 to the revision, boot, package set and security artifacts. Compatibility proof covers
 that tested package transaction and behavioral smoke only; it cannot certify future

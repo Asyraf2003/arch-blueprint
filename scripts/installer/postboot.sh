@@ -608,6 +608,18 @@ update_observed() {
     python3 "$REPO/scripts/installer/runtime.py" signing-hooks || return 1
     acceptance_current
 }
+invalidate_report() {
+    local findings
+    findings=$(mktemp "$STATE/findings.XXXXXXXX")
+    python3 "$REPO/scripts/installer/report.py" "$findings" "$STATE" >/dev/null || :
+    rm -f "$findings"
+}
+verify_with_acceptance() {
+    # Acceptance is interactive and may be cancelled before runtime checks begin.
+    invalidate_report
+    accept_runtime
+    verify_report
+}
 verify_report() {
     local findings context status=0
     findings=$(mktemp "$STATE/findings.XXXXXXXX")
@@ -714,8 +726,8 @@ PYSAFE
             source_clean || fail 'Installer checkout has uncommitted changes'
             install_resume
         else
-            if [[ ${2:-} == --accept ]]; then accept_runtime; fi
-            verify_report
+            if [[ ${2:-} == --accept ]]; then verify_with_acceptance
+            else verify_report; fi
         fi
         ;;
     *) fail 'Usage: bash install [check|resume|verify [--accept]]' ;;

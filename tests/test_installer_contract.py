@@ -903,6 +903,22 @@ install_resume
             self.assertNotIn('SECRET_SENTINEL', p.stdout + p.stderr + json.dumps(data))
             self.assertTrue((state / 'pending').exists())
 
+    def test_cancelled_acceptance_invalidates_previous_ready(self):
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td)
+            findings = state / 'fixture'
+            findings.write_text(''.join(f"{category}\t{name}\tPASS\n" for name, category in report.REQUIRED_CHECKS.items()))
+            with contextlib.redirect_stdout(io.StringIO()):
+                report.write(findings, state)
+            p = shell(post(f'''STATE={td!r}
+accept_runtime() {{ return 62; }}
+verify_report() {{ echo FALSE_VERIFICATION; }}
+verify_with_acceptance
+'''))
+            self.assertEqual(p.returncode, 62)
+            self.assertNotIn('FALSE_VERIFICATION', p.stdout)
+            self.assertEqual(json.loads((state / 'installation-report.json').read_text())['final'], 'PARTIAL')
+
     def test_verification_invalidates_stale_ready_before_provider_error(self):
         with tempfile.TemporaryDirectory() as td:
             state = Path(td)

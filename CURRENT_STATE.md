@@ -35,7 +35,7 @@ This current authorization supersedes historical per-slice no-push/no-branch gat
   canonical revision, package set and security artifacts; compatibility is bounded to
   the tested package transaction plus accepted runtime, without future update immunity.
 
-**PROOF:** 50 installer tests PASS locally, including real temporary Git private-file
+**PROOF:** 51 installer tests PASS locally, including real temporary Git private-file
 restore/drift/refusal, worktree-snapshot independence, disk refusal/error cases, PAM
 semantic gates, UKI PE section bounds, report omission/permission gates, failure-stop
 semantics and a mocked fresh-ISO pacstrap failure followed by resume. That simulation
@@ -69,10 +69,10 @@ canonical Bash profile is restored when X starts; failed startx retains the retr
 A durable prepared handoff can finish after interrupted finalization, while an
 unobserved TPM reboot is retried before opening the session. Direct phase failures,
 explicit fail calls and interruption handlers record the failed phase without raw
-command/secret output. Verification first invalidates old READY and records
-revision/tree, boot ID and package-set hash in text/JSON. Ten added tests cover
+command/secret output. Verification first invalidates old READY, including before cancellable acceptance prompts, and records
+revision/tree, boot ID and package-set hash in text/JSON. Eleven added tests cover
 these branches, including a complete mocked provisioning sequence, finalized-state
-retry, failed X, stale READY invalidation and context whitelist. All 50 installer
+retry, failed X, stale READY invalidation and context whitelist. All 51 installer
 tests, Bash parser, ShellCheck 0.11.0 and Python compilation PASS locally. Latest
 head CI and commits are recorded in draft PR #92; physical success is still unproven.
 
