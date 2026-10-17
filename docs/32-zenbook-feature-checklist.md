@@ -14,13 +14,14 @@
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 36 dari 59 baris relevan memiliki status utama G, sekitar61%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
-### Live Captions — Issue93 / feat/zenbook-live-captions
+### Live Captions — Issue93 / draft PR94 / feat/zenbook-live-captions
 
 - [x] Operator memilih `ai teks on/off`, lokal, awal OFF; tidak meminta grup work/idle atau mic-auto. Contoh grup ditunda, bukan scope implementasi.
 - [x] Provider native whisper-cpp1.9.5-1/ggml0.26.0-1 terpasang via pacman; model multilingual base-q5_1 pinned sekitar57MiB, CPU2thread, bukan NPU. GTK/PipeWire existing; tidak ada daemon/autostart/cloud API baru.
 - [x] Kandidat membatasi audio ke6detik terakhir di RAM, satu inference, output aplikasi lewat native sink monitor, bukan mic. Popup bawah layar tanpa mengambil fokus; OFF/× menghentikan semuanya. Teks bahasa asli/auto, bukan terjemahan; ada jeda beberapa detik.
 - [x]18caption+31mic+7speaker+6health+6package tests PASS; native10skenario Xvfb/private PipeWire/null sinks PASS, termasuk no-mic/outputfollow/senyap/ON/OFF/×/workercrash/sessionexit. Popup publik diperiksa visual. Deploy OFF selesai tanpa capture; native asset dan CLI receipt41efe458d8014b5e688d495707d8aa0a8155d108f901195404a02bc171ab2c2c MATCH, default/gain/mute audio tetap.
-- [ ] Uji A/B/C teks/tampilan operator sudah diminta, belum helpme/G. Kualitas Indonesia/perangkat/long-session belum dibuktikan. Lifecycle/recovery di desired/host/zenbook/captions/README.md.
+- [x]PR94 seluruh7check CI PASS pada6956699.
+- [ ] **DITUNDA OPERATOR:** sedang ada urusan; tes A/B/C boleh belakangan sambil fitur lain dilanjutkan. Jangan minta ulang sekarang; belum helpme/G. Kualitas Indonesia/perangkat/long-session belum dibuktikan. Lifecycle/recovery di desired/host/zenbook/captions/README.md.
 
 ### Automatic framing — Issue90 / draft PR91 / feat/zenbook-camera-framing
 
