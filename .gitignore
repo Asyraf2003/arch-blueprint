@@ -19,3 +19,7 @@ core/**/etc-snapshots/**/wireguard/
 **/.swp
 **/.swo
 **/.DS_Store
+
+# Generated Python caches must not dirty the managed blueprint worktree
+**/__pycache__/
+**/*.py[cod]
