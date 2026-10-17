@@ -4,13 +4,12 @@ Canonical project doctrine, desired-state, evidence, and bounded deployment repo
 
 ## Fresh installation: one entrypoint (experimental)
 
-**Status:** Candidate only. CI currently checks Bash syntax and refusal on a non-Arch machine.
-**No disposable-disk, real-UEFI, fresh-UM3406GA or complete desktop reconstruction proof yet.**
-Do not erase your working laptop until independent backups and the recovery medium are verified.
+**Installer candidate; physical end-to-end proof is still pending.** Do not erase the
+working laptop. Use a disposable target and independently verified recovery media.
+Installation changes belong to draft [PR #92](https://github.com/Asyraf2003/arch-blueprint/pull/92).
 
-Boot an official Arch Linux ISO via Ventoy in UEFI mode and connect to the internet.
-The installer requires firmware Secure Boot **Setup Mode** and checks this before disk erasure.
-Changing firmware trust keys carries real risk. Keep Microsoft/OEM certificates and recovery media.
+Boot the official Arch ISO through Ventoy in UEFI mode, connect to the network, and
+put firmware Secure Boot into **Setup Mode**. Then obtain the private checkout:
 
 ```bash
 pacman -Sy --needed git github-cli
@@ -19,54 +18,94 @@ gh auth setup-git
 gh repo clone Asyraf2003/arch-blueprint
 cd arch-blueprint
 git switch feat/one-command-clean-installer
-bash install check
-bash install plan   # see the scheme; read-only
 bash install
 ```
 
-After a device-specific ERASE confirmation, the installer partitions the selected entire disk,
-creates a 2 GiB ESP and LUKS2/ext4 root, installs native packages, creates root/asyraf/guest,
-configures direct signed UKIs, then creates the first-login continuation.
-The process will **destroy every existing partition** on the selected disk.
-After successful target configuration, unmount /mnt and close cryptroot. Enable Secure Boot
-in the Zenbook UEFI firmware after successful sbctl key enrollment, then boot the new Arch.
-At the TTY log in as asyraf; the initial Bash profile runs postboot setup automatically.
-The first-login flow prompts for Wi-Fi if no connection is active.
-Failures remain resumable by running `bash install resume` in the checkout.
+`bash install` checks the environment, refreshes ISO package databases, resolves the
+canonical native manifest, and asks for a disk with **no default**. USB, small, busy,
+mapped, swap-bearing and already labeled Blueprint disks are refused. Destruction
+requires the exact `ERASE <selected-device>` response, followed by another busy check.
+The selected entire disk becomes GPT + 2 GiB ESP + LUKS2/ext4. Keep the LUKS
+passphrase in the approved off-machine recovery store; the installer never logs it.
 
-Postboot applies accepted Openbox payloads and host reconcilers, installs AUR/development
-packages and Codex CLI, restores the private `Asyraf2003/vault` service after explicit
-old-server-off/USB-recovery confirmation, and requests SSH/rclone recovery from Bitwarden. It does not guess private projects.
-List desired projects in `~/.config/arch-blueprint/projects.list` (one owner/repo per line).
-Private environment files must be explicitly mapped in
-`~/.config/arch-blueprint/private-recovery.tsv` as three tab-separated values:
-`owner/repo`, `path/in/private/repo`, and `projects/target/.env`.
-Do not commit these private mappings or `.env` values to this Git repository.
+Root/operator/guest passwords and firmware trust enrollment use explicit native prompts.
+UKIs and their signing lifecycle use mkinitcpio/sbctl. The installer unmounts the target,
+closes LUKS and requests a reboot into firmware setup. Enable Secure Boot, boot the
+installed system using the LUKS password, and log in as `asyraf`. The first login
+continues automatically, including Wi-Fi, native/AUR packages, canonical desktop and
+host adapters, Howdy enrollment, Codex, editor tools, database and private recovery.
+TPM enrollment retains the existing LUKS passphrase. Provisioning requests a second
+reboot so TPM unlock and the package update can be independently tested.
 
-After postboot finishes, reboot once more to validate TPM2 automatic root unlock,
-then run `startx` and open a terminal inside Openbox:
+The checkout is a self-contained committed snapshot: ignored files, Git credentials
+and linked-worktree pointers are never copied from the ISO. Canonical `~/bin` scripts
+are discovered dynamically; `ds` and `secure-launch` retain their `~/.local/bin` targets.
+No feature payload is redesigned. Only promoted canonical content in the selected
+revision is installed; a separate clean `main` worktree supports native maintenance.
+
+Modes:
+
+| Command | Contract |
+| --- | --- |
+| `bash install check` | Read-only ISO/recorded-target prerequisites; no package refresh or disk writes. |
+| `bash install plan` | Read-only ISO package-resolution/layout assessment using existing databases. |
+| `bash install resume` | ISO: adopt matching mounted target or explicitly select existing journal ESP; never partition/format. Installed target: retry provisioning, or report after provisioning. |
+| `bash install verify` | Recheck runtime and write evidence-only text/JSON reports; no provisioning. |
+| `bash install verify --accept` | Record separately confirmed boot/auth/guest/workstation behaviors, then recheck. |
+
+ISO resume after pacstrap/chroot failure keeps the original installer revision and
+validates ESP, LUKS and filesystem identities. After restarting the ISO, clone and
+check out that same revision, then run `bash install resume`. An interruption during
+formatting before `ROOT_READY` is ambiguous and **requires manual storage recovery**;
+resume refuses to infer success or format again. Missing/foreign journals fail closed.
+
+Private recovery remains interactive only where an external input is necessary:
+
+- `Asyraf2003/vault` uses its official bootstrap with USB age key, passphrase and
+  Tailscale. `RESTORE_VAULT` explicitly confirms the old server is off. A partial
+  restore with existing data is preserved; the upstream bootstrap has no general
+  resume path, so its remaining recovery must be completed before continuing.
+- Three Bitwarden Secure Notes restore the distinct SSH/user-rclone/root-rclone
+  artifacts through a local file or hidden terminal input. Modes, ownership,
+  canonical initial rclone hashes and SSH fingerprint are checked without logging values.
+- Project names and private file sources are requested explicitly and retained in
+  `~/.config/arch-blueprint/projects.list` and `private-recovery.tsv`. Each TSV row is
+  `owner/repo<TAB>committed/source/path<TAB>projects/project/.env`. Source repos must
+  be private; destinations must be untracked and ignored by their selected project.
+  Explicit `NONE` is bound to the current lists; editing them invalidates old receipts.
+- Canonical references to `github-audit`, `emoji-grid.rasi` and the wallpaper currently
+  have no in-repo payload. Supply their explicit recovery file when prompted. Missing
+  files remain pending; the installer does not invent feature implementations.
+
+After the second reboot, start the canonical session with `startx`, then run from an
+Openbox terminal in `~/projects/arch/arch-blueprint`:
 
 ```bash
-cd ~/projects/arch/arch-blueprint
-bash install verify
-# After personally checking the accepted hardware and UX:
 bash install verify --accept
 ```
 
-The final acceptance step asks you to confirm that the second boot unlocked LUKS automatically.
-Never discard the external LUKS recovery passphrase or the Vaultwarden recovery USB.
+Test LUKS recovery and automatic unlock, Howdy/password fallback, guest Brave/Thunar
+and private-file access, accepted shortcuts/hardware behavior, developer tools and
+projects before answering the acceptance prompts. Guest is a separate non-admin
+account, **not a proven security sandbox**.
 
-The final assessment is retained at `~/.local/state/arch-blueprint-install/installation-report.txt` (mode `0600`).
+Reports are `~/.local/state/arch-blueprint-install/installation-report.{txt,json}`,
+mode `0600`, with BOOT, SECURITY, ACCOUNTS, PACKAGES, OPENBOX, FEATURES, VAULT,
+PROJECTS, PRIVATE_ENV and UPDATE_COMPATIBILITY. Every required check must pass for
+`FINAL: READY` and `Welcome asyraf to Arch Linux`. Unknown physical proof remains
+`UNVERIFIED`/`PARTIAL`; actual check failures produce `FAILED`. Acceptance is bound
+to the revision, boot, package set and security artifacts. Compatibility proof covers
+that tested package transaction and behavioral smoke only; it cannot certify future
+`pacman -Syu` updates or 100% identity. Native package hooks and existing reconcilers
+retain ownership. The root source snapshot, canonical checkout and recovery evidence
+remain available after provisioning.
 
-The final Welcome message appears only after implemented tests and operator acceptance.
-Passing these checks is **not yet proof of 100% identity**; unmerged Codex features,
-unspecified private repos, keyring/provider sessions, and missing behavioral tests remain gaps.
-Guest has no sudo and has Brave/Thunar GUI launchers, but this is **not a security sandbox**.
-
-Only temporary installer staging is deleted; the canonical checkout/scripts are retained for
-maintenance. `pacman -Syu` keeps normal package ownership. The existing `update-pc` script
-reconciles specific host capabilities but **does not yet guard every feature against upstream
-breakage**. No unconditional update-immunity claim is warranted.
+Safe tests: `python3 -m unittest discover -s tests -p test_installer_contract.py -v`.
+They use temporary files/Git repositories and mocked disk, chroot, package and reboot
+providers. They are **not** evidence of actual disk installation or firmware behavior.
+Codex uses the official user-owned npm distribution and device login documented by
+[OpenAI](https://developers.openai.com/codex/cli) and its
+[authentication guide](https://developers.openai.com/codex/auth).
 
 ## Start here
 

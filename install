@@ -1,140 +1,45 @@
 #!/usr/bin/env bash
-# Arch Blueprint first-install entrypoint. Always confirm destructive writes.
+# One entrypoint; importing helpers never mutates the workstation.
 set -Eeuo pipefail
-umask 077
+set +x
 REPO=$(cd -- "$(dirname -- "$0")" && pwd -P)
+# shellcheck source=scripts/installer/common.sh
+source "$REPO/scripts/installer/common.sh"
 fail() { printf 'ARCH_INSTALL=FAIL: %s\n' "$*" >&2; exit 1; }
 info() { printf '\n==> %s\n' "$*"; }
 need() { command -v "$1" >/dev/null || fail "Missing command: $1"; }
-efi_flag() {
-    local p
-    p=$(compgen -G "/sys/firmware/efi/efivars/$1-*" | head -n1 || :)
-    [[ -n $p ]] || fail "UEFI flag $1 missing"
-    od -An -tu1 -j4 -N1 "$p" | tr -d '[:space:]'
-}
-check() {
-    [[ -d /run/archiso && -f /etc/arch-release ]] || fail 'Boot official Arch ISO through Ventoy'
-    [[ $EUID -eq 0 ]] || fail 'Run as root in ISO'
-    [[ -d /sys/firmware/efi/efivars ]] || fail 'UEFI required'
-    local model
-    model=$(cat /sys/class/dmi/id/product_name 2>/dev/null || :)
-    [[ $model == *UM3406GA* ]] || fail "Unexpected hardware: $model"
-    for cmd in git lsblk sgdisk partprobe udevadm cryptsetup mkfs.fat mkfs.ext4 pacstrap arch-chroot genfstab efibootmgr od blkid; do need "$cmd"; done
-    [[ -f $REPO/scripts/installer/target.sh && -f $REPO/scripts/installer/postboot.sh ]] ||
-        fail 'Incomplete installer checkout'
-    [[ $(efi_flag SetupMode) == 1 && $(efi_flag SecureBoot) == 0 ]] ||
-        fail 'Set Secure Boot to Setup Mode in UEFI before installing; no disk changed'
-    info 'PREFLIGHT=PASS (Arch ISO, UM3406GA, UEFI Setup Mode)'
-}
 usage() {
     cat <<'HELP'
-Usage: bash install [check|plan|resume|verify]
-  (no arguments)  Guided clean install from official Arch ISO
-  check           Read-only preflight
-  plan            Read-only package and disk plan
-  resume          First-login workstation configuration
-  verify          Read-only assessment
-CAUTION: target disk contents are destroyed only after typing ERASE <device>.
+Usage: bash install [check|plan|resume|verify [--accept]]
+  no arguments   Arch ISO: guided install; installed target: resume or verify
+  check          Read-only environment and prerequisite assessment
+  plan           Read-only ISO plan; never refreshes databases or writes disks
+  resume         ISO: existing ESP journal, never format; target: retry provisioning
+  verify         Target: read-only reports; --accept records physical/runtime proof
+Disk erasure requires typing ERASE <selected-device>. No disk is selected by default.
 HELP
 }
-select_disk() {
-    info 'Select a WHOLE DISK to ERASE (never defaults)'
-    lsblk -d -o NAME,PATH,SIZE,MODEL,TRAN,TYPE
-    read -r -p 'Disk (/dev/nvme0n1): ' DISK
-    [[ -n $DISK ]] || fail 'Disk not selected'
-    DISK=$(readlink -f -- "$DISK")
-    [[ -b $DISK && $DISK == /dev/* ]] || fail 'Invalid block device'
-    [[ $(lsblk -dnro TYPE "$DISK") == disk ]] || fail 'Select a whole disk'
-    [[ ! -e /mnt/etc/fstab ]] || fail 'Another installation is mounted at /mnt'
-    [[ $(lsblk -dnro TRAN "$DISK") != usb ]] || fail 'Refusing USB media (Ventoy safety)'
-    local bytes
-    bytes=$(lsblk -dnbo SIZE "$DISK")
-    [[ $bytes =~ ^[0-9]+$ ]] || fail 'Cannot determine disk size'
-    ((bytes >= 68719476736)) || fail 'Disk is smaller than 64 GiB; refusing dangerous target'
-    # Mounted filesystems are not the only active consumers: open crypt/LVM
-    # and swap also make a target unsafe for whole-disk repartitioning.
-    local name type swapdev
-    while read -r name type; do
-        case "$type" in
-            crypt|lvm|raid*|md|swap) fail "Active storage mapping on $DISK: $name ($type)" ;;
-        esac
-    done < <(lsblk -nrpo NAME,TYPE "$DISK")
-    while read -r swapdev; do
-        [[ -z $swapdev ]] && continue
-        if lsblk -nrpo NAME "$DISK" | grep -Fxq -- "$swapdev"; then
-            fail "Selected disk contains active swap: $swapdev"
-        fi
-    done < <(swapon --noheadings --raw --output NAME 2>/dev/null || :)
-    if lsblk -nrpo MOUNTPOINTS "$DISK" | grep -q '[^[:space:]]'; then
-        fail 'Selected disk contains mounted partitions, possibly the Ventoy USB'
-    fi
-    lsblk -o NAME,PATH,SIZE,MODEL,FSTYPE,MOUNTPOINTS "$DISK"
-    printf 'External backup, vault access, and LUKS recovery are YOUR responsibility.\n'
-    local answer
-    read -r -p "Type exactly ERASE $DISK to proceed: " answer
-    [[ $answer == "ERASE $DISK" ]] || fail 'Erasure cancelled'
-}
-resolve_packages() {
-    info 'Checking official package availability without disk writes'
-    mapfile -t NATIVE < <(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$REPO/desired/host/zenbook/packages/native.txt")
-    [[ -n ${NATIVE[0]:-} ]] || fail 'Native package manifest empty'
-    pacman -Sp --noconfirm -- "${NATIVE[@]}" zram-generator tpm2-tss >/dev/null ||
-        fail 'Native packages unavailable (check mirrors/ISO)'
-    printf 'NATIVE_PACKAGE_COUNT=%s\n' "${#NATIVE[@]}"
-}
-show_plan() {
-    check
-    resolve_packages
-    printf '\nDISKS (no default):\n'
-    lsblk -d -o NAME,PATH,SIZE,MODEL,TRAN,TYPE
-    cat <<'PLAN'
-PLAN=READ_ONLY
-TARGET=ASUS UM3406GA
-LAYOUT=GPT ESP(2GiB vfat) LUKS2(ext4 remainder)
-BOOT=direct UKI linux+linux-lts /boot/EFI/Linux
-SECURITY=root+operator+guest passwords; Secure Boot enrollment gated
-POSTBOOT=network, TPM2, package adapters, Openbox, Bitwarden, GitHub projects
-ERASE=NOT_PERFORMED
-PLAN
-}
-install_live() {
-    check
-    resolve_packages
-    select_disk
-    sgdisk --zap-all "$DISK"
-    sgdisk -n 1:0:+2G -t 1:ef00 -c 1:ARCH-ESP "$DISK"
-    sgdisk -n 2:0:0 -t 2:8309 -c 2:ARCH-LUKS "$DISK"
-    partprobe "$DISK"
-    udevadm settle
-    local esp luks
-    esp=$(lsblk -pnro PATH,PARTN "$DISK" | awk '$2==1 {print $1;exit}')
-    luks=$(lsblk -pnro PATH,PARTN "$DISK" | awk '$2==2 {print $1;exit}')
-    [[ -b $esp && -b $luks ]] || fail 'Partition creation failed'
-    mkfs.fat -F32 "$esp"
-    info 'Create LUKS2 passphrase (twice, never logged)'
-    cryptsetup luksFormat --type luks2 --verify-passphrase "$luks"
-    cryptsetup open "$luks" cryptroot
-    mkfs.ext4 -F /dev/mapper/cryptroot
-    mkdir -p /mnt
-    mount /dev/mapper/cryptroot /mnt
-    mkdir -p /mnt/boot
-    mount "$esp" /mnt/boot
-    info 'pacstrap from canonical native manifest'
-    pacstrap -K /mnt "${NATIVE[@]}" zram-generator tpm2-tss
-    genfstab -U /mnt > /mnt/etc/fstab
-    mkdir -p /mnt/opt/arch-blueprint-install
-    cp -a "$REPO/." /mnt/opt/arch-blueprint-install/
-    arch-chroot /mnt /usr/bin/bash /opt/arch-blueprint-install/scripts/installer/target.sh "$DISK" "$luks"
-    info 'ARCH_BOOTSTRAP=PASS; reboot required; NOT yet READY'
-    printf 'Run after exit: umount -R /mnt ; cryptsetup close cryptroot ; reboot\n'
-    printf 'Login as asyraf at TTY; postboot setup resumes automatically.\n'
-}
-mode=${1:-apply}
+mode=${1:-auto}
 case "$mode" in
-    apply|install) [[ $# -le 1 ]] || fail 'Bad arguments'; install_live ;;
-    check) [[ $# -eq 1 ]] || fail 'Bad arguments'; check ;;
-    plan) [[ $# -eq 1 ]] || fail 'Bad arguments'; show_plan ;;
-    resume|verify) shift; exec bash "$REPO/scripts/installer/postboot.sh" "$mode" "$@" ;;
-    help|-h|--help) usage ;;
-    *) usage; exit 64 ;;
+    help|-h|--help) usage; exit 0 ;;
+    auto|apply|install|check|plan|resume|verify) ;;
+    *) usage >&2; exit 64 ;;
 esac
+if [[ $mode != verify && $# -gt 1 ]] || [[ $mode == verify && ( $# -gt 2 || ( $# -eq 2 && $2 != --accept ) ) ]]; then
+    usage >&2; exit 64
+fi
+if [[ -d /run/archiso || $mode == plan || $mode == apply || $mode == install ]]; then
+    # shellcheck source=scripts/installer/iso.sh
+    source "$REPO/scripts/installer/iso.sh"
+    case "$mode" in
+        auto|apply|install) install_live ;;
+        check) check ;;
+        plan) show_plan ;;
+        resume) resume_iso ;;
+        *) fail 'Boot into the installed target to verify runtime behavior' ;;
+    esac
+else
+    [[ -f /etc/arch-release ]] || fail 'Boot official Arch ISO or the installed Blueprint target'
+    if [[ $mode == auto ]]; then mode=resume; fi
+    exec bash "$REPO/scripts/installer/postboot.sh" "$mode" "${@:2}"
+fi

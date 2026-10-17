@@ -1,12 +1,73 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-17
-Phase: FIRST FRESH RECONSTRUCTION
-Status: BASELINE HOUSEKEEPING CLOSED / HARDWARE CAPABILITY PHASE ACTIVE
+Updated: 2026-10-18
+Phase: INSTALLER IMPLEMENTATION — DRAFT PR #92 / PHYSICAL RECONSTRUCTION PROOF PENDING
+Status: RESUME + CANONICAL PAYLOAD + EVIDENCE GATES IMPLEMENTED; NO INSTALLER E2E PASS
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
-Historical evidence/docs do not override this checkpoint.
+Historical workstation runtime evidence below is retained; it does not certify this installer.
+
+## Installer checkpoint (2026-10-18)
+
+**GOAL / authority:** operator explicitly authorized installer-only changes, safe tests,
+commit/push and updates to existing draft PR #92 on `feat/one-command-clean-installer`.
+Dedicated worktree: `/home/asyraf/projects/arch-blueprint-installer`. Feature worktrees,
+feature payloads in `desired/host/zenbook/bin/`, other branches and PR merges are excluded.
+This current authorization supersedes historical per-slice no-push/no-branch gates.
+
+**FACT / implemented:**
+- Environment-aware `bash install`; read-only check/plan, ISO + target resume and evidence reports.
+- Device-specific erasure and fresh preflight; ISO ESP journal with generated identities,
+  exact original revision, mounted-target adoption and rebooted-ISO identity checks.
+  Resume contains no partition/format dispatch. Pacstrap/chroot failures retain the stage.
+- Self-contained committed Git snapshots omit ignored files, credentials and worktree pointers.
+  Native mkinitcpio/sbctl signing, root/operator/guest accounts, BlueZ radio-off policy,
+  first-login handoff and automatic reboot requests retain explicit security prompts.
+- Installer payload mapping restores bytes/modes/owners and dynamic canonical bin content,
+  including the separate ds/secure-launch targets. Existing host adapters remain owners.
+  Native/AUR updates, NVM pin, Codex login, Lazy lock/Mason providers and dev database are integrated.
+- Official Vault bootstrap is gated by old-server-off/USB confirmation and independent health.
+  Distinct Bitwarden imports, project origins and explicit private file mappings are validated;
+  secret destinations must be untracked and ignored. Reports contain only check results.
+- Every required report check is mandatory: omission, stale acceptance, unavailable runtime
+  or missing private/external input cannot produce READY. Acceptance is tied to boot,
+  canonical revision, package set and security artifacts; compatibility is bounded to
+  the tested package transaction plus accepted runtime, without future update immunity.
+
+**PROOF:** 36 installer tests PASS locally, including real temporary Git private-file
+restore/drift/refusal, worktree-snapshot independence, disk refusal/error cases, PAM
+semantic gates, UKI PE section bounds, report omission/permission gates, failure-stop
+semantics and a mocked fresh-ISO pacstrap failure followed by resume. That simulation
+records exactly one partition/ESP/LUKS/ext4 creation and retries pacstrap before chroot
+and reboot. Bash syntax/Python compile PASS. Existing exclusion (6), maintenance
+worktree (5), database (17), keyboard watcher (4), OSD (6) checks also pass. The broad
+CLI suite has two pre-existing Bash failures (hardcoded /home/asyraf PATH and unguarded
+optional zoxide/fzf providers); both reproduce on the unchanged upstream bashrc.
+These are feature-owned baseline/test conflicts and were not changed by the installer. No disk/enrollment/firmware/recovery action
+was executed on the development workstation. CI result is recorded in PR #92.
+
+**GAP / blockers:**
+- No disposable-disk/real-UEFI/fresh-UM3406GA end-to-end installer proof. QEMU is not
+  available in this environment; do not install/test against the active workstation.
+- Formatting interrupted before ROOT_READY cannot be safely inferred; resume refuses
+  automatic formatting and requires explicit storage recovery.
+- Official `vault/scripts/bootstrap.sh` refuses existing recovery data and has no general
+  resume operation. Installer preserves partial recovery and refuses overwrite; finish
+  the official Vault procedure before resuming. No Vault repository code was changed.
+- Canonical references lack in-repo payloads for `github-audit`, Rofi `emoji-grid.rasi`
+  and `downloads/Telegram Desktop/Pure OLED Black.png`. Explicit file recovery is
+  implemented; absent sources remain pending rather than fabricating feature content.
+- Secure Boot enrollment, PCR7 TPM boot/recovery, Howdy/password, real guest isolation
+  behavior, all accepted desktop/device behavior, USB age recovery and private project
+  application behavior still require the target's independent proof.
+
+**NEXT VALID STEP:** obtain a disposable target and recovery inputs; boot the official
+ISO, run candidate check/plan/install, inject recoverable failures and collect text/JSON
+reports after the required reboot and actual Openbox acceptance. Do not merge PR #92
+or declare 100% identity until relevant physical and security contracts pass.
+**Readiness estimate:** 60%, based on implemented orchestration and safe simulation,
+not an end-to-end success rate. Existing workstation GREEN below remains its own evidence.
 
 ## Brave fullscreen mitigation (2026-10-17) — REPO COMMITTED / LIVE PROOF PENDING
 

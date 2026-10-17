@@ -1,79 +1,685 @@
 #!/usr/bin/env python3
-"""Non-destructive installer contract tests. Never needs root or a real block device."""
-import pathlib
+"""Safe installer regression suite: mocks/temporary Git repos only, no root or disks."""
+import contextlib
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import struct
 import subprocess
+import tempfile
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1]
 
 
-class InstallerContract(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.iso = (ROOT / 'install').read_text()
-        cls.target = (ROOT / 'scripts/installer/target.sh').read_text()
-        cls.post = (ROOT / 'scripts/installer/postboot.sh').read_text()
+def module(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / 'scripts/installer' / f'{name}.py')
+    value = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(value)
+    return value
 
-    def test_shell_files_parse(self):
-        for file in ('install', 'scripts/installer/target.sh', 'scripts/installer/postboot.sh'):
-            with self.subTest(file=file):
-                subprocess.run(['bash', '-n', str(ROOT / file)], check=True)
 
-    def test_non_arch_check_and_plan_fail_closed(self):
-        if pathlib.Path('/run/archiso').exists():
-            self.skipTest('This test is intended for the non-Arch CI environment')
-        for mode in ('check', 'plan'):
+payloads, private, report, runtime = [module(n) for n in ('payloads', 'private', 'report', 'runtime')]
+with mock.patch.dict('sys.modules', {'private': private}):
+    external = module('external')
+
+
+def shell(body, stdin='', env=None):
+    return subprocess.run(['bash', '-c', 'set -Eeuo pipefail\n' + body], input=stdin,
+                          text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          env={**os.environ, **(env or {})})
+
+
+def iso(body):
+    return f'''REPO={str(ROOT)!r}
+source "$REPO/scripts/installer/common.sh"
+source "$REPO/scripts/installer/iso.sh"
+fail() {{ echo "REFUSED: $*" >&2; exit 41; }}
+info() {{ :; }}
+{body}
+'''
+
+
+def post(body):
+    return f'source {str(ROOT / "scripts/installer/postboot.sh")!r}\n{body}'
+
+
+DISK_MOCKS = '''
+DISK=/dev/blueprint-test
+is_block() { :; }
+lsblk() {
+  case "$*" in
+    '-dnro TYPE '*) echo disk ;;
+    '-dnro TRAN '*) echo "${TRANSPORT:-nvme}" ;;
+    '-bdnro SIZE '*) echo "${BYTES:-137438953472}" ;;
+    '-nrpo NAME,TYPE '*)
+      [[ ${PROBE_FAIL:-} != topology ]] || return 9
+      printf '/dev/blueprint-test disk\\n'
+      [[ -z ${MAPPING:-} ]] || printf '/dev/blueprint-test1 %s\\n' "$MAPPING"
+      return 0 ;;
+    '-nrpo NAME '*) echo /dev/blueprint-test1 ;;
+    '-nrpo MOUNTPOINTS '*)
+      [[ ${PROBE_FAIL:-} != mounts ]] || return 9
+      printf '%s\\n' "${MOUNTED:-}" ;;
+    '-nrpo PARTLABEL '*) printf '%s\\n' "${LABEL:-}" ;;
+    *) : ;;
+  esac
+}
+swapon() { [[ ${PROBE_FAIL:-} != swap ]] || return 9; printf '%s\\n' "${SWAP:-}"; }
+'''
+
+
+class Entrypoint(unittest.TestCase):
+    def test_shell_parser(self):
+        for path in [ROOT / 'install', *(ROOT / 'scripts/installer').glob('*.sh')]:
+            subprocess.run(['bash', '-n', str(path)], check=True)
+
+    def test_unrelated_host_modes_refuse_before_writes(self):
+        # This host can itself be Arch. Target identity must still refuse this dev worktree.
+        for mode in ([], ['check'], ['plan'], ['resume'], ['verify']):
             with self.subTest(mode=mode):
-                p = subprocess.run(['bash', str(ROOT / 'install'), mode],
-                                   text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                p = subprocess.run(['bash', str(ROOT / 'install'), *mode], capture_output=True, text=True)
                 self.assertNotEqual(p.returncode, 0)
-                self.assertIn('ARCH_INSTALL=FAIL:', p.stderr)
+                self.assertRegex(p.stderr, r'(ARCH_INSTALL|POSTBOOT)=FAIL:')
 
-    def test_disk_erase_guard_order(self):
-        first = self.iso.index('install_live() {') if 'install_live() {' in self.iso else self.iso.index('install_live() {')
-        flow = self.iso[first:self.iso.index('mode=${1:-apply}')]
-        for key in ('check', 'resolve_packages', 'select_disk', 'sgdisk --zap-all',
-                    'cryptsetup luksFormat', 'pacstrap -K'):
-            self.assertIn(key, flow)
-        self.assertLess(flow.index('select_disk'), flow.index('sgdisk --zap-all'))
+    def test_bad_arguments(self):
+        for args in (['--unknown'], ['resume', 'anything'], ['verify', '--typo'], ['check', 'disk']):
+            self.assertEqual(subprocess.run(['bash', str(ROOT / 'install'), *args], capture_output=True).returncode, 64)
+
+    def test_plan_runs_only_read_operations(self):
+        p = shell(iso('''
+check() { :; }
+pacman() { [[ "$1" == -Sp ]] || exit 80; }
+lsblk() { :; }
+select_disk() { exit 81; }
+show_plan
+'''))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn('ERASE=NOT_PERFORMED', p.stdout)
+
+    def test_disk_guards_and_probe_errors(self):
+        cases = [{'TRANSPORT': 'usb'}, {'BYTES': '1000'}, {'MOUNTED': '/run/archiso'},
+                 {'SWAP': '/dev/blueprint-test1'}, *({'MAPPING': n} for n in ('crypt', 'lvm', 'raid1', 'md')),
+                 *({'PROBE_FAIL': n} for n in ('topology', 'mounts', 'swap'))]
+        for env in cases:
+            with self.subTest(env=env):
+                p = shell(iso(DISK_MOCKS + '\nassert_idle_disk'), env=env)
+                self.assertEqual(p.returncode, 41, p.stderr)
+        self.assertEqual(shell(iso(DISK_MOCKS + '\nassert_idle_disk')).returncode, 0)
+
+    def test_no_implicit_disk_and_exact_erase(self):
+        body = iso(DISK_MOCKS + '\nselect_disk\necho AUTHORIZED')
+        for stdin in ('\n', '/dev/blueprint-test\nERASE\n', '/dev/blueprint-test\nERASE /dev/other\n'):
+            p = shell(body, stdin)
+            self.assertNotEqual(p.returncode, 0)
+            self.assertNotIn('AUTHORIZED', p.stdout)
+        p = shell(body, '/dev/blueprint-test\nERASE /dev/blueprint-test\n')
+        self.assertEqual(p.returncode, 0, p.stderr)
+        p = shell(body, '/dev/blueprint-test\n', {'LABEL': 'ARCH-ESP'})
+        self.assertEqual(p.returncode, 41)
+        self.assertIn('resume', p.stderr)
+
+    def test_destructive_dispatch_order_and_resume_exclusion(self):
+        text = (ROOT / 'scripts/installer/iso.sh').read_text()
+        flow = text.split('install_live() {', 1)[1].split('read_journal()', 1)[0]
         self.assertLess(flow.index('resolve_packages'), flow.index('select_disk'))
-        self.assertIn('[[ $answer == "ERASE $DISK" ]]', self.iso)
-        self.assertIn('[[ $(lsblk -dnro TRAN "$DISK") != usb ]]', self.iso)
-        self.assertIn('Selected disk contains mounted partitions', self.iso)
-        self.assertIn('Selected disk contains active swap', self.iso)
-        self.assertIn('Active storage mapping', self.iso)
+        self.assertLess(flow.index('select_disk'), flow.index('sgdisk --zap-all'))
+        resume = text.split('resume_iso() {', 1)[1].split('show_plan()', 1)[0]
+        for unsafe in ('sgdisk', 'luksFormat', 'mkfs.', 'install_live'):
+            self.assertNotIn(unsafe, resume)
 
-    def test_target_trust_and_luks_proofs(self):
-        self.assertIn('rd.luks.name=', self.target)
-        self.assertIn('default_uki=', self.target)
-        self.assertIn('sbctl enroll-keys -m -f', self.target)
-        self.assertIn('efibootmgr -c', self.target)
-        self.assertIn('passwd root', self.target)
-        self.assertIn('passwd asyraf', self.target)
-        self.assertIn('passwd guest', self.target)
-        self.assertIn('FIRST_BOOT=REQUIRED', self.target)
 
-    def test_guest_openbox_syntax_and_only_two_launchers(self):
-        # Validate the exact XML heredoc that postboot will deploy.
-        start = "sudo tee /home/guest/.config/openbox/rc.xml >/dev/null <<'XML'\n"
-        xml = self.post.split(start, 1)[1].split('\nXML\n', 1)[0]
-        root = ET.fromstring(xml)
-        ns = '{http://openbox.org/3.4/rc}'
-        self.assertEqual(root.tag, ns + 'openbox_config')
-        commands = [x.text for x in root.iter(ns + 'command')]
-        self.assertEqual(commands, ['brave', 'thunar'])
-        self.assertIn('Guest cannot be an administrator', self.target)
-        self.assertIn('GUEST_NOSUDO', self.post)
+class ResumeAndSnapshot(unittest.TestCase):
+    def test_failed_pacstrap_or_chroot_never_advances_phase(self):
+        for step, expected in (('pacstrap', 'ROOT_READY'), ('arch-chroot', 'BOOTSTRAPPED')):
+            with self.subTest(step=step), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                journal = root / 'journal'
+                journal.mkdir()
+                (journal / 'phase').write_text(expected + '\n')
+                p = shell(iso(f'''
+JOURNAL={str(journal)!r}
+TARGET_ROOT={str(root)!r}
+NATIVE=(base)
+DISK=/dev/fake
+LUKS=/dev/fake2
+pacstrap() {{ exit 51; }}
+arch-chroot() {{ exit 52; }}
+phase() {{ echo FALSE_CHECKPOINT; }}
+systemctl() {{ echo FALSE_REBOOT; }}
+continue_iso
+'''))
+                self.assertEqual(p.returncode, 51 if step == 'pacstrap' else 52)
+                self.assertEqual((journal / 'phase').read_text().strip(), expected)
+                self.assertNotIn('FALSE_', p.stdout)
 
-    def test_proof_needs_post_enrollment_reboot(self):
-        self.assertIn('tpm-enrollment-boot-id', self.post)
-        self.assertIn('TPM_REBOOTED', self.post)
-        self.assertIn('bin_payloads_match', self.post)
-        self.assertIn('REPORT_FAIL=', self.post)
-        self.assertIn('REPORT_PENDING=', self.post)
-        self.assertIn('ARCH_BLUEPRINT=NOT_YET_100_PERCENT_VERIFIED', self.post)
-        self.assertIn('REPORT_FILE=', self.post)
+    def test_successful_resume_tail_never_calls_storage_creation(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / 'etc').mkdir()
+            journal = root / 'journal'
+            journal.mkdir()
+            (journal / 'phase').write_text('ROOT_READY\n')
+            p = shell(iso(f'''
+JOURNAL={str(journal)!r}
+TARGET_ROOT={str(root)!r}
+NATIVE=(base)
+DISK=/dev/fake
+LUKS=/dev/fake2
+pacstrap() {{ echo PACSTRAP; }}
+genfstab() {{ echo FSTAB; }}
+stage_source() {{ echo SNAPSHOT; }}
+arch-chroot() {{ echo CHROOT; }}
+umount() {{ :; }}
+cryptsetup() {{ [[ "$1" == close ]] || exit 88; }}
+systemctl() {{ echo REBOOT; }}
+sgdisk() {{ exit 89; }}
+mkfs.ext4() {{ exit 90; }}
+continue_iso
+'''))
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual((journal / 'phase').read_text().strip(), 'CONFIGURED')
+            self.assertEqual((root / 'etc/fstab').read_text(), 'FSTAB\n')
+            self.assertLess(p.stdout.index('PACSTRAP'), p.stdout.index('CHROOT'))
+
+    def test_ambiguous_phase_fails_without_any_provider(self):
+        for phase in ('LUKS_STARTED', 'LUKS_READY', 'ROOT_STARTED', 'bogus'):
+            with tempfile.TemporaryDirectory() as td:
+                (Path(td) / 'phase').write_text(phase)
+                p = shell(iso(f'JOURNAL={td!r}\ncontinue_iso'))
+                self.assertEqual(p.returncode, 41)
+                self.assertIn('ambiguous', p.stderr)
+
+    def test_journal_is_data_never_shell(self):
+        with tempfile.TemporaryDirectory() as td:
+            marker = Path(td) / 'executed'
+            (Path(td) / 'revision').write_text(f'$(touch {marker})')
+            p = shell(iso(f'JOURNAL={td!r}\nread_journal revision'))
+            self.assertNotEqual(p.returncode, 0)
+            self.assertFalse(marker.exists())
+
+    def test_worktree_snapshot_survives_source_removal_and_omits_private_files(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            source, worktree, target = [base / x for x in ('source', 'worktree', 'target')]
+            def git(*args):
+                return subprocess.check_output(['git', *args], stderr=subprocess.DEVNULL).decode().strip()
+            git('init', '-b', 'main', str(source))
+            git('-C', str(source), 'config', 'user.name', 'Installer Test')
+            git('-C', str(source), 'config', 'user.email', 'test@example.invalid')
+            (source / 'committed').write_text('canonical\n')
+            (source / '.gitignore').write_text('.env\n')
+            git('-C', str(source), 'add', '.')
+            git('-C', str(source), 'commit', '-m', 'fixture')
+            git('-C', str(source), 'worktree', 'add', '-b', 'installer', str(worktree))
+            (worktree / '.env').write_text('SECRET_SENTINEL')
+            git('-C', str(source), 'remote', 'add', 'origin', 'https://TOKEN_SENTINEL@github.com/owner/repo.git')
+            p = shell(f'source {str(ROOT / "scripts/installer/common.sh")!r}\nsnapshot_checkout {str(worktree)!r} {str(target)!r}')
+            self.assertEqual(p.returncode, 0, p.stderr)
+            shutil.rmtree(source)
+            shutil.rmtree(worktree)
+            self.assertEqual(git('-C', str(target), 'show', 'HEAD:committed'), 'canonical')
+            self.assertEqual(git('-C', str(target), 'remote', 'get-url', 'origin'), 'https://github.com/Asyraf2003/arch-blueprint.git')
+            self.assertFalse((target / '.env').exists())
+            self.assertNotIn('TOKEN_SENTINEL', (target / '.git/config').read_text())
+            self.assertEqual(git('-C', str(target), 'fsck', '--full'), '')
+
+    def test_postboot_failure_stops_before_any_later_phase(self):
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / 'pending').touch()
+            p = shell(post(f'''
+STATE={td!r}
+packages() {{ return 57; }}
+tpm_enroll() {{ echo FALSE_TPM; }}
+payloads() {{ echo FALSE_PAYLOADS; }}
+install_resume
+'''))
+            self.assertEqual(p.returncode, 57, p.stderr)
+            self.assertNotIn('FALSE_', p.stdout)
+            self.assertTrue((Path(td) / 'pending').exists())
+
+
+class PayloadAndSecurity(unittest.TestCase):
+    def test_all_bin_and_special_targets_map_canonically(self):
+        mapping = payloads.entries(ROOT, Path('/home/test'))
+        by_source = {str(source.relative_to(ROOT)): destination for _, source, destination, _ in mapping}
+        for source in (ROOT / 'desired/host/zenbook/bin').iterdir():
+            expected = '.local/bin' if source.name in ('ds', 'secure-launch') else 'bin'
+            self.assertEqual(by_source[str(source.relative_to(ROOT))], Path('/home/test') / expected / source.name)
+        self.assertEqual(len(by_source), len(mapping))
+
+    def test_payload_bytes_modes_and_symlink_ancestors(self):
+        with tempfile.TemporaryDirectory() as td:
+            source, dest = Path(td) / 'source', Path(td) / 'dest'
+            source.write_text('canonical')
+            dest.write_text('canonical')
+            dest.chmod(0o755)
+            self.assertTrue(payloads.matches('home', source, dest, 0o755))
+            dest.chmod(0o644)
+            self.assertFalse(payloads.matches('home', source, dest, 0o755))
+            dest.chmod(0o755)
+            dest.write_text('drift')
+            self.assertFalse(payloads.matches('home', source, dest, 0o755))
+            dest.unlink()
+            dest.symlink_to(source)
+            self.assertFalse(payloads.matches('home', source, dest, 0o644))
+            parent = Path(td) / 'link'
+            parent.symlink_to(Path(td), target_is_directory=True)
+            self.assertFalse(payloads.no_symlinks(parent / 'new'))
+
+    def test_pending_profile_preserves_first_login_handoff(self):
+        mapping = payloads.entries(ROOT, Path('/home/test'), True)
+        self.assertIn(Path('/home/test/.bash_profile.canonical'), [x[2] for x in mapping])
+        self.assertNotIn(Path('/home/test/.bash_profile'), [x[2] for x in mapping])
+
+    def test_guest_exact_xml(self):
+        text = (ROOT / 'scripts/installer/postboot.sh').read_text()
+        xml = text.split("sudo tee /home/guest/.config/openbox/rc.xml >/dev/null <<'XML'\n", 1)[1].split('\nXML\n', 1)[0]
+        tree = ET.fromstring(xml)
+        self.assertEqual([x.text for x in tree.iter('{http://openbox.org/3.4/rc}command')], ['brave', 'thunar'])
+
+    def test_howdy_semantic_gate_and_fallback(self):
+        valid = 'auth required pam_nologin.so\nauth sufficient pam_howdy.so\nauth include system-local-login\n'
+        self.assertTrue(runtime.pam_valid(valid, 'system-local-login', True))
+        for candidate in (valid.replace('auth required pam_nologin.so\n', ''),
+                          valid.replace('auth required pam_nologin.so\n', '') + 'auth required pam_nologin.so\n',
+                          valid + 'auth sufficient pam_howdy.so\n',
+                          valid.replace('auth include system-local-login', '# auth include system-local-login'),
+                          valid.replace('auth sufficient', '# auth sufficient')):
+            self.assertFalse(runtime.pam_valid(candidate, 'system-local-login', True))
+
+    def test_mutator_refuses_all_files_if_any_pam_anchor_ambiguous(self):
+        script = (ROOT / 'scripts/installer/postboot.sh').read_text().split("    sudo python3 - <<'PY'\n", 1)[1].split('\nPY\n', 1)[0]
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            sudo, login = root / 'sudo', root / 'login'
+            sudo.write_text('auth include system-auth\n')
+            login.write_text('auth required pam_nologin.so\nauth include system-local-login\nauth include system-local-login\n')
+            before = sudo.read_bytes(), login.read_bytes()
+            script = script.replace('/var/lib/arch-blueprint-install/pam-backup', str(root / 'backup')).replace('/etc/pam.d/sudo', str(sudo)).replace('/etc/pam.d/login', str(login))
+            p = subprocess.run(['python3', '-c', script], capture_output=True)
+            self.assertNotEqual(p.returncode, 0)
+            self.assertEqual(before, (sudo.read_bytes(), login.read_bytes()))
+
+
+class PrivateRecovery(unittest.TestCase):
+    def test_paths_and_repositories_reject_traversal(self):
+        for path in ('', '/etc/shadow', '../x', 'projects/../x', 'a//b', 'a/./b'):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                private.relative(path)
+        for repo in ('../repo', 'owner/..', 'https://github.com/owner/repo', 'owner/repo\tother', '-owner/repo'):
+            with self.subTest(repo=repo), self.assertRaises(ValueError):
+                private.repository(repo)
+
+    def test_none_is_explicit_and_invalidated_by_input_change(self):
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            config = home / '.config/arch-blueprint'
+            config.mkdir(parents=True)
+            (config / 'projects.list').write_text('owner/project\n')
+            (config / 'private-recovery.tsv').write_text('# explicit inputs\n')
+            with self.assertRaises(OSError):
+                private.run('verify', home)
+            private.run('none', home)
+            private.run('verify', home)
+            receipt = home / '.local/state/arch-blueprint-install/private-receipt.json'
+            self.assertEqual(receipt.stat().st_mode & 0o777, 0o600)
+            (config / 'projects.list').write_text('owner/other\n')
+            with self.assertRaises(ValueError):
+                private.run('verify', home)
+
+    def test_project_collision_and_unselected_secret_destination(self):
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            config = home / '.config/arch-blueprint'
+            config.mkdir(parents=True)
+            projects, maps = config / 'projects.list', config / 'private-recovery.tsv'
+            projects.write_text('first/name\nsecond/name\n')
+            maps.write_text('')
+            with self.assertRaises(ValueError):
+                private.inputs(home)
+            projects.write_text('owner/project\n')
+            for content in ('owner/secrets\t.env\tprojects/other/.env\n', 'owner/secrets\t.env\tprojects/project/.env\textra\n'):
+                maps.write_text(content)
+                with self.assertRaises(ValueError):
+                    private.inputs(home)
+
+    def test_errors_do_not_echo_provider_secret_body(self):
+        result = subprocess.CompletedProcess([], 1, b'PLAINTEXT_SECRET', b'PLAINTEXT_SECRET')
+        with mock.patch.object(private.subprocess, 'run', return_value=result):
+            with self.assertRaises(ValueError) as error:
+                private.command('gh', 'api', 'fixture')
+        self.assertNotIn('PLAINTEXT_SECRET', str(error.exception))
+
+
+class ExternalInputs(unittest.TestCase):
+    def test_explicit_files_are_resumable_and_missing_or_drift_blocks_verify(self):
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td) / 'home'
+            home.mkdir()
+            sources = []
+            for number, (_, _, mode) in enumerate(external.required(ROOT)):
+                path = Path(td) / f'source{number}'
+                path.write_text('#!/bin/bash\nexit 0\n' if mode == 0o755 else 'explicit recovered artifact\n')
+                sources.append(str(path))
+            with self.assertRaises(OSError):
+                external.run('verify', ROOT, home)
+            with mock.patch('builtins.input', side_effect=sources), contextlib.redirect_stdout(io.StringIO()):
+                external.run('apply', ROOT, home)
+                external.run('verify', ROOT, home)
+            name, relative, permissions = next(external.required(ROOT))
+            target = home / relative
+            target.write_text('drift')
+            with self.assertRaises(ValueError):
+                external.run('verify', ROOT, home)
+            with self.assertRaises(ValueError):
+                external.run('apply', ROOT, home)
+            self.assertEqual(target.read_text(), 'drift')
+
+
+class FinalReport(unittest.TestCase):
+    def all_checks(self):
+        return [{'category': category, 'name': name, 'status': 'PASS'} for name, category in report.REQUIRED_CHECKS.items()]
+
+    def test_ready_requires_every_category(self):
+        self.assertEqual(report.summarize(self.all_checks())['final'], 'READY')
+        for category in report.CATEGORIES:
+            with self.subTest(category=category):
+                checks = [c for c in self.all_checks() if c['category'] != category]
+                self.assertEqual(report.summarize(checks)['final'], 'PARTIAL')
+
+    def test_unknown_or_failure_blocks_ready(self):
+        for status, final in (('UNVERIFIED', 'PARTIAL'), ('FAIL', 'FAILED')):
+            for category in report.CATEGORIES:
+                checks = self.all_checks() + [{'category': category, 'name': 'missing', 'status': status}]
+                self.assertEqual(report.summarize(checks)['final'], final)
+
+    def test_reports_private_and_welcome_only_when_ready(self):
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td)
+            findings = state / 'findings'
+            for complete in (False, True):
+                checks = self.all_checks() if complete else [c for c in self.all_checks() if c['category'] != 'UPDATE_COMPATIBILITY']
+                findings.write_text(''.join(f"{c['category']}\t{c['name']}\t{c['status']}\n" for c in checks))
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(report.write(findings, state), complete)
+                for suffix in ('txt', 'json'):
+                    self.assertEqual((state / f'installation-report.{suffix}').stat().st_mode & 0o777, 0o600)
+                self.assertEqual('Welcome asyraf to Arch Linux' in (state / 'installation-report.txt').read_text(), complete)
+
+    def test_duplicate_evidence_refused(self):
+        with tempfile.TemporaryDirectory() as td:
+            findings = Path(td) / 'findings'
+            findings.write_text('BOOT\tboot\tPASS\nBOOT\tboot\tPASS\n')
+            with self.assertRaises(ValueError):
+                report.write(findings, Path(td))
+
+
+class MountedResume(unittest.TestCase):
+    def test_adopts_only_matching_recorded_mounts(self):
+        for mismatch in (False, True):
+            with self.subTest(mismatch=mismatch), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                journal = root / 'boot/arch-blueprint-install'
+                journal.mkdir(parents=True)
+                revision = subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD']).decode().strip()
+                fields = {'phase': 'BOOTSTRAPPED', 'root-uuid': 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+                          'luks-uuid': 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee',
+                          'esp-partuuid': 'cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee',
+                          'luks-partuuid': 'dddddddd-bbbb-cccc-dddd-eeeeeeeeeeee', 'revision': revision}
+                for name, value in fields.items():
+                    (journal / name).write_text(value + '\n')
+                p = shell(iso(f'''
+TARGET_ROOT={str(root)!r}
+mountpoint() {{ :; }}
+findmnt() {{
+    case "$*" in
+        '-nro MAJ:MIN '*) echo 253:0 ;;
+        '-nro UUID '*) echo {'wrong-identity' if mismatch else fields['root-uuid']} ;;
+        '-nro SOURCE '*) echo /dev/fake1 ;;
+        *) exit 89 ;;
+    esac
+}}
+lsblk() {{
+    case "$*" in
+        '-dnro MAJ:MIN '*) echo 253:0 ;;
+        '-dnro PKNAME '*) echo fake ;;
+        *) exit 89 ;;
+    esac
+}}
+blkid() {{
+    case "${{@: -1}}" in
+        /dev/fake1) echo {fields['esp-partuuid']} ;;
+        /dev/fake2) echo {fields['luks-partuuid']} ;;
+        *) exit 89 ;;
+    esac
+}}
+cryptsetup() {{
+    case "$1" in
+        status) echo ' device: /dev/fake2' ;;
+        luksUUID) echo {fields['luks-uuid']} ;;
+        *) exit 89 ;;
+    esac
+}}
+arch-chroot() {{ echo RESUMED_CHROOT; }}
+umount() {{ :; }}
+# Only closing the already-verified mapping is allowed after the mocked chroot.
+continue_iso() {{ echo RESUMED_VERIFIED_TARGET; }}
+resume_mounted
+'''))
+                self.assertEqual(p.returncode, 41 if mismatch else 0, p.stderr)
+                self.assertEqual('RESUMED_VERIFIED_TARGET' in p.stdout, not mismatch)
+
+    def test_iso_resume_selects_resume_without_reformat(self):
+        # Dispatch the real resume entry: an existing mount must enter adoption,
+        # never the fresh-disk preparation or destructive installation path.
+        p = shell(iso('''
+check() { :; }
+installer_lock() { :; }
+mountpoint() { :; }
+resume_mounted() { echo VERIFIED_MOUNTED_RESUME; }
+prepare_mountpoint() { exit 90; }
+install_live() { exit 91; }
+resume_iso
+'''))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn('VERIFIED_MOUNTED_RESUME', p.stdout)
+
+
+class PrivateFileIntegration(unittest.TestCase):
+    def test_real_git_private_file_restore_and_drift(self):
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td) / 'home'
+            project = home / 'projects/project'
+            source = Path(td) / 'private-source'
+            for checkout, name in ((project, 'owner/project'), (source, 'owner/secrets')):
+                checkout.mkdir(parents=True)
+                def git(*args):
+                    return subprocess.check_output(['git', '-C', str(checkout), *args], stderr=subprocess.DEVNULL)
+                git('init', '-b', 'main')
+                git('config', 'user.name', 'Installer Test')
+                git('config', 'user.email', 'test@example.invalid')
+                git('remote', 'add', 'origin', f'https://github.com/{name}.git')
+                if checkout == project:
+                    (checkout / '.gitignore').write_text('.env\n')
+                else:
+                    (checkout / '.env').write_text('PRIVATE_SENTINEL=value\n')
+                git('add', '.')
+                git('commit', '-m', 'fixture')
+            config = home / '.config/arch-blueprint'
+            config.mkdir(parents=True)
+            (config / 'projects.list').write_text('owner/project\n')
+            (config / 'private-recovery.tsv').write_text('owner/secrets\t.env\tprojects/project/.env\n')
+            original = private.command
+            def provider(*args):
+                if args[:3] == ('gh', 'repo', 'view'):
+                    return b'PRIVATE\n'
+                if args[:3] == ('gh', 'repo', 'clone'):
+                    subprocess.run(['git', 'clone', '--no-local', str(source), args[-1]], check=True, capture_output=True)
+                    subprocess.run(['git', '-C', args[-1], 'remote', 'set-url', 'origin', 'https://github.com/owner/secrets.git'], check=True)
+                    return b''
+                return original(*args)
+            with mock.patch.object(private, 'command', side_effect=provider):
+                private.run('apply', home)
+                private.run('verify', home)
+                private.run('apply', home)  # retry is idempotent
+                destination = project / '.env'
+                self.assertEqual(destination.read_text(), 'PRIVATE_SENTINEL=value\n')
+                self.assertEqual(destination.stat().st_mode & 0o777, 0o600)
+                destination.write_text('local divergence\n')
+                with self.assertRaises(ValueError):
+                    private.run('verify', home)
+                with self.assertRaises(ValueError):
+                    private.run('apply', home)
+                self.assertEqual(destination.read_text(), 'local divergence\n')
+                destination.unlink()
+                destination.symlink_to(source / '.env')
+                with self.assertRaises(ValueError):
+                    private.run('apply', home)
+
+
+class BinaryAndProof(unittest.TestCase):
+    def test_pe_payload_uses_virtual_length_and_rejects_bad_bounds(self):
+        data = bytearray(512)
+        struct.pack_into('<I', data, 0x3c, 64)
+        data[64:68] = b'PE\0\0'
+        struct.pack_into('<H', data, 70, 1)
+        struct.pack_into('<H', data, 84, 0)
+        data[88:96] = b'.uname\0\0'
+        struct.pack_into('<I', data, 96, 5)
+        struct.pack_into('<II', data, 104, 16, 256)
+        data[256:261] = b'7.2\0\n'
+        with tempfile.TemporaryDirectory() as td:
+            image = Path(td) / 'uki'
+            image.write_bytes(data)
+            self.assertEqual(runtime.pe_section(image, '.uname'), b'7.2\0\n')
+            with self.assertRaises(ValueError):
+                runtime.pe_section(image, '.linux')
+            struct.pack_into('<I', data, 96, 17)
+            image.write_bytes(data)
+            with self.assertRaises(ValueError):
+                runtime.pe_section(image, '.uname')
+
+    def test_missing_individual_critical_check_blocks_ready(self):
+        all_checks = FinalReport().all_checks()
+        for name in report.REQUIRED_CHECKS:
+            with self.subTest(name=name):
+                checks = [c for c in all_checks if c['name'] != name]
+                self.assertEqual(report.summarize(checks)['final'], 'PARTIAL')
+
+    def test_runtime_acceptance_rechecks_current_fingerprint(self):
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / 'runtime-accepted.sha256').write_text('old-proof\n')
+            p = shell(post(f'''STATE={td!r}
+python3() {{ echo new-current-fingerprint; }}
+acceptance_current
+'''))
+            self.assertNotEqual(p.returncode, 0)
+
+    def test_failed_snapshot_provider_never_looks_successful_in_if_context(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = shell(f'''source {str(ROOT / 'scripts/installer/common.sh')!r}
+git() {{ if [[ $* == *rev-parse* ]]; then echo abc; else return 55; fi; }}
+if snapshot_checkout /source {str(Path(td) / 'target')!r}; then echo FALSE_PASS; else echo REFUSED; fi
+''')
+            self.assertEqual(p.returncode, 0)
+            self.assertIn('REFUSED', p.stdout)
+            self.assertNotIn('FALSE_PASS', p.stdout)
+
+
+class SimulatedISO(unittest.TestCase):
+    def test_fresh_pacstrap_failure_then_resume_never_formats_twice(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            root = base / 'target'
+            log = base / 'calls'
+            mocks = f'''
+TARGET_ROOT={str(root)!r}
+ISO_RUNTIME={td!r}
+LOG={str(log)!r}
+check() {{ :; }}
+setup_mode() {{ :; }}
+is_block() {{ :; }}
+select_disk() {{ DISK=/dev/blueprint-simulation; }}
+stage_source() {{ echo snapshot >> "$LOG"; }}
+findmnt() {{
+    case "$*" in
+      '-rn -o TARGET') echo / ;;
+      '-nro MAJ:MIN '*) echo 253:0 ;;
+      '-nro UUID '*) echo aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee ;;
+      '-nro SOURCE '*) echo /dev/blueprint-simulation1 ;;
+      *) return 96 ;;
+    esac
+}}
+# Override only the provider-facing preparation; the real phase engine follows.
+prepare_mountpoint() {{ mkdir -p "$TARGET_ROOT"; }}
+mountpoint() {{ :; }}
+lsblk() {{
+    case "$*" in
+      '-pnro PATH,PARTN '*) printf '/dev/blueprint-simulation1 1\\n/dev/blueprint-simulation2 2\\n' ;;
+      '-dnro MAJ:MIN '*) echo 253:0 ;;
+      '-dnro PKNAME '*) echo blueprint-simulation ;;
+      *) return 96 ;;
+    esac
+}}
+blkid() {{
+    case "$*" in
+      '-s PARTUUID -o value /dev/blueprint-simulation1') echo cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee ;;
+      '-s PARTUUID -o value /dev/blueprint-simulation2') echo dddddddd-bbbb-cccc-dddd-eeeeeeeeeeee ;;
+      '-s UUID -o value /dev/mapper/cryptroot') echo aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee ;;
+      *) return 96 ;;
+    esac
+}}
+pacman() {{ echo "pacman $1" >> "$LOG"; }}
+sgdisk() {{ echo "sgdisk $1" >> "$LOG"; }}
+partprobe() {{ :; }}
+udevadm() {{ :; }}
+mkfs.fat() {{ echo mkfs.fat >> "$LOG"; }}
+mkfs.ext4() {{ echo mkfs.ext4 >> "$LOG"; }}
+cryptsetup() {{
+    case "$1" in
+      luksUUID) echo bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee ;;
+      status) echo ' device: /dev/blueprint-simulation2' ;;
+      *) echo "cryptsetup $1" >> "$LOG" ;;
+    esac
+}}
+mount() {{
+    if [[ $1 == --move ]]; then
+      cp -a "$2/." "$3/"
+      rm -rf "$2/arch-blueprint-install"
+    fi
+}}
+pacstrap() {{
+    echo pacstrap >> "$LOG"
+    [[ ${{FAIL_PACSTRAP:-0}} != 1 ]] || return 55
+    mkdir -p "$TARGET_ROOT/etc"
+}}
+genfstab() {{ echo 'simulated-fstab'; }}
+arch-chroot() {{ echo chroot >> "$LOG"; }}
+umount() {{ echo umount >> "$LOG"; }}
+systemctl() {{ echo reboot >> "$LOG"; }}
+'''
+            p = shell(iso(mocks + '\ninstall_live'), env={'FAIL_PACSTRAP': '1'})
+            self.assertEqual(p.returncode, 55, p.stderr)
+            journal = root / 'boot/arch-blueprint-install/phase'
+            self.assertEqual(journal.read_text().strip(), 'ROOT_READY')
+            self.assertNotIn('chroot', log.read_text())
+            p = shell(iso(mocks + '\nresume_mounted'))
+            self.assertEqual(p.returncode, 0, p.stderr)
+            calls = log.read_text().splitlines()
+            self.assertEqual(calls.count('sgdisk --zap-all'), 1)
+            self.assertEqual(calls.count('mkfs.ext4'), 1)
+            self.assertEqual(calls.count('mkfs.fat'), 1)
+            self.assertEqual(calls.count('cryptsetup luksFormat'), 1)
+            self.assertEqual(calls.count('pacstrap'), 2)
+            self.assertEqual(calls.count('chroot'), 1)
+            self.assertEqual(calls.count('reboot'), 1)
+            self.assertEqual(journal.read_text().strip(), 'CONFIGURED')
 
 
 if __name__ == '__main__':
