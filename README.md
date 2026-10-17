@@ -20,6 +20,7 @@ gh repo clone Asyraf2003/arch-blueprint
 cd arch-blueprint
 git switch feat/one-command-clean-installer
 bash install check
+bash install plan   # see the scheme; read-only
 bash install
 ```
 
@@ -27,19 +28,23 @@ After a device-specific ERASE confirmation, the installer partitions the selecte
 creates a 2 GiB ESP and LUKS2/ext4 root, installs native packages, creates root/asyraf/guest,
 configures direct signed UKIs, then creates the first-login continuation.
 The process will **destroy every existing partition** on the selected disk.
-After successful target configuration, unmount /mnt, close cryptroot and reboot.
+After successful target configuration, unmount /mnt and close cryptroot. Enable Secure Boot
+in the Zenbook UEFI firmware after successful sbctl key enrollment, then boot the new Arch.
 At the TTY log in as asyraf; the initial Bash profile runs postboot setup automatically.
+The first-login flow prompts for Wi-Fi if no connection is active.
 Failures remain resumable by running `bash install resume` in the checkout.
 
 Postboot applies accepted Openbox payloads and host reconcilers, installs AUR/development
-packages and Codex CLI, and requests SSH/rclone recovery from Bitwarden. It does not guess private projects.
+packages and Codex CLI, restores the private `Asyraf2003/vault` service after explicit
+old-server-off/USB-recovery confirmation, and requests SSH/rclone recovery from Bitwarden. It does not guess private projects.
 List desired projects in `~/.config/arch-blueprint/projects.list` (one owner/repo per line).
 Private environment files must be explicitly mapped in
 `~/.config/arch-blueprint/private-recovery.tsv` as three tab-separated values:
 `owner/repo`, `path/in/private/repo`, and `projects/target/.env`.
 Do not commit these private mappings or `.env` values to this Git repository.
 
-After postboot finishes, run `startx` and open a terminal inside Openbox:
+After postboot finishes, reboot once more to validate TPM2 automatic root unlock,
+then run `startx` and open a terminal inside Openbox:
 
 ```bash
 cd ~/projects/arch/arch-blueprint
@@ -47,6 +52,9 @@ bash install verify
 # After personally checking the accepted hardware and UX:
 bash install verify --accept
 ```
+
+The final acceptance step asks you to confirm that the second boot unlocked LUKS automatically.
+Never discard the external LUKS recovery passphrase or the Vaultwarden recovery USB.
 
 The final assessment is retained at `~/.local/state/arch-blueprint-install/installation-report.txt` (mode `0600`).
 
