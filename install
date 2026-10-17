@@ -28,9 +28,10 @@ check() {
 }
 usage() {
     cat <<'HELP'
-Usage: bash install [check|resume|verify]
+Usage: bash install [check|plan|resume|verify]
   (no arguments)  Guided clean install from official Arch ISO
   check           Read-only preflight
+  plan            Read-only package and disk plan
   resume          First-login workstation configuration
   verify          Read-only assessment
 CAUTION: target disk contents are destroyed only after typing ERASE <device>.
@@ -45,6 +46,25 @@ select_disk() {
     [[ -b $DISK && $DISK == /dev/* ]] || fail 'Invalid block device'
     [[ $(lsblk -dnro TYPE "$DISK") == disk ]] || fail 'Select a whole disk'
     [[ ! -e /mnt/etc/fstab ]] || fail 'Another installation is mounted at /mnt'
+    [[ $(lsblk -dnro TRAN "$DISK") != usb ]] || fail 'Refusing USB media (Ventoy safety)'
+    local bytes
+    bytes=$(lsblk -dnbo SIZE "$DISK")
+    [[ $bytes =~ ^[0-9]+$ ]] || fail 'Cannot determine disk size'
+    ((bytes >= 68719476736)) || fail 'Disk is smaller than 64 GiB; refusing dangerous target'
+    # Mounted filesystems are not the only active consumers: open crypt/LVM
+    # and swap also make a target unsafe for whole-disk repartitioning.
+    local name type swapdev
+    while read -r name type; do
+        case "$type" in
+            crypt|lvm|raid*|md|swap) fail "Active storage mapping on $DISK: $name ($type)" ;;
+        esac
+    done < <(lsblk -nrpo NAME,TYPE "$DISK")
+    while read -r swapdev; do
+        [[ -z $swapdev ]] && continue
+        if lsblk -nrpo NAME "$DISK" | grep -Fxq -- "$swapdev"; then
+            fail "Selected disk contains active swap: $swapdev"
+        fi
+    done < <(swapon --noheadings --raw --output NAME 2>/dev/null || :)
     if lsblk -nrpo MOUNTPOINTS "$DISK" | grep -q '[^[:space:]]'; then
         fail 'Selected disk contains mounted partitions, possibly the Ventoy USB'
     fi
@@ -54,13 +74,32 @@ select_disk() {
     read -r -p "Type exactly ERASE $DISK to proceed: " answer
     [[ $answer == "ERASE $DISK" ]] || fail 'Erasure cancelled'
 }
-install_live() {
-    check
-    info 'Checking official package availability before disk writes'
+resolve_packages() {
+    info 'Checking official package availability without disk writes'
     mapfile -t NATIVE < <(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$REPO/desired/host/zenbook/packages/native.txt")
     [[ -n ${NATIVE[0]:-} ]] || fail 'Native package manifest empty'
     pacman -Sp --noconfirm -- "${NATIVE[@]}" zram-generator tpm2-tss >/dev/null ||
         fail 'Native packages unavailable (check mirrors/ISO)'
+    printf 'NATIVE_PACKAGE_COUNT=%s\\n' "${#NATIVE[@]}"
+}
+show_plan() {
+    check
+    resolve_packages
+    printf '\\nDISKS (no default):\\n'
+    lsblk -d -o NAME,PATH,SIZE,MODEL,TRAN,TYPE
+    cat <<'PLAN'
+PLAN=READ_ONLY
+TARGET=ASUS UM3406GA
+LAYOUT=GPT ESP(2GiB vfat) LUKS2(ext4 remainder)
+BOOT=direct UKI linux+linux-lts /boot/EFI/Linux
+SECURITY=root+operator+guest passwords; Secure Boot enrollment gated
+POSTBOOT=network, TPM2, package adapters, Openbox, Bitwarden, GitHub projects
+ERASE=NOT_PERFORMED
+PLAN
+}
+install_live() {
+    check
+    resolve_packages
     select_disk
     sgdisk --zap-all "$DISK"
     sgdisk -n 1:0:+2G -t 1:ef00 -c 1:ARCH-ESP "$DISK"
@@ -94,6 +133,7 @@ mode=${1:-apply}
 case "$mode" in
     apply|install) [[ $# -le 1 ]] || fail 'Bad arguments'; install_live ;;
     check) [[ $# -eq 1 ]] || fail 'Bad arguments'; check ;;
+    plan) [[ $# -eq 1 ]] || fail 'Bad arguments'; show_plan ;;
     resume|verify) shift; exec bash "$REPO/scripts/installer/postboot.sh" "$mode" "$@" ;;
     help|-h|--help) usage ;;
     *) usage; exit 64 ;;
