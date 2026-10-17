@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Arch Blueprint first-install entrypoint. Always confirm destructive writes.
+set -Eeuo pipefail
+umask 077
+REPO=$(cd -- "$(dirname -- "$0")" && pwd -P)
+fail() { printf 'ARCH_INSTALL=FAIL: %s\n' "$*" >&2; exit 1; }
+info() { printf '\n==> %s\n' "$*"; }
+need() { command -v "$1" >/dev/null || fail "Missing command: $1"; }
+efi_flag() {
+    local p
+    p=$(compgen -G "/sys/firmware/efi/efivars/$1-*" | head -n1 || :)
+    [[ -n $p ]] || fail "UEFI flag $1 missing"
+    od -An -tu1 -j4 -N1 "$p" | tr -d '[:space:]'
+}
+check() {
+    [[ -d /run/archiso && -f /etc/arch-release ]] || fail 'Boot official Arch ISO through Ventoy'
+    [[ $EUID -eq 0 ]] || fail 'Run as root in ISO'
+    [[ -d /sys/firmware/efi/efivars ]] || fail 'UEFI required'
+    local model
+    model=$(cat /sys/class/dmi/id/product_name 2>/dev/null || :)
+    [[ $model == *UM3406GA* ]] || fail "Unexpected hardware: $model"
+    for cmd in git lsblk sgdisk partprobe udevadm cryptsetup mkfs.fat mkfs.ext4 pacstrap arch-chroot genfstab efibootmgr od blkid; do need "$cmd"; done
+    [[ -f $REPO/scripts/installer/target.sh && -f $REPO/scripts/installer/postboot.sh ]] ||
+        fail 'Incomplete installer checkout'
+    [[ $(efi_flag SetupMode) == 1 && $(efi_flag SecureBoot) == 0 ]] ||
+        fail 'Set Secure Boot to Setup Mode in UEFI before installing; no disk changed'
+    info 'PREFLIGHT=PASS (Arch ISO, UM3406GA, UEFI Setup Mode)'
+}
+usage() {
+    cat <<'HELP'
+Usage: bash install [check|resume|verify]
+  (no arguments)  Guided clean install from official Arch ISO
+  check           Read-only preflight
+  resume          First-login workstation configuration
+  verify          Read-only assessment
+CAUTION: target disk contents are destroyed only after typing ERASE <device>.
+HELP
+}
+select_disk() {
+    info 'Select a WHOLE DISK to ERASE (never defaults)'
+    lsblk -d -o NAME,PATH,SIZE,MODEL,TRAN,TYPE
+    read -r -p 'Disk (/dev/nvme0n1): ' DISK
+    [[ -n $DISK ]] || fail 'Disk not selected'
+    DISK=$(readlink -f -- "$DISK")
+    [[ -b $DISK && $DISK == /dev/* ]] || fail 'Invalid block device'
+    [[ $(lsblk -dnro TYPE "$DISK") == disk ]] || fail 'Select a whole disk'
+    [[ ! -e /mnt/etc/fstab ]] || fail 'Another installation is mounted at /mnt'
+    if lsblk -nrpo MOUNTPOINTS "$DISK" | grep -q '[^[:space:]]'; then
+        fail 'Selected disk contains mounted partitions, possibly the Ventoy USB'
+    fi
+    lsblk -o NAME,PATH,SIZE,MODEL,FSTYPE,MOUNTPOINTS "$DISK"
+    printf 'External backup, vault access, and LUKS recovery are YOUR responsibility.\n'
+    local answer
+    read -r -p "Type exactly ERASE $DISK to proceed: " answer
+    [[ $answer == "ERASE $DISK" ]] || fail 'Erasure cancelled'
+}
+install_live() {
+    check
+    info 'Checking official package availability before disk writes'
+    mapfile -t NATIVE < <(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$REPO/desired/host/zenbook/packages/native.txt")
+    [[ -n ${NATIVE[0]:-} ]] || fail 'Native package manifest empty'
+    pacman -Sp --noconfirm -- "${NATIVE[@]}" zram-generator tpm2-tss >/dev/null ||
+        fail 'Native packages unavailable (check mirrors/ISO)'
+    select_disk
+    sgdisk --zap-all "$DISK"
+    sgdisk -n 1:0:+2G -t 1:ef00 -c 1:ARCH-ESP "$DISK"
+    sgdisk -n 2:0:0 -t 2:8309 -c 2:ARCH-LUKS "$DISK"
+    partprobe "$DISK"
+    udevadm settle
+    local esp luks
+    esp=$(lsblk -pnro PATH,PARTN "$DISK" | awk '$2==1 {print $1;exit}')
+    luks=$(lsblk -pnro PATH,PARTN "$DISK" | awk '$2==2 {print $1;exit}')
+    [[ -b $esp && -b $luks ]] || fail 'Partition creation failed'
+    mkfs.fat -F32 "$esp"
+    info 'Create LUKS2 passphrase (twice, never logged)'
+    cryptsetup luksFormat --type luks2 --verify-passphrase "$luks"
+    cryptsetup open "$luks" cryptroot
+    mkfs.ext4 -F /dev/mapper/cryptroot
+    mkdir -p /mnt
+    mount /dev/mapper/cryptroot /mnt
+    mkdir -p /mnt/boot
+    mount "$esp" /mnt/boot
+    info 'pacstrap from canonical native manifest'
+    pacstrap -K /mnt "${NATIVE[@]}" zram-generator tpm2-tss
+    genfstab -U /mnt > /mnt/etc/fstab
+    mkdir -p /mnt/opt/arch-blueprint-install
+    cp -a "$REPO/." /mnt/opt/arch-blueprint-install/
+    arch-chroot /mnt /usr/bin/bash /opt/arch-blueprint-install/scripts/installer/target.sh "$DISK" "$luks"
+    info 'ARCH_BOOTSTRAP=PASS; reboot required; NOT yet READY'
+    printf 'Run after exit: umount -R /mnt ; cryptsetup close cryptroot ; reboot\n'
+    printf 'Login as asyraf at TTY; postboot setup resumes automatically.\n'
+}
+mode=${1:-apply}
+case "$mode" in
+    apply|install) [[ $# -le 1 ]] || fail 'Bad arguments'; install_live ;;
+    check) [[ $# -eq 1 ]] || fail 'Bad arguments'; check ;;
+    resume|verify) shift; exec bash "$REPO/scripts/installer/postboot.sh" "$mode" "$@" ;;
+    help|-h|--help) usage ;;
+    *) usage; exit 64 ;;
+esac
