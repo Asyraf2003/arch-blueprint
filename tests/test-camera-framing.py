@@ -21,20 +21,31 @@ loader = importlib.machinery.SourceFileLoader('framing_camera', str(ROOT/'desire
 spec = importlib.util.spec_from_loader(loader.name, loader)
 cam = importlib.util.module_from_spec(spec)
 loader.exec_module(cam)
-MODEL = ROOT/'desired/host/zenbook/camera/haarcascade_frontalface_alt2.xml'
+MODEL = ROOT/'desired/host/zenbook/camera/face_detection_yunet_2023mar.onnx'
 
 
 class FramingTests(unittest.TestCase):
+    @staticmethod
+    def detections(faces):
+        result=np.zeros((len(faces),15),np.float32)
+        if len(faces):
+            result[:,:4]=np.asarray(faces)*320/384
+            result[:,14]=.95
+        return (1,result if len(faces) else None)
+
     def tracker(self, faces=((270, 50, 38, 38),)):
         with patch.object(cam, 'FACE_MODEL', MODEL):
             result = cam.Framing(cv)
         result.detector = Mock()
-        result.detector.detectMultiScale.return_value = np.array(faces).reshape(-1, 4)
+        result.detector.detect.return_value = self.detections(faces)
         return result
 
-    def test_pinned_model_is_a_loadable_native_cascade(self):
+    def test_pinned_model_loads_and_executes_on_native_opencv(self):
         with patch.object(cam, 'FACE_MODEL', MODEL):
-            self.assertFalse(cam.Framing(cv).detector.empty())
+            tracker=cam.Framing(cv)
+        tracker.update(cv,np.zeros((216,384,3),np.uint8),0)
+        self.assertEqual(tracker.state,'SEARCHING')
+        self.assertEqual(tracker.detector.getInputSize(),(320,320))
 
     def test_corrupt_model_refuses_before_native_load(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -42,9 +53,16 @@ class FramingTests(unittest.TestCase):
             with patch.object(cam, 'FACE_MODEL', model), self.assertRaisesRegex(cam.Unavailable, 'checksum'):
                 cam.Framing(cv)
 
-    def test_missing_motion_primitive_is_unavailable_before_activation(self):
-        with patch.object(cam,'FACE_MODEL',MODEL),patch.object(cv,'calcOpticalFlowPyrLK',None), \
-                self.assertRaisesRegex(cam.Unavailable,'primitive pelacakan'):
+    def test_missing_detector_is_unavailable_before_activation(self):
+        with patch.object(cam,'FACE_MODEL',MODEL),patch.object(cv,'FaceDetectorYN_create',None), \
+                self.assertRaisesRegex(cam.Unavailable,'YuNet'):
+            cam.Framing(cv)
+
+    def test_engine_that_constructs_but_cannot_infer_refuses_preflight(self):
+        broken=Mock();broken.detect.side_effect=cv.error('incompatible engine')
+        with patch.object(cam,'FACE_MODEL',MODEL), \
+                patch.object(cv,'FaceDetectorYN_create',return_value=broken), \
+                self.assertRaisesRegex(cam.Unavailable,'engine YuNet'):
             cam.Framing(cv)
 
     def test_moving_face_is_centered_with_bounded_smooth_aspect_crop(self):
@@ -111,12 +129,11 @@ class FramingTests(unittest.TestCase):
             if i>30:positions.append(tracker.view[0])
         self.assertLess(max(positions)-min(positions),.0004)
 
-    def test_detection_is_bounded_and_loss_widens(self):
+    def test_detection_loss_widens_without_freezing_video(self):
         tracker = self.tracker(); frame=np.zeros((180,320,3),np.uint8)
         for i in range(60): tracker.update(cv,frame,i/30)
-        self.assertLessEqual(tracker.detector.detectMultiScale.call_count,16)
         self.assertLess(tracker.view[2],.8)
-        tracker.detector.detectMultiScale.return_value=[]
+        tracker.detector.detect.return_value=(1,None)
         for i in range(60,210): tracker.update(cv,frame,i/30)
         self.assertEqual(tracker.state,'LOST')
         self.assertGreater(tracker.view[2],.999)
@@ -124,52 +141,55 @@ class FramingTests(unittest.TestCase):
         fresh=np.full_like(frame,173)
         self.assertTrue(np.all(tracker.render(cv,fresh)==173))
 
-    def test_small_continuous_retreat_starts_zooming_on_next_frame(self):
+    def test_small_retreat_uses_the_next_observation_without_refresh_delay(self):
         tracker=self.tracker(((150,60,45,45),))
-        rng=np.random.default_rng(9)
-        image=np.zeros((216,384),np.uint8)
-        image[60:105,150:195]=rng.integers(0,256,(45,45),dtype=np.uint8)
-        # Band-limit the texture like a real camera: white-noise resampling
-        # otherwise violates LK's brightness-consistency assumption.
-        image=cv.GaussianBlur(image,(5,5),0)
-        frame=cv.cvtColor(image,cv.COLOR_GRAY2BGR)
-        tracker.update(cv,frame,0)
-        self.assertIsNotNone(tracker.points)
-        tracker.view=tracker.target
+        frame=np.zeros((216,384,3),np.uint8)
+        tracker.update(cv,frame,0);tracker.view=tracker.target
         before=tracker.view[2]
-        # Native optical flow detects a 2% retreat in the next frame, before
-        # another Haar detection. No accumulated distance threshold.
-        matrix=cv.getRotationMatrix2D((172.5,82.5),0,.98)
-        moved=cv.warpAffine(frame,matrix,(384,216))
-        tracker.update(cv,moved,1/30)
-        self.assertEqual(tracker.detector.detectMultiScale.call_count,1)
+        tracker.detector.detect.return_value=self.detections(((150.45,60.45,44.1,44.1),))
+        tracker.update(cv,frame,1/30)
         self.assertLess(tracker.view[2],before)
+        self.assertEqual(tracker.last_seen,1/30)
 
-    def test_optical_flow_cannot_keep_a_lost_face_alive_indefinitely(self):
-        tracker=self.tracker(((150,60,45,45),))
-        rng=np.random.default_rng(2)
-        frame=rng.integers(0,256,(216,384,3),dtype=np.uint8)
-        tracker.update(cv,frame,0)
-        tracker.detector.detectMultiScale.return_value=[]
-        for i in range(1,36): tracker.update(cv,frame,i/30)
-        self.assertEqual(tracker.state,'LOST')
-        self.assertIsNone(tracker.points)
-
-    def test_lost_optical_points_wait_for_detector_without_stopping_video(self):
-        tracker=self.tracker(((150,60,45,45),))
-        frame=np.random.default_rng(3).integers(0,256,(216,384,3),dtype=np.uint8)
-        tracker.update(cv,frame,0)
-        self.assertIsNotNone(tracker.points)
-        with patch.object(cv,'calcOpticalFlowPyrLK',return_value=(None,None,None)):
-            tracker.update(cv,frame,1/30)
-        self.assertIsNone(tracker.points)
+    def test_brief_missed_observation_does_not_widen_then_reacquire(self):
+        tracker=self.tracker(((150,60,38,38),))
+        frame=np.zeros((216,384,3),np.uint8)
+        tracker.update(cv,frame,0);tracker.view=tracker.target
+        before=tracker.view
+        tracker.detector.detect.return_value=(1,None)
+        for i in range(1,20):tracker.update(cv,frame,i/30)
+        self.assertEqual(tracker.view,before)
         self.assertEqual(tracker.state,'TRACKING')
-        self.assertEqual(tracker.render(cv,frame).shape,frame.shape)
+        tracker.detector.detect.return_value=self.detections(((150,60,38,38),))
+        tracker.update(cv,frame,20/30)
+        self.assertEqual(tracker.view,before)
+
+    def test_invalid_detector_output_never_sends_an_unvalidated_crop(self):
+        for value in (float('nan'),float('inf'),-1):
+            with self.subTest(value=value):
+                tracker=self.tracker()
+                result=self.detections(((150,60,38,38),));result[1][0,2]=value
+                tracker.detector.detect.return_value=result
+                with self.assertRaises(cam.Unavailable):
+                    tracker.update(cv,np.zeros((216,384,3),np.uint8),0)
+
+    def test_letterbox_preserves_geometry_and_ignores_faces_in_padding(self):
+        tracker=self.tracker(((150,60,38,38),));frame=np.full((216,384,3),77,np.uint8)
+        tracker.update(cv,frame,0)
+        submitted=tracker.detector.detect.call_args.args[0]
+        self.assertEqual(submitted.shape,(320,320,3))
+        self.assertTrue(np.all(submitted[:180]==77))
+        self.assertTrue(np.all(submitted[180:]==0))
+        self.assertAlmostEqual(tracker.face[2],38/384)
+        self.assertAlmostEqual(tracker.face[3],38/216)
+        tracker=self.tracker(((10,270,30,30),))
+        tracker.update(cv,frame,0)
+        self.assertEqual(tracker.state,'SEARCHING')
 
     def test_primary_nearby_face_retained_when_larger_face_appears(self):
         tracker=self.tracker(((70,50,38,38),));frame=np.zeros((180,320,3),np.uint8)
         tracker.update(cv,frame,0)
-        tracker.detector.detectMultiScale.return_value=np.array([(73,50,38,38),(260,10,80,80)])
+        tracker.detector.detect.return_value=self.detections(((73,50,38,38),(260,10,80,80)))
         tracker.update(cv,frame,.2)
         self.assertLess(tracker.face[0],.3)
 

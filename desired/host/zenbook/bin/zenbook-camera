@@ -28,8 +28,8 @@ GROUP = 'blueprint-camera'
 LABEL = 'Camera AI'
 MODEL = Path.home() / 'bin/.ai/selfie_segmenter_landscape.tflite'
 MODEL_SHA = '490e9ea734313e0de10fa0cd9e3c6133e36ea4db2b7a49bde9ef019f72796b8e'
-FACE_MODEL = MODEL.with_name('haarcascade_frontalface_alt2.xml')
-FACE_SHA = '7b0c967d9abbdfbde025eb9c786947d151b6426040d07a8f9562ed8fd90724b4'
+FACE_MODEL = MODEL.with_name('face_detection_yunet_2023mar.onnx')
+FACE_SHA = '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4'
 RGB_PATH = 'pci-0000:63:00.4-usb-0:1:1.0'
 SYSVIDEO = Path('/sys/class/video4linux')
 DEV = Path('/dev')
@@ -408,88 +408,64 @@ def portrait(cv, np, frame, probability):
 
 
 class Framing:
-    """One crop and one small previous grayscale image; no video queue."""
+    """Detect the current frame, then move one continuous crop; no video queue."""
     def __init__(self, cv):
         if hashlib.sha256(FACE_MODEL.read_bytes()).hexdigest() != FACE_SHA:
             raise Unavailable('checksum detektor bingkai salah; apply asset canonical dahulu.')
-        if not all(callable(getattr(cv, name, None)) for name in
-                   ('calcOpticalFlowPyrLK', 'estimateAffinePartial2D', 'goodFeaturesToTrack')):
-            raise Unavailable('primitive pelacakan gerak OpenCV tidak tersedia.')
-        self.detector = cv.CascadeClassifier(str(FACE_MODEL))
-        if self.detector.empty():
-            raise Unavailable('detektor bingkai CPU tidak dapat dimuat.')
+        if not callable(getattr(cv, 'FaceDetectorYN_create', None)):
+            raise Unavailable('detektor YuNet OpenCV tidak tersedia.')
+        import numpy as np
+        self.canvas = np.zeros((320, 320, 3), np.uint8)
+        try:
+            self.detector = cv.FaceDetectorYN_create(
+                str(FACE_MODEL), '', (320, 320), .75, .3, 1000,
+                cv.dnn.DNN_BACKEND_OPENCV, cv.dnn.DNN_TARGET_CPU)
+            # Some engine/version combinations construct successfully but fail
+            # at inference. Reject them before writing an ON request.
+            self.detector.detect(self.canvas)
+        except cv.error as exc:
+            raise Unavailable('engine YuNet CPU tidak kompatibel: ' + str(exc)) from exc
         self.view = (.5, .5, 1.)
         self.target = self.view
         self.previous_target = self.view
         self.speed = (0., 0., 0.)
         self.face = None
-        self.gray = self.points = None
-        self.last_seen = self.last_scan = self.last_update = None
+        self.last_seen = self.last_update = None
         self.state = 'SEARCHING'
 
     def update(self, cv, frame, now):
         height, width = frame.shape[:2]
-        small = cv.resize(frame, (384, max(1, round(height * 384 / width))))
-        gray = cv.cvtColor(small, cv.COLOR_BGR2GRAY)
-        rows, cols = gray.shape
-        flowed = False
-        if self.points is not None and self.gray is not None and self.face is not None \
-                and now - self.last_seen <= .8:
-            points, status, error = cv.calcOpticalFlowPyrLK(
-                self.gray, gray, self.points, None, winSize=(15, 15), maxLevel=2,
-                criteria=(cv.TERM_CRITERIA_EPS | cv.TERM_CRITERIA_COUNT, 15, .03))
-            matrix = None
-            if points is not None and status is not None and error is not None:
-                good = (status.ravel() == 1) & (error.ravel() < 20)
-                if int(good.sum()) >= 6:
-                    matrix, _ = cv.estimateAffinePartial2D(self.points[good], points[good], method=cv.LMEDS)
-            if matrix is not None and all(math.isfinite(float(v)) for v in matrix.ravel()):
-                scale = math.hypot(matrix[0, 0], matrix[1, 0])
-                x, y, w, h = self.face
-                px, py = (x+w/2)*cols, (y+h/2)*rows
-                cx = float(matrix[0, 0]*px + matrix[0, 1]*py + matrix[0, 2])/cols
-                cy = float(matrix[1, 0]*px + matrix[1, 1]*py + matrix[1, 2])/rows
-                if .92 <= scale <= 1.08 and abs(cx-x-w/2) < .12 and abs(cy-y-h/2) < .12:
-                    self.face = (cx-w*scale/2, cy-h*scale/2, w*scale, h*scale)
-                    self.points = points[good]
-                    flowed = True
-            if not flowed:
-                self.points = None
-        if self.last_scan is None or now - self.last_scan >= .12:
-            faces = self.detector.detectMultiScale(gray, scaleFactor=1.15,
-                                                   minNeighbors=5, minSize=(24, 24))
-            candidates = [(x / small.shape[1], y / small.shape[0],
-                           w / small.shape[1], h / small.shape[0]) for x, y, w, h in faces]
-            self.last_scan = now
-            if candidates:
-                if self.face is not None and now - self.last_seen < 1.2:
-                    old_x, old_y, old_w, old_h = self.face
-                    # Retain the nearby primary face; no biometric identity or
-                    # promise to exclude other people in the scene.
-                    face = min(candidates, key=lambda f:
-                               (f[0] + f[2]/2 - old_x - old_w/2)**2
-                               + (f[1] + f[3]/2 - old_y - old_h/2)**2)
-                else:
-                    face = max(candidates, key=lambda f: f[2] * f[3])
-                if flowed:
-                    # Correct optical drift without replacing continuous motion
-                    # with a quantized detector-box jump every fourth frame.
-                    face = tuple(.65*old + .35*new for old, new in zip(self.face, face))
-                self.face, self.last_seen = face, now
-                x, y, w, h = self.face
-                mask = gray * 0
-                x0, x1 = max(0, round(x*cols)), min(cols, round((x+w)*cols))
-                y0, y1 = max(0, round(y*rows)), min(rows, round((y+h)*rows))
-                if x1 > x0 and y1 > y0:
-                    mask[y0:y1, x0:x1] = 255
-                    self.points = cv.goodFeaturesToTrack(gray, mask=mask, maxCorners=32,
-                                                        qualityLevel=.02, minDistance=4)
-        self.gray = gray
+        ratio = min(320/width, 320/height)
+        cols, rows = max(1, round(width*ratio)), max(1, round(height*ratio))
+        # Preserve aspect ratio: the fixed ONNX input receives black padding,
+        # never a stretched face. No previous frame or motion-history image.
+        self.canvas.fill(0)
+        self.canvas[:rows, :cols] = cv.resize(frame, (cols, rows))
+        _, faces = self.detector.detect(self.canvas)
+        candidates = []
+        if faces is not None:
+            for face in faces:
+                if len(face) != 15 or not all(math.isfinite(float(v)) for v in face):
+                    raise Unavailable('output detektor bingkai tidak valid.')
+                x, y, w, h = (float(v) for v in face[:4])
+                if w <= 0 or h <= 0:
+                    raise Unavailable('ukuran wajah detektor tidak valid.')
+                if face[14] >= .75 and x < cols and y < rows and x+w > 0 and y+h > 0:
+                    candidates.append((x/cols, y/rows, w/cols, h/rows))
+        if candidates:
+            if self.face is not None and now - self.last_seen < 1.2:
+                old_x, old_y, old_w, old_h = self.face
+                # Proximity is not biometric identity or privacy isolation.
+                face = min(candidates, key=lambda f:
+                           (f[0]+f[2]/2-old_x-old_w/2)**2
+                           + (f[1]+f[3]/2-old_y-old_h/2)**2)
+            else:
+                face = max(candidates, key=lambda f: f[2]*f[3])
+            self.face, self.last_seen = face, now
         if self.last_seen is None or now - self.last_seen > .8:
             # Widen smoothly when detection is lost; never freeze an old frame.
             self.target = (.5, .5, 1.)
             self.state = 'SEARCHING' if self.last_seen is None else 'LOST'
-            self.points = None
         else:
             x, y, w, h = self.face
             size = min(1., max(2/3, h / .28))

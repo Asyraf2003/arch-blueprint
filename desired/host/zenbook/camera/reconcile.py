@@ -18,7 +18,7 @@ RULE_NAME = '71-zenbook-camera-ai.rules'
 RULE = Path('/etc/udev/rules.d') / RULE_NAME
 ASSETS = Path.home() / 'bin/.ai'
 ASSET_NAMES = ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model',
-               'haarcascade_frontalface_alt2.xml', 'framing-model.json')
+               'face_detection_yunet_2023mar.onnx', 'LICENSE.yunet', 'framing-model.json')
 STATE = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state'))) / 'arch-blueprint/camera-system'
 GROUP = 'blueprint-camera'
 RGB = 'pci-0000:63:00.4-usb-0:1:1.0'
@@ -112,7 +112,7 @@ def preflight():
     if sha(HERE / 'selfie_segmenter_landscape.tflite') != metadata['sha256']:
         raise RuntimeError('checksum model canonical salah.')
     framing = json.loads((HERE / 'framing-model.json').read_text())
-    if sha(HERE / 'haarcascade_frontalface_alt2.xml') != framing['sha256']:
+    if sha(HERE / 'face_detection_yunet_2023mar.onnx') != framing['sha256']:
         raise RuntimeError('checksum detektor bingkai canonical salah.')
     if RULE.is_symlink() or RULE.exists() and sha(RULE) != sha(HERE / RULE_NAME):
         raise RuntimeError('rule live berbeda; review drift sebelum apply.')

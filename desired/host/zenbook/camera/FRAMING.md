@@ -7,38 +7,40 @@ repeat start in the same session preserves runtime choice. Capture remains lazy:
 no physical RGB capture until an application reads Camera AI. IR/Howdy and
 physical camera ownership/permissions are unchanged. No new service/package.
 
-OpenCV Haar cascade runs on CPU, not AMD NPU. The pinned upstream 4.13.0
-frontalface_alt2 XML and framing-model.json are canonical assets. Full Intel
-license notice remains inside the XML. Existing installed OpenCV data is package
-owned under opencv5, but the pinned copy avoids changing data path/detector with
-an unrelated package update. The asset is 540616 bytes, SHA256
-7b0c967d9abbdfbde025eb9c786947d151b6426040d07a8f9562ed8fd90724b4.
-No biometric identity, enrollment, saved face image, remote model or network API.
+OpenCV YuNet FaceDetectorYN runs locally on the CPU with the OpenCV backend and
+CPU target, not AMD NPU. The pinned 2023mar ONNX weighs232589 bytes, SHA256
+8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4.
+framing-model.json pins the OpenCV Zoo revision/source; LICENSE.yunet contains
+the full upstream MIT notice. No biometric identity/enrollment, saved face
+image, remote inference or new package/service. The existing OpenCV provider
+must support this YuNet version; activation checks the hash/API and actually
+runs one empty inference before requesting ON. Missing/incompatible engines
+report UNAVAILABLE. Native OpenCV5 AUTO uses its new graph engine here; forcing
+CLASSIC through the environment failed its shape preflight and is not deployed.
+CI uses OpenCV4.13 contrib headless because Ubuntu's older system OpenCV is not
+sufficient to exercise this model; this does not install anything on the laptop.
 
-The detector reads a 384px-wide image at most once per120ms. A nearby face stays
-the primary subject while tracking; initial/reacquired subject uses largest face.
-This is proximity selection, not recognition or a promise to exclude other people.
-Target face height28% of crop, maximum1.5x digital zoom; output remains1920x1080.
-Crop/pan uses speed-adaptive low-pass smoothing and a bounded movement rate.
-A filtered target derivative raises cutoff from2Hz toward15Hz during fast motion;
-normalized movement limits are1.8 frame-width/height per second for pan and.95
-frame-scale per second for zoom. These are image coordinates, not cm/Mach.
-At rest it damps small noise, with no target extrapolation/overshoot. The
-controller is a small local 1€-style speed-adaptive filter, not a new framework.
-Rendering uses one floating-point isotropic affine sample map instead of rounding
-each ROI edge; fine pans can produce intermediate subpixel images without
-aspect/zoom steps from integer crop edges. Small movement has
-no distance deadzone: it starts adjusting on the next valid motion update.
-Between Haar detections, sparse Lucas-Kanade optical flow tracks up to32 points
-in the primary face on each processed frame. One previous384px grayscale image
-and these points are retained in memory, with no accumulated video queue.
-Detector refresh corrects drift gradually. Flow cannot extend the800ms face-loss
-window indefinitely. Missing optical primitives refuse activation before a
-request is written; lost points defer to the detector without stopping video. Face loss
-holds the last crop for800ms, then widens smoothly using current live frames.
-Profiles, fast movement, occlusion, dim light or multiple faces can confuse this
-classic detector; operator movement/comfort proof is required. Digital crop
-reduces captured field of view/detail. It is not a privacy boundary.
+Every processed current frame is resized without aspect distortion and padded
+to the fixed320x320 input. Detection threshold .75, NMS .3, topK1000; coordinates
+are floating point and mapped back from the actual image region, with padding
+excluded. Invalid/nonfinite boxes fail rather than silently rendering a crop.
+A nearby face stays the primary subject while tracking; initial/reacquired
+subject uses largest face. This is proximity selection, not recognition or a
+promise to exclude other people. The old Haar120ms refresh and optical-flow
+history are removed: the pinned YuNet model is now the direct current-frame
+observation, with only one320px scratch canvas and crop/controller state.
+
+Target face height28% of crop, maximum1.5x digital zoom; output1920x1080.
+Existing speed-adaptive2..15Hz low-pass and bounded slew remain unchanged:
+1.8 normalized frame-width/height per second pan,.95 frame-scale/sec zoom,
+50ms derivative smoothing. These are image coordinates, not physical cm/Mach.
+No distance gate, extrapolation, fabricated frames or extra render queue.
+One floating isotropic affine sample map allows subpixel movement without
+integer ROI/aspect jumps. A missed face holds the last measured target for800ms,
+then widens smoothly using current frames; no indefinite stale-face lock.
+Face occlusion, profiles, lighting and multiple people can still confuse the
+model. Operator naturalness proof is required; digital crop reduces field of
+view/detail and is not a privacy boundary.
 
 The existing single latest-frame capture buffer is unchanged. Detection uses the
 normal image before blur; processing blur and rendering the crop use that same
@@ -50,7 +52,7 @@ Status reports the worker's applied mode, not a promise of a detected face.
 ## Apply, verify and recovery
 
 Materialize matching bin/ai, bin/zenbook-camera and bin/pc-health with the existing
-bounded CLI workflow. camera/reconcile.py apply/verify handles the two new assets
+bounded CLI workflow. camera/reconcile.py apply/verify handles the pinned assets
 with the existing model/ownership checks, source hashes and native lifecycle.
 A fresh installation installs the existing packages/CLI/assets before exposing
 capture. Materializing files alone does not reload a worker already in memory.
@@ -67,63 +69,48 @@ removes blur if desired. Missing/corrupt model or old worker lacking the new fie
 is UNAVAILABLE, never a false ON/OFF. If worker fails, use the existing identity-
 guarded stop/recovery path after app readers close; do not grant raw RGB/IR access.
 File rollback after drift review: stop idle owned broker, restore the three prior
-CLI files, remove only the two newly introduced unchanged assets, restart with the
+CLI files, restore the matching model/metadata/license from the reviewed prior revision, restart with the
 previous blur choice and refresh receipt against the corresponding canonical
 revision. Preserve unrelated runtime choices/data. Generated owner/request/crop
 state is not copied as recovery input; the new broker starts framing OFF.
 
 ## Evidence and remaining proof
 
-Sixteen synthetic framing tests,32 broker tests,10 camera-system recovery tests,
-31 mic/dispatch tests and6 read-only health tests pass. They cover model rejection,
-crop bounds/aspect/zoom/slew, face loss, primary selection, empty scenes,
-next-frame small-retreat optical motion, missing primitives and lost points,
-independent toggles, old-worker refusal, latest-frame and native ownership guards.
+Current candidate:18 framing tests,32 broker and10 camera-system recovery tests
+PASS locally on native OpenCV5. They cover executable model/hash/API/engine
+preflight, crop bounds/aspect/subpixel/slew, next-frame retreat without the old
+refresh delay, short miss/reacquisition without a widen cycle, eventual loss
+with fresh video, invalid output, letterbox geometry/padding, primary selection,
+independent toggles and old-worker refusal. Historical16 flow-candidate tests
+were superseded where their implementation was removed.
 
-Two existing operator-supplied recordings were processed locally in memory,
-90frames each, without saved frames/audio or published media paths/content.
-Blur+framing median/p95:23.90/36.27ms and17.58/28.87ms; comparison blur-only
-22.16/29.10ms and17.49/27.43ms. A face was acquired in both samples. This measures
-processing only, excluding capture/decode/network/display; no call-latency claim.
-Slow processing can drop old frames through the existing latest-frame policy.
+Operator supplied a20.3s processed-output recording for local visual review.
+Contact-sheet frames remain in a private local directory, never uploaded or
+committed. At roughly2.5–4.5s and9s the old cascade missed a visibly tilted face;
+repeating detection after a15-degree rotation found it in those same samples.
+Increasing detector image size alone did not recover those tilted samples.
+This proves a detector limitation on these frames, not the actual past broker's
+loss timing or exact sensor-to-preview latency. Container60fps is not proof of
+60fps camera input; the broker capture/output request remains30fps.
 
-Bounded live deployment: IDLE/opener checks, exact old-file hashes, two new assets,
-prior blurON preserved, framingOFF, no physical camera opened. Native toggle
-ON/OFF/readback, model/RGB/IR ownership and full CLI equality PASS. Private proof
-camera-framing-proof.gn5wtaby. First operator trial requested smoother response; clarified that small retreat
-should start adjusting while moving rather than wait and catch up. Initial
-distance deadzones and350ms easing contributed. Running full detection every
-frame was rejected locally (median37.48/27.97ms, p9543.27/35.49ms), not deployed.
-Current candidate removes the distance gate, uses120ms easing and lightweight
-per-frame optical motion between detections. Local90frame tests: combined
-blur/framing median26.32/21.75ms, p9543.18/34.10ms; these are processing samples,
-not an end-to-end or universal frame-rate guarantee. Synthetic small2% retreat
-updates on the next frame without another Haar detection.
+Identical203 processed-output samples at10Hz: Haar found a face on103, YuNet195.
+Median/p95 detector call time9.41/11.84ms vs2.65/3.46ms. The8 misses include
+partially out-of-frame close faces; this is sample coverage, not general model
+accuracy. Replaying609 output observations at30Hz with the candidate never
+entered LOST; held observations still count TRACKING, so this is not609detections.
 
-Current flow update was deployed only with native IDLE/no app readers, preserving
-operator blurON/framingON, no physical capture; native model/ownership/IR and full
-CLI receipt MATCH. Private flow-deploy.json/flow-summary.json and prior broker
-backup share camera-framing-proof.gn5wtaby. This flow-only candidate was still
-rejected by the operator as delayed and unnatural.
+Paired interleaved processing on two older local clips,90frames each after
+10warmup frames: full blur+framing baseline median/p9531.41/44.43ms and
+26.36/38.97ms; candidate32.42/38.59ms and27.65/34.69ms. Thus the full pipeline
+median is about1–1.3ms slower despite faster individual scans, because detection
+now runs each frame instead of every120ms. Tail processing was lower in these
+samples. Neither this nor an earlier unpaired run guarantees30fps or measures
+capture/network/display/call latency. Latest-frame dropping remains unchanged.
+Private evidence: framing-review-ne4j8dnc; public records contain sanitized
+metrics only. Naturalness acceptance remains pending; no helpme/GREEN yet.
+AI speaker listening is separately deferred/OFF.
 
-Latest refinement uses adaptive smoothing plus fractional affine rendering,
-without changing detection/model/capture rates or training.16 framing tests
-PASS, including fractional0.2px pans, synthetic ramp following without overshoot
-and stationary-noise damping;32 broker regressions PASS. On one synthetic legal
-0.12-width/sec path, worst following error after startup decreased from3.122 to
-1.160 frames; this is controller error, not measured end-to-end camera latency.
-In-memory processing90frames per existing clip: median23.60/17.91ms,
-p9536.33/26.33ms, maximum40.00/33.40ms. No media saved/uploaded.
-
-Adaptive update applied after IDLE/no-reader and old-hash checks, restoring prior
-blurON/framingON. Native ownership/IR/model and full CLI receipt MATCH.
-Private adaptive-summary.json/adaptive-deploy.json and
-zenbook-camera-before-adaptive share the same proof directory. Latest operator
-naturalness/stop-start trial request sent; not GREEN,
-not in helpme until accepted. AI speaker listening remains separately deferred.
-
-Sources: [speed-adaptive filtering research](https://gery.casiez.net/1euro/),
-[OpenCV affine/interpolation](https://docs.opencv.org/4.x/da/d54/group__imgproc__transform.html),
-[OpenCV optical flow](https://docs.opencv.org/4.x/d4/dee/tutorial_optical_flow.html),
-[OpenCV cascade classifier](https://docs.opencv.org/4.x/db/d28/tutorial_cascade_classifier.html),
-[pinned model and embedded license](https://github.com/opencv/opencv/blob/4.13.0/data/haarcascades/haarcascade_frontalface_alt2.xml).
+Sources: [OpenCV YuNet model/license/demo](https://github.com/opencv/opencv_zoo/tree/47534e27c9851bb1128ccc0102f1145e27f23f98/models/face_detection_yunet),
+[FaceDetectorYN implementation](https://github.com/opencv/opencv/blob/5.0.0/modules/objdetect/src/face_detect.cpp),
+[speed-adaptive filtering research](https://gery.casiez.net/1euro/),
+[OpenCV affine/interpolation](https://docs.opencv.org/4.x/da/d54/group__imgproc__transform.html).
