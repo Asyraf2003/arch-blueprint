@@ -222,30 +222,82 @@ install_resume() {
     [[ -f /opt/arch-blueprint-install/install ]] && sudo rm -rf -- /opt/arch-blueprint-install
     printf 'PROVISIONING=PASS\nNEXT=startx, then bash install verify inside Alacritty\n'
 }
+secure_boot_active() {
+    local p
+    p=$(compgen -G '/sys/firmware/efi/efivars/SecureBoot-*' | head -n1 || :)
+    [[ -n $p ]] || return 1
+    [[ $(sudo od -An -tu1 -j4 -N1 "$p" | tr -d '[:space:]') == 1 ]]
+}
+manifest_ok() {
+    local kind=$1 file pkg
+    if [[ $kind == native ]]; then
+        file=$REPO/desired/host/zenbook/packages/native.txt
+    else
+        file=$REPO/desired/host/zenbook/packages/foreign.txt
+    fi
+    while IFS= read -r pkg; do
+        [[ -z $pkg || $pkg == \#* ]] && continue
+        if [[ $kind == native ]]; then
+            pacman -Qq -- "$pkg" >/dev/null 2>&1 || return 1
+        else
+            pacman -Qm -- "$pkg" >/dev/null 2>&1 || return 1
+        fi
+    done < "$file"
+}
 verify() {
-    local failcount=0 pending=0
-    check() { local label=$1; shift; if "$@" >/dev/null 2>&1; then printf '%s=PASS\n' "$label"; else printf '%s=FAIL\n' "$label"; failcount=$((failcount+1)); fi; }
+    local fails=0 pending=0
+    if [[ ${2:-} == --accept ]]; then
+        [[ -n ${DISPLAY:-} ]] || fail 'Test inside your real startx/Openbox session'
+        printf 'Test Brave F11, audio/mic, touchpad/NumberPad, face/password, guest, keyboard and hardware.\n'
+        local answer
+        read -r -p 'Type ACCEPT if every accepted behavior matches the previous PC: ' answer
+        [[ $answer == ACCEPT ]] || fail 'Runtime behavior not accepted'
+        touch "$STATE/ux-accepted"
+    elif [[ $# -gt 1 ]]; then fail 'Usage: bash install verify [--accept]'; fi
+    check() {
+        local name=$1; shift
+        if "$@" >/dev/null 2>&1; then printf '%s=PASS\n' "$name"
+        else printf '%s=FAIL\n' "$name"; fails=$((fails+1)); fi
+    }
     check 'ROOT_LUKS' sudo cryptsetup status cryptroot
-    check 'SECURE_BOOT' sudo sbctl status
+    check 'SECURE_BOOT_ENABLED' secure_boot_active
+    check 'SIGNED_BOOT_ARTIFACTS' sudo sbctl verify
     check 'DIRECT_UKI' test -s /boot/EFI/Linux/arch-linux.efi
     check 'MAIN_ACCOUNT' test "$(id -u)" = 1000
     check 'SUDO' sudo -n true
+    check 'NATIVE_MANIFEST' manifest_ok native
+    check 'AUR_MANIFEST' manifest_ok foreign
     check 'OPENBOX_RCXML' cmp "$REPO/desired/host/zenbook/openbox/rc.xml" "$HOME/.config/openbox/rc.xml"
     check 'OPENBOX_AUTOSTART' cmp "$REPO/desired/host/zenbook/openbox/autostart" "$HOME/.config/openbox/autostart"
     check 'SSH_IDENTITY' test -s "$HOME/.ssh/id_ed25519"
     check 'GITHUB_AUTH' gh auth status
+    check 'PAM_SUDO_HOWDY' grep -q pam_howdy.so /etc/pam.d/sudo
+    check 'PAM_LOGIN_HOWDY' grep -q pam_howdy.so /etc/pam.d/login
     check 'HOST_RECONCILE' bash "$REPO/desired/host/zenbook/reconcile.sh" verify
     check 'DEV_DATABASE' bash "$REPO/scripts/setup-local-dev-db.sh" verify
     check 'GUEST_NOSUDO' bash -c '! id -nG guest | grep -Eq "(^| )wheel( |$)"'
-    if [[ -n ${DISPLAY:-} ]]; then printf 'GRAPHICAL_SESSION=PRESENT\n'; else printf 'GRAPHICAL_SESSION=PENDING (run from startx)\n'; pending=$((pending+1)); fi
-    printf 'HARDWARE_BEHAVIOR=REQUIRES_OPERATOR_ACCEPTANCE\n'
-    pending=$((pending+1))
-    printf 'REPORT_FAIL=%s\nREPORT_PENDING=%s\n' "$failcount" "$pending"
-    if ((failcount==0 && pending==0)); then printf 'Welcome %s to Arch Linux\n' "$USER"; else printf 'ARCH_BLUEPRINT=NOT_YET_100_PERCENT_VERIFIED\n'; fi
-    ((failcount==0 && pending==0))
+    if [[ -n ${DISPLAY:-} ]] && pgrep -u "$USER" -x openbox >/dev/null; then
+        printf 'GRAPHICAL_SESSION=PASS\n'
+    else
+        printf 'GRAPHICAL_SESSION=PENDING (run within startx/Openbox)\n'
+        pending=$((pending+1))
+    fi
+    if [[ -f $STATE/ux-accepted ]]; then
+        printf 'HARDWARE_BEHAVIOR=OPERATOR_ACCEPTED\n'
+    else
+        printf 'HARDWARE_BEHAVIOR=REQUIRES_OPERATOR_ACCEPTANCE\n'
+        pending=$((pending+1))
+    fi
+    printf 'REPORT_FAIL=%s\nREPORT_PENDING=%s\n' "$fails" "$pending"
+    if ((fails==0 && pending==0)); then
+        printf 'Welcome %s to Arch Linux\n' "$USER"
+    else
+        printf 'ARCH_BLUEPRINT=NOT_YET_100_PERCENT_VERIFIED\n'
+    fi
+    ((fails==0 && pending==0))
 }
 case ${1:-} in
     resume) install_resume ;;
-    verify) verify ;;
+    verify) verify "$@" ;;
     *) echo 'Usage: bash install [resume|verify]' >&2; exit 64 ;;
 esac
