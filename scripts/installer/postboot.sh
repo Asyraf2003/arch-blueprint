@@ -57,8 +57,9 @@ tpm_enroll() {
     [[ $ok == TPM ]] || fail 'TPM enrollment was not authorized'
     sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 "$device"
     sudo cryptsetup luksDump "$device" | grep -q systemd-tpm2 || fail 'TPM token missing after enrollment'
+    cat /proc/sys/kernel/random/boot_id > "$STATE/tpm-enrollment-boot-id"
     done_step tpm
-    printf 'TPM_ENROLLED=PASS; automatic boot-unlock behavior still requires a reboot proof.\n'
+    printf 'TPM_ENROLLED=PASS; reboot and prove automatic unlock before final READY.\n'
 }
 payloads() {
     has_step payloads && return 0
@@ -334,6 +335,21 @@ secure_boot_active() {
     [[ -n $p ]] || return 1
     [[ $(sudo od -An -tu1 -j4 -N1 "$p" | tr -d '[:space:]') == 1 ]]
 }
+bin_payloads_match() {
+    local src
+    for src in "$REPO"/desired/host/zenbook/bin/*; do
+        [[ -f $src ]] || continue
+        [[ -f "$HOME/bin/${src##*/}" ]] || return 1
+        cmp -s "$src" "$HOME/bin/${src##*/}" || return 1
+    done
+}
+tpm_reboot_observed() {
+    [[ -f $STATE/tpm-enrollment-boot-id ]] || return 1
+    local original current
+    IFS= read -r original < "$STATE/tpm-enrollment-boot-id"
+    IFS= read -r current < /proc/sys/kernel/random/boot_id
+    [[ -n $original && -n $current && $original != "$current" ]]
+}
 manifest_ok() {
     local kind=$1 file pkg
     if [[ $kind == native ]]; then
@@ -354,8 +370,12 @@ verify() {
     local fails=0 pending=0
     if [[ ${2:-} == --accept ]]; then
         [[ -n ${DISPLAY:-} ]] || fail 'Test inside your real startx/Openbox session'
-        printf 'Test Brave F11, audio/mic, touchpad/NumberPad, face/password, guest, keyboard and hardware.\n'
+        tpm_reboot_observed || fail 'Reboot after TPM enrollment before accepting final runtime proof'
+        printf 'Verify the last boot unlocked LUKS automatically, without typing the recovery password.\n'
         local answer
+        read -r -p 'Type AUTO if TPM unlocked LUKS without a password: ' answer
+        [[ $answer == AUTO ]] || fail 'TPM auto-unlock not confirmed'
+        printf 'Test Brave F11, audio/mic, touchpad/NumberPad, face/password, guest, keyboard and hardware.\n'
         read -r -p 'Type ACCEPT if every accepted behavior matches the previous PC: ' answer
         [[ $answer == ACCEPT ]] || fail 'Runtime behavior not accepted'
         touch "$STATE/ux-accepted"
@@ -368,12 +388,14 @@ verify() {
     check 'ROOT_LUKS' sudo cryptsetup status cryptroot
     check 'SECURE_BOOT_ENABLED' secure_boot_active
     check 'TPM_ENROLLMENT' test -f "$STATE/tpm.done"
+    check 'TPM_REBOOTED' tpm_reboot_observed
     check 'SIGNED_BOOT_ARTIFACTS' sudo sbctl verify
     check 'DIRECT_UKI' test -s /boot/EFI/Linux/arch-linux.efi
     check 'MAIN_ACCOUNT' test "$(id -u)" = 1000
     check 'SUDO' sudo -n true
     check 'NATIVE_MANIFEST' manifest_ok native
     check 'AUR_MANIFEST' manifest_ok foreign
+    check 'BIN_PAYLOADS' bin_payloads_match
     check 'OPENBOX_RCXML' cmp "$REPO/desired/host/zenbook/openbox/rc.xml" "$HOME/.config/openbox/rc.xml"
     check 'OPENBOX_AUTOSTART' cmp "$REPO/desired/host/zenbook/openbox/autostart" "$HOME/.config/openbox/autostart"
     check 'SSH_IDENTITY' test -s "$HOME/.ssh/id_ed25519"
