@@ -59,8 +59,9 @@ class InstallerContract(unittest.TestCase):
         start = "sudo tee /home/guest/.config/openbox/rc.xml >/dev/null <<'XML'\n"
         xml = self.post.split(start, 1)[1].split('\nXML\n', 1)[0]
         root = ET.fromstring(xml)
-        self.assertEqual(root.tag, 'openbox_config')
-        commands = [x.text for x in root.iter('command')]
+        ns = '{http://openbox.org/3.4/rc}'
+        self.assertEqual(root.tag, ns + 'openbox_config')
+        commands = [x.text for x in root.iter(ns + 'command')]
         self.assertEqual(commands, ['brave', 'thunar'])
         self.assertIn('Guest cannot be an administrator', self.target)
         self.assertIn('GUEST_NOSUDO', self.post)
