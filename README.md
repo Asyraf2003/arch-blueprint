@@ -48,6 +48,8 @@ bash install verify
 bash install verify --accept
 ```
 
+The final assessment is retained at `~/.local/state/arch-blueprint-install/installation-report.txt` (mode `0600`).
+
 The final Welcome message appears only after implemented tests and operator acceptance.
 Passing these checks is **not yet proof of 100% identity**; unmerged Codex features,
 unspecified private repos, keyring/provider sessions, and missing behavioral tests remain gaps.
