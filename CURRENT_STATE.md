@@ -1,12 +1,20 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-12
+Updated: 2026-10-17
 Phase: FIRST FRESH RECONSTRUCTION
 Status: BASELINE HOUSEKEEPING CLOSED / HARDWARE CAPABILITY PHASE ACTIVE
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
+
+## Brave fullscreen mitigation (2026-10-17) — REPO COMMITTED / LIVE PROOF PENDING
+
+- Live X11/Openbox proof: Brave default ANGLE OpenGL entered F11 fullscreen then reverted to maximized; fresh Brave profile behaved the same. Alacritty fullscreen was stable.
+- Brave with `--disable-gpu` was stable; Brave with `--use-angle=vulkan` was also reported stable. `brave://gpu` subsequently confirmed `(gl=egl-angle,angle=vulkan)`, `ANGLE_VULKAN`, AMD Radeon 840M RADV Mesa 26.2.4, and hardware compositing. This isolates a renderer-path difference, not a proven root-cause patch in Chromium.
+- Canonical Openbox `W-b` launches `~/.local/bin/secure-launch brave`; source of truth is `desired/host/zenbook/bin/secure-launch`. Only the `brave)` command now includes `--use-angle=vulkan`; PAM biometric/password fallback remains unchanged.
+- The canonical `pilot/secure-launch.sh` enforces preflight, live hash/mode guards, rollback artifact and receipt. NEXT: on the target machine pull current main, run `bash pilot/secure-launch.sh preflight`, review live delta, then apply using pilot's guarded flow after approval. Verify Super+B, face/password gating, `brave://gpu`, and F11. Do not mark this slice GREEN until live proof.
+- Desktop menu `.desktop` directly invokes `brave`; that entry point is NOT changed by this scoped secure-launch fix. Chromium was not tested and is not modified.
 
 ## GOAL
 
