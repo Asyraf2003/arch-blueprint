@@ -2,6 +2,62 @@
 
 Canonical project doctrine, desired-state, evidence, and bounded deployment repository.
 
+## Fresh installation: one entrypoint (experimental)
+
+**Status:** Candidate only. CI currently checks Bash syntax and refusal on a non-Arch machine.
+**No disposable-disk, real-UEFI, fresh-UM3406GA or complete desktop reconstruction proof yet.**
+Do not erase your working laptop until independent backups and the recovery medium are verified.
+
+Boot an official Arch Linux ISO via Ventoy in UEFI mode and connect to the internet.
+The installer requires firmware Secure Boot **Setup Mode** and checks this before disk erasure.
+Changing firmware trust keys carries real risk. Keep Microsoft/OEM certificates and recovery media.
+
+```bash
+pacman -Sy --needed git github-cli
+gh auth login --hostname github.com --git-protocol https --web
+gh auth setup-git
+gh repo clone Asyraf2003/arch-blueprint
+cd arch-blueprint
+git switch feat/one-command-clean-installer
+bash install check
+bash install
+```
+
+After a device-specific ERASE confirmation, the installer partitions the selected entire disk,
+creates a 2 GiB ESP and LUKS2/ext4 root, installs native packages, creates root/asyraf/guest,
+configures direct signed UKIs, then creates the first-login continuation.
+The process will **destroy every existing partition** on the selected disk.
+After successful target configuration, unmount /mnt, close cryptroot and reboot.
+At the TTY log in as asyraf; the initial Bash profile runs postboot setup automatically.
+Failures remain resumable by running `bash install resume` in the checkout.
+
+Postboot applies accepted Openbox payloads and host reconcilers, installs AUR/development
+packages, and requests SSH/rclone recovery from Bitwarden. It does not guess private projects.
+List desired projects in `~/.config/arch-blueprint/projects.list` (one owner/repo per line).
+Private environment files must be explicitly mapped in
+`~/.config/arch-blueprint/private-recovery.tsv` as three tab-separated values:
+`owner/repo`, `path/in/private/repo`, and `projects/target/.env`.
+Do not commit these private mappings or `.env` values to this Git repository.
+
+After postboot finishes, run `startx` and open a terminal inside Openbox:
+
+```bash
+cd ~/projects/arch/arch-blueprint
+bash install verify
+# After personally checking the accepted hardware and UX:
+bash install verify --accept
+```
+
+The final Welcome message appears only after implemented tests and operator acceptance.
+Passing these checks is **not yet proof of 100% identity**; unmerged Codex features,
+unspecified private repos, keyring/provider sessions, and missing behavioral tests remain gaps.
+Guest has no sudo and has Brave/Thunar GUI launchers, but this is **not a security sandbox**.
+
+Only temporary installer staging is deleted; the canonical checkout/scripts are retained for
+maintenance. `pacman -Syu` keeps normal package ownership. The existing `update-pc` script
+reconciles specific host capabilities but **does not yet guard every feature against upstream
+breakage**. No unconditional update-immunity claim is warranted.
+
 ## Start here
 
 1. [PROJECT_DOCTRINE.md](PROJECT_DOCTRINE.md) — canonical goal, system philosophy, workflow, evidence authority, and collaboration rules.
