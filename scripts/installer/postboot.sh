@@ -105,13 +105,15 @@ GUEST
     <keybind key="W-b"><action name="Execute"><command>brave</command></action></keybind>
     <keybind key="W-e"><action name="Execute"><command>thunar</command></action></keybind>
   </keyboard>
-  <menu><file></file><hideDelay>200</hideDelay></menu>
 </openbox_config>
 XML
     sudo tee /home/guest/.config/openbox/autostart >/dev/null <<'AUTOSTART'
 brave >/dev/null 2>&1 &
 thunar >/dev/null 2>&1 &
 AUTOSTART
+    if command -v xmllint >/dev/null 2>&1; then
+        sudo xmllint --noout /home/guest/.config/openbox/rc.xml || fail 'Invalid guest Openbox XML'
+    fi
     sudo chown guest:guest /home/guest/.xinitrc /home/guest/.bash_profile /home/guest/.config/openbox/*
     sudo chmod 0700 /home/guest
     sudo chmod 0644 /home/guest/.xinitrc /home/guest/.bash_profile /home/guest/.config/openbox/*
@@ -197,16 +199,6 @@ providers() {
     if ! codex login status >/dev/null 2>&1; then
         say 'Authenticate Codex (browser/device flow; never paste a token into Git)'
         codex login
-    fi
-    if ! command -v claude >/dev/null 2>&1; then
-        curl -fL --retry 2 --max-time 120 https://claude.ai/install.sh -o "$STATE/claude-installer.sh"
-        bash "$STATE/claude-installer.sh"
-        rm -f "$STATE/claude-installer.sh"
-    fi
-    command -v claude >/dev/null || fail 'Official Claude installer did not expose claude'
-    if ! claude auth status >/dev/null 2>&1; then
-        say 'Authenticate Claude Code via its provider'
-        claude auth login
     fi
     done_step providers
 }
@@ -377,8 +369,6 @@ verify() {
     check 'GITHUB_AUTH' gh auth status
     check 'CODEX_PROVIDER' command -v codex
     check 'CODEX_AUTH' codex login status
-    check 'CLAUDE_PROVIDER' command -v claude
-    check 'CLAUDE_AUTH' claude auth status
     check 'RCLONE_USER_CONFIG' test -s "$HOME/.config/rclone/rclone.conf"
     check 'RCLONE_ROOT_CONFIG' sudo test -s /root/.config/rclone/rclone.conf
     check 'DRIVE_SYNC_UNIT' test -s "$HOME/.config/systemd/user/drive-sync.service"
