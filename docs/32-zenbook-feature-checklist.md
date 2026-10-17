@@ -23,6 +23,9 @@ Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 36 dari
 - [ ] **BELUM DITERIMA: kualitas naturalness belum ditutup.** Rekaman terbaru20,3detik diperiksa lokal; frame pribadi tidak diunggah. Wajah miring terlewat Haar,15° koreksi pada frame sama memulihkan deteksi.203sampel identik:103temuan lama vs195YuNet; median deteksi9,4ms vs2,7ms. Kandidat sekarang membaca setiap frame baru, bukan deteksi berantai pada frame sama.18framing+32broker+10system PASS. Paired90frame/klip: median full pipeline naik sekitar1–1,3ms, p95turun pada sampel; bukan jaminan30fps/latensi call. Native5dan CI4.13PASS; seluruh6check pada b15cfeePASS. Deploy IDLE/no-reader sudah selesai, blurON/framingON dipertahankan, tanpa physical capture. Native ownership/model/IR dan CLI receipt aed33f8a648da474a47d6a59d7856d0f8849c9c8d1b9bcbd36969f64c49a038d MATCH. Proof/backups privat framing-review-ne4j8dnc. Uji ulang30detik sudah diminta; helpme/G menunggu penerimaan.
 
 
+- [x] Rekaman uji ulang29,43detik ditinjau18Oktober:860/883sampel wajah ditemukan (97,4% cakupan sampel output), jeda deteksi terpanjang sekitar0,6detik ketika wajah terlalu dekat/sebagian keluar gambar. Crop masih terlihat berubah saat gerak cepat; seluruh gambar juga miring, sedangkan renderer hanya scale/translation. Ini bukan bukti latensi pasti atau penyebab gerakan sumber. Tidak ada perubahan live dari review ini; kandidat dipertahankan, penerimaan kenyamanan masih menunggu. Proof privat framing-review2.h2SoCxbS; media tidak diunggah.
+
+
 Lifecycle/recovery/reconstruction: desired/host/zenbook/camera/FRAMING.md.
 
 ### Fn Lock — Issue88 / ready PR89 / docs/zenbook-fn-lock

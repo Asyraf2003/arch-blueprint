@@ -122,6 +122,21 @@ reconstruction. Operator30s movement/tilt/stop retrial was requested.
 Naturalness acceptance remains pending; no helpme/GREEN yet.
 AI speaker listening is separately deferred/OFF.
 
+
+A later29.433s operator retrial recording was reviewed locally on18October.
+YuNet found a face in860/883 processed-output observations at30Hz (97.4% sample
+coverage, not generalized accuracy or actual past broker telemetry). The longest
+consecutive missed run was18samples/about600ms while the face was very close and
+partly outside the image. No output-probe missed run exceeded the800ms loss
+window. Visual approach/retreat still shows framing/zoom changes; whole-scene
+tilt is also visible. The renderer applies scale/translation only and cannot
+create image rotation; output alone cannot distinguish source/application
+motion or measure precise sensor-to-preview delay. Approximate background
+transforms are not crop ground truth. No further code/live/settings changes
+were made from this review. Private framing-review2.h2SoCxbS retains the local
+analysis; no media is published. Operator comfort decision remains pending,
+not GREEN and no helpme addition.
+
 Sources: [OpenCV YuNet model/license/demo](https://github.com/opencv/opencv_zoo/tree/47534e27c9851bb1128ccc0102f1145e27f23f98/models/face_detection_yunet),
 [FaceDetectorYN implementation](https://github.com/opencv/opencv/blob/5.0.0/modules/objdetect/src/face_detect.cpp),
 [speed-adaptive filtering research](https://gery.casiez.net/1euro/),
