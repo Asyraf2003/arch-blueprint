@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 import json
 import os
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -79,7 +80,16 @@ def atomic(path, content):
             os.unlink(temporary)
 
 
-def write(findings, state):
+def write(findings, state, context=None):
+    context = context or {}
+    if not isinstance(context, dict):
+        raise ValueError('Report context must be an object')
+    patterns = {'revision': r'[0-9a-f]{40}', 'tree': r'[0-9a-f]{40}',
+                'boot_id': r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}',
+                'package_set_sha256': r'[0-9a-f]{64}'}
+    if any(key not in patterns or not isinstance(value, str) or not re.fullmatch(patterns[key], value)
+           for key, value in context.items()):
+        raise ValueError('Invalid report context')
     checks = []
     for line in findings.read_text().splitlines():
         category, name, status = line.split('\t')
@@ -89,8 +99,10 @@ def write(findings, state):
             raise ValueError('Duplicate evidence record')
         checks.append({'category': category, 'name': name, 'status': status})
     report = summarize(checks)
+    report['context'] = context
     checks = report['checks']
-    text = ''.join(f"{c['name']}={c['status']}\n" for c in checks)
+    text = ''.join(f'{key.upper()}={value}\n' for key, value in context.items())
+    text += ''.join(f"{c['name']}={c['status']}\n" for c in checks)
     text += ''.join(f'{key}: {value}\n' for key, value in report['categories'].items())
     text += f"REPORT_FAIL={sum(c['status'] == 'FAIL' for c in checks)}\n"
     text += f"REPORT_PENDING={sum(c['status'] == 'UNVERIFIED' for c in checks)}\n"
@@ -107,7 +119,8 @@ def write(findings, state):
 
 if __name__ == '__main__':
     try:
-        ready = write(Path(sys.argv[1]), Path(sys.argv[2]))
+        context = json.loads(Path(sys.argv[3]).read_text()) if len(sys.argv) > 3 else {}
+        ready = write(Path(sys.argv[1]), Path(sys.argv[2]), context)
     except (OSError, ValueError, IndexError):
         sys.exit('REPORT=FAIL (invalid or incomplete evidence)')
     sys.exit(0 if ready else 1)

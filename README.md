@@ -35,7 +35,12 @@ installed system using the LUKS password, and log in as `asyraf`. The first logi
 continues automatically, including Wi-Fi, native/AUR packages, canonical desktop and
 host adapters, Howdy enrollment, Codex, editor tools, database and private recovery.
 TPM enrollment retains the existing LUKS passphrase. Provisioning requests a second
-reboot so TPM unlock and the package update can be independently tested.
+reboot so TPM unlock and the package update can be independently tested. After the
+next normal authenticated TTY login as `asyraf`, the one-time handoff starts the
+canonical Openbox session and opens its verification terminal automatically. The
+canonical Bash profile is restored as X starts; subsequent logins retain canonical
+behavior. Failed X startup preserves the retry marker and `bash install resume`
+retries the handoff. This does not configure autologin.
 
 The checkout is a self-contained committed snapshot: ignored files, Git credentials
 and linked-worktree pointers are never copied from the ISO. Canonical `~/bin` scripts
@@ -77,12 +82,9 @@ Private recovery remains interactive only where an external input is necessary:
   have no in-repo payload. Supply their explicit recovery file when prompted. Missing
   files remain pending; the installer does not invent feature implementations.
 
-After the second reboot, start the canonical session with `startx`, then run from an
-Openbox terminal in `~/projects/arch/arch-blueprint`:
-
-```bash
-bash install verify --accept
-```
+After the second reboot, log in as `asyraf`; Openbox and the verification terminal
+open automatically once. For a later retry from an existing Openbox terminal, run
+`bash install verify --accept` in `~/projects/arch/arch-blueprint`.
 
 Test LUKS recovery and automatic unlock, Howdy/password fallback, guest Brave/Thunar
 and private-file access, accepted shortcuts/hardware behavior, developer tools and
@@ -90,11 +92,15 @@ projects before answering the acceptance prompts. Guest is a separate non-admin
 account, **not a proven security sandbox**.
 
 Reports are `~/.local/state/arch-blueprint-install/installation-report.{txt,json}`,
-mode `0600`, with BOOT, SECURITY, ACCOUNTS, PACKAGES, OPENBOX, FEATURES, VAULT,
+mode `0600`, with revision/tree, boot ID and package-set hash plus BOOT, SECURITY,
+ACCOUNTS, PACKAGES, OPENBOX, FEATURES, VAULT,
 PROJECTS, PRIVATE_ENV and UPDATE_COMPATIBILITY. Every required check must pass for
 `FINAL: READY` and `Welcome asyraf to Arch Linux`. Signing proof parses both exact UKI records from sbctl JSON; its exit code alone
 is insufficient. Direct boot proof matches the generated ESP UUID. Unknown physical proof remains
-`UNVERIFIED`/`PARTIAL`; actual check failures produce `FAILED`. Acceptance is bound
+`UNVERIFIED`/`PARTIAL`; actual check failures produce `FAILED`. Provisioning failures
+also write the failed stage to these reports without dumping the command or inputs.
+Starting verification replaces an older READY with PARTIAL before provider checks,
+so interruption cannot retain an old success as the latest assessment. Acceptance is bound
 to the revision, boot, package set and security artifacts. Compatibility proof covers
 that tested package transaction and behavioral smoke only; it cannot certify future
 `pacman -Syu` updates or 100% identity. Native package hooks and existing reconcilers

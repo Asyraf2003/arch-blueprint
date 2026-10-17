@@ -9,7 +9,11 @@ export PATH="$HOME/.local/bin:$HOME/bin:$PATH"
 STATE=$HOME/.local/state/arch-blueprint-install
 ROOT_STATE=/var/lib/arch-blueprint-install
 say() { printf '\n==> %s\n' "$*"; }
-fail() { printf 'POSTBOOT=FAIL: %s\n' "$*" >&2; exit 1; }
+fail() {
+    printf 'POSTBOOT=FAIL: %s\n' "$*" >&2
+    if [[ -n ${CURRENT_PHASE:-} ]]; then provisioning_failed 1; fi
+    exit 1
+}
 done_step() { atomic_value "$STATE/$1.done" "$(git -C "$REPO" rev-parse HEAD)"; }
 has_step() { [[ -f $STATE/$1.done ]] && [[ $(cat "$STATE/$1.done") == "$(git -C "$REPO" rev-parse HEAD)" ]]; }
 target_context() {
@@ -367,36 +371,112 @@ github_projects() {
     env -u ARCH_BLUEPRINT_REPO "$HOME/bin/update-pc" --repo-preflight
     done_step projects
 }
+stage_first_session() {
+    atomic_value "$STATE/first-session.pending" required
+    # This temporary profile survives a failed startx and is replaced by the exact
+    # canonical profile from the successfully started X client, before final proof.
+    cat > "$HOME/.bash_profile" <<'PROFILE'
+# One-time Blueprint verification after a normal authenticated TTY login.
+REPO=$HOME/projects/arch/arch-blueprint
+[[ -f $REPO/desired/portable/bash/bash_profile ]] && . "$REPO/desired/portable/bash/bash_profile"
+if [[ -z ${DISPLAY:-} && $(tty 2>/dev/null) == /dev/tty* && -f $HOME/.local/state/arch-blueprint-install/first-session.pending ]]; then
+    bash "$REPO/install" resume
+fi
+PROFILE
+    chmod 0644 "$HOME/.bash_profile"
+}
+run_phase() {
+    CURRENT_PHASE=$1
+    case "$1" in
+        packages|providers|database) CURRENT_CATEGORY=PACKAGES ;;
+        tpm_enroll|howdy_setup|recover) CURRENT_CATEGORY=SECURITY ;;
+        payloads) CURRENT_CATEGORY=OPENBOX ;;
+        guest_session) CURRENT_CATEGORY=ACCOUNTS ;;
+        vault_setup) CURRENT_CATEGORY=VAULT ;;
+        github_projects) CURRENT_CATEGORY=PROJECTS ;;
+        *) CURRENT_CATEGORY=FEATURES ;;
+    esac
+    "$1"
+}
+provisioning_failed() {
+    local result=$1 findings
+    trap - ERR INT TERM
+    set +e
+    findings=$(mktemp "$STATE/findings.XXXXXXXX")
+    printf '%s\tPROVISIONING_%s\tFAIL\n' "${CURRENT_CATEGORY:-FEATURES}" "${CURRENT_PHASE:-UNKNOWN}" > "$findings"
+    python3 "$REPO/scripts/installer/report.py" "$findings" "$STATE"
+    rm -f "$findings"
+    printf 'PROVISIONING=FAILED PHASE=%s; preserve the target and run bash install resume.\n' "${CURRENT_PHASE:-UNKNOWN}" >&2
+    exit "$result"
+}
+finish_handoff() {
+    CURRENT_PHASE=handoff
+    CURRENT_CATEGORY=BOOT
+    stage_first_session
+    done_step provisioned
+    rm -f "$STATE/pending" "$HOME/.bash_profile.canonical"
+    sudo bash -c 'printf "POSTBOOT\n" > /var/lib/arch-blueprint-install/phase'
+    printf 'PROVISIONING=PASS; log in as asyraf after reboot. Openbox and verification will open automatically once.\n'
+    CURRENT_PHASE=reboot
+    sudo systemctl reboot
+    trap - ERR INT TERM
+}
 install_resume() {
+    # Resume a crash between successful provisioning and the atomic handoff files.
+    # This branch only completes login/reboot staging; it cannot format storage.
+    if has_step handoff-ready && [[ -f $STATE/pending || ! -f $STATE/provisioned.done ]]; then
+        trap 'provisioning_failed "$?"' ERR
+        trap 'provisioning_failed 130' INT
+        trap 'provisioning_failed 143' TERM
+        finish_handoff
+        return
+    fi
     if [[ -f $STATE/provisioned.done ]]; then
+        if [[ -f $STATE/first-session.pending && -z ${DISPLAY:-} ]]; then
+            if ! tpm_reboot_observed; then
+                say 'Provisioning is complete; retry the required post-enrollment reboot'
+                sudo systemctl reboot
+                return
+            fi
+            # The verifier runs inside this X session and acquires its own lock.
+            # Release our fd before starting X; otherwise it remains held for the
+            # entire desktop lifetime (and is inherited by its processes).
+            exec 9>&-
+            trap - EXIT
+            startx /usr/bin/bash "$REPO/scripts/installer/first-session.sh"
+            return
+        fi
         verify_report
         return
     fi
     [[ -f $STATE/pending ]] || fail 'No active first-boot installation'
     # Mutating phases are called directly. Never put them in if/! contexts that
     # disable Bash errexit inside a function and could stamp a failed phase done.
-    packages
-    tpm_enroll
-    payloads
-    guest_session
-    howdy_setup
-    database
-    providers
-    vault_setup
-    recover
-    github_projects
+    trap 'provisioning_failed "$?"' ERR
+    trap 'provisioning_failed 130' INT
+    trap 'provisioning_failed 143' TERM
+    run_phase packages
+    run_phase tpm_enroll
+    run_phase payloads
+    run_phase guest_session
+    run_phase howdy_setup
+    run_phase database
+    run_phase providers
+    run_phase vault_setup
+    run_phase recover
+    run_phase github_projects
+    CURRENT_PHASE=external_dependencies
+    CURRENT_CATEGORY=OPENBOX
     python3 "$REPO/scripts/installer/external.py" apply
+    CURRENT_PHASE=payload_verification
+    CURRENT_CATEGORY=OPENBOX
     python3 "$REPO/scripts/installer/payloads.py" verify
     pacman -Q | sha256sum | cut -d ' ' -f1 > "$STATE/post-update-packages.sha256"
     cat /proc/sys/kernel/random/boot_id > "$STATE/post-update-boot-id"
     say 'Provisioning complete; reboot for TPM and real Openbox proof'
-    install -m 0644 "$HOME/.bash_profile.canonical" "$HOME/.bash_profile"
-    done_step provisioned
-    rm -f "$STATE/pending" "$HOME/.bash_profile.canonical"
-    sudo bash -c 'printf "POSTBOOT\n" > /var/lib/arch-blueprint-install/phase'
-    # Keep the root-owned source, firmware/key state and recovery evidence.
-    printf 'PROVISIONING=PASS; after reboot run startx, then bash install verify --accept\n'
-    sudo systemctl reboot
+    # A durable prepared checkpoint makes interrupted finalization resumable.
+    done_step handoff-ready
+    finish_handoff
 }
 secure_boot_active() {
     local p
@@ -529,8 +609,14 @@ update_observed() {
     acceptance_current
 }
 verify_report() {
-    local findings status=0
+    local findings context status=0
     findings=$(mktemp "$STATE/findings.XXXXXXXX")
+    context=$(mktemp "$STATE/context.XXXXXXXX")
+    # Invalidate an older READY before starting external runtime checks. A killed
+    # verifier leaves an explicit incomplete assessment, never the previous PASS.
+    python3 "$REPO/scripts/installer/report.py" "$findings" "$STATE" >/dev/null || :
+    python3 "$REPO/scripts/installer/runtime.py" context "$REPO" > "$context"
+    python3 "$REPO/scripts/installer/report.py" "$findings" "$STATE" "$context" >/dev/null || :
     record() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$findings"; }
     check() {
         local category=$1 name=$2; shift 2
@@ -575,8 +661,8 @@ verify_report() {
     check PROJECTS MAINTENANCE_WORKTREE env -u ARCH_BLUEPRINT_REPO "$HOME/bin/update-pc" --repo-preflight
     check PRIVATE_ENV PRIVATE_RECOVERY python3 "$REPO/scripts/installer/private.py" verify
     pending_check UPDATE_COMPATIBILITY POST_UPDATE_RUNTIME update_observed
-    if python3 "$REPO/scripts/installer/report.py" "$findings" "$STATE"; then status=0; else status=1; fi
-    rm -f "$findings"
+    if python3 "$REPO/scripts/installer/report.py" "$findings" "$STATE" "$context"; then status=0; else status=1; fi
+    rm -f "$findings" "$context"
     printf 'REPORT_FILE=%s\nREPORT_JSON=%s\n' "$STATE/installation-report.txt" "$STATE/installation-report.json"
     return "$status"
 }
@@ -623,7 +709,7 @@ PYSAFE
         [[ $(stat -c '%u:%g:%a' "$STATE") == 1000:1000:700 ]] || fail 'State must be owned privately by the operator'
         [[ ! -L $STATE ]] || fail 'State directory cannot be a symlink'
         installer_lock "$STATE/installer.lock"
-        trap 'rm -f -- "$STATE"/recovery.* "$STATE"/findings.*' EXIT
+        trap 'rm -f -- "$STATE"/recovery.* "$STATE"/findings.* "$STATE"/context.*' EXIT
         if [[ $1 == resume ]]; then
             source_clean || fail 'Installer checkout has uncommitted changes'
             install_resume

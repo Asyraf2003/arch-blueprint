@@ -33,6 +33,15 @@ def output(*args):
     return subprocess.check_output(args, stderr=subprocess.DEVNULL)
 
 
+def evidence_context(repo):
+    return {
+        'revision': output('git', '-C', str(repo), 'rev-parse', 'HEAD').decode().strip(),
+        'tree': output('git', '-C', str(repo), 'rev-parse', 'HEAD^{tree}').decode().strip(),
+        'boot_id': Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
+        'package_set_sha256': hashlib.sha256(output('pacman', '-Q')).hexdigest(),
+    }
+
+
 def fingerprint(repo):
     digest = hashlib.sha256()
     digest.update(output('git', '-C', str(repo), 'rev-parse', 'HEAD'))
@@ -93,6 +102,9 @@ def main(mode, repo):
     if mode == 'pam':
         return (pam_valid(Path('/etc/pam.d/sudo').read_text(), 'system-auth')
                 and pam_valid(Path('/etc/pam.d/login').read_text(), 'system-local-login', True))
+    if mode == 'context':
+        print(json.dumps(evidence_context(repo)))
+        return True
     if mode == 'fingerprint':
         print(fingerprint(repo))
         return True

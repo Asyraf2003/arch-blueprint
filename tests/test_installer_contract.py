@@ -737,5 +737,206 @@ systemctl() {{ echo reboot >> "$LOG"; }}
             self.assertEqual(journal.read_text().strip(), 'CONFIGURED')
 
 
+class AutomaticHandoff(unittest.TestCase):
+
+    def test_explicit_fail_also_reports_and_retains_pending(self):
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / 'pending').touch()
+            p = shell(post(f'''STATE={td!r}
+packages() {{ fail 'Missing recovery input'; }}
+install_resume
+'''))
+            self.assertEqual(p.returncode, 1)
+            data = json.loads((Path(td) / 'installation-report.json').read_text())
+            self.assertEqual(data['final'], 'FAILED')
+            self.assertIn('PHASE=packages', p.stderr)
+            self.assertTrue((Path(td) / 'pending').exists())
+
+    def test_mock_postboot_stages_handoff_and_retries_interrupted_finalization(self):
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            state = home / '.local/state/arch-blueprint-install'
+            state.mkdir(parents=True)
+            (state / 'pending').touch()
+            (home / '.bash_profile.canonical').write_text('canonical staged profile\n')
+            phases = ('packages', 'tpm_enroll', 'payloads', 'guest_session', 'howdy_setup',
+                      'database', 'providers', 'vault_setup', 'recover', 'github_projects')
+            definitions = '\n'.join(f'{name}() {{ echo {name} >> "$STATE/phases"; }}' for name in phases)
+            p = shell(post(f'''
+HOME={str(home)!r}
+STATE={str(state)!r}
+{definitions}
+python3() {{ :; }}
+pacman() {{ echo 'fixture 1.0'; }}
+sudo() {{
+    if [[ $1 == systemctl ]]; then echo reboot >> "$STATE/phases"; fi
+}}
+install_resume
+'''))
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual((state / 'phases').read_text().splitlines(), [*phases, 'reboot'])
+            self.assertFalse((state / 'pending').exists())
+            self.assertTrue((state / 'provisioned.done').is_file())
+            self.assertTrue((state / 'first-session.pending').is_file())
+            self.assertIn('bash "$REPO/install" resume', (home / '.bash_profile').read_text())
+            # A crash before the provisioned marker is durable must finish staging,
+            # without rerunning packages or touching storage.
+            (state / 'provisioned.done').unlink()
+            p = shell(post(f'''
+HOME={str(home)!r}
+STATE={str(state)!r}
+packages() {{ exit 99; }}
+sudo() {{ :; }}
+install_resume
+'''))
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertTrue((state / 'provisioned.done').exists())
+            self.assertFalse((state / 'pending').exists())
+
+    def test_failed_startx_retains_one_time_profile_for_retry(self):
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            state = home / '.local/state/arch-blueprint-install'
+            state.mkdir(parents=True)
+            p = shell(post(f'''
+HOME={str(home)!r}
+STATE={str(state)!r}
+touch "$STATE/provisioned.done"
+stage_first_session
+tty() {{ echo /dev/tty1; }}
+startx() {{ return 52; }}
+bash() {{ startx; }}
+unset DISPLAY
+source "$HOME/.bash_profile"
+'''))
+            self.assertEqual(p.returncode, 52, p.stderr)
+            self.assertTrue((state / 'first-session.pending').exists())
+            self.assertIn('bash "$REPO/install" resume', (home / '.bash_profile').read_text())
+            self.assertEqual((home / '.bash_profile').stat().st_mode & 0o777, 0o644)
+
+    def test_graphical_handoff_releases_lock_for_nested_verifier(self):
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td)
+            (state / 'provisioned.done').touch()
+            (state / 'first-session.pending').touch()
+            p = shell(post(f'''STATE={td!r}
+unset DISPLAY
+installer_lock "$STATE/installer.lock"
+tpm_reboot_observed() {{ return 0; }}
+startx() {{ flock -n "$STATE/installer.lock" -c 'echo VERIFIER_LOCK_AVAILABLE'; }}
+install_resume
+'''))
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertIn('VERIFIER_LOCK_AVAILABLE', p.stdout)
+
+    def test_resume_retries_reboot_before_launching_first_graphical_session(self):
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td)
+            (state / 'provisioned.done').touch()
+            (state / 'first-session.pending').touch()
+            p = shell(post(f'''STATE={td!r}
+unset DISPLAY
+tpm_reboot_observed() {{ return 1; }}
+sudo() {{ echo REQUESTED_REBOOT; }}
+startx() {{ echo FALSE_GRAPHICAL_BOOT_PROOF; }}
+install_resume
+'''))
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertIn('REQUESTED_REBOOT', p.stdout)
+            self.assertNotIn('FALSE_GRAPHICAL_BOOT_PROOF', p.stdout)
+            self.assertTrue((state / 'first-session.pending').exists())
+
+    def test_started_x_restores_canonical_profile_and_opens_verifier(self):
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            state = home / '.local/state/arch-blueprint-install'
+            state.mkdir(parents=True)
+            (state / 'first-session.pending').touch()
+            (state / 'provisioned.done').touch()
+            (home / '.bash_profile').write_text('temporary handoff\n')
+            tools = home / 'test-tools'
+            tools.mkdir()
+            terminal = tools / 'alacritty'
+            terminal.write_text('#!/bin/bash\nprintf "%s\\n" "$@" > "$HOME/terminal.args"\n')
+            terminal.chmod(0o755)
+            session = home / '.local/bin/openbox-session-start'
+            session.parent.mkdir()
+            session.write_text('#!/bin/bash\nfor i in {1..100}; do [[ -f $HOME/terminal.args ]] && exit 0; sleep 0.02; done\nexit 93\n')
+            session.chmod(0o755)
+            p = shell(f'''
+source {str(ROOT / 'scripts/installer/first-session.sh')!r}
+HOME={str(home)!r}
+STATE={str(state)!r}
+PATH={str(tools)!r}:$PATH
+first_session_context() {{ :; }}
+pgrep() {{ :; }}
+first_session
+''')
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertFalse((state / 'first-session.pending').exists())
+            self.assertEqual((home / '.bash_profile').read_bytes(), (ROOT / 'desired/portable/bash/bash_profile').read_bytes())
+            self.assertIn(str(ROOT / 'scripts/installer/verification-terminal.sh'), (home / 'terminal.args').read_text())
+
+    def test_first_session_rejects_wrong_context_before_profile_write(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = shell(f'''
+source {str(ROOT / 'scripts/installer/first-session.sh')!r}
+HOME={td!r}
+first_session
+''')
+            self.assertEqual(p.returncode, 2)
+            self.assertFalse((Path(td) / '.bash_profile').exists())
+
+    def test_provisioning_failure_report_keeps_phase_and_never_logs_command(self):
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td)
+            (state / 'pending').touch()
+            p = shell(post(f'''
+STATE={td!r}
+packages() {{ local password=SECRET_SENTINEL; return 57; }}
+install_resume
+'''))
+            self.assertEqual(p.returncode, 57)
+            data = json.loads((state / 'installation-report.json').read_text())
+            self.assertEqual(data['final'], 'FAILED')
+            self.assertIn({'category': 'PACKAGES', 'name': 'PROVISIONING_packages', 'status': 'FAIL'}, data['checks'])
+            self.assertNotIn('SECRET_SENTINEL', p.stdout + p.stderr + json.dumps(data))
+            self.assertTrue((state / 'pending').exists())
+
+    def test_verification_invalidates_stale_ready_before_provider_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td)
+            findings = state / 'fixture'
+            findings.write_text(''.join(f"{category}\t{name}\tPASS\n" for name, category in report.REQUIRED_CHECKS.items()))
+            with contextlib.redirect_stdout(io.StringIO()):
+                report.write(findings, state)
+            self.assertEqual(json.loads((state / 'installation-report.json').read_text())['final'], 'READY')
+            p = shell(post(f'''
+STATE={td!r}
+python3() {{
+    if [[ $1 == *runtime.py ]]; then return 73; fi
+    command python3 "$@"
+}}
+verify_report
+'''))
+            self.assertEqual(p.returncode, 73)
+            data = json.loads((state / 'installation-report.json').read_text())
+            self.assertEqual(data['final'], 'PARTIAL')
+            self.assertNotIn('Welcome', (state / 'installation-report.txt').read_text())
+
+    def test_report_context_whitelists_identifiers_and_hashes_only(self):
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td)
+            findings = state / 'findings'
+            findings.write_text('')
+            context = {'revision': 'a'*40, 'tree': 'b'*40, 'package_set_sha256': 'c'*64,
+                       'boot_id': 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'}
+            with contextlib.redirect_stdout(io.StringIO()):
+                report.write(findings, state, context)
+            self.assertEqual(json.loads((state / 'installation-report.json').read_text())['context'], context)
+            with self.assertRaises(ValueError):
+                report.write(findings, state, {'password': 'SECRET_SENTINEL'})
+
+
 if __name__ == '__main__':
     unittest.main()
