@@ -410,6 +410,15 @@ verify() {
 }
 case ${1:-} in
     resume) install_resume ;;
-    verify) verify "$@" ;;
+    verify)
+        # Save evidence-only report, never dump raw secret material.
+        set +e
+        verify "$@" 2>&1 | tee "$STATE/installation-report.txt"
+        rc=${PIPESTATUS[0]}
+        set -e
+        chmod 0600 "$STATE/installation-report.txt"
+        printf 'REPORT_FILE=%s\n' "$STATE/installation-report.txt"
+        exit "$rc"
+        ;;
     *) echo 'Usage: bash install [resume|verify]' >&2; exit 64 ;;
 esac
