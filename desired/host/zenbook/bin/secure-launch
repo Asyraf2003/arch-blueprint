@@ -4,7 +4,7 @@ app="${1:-}"
 
 case "$app" in
   brave)
-    cmd=(/usr/bin/brave --password-store=gnome-libsecret)
+    cmd=(/usr/bin/brave --password-store=gnome-libsecret --use-angle=vulkan)
     ;;
   chromium)
     cmd=(/usr/bin/chromium --password-store=gnome-libsecret)
