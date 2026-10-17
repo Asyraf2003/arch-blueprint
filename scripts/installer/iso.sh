@@ -147,8 +147,11 @@ install_live() {
     atomic_value "$JOURNAL/root-uuid" "$(blkid -s UUID -o value /dev/mapper/cryptroot)"
     mount /dev/mapper/cryptroot "$TARGET_ROOT"
     mkdir -p "$TARGET_ROOT/boot"
-    mount --move "$temporary" "$TARGET_ROOT/boot"
+    # Ordinary unmount/remount also works when the ISO /run parent is shared;
+    # MS_MOVE below a shared mount is unsupported. The journal is already synced.
+    umount "$temporary"
     rmdir "$temporary"
+    mount -o umask=022 "$ESP" "$TARGET_ROOT/boot"
     JOURNAL=$TARGET_ROOT/boot/arch-blueprint-install
     phase ROOT_READY
     continue_iso

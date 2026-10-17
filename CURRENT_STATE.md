@@ -54,6 +54,9 @@ PASS. UEFI entry creation and BootCurrent checks match the generated ESP GPT UUI
 not merely an old identical label. Explicit operator ownership for `.local` and
 `.local/state`, public mode for nonsecret kernel/config files, and ESP `umask=022`
 remove root-created path/permission blockers to first-login materialization and proof.
+The ESP staging transition uses ordinary unmount/remount, avoiding unsupported
+MS_MOVE under shared ISO mount parents; the fresh-failure/resume simulation rejects
+any move operation and still passes.
 ShellCheck 0.11.0 runs from a temporary downloaded binary; the host package set was
 not changed. The preceding push/PR CI at `855d281` passed; final head CI is linked in
 PR #92. No merge was performed.

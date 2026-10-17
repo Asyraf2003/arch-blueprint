@@ -697,9 +697,9 @@ cryptsetup() {{
     esac
 }}
 mount() {{
-    if [[ $1 == --move ]]; then
-      cp -a "$2/." "$3/"
-      rm -rf "$2/arch-blueprint-install"
+    [[ $1 != --move ]] || exit 97
+    if [[ $1 == -o && ${{@: -1}} == "$TARGET_ROOT/boot" ]]; then
+      cp -a {str(base / 'esp-storage')!r}/. "$TARGET_ROOT/boot/"
     fi
 }}
 pacstrap() {{
@@ -709,7 +709,14 @@ pacstrap() {{
 }}
 genfstab() {{ echo 'simulated-fstab'; }}
 arch-chroot() {{ echo chroot >> "$LOG"; }}
-umount() {{ echo umount >> "$LOG"; }}
+umount() {{
+    echo umount >> "$LOG"
+    if [[ $1 != -R ]]; then
+      mkdir -p {str(base / 'esp-storage')!r}
+      cp -a "$1/." {str(base / 'esp-storage')!r}/
+      rm -rf "$1/arch-blueprint-install"
+    fi
+}}
 systemctl() {{ echo reboot >> "$LOG"; }}
 '''
             p = shell(iso(mocks + '\ninstall_live'), env={'FAIL_PACSTRAP': '1'})
