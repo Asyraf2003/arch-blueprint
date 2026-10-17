@@ -107,7 +107,19 @@ now runs each frame instead of every120ms. Tail processing was lower in these
 samples. Neither this nor an earlier unpaired run guarantees30fps or measures
 capture/network/display/call latency. Latest-frame dropping remains unchanged.
 Private evidence: framing-review-ne4j8dnc; public records contain sanitized
-metrics only. Naturalness acceptance remains pending; no helpme/GREEN yet.
+metrics only. All6CI checks passed on sourceb15cfee, including native model
+execution in OpenCV4.13; local runtime is OpenCV5.
+
+YuNet deployed after IDLE/no app readers and exact previous hashes/receipt
+checks. Broker/model/metadata/license were atomically materialized with bounded
+rollback backups; prior blurON/framingON restored, no physical capture. Native
+model/RGB/IR verification and full CLI canonical/live/receipt MATCH at
+aed33f8a648da474a47d6a59d7856d0f8849c9c8d1b9bcbd36969f64c49a038d.
+Private yunet-deploy.json/before-yunet-*/receipt-before-yunet share the review
+directory. The former cascade remains unchanged in live assets only as a
+bounded rollback input; it is not read by the candidate or required in a fresh
+reconstruction. Operator30s movement/tilt/stop retrial was requested.
+Naturalness acceptance remains pending; no helpme/GREEN yet.
 AI speaker listening is separately deferred/OFF.
 
 Sources: [OpenCV YuNet model/license/demo](https://github.com/opencv/opencv_zoo/tree/47534e27c9851bb1128ccc0102f1145e27f23f98/models/face_detection_yunet),
