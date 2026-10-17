@@ -7,6 +7,7 @@ on:
       - "install"
       - "scripts/installer/**"
       - ".github/workflows/installer-safety.yml"
+      - "tests/test_installer_contract.py"
 jobs:
   syntax-and-guard:
     runs-on: ubuntu-latest
@@ -31,3 +32,14 @@ jobs:
           grep -q "cryptsetup luksFormat" install
           grep -q "sbctl enroll-keys" scripts/installer/target.sh
           grep -q "ARCH_BLUEPRINT=NOT_YET_100_PERCENT_VERIFIED" scripts/installer/postboot.sh
+
+      - name: First-install contract regression tests
+        run: |
+          python3 -m unittest discover -s tests -p test_installer_contract.py -v
+      - name: Read-only plan must reject unsupported runner
+        run: |
+          if bash install plan >/tmp/plan.out 2>&1; then
+            echo "FAIL: read-only plan accepted unsupported environment"
+            exit 1
+          fi
+          grep -q "ARCH_INSTALL=FAIL:" /tmp/plan.out
