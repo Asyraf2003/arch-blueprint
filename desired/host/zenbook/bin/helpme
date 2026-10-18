@@ -208,4 +208,10 @@ clean system : pratinjau lalu konfirmasi pembersihan cache sistem
 TRANSFER HP
 kirim <file> : kirim file ke HP lewat QR dan browser pada Wi-Fi yang sama
 terima <folder> : terima file dari HP lewat QR ke subfolder baru
+
+FITUR OTOMATIS
+Saat startx : wp ON, malam AUTO sesuai jam, kbd ON mengikuti cahaya dan aktivitas mengetik
+Smart Wi-Fi : otomatis memilih jaringan dalam grup Wi-Fi tersimpan; tidak perlu perintah tambahan
+TaskFirst : otomatis sejak boot; menyesuaikan antrean saat jaringan sibuk, bypass bila pengukuran tidak tersedia
+Keyring aplikasi : terbuka otomatis; scan wajah atau password pembuka aplikasi tetap berlaku
 HELP

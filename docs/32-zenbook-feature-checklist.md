@@ -12,7 +12,7 @@
 | Mic dan kamera AI | Mic laptop diterima; kualitas mic headset/BT dan final kamera belum ditutup | Bukan syarat mempertahankan panggilan; final framing/speaker/teks menunggu uji yang ditunda operator |
 | Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
 
-### Antrean uji — boleh nanti setelah urusan selesai
+### Antrean uji sesi berikutnya — pemasangan tidak menunggu jawaban uji
 
 Kebijakan18Oktober: lanjutkan semua pemasangan yang layak; pengujian pemakaian dikumpulkan untuk sesi lain. Tidak perlu menyiapkan panggilan/perangkat sekarang. Ini satu tempat untuk mengingat yang belum diterima; tes teknis/CI bukan pengganti penilaian Anda. `helpme` hanya ditambah setelah fitur diterima.
 
@@ -24,8 +24,49 @@ Kebijakan18Oktober: lanjutkan semua pemasangan yang layak; pengujian pemakaian d
 | Live Captions | Putar video percakapan → `ai teks on`; tunggu5–8detik; OFF dan tombol× | Akurasi bahasa, jeda, kenyamanan panel |
 | Speaker AI | Bandingkan `ai speaker off/on` pada percakapan; akhiri OFF bila mendengar musik | Kualitas/latensi suara nyata |
 | Bingkai kamera | Camera AI +`ai bingkai on`, gerak kecil/lalu cepat; OFF mengembalikan sudut penuh | Respons/jitter/natural; terakhir masih kurang nyaman |
+| Kamera AI | Bandingkan `ai kamera on/off`, rambut/bahu/jari dan gerak kamera; nanti satu panggilan singkat | Bokeh akhir, latar lolos sesaat, kualitas/latensi call |
+| Mic headset/BT | Nanti bandingkan ON/OFF pada input headset yang benar; lepas headset dan pastikan fallback laptop | Ucapan teredam/dropout/echo dan fallback; mic laptop awal sudah diterima |
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, setelah OCR ditambahkan dan Sleep Assistant dilewatkan operator18Oktober, 36 dari 59 baris relevan memiliki status utama G, sekitar61%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:69baris dikurangi9N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. Riwayat36/60 (~60%) setelah penambahan OCR kembali36/59 karena Sleep Assistant tidak dibutuhkan; ini perubahan scope, bukan penambahan fitur yang lulus uji. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
+
+### Penutupan persiapan yang tersedia — Issue103 / docs/zenbook-feature-test-handoff
+
+**Terpasang dan lolos tes teknis, belum diterima operator:** Cast, OCR, HP USB, Live Captions, Speaker AI dan automatic framing. Kamera blur serta mic headset/BT sudah memiliki kandidat perbaikan tetapi acceptance kualitas akhirnya belum ditutup. Tidak menaikkan G atau memasukkan kontrol-kontrol itu ke helpme. Seluruh fitur lama yang diterima tetap dipertahankan; bukan pemasangan ulang demi satu arsitektur.
+
+**Belum berarti semua Windows11 berhasil dipasang.** Sisa di bawah punya batas mekanisme/input/perangkat yang nyata; tidak dibuat dummy CLI atau diklaim sudah ON. Pemetaan awal tidak diulang. Riset tambahan18Oktober hanya untuk penentu keputusan yang belum tersedia.
+
+| Sisa | Keadaan/keputusan sekarang | Syarat untuk melanjutkan |
+|---|---|---|
+| Pixel Shift | V, belum diterapkan; native ASUS interface tidak ditemukan, raw Windows ShiftInterval200 tidak cukup menentukan satuan/offset | Bukti runtime OEM tentang pola/cadence/exclusion atau interface native yang aman; jangan geser/crop desktop sembarang |
+| Pixel Refresh | X, tidak ada padanan kompensasi panel yang terbukti | Interface/prosedur panel resmi; DPMS existing tetap, screensaver bukan panel compensation |
+| Flicker-Free Dimming | X, brightness/gamma tidak membuktikan fungsi OEM | Interface nyata dan pengukuran flicker/brightness; tidak membuat slider palsu |
+| Color gamut / Splendid | V, ICC OEM tersedia, CTM/gamma tersedia; global linear-light conversion +komposisi dengan malam/baca belum terbukti | Jalur warna yang benar +uji pemulihan/panel; jangan menumpuk loader ICC atau mengganti compositor fokus demi preset spekulatif |
+| HDR | X pada desktop Openbox/Xorg sekarang | Keputusan perubahan display stack +recovery yang terpisah; decoding video10bit bukan bukti layar HDR |
+| Eye contact | V, belum ada provider siap diintegrasikan yang lolos runtime/model/lisensi/latensi/kualitas | Riset model khusus dulu; gaze estimation/deteksi mata bukan koreksi arah pandangan, dan jangan merusak wajah demi label ON |
+| AMD NPU untuk efek yang diminta | H, driver/device ada; efek saat ini CPU, tidak mengklaim NPU | Runtime/model yang cocok dan bukti eksekusi NPU. CVML perlu SDK dari akun AMD dan review ABI/driver/firmware; jangan memasang DKMS/firmware pengganti tanpa proposal konkret. Whisper-NPU resmi masih Windows-only pada dokumen16Oktober |
+| Volume enhancement lengkap | V parsial; +3.375dB/6band regulator/limiter OEM sudah di audio yang diterima | Adaptive IEQ/volume-leveler/companion DRC belum terpeta; tidak menambah audio jelas/preset generic atau menaikkan gain fisik. Pertahankan audio on/off satu tuning |
+| Monitor eksternal / dock USB4 | H/G-host; primitive RandR/kernel tersedia, perangkat uji tidak ada | Perangkat nyata sebelum memilih layout/auth/hotplug/recovery; tidak perlu dummy CLI |
+| GPU video / OBS | Native path tersedia;7fixture codec PASS di bawah, H264 Brave sudah terbukti | OBS/browser percodec/rekaman panjang dan manfaat daya tetap uji workload; tidak mengubah preferensi aplikasi sembarang |
+| Streaming DRM | Browser existing, layanan/account/lisensi masing-masing | Bukti layanan spesifik; decoder GPU atau Widevine tersedia bukan jaminan resolusi semua layanan |
+| Geolocation | V, belum ada kebutuhan/provider/izin data lokasi yang dipilih | Keputusan kebutuhan dan privasi provider dulu; tidak menambah daemon lokasi/network upload otomatis |
+| ScreenXpert / System Diagnosis | Subset relevan sudah lewat Openbox/pc-health; bukan seluruh paket OEM | Hanya buka subfitur konkret yang terbukti pada unit dan belum dilayani; tidak memasang shell OEM/scanner duplikat |
+| StoryCube, taskbar Windows, ScreenPad/Duo, MUX/Tru2Life | N atau N/V sesuai matriks | Tidak diwariskan dari MyASUS umum; jangan menambah aplikasi yang tidak dibutuhkan/terbukti |
+| Sleep Assistant / touchpad toggle / mode pesawat tambahan | N, sudah dilewatkan operator | Jangan tanya atau implementasikan ulang; bat, NumberPad, wifi/bt existing dipertahankan |
+
+Rujukan penentu: [pipeline warna AMD/kernel](https://docs.kernel.org/gpu/amdgpu/display/display-manager.html) membedakan degamma/CTM/gamma; ketersediaan blok kernel bukan proof kontrol Xorg yang tersusun benar. [AMD Linux1.8](https://ryzenai.docs.amd.com/en/latest/linux.html) mencakup STX/KRK/1022:17f0; jadi NPU **tidak** dinyatakan tidak didukung Linux secara umum. [CVML](https://ryzenai.docs.amd.com/en/latest/ryzen_ai_libraries.html) membutuhkan paket akun AMD, library Linux/ABI dan dapat fallbackGPU; keberhasilan aplikasi belum cukup sebagai proof NPU. [Whisper-NPU](https://ryzenai.docs.amd.com/en/latest/whisper_cpp.html) masih Windows-only, berbeda dari whisper.cpp CPU existing. [STED-gaze resmi](https://github.com/zhengyuf/STED-gaze) menyediakan model riset full-face128px/PyTorch lama dan pengecualian lisensi perfile; bukan provider webcam Arch yang siap dipasang. Kandidat lain yang hanya menyuruh train/download weights tanpa artefak yang cocok juga bukan fitur terpasang. Tidak menyatakan eye-contact mustahil di Linux.
+
+### GPU codec native tambahan — Issue103, tidak ada paket/CLI/setting baru
+
+- [x] Query langsung libva/radeonsi (tanpa memasang vainfo): H264Baseline/Main/High, HEVCMain/Main10, AV1Profile0 menawarkan decode+encode; VP9Profile0/2 decode saja. Advertised capability dibedakan dari eksekusi nyata.
+- [x]7fixture publik sintetis FFmpeg testsrc2 1280×720@30,30frame masing-masing: H264High, HEVCMain8bit/Main10, AV1Main8/10bit, VP9Profile0/2. Setiap decode eksplisit output vaapi hardware-surface,30decoded/0error/exit0. H264/HEVC/AV1 dihasilkan encoder VAAPI native; VP9 sengaja software-encoded dengan2thread untuk menguji hardwaredecode, bukan klaim hardwareencodeVP9.
+- [x] Profil dan format8/10bit stream dikonfirmasi ffprobe. Metadata/logs/fixture sintetis privat video-codec-proof/{native-capabilities,summary}.json; tanpa kamera/screen/audio/private media, paket/flagsbrowser/OBS diubah atau frame hasil tersimpan. Decoder H264FullHD60 dan Brave dari proof sebelumnya tetap, tidak perlu diulang.
+- [ ] Bukan proof kualitas visual, sustainedfps, semua browser/DRM, OBS configuration atau penghematan daya; tidak menaikkan status utamaG dari fixture teknis saja.10bit tidak berarti outputHDR. [FFmpeg VAAPI](https://ffmpeg.org/ffmpeg-codecs.html#VAAPI-encoders) adalah referensi mekanisme, proof host berasal dari eksekusi di atas.
+
+### Helpme fitur otomatis yang sudah diterima — Issue103
+
+- [x] Permintaan operator agar fitur otomatis punya keterangan diterapkan di bagian PALING BAWAH helpme: startx wp/malam/kbd, SmartWi-Fi, TaskFirst dan keyring. Tidak menambah CLI untuk otomasi existing dan tidak memasukkan kandidat yang belum diterima.
+- [x] Format judul lalu nama : fungsi, seluruh bagian sebelumnya dipertahankan byte-for-byte. Native render/syntax dan source/live/full CLI receipt4665f446533135540a42a5b7d70250453edfe4de32f35b29ee1e959846dfb747 MATCH. Backup privat helpme-automation-proof/deploy.0qgdhy25; tidak mengubah runtime/startx/boot policy.
+- [ ] Observasi startx/resume/postboot yang belum dilaporkan tetap terbuka; dokumentasi kebijakan otomatis bukan proof boot baru.
 
 ### TaskFirst regresi timeout — Issue101 / fix/zenbook-taskfirst-probe-timeout
 
@@ -211,28 +252,31 @@ kualitas headset/BT dan lifecycle restart tetap gap terpisah.
 - Sebelum uji operator: sebut fitur, kondisi awal, langkah A/B/C seperlunya, perkiraan durasi, dan apa yang harus dilaporkan. Untuk uji langsung oleh agen, tandai MULAI dan SELESAI secara eksplisit; jangan meninggalkan telepon/download menggantung.
 - Saat gagal: jelaskan hasilnya, keadaan pemulihan, dan apakah operator perlu bertindak. Agen memperbaiki secara lokal; jangan berulang meminta setup pengujian yang belum siap.
 - Sampai ada pemberitahuan **SIAP UJI** baru, operator tidak perlu menyiapkan panggilan/download untuk TaskFirst. Uji terakhir sudah SELESAI; TaskFirst sekarang otomatis ON sesuai acceptance. Tidak ada sesi uji panggilan/download yang perlu dipertahankan.
-- `helpme` mengikuti bentuk yang dipilih operator: judul kelompok, lalu `perintah : fungsi` satu baris; toggle ditulis `perintah on/off : fungsi`. Semua shortcut/perintah lama dipertahankan. Perapian struktur kali ini diizinkan oleh koreksi operator; tambahan kontrol yang selesai berikutnya tetap di bawah. Fitur otomatis tanpa kontrol baru tidak dimasukkan.
+- `helpme` mengikuti bentuk yang dipilih operator: judul kelompok, lalu `perintah : fungsi` satu baris; toggle ditulis `perintah on/off : fungsi`. Semua shortcut/perintah lama dipertahankan. Perapian struktur kali ini diizinkan oleh koreksi operator; tambahan kontrol yang selesai berikutnya tetap di bawah. Fitur otomatis yang sudah diterima diberi keterangan sesuai permintaan operator; tidak perlu CLI baru. Kandidat belum diterima tetap tidak dimasukkan.
 
 ### Pegangan jika pindah sesi
 
 Pindah sesi tidak wajib. Jika memilih sesi baru, gunakan instruksi ini agar tidak mengandalkan riwayat chat lain:
 
 ```text
-Lanjutkan proyek di /home/asyraf/projects/arch-blueprint-features,
-Gunakan branch aktif yang dicatat pada OPERATOR CHECKPOINT di CURRENT_STATE.md.
-Checkpoint saat ini feat/zenbook-android-transfer / PR85, Issue84; parent PR83 (GPU proof), PR81 (wallpaper reader), PR79 (emoji), PR78 (TaskFirst), PR77 (keyring), PR76 (clean), PR74 (health), PR71 (emoji), PR69 (IR), PR67 (input).
-Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md, dan bagian
-“Ringkasan untuk operator” docs/32-zenbook-feature-checklist.md.
-TaskFirst ON otomatis dan diterima setelah regresi/proof dan uji OFF/ON/OFF baru.
-Smart Wi-Fi tetap aktif dan diterima; jangan ulang discovery atau ubah GREEN.
-Keyring dan TaskFirst otomatis diterima; pertahankan versi/current state terbaru.
-Emoji rapi diterima, clean system y PASS, output pc-health hardware PASS.
-Reader wallpaper diterima; GPU lokal H264 dan Brave VaapiVideoDecoder/true terbukti. Uji selesai; monitor eksternal tidak tersedia. Android kirim/terima/cancel diterima, helpme ditambah. Berikut ai speaker on/off telah diminta operator.
-Pertahankan versi TaskFirst terbaru yang diterima; hasil ping belum membuktikan
-RTT gain. Tidak ada panggilan/download yang perlu saya pertahankan.
-helpme: judul kelompok lalu perintah : fungsi; on/off satu baris.
-Semua perubahan lewat Issue/commit/push/PR; jangan merge otomatis.
-Laporkan status, tindakan saya, dan langkah berikutnya dengan jelas.
+Lanjutkan proyek di /home/asyraf/projects/arch-blueprint-features.
+Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md terutama OPERATOR CHECKPOINT,
+dan Ringkasan untuk operator / antrean uji / sisa belum terpasang pada docs/32-zenbook-feature-checklist.md.
+Gunakan branch aktif dari CURRENT_STATE, checkpoint terakhir docs/zenbook-feature-test-handoff,
+Issue103, parent fix/zenbook-taskfirst-probe-timeout / PR102, Cast PR100, OCR PR98,
+HP USB PR96, captions PR94, framing PR91. Semua masih stack, belum otomatis merge/main.
+Kebijakan terbaru: pemasangan/persiapan yang layak diteruskan; pengujian operator di sesi baru.
+Cast/OCR/HP/captions/speaker/framing terpasang dan teknis lulus, BELUM diterima operator;
+blur final/mic headset juga belum ditutup. Gunakan satu antrean uji, jangan ulang discovery.
+Cast OFF, belum ada TV, tidak auto merutekan audio. Jangan meminta perangkat TV yang tidak tersedia.
+TaskFirst otomatis diterima sebelumnya; timeout ping18Oktober sudah diperbaiki dan native enabled/active lagi.
+Smart Wi-Fi, keyring, transfer, input, wallpaper dan CLI GREEN lain dipertahankan.
+helpme sudah mencatat perilaku otomatis yang diterima; kandidat baru hanya ditambah setelah acceptance.
+Sleep Assistant/touchpad toggle/airplane wrapper dilewatkan; work/idle hanya contoh, bukan tugas.
+HDR/gamut/OLED/eye-contact/NPU masih batas mekanisme/SDK/model/stack, bukan fitur sukses atau hilang dari backlog.
+NPU Linux didukung secara umum; caption NPU resmi masih Windows-only, CVML perlu SDK akun AMD.
+Tidak ada call/download yang perlu ditahan. Jangan reboot/merge atau reload kamera aktif otomatis.
+Main→fresh clone reconstruction belum terbukti; tetap bedakan runtime/teknis/acceptance/reconstruction.
 ```
 
 Kamera AI: [Issue #46](https://github.com/Asyraf2003/arch-blueprint/issues/46) / draft [PR #47](https://github.com/Asyraf2003/arch-blueprint/pull/47). Kandidat selfie CPU + antrean frame terbaru sudah live; uji operator latensi/kualitas belum selesai. Mic [Issue #40](https://github.com/Asyraf2003/arch-blueprint/issues/40) dibuka kembali untuk kualitas WhatsApp/latensi serta perbedaan headset. Detail terbaru di bawah; proof model sebelumnya adalah histori.
@@ -353,7 +397,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Flicker-Free Dimming | Slider MyASUS tersendiri | X | Brightness/gamma bukan proof ekuivalen | UNAVAILABLE | Interface dan pengukuran panel | Sedang | — |
 | Color gamut | Selector + ICC tersimpan | V | ICC-aware apps/pipeline warna | warna 1..N | ICC bukan otomatis global gamut clamp | Sedang | 3 |
 | Splendid Normal/Vivid | UI dan MyASUS_Splendid | V | Transform warna tervalidasi | warna 1/2 | Tuning ASUS belum diketahui | Sedang | 3 |
-| Eye Care/manual temperature | UI diamati | G filter hangat Linux diterima operator | Redshift/RandR CPU display LUT | malam on/off | Bukan tuning Splendid OEM; jangan tumpuk owner ICC | Rendah–sedang | 2 selesai |
+| Eye Care/manual temperature | UI diamati | G filter hangat Linux diterima operator | Redshift/RandR display gamma LUT | malam on/off | Bukan tuning Splendid OEM; jangan tumpuk owner ICC | Rendah–sedang | 2 selesai |
 | E-Reading | UI grayscale | G native CTM/gamma/operator “berhasil, nyaman” | RandR native CTM, no compositor change | baca on/off | Next-startx/resume belum diklaim; custom CTM/clone refused | Sedang | 3 selesai runtime |
 | Target Mode | Window aktif normal, area lain redup | G native + operator A/B/C berhasil | X11 XShape overlay + Picom on-demand | fokus on/off | Default OFF; extended session/suspend belum diuji | Sedang | 3 selesai runtime |
 | HDR | Spesifikasi panel UM3406GA | X desktop Openbox/Xorg sekarang | Jalur display HDR berbeda | UNAVAILABLE pada sesi ini | Perubahan stack perlu keputusan terpisah | Tinggi | — |
@@ -365,7 +409,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | AI speaker cancellation | UI MyASUS | U terpasang; tes teknis PASS, uji dengar DITUNDA | RNNoise CPU + native smart filters, default-output event follow | ai speaker on/off | BELUM lolos operator; speech/music/headset/latensi; tetap OFF/no helpme | Sedang | 3 terpasang #86 |
 | Dolby Atmos OEM | XML DAX3 exact ALC294/subsys10431584 | G tuning speaker diterima; X renderer Atmos OEM | Port parameter ke PipeWire, bukan renderer Atmos | audio on/off | Physical jack C dan lifecycle lanjut terpisah | Sedang | 2 selesai runtime |
 | Tuning speaker OEM | XML Dolby unit ini, bukan preset generik | G native + operator speaker A/B accepted | PipeWire/LSP port OEM correction/dynamics | audio on/off | Physical jack C masih menyusul; bukan Atmos renderer | Sedang | 2 selesai runtime |
-| Volume enhancement | DSP Windows; mode spesifik belum pasti | U | Compressor/loudness/limiter | audio jelas on/off | Headroom/clipping; vol tetap <=100% | Sedang | 3 |
+| Volume enhancement | DSP Windows; mode spesifik belum pasti | V parsial di tuning existing | OEM volmax/regulator/limiter sudah di audio; full leveler/DRC belum | audio on/off existing saja | Tidak membuat preset/CLI tambahan; parameter adaptif/DRC belum terpeta | Sedang | 3 / pertahankan |
 | RGB/IR camera | Dua fungsi UVC | G RGB FullHD; V Howdy setelah policy | UVC/private RGB broker; IR root | ai kamera on/off untuk efek RGB | Kamera fisik privat; autentikasi IR perlu proof terpisah | Sedang | 2 aktif |
 | Windows Hello/Howdy | Hello face device | G ownership PAM/config | Existing Howdy | howdy existing | Fresh enrollment/auth/fallback proof terpisah | Tinggi bila PAM berubah | — |
 | Background blur/portrait | Studio Effects diamati | G single-app native awal; V kandidat latensi/visual baru | OpenCV CPU/MediaPipe Selfie landscape + v4l2loopback | ai kamera on/off | Model lebih cepat + frame terbaru deployed; uji call/visual/konkurensi belum GREEN; bukan NPU | Sedang | 2 aktif |
@@ -400,7 +444,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | OEM Live Update | ASUS updater services | G/N package lifecycle Linux | Existing pacman/update pc | update pc existing | Firmware update terpisah | Tinggi untuk firmware | — |
 | ASUS Switch/Recovery | Service/cantuman OEM | N Windows workflow | Existing blueprint/private recovery | Existing reconstruction | Jangan membawa service Windows | — | — |
 | StoryCube | Model mencantumkan app | N/V kebutuhan AI organizer belum ada | Existing Thunar; AI hanya bila perlu | Tidak ditambah | Tidak mengasumsikan NPU dibutuhkan | Rendah–sedang | 3 |
-| GPU video encode/decode | Radeon/codec extensions | V; local H2641080p60 + Brave H264864×368 GPU decode terbukti | Mesa/VA-API per codec existing | Native existing; tidak perlu CLI | Codec lain, encode/OBS, kualitas lanjut dan manfaat daya belum terbukti | Sedang | 3 proof parsial #82 |
+| GPU video encode/decode | Radeon/codec extensions | V; H264FullHD60/Brave +7codec fixture native PASS | Mesa/VA-API decode H264/HEVC/VP9/AV1; encode H264/HEVC/AV1,8/10bit sesuai profil | Native existing; tidak perlu CLI | Workload/browser/OBS percodec, visual/longrun/daya belum diterima; bukan HDR | Sedang | 3 proof parsial #82/#103 |
 | Streaming DRM | Belum ada layanan spesifik terbukti | V browser tersedia | Provider CDM/browser | Tidak perlu wrapper | Login/lisensi/resolusi layanan | Rendah | 3 |
 | Live captions | Quick Settings | U terpasang OFF; teknis PASS, operator pending | whisper.cpp CPU + native PipeWire sink monitor + GTK | ai teks on/off | Akurasi/tampilan operator; awal OFF/no helpme | Sedang | 3 aktif #93 |
 | OCR / Text Actions | [Windows Snipping Tool, lokal](https://support.microsoft.com/en-au/windows/apps/use-snipping-tool-to-capture-screenshots); bukan bukti OEM unit | U terpasang; teknis PASS, operator pending | Tesseract CPU eng+ind +screenshot/xclip existing | ocr layar / ocr FILE | Akurasi/pemilihan area operator pending; manual/no helpme | Rendah–sedang | 3 aktif #97 |
