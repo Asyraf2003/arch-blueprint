@@ -67,7 +67,7 @@ filesystem UUID/type proof and before mounting, so a later mount failure is resu
 Missing/foreign journals fail closed. On error or interruption, cleanup releases only
 the temporary ESP, root mount and cryptroot opened by that invocation; existing or
 replaced resources are preserved and reported for inspection.
-After a package-process crash, ISO resume can clear an abandoned empty target pacman
+After a package-process crash, ISO or postboot retry can clear an abandoned empty target pacman
 lock after checking its ownership, path and process state. Active package transactions
 or ambiguous locks are preserved and stop the retry.
 

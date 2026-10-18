@@ -47,6 +47,7 @@ require_network() {
 packages() {
     if has_step packages && manifest_ok native && manifest_ok foreign; then return 0; fi
     require_network
+    sudo python3 "$REPO/scripts/installer/package_lock.py" /
     local -a native
     mapfile -t native < <(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$REPO/desired/host/zenbook/packages/native.txt")
     sudo pacman -Syu --needed --noconfirm -- "${native[@]}" zram-generator tpm2-tss systemd-ukify openssh acpid unzip

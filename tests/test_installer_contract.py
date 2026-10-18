@@ -148,6 +148,41 @@ class NativePackageLock(unittest.TestCase):
             package_lock.recover(self.root, self.proc)
         self.assertTrue(self.lock.exists())
 
+    def test_process_inspection_error_preserves_lock(self):
+        self.lock.touch()
+        (self.proc / '123').mkdir()
+        with mock.patch.object(Path, 'read_text', side_effect=PermissionError):
+            with self.assertRaises(PermissionError):
+                package_lock.recover(self.root, self.proc)
+        self.assertTrue(self.lock.exists())
+
+    def test_replaced_lock_during_inspection_is_preserved(self):
+        self.lock.touch()
+
+        def replaced():
+            self.lock.write_text('changed')
+            return iter(())
+
+        with mock.patch.object(Path, 'iterdir', side_effect=replaced):
+            with self.assertRaisesRegex(ValueError, 'changed during'):
+                package_lock.recover(self.root, self.proc)
+        self.assertEqual(self.lock.read_text(), 'changed')
+
+    def test_postboot_lock_refusal_stops_before_package_transaction(self):
+        p = shell(post('''
+has_step() { return 1; }
+require_network() { :; }
+sudo() {
+  if [[ $1 == python3 && $2 == */package_lock.py && $3 == / ]]; then return 71; fi
+  echo FALSE_PACKAGE_TRANSACTION
+  exit 90
+}
+done_step() { echo FALSE_COMPLETION; }
+packages
+'''))
+        self.assertEqual(p.returncode, 71, p.stderr)
+        self.assertNotIn('FALSE_', p.stdout)
+
 
 class Entrypoint(unittest.TestCase):
     def test_shell_parser(self):
