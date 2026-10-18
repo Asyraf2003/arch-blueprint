@@ -70,7 +70,11 @@ lsblk() {
     *) : ;;
   esac
 }
-swapon() { [[ ${PROBE_FAIL:-} != swap ]] || return 9; printf '%s\\n' "${SWAP:-}"; }
+swapon() {
+  [[ "$*" == '--show=NAME --noheadings --raw' ]] || return 8
+  [[ ${PROBE_FAIL:-} != swap ]] || return 9
+  printf '%s\\n' "${SWAP:-}"
+}
 '''
 
 
@@ -123,6 +127,13 @@ show_plan
         p = shell(body, '/dev/blueprint-test\n', {'LABEL': 'ARCH-ESP'})
         self.assertEqual(p.returncode, 41)
         self.assertIn('resume', p.stderr)
+
+    @unittest.skipUnless(shutil.which('swapon'), 'util-linux swapon not available')
+    def test_disk_guard_with_native_read_only_swap_probe(self):
+        # --output is an abbreviation of --output-all on current util-linux;
+        # a separate NAME operand would attempt to activate a device called NAME.
+        p = shell(iso(DISK_MOCKS + '\nunset -f swapon\nassert_idle_disk'))
+        self.assertEqual(p.returncode, 0, p.stderr)
 
     def test_destructive_dispatch_order_and_resume_exclusion(self):
         text = (ROOT / 'scripts/installer/iso.sh').read_text()

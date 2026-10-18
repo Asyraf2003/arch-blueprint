@@ -35,7 +35,7 @@ This current authorization supersedes historical per-slice no-push/no-branch gat
   canonical revision, package set and security artifacts; compatibility is bounded to
   the tested package transaction plus accepted runtime, without future update immunity.
 
-**PROOF:** 60 installer tests PASS locally, including real temporary Git private-file
+**PROOF:** 62 installer tests PASS locally, including real temporary Git private-file
 restore/drift/refusal, worktree-snapshot independence, disk refusal/error cases, PAM
 semantic gates, UKI PE section bounds, report omission/permission gates, failure-stop
 semantics and a mocked fresh-ISO pacstrap failure followed by resume. That simulation
@@ -91,9 +91,26 @@ failed mounts, termination, foreign identity and the formatting-to-mount boundar
 All 60 installer tests, ShellCheck, Bash syntax and Python compilation PASS locally.
 No real disk/mount/enrollment operation was executed by these mocked tests.
 
+**Latest native ISO delta:** official Arch ISO 2026.10.01 (SHA256
+`684ded26c63240ff4a41e8c25ee84ea6da233f557364821f13d12c2b0a9059a5`)
+boots under KVM/OVMF with its official kernel/initramfs and a serial console.
+QEMU 11.1.2, OVMF and dependencies were signature-verified and extracted to a private
+temporary cache; no host packages or firmware were changed. Only an 80 GiB regular
+QCOW2 disk and the read-only ISO are attached. DMI is explicitly emulated, so this
+is not ASUS hardware evidence or a Ventoy/menu test. Candidate `5708c13` passes
+native ISO check/plan and resolves all 128 canonical native packages. The first
+install attempt refused before formatting: `swapon --output NAME` is not supported
+by current util-linux (`--output` abbreviates `--output-all`, leaving NAME as a
+device operand). The installer now uses the explicit read-only `--show=NAME` query;
+a regression executes the native provider instead of mocking away its syntax.
+EXIT cleanup now explicitly exits with its resulting status: a failed EXIT trap
+return alone otherwise preserves an original zero process status. All 62 tests,
+ShellCheck and Bash syntax pass. Further virtual installation proof is pending.
+Temporary VM workspace: `/home/asyraf/.cache/arch-blueprint-installer-vm.lt5rNR9Z`.
+
 **GAP / blockers:**
-- No disposable-disk/real-UEFI/fresh-UM3406GA end-to-end installer proof. QEMU is not
-  available in this environment; do not install/test against the active workstation.
+- No fresh-UM3406GA end-to-end installer proof. Isolated virtual ISO preflight is
+  proven; actual installation, disk boot and target hardware contracts remain pending.
 - Formatting interrupted before ROOT_READY cannot be safely inferred; resume refuses
   automatic formatting and requires explicit storage recovery.
 - Official `vault/scripts/bootstrap.sh` refuses existing recovery data and has no general

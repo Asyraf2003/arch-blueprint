@@ -90,7 +90,7 @@ assert_idle_disk() {
     bytes=$(lsblk -bdnro SIZE "$DISK")
     [[ $bytes =~ ^[0-9]+$ ]] && ((bytes >= 68719476736)) || fail 'Disk is smaller than 64 GiB'
     topology=$(lsblk -nrpo NAME,TYPE "$DISK") || fail 'Cannot inspect storage mappings'
-    swaps=$(swapon --noheadings --raw --output NAME) || fail 'Cannot inspect active swap'
+    swaps=$(swapon --show=NAME --noheadings --raw) || fail 'Cannot inspect active swap'
     mounts=$(lsblk -nrpo MOUNTPOINTS "$DISK") || fail 'Cannot inspect mountpoints'
     [[ -n $topology ]] || fail 'Empty storage topology'
     while read -r name type; do
