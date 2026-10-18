@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""Owned native Wireless Display picker; OFF by default, no saved preference."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import select
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+SCRIPT = str(Path(__file__).resolve())
+APP = 'org.gnome.NetworkDisplays'
+SINK = 'gnome_network_displays_gnome-ne'
+MODULE_ARGS = ('sink_name='+SINK+' rate=48000 sink_properties=device.class="sound" '
+               'device.icon_name="network-wireless" device.description="GNOME Network Displays"')
+PHASES = {'DISCONNECTED':'PILIH_PENERIMA', 'ENSURE_FIREWALL':'MENGHUBUNGKAN',
+          'WAIT_P2P':'MENGHUBUNGKAN', 'WAIT_SOCKET':'MENGHUBUNGKAN',
+          'WAIT_STREAMING':'MENGHUBUNGKAN', 'STREAMING':'STREAMING', 'ERROR':'ERROR'}
+
+
+class Unavailable(Exception): pass
+
+
+def command(*args):
+    result = subprocess.run(args, capture_output=True, text=True, timeout=4)
+    if result.returncode: raise Unavailable('provider tidak dapat dibaca: '+args[0])
+    return result.stdout.strip()
+
+
+def identity(pid):
+    try:
+        path = Path('/proc')/str(int(pid)); fields = (path/'stat').read_text().rsplit(')',1)[1].split()
+        if path.stat().st_uid != os.getuid() or fields[0] == 'Z': return None
+        return dict(pid=int(pid), start=fields[19],
+                    argv=(path/'cmdline').read_bytes().decode().rstrip('\0').split('\0'))
+    except (OSError, ValueError, UnicodeError): return None
+
+
+def alive(record):
+    return bool(record and identity(record.get('pid',-1)) == {k:record.get(k) for k in ('pid','start','argv')})
+
+
+def owned(record):
+    argv = record.get('argv',[])
+    return bool(alive(record) and len(argv)==5 and argv[1:3]==[SCRIPT,'_worker']
+                and re.fullmatch('[0-9a-f]{32}',str(record.get('token','')))
+                and argv[4]==record['token'])
+
+
+def session():
+    match = re.fullmatch(r':([0-9]+)(?:\.0)?',os.environ.get('DISPLAY',''))
+    if not match: raise Unavailable('perlu sesi X11 lokal.')
+    with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as peer:
+        peer.settimeout(1); peer.connect('/tmp/.X11-unix/X'+match[1])
+        pid,_,_ = struct.unpack('3i',peer.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
+    fields = Path(f'/proc/{pid}/stat').read_text().rsplit(')',1)[1].split()
+    return f'{pid}:{fields[19]}'
+
+
+def read(path): return json.loads(path.read_text()) if path.exists() else {}
+
+
+def save(path,value):
+    temporary = path.with_suffix('.tmp')
+    if temporary.is_symlink(): raise Unavailable('state sementara berupa symlink.')
+    with temporary.open('w') as stream:
+        os.fchmod(stream.fileno(),0o600); json.dump(value,stream)
+    temporary.replace(path)
+
+
+def terminate(record,grace=4):
+    if not alive(record): return
+    fd = os.pidfd_open(record['pid'])
+    try:
+        if not alive(record): raise Unavailable('identitas proses berubah.')
+        signal.pidfd_send_signal(fd,signal.SIGTERM)
+        if not select.select([fd],[],[],grace)[0]:
+            signal.pidfd_send_signal(fd,signal.SIGKILL)
+            if not select.select([fd],[],[],2)[0]: raise Unavailable('RECOVERY_FAILED: proses cast belum berhenti.')
+    finally: os.close(fd)
+
+
+def bus(method,*args):
+    return command('busctl','--user','--auto-start=no','call','org.freedesktop.DBus',
+                   '/org/freedesktop/DBus','org.freedesktop.DBus',method,*args)
+
+
+def app_pid():
+    if bus('NameHasOwner','s',APP) != 'b true': return None
+    answer = bus('GetConnectionUnixProcessID','s',APP).split()
+    if len(answer)!=2 or answer[0]!='u': raise Unavailable('identitas aplikasi Cast tidak terbaca.')
+    return int(answer[1])
+
+
+def audio():
+    items = json.loads(command('pw-dump'))
+    cores = [i for i in items if i['type'].endswith(':Core')]
+    if len(cores)!=1: raise Unavailable('server PipeWire tidak unik.')
+    nodes = [i for i in items if i['type'].endswith(':Node')
+             and i.get('info',{}).get('props',{}).get('node.name')==SINK]
+    if len(nodes)>1: raise Unavailable('output Cast tidak unik.')
+    module = None
+    if nodes:
+        props = nodes[0]['info']['props']
+        module = dict(node=nodes[0]['id'], serial=props['object.serial'], module=props['pulse.module.id'])
+    clients = [i.get('info',{}).get('props',{}) for i in items if i['type'].endswith(':Client')]
+    pids = [int(p['application.process.id']) for p in clients
+            if p.get('application.id')=='org.gnome.NetworkDisplays.PulseAudio_gnome-ne']
+    return dict(cookie=cores[0]['info']['cookie'],sink=module,pids=pids)
+
+
+def modules():
+    result = {}
+    for line in command('pactl','list','short','modules').splitlines():
+        fields = line.split('\t')
+        if len(fields)>=3 and fields[1]=='module-null-sink' and fields[2]==MODULE_ARGS:
+            result[int(fields[0])] = fields[2]
+    return result
+
+
+def cleanup_audio(receipt):
+    current = audio(); saved = receipt.get('audio')
+    if not saved:
+        if current['sink']: raise Unavailable('RECOVERY_FAILED: output Cast ada tanpa proof pembuatan; review sebelum menghapus.')
+        return
+    if current['cookie']!=saved['cookie']:
+        if current['sink']: raise Unavailable('RECOVERY_FAILED: server audio berubah; tidak menyentuh output baru.')
+        return
+    if not current['sink']:
+        if saved['sink']['module'] in modules():
+            raise Unavailable('RECOVERY_FAILED: identitas node audio hilang; tidak menebak pemilik module.')
+        return
+    if current['sink']!=saved['sink'] or current['pids']:
+        raise Unavailable('RECOVERY_FAILED: output audio diganti/dipakai provider lain.')
+    module = saved['sink']['module']
+    if module not in modules(): raise Unavailable('RECOVERY_FAILED: argument module Cast berubah.')
+    command('pactl','unload-module',str(module))
+    if audio()['sink']: raise Unavailable('RECOVERY_FAILED: output Cast belum hilang.')
+
+
+def windows(pid):
+    result = subprocess.run(['xdotool','search','--onlyvisible','--pid',str(pid),
+                             '--class','org.gnome.NetworkDisplays'],capture_output=True,text=True,timeout=2)
+    return result.stdout.split() if result.returncode==0 else []
+
+
+def preflight():
+    expected = 'gnome-network-displays-blueprint 0.99.0-2'
+    if command('pacman','-Q','gnome-network-displays-blueprint')!=expected:
+        raise Unavailable('provider belum versi perbaikan terverifikasi; apply/verify blueprint dahulu.')
+    for provider in ('gnome-network-displays','setpriv','xdotool','wmctrl','pw-dump','pactl','busctl','nmcli'):
+        if not shutil.which(provider): raise Unavailable('provider belum tersedia: '+provider)
+    if app_pid() is not None or audio()['sink'] or modules():
+        raise Unavailable('provider/output Cast sudah ada di luar owner ini; tidak mengadopsinya.')
+    if command('nmcli','-g','WIFI','general')!='enabled': raise Unavailable('Wi-Fi OFF; gunakan wifi on bila ingin Cast.')
+    for method in ('ListNames','ListActivatableNames'):
+        names = command('busctl','--system','--auto-start=no','call','org.freedesktop.DBus',
+                        '/org/freedesktop/DBus','org.freedesktop.DBus',method)
+        if 'org.fedoraproject.FirewallD1' in names:
+            raise Unavailable('firewalld tersedia; review zona WFD dahulu agar provider tidak menambah/reload firewall otomatis.')
+    devices = command('nmcli','-t','-f','TYPE,STATE','device','status').splitlines()
+    if not any(line.startswith('wifi-p2p:') and 'unmanaged' not in line for line in devices):
+        raise Unavailable('Wi-Fi Direct yang dikelola NetworkManager tidak tersedia.')
+    for codec in ('ximagesrc','x264enc','faac'):
+        command('gst-inspect-1.0',codec)
+
+
+def worker(root,token):
+    stopping = False; child = None; record = identity(os.getpid())
+    record.update(token=token,session=session(),phase='STARTING',state='PILIH_PENERIMA',child=None,
+                  script_sha=hashlib.sha256(Path(SCRIPT).read_bytes()).hexdigest())
+    def halt(*_):
+        nonlocal stopping
+        stopping = True
+    for sig in (signal.SIGINT,signal.SIGTERM,signal.SIGHUP): signal.signal(sig,halt)
+    with (root/'worker.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB); save(root/'owner.json',record)
+        try:
+            # Remove provider/debug/remote-display overrides; public ON cannot
+            # accidentally enable upstream's dummy streaming backend.
+            env = {k:v for k,v in os.environ.items() if not k.startswith(('NETWORK_DISPLAYS_','GST_','G_MESSAGES_DEBUG','G_DEBUG'))}
+            env.update(G_MESSAGES_DEBUG='Gnd')
+            child = subprocess.Popen(['setpriv','--pdeathsig','KILL','--','gnome-network-displays'],env=env,
+                stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+            os.set_blocking(child.stdout.fileno(),False)
+            deadline = time.monotonic()+15; checked = 0; tail = b''
+            while not stopping:
+                if child.poll() is not None:
+                    if child.returncode or record['phase']!='READY':
+                        raise Unavailable('provider Cast berhenti/gagal; tidak menganggap tersambung.')
+                    break
+                if select.select([child.stdout],[],[],.1)[0]:
+                    tail = (tail+os.read(child.stdout.fileno(),16384))[-65536:]
+                    matches = re.findall(rb'from streaming sink to state ND_SINK_STATE_([A-Z_]+)',tail)
+                    if matches: record['state'] = PHASES.get(matches[-1].decode(),'ERROR')
+                if time.monotonic()-checked>=1:
+                    checked = time.monotonic()
+                    if session()!=record['session']: raise Unavailable('sesi X11 berubah/berakhir.')
+                    if record['phase']=='STARTING':
+                        info = audio()
+                        if app_pid()==child.pid and info['sink'] and info['pids']==[child.pid] and info['sink']['module'] in modules():
+                            record.update(audio=info,child=identity(child.pid))
+                            if windows(child.pid): record['phase']='READY'
+                        if record['phase']=='STARTING' and checked>deadline:
+                            raise Unavailable('jendela/output milik Cast belum siap dalam 15 detik.')
+                    record['updated']=checked; save(root/'owner.json',record)
+            record['phase']='STOPPED'
+        except Exception as exc:
+            record.update(phase='UNAVAILABLE',reason=str(exc) if isinstance(exc,Unavailable) else 'worker Cast gagal.')
+        finally:
+            try:
+                if child:
+                    if child.poll() is None:
+                        try:
+                            for window in windows(child.pid): command('wmctrl','-ic',window)
+                        except (Unavailable,OSError,subprocess.SubprocessError): pass
+                        try: child.wait(timeout=6)
+                        except subprocess.TimeoutExpired: terminate(identity(child.pid)); child.wait(timeout=2)
+                    child.stdout.close()
+                cleanup_audio(record)
+            except Exception as exc:
+                record.update(phase='UNAVAILABLE',reason=str(exc) if isinstance(exc,Unavailable) else 'RECOVERY_FAILED: periksa owner/output Cast.')
+            record['updated']=time.monotonic(); save(root/'owner.json',record)
+
+
+def usage():
+    print('cast on/off : buka pilihan layar nirkabel / hentikan Cast\n'
+          'Tanpa argumen: keadaan dan petunjuk. Bawaan OFF, tanpa autostart.\n'
+          'Pilih penerima Miracast di jendela; PILIH_PENERIMA belum berarti tersambung.\n'
+          'Audio tetap mengikuti pilihan output native Anda; uji TV masih diperlukan.')
+
+
+def run(args):
+    if args in (['--help'],['-h']): usage(); return 0
+    if args not in ([],['on'],['off']): usage(); return 2
+    value = os.environ.get('XDG_RUNTIME_DIR','')
+    if not value.startswith('/'): raise Unavailable('XDG_RUNTIME_DIR tidak tersedia.')
+    root = Path(value)/'arch-blueprint/cast'
+    for path in (Path(value),root.parent,root):
+        if path.is_symlink() or path.exists() and path.stat().st_uid!=os.getuid(): raise Unavailable('runtime bukan milik operator.')
+    if not root.exists() and args!=['on']:
+        print('CAST=OFF'); usage(); return 0
+    if args==['on']: root.mkdir(parents=True,exist_ok=True,mode=0o700)
+    if root.stat().st_mode & 0o077: raise Unavailable('runtime harus privat0700.')
+    if any((root/name).is_symlink() for name in ('api.lock','worker.lock','owner.json','owner.tmp')):
+        raise Unavailable('state runtime berupa symlink.')
+    if not args:
+        record = read(root/'owner.json')
+        if record.get('phase') in (None,'STOPPED'): print('CAST=OFF')
+        elif owned(record) and record.get('phase')=='READY' and time.monotonic()-record.get('updated',0)<4 and alive(record.get('child')):
+            if record['session']!=session(): raise Unavailable('Cast berjalan pada sesi X11 lain.')
+            if record['state']=='ERROR': raise Unavailable('provider melaporkan ERROR; periksa jendela penerima atau cast off.')
+            print('CAST=ON / '+record['state'])
+        else: raise Unavailable(record.get('reason','owner Cast hilang/tidak siap; cast off untuk recovery.'))
+        usage(); return 0
+    with (root/'api.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX); record = read(root/'owner.json')
+        if args==['off']:
+            if owned(record): terminate(record,18)
+            elif alive(record): raise Unavailable('owner bukan proses Cast yang cocok; tidak menghentikan proses asing.')
+            current = read(root/'owner.json')
+            if alive(current.get('child')): terminate(current['child'])
+            cleanup_audio(current)
+            save(root/'owner.json',dict(phase='STOPPED')); print('CAST=OFF'); return 0
+        sid = session()
+        if owned(record):
+            if record['session']!=sid or record.get('script_sha')!=hashlib.sha256(Path(SCRIPT).read_bytes()).hexdigest():
+                raise Unavailable('versi/sesi Cast berbeda; cast off dahulu.')
+            if record.get('phase')!='READY' or time.monotonic()-record.get('updated',0)>=4 or not alive(record.get('child')):
+                raise Unavailable('Cast belum siap/tidak merespons; cast off dahulu.')
+            if record['state']=='ERROR': raise Unavailable('provider melaporkan ERROR; periksa jendela penerima atau cast off.')
+            print('CAST=ON / '+record['state']); return 0
+        if record.get('phase') not in (None,'STOPPED'): raise Unavailable('owner lama belum dipulihkan; cast off dahulu.')
+        preflight(); token = os.urandom(16).hex()
+        process = subprocess.Popen([sys.executable,SCRIPT,'_worker',str(root),token],start_new_session=True,
+            stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(200):
+                current = read(root/'owner.json')
+                if current.get('token')==token and owned(current) and current.get('phase')=='READY':
+                    if current['state']=='ERROR': raise Unavailable('provider melaporkan ERROR; belum tersambung.')
+                    print('CAST=ON / '+current['state']); return 0
+                if process.poll() is not None: raise Unavailable(current.get('reason','worker Cast gagal mulai.'))
+                time.sleep(.1)
+            raise Unavailable('startup Cast melewati batas waktu.')
+        except BaseException:
+            terminate(identity(process.pid),18); process.wait(timeout=2); raise
+
+
+if __name__=='__main__':
+    try:
+        if len(sys.argv)==4 and sys.argv[1]=='_worker': worker(Path(sys.argv[2]),sys.argv[3])
+        else: sys.exit(run(sys.argv[1:]))
+    except (Unavailable,OSError,ValueError,KeyError,subprocess.SubprocessError) as exc:
+        print('UNAVAILABLE: '+str(exc),file=sys.stderr); sys.exit(1)

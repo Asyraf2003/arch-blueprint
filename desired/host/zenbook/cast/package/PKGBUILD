@@ -1,0 +1,64 @@
+# Stock AUR0.99.0-1 recipe; bounded official backport9512cac8197e66ea6ee8eccbdf67b54ef4b03a76.
+# Maintainer: Mark Wagie <mark dot wagie at proton dot me>
+pkgname=gnome-network-displays-blueprint
+_provider=gnome-network-displays
+pkgver=0.99.0
+pkgrel=2
+pkgdesc="Native Miracast/Chromecast provider with upstream PulseAudio shutdown scope fix"
+provides=('gnome-network-displays')
+conflicts=('gnome-network-displays')
+arch=('x86_64')
+url="https://gitlab.gnome.org/GNOME/gnome-network-displays"
+license=('GPL-3.0-or-later')
+depends=(
+  'avahi'
+  'dnsmasq'
+  'gst-plugin-pipewire'
+  'gst-plugins-bad'
+  'gst-plugins-good'
+  'gst-plugins-ugly'
+  'gst-rtsp-server'
+  'gstreamer'
+  'gtk4'
+  'json-glib'
+  'libadwaita'
+  'libnm'
+  'libportal'
+  'libportal-gtk4'
+  'libpulse'
+  'libsoup3'
+  'networkmanager'
+  'protobuf-c'
+  'xdg-desktop-portal'
+)
+makedepends=(
+  'glib2-devel'
+  'meson'
+)
+optdepends=('gstreamer-vaapi')
+source=("$url/-/archive/$pkgver/$_provider-$pkgver.tar.gz"
+        "0001-scope-pulse-callback.patch")
+sha256sums=('b6314d25be7589c621b106c1712b00277c9b4d01d4796a78e987f10c0c1d1400'
+            'b847d044d06ac15068c7570714fed1d5dabc36405d6f3fd1f644eb44e4f993d5')
+
+prepare() {
+  cd "$_provider-$pkgver"
+
+  patch -Np1 < "$srcdir/0001-scope-pulse-callback.patch"
+
+  # Remove hardcoded libexec path
+  sed -i 's/libexec/lib/g' src/nd-systemd-helpers.c src/meson.build
+}
+
+build() {
+  arch-meson "$_provider-$pkgver" build
+  meson compile -C build
+}
+
+check() {
+  meson test -C build --no-rebuild --print-errorlogs
+}
+
+package() {
+  meson install -C build --no-rebuild --destdir "$pkgdir"
+}

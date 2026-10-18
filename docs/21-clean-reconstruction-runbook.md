@@ -37,9 +37,9 @@ Regenerated rather than restored:
 ## Canonical baseline
 
 Current package intent:
-- 125 native repository packages:
+- 145 native repository packages:
   `desired/host/zenbook/packages/native.txt`;
-- 6 AUR packages plus one local patched native package (qrcp-blueprint):
+- 6 AUR packages plus two local patched native packages (qrcp-blueprint and gnome-network-displays-blueprint):
   `desired/host/zenbook/packages/foreign.txt`;
 
 Initial-baseline exclusions:
@@ -85,7 +85,7 @@ Proof must establish UID/GID/home/shell, wheel membership, usable password state
 Install native packages from:
 - `desired/host/zenbook/packages/native.txt`.
 
-Then bootstrap `yay` through the native AUR source-build path and install the remaining five AUR entries (exclude qrcp-blueprint, built separately from its canonical recipe) from:
+Then bootstrap `yay` through the native AUR source-build path and install the remaining five AUR entries (exclude qrcp-blueprint and gnome-network-displays-blueprint, built separately from their canonical recipes) from:
 - `desired/host/zenbook/packages/foreign.txt`.
 
 Follow:
@@ -145,6 +145,8 @@ Automatic camera framing (Issue90, operator test pending): matching ai/zenbook-c
 Local text extraction (Issue97, operator test deferred): install declared tesseract/tesseract-data-eng/tesseract-data-ind and materialize matching bin/ocr plus bin/pc-health,0755, using bounded CLI workflow; verify source/live/full CLI receipt. ocr layar / ocr FILE reuse native screenshot/xclip and CPU eng+ind; no autostart/service/cloud/history, existing ss remains unchanged. Status checks provider/language readiness only; deployment never captures user screen or reads/writes clipboard. Normal cleanup/cancellation and engine/parent-death bounds are documented in desired/host/zenbook/ocr/README.md, with explicit SIGKILL temporary-file limits and guarded file rollback. No private OCR text/image is a recovery input. Append helpme only after operator acceptance.
 
 Android USB screen/control (Issue95, operator test deferred): install declared scrcpy/android-tools providers and materialize matching bin/hp plus bin/pc-health through the bounded CLI workflow; verify0755/hashes/full CLI receipt. Leave OFF, no startx hook/service. Unique authorized USB only, native scrcpy window/frame readiness, phone audio retained, private foreground loopback ADB with owned-process cleanup. No wireless debugging/root/recording/shared-server changes. Native USB trust keys are generated private state; reauthorize the new computer on Android rather than copying runtime receipts. Phone permissions/control/quality remain unproven until operator test; no helpme/G. Lifecycle, optional udev boundary, verification and guarded file rollback: desired/host/zenbook/mirror/README.md.
+
+Wireless Display (Issue99, receiver/operator tests deferred): build/install the local pacman recipe desired/host/zenbook/cast/package/PKGBUILD, including the pinned official shutdown backport. gnome-network-displays-blueprint is not an AUR lookup. Materialize only bin/cast and matching bin/pc-health through the existing CLI workflow, verify source/live/full CLI receipt and passive OFF; no autostart, capture, receiver discovery or network change on deployment/query. Native NM/wpa_supplicant owns P2P. Audio is not automatically rerouted; active/activatable firewalld is refused pending reviewed zone policy. Lifecycle, exact owned module cleanup, updates, recovery and real-TV test list: desired/host/zenbook/cast/README.md. Native private picker/crash tests do not prove TV streaming; no helpme/G before acceptance.
 
 Local Live Captions (Issue93, operator test pending): install declared whisper-cpp/GTK3 providers; materialize matching ai/zenbook-captions/pc-health via the bounded CLI workflow; run captions/reconcile.py apply/verify for the pinned multilingual model, metadata and MIT license under ~/bin/.teks. Leave ai teks OFF; no startx hook/service. Native PipeWire sink-monitor capture never intentionally targets the mic or changes defaults/gain. Bounded6second in-memory ring, one CPU inference, no stored audio/transcript; source/session/child cleanup, update and drift-guarded recovery in desired/host/zenbook/captions/README.md. Generated runtime receipts are not recovery inputs. Accuracy/comfort requires operator acceptance before helpme/G.
 

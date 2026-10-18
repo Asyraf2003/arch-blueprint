@@ -1,0 +1,15 @@
+name: Wireless display
+on:
+  pull_request:
+    paths: ['desired/host/zenbook/bin/cast', 'desired/host/zenbook/cast/**', 'tests/test-wireless-display.py', '.github/workflows/wireless-display.yml']
+  push:
+    branches: [main]
+    paths: ['desired/host/zenbook/bin/cast', 'desired/host/zenbook/cast/**', 'tests/test-wireless-display.py', '.github/workflows/wireless-display.yml']
+jobs:
+  owned-native-lifecycle-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/test-wireless-display.py
+      - run: bash -n desired/host/zenbook/cast/package/PKGBUILD
+      - run: sha256sum desired/host/zenbook/cast/package/0001-scope-pulse-callback.patch | cut -d' ' -f1 | grep -Fx b847d044d06ac15068c7570714fed1d5dabc36405d6f3fd1f644eb44e4f993d5

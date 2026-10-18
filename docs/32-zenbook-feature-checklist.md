@@ -14,10 +14,11 @@
 
 ### Antrean uji — boleh nanti setelah urusan selesai
 
-Tidak perlu menyiapkan panggilan/perangkat sekarang. Ini satu tempat untuk mengingat yang belum diterima; tes teknis/CI bukan pengganti penilaian Anda. `helpme` hanya ditambah setelah fitur diterima.
+Kebijakan18Oktober: lanjutkan semua pemasangan yang layak; pengujian pemakaian dikumpulkan untuk sesi lain. Tidak perlu menyiapkan panggilan/perangkat sekarang. Ini satu tempat untuk mengingat yang belum diterima; tes teknis/CI bukan pengganti penilaian Anda. `helpme` hanya ditambah setelah fitur diterima.
 
 | Fitur siap | Uji ringkas nanti | Belum terbukti |
 |---|---|---|
+| Cast | Saat ada TV Miracast: `cast on`, pilih penerima, cek gambar/suara dan `cast off` | Receiver/P2P nyata, audio manual, kelancaran/sinkronisasi |
 | OCR | `ocr layar`, pilih tulisan → Ctrl+V; `ocr FILE` → Ctrl+V; ulangi layar lalu Escape | Akurasi gambar/area pilihan Anda |
 | HP USB | Satu Android/kabel data +izin USB debugging; `hp on`, klik/ketik/scroll; `hp off`; ON lagi lalu × | Izin perangkat, kontrol, kelancaran/latensi |
 | Live Captions | Putar video percakapan → `ai teks on`; tunggu5–8detik; OFF dan tombol× | Akurasi bahasa, jeda, kenyamanan panel |
@@ -25,6 +26,14 @@ Tidak perlu menyiapkan panggilan/perangkat sekarang. Ini satu tempat untuk mengi
 | Bingkai kamera | Camera AI +`ai bingkai on`, gerak kecil/lalu cepat; OFF mengembalikan sudut penuh | Respons/jitter/natural; terakhir masih kurang nyaman |
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, setelah OCR ditambahkan dan Sleep Assistant dilewatkan operator18Oktober, 36 dari 59 baris relevan memiliki status utama G, sekitar61%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:69baris dikurangi9N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. Riwayat36/60 (~60%) setelah penambahan OCR kembali36/59 karena Sleep Assistant tidak dibutuhkan; ini perubahan scope, bukan penambahan fitur yang lulus uji. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
+
+### Cast/layar nirkabel — Issue99 / feat/zenbook-wireless-display
+
+- [x] Instalasi provider native gnome-network-displays-blueprint0.99.0-2; recipe lokal plus backport resmi upstream9512cac. Stock0.99.0 abort/double-free saat normal close dibuktikan di namespace/GDB; patch scope variabel memperbaiki native close exit0. Tidak membuat streaming framework baru.
+- [x] CLI cast on/off, default OFF, tanpa autostart. ON membuka native picker; PILIH_PENERIMA bukan tersambung. Audio tidak dialihkan otomatis; worker/child/session dan exact PipeWire module ownership menjaga cleanup/refusal. Native NM/wpa_supplicant P2P sudah tersedia; tidak mengganti backend. Firewalld running/activatable ditolak agar native tidak add/reload zona diam-diam.
+- [x]9contract tests,6native private-Xvfb/D-Bus/PipeWire checks PASS: idempotent ON, normal WM close, provider/worker SIGKILL recovery dan OFF; defaults tetap dan module dibersihkan. Tidak mengakses desktop/bus/network host; bukan proof stream/TV nyata.
+- [x] Materialisasi cast/pc-health OFF: source/live/full CLI receipt7b292205a716a63026909de4f3f39e553e015af74870cb0987ede6dc051ced42 MATCH; default/gain/mute audio, owner clipboard dan proses host GND tetap. Backup wireless-display-proof/deploy.mw5hrytd. Health Cast MANUAL/OFF; full dashboard exit1 secara jujur karena sesi X tidak aktif (baca/fokus) dan TaskFirst failed akibat timeout ping16.00, sebelum deploy Cast. Native TaskFirst recovery sudah menghapus queue; timeout ditangani pada slice berikut, jangan klaim full health PASS.
+- [ ] Receiver/TV tidak tersedia, operator tests ditunda ke sesi lain; no helpme/G. Lifecycle/build/update/recovery dan uji ringkas: desired/host/zenbook/cast/README.md.
 
 ### Sleep Assistant — telaah read-only18Oktober
 
@@ -371,7 +380,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Wi-Fi SmartConnect | Prioritas known router/hotspot | G runtime lokasi/Internet diterima; V lifecycle lanjut | libnm scan/activate/connectivity + bounded timer | Tanpa CLI baru; otomatis | Actual failure/hotspot-ON/reboot tetap terpisah | Sedang | 3 selesai runtime |
 | TaskFirst | Prioritas workload tercatat di capability map | G native AUTO ON; operator ON lebih stabil/jelas | CAKE/IFB + bounded RTT/load worker native, bypass saat baseline tidak terbukti | Otomatis, tanpa CLI/per-app/per-Wi-Fi setup | RTT gain/postboot/route/hotspot belum terbukti; bukan marking semua app | Sedang–tinggi | 3 diterima #63 |
 | Mobile hotspot | UI tersedia; legacy Hosted Network No | G AP/DHCP/internet diterima; V OFF-ON C | NM shared + owned AP + scoped Docker USER rules | hotspot on/off | Internet fix diterima; OFF-ON C/5GHz/Ethernet/resume terpisah | Sedang | 3 aktif |
-| Cast/Wireless Display | Driver Windows melaporkan supported | V | Miracast userspace candidate | cast on/off | P2P/capture/encoder/receiver nyata | Sedang | 3 |
+| Cast/Wireless Display | Driver Windows melaporkan supported | U terpasang OFF; teknis lifecycle PASS | Native GNOME Network Displays/pinned shutdown fix +NM/wpa_supplicant | cast on/off | BELUM proof P2P/receiver/stream nyata; audio native manual; no helpme/G | Sedang | 3 terpasang #99 |
 | Bluetooth | Controller tersedia | G boot daemon, radio manual OFF | Existing BlueZ/rfkill | bt existing | Jangan auto-on | Rendah | — |
 | Airplane mode | Quick Settings | N operator tidak perlu wrapper | wifi/bt existing | Tidak dibuat | Operator memilih wifi/bt sudah cukup | Rendah | — |
 | USB4 | Host/router Windows, specs ASUS | G host/security=user | Native kernel USB-C/Thunderbolt | usb4 bila diperlukan | Dock/auth/throughput nyata | Sedang | 3 |
