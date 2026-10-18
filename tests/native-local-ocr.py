@@ -30,7 +30,7 @@ if not binary:raise SystemExit('UNAVAILABLE: private Xvfb test provider missing'
 x=subprocess.Popen([binary,'-displayfd','1','-screen','0','1200x800x24','-nolisten','tcp'],
                    stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,env=env)
 def command(*argv,**kw):
-    value=subprocess.run(argv,env=env,capture_output=True,timeout=15,**kw)
+    value=subprocess.run(argv,env=env,cwd=root,capture_output=True,timeout=15,**kw)
     assert value.returncode==0,(argv,value.stderr.decode(errors='replace'))
     return value.stdout
 def clip(text=None):

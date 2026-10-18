@@ -9,10 +9,28 @@
 | Smart Wi-Fi | Diterima operator, otomatis aktif | Gunakan seperti biasa; uji hotspot-ON/reboot masih terpisah |
 | TaskFirst | Diterima: ON terasa lebih stabil/jelas; otomatis aktif | RTT gain belum terbukti; postboot/route/hotspot tetap observasi terpisah |
 | Kontrol harian | wp, bat, epp, malam, kbd, fokus, audio, baca, hotspot dan gestur sudah diterima pada cakupan uji masing-masing | Pertahankan fungsi; observasi startup/resume/perangkat tambahan tetap sesuai gap di matriks |
-| Mic dan kamera AI | Mic laptop diterima; kualitas mic headset/BT dan final kamera belum ditutup | Bukan syarat untuk mempertahankan panggilan sekarang; lanjutkan iterasi terpisah setelah TaskFirst |
+| Mic dan kamera AI | Mic laptop diterima; kualitas mic headset/BT dan final kamera belum ditutup | Bukan syarat mempertahankan panggilan; final framing/speaker/teks menunggu uji yang ditunda operator |
 | Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
 
+### Antrean uji — boleh nanti setelah urusan selesai
+
+Tidak perlu menyiapkan panggilan/perangkat sekarang. Ini satu tempat untuk mengingat yang belum diterima; tes teknis/CI bukan pengganti penilaian Anda. `helpme` hanya ditambah setelah fitur diterima.
+
+| Fitur siap | Uji ringkas nanti | Belum terbukti |
+|---|---|---|
+| OCR | `ocr layar`, pilih tulisan → Ctrl+V; `ocr FILE` → Ctrl+V; ulangi layar lalu Escape | Akurasi gambar/area pilihan Anda |
+| HP USB | Satu Android/kabel data +izin USB debugging; `hp on`, klik/ketik/scroll; `hp off`; ON lagi lalu × | Izin perangkat, kontrol, kelancaran/latensi |
+| Live Captions | Putar video percakapan → `ai teks on`; tunggu5–8detik; OFF dan tombol× | Akurasi bahasa, jeda, kenyamanan panel |
+| Speaker AI | Bandingkan `ai speaker off/on` pada percakapan; akhiri OFF bila mendengar musik | Kualitas/latensi suara nyata |
+| Bingkai kamera | Camera AI +`ai bingkai on`, gerak kecil/lalu cepat; OFF mengembalikan sudut penuh | Respons/jitter/natural; terakhir masih kurang nyaman |
+
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, setelah menambahkan OCR yang disetujui18Oktober, 36 dari 60 baris relevan memiliki status utama G, sekitar60%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:69baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. Sebelumnya36/59 (~61%); perubahan persen ini karena satu fitur baru dimasukkan, bukan regresi fitur yang sudah diterima. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
+
+### Sleep Assistant — telaah read-only18Oktober
+
+- [x] Journal boot saat ini menunjukkan suspend/resume nyata termasuk00.04–05.21 (~5jam18menit) dan06.14–11.18 (~5jam3menit). s2idle tetap satu-satunya mem_sleep; tidak ada swap aktif dan resume0:0. Tidak menjalankan suspend/hibernate atau mengubah boot/storage.
+- [x] Riwayat UPower existing pada jendela pertama:59% discharging333detik sebelum sleep,54% discharging190detik sesudah resume. Penurunan5poin pada jendela sekitar5jam26menit termasuk margin bangun523detik, bukan konsumsi suspend murni/ukuran watt atau jaminan tanpa AC di tengah. Jendela kedua charging→discharging, tidak dipakai sebagai bukti battery-only drain. Summary privat sleep-assistant-review/battery-boundary-summary.json, raw history tidak dipublikasikan.
+- [ ] Pilihan operator pending: tetap suspend dan ukur lebih tepat, atau siapkan rancangan suspend→hibernate dengan recovery. Belum CLI/swap/resume/policy baru. Hibernasi tidak boleh diklaim aman dari kernel `disk` saja. Gunakan primitive systemd setelah prasyarat terbukti, bukan daemon baru.
 
 ### OCR tulisan layar/gambar — Issue97 / draft PR98 / feat/zenbook-local-ocr
 
