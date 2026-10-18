@@ -30,13 +30,14 @@ Kebijakan18Oktober: lanjutkan semua pemasangan yang layak; pengujian pemakaian d
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, setelah OCR ditambahkan dan Sleep Assistant dilewatkan operator18Oktober, 36 dari 59 baris relevan memiliki status utama G, sekitar61%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:69baris dikurangi9N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. Riwayat36/60 (~60%) setelah penambahan OCR kembali36/59 karena Sleep Assistant tidak dibutuhkan; ini perubahan scope, bukan penambahan fitur yang lulus uji. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
-### Kontak mata CPU — Issue105 / feat/zenbook-eye-contact
+### Kontak mata CPU — Issue105 / draft PR106 / feat/zenbook-eye-contact
 
 - [x] Review terbaru menemukan natural eye warp CPU dari NV Broadcast/doczeus, pinned02adaf9e5a5e7be6ef282879872d0502b7ecf20a/GPL3; hanya modul koreksi diadaptasi, bukan seluruh aplikasi/framework/CUDA. MediaPipeFaceLandmarker478titik model float16/1 SHA64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff,3,758,596byte/Apache2. Source/model/full licenses/metadata canonical dan live~/bin/.ai.
 - [x] Native PyPI1.1.1 wheel SHA cbb54f6411d8d254f7151ff92cbfea29413be92f802be46a520cc7316319c3cc diuji private kemudian dibungkus pacman python-mediapipe-blueprint1.1.1-1 via recipe lokal. Dependensi native11paket70.69MiB, provider122.27MiB. Tidak installpip/venv/NVBroadcastapp, tidak mengganti OpenCV/Python/firmware/NPU driver, tidak menambahservice. Audio sounddevice optional guarded upstream, tidak dipasang/dipakai.
 - [x] ai mata on/off terpisah dari blur/bingkai; defaultOFF. Satu inference CPU same-frame max640px, warp kecil pada dua mata/guardblink/extremegaze, baru blur/crop. Antrean capturelatest existing dipertahankan; bukan gaze estimation saja, bukan NPU/modelgeneratifMicrosoft.
 - [x]14tes warp upstream +5control/asset +32broker +18framing +10system +31mic +6health PASS.5native offline checks PASS pada portraitGoogle publik berhash:478point/actualeyechange/sourceunchanged, noface/no-stalewarp, composeblur/framing, OFFexisting, modelclose. Median~11ms/p95~16ms eye-only, satu combinedsample~42ms; bukan klaim sustained1080p/30fps/call. Userqualitytesttetapditunda.
 - [x] Materialisasi ai/zenbook-camera/pc-health dan5asset baru selesai, native ownership/model/IR verifyPASS. CLI source/live/fullreceipt6966c37a61001918525a0329bbfe606039b50ce63d54190b15e9fc2ff3c26d81 MATCH; backup eye-contact-proof/deploy.vofww2u4. BrokerlamaIDLE/blurON/framingOFF dan tidak adaappreader, dihentikan normal. Tidak adaXsocket saatdeploy, jadi tidak memulaiX/broker/capture fisik. Hookstartxexisting akan memulai versi baru/blurON/framingOFF/mataOFF. Tidak mengubah udev/PAM/IR/group/audio/netsetting; bukan statusruntimeON saatini.
+- [x] DraftPR106 seluruh8check CI PASS padaa7161b9; tidak merge/reboot.
 - [ ] BELUMLOLOSUJI kenyamanan/bentukmata/kacamata/FPS/call/longsession; antrean uji digabung untuk sesi berikutnya. Nohelpme/G. Lifecycle/build/update/recovery: desired/host/zenbook/camera/EYE-CONTACT.md.
 
 ### Penutupan persiapan yang tersedia — Issue103 / docs/zenbook-feature-test-handoff
@@ -272,11 +273,11 @@ Pindah sesi tidak wajib. Jika memilih sesi baru, gunakan instruksi ini agar tida
 Lanjutkan proyek di /home/asyraf/projects/arch-blueprint-features.
 Baca AGENTS.md, PROJECT_DOCTRINE.md, CURRENT_STATE.md terutama OPERATOR CHECKPOINT,
 dan Ringkasan untuk operator / antrean uji / sisa belum terpasang pada docs/32-zenbook-feature-checklist.md.
-Gunakan branch aktif dari CURRENT_STATE, checkpoint terakhir docs/zenbook-feature-test-handoff,
-Issue103, parent fix/zenbook-taskfirst-probe-timeout / PR102, Cast PR100, OCR PR98,
+Gunakan branch aktif dari CURRENT_STATE, checkpoint terakhir feat/zenbook-eye-contact / draft PR106, Issue105,
+parent docs/zenbook-feature-test-handoff / PR104, TaskFirst PR102, Cast PR100, OCR PR98,
 HP USB PR96, captions PR94, framing PR91. Semua masih stack, belum otomatis merge/main.
 Kebijakan terbaru: pemasangan/persiapan yang layak diteruskan; pengujian operator di sesi baru.
-Cast/OCR/HP/captions/speaker/framing terpasang dan teknis lulus, BELUM diterima operator;
+Cast/OCR/HP/captions/speaker/framing/eye-contact terpasang dan teknis lulus, BELUM diterima operator;
 blur final/mic headset juga belum ditutup. Gunakan satu antrean uji, jangan ulang discovery.
 Cast OFF, belum ada TV, tidak auto merutekan audio. Jangan meminta perangkat TV yang tidak tersedia.
 TaskFirst otomatis diterima sebelumnya; timeout ping18Oktober sudah diperbaiki dan native enabled/active lagi.
@@ -284,6 +285,7 @@ Smart Wi-Fi, keyring, transfer, input, wallpaper dan CLI GREEN lain dipertahanka
 helpme sudah mencatat perilaku otomatis yang diterima; kandidat baru hanya ditambah setelah acceptance.
 Sleep Assistant/touchpad toggle/airplane wrapper dilewatkan; work/idle hanya contoh, bukan tugas.
 HDR/gamut/OLED/eye-contact/NPU masih batas mekanisme/SDK/model/stack, bukan fitur sukses atau hilang dari backlog.
+Eye contact CPU ai mata on/off sudah terpasang OFF, default blurON/framingOFF; tidak adaX saatdeploy, brokerIDLElama dihentikan normal tanpaappreader, startxexisting akan memulai versi baru.
 NPU Linux didukung secara umum; caption NPU resmi masih Windows-only, CVML perlu SDK akun AMD.
 Tidak ada call/download yang perlu ditahan. Jangan reboot/merge atau reload kamera aktif otomatis.
 Main→fresh clone reconstruction belum terbukti; tetap bedakan runtime/teknis/acceptance/reconstruction.
