@@ -14,12 +14,12 @@
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, setelah menambahkan OCR yang disetujui18Oktober, 36 dari 60 baris relevan memiliki status utama G, sekitar60%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:69baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. Sebelumnya36/59 (~61%); perubahan persen ini karena satu fitur baru dimasukkan, bukan regresi fitur yang sudah diterima. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
-### OCR tulisan layar/gambar — Issue97 / feat/zenbook-local-ocr
+### OCR tulisan layar/gambar — Issue97 / draft PR98 / feat/zenbook-local-ocr
 
 - [x] Operator menyetujui `ocr layar` dan `ocr <file>`, hasil disalin ke clipboard. Fitur Windows umum Text Actions/Snipping Tool, bukan MyASUS khusus/NPU.
 - [x] Provider Tesseract5.5.3-1 +data eng/ind/osd dan Leptonica terpasang lewat pacman,48.72MiB; screenshot/xclip existing. Manual saja, tanpa daemon/autostart/cloud/riwayat teks; source tidak diubah.
 - [x]13contract tests PASS;6native private-Xvfb/public-fixture checks PASS termasuk teks bilingual tepat dari TIFF dan area layar yang dipilih, gambar kosong/rusak tidak mengubah clipboard, Escape cancel/cleanup, query tidak capture. Public sample~0.348s bukan jaminan akurasi dokumen nyata. Masalah harness GVFS/ukuran fixture telah diperbaiki, bukan kegagalan operator.
-- [x] Materialisasi/query PASS: canonical/live/full CLI receiptb0a2bc8bc4051c2ffbe5948b8d0e315a5cf249408bf233160e27d8342fcc2054 MATCH, health exit0. Tidak capture layar/baca isi atau menulis clipboard; owner clipboard, audio/default/gain/mute dan proses ADB/scrcpy tetap. Backup privat local-ocr-proof/deploy.by6eyg8d; CI berikutnya.
+- [x] Materialisasi/query PASS: canonical/live/full CLI receiptb0a2bc8bc4051c2ffbe5948b8d0e315a5cf249408bf233160e27d8342fcc2054 MATCH, health exit0. Tidak capture layar/baca isi atau menulis clipboard; owner clipboard, audio/default/gain/mute dan proses ADB/scrcpy tetap. Backup privat local-ocr-proof/deploy.by6eyg8d; seluruh5CI check PASS pada sourceca664b5.
 - [ ] Uji operator ditunda sampai ada waktu; tidak menambah helpme/G dahulu. Lifecycle/recovery di desired/host/zenbook/ocr/README.md.
 
 ### Layar/kontrol Android USB — Issue95 / draft PR96 / feat/zenbook-android-mirror
