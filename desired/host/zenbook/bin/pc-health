@@ -144,6 +144,7 @@ features() {
     feature_cli 'Mic AI' 'MANUAL | ' 'AI_MIC=' "$HOME/bin/ai" mic
     feature_cli 'Audio diterima AI' 'MANUAL | ' 'AI_SPEAKER=' "$HOME/bin/ai" speaker
     feature_cli 'Kamera AI' 'saat dipakai | ' 'AI_CAMERA=' "$HOME/bin/ai" kamera
+    feature_cli 'Kontak mata kamera' 'MANUAL | ' 'AI_EYE=' "$HOME/bin/ai" mata
     feature_cli 'Bingkai kamera' 'MANUAL | ' 'AI_FRAMING=' "$HOME/bin/ai" bingkai
     feature_cli 'Teks audio' 'MANUAL | ' 'AI_CAPTIONS=' "$HOME/bin/ai" teks
     feature_cli 'Layar HP' 'MANUAL | ' 'HP=' "$HOME/bin/hp"

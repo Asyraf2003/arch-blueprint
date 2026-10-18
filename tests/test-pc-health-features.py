@@ -28,8 +28,8 @@ elif name=='busctl':
 elif name in ('sudo','bat'):
     raise SystemExit('FORBIDDEN: mutating/privileged initializer called')
 elif name=='ai':
-    assert args in (['mic'],['kamera'],['speaker'],['bingkai'],['teks'])
-    print('AI_MIC=OFF' if args==['mic'] else 'AI_SPEAKER=OFF' if args==['speaker'] else 'AI_FRAMING=OFF' if args==['bingkai'] else 'AI_CAPTIONS=OFF' if args==['teks'] else 'AI_CAMERA=ON (CPU; IDLE)')
+    assert args in (['mic'],['kamera'],['speaker'],['bingkai'],['mata'],['teks'])
+    print('AI_MIC=OFF' if args==['mic'] else 'AI_SPEAKER=OFF' if args==['speaker'] else 'AI_EYE=OFF' if args==['mata'] else 'AI_FRAMING=OFF' if args==['bingkai'] else 'AI_CAPTIONS=OFF' if args==['teks'] else 'AI_CAMERA=ON (CPU; IDLE)')
 else:
     assert args==[],(name,args)
     if os.environ.get('BROKEN')==name:
@@ -67,7 +67,7 @@ class FeatureStatus(unittest.TestCase):
         for text in ['Lampu keyboard : AUTO level=0','Warna hangat : AUTO',
                      'Fokus : MANUAL | ON','Speaker OEM : MANUAL | ON / BYPASS',
                      'Mic AI : MANUAL | OFF','Audio diterima AI : MANUAL | OFF','Kamera AI : saat dipakai | ON (CPU; IDLE)',
-                     'Bingkai kamera : MANUAL | OFF','Teks audio : MANUAL | OFF','Layar HP : MANUAL | OFF','Layar nirkabel : MANUAL | OFF',
+                     'Kontak mata kamera : MANUAL | OFF','Bingkai kamera : MANUAL | OFF','Teks audio : MANUAL | OFF','Layar HP : MANUAL | OFF','Layar nirkabel : MANUAL | OFF',
                      'OCR : saat dipanggil | READY (MANUAL; CPU; eng+ind)',
                      'Wi-Fi : MANUAL | ON','Bluetooth : MANUAL | OFF']:
             self.assertIn(text,r.stdout)
@@ -79,7 +79,7 @@ class FeatureStatus(unittest.TestCase):
         self.assertNotIn('FORBIDDEN',r.stdout+r.stderr)
         for name,args in calls:
             if name not in ('systemctl','nmcli','bluetoothctl','busctl'):
-                self.assertIn(args,([],['mic'],['kamera'],['speaker'],['bingkai'],['teks']))
+                self.assertIn(args,([],['mic'],['kamera'],['speaker'],['bingkai'],['mata'],['teks']))
 
     def test_keyring_reports_actual_lock_without_unlock_or_secret_access(self):
         r,calls=self.run_health()

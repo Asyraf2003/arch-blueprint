@@ -370,6 +370,7 @@ Mic AI mengikuti headset Bluetooth saat mic dipakai; tanpa headset kembali ke in
 ai kamera on/off: blur/gambar normal pada input Camera AI (CPU).
 ai kamera tanpa argumen: keadaan kamera dan petunjuk.
 ai bingkai on/off: crop/pan mengikuti wajah pada Camera AI (CPU).
+ai mata on/off: koreksi arah mata pada Camera AI (CPU), bawaan OFF.
 ai speaker on/off: redam noise audio yang didengar (CPU RNNoise; bisa memengaruhi musik).
 ai speaker tanpa argumen: keadaan dan petunjuk.
 ai teks on/off: teks lokal dari audio aplikasi, bahasa otomatis, awal OFF (CPU).
@@ -620,13 +621,13 @@ def run(args):
         return subprocess.run([str(CAPTIONS), *args[1:]], check=False).returncode
     if args[:1] == ['speaker']:
         return speaker_run(args[1:])
-    if args[:1] in (['kamera'], ['bingkai']):
+    if args[:1] in (['kamera'], ['bingkai'], ['mata']):
         if args[1:] not in ([], ['on'], ['off']):
             usage()
             return 2
         if not CAMERA.is_file() or not os.access(CAMERA, os.X_OK):
             raise Unavailable('provider Camera AI belum tersedia: ' + str(CAMERA))
-        camera_args = args if args[0] == 'bingkai' else args[1:]
+        camera_args = args if args[0] != 'kamera' else args[1:]
         return subprocess.run([str(CAMERA), *camera_args], check=False).returncode
     if args and args[0] != 'mic':
         raise Unavailable('domain AI ini belum diimplementasikan. Gunakan ai mic on/off.')

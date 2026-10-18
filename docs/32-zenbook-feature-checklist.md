@@ -1,6 +1,6 @@
 # Checklist fitur Zenbook UM3406GA
 
-## Ringkasan untuk operator — 18 Oktober 2026
+## Ringkasan untuk operator — 19 Oktober 2026
 
 **Tidak perlu mempertahankan telepon/download. NumberPad, IR, tampilan F8, cleaner dan output pc-health sudah berhasil diuji. Keyring Spotify: pilihan sudah terenkripsi + otomatis via TPM; sudah diterima: Spotify/Brave masuk tanpa form GNOME.**
 
@@ -18,6 +18,7 @@ Kebijakan18Oktober: lanjutkan semua pemasangan yang layak; pengujian pemakaian d
 
 | Fitur siap | Uji ringkas nanti | Belum terbukti |
 |---|---|---|
+| Kontak mata | Camera AI +`ai mata on/off`; lirik sedikit, berkedip, berbalik; bandingkan kelancaran dan bersama blur/framing | Bentuk mata/kacamata, kenyamanan, FPS/lag call; bawaan OFF |
 | Cast | Saat ada TV Miracast: `cast on`, pilih penerima, cek gambar/suara dan `cast off` | Receiver/P2P nyata, audio manual, kelancaran/sinkronisasi |
 | OCR | `ocr layar`, pilih tulisan → Ctrl+V; `ocr FILE` → Ctrl+V; ulangi layar lalu Escape | Akurasi gambar/area pilihan Anda |
 | HP USB | Satu Android/kabel data +izin USB debugging; `hp on`, klik/ketik/scroll; `hp off`; ON lagi lalu × | Izin perangkat, kontrol, kelancaran/latensi |
@@ -29,9 +30,18 @@ Kebijakan18Oktober: lanjutkan semua pemasangan yang layak; pengujian pemakaian d
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, setelah OCR ditambahkan dan Sleep Assistant dilewatkan operator18Oktober, 36 dari 59 baris relevan memiliki status utama G, sekitar61%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:69baris dikurangi9N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. Riwayat36/60 (~60%) setelah penambahan OCR kembali36/59 karena Sleep Assistant tidak dibutuhkan; ini perubahan scope, bukan penambahan fitur yang lulus uji. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
+### Kontak mata CPU — Issue105 / feat/zenbook-eye-contact
+
+- [x] Review terbaru menemukan natural eye warp CPU dari NV Broadcast/doczeus, pinned02adaf9e5a5e7be6ef282879872d0502b7ecf20a/GPL3; hanya modul koreksi diadaptasi, bukan seluruh aplikasi/framework/CUDA. MediaPipeFaceLandmarker478titik model float16/1 SHA64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff,3,758,596byte/Apache2. Source/model/full licenses/metadata canonical dan live~/bin/.ai.
+- [x] Native PyPI1.1.1 wheel SHA cbb54f6411d8d254f7151ff92cbfea29413be92f802be46a520cc7316319c3cc diuji private kemudian dibungkus pacman python-mediapipe-blueprint1.1.1-1 via recipe lokal. Dependensi native11paket70.69MiB, provider122.27MiB. Tidak installpip/venv/NVBroadcastapp, tidak mengganti OpenCV/Python/firmware/NPU driver, tidak menambahservice. Audio sounddevice optional guarded upstream, tidak dipasang/dipakai.
+- [x] ai mata on/off terpisah dari blur/bingkai; defaultOFF. Satu inference CPU same-frame max640px, warp kecil pada dua mata/guardblink/extremegaze, baru blur/crop. Antrean capturelatest existing dipertahankan; bukan gaze estimation saja, bukan NPU/modelgeneratifMicrosoft.
+- [x]14tes warp upstream +5control/asset +32broker +18framing +10system +31mic +6health PASS.5native offline checks PASS pada portraitGoogle publik berhash:478point/actualeyechange/sourceunchanged, noface/no-stalewarp, composeblur/framing, OFFexisting, modelclose. Median~11ms/p95~16ms eye-only, satu combinedsample~42ms; bukan klaim sustained1080p/30fps/call. Userqualitytesttetapditunda.
+- [x] Materialisasi ai/zenbook-camera/pc-health dan5asset baru selesai, native ownership/model/IR verifyPASS. CLI source/live/fullreceipt6966c37a61001918525a0329bbfe606039b50ce63d54190b15e9fc2ff3c26d81 MATCH; backup eye-contact-proof/deploy.vofww2u4. BrokerlamaIDLE/blurON/framingOFF dan tidak adaappreader, dihentikan normal. Tidak adaXsocket saatdeploy, jadi tidak memulaiX/broker/capture fisik. Hookstartxexisting akan memulai versi baru/blurON/framingOFF/mataOFF. Tidak mengubah udev/PAM/IR/group/audio/netsetting; bukan statusruntimeON saatini.
+- [ ] BELUMLOLOSUJI kenyamanan/bentukmata/kacamata/FPS/call/longsession; antrean uji digabung untuk sesi berikutnya. Nohelpme/G. Lifecycle/build/update/recovery: desired/host/zenbook/camera/EYE-CONTACT.md.
+
 ### Penutupan persiapan yang tersedia — Issue103 / docs/zenbook-feature-test-handoff
 
-**Terpasang dan lolos tes teknis, belum diterima operator:** Cast, OCR, HP USB, Live Captions, Speaker AI dan automatic framing. Kamera blur serta mic headset/BT sudah memiliki kandidat perbaikan tetapi acceptance kualitas akhirnya belum ditutup. Tidak menaikkan G atau memasukkan kontrol-kontrol itu ke helpme. Seluruh fitur lama yang diterima tetap dipertahankan; bukan pemasangan ulang demi satu arsitektur.
+**Terpasang dan lolos tes teknis, belum diterima operator:** Cast, OCR, HP USB, Live Captions, Speaker AI, automatic framing dan eye contact CPU. Kamera blur serta mic headset/BT sudah memiliki kandidat perbaikan tetapi acceptance kualitas akhirnya belum ditutup. Tidak menaikkan G atau memasukkan kontrol-kontrol itu ke helpme. Seluruh fitur lama yang diterima tetap dipertahankan; bukan pemasangan ulang demi satu arsitektur.
 
 **Belum berarti semua Windows11 berhasil dipasang.** Sisa di bawah punya batas mekanisme/input/perangkat yang nyata; tidak dibuat dummy CLI atau diklaim sudah ON. Pemetaan awal tidak diulang. Riset tambahan18Oktober hanya untuk penentu keputusan yang belum tersedia.
 
@@ -42,7 +52,7 @@ Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, setelah
 | Flicker-Free Dimming | X, brightness/gamma tidak membuktikan fungsi OEM | Interface nyata dan pengukuran flicker/brightness; tidak membuat slider palsu |
 | Color gamut / Splendid | V, ICC OEM tersedia, CTM/gamma tersedia; global linear-light conversion +komposisi dengan malam/baca belum terbukti | Jalur warna yang benar +uji pemulihan/panel; jangan menumpuk loader ICC atau mengganti compositor fokus demi preset spekulatif |
 | HDR | X pada desktop Openbox/Xorg sekarang | Keputusan perubahan display stack +recovery yang terpisah; decoding video10bit bukan bukti layar HDR |
-| Eye contact | V, belum ada provider siap diintegrasikan yang lolos runtime/model/lisensi/latensi/kualitas | Riset model khusus dulu; gaze estimation/deteksi mata bukan koreksi arah pandangan, dan jangan merusak wajah demi label ON |
+| Eye contact | U, kandidat CPU kini terpasang; teknis native/warp/control PASS, bawaan OFF | Uji naturalness/FPS/kacamata/call sesi berikutnya; bukan NPU/renderer generatif atau acceptance |
 | AMD NPU untuk efek yang diminta | H, driver/device ada; efek saat ini CPU, tidak mengklaim NPU | Runtime/model yang cocok dan bukti eksekusi NPU. CVML perlu SDK dari akun AMD dan review ABI/driver/firmware; jangan memasang DKMS/firmware pengganti tanpa proposal konkret. Whisper-NPU resmi masih Windows-only pada dokumen16Oktober |
 | Volume enhancement lengkap | V parsial; +3.375dB/6band regulator/limiter OEM sudah di audio yang diterima | Adaptive IEQ/volume-leveler/companion DRC belum terpeta; tidak menambah audio jelas/preset generic atau menaikkan gain fisik. Pertahankan audio on/off satu tuning |
 | Monitor eksternal / dock USB4 | H/G-host; primitive RandR/kernel tersedia, perangkat uji tidak ada | Perangkat nyata sebelum memilih layout/auth/hotplug/recovery; tidak perlu dummy CLI |
@@ -53,7 +63,7 @@ Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, setelah
 | StoryCube, taskbar Windows, ScreenPad/Duo, MUX/Tru2Life | N atau N/V sesuai matriks | Tidak diwariskan dari MyASUS umum; jangan menambah aplikasi yang tidak dibutuhkan/terbukti |
 | Sleep Assistant / touchpad toggle / mode pesawat tambahan | N, sudah dilewatkan operator | Jangan tanya atau implementasikan ulang; bat, NumberPad, wifi/bt existing dipertahankan |
 
-Rujukan penentu: [pipeline warna AMD/kernel](https://docs.kernel.org/gpu/amdgpu/display/display-manager.html) membedakan degamma/CTM/gamma; ketersediaan blok kernel bukan proof kontrol Xorg yang tersusun benar. [AMD Linux1.8](https://ryzenai.docs.amd.com/en/latest/linux.html) mencakup STX/KRK/1022:17f0; jadi NPU **tidak** dinyatakan tidak didukung Linux secara umum. [CVML](https://ryzenai.docs.amd.com/en/latest/ryzen_ai_libraries.html) membutuhkan paket akun AMD, library Linux/ABI dan dapat fallbackGPU; keberhasilan aplikasi belum cukup sebagai proof NPU. [Whisper-NPU](https://ryzenai.docs.amd.com/en/latest/whisper_cpp.html) masih Windows-only, berbeda dari whisper.cpp CPU existing. [STED-gaze resmi](https://github.com/zhengyuf/STED-gaze) menyediakan model riset full-face128px/PyTorch lama dan pengecualian lisensi perfile; bukan provider webcam Arch yang siap dipasang. Kandidat lain yang hanya menyuruh train/download weights tanpa artefak yang cocok juga bukan fitur terpasang. Tidak menyatakan eye-contact mustahil di Linux.
+Rujukan penentu: [pipeline warna AMD/kernel](https://docs.kernel.org/gpu/amdgpu/display/display-manager.html) membedakan degamma/CTM/gamma; ketersediaan blok kernel bukan proof kontrol Xorg yang tersusun benar. [AMD Linux1.8](https://ryzenai.docs.amd.com/en/latest/linux.html) mencakup STX/KRK/1022:17f0; jadi NPU **tidak** dinyatakan tidak didukung Linux secara umum. [CVML](https://ryzenai.docs.amd.com/en/latest/ryzen_ai_libraries.html) membutuhkan paket akun AMD, library Linux/ABI dan dapat fallbackGPU; keberhasilan aplikasi belum cukup sebagai proof NPU. [Whisper-NPU](https://ryzenai.docs.amd.com/en/latest/whisper_cpp.html) masih Windows-only, berbeda dari whisper.cpp CPU existing. [STED-gaze resmi](https://github.com/zhengyuf/STED-gaze) menyediakan model riset full-face128px/PyTorch lama dan pengecualian lisensi perfile; bukan provider webcam Arch yang siap dipasang. Kandidat riset lain yang hanya menyuruh train/download weights tanpa artefak yang cocok bukan fitur terpasang. Review19Oktober kemudian menemukan jalur CPU geometric warp NV Broadcast yang cocok; kandidat itu kini terpasang sesuai checkpoint baru di bawah, berbeda dari model riset STED.
 
 ### GPU codec native tambahan — Issue103, tidak ada paket/CLI/setting baru
 
@@ -414,7 +424,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | Windows Hello/Howdy | Hello face device | G ownership PAM/config | Existing Howdy | howdy existing | Fresh enrollment/auth/fallback proof terpisah | Tinggi bila PAM berubah | — |
 | Background blur/portrait | Studio Effects diamati | G single-app native awal; V kandidat latensi/visual baru | OpenCV CPU/MediaPipe Selfie landscape + v4l2loopback | ai kamera on/off | Model lebih cepat + frame terbaru deployed; uji call/visual/konkurensi belum GREEN; bukan NPU | Sedang | 2 aktif |
 | Automatic framing | Studio Effects diamati | U terpasang, tes teknis PASS; operator pending | Native OpenCV YuNet CPU + adaptive subpixel crop di broker latest-frame existing | ai bingkai on/off | Gerak/jitter/kualitas/latensi operator; default OFF/no helpme; bukan NPU | Sedang | 3 siap uji #90 |
-| Eye contact | Studio Effects diamati | V | Model gaze correction belum dipilih | UNAVAILABLE sementara | Runtime, lisensi, kualitas, performa | Sedang–tinggi | 3 |
+| Eye contact | Studio Effects diamati | U terpasang OFF; teknis native PASS/operator pending | MediaPipe478landmarks CPU +pinned natural eye warp OpenCV pada broker existing | ai mata on/off | Naturalness/glasses/FPS/call; bukan NPU atau renderer Microsoft; no helpme/G | Sedang | 3 terpasang #105 |
 | Studio Effects paket Microsoft | Device/driver/VitisAI | X paket tidak terporting | Nilai efek satu per satu | ai menu kapabilitas | Bukan satu switch universal | Sedang | — |
 | Privacy shutter | Spesifikasi ASUS | N penutup fisik manual | Tidak dapat digeser software | Info saja | Efek off bukan hardware kamera off | Rendah | — |
 | Touchpad dasar | ASUP1415 Precision Touchpad | G tap/accel 0.7 CLOSED | Existing libinput/Xorg | Existing | Jangan dibuat ulang | Rendah | — |

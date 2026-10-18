@@ -1,0 +1,14 @@
+{
+  "provider": "MediaPipe FaceLandmarker CPU + NV Broadcast natural geometric eye warp",
+  "revision": "02adaf9e5a5e7be6ef282879872d0502b7ecf20a",
+  "source": "https://github.com/Hkshoonya/nvidia-broadcast-linux/blob/02adaf9e5a5e7be6ef282879872d0502b7ecf20a/src/nvbroadcast/video/eye_contact.py",
+  "license": "GPL-3.0-or-later (correction); Apache-2.0 (Google model/runtime)",
+  "model_url": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+  "model_sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+  "code_sha256": "ef8c55f17f06435ceb3e293a529673b9f0c7fa43c38bf97c7deb66d1b13c04ef",
+  "size": 3758596,
+  "runtime": "python-mediapipe-blueprint1.1.1-1; CPU",
+  "mode": "natural",
+  "intensity": 0.45,
+  "adaptation": "Only replaces implicit NV Broadcast landmarker import with explicit refusal; broker supplies same-frame landmarks."
+}

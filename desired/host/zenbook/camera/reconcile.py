@@ -18,7 +18,8 @@ RULE_NAME = '71-zenbook-camera-ai.rules'
 RULE = Path('/etc/udev/rules.d') / RULE_NAME
 ASSETS = Path.home() / 'bin/.ai'
 ASSET_NAMES = ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model',
-               'face_detection_yunet_2023mar.onnx', 'LICENSE.yunet', 'framing-model.json')
+               'face_detection_yunet_2023mar.onnx', 'LICENSE.yunet', 'framing-model.json',
+               'face_landmarker.task','eye_contact.py','eye-model.json','LICENSE.eye-contact','LICENSE.face-landmarker')
 STATE = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state'))) / 'arch-blueprint/camera-system'
 GROUP = 'blueprint-camera'
 RGB = 'pci-0000:63:00.4-usb-0:1:1.0'
@@ -114,6 +115,9 @@ def preflight():
     framing = json.loads((HERE / 'framing-model.json').read_text())
     if sha(HERE / 'face_detection_yunet_2023mar.onnx') != framing['sha256']:
         raise RuntimeError('checksum detektor bingkai canonical salah.')
+    eye=json.loads((HERE/'eye-model.json').read_text())
+    if sha(HERE/'face_landmarker.task')!=eye['model_sha256'] or sha(HERE/'eye_contact.py')!=eye['code_sha256']:
+        raise RuntimeError('checksum eye contact canonical salah.')
     if RULE.is_symlink() or RULE.exists() and sha(RULE) != sha(HERE / RULE_NAME):
         raise RuntimeError('rule live berbeda; review drift sebelum apply.')
     if ASSETS.is_symlink():

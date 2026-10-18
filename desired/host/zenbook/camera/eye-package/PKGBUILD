@@ -1,0 +1,30 @@
+# Official PyPI wheel, native pacman lifecycle; no pip/CUDA/app installer.
+pkgname=python-mediapipe-blueprint
+pkgver=1.1.1
+pkgrel=1
+pkgdesc='Pinned MediaPipe CPU vision runtime for Camera AI eye landmarks'
+arch=('x86_64')
+url='https://github.com/google-ai-edge/mediapipe'
+license=('Apache-2.0')
+provides=('python-mediapipe')
+conflicts=('python-mediapipe')
+depends=('python' 'python-numpy' 'python-opencv' 'python-certifi' 'python-matplotlib' 'python-flatbuffers' 'python-absl' 'glibc' 'gcc-libs' 'libglvnd')
+# sounddevice is an optional audio-task dependency, guarded by upstream imports.
+# Camera AI uses vision only and never instantiates MediaPipe AudioRecord.
+source=('mediapipe-1.1.1-py3-none-manylinux_2_28_x86_64.whl::https://files.pythonhosted.org/packages/ee/97/927a27bcd244e390a26e1f8f000ff2a5c6d65b325200eae550ef4d7a7290/mediapipe-1.1.1-py3-none-manylinux_2_28_x86_64.whl')
+sha256sums=('cbb54f6411d8d254f7151ff92cbfea29413be92f802be46a520cc7316319c3cc')
+noextract=('mediapipe-1.1.1-py3-none-manylinux_2_28_x86_64.whl')
+options=('!strip')
+package() {
+  local site
+  site=$(python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+  python - "$srcdir/mediapipe-1.1.1-py3-none-manylinux_2_28_x86_64.whl" "$pkgdir$site" <<'PYTHON'
+import sys,zipfile
+from pathlib import Path
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    for item in archive.infolist():
+        p=Path(item.filename)
+        if p.is_absolute() or '..' in p.parts:raise SystemExit('unsafe wheel member')
+    archive.extractall(sys.argv[2])
+PYTHON
+}

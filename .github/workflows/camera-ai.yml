@@ -7,6 +7,8 @@ on:
       - "tests/test-camera-broker.py"
       - "tests/test-camera-system.py"
       - "tests/test-camera-framing.py"
+      - "tests/test-eye-contact-warp.py"
+      - "tests/test-eye-contact-control.py"
       - ".github/workflows/camera-ai.yml"
   push:
     branches: [main]
@@ -16,6 +18,8 @@ on:
       - "tests/test-camera-broker.py"
       - "tests/test-camera-system.py"
       - "tests/test-camera-framing.py"
+      - "tests/test-eye-contact-warp.py"
+      - "tests/test-eye-contact-control.py"
       - ".github/workflows/camera-ai.yml"
 jobs:
   ownership-and-recovery:
@@ -32,3 +36,5 @@ jobs:
           python tests/test-camera-broker.py
           python tests/test-camera-system.py
           python tests/test-camera-framing.py
+          python tests/test-eye-contact-warp.py
+          python tests/test-eye-contact-control.py
