@@ -19,3 +19,8 @@ core/**/etc-snapshots/**/wireguard/
 **/.swp
 **/.swo
 **/.DS_Store
+
+# Generated Python cache is never canonical desired state
+__pycache__/
+*.pyc
+*.pyo
