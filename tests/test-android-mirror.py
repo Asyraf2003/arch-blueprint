@@ -12,6 +12,7 @@ import select
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -181,16 +182,25 @@ class Lifecycle(unittest.TestCase):
             display.stdout.close()
 
     def test_foreign_owner_and_symlink_refused(self):
-        foreign=subprocess.Popen(['/usr/bin/sleep','20'])
+        # Wait for explicit application readiness; do not snapshot a runner's
+        # coreutils launcher/exec transition as the final process identity.
+        foreign=subprocess.Popen([sys.executable,'-c','import time; print("ready",flush=True); time.sleep(20)'],
+                                 stdout=subprocess.PIPE,text=True)
         try:
+            self.assertTrue(select.select([foreign.stdout],[],[],5)[0])
+            self.assertEqual(foreign.stdout.readline().strip(),'ready')
             self.state.parent.mkdir(parents=True,mode=0o700)
             record=hp['identity'](foreign.pid);record['phase']='READY'
             self.state.write_text(json.dumps(record))
-            self.assertIn('asing',self.cmd('off',ok=False).stderr);self.assertIsNone(foreign.poll())
+            self.assertTrue(hp['alive'](record),record)
+            result=self.cmd('off',ok=False)
+            self.assertIn('asing',result.stderr,dict(before=record,after=hp['identity'](foreign.pid),
+                                                   stdout=result.stdout,stderr=result.stderr,code=result.returncode))
+            self.assertIsNone(foreign.poll())
             self.state.unlink();self.state.symlink_to(self.root/'elsewhere')
             self.assertIn('symlink',self.cmd('on',ok=False).stderr)
             self.state.unlink()
-        finally:foreign.terminate();foreign.wait()
+        finally:foreign.terminate();foreign.wait();foreign.stdout.close()
 
 
 if __name__=='__main__':unittest.main()

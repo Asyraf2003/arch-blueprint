@@ -14,12 +14,12 @@
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 36 dari 59 baris relevan memiliki status utama G, sekitar61%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
-### Layar/kontrol Android USB — Issue95 / feat/zenbook-android-mirror
+### Layar/kontrol Android USB — Issue95 / draft PR96 / feat/zenbook-android-mirror
 
 - [x] Operator menyetujui `hp on/off`, default OFF; layar dan kontrol USB adalah subset GlideX, bukan seluruh paket/protokol ASUS. Audio tetap di HP, tidak ada autostart/rekaman/wireless debugging.
 - [x] Native scrcpy5.0.1-1 +android-tools37.0.0.p1-1 terpasang (9.71MiB). Server ADB pribadi foreground/loopback; tidak menyentuh server shared. ON memerlukan USB unik yang diizinkan +jendela/frame; query tanpa akses HP.
 - [x]11tes lifecycle Xvfb/private fake provider PASS;5pemeriksaan provider native dalam mount/net/PID namespace dengan USB disembunyikan PASS. Proof tidak membuka USB fisik dan bukan bukti kualitas HP. Tes awal namespace gagal karena /proc masih melihat PID host; fixture diperbaiki dengan mount proc private sebelum drop UID, lalu PASS.
-- [x] Materialisasi OFF selesai: canonical/live/full CLI receipt4d2713e827351b919aa01afdc585c3533fff4373e533622046d1ba744c697844 MATCH, pc-health Layar HP MANUAL/OFF dan exit0; tidak membuat runtime/akses HP, audio/default/gain/mute dan proses ADB/scrcpy host tetap. Backup privat android-mirror-proof/deploy.z_wbox1o. CI berikutnya; lifecycle/recovery di desired/host/zenbook/mirror/README.md.
+- [x] Materialisasi OFF selesai: canonical/live/full CLI receipt4d2713e827351b919aa01afdc585c3533fff4373e533622046d1ba744c697844 MATCH, pc-health Layar HP MANUAL/OFF dan exit0; tidak membuat runtime/akses HP, audio/default/gain/mute dan proses ADB/scrcpy host tetap. Backup privat android-mirror-proof/deploy.z_wbox1o. CI awal:4checks lain PASS, foreign-owner fixture gagal hanya di runner; provider asing kini menunggu readiness eksplisit sebelum receipt, guard tetap ketat, sebab awal belum terbukti. hp live tidak berubah; CI ulang. Lifecycle/recovery di desired/host/zenbook/mirror/README.md.
 - [ ] **UJI HP DITUNDA OPERATOR:** nanti kabel data, izinkan USB debugging, `hp on`, uji klik/ketik/scroll, `hp off`, ON lagi lalu ×. Izin udev/perangkat/kontrol/latensi belum terbukti. Tidak menambah helpme/G sebelum diterima. Live Captions, ai speaker dan kualitas framing juga tetap tertunda, tidak dianggap gagal atau berhasil dari waktu tunggu.
 
 ### Live Captions — Issue93 / draft PR94 / feat/zenbook-live-captions
