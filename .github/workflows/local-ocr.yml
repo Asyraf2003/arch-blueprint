@@ -1,10 +1,10 @@
 name: Local OCR
 on:
   pull_request:
-    paths: ['desired/host/zenbook/bin/ocr', 'tests/test-local-ocr.py', '.github/workflows/local-ocr.yml']
+    paths: ['desired/host/zenbook/bin/ocr', 'desired/host/zenbook/ocr/**', 'tests/*ocr*', '.github/workflows/local-ocr.yml']
   push:
     branches: [main]
-    paths: ['desired/host/zenbook/bin/ocr', 'tests/test-local-ocr.py', '.github/workflows/local-ocr.yml']
+    paths: ['desired/host/zenbook/bin/ocr', 'desired/host/zenbook/ocr/**', 'tests/*ocr*', '.github/workflows/local-ocr.yml']
 jobs:
   local-text-lifecycle:
     runs-on: ubuntu-latest
@@ -12,3 +12,14 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y xvfb
       - run: python3 -B tests/test-local-ocr.py
+      - run: python3 -B tests/test-ocr-assets.py
+  native-scene-text:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-ind fontconfig fonts-dejavu-core
+      - name: Temporary CI vision environment
+        run: |
+          python3 -m venv /tmp/ocr-scene-ci
+          /tmp/ocr-scene-ci/bin/pip install 'opencv-python-headless>=4.10,<6' Pillow
+      - run: /tmp/ocr-scene-ci/bin/python -B tests/native-ocr-scene.py

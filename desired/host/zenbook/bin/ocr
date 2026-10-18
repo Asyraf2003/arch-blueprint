@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """On-demand local OCR; existing screenshot and native X11 clipboard owners."""
 import os
+import hashlib
+import importlib.util
+import json
 from pathlib import Path
 import re
 import shutil
@@ -10,6 +13,11 @@ import struct
 import subprocess
 import sys
 import tempfile
+
+
+SCRIPT = str(Path(__file__).resolve())
+MODEL = Path.home()/'bin/.ocr/text_detection_en_ppocrv3_2023may.onnx'
+MODEL_SHA = '03f550c6b406fda8bf54bd8327815f6c7e2edd98cea02348c93d879254366587'
 
 
 class Unavailable(Exception): pass
@@ -42,7 +50,15 @@ def native(argv, timeout, *, image=None):
         process.stdout.close()
 
 
+def assets():
+    if importlib.util.find_spec('cv2') is None:
+        raise Unavailable('provider python-opencv belum tersedia.')
+    if MODEL.is_symlink() or not MODEL.is_file() or MODEL.stat().st_size != 2423490 or hashlib.sha256(MODEL.read_bytes()).hexdigest() != MODEL_SHA:
+        raise Unavailable('model deteksi teks belum cocok; jalankan ocr/reconcile.py apply lalu verify dari blueprint.')
+
+
 def ready():
+    assets()
     for provider in ('tesseract','xclip','xfce4-screenshooter','setpriv'):
         if not shutil.which(provider): raise Unavailable('provider belum tersedia: '+provider)
     languages = native(['tesseract','--list-langs'], 3).decode('utf-8').splitlines()
@@ -76,10 +92,75 @@ def recognize(path):
     if not 0 < path.stat().st_size <= 40*1024*1024:
         raise Unavailable('gambar kosong atau lebih dari 40 MiB; gunakan area/file lebih kecil.')
     with path.open('rb') as stream:
-        text = native(['tesseract','stdin','stdout','-l','eng+ind','--psm','3'], 30, image=stream).decode('utf-8')
-    text = text.strip().replace('\x0c','').strip()
+        result = json.loads(native([sys.executable, SCRIPT, '_engine'], 30, image=stream))
+    if result.get('error'):raise Unavailable(result['error'])
+    text = result['text'].strip().replace('\x0c','').strip()
     if not text: raise Unavailable('tidak ada tulisan terbaca; clipboard tidak diubah.')
     return text
+
+
+
+def engine():
+    # One bounded child owns all CPU work. Native parent-death applies to its
+    # Tesseract children too; no model worker remains after the command ends.
+    os.environ['OPENCV_LOG_LEVEL'] = 'ERROR'
+    os.environ['OPENCV_IO_MAX_IMAGE_PIXELS'] = str(16*1024*1024)
+    import cv2 as cv
+    import numpy as np
+    import time
+    cv.setNumThreads(2)
+    cv.ocl.setUseOpenCL(False)
+    deadline = time.monotonic()+27
+    raw = sys.stdin.buffer.read(40*1024*1024+1)
+    if len(raw)>40*1024*1024:raise Unavailable('gambar lebih dari40MiB.')
+    image = cv.imdecode(np.frombuffer(raw, np.uint8), cv.IMREAD_COLOR)
+    if image is None:raise Unavailable('gambar tidak dapat dibaca.')
+    height,width = image.shape[:2]
+    scale = min(2.,1280/max(height,width))
+    w,h = (max(32,int(np.ceil(value*scale/32))*32) for value in (width,height))
+    detector = cv.dnn_TextDetectionModel_DB(cv.dnn.readNet(str(MODEL)))
+    detector.setBinaryThreshold(.3);detector.setPolygonThreshold(.5)
+    detector.setUnclipRatio(2.);detector.setMaxCandidates(101)
+    detector.setInputSize((w,h));detector.setInputMean((123.675,116.28,103.53))
+    detector.setInputScale(1./255./np.array([.229,.224,.225]))
+    boxes,scores = detector.detect(cv.resize(image,(w,h)))
+    if len(boxes)>100:raise Unavailable('terlalu banyak blok tulisan; pilih area lebih kecil.')
+    lines=[]
+    for box,score in zip(boxes,scores):
+        if score<.5:continue
+        q=np.asarray(box,np.float32)*np.array([width/w,height/h],np.float32)
+        sums=q.sum(axis=1);delta=np.diff(q,axis=1).reshape(-1)
+        q=np.array([q[np.argmin(sums)],q[np.argmin(delta)],q[np.argmax(sums)],q[np.argmax(delta)]],np.float32)
+        outw=max(np.linalg.norm(q[1]-q[0]),np.linalg.norm(q[2]-q[3]))
+        outh=max(np.linalg.norm(q[3]-q[0]),np.linalg.norm(q[2]-q[1]))
+        if min(outw,outh)<3 or not np.isfinite(q).all():continue
+        factor=min(4.,max(1.,42/outh));ww,hh=round(outw*factor),round(outh*factor)
+        if ww*hh>4*1024*1024:raise Unavailable('blok terlalu besar; pilih area lebih kecil.')
+        target=np.array([[0,0],[ww-1,0],[ww-1,hh-1],[0,hh-1]],np.float32)
+        line=cv.warpPerspective(image,cv.getPerspectiveTransform(q,target),(ww,hh),flags=cv.INTER_CUBIC,borderMode=cv.BORDER_REPLICATE)
+        gray=cv.cvtColor(line,cv.COLOR_BGR2GRAY)
+        if np.median(gray)<128:gray=255-gray
+        gray=cv.copyMakeBorder(gray,10,10,10,10,cv.BORDER_CONSTANT,value=255)
+        lines.append((float(q[:,1].mean()),float(q[:,0].mean()),gray))
+    output=[]
+    for _,_,line in sorted(lines,key=lambda item:(item[0],item[1])):
+        remaining=deadline-time.monotonic()
+        if remaining<=0:raise Unavailable('batas waktu OCR; pilih area lebih kecil.')
+        # Anonymous in-memory file: no extracted line image/history on disk.
+        fd=os.memfd_create('ocr-line',os.MFD_CLOEXEC)
+        with os.fdopen(fd,'w+b') as stream:
+            stream.write(cv.imencode('.png',line)[1].tobytes());stream.seek(0)
+            text=native(['tesseract','stdin','stdout','-l','eng+ind','--psm','13'],min(5,remaining),image=stream).decode('utf-8').strip().replace('\x0c','').strip()
+        if text:output.append(text)
+    if not output:
+        remaining=deadline-time.monotonic()
+        if remaining<=0:raise Unavailable('batas waktu OCR; pilih area lebih kecil.')
+        fd=os.memfd_create('ocr-fallback',os.MFD_CLOEXEC)
+        with os.fdopen(fd,'w+b') as stream:
+            stream.write(raw);stream.seek(0)
+            text=native(['tesseract','stdin','stdout','-l','eng+ind','--psm','3'],remaining,image=stream).decode('utf-8').strip().replace('\x0c','').strip()
+        if text:output.append(text)
+    return '\n'.join(output)
 
 
 def copy(text):
@@ -118,6 +199,17 @@ def run(args):
             image.chmod(0o600); text = recognize(image)
     copy(text)
     print(f'OCR=COPIED ({len(text)} karakter; Ctrl+V untuk menempel)'); return 0
+
+
+if __name__=='__main__' and sys.argv[1:]==['_engine']:
+    try:
+        assets()
+        print(json.dumps(dict(text=engine())))
+    except Exception as exc:
+        # Never leak private decoded image/text via a traceback.
+        message=str(exc) if isinstance(exc,Unavailable) else 'engine OCR gagal membaca gambar.'
+        print(json.dumps(dict(error=message)))
+    sys.exit(0)
 
 
 if __name__=='__main__':

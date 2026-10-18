@@ -50,6 +50,7 @@ try:
         owned_socket.unlink()  # Only the new private fixture, never the host socket.
         command('xset','q')
         checks.append('native private X remains reachable with only abstract socket')
+    command(sys.executable,'-B',str(SOURCE.parent.parent/'ocr/reconcile.py'),'apply')
     clip('previous selection')
     result=ocr();assert result.returncode==0 and 'OCR=READY' in result.stdout,result.stderr
     assert clip()=='previous selection';checks.append('native query does not change clipboard')

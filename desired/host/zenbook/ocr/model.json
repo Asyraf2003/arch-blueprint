@@ -1,0 +1,11 @@
+{
+  "model": "text_detection_en_ppocrv3_2023may.onnx",
+  "size": 2423490,
+  "sha256": "03f550c6b406fda8bf54bd8327815f6c7e2edd98cea02348c93d879254366587",
+  "source": "opencv/opencv_zoo",
+  "revision": "47534e27c9851bb1128ccc0102f1145e27f23f98",
+  "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/47534e27c9851bb1128ccc0102f1145e27f23f98/models/text_detection_ppocr/text_detection_en_ppocrv3_2023may.onnx",
+  "license": "Apache-2.0",
+  "purpose": "Latin scene-text detection; existing Tesseract eng+ind reads rectified lines",
+  "device": "CPU"
+}

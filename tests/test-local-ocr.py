@@ -15,12 +15,21 @@ import unittest
 from unittest.mock import patch
 
 SOURCE=Path(__file__).resolve().parents[1]/'desired/host/zenbook/bin/ocr'
+ASSETS=SOURCE.parent.parent/'ocr'
 PROVIDER='''#!/usr/bin/python3
 import os,pathlib,sys,time
 name=pathlib.Path(sys.argv[0]).name;args=sys.argv[1:];root=pathlib.Path(os.environ['OCR_TEST_ROOT'])
 with (root/'calls').open('a') as f:f.write(name+' '+repr(args)+'\\n')
 mode=os.environ.get('OCR_TEST_MODE','ok')
-if name=='tesseract':
+if name=='setpriv':
+ if args[-1:] == ['_engine']:
+  import ctypes,json,subprocess
+  ctypes.CDLL(None).prctl(1,9)
+  child=subprocess.run(['/usr/bin/setpriv','--pdeathsig','KILL','--',str(root/'bin/tesseract'),'stdin','stdout','-l','eng+ind','--psm','3'],input=sys.stdin.buffer.read(),capture_output=True)
+  print(json.dumps(dict(text=child.stdout.decode()) if child.returncode==0 else dict(error='provider gagal')))
+  sys.exit()
+ os.execv('/usr/bin/setpriv',['setpriv',*args])
+elif name=='tesseract':
  if args==['--list-langs']:print('eng' if mode=='missing-language' else 'eng\\nind');sys.exit()
  assert args==['stdin','stdout','-l','eng+ind','--psm','3']
  assert os.environ['OMP_THREAD_LIMIT']=='2' and 'TESSDATA_PREFIX' not in os.environ
@@ -65,11 +74,14 @@ class OCR(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(prefix='ocr-contract-');self.root=Path(self.tmp.name)
         self.bin=self.root/'bin';self.bin.mkdir();self.run_dir=self.root/'run';self.run_dir.mkdir(mode=0o700)
-        for name in ['tesseract','xfce4-screenshooter','xclip']:
+        for name in ['tesseract','xfce4-screenshooter','xclip','setpriv']:
             p=self.bin/name;p.write_text(PROVIDER);p.chmod(0o755)
+        (self.bin/'cv2.py').write_text('# fake availability; real inference is covered by native scene tests\n')
+        self.home=self.root/'home';model=self.home/'bin/.ocr';model.mkdir(parents=True)
+        shutil.copyfile(ASSETS/'text_detection_en_ppocrv3_2023may.onnx',model/'text_detection_en_ppocrv3_2023may.onnx')
         self.image=self.root/'image with spaces ; $().png';self.image.write_bytes(b'public-fixture')
         self.clip=self.root/'clipboard';self.clip.write_bytes(b'previous selection')
-        self.env=dict(os.environ,DISPLAY=self.display,XDG_RUNTIME_DIR=str(self.run_dir),
+        self.env=dict(os.environ,PYTHONPATH=str(self.bin),HOME=str(self.home),DISPLAY=self.display,XDG_RUNTIME_DIR=str(self.run_dir),
                       PATH=str(self.bin)+':'+os.environ['PATH'],OCR_TEST_ROOT=str(self.root),TESSDATA_PREFIX='/wrong')
 
     def tearDown(self):self.tmp.cleanup()
@@ -117,6 +129,22 @@ class OCR(unittest.TestCase):
         self.env['OCR_TEST_MODE']='clipboard-race';result=self.cmd(str(self.image))
         self.assertIn('clipboard berubah',result.stderr);self.assertEqual(self.clip.read_bytes(),b'new selection')
         self.assertEqual((self.root/'calls').read_text().count("'-in'"),1)
+
+    def test_corrupt_scene_model_fails_before_capture_or_copy(self):
+        model=self.home/'bin/.ocr/text_detection_en_ppocrv3_2023may.onnx';model.write_bytes(b'corrupt')
+        result=self.cmd('layar');self.assertIn('model deteksi',result.stderr)
+        self.assertFalse((self.root/'calls').exists());self.assertEqual(self.clip.read_bytes(),b'previous selection')
+
+    def test_whole_scene_timeout_stops_engine_and_its_tesseract(self):
+        module=runpy.run_path(str(SOURCE));self.env['OCR_TEST_MODE']='slow'
+        with patch.dict(os.environ,self.env,clear=True),self.image.open('rb') as image:
+            with self.assertRaisesRegex(module['Unavailable'],'batas waktu'):
+                module['native']([sys.executable,str(SOURCE),'_engine'],.4,image=image)
+        pid=int((self.root/'child').read_text())
+        def gone():
+            p=Path(f'/proc/{pid}/stat')
+            return not p.exists() or p.read_text().rsplit(')',1)[1].split()[0]=='Z'
+        wait(gone);self.assertEqual(self.clip.read_bytes(),b'previous selection')
 
     def test_no_display_is_unavailable_before_capture(self):
         self.env.pop('DISPLAY');result=self.cmd('layar')

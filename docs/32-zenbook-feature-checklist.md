@@ -12,6 +12,14 @@
 | Mic dan kamera AI | Mic laptop diterima; kualitas mic headset/BT dan final kamera belum ditutup | Bukan syarat mempertahankan panggilan; final framing/speaker/teks menunggu uji yang ditunda operator |
 | Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
 
+### OCR teks dalam gambar — Issue109
+
+- [x] File contoh yang Anda berikan memperlihatkan blok UI dan tulisan miring di dalam video. Mode dokumen melewatkan tulisan tersebut; pergantian mode/kontras saja belum cukup. Analisis hanya pada file yang diberikan, tanpa mengambil layar/clipboard Anda.
+- [x] Kandidat baru memakai pendeteksi PP-OCRv3 OpenCV Zoo2,4MB +Tesseract existing: temukan blok → luruskan/perbesar baris → baca. Tidak ada crop khusus Instagram atau penggantian kata secara manual. CLI tetap `ocr layar` / `ocr FILE`; model/lisensi/metadata berada di~/bin/.ocr dan tersedia canonical. Paket runtime baru0, tanpa service/NPU/cloud.
+- [x]15kontrak frontend/lifetime +8asset recovery +5transport +6health PASS.6check OCR scene publik dan7check native seleksi/clipboard/Escape PASS. Contoh privat kini menangkap tulisan utama, sebagian spasi masih kurang tepat; sekitar5detik pada contoh ini. Screenshot/transkrip tidak dipublish.
+- [x] Materialisasi/verify model dan OCR selesai; fullCLI source/live/receipt MATCH. Lifecycle/build/recovery pada ocr/README.md dan runbook21; asset apply tidak butuh download. Backup privat ocr-scene-proof/deploy.4wyfdxo2 dan ocr/deploy/backup.php9xajc.
+- [ ] Uji ulang seluruh Story oleh Anda; belum helpme/G. Bagian yang tertutup coretan tidak bisa diambil dari screenshot, dan teks kecil/blur/bergaya masih dapat salah.
+
 ### Perbaikan hambatan uji OCR — Issue107
 
 - [x] Operator `ocr layar` gagal ENOENT dan kursor seleksi tidak muncul. Script hanya mengecek socket berkas X11; native Xorg ternyata tetap aktif lewat abstract Unix socket. Kesimpulan historis “tidak ada sesi X” dari path yang hilang dikoreksi; penyebab hilangnya path belum diketahui.
@@ -29,7 +37,7 @@ Kebijakan19Oktober: Anda kini meminta menguji tujuh kandidat. Mulai OCR, lalu HP
 |---|---|---|
 | Kontak mata | Camera AI +`ai mata on/off`; lirik sedikit, berkedip, berbalik; bandingkan kelancaran dan bersama blur/framing | Bentuk mata/kacamata, kenyamanan, FPS/lag call; bawaan OFF |
 | Cast | Saat ada TV Miracast: `cast on`, pilih penerima, cek gambar/suara dan `cast off` | Receiver/P2P nyata, audio manual, kelancaran/sinkronisasi |
-| OCR | Uji aktif: `ocr layar`, tarik kotak tulisan, tunggu `OCR=COPIED`, Ctrl+V di chat/editor. File dan Escape menyusul | Seleksi/salin teks jelas berhasil19Oktober setelah Issue107; akurasi teks bercampur gambar masih gagal. Memerlukan satu contoh file gagal sebelum tuning; Escape/file belum diuji operator |
+| OCR | Uji aktif: `ocr layar`, tarik kotak tulisan, tunggu `OCR=COPIED`, Ctrl+V di chat/editor. File dan Escape menyusul | Seleksi/salin teks jelas berhasil; Issue109 menambahkan pendeteksi blok teks dan kandidat sudah terpasang. Screenshot gagal telah dipakai untuk uji lokal; menunggu uji ulang Story/akurasi Anda |
 | HP USB | Satu Android/kabel data +izin USB debugging; `hp on`, klik/ketik/scroll; `hp off`; ON lagi lalu × | Izin perangkat, kontrol, kelancaran/latensi |
 | Live Captions | Putar video percakapan → `ai teks on`; tunggu5–8detik; OFF dan tombol× | Akurasi bahasa, jeda, kenyamanan panel |
 | Speaker AI | Bandingkan `ai speaker off/on` pada percakapan; akhiri OFF bila mendengar musik | Kualitas/latensi suara nyata |

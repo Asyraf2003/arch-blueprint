@@ -26,20 +26,37 @@ as a workaround. Issue107 fixes the failure before the selector launches.
 
 ## Native providers and behavior
 
-Tesseract owns local OCR on CPU with `eng+ind`, two OpenMP threads. Explicit
+PP-OCRv3 detects Latin text blocks on CPU using the already declared native
+python-opencv/NumPy. Its2,423,490byte OpenCV Zoo model is pinned at revision
+47534e27c9851bb1128ccc0102f1145e27f23f98 and SHA256
+03f550c6b406fda8bf54bd8327815f6c7e2edd98cea02348c93d879254366587.
+Model, metadata and full Apache2 license are canonical and materialize under
+~/bin/.ocr,0600. It is a detector, not an NPU workload or remote AI service.
+
+Tesseract reads the detected/rectified lines locally with `eng+ind` and raw-line
+mode13, two OpenMP threads. Explicit
 language data uses declared Arch packages tesseract/tesseract-data-eng/
 tesseract-data-ind; native dependencies own Leptonica and orientation data.
 First installed provider5.5.3-1, language packages2:4.1.0-5. Existing
 xfce4-screenshooter owns selection/capture, xclip owns X11 clipboard, and native
 util-linux/setpriv bounds OCR/capture child lifetime. No service, startx hook,
-model download outside pacman, network/cloud request, new GUI library or change
+runtime model download, network/cloud request, new GUI library or change
 to existing `ss`/PrintScreen shortcuts.
 
-FILE is read-only and fed through stdin to `tesseract stdin stdout -l eng+ind
---psm 3`. This avoids treating a caller-supplied filename as Tesseract options or
-an image-list filename. Normal readable raster input is intended; PDF conversion
-is not included. File size40MiB and engine30s bounds reject oversized/slow input;
-these are practical limits, not an untrusted-image decoder sandbox. Sparse,
+FILE is read-only and fed through stdin to a bounded child of the same CLI.
+Detected quadrilaterals are rectified, enlarged up to4× toward42pixel line height,
+and inverted for a dark local background. Lines are read top-to-bottom; complex
+column/table reading order is not reconstructed. Latin username/UI text and
+lettering inside pictures use the same path; there is no Instagram-specific crop,
+text substitution or per-application setting. If no line yields text, the former
+PSM3 document pass is a bounded fallback. Anonymous memfd descriptors carry the
+line images to Tesseract; no extracted line files are written. The user filename
+is never interpreted as a Tesseract option or image-list filename. Normal readable raster input is intended; PDF conversion
+is not included. File size40MiB, decoded16Mpixel and whole engine30s bounds reject oversized/slow input;
+OpenCV uses2CPU threads, max detector edge1280 rounded to32, at most100blocks,
+per-line native process5s within a shared27s work budget. Deadline failure returns
+UNAVAILABLE before any clipboard copy, rather than silently publishing a partial result.
+These are practical limits, not an untrusted-image decoder sandbox. Sparse,
 tiny, blurry, stylized or complex-column text can be wrong or missed. Empty OCR
 is UNAVAILABLE and preserves the current clipboard. A successful copy reports
 only character count, not image/text contents, in the terminal.
@@ -69,7 +86,11 @@ readiness as MANUAL/on-demand, never ON screen observation.
 
 ## Apply, verify, recovery
 
-1. Install the three declared native packages via the normal manifest workflow.
+1. Install the declared Tesseract language packages and existing python-opencv
+   via the normal native manifest workflow. From this directory run
+   `python3 -B reconcile.py apply` then `python3 -B reconcile.py verify` to
+   materialize/verify model, metadata and license. Model is already canonical;
+   apply does not download or alter native packages. Keep the printed backup path.
 2. Materialize only `bin/ocr` and matching `bin/pc-health`,0755, through bounded
    existing CLI materialization. Keep all previous GREEN scripts intact.
 3. Verify source/live/full CLI receipt. `ocr` should report READY with eng+ind;
@@ -85,7 +106,10 @@ readiness as MANUAL/on-demand, never ON screen observation.
 Cancel a running command with Escape/Ctrl+C as applicable. File rollback requires
 no active OCR invocation; compare installed hashes with the deployed candidate,
 remove only the matching new ocr file and restore backed-up pc-health, then
-refresh the full CLI receipt. Refuse changed files. No input image, user
+refresh the full CLI receipt. Refuse changed files. For detector assets use `python3 -B reconcile.py rollback BACKUP`: it checks
+active receipt, deployed hashes, backup hashes and previous receipt before mutation;
+changed files are refused. Update rollback restores previous management receipt.
+No input image, user
 clipboard/history, audio/network setting or document needs restoring. Packages
 remain normal pacman-owned and should be removed only if no longer needed.
 
@@ -102,9 +126,15 @@ socket (`-noreset`) and repeat the real native selection/cancellation proof.
 `tests/test-x11-session-transport.py` covers six readers on real private Xvfb,
 abstract-only operation, filesystem fallback, stopped/remote/invalid sessions
 and unchanged native PID/start identity.
+`tests/test-ocr-assets.py` covers fresh/update/fault/drift/symlink/backup recovery.
+`tests/native-ocr-scene.py` runs actual model/Tesseract on generated public clear,
+disjoint UI-like and angled-scene text, blank and invalid input, without X/clipboard.
+The explicitly supplied private mixed-layout screenshot is used only for local
+comparison; neither image nor recognized contents is published to Git/GitHub.
 Synthetic accuracy/timing is not general real-document acceptance. No private
 media or recognized operator text is put into Git/GitHub.
 
-Sources: [Microsoft Text Actions/local recognition](https://support.microsoft.com/en-au/windows/apps/use-snipping-tool-to-capture-screenshots),
+Sources: [OpenCV Zoo detector/source/license](https://github.com/opencv/opencv_zoo/tree/47534e27c9851bb1128ccc0102f1145e27f23f98/models/text_detection_ppocr),
+[Microsoft Text Actions/local recognition](https://support.microsoft.com/en-au/windows/apps/use-snipping-tool-to-capture-screenshots),
 [Tesseract native CLI](https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage.html),
 [Arch Tesseract](https://archlinux.org/packages/extra/x86_64/tesseract/).
