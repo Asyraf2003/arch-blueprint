@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""On-demand local OCR; existing screenshot and native X11 clipboard owners."""
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+
+
+class Unavailable(Exception): pass
+class Cancelled(Exception): pass
+
+
+def usage():
+    print('ocr layar : pilih area layar, salin tulisan ke clipboard\n'
+          'ocr <file> : salin tulisan dari gambar; contoh ocr ~/Pictures/nota.png\n'
+          'Tanpa argumen: kesiapan dan petunjuk. Lokal, CPU, Indonesia/Inggris.\n'
+          'Manual saat dipanggil; tidak ada autostart atau riwayat OCR.')
+
+
+def native(argv, timeout, *, image=None):
+    env = dict(os.environ, OMP_THREAD_LIMIT='2')
+    env.pop('TESSDATA_PREFIX', None)
+    process = subprocess.Popen(['setpriv', '--pdeathsig', 'KILL', '--', *argv], env=env,
+        stdin=image if image else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        try: output, _ = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired: raise Unavailable('proses melewati batas waktu: '+argv[0])
+        if process.returncode: raise Unavailable('provider gagal: '+argv[0])
+        if len(output) > 1024*1024: raise Unavailable('hasil OCR terlalu panjang; pilih area lebih kecil.')
+        return output
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            try: process.wait(timeout=2)
+            except subprocess.TimeoutExpired: process.kill(); process.wait(timeout=2)
+        process.stdout.close()
+
+
+def ready():
+    for provider in ('tesseract','xclip','xfce4-screenshooter','setpriv'):
+        if not shutil.which(provider): raise Unavailable('provider belum tersedia: '+provider)
+    languages = native(['tesseract','--list-langs'], 3).decode('utf-8').splitlines()
+    if not {'eng','ind'}.issubset(languages):
+        raise Unavailable('data OCR Inggris/Indonesia belum tersedia; rekonstruksi manifest dahulu.')
+
+
+def display():
+    match = re.fullmatch(r':([0-9]+)(?:\.0)?', os.environ.get('DISPLAY',''))
+    if not match: raise Unavailable('clipboard/area layar memerlukan sesi X11 lokal.')
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+        peer.settimeout(1); peer.connect('/tmp/.X11-unix/X'+match[1])
+
+
+def recognize(path):
+    if not path.is_file(): raise Unavailable('gambar bukan file biasa yang dapat dibaca.')
+    if not 0 < path.stat().st_size <= 40*1024*1024:
+        raise Unavailable('gambar kosong atau lebih dari 40 MiB; gunakan area/file lebih kecil.')
+    with path.open('rb') as stream:
+        text = native(['tesseract','stdin','stdout','-l','eng+ind','--psm','3'], 30, image=stream).decode('utf-8')
+    text = text.strip().replace('\x0c','').strip()
+    if not text: raise Unavailable('tidak ada tulisan terbaca; clipboard tidak diubah.')
+    return text
+
+
+def copy(text):
+    # xclip's normal selection owner intentionally survives this command until
+    # replaced/the X session ends. Do not give that owner a parent-death signal.
+    process = subprocess.Popen(['xclip','-selection','clipboard','-in','-target','UTF8_STRING'],
+        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        process.communicate(text.encode('utf-8'), timeout=3)
+        if process.returncode: raise Unavailable('clipboard tidak menerima hasil OCR.')
+    finally:
+        if process.poll() is None: process.kill(); process.wait(timeout=2)
+    actual = native(['xclip','-selection','clipboard','-out','-target','UTF8_STRING'], 3)
+    if actual != text.encode('utf-8'):
+        raise Unavailable('clipboard berubah/tidak cocok saat verify; tidak menimpa pilihan baru.')
+
+
+def run(args):
+    if args in (['--help'],['-h']): usage(); return 0
+    if len(args)>1: usage(); return 2
+    ready()
+    if not args:
+        print('OCR=READY (MANUAL; CPU; eng+ind)'); usage(); return 0
+    display()
+    if args != ['layar']:
+        text = recognize(Path(args[0]).expanduser())
+    else:
+        value = os.environ.get('XDG_RUNTIME_DIR','')
+        root = Path(value)
+        if not value.startswith('/') or root.is_symlink() or not root.is_dir() or root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
+            raise Unavailable('XDG_RUNTIME_DIR pribadi milik operator diperlukan.')
+        with tempfile.TemporaryDirectory(prefix='blueprint-ocr-', dir=root) as temporary:
+            image = Path(temporary)/'area.png'
+            native(['xfce4-screenshooter','--region','--save',str(image)], 120)
+            if not image.is_file() or not image.stat().st_size: raise Cancelled()
+            image.chmod(0o600); text = recognize(image)
+    copy(text)
+    print(f'OCR=COPIED ({len(text)} karakter; Ctrl+V untuk menempel)'); return 0
+
+
+if __name__=='__main__':
+    def interrupted(*_): raise Cancelled()
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP): signal.signal(sig, interrupted)
+    try: sys.exit(run(sys.argv[1:]))
+    except Cancelled:
+        print('OCR=CANCELLED'); sys.exit(130)
+    except (Unavailable,OSError,UnicodeError,subprocess.SubprocessError) as exc:
+        print('UNAVAILABLE: '+str(exc),file=sys.stderr); sys.exit(1)

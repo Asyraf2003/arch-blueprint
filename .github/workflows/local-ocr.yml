@@ -1,0 +1,14 @@
+name: Local OCR
+on:
+  pull_request:
+    paths: ['desired/host/zenbook/bin/ocr', 'tests/test-local-ocr.py', '.github/workflows/local-ocr.yml']
+  push:
+    branches: [main]
+    paths: ['desired/host/zenbook/bin/ocr', 'tests/test-local-ocr.py', '.github/workflows/local-ocr.yml']
+jobs:
+  local-text-lifecycle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y xvfb
+      - run: python3 -B tests/test-local-ocr.py

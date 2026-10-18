@@ -12,7 +12,15 @@
 | Mic dan kamera AI | Mic laptop diterima; kualitas mic headset/BT dan final kamera belum ditutup | Bukan syarat untuk mempertahankan panggilan sekarang; lanjutkan iterasi terpisah setelah TaskFirst |
 | Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
 
-Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 36 dari 59 baris relevan memiliki status utama G, sekitar61%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
+Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, setelah menambahkan OCR yang disetujui18Oktober, 36 dari 60 baris relevan memiliki status utama G, sekitar60%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:69baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. Sebelumnya36/59 (~61%); perubahan persen ini karena satu fitur baru dimasukkan, bukan regresi fitur yang sudah diterima. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
+
+### OCR tulisan layar/gambar — Issue97 / feat/zenbook-local-ocr
+
+- [x] Operator menyetujui `ocr layar` dan `ocr <file>`, hasil disalin ke clipboard. Fitur Windows umum Text Actions/Snipping Tool, bukan MyASUS khusus/NPU.
+- [x] Provider Tesseract5.5.3-1 +data eng/ind/osd dan Leptonica terpasang lewat pacman,48.72MiB; screenshot/xclip existing. Manual saja, tanpa daemon/autostart/cloud/riwayat teks; source tidak diubah.
+- [x]13contract tests PASS;6native private-Xvfb/public-fixture checks PASS termasuk teks bilingual tepat dari TIFF dan area layar yang dipilih, gambar kosong/rusak tidak mengubah clipboard, Escape cancel/cleanup, query tidak capture. Public sample~0.348s bukan jaminan akurasi dokumen nyata. Masalah harness GVFS/ukuran fixture telah diperbaiki, bukan kegagalan operator.
+- [x] Materialisasi/query PASS: canonical/live/full CLI receiptb0a2bc8bc4051c2ffbe5948b8d0e315a5cf249408bf233160e27d8342fcc2054 MATCH, health exit0. Tidak capture layar/baca isi atau menulis clipboard; owner clipboard, audio/default/gain/mute dan proses ADB/scrcpy tetap. Backup privat local-ocr-proof/deploy.by6eyg8d; CI berikutnya.
+- [ ] Uji operator ditunda sampai ada waktu; tidak menambah helpme/G dahulu. Lifecycle/recovery di desired/host/zenbook/ocr/README.md.
 
 ### Layar/kontrol Android USB — Issue95 / draft PR96 / feat/zenbook-android-mirror
 
@@ -361,6 +369,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | GPU video encode/decode | Radeon/codec extensions | V; local H2641080p60 + Brave H264864×368 GPU decode terbukti | Mesa/VA-API per codec existing | Native existing; tidak perlu CLI | Codec lain, encode/OBS, kualitas lanjut dan manfaat daya belum terbukti | Sedang | 3 proof parsial #82 |
 | Streaming DRM | Belum ada layanan spesifik terbukti | V browser tersedia | Provider CDM/browser | Tidak perlu wrapper | Login/lisensi/resolusi layanan | Rendah | 3 |
 | Live captions | Quick Settings | U terpasang OFF; teknis PASS, operator pending | whisper.cpp CPU + native PipeWire sink monitor + GTK | ai teks on/off | Akurasi/tampilan operator; awal OFF/no helpme | Sedang | 3 aktif #93 |
+| OCR / Text Actions | [Windows Snipping Tool, lokal](https://support.microsoft.com/en-au/windows/apps/use-snipping-tool-to-capture-screenshots); bukan bukti OEM unit | U terpasang; teknis PASS, operator pending | Tesseract CPU eng+ind +screenshot/xclip existing | ocr layar / ocr FILE | Akurasi/pemilihan area operator pending; manual/no helpme | Rendah–sedang | 3 aktif #97 |
 | Geolocation | Windows location; tanpa GPS teridentifikasi | V | Network provider bila perlu | Belum diperlukan | Bukan proof GNSS | Sedang | 3 |
 | Taskbar hide/transparency | OLED Care UI | N setup tanpa taskbar Windows | Tidak perlu dibuat | Tidak ada | Evaluasi jika panel ditambah | — | — |
 | Tru2Life/MUX/dGPU mode | Tidak terbukti pada unit | N | Tidak diusulkan | Tidak ada | Jangan wariskan fitur MyASUS umum | — | — |

@@ -104,6 +104,9 @@ spotify-launcher
 sudo
 telegram-desktop
 testdisk
+tesseract
+tesseract-data-eng
+tesseract-data-ind
 thunar
 thunar-archive-plugin
 thunar-volman
