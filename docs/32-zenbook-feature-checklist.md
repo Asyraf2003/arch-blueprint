@@ -1,6 +1,6 @@
 # Checklist fitur Zenbook UM3406GA
 
-## Ringkasan untuk operator — 17 Oktober 2026
+## Ringkasan untuk operator — 18 Oktober 2026
 
 **Tidak perlu mempertahankan telepon/download. NumberPad, IR, tampilan F8, cleaner dan output pc-health sudah berhasil diuji. Keyring Spotify: pilihan sudah terenkripsi + otomatis via TPM; sudah diterima: Spotify/Brave masuk tanpa form GNOME.**
 
@@ -13,6 +13,14 @@
 | Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, 36 dari 59 baris relevan memiliki status utama G, sekitar61%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:68baris dikurangi8N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
+
+### Layar/kontrol Android USB — Issue95 / feat/zenbook-android-mirror
+
+- [x] Operator menyetujui `hp on/off`, default OFF; layar dan kontrol USB adalah subset GlideX, bukan seluruh paket/protokol ASUS. Audio tetap di HP, tidak ada autostart/rekaman/wireless debugging.
+- [x] Native scrcpy5.0.1-1 +android-tools37.0.0.p1-1 terpasang (9.71MiB). Server ADB pribadi foreground/loopback; tidak menyentuh server shared. ON memerlukan USB unik yang diizinkan +jendela/frame; query tanpa akses HP.
+- [x]11tes lifecycle Xvfb/private fake provider PASS;5pemeriksaan provider native dalam mount/net/PID namespace dengan USB disembunyikan PASS. Proof tidak membuka USB fisik dan bukan bukti kualitas HP. Tes awal namespace gagal karena /proc masih melihat PID host; fixture diperbaiki dengan mount proc private sebelum drop UID, lalu PASS.
+- [x] Materialisasi OFF selesai: canonical/live/full CLI receipt4d2713e827351b919aa01afdc585c3533fff4373e533622046d1ba744c697844 MATCH, pc-health Layar HP MANUAL/OFF dan exit0; tidak membuat runtime/akses HP, audio/default/gain/mute dan proses ADB/scrcpy host tetap. Backup privat android-mirror-proof/deploy.z_wbox1o. CI berikutnya; lifecycle/recovery di desired/host/zenbook/mirror/README.md.
+- [ ] **UJI HP DITUNDA OPERATOR:** nanti kabel data, izinkan USB debugging, `hp on`, uji klik/ketik/scroll, `hp off`, ON lagi lalu ×. Izin udev/perangkat/kontrol/latensi belum terbukti. Tidak menambah helpme/G sebelum diterima. Live Captions, ai speaker dan kualitas framing juga tetap tertunda, tidak dianggap gagal atau berhasil dari waktu tunggu.
 
 ### Live Captions — Issue93 / draft PR94 / feat/zenbook-live-captions
 
@@ -345,7 +353,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | File/Nearby sharing | UI; ASUS Switch | G runtime Android kirim/terima/cancel diterima | qrcp HTTP private-LAN + local OpenCV QR; ds cloud tetap | kirim FILE / terima FOLDER | Jaringan lain/large files/lifecycle lanjut; bukan Quick Share protocol | Sedang | 3 selesai runtime #84 |
 | ScreenXpert window UX | Model mencantumkan app | G/U tiling/switch/desktop existing | Openbox/wmctrl | Existing shortcuts | Subfitur spesifik belum dibuktikan | Rendah | — |
 | ScreenPad/Duo | Tidak terbukti pada unit | N NumberPad bukan ScreenPad | Tidak ada | Tidak dibuat | Jangan menyalin fitur model lain | — | — |
-| GlideX | Model mencantumkan app | V | Provider berbagi layar sesuai peer | Belum dipilih | Android/iOS/PC, arah kontrol, audio/input | Sedang–tinggi | 3 |
+| GlideX | Model mencantumkan app | U kandidat USB Android; V lainnya | Native scrcpy + ADB private loopback | hp on/off | Tes HP/izin/kontrol/latensi pending; audio tetap HP; bukan semua GlideX | Sedang | 3 aktif #95 |
 | System Diagnosis | Service/task tertangkap | G/U pc-health terbatas | Existing health probes | pc-health existing | Bukan diagnosis OEM lengkap/stress test | Rendah | — / 3 |
 | OEM Live Update | ASUS updater services | G/N package lifecycle Linux | Existing pacman/update pc | update pc existing | Firmware update terpisah | Tinggi untuk firmware | — |
 | ASUS Switch/Recovery | Service/cantuman OEM | N Windows workflow | Existing blueprint/private recovery | Existing reconstruction | Jangan membawa service Windows | — | — |

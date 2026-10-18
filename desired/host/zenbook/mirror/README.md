@@ -1,0 +1,119 @@
+# Android USB screen and control
+
+Operator-approved CLI: `hp on/off`; no arguments shows current state and usage.
+Default OFF, no startup hook, saved ON preference or systemd service. This is
+the Android USB screen/control subset of GlideX, not ASUS protocol parity,
+wireless display, iOS support, or a second monitor for the laptop.
+
+## Native ownership and limits
+
+Arch packages `scrcpy` and `android-tools` own rendering, encoding/transport,
+input injection, phone-side server cleanup and updates. Existing Python,
+util-linux/setpriv and xdotool suffice for the small controller. Initial native
+proof: scrcpy5.0.1-1 and android-tools37.0.0.p1-1. No permanent Android companion
+app, pip stack or custom streaming provider is added. Native scrcpy temporarily
+pushes its packaged server to the authorized phone and normally removes it on
+exit. The operator must enable USB debugging and approve this computer on the
+phone; this cannot be silently bypassed. Some manufacturers require an additional
+input/security permission. Protected Android content may remain black.
+
+ON starts a foreground native ADB server owned by this invocation on an unused
+loopback port. Native socket-inode/PID ownership is verified before selection;
+another listener is never adopted. The normal shared ADB server/port5037 is not
+used, killed or reconfigured. The server has mDNS auto-connect and emulator
+scanning disabled. Clients use explicit `tcp:127.0.0.1:PORT`: the tested native
+ADB refuses to launch a replacement daemon at this address after server death.
+This behavior is upstream-version-sensitive and included in opt-in native proof.
+Only native `-d`/`--select-usb` selects the unique USB phone; no TCP/IP debugging,
+pairing, root/remount/reboot, wireless discovery or recording command is issued.
+
+The initial viewing budget is longest edge1600px, at most30fps, zero added video
+buffer. Aspect ratio remains native. `--no-audio` preserves phone audio; this is
+not audio forwarding. Clipboard auto-sync is disabled; explicit native clipboard
+shortcuts remain available. No phone screen-off/stay-awake/screensaver policy is
+changed. A visible X11 window owned by scrcpy and its first texture report are
+both required before ON is acknowledged. This proves render startup, not control
+permission, actual30fps, latency, image quality, or phone compatibility.
+
+Unauthorized/offline/ambiguous/no-permission/missing device/provider/unsupported
+video failures are UNAVAILABLE with nonzero exit. An absent phone while OFF is
+not a failure: status only describes the inactive workflow and never probes USB.
+Native optional `android-udev` rules may be needed if a connected phone reports
+no USB permissions; review the actual interface/rule rather than running as root
+or granting arbitrary device access. No such permission failure has been probed
+on the operator's phone yet.
+
+## Lifecycle and recovery
+
+The public ON invocation returns after readiness, leaving one X-session worker
+plus the native ADB/scrcpy processes. Repeated ON reuses the verified worker;
+status/no arguments never launches ADB or reads phone contents. OFF, normal
+window close and X-session exit stop scrcpy and the private ADB server. Native
+setpriv parent-death SIGKILL prevents an unexpectedly killed worker from leaving
+its already-started direct providers capturing. Normal shutdown first allows
+native cleanup; only exact owned processes are force-stopped after a bounded
+grace period. No separately discovered/shared ADB process is signalled.
+
+Private runtime `$XDG_RUNTIME_DIR/arch-blueprint/hp` (0700/0600) contains only
+generated PID/starttime/argv, random owner token, script hash, X identity and
+phase/reason. Provider output is held in a bounded64KiB memory tail for readiness,
+not written to a phone/session log. There is no image/recording/clipboard history.
+After a crash, status reports UNAVAILABLE until explicit `hp off` checks that
+recorded children are gone and clears the failed receipt. A mismatched live
+owner or surviving stale child is refused for review, not killed by name.
+Runtime receipts are not desired state or recovery inputs; never copy them to a
+new boot/machine. Native `~/.android/adbkey*` is private generated ADB trust, not
+Git; a fresh computer can generate a new key and be reauthorized on the phone.
+OFF does not revoke phone debugging authorization; that remains Android policy.
+
+Reconstruction/apply:
+
+1. Install the two declared native packages through the normal manifest workflow.
+2. Materialize `bin/hp` and matching `bin/pc-health` via the existing bounded CLI
+   workflow,0755. Do not replay the entire host or touch other CLI files.
+3. Verify source/live hashes, modes and the full CLI receipt. `hp` and
+   `pc-health --features` must report OFF without creating a worker/USB session.
+4. Complete the real-device acceptance below; only then append the accepted
+   `hp on/off : ...` entry to the bottom of helpme and consider the relevant
+   matrix subset GREEN.
+
+Disable with `hp off`. For file rollback, first verify OFF/no owned children,
+compare the installed files with the deployed candidate, then restore the backed
+up pc-health and remove the new hp file only if it still matches that candidate.
+Refresh the full CLI receipt. Refuse drift, retain received documents and native
+ADB trust, and remove packages only if explicitly no longer needed. No native
+camera/microphone/audio/network preference needs restoring.
+
+## Proof and deferred operator test
+
+`tests/test-android-mirror.py` exercises private Xvfb windows with fake USB/render
+providers: no real device enumeration/capture. It verifies truthful readiness,
+idempotency, query-only status, unauthorized/ambiguous/permission/offline/absent
+failure, foreign-owner refusal, window/provider/worker/X-session cleanup. This
+does not establish phone compatibility or control quality.
+
+Opt-in `tests/proof-android-mirror-native.py` requires explicit root mount/net/PID
+namespaces. It hides `/dev/bus/usb` and `/sys/bus/usb` before dropping privileges,
+then proves the actual installed ADB private-loopback ownership, absent-USB
+selection, scrcpy failure, cleanup and refusal to auto-spawn a replacement. No
+physical phone access. The native proof is not a deployment/CI/root hook.
+
+Operator is busy and explicitly defers testing; do not re-ask now. Later:
+
+- Connect one Android with a data USB cable; unlock it and enable USB debugging.
+  `hp on`; approve the computer on the phone. If initial ON says unauthorized,
+  approve and retry after `hp off`. Check the screen and click/type/scroll.
+- Check phone audio remains normal, then `hp off`: window closes. ON again and
+  close the window with ×: `hp` must show OFF. Unplugging during use should stop
+  the workflow and report the missing/disconnected device honestly.
+- If permissions/control fail, report the exact UNAVAILABLE or phone warning;
+  assess that boundary before changing udev or phone settings.
+
+## Primary behavior references
+
+- [scrcpy connection/select-usb](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/connection.md)
+- [scrcpy audio](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/audio.md)
+- [Arch scrcpy provider](https://archlinux.org/packages/extra/x86_64/scrcpy/)
+- [ADB native client manual](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/docs/user/adb.1.md)
+- [ADB client daemon startup](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/client/adb_client.cpp)
+- [ADB loopback/socket classification](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/socket_spec.cpp)

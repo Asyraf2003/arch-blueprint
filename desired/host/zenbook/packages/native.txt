@@ -4,6 +4,7 @@ age
 alacritty
 alsa-utils
 amd-ucode
+android-tools
 aws-cli-v2
 base
 base-devel
@@ -95,6 +96,7 @@ rofi
 rofimoji
 satty
 sbctl
+scrcpy
 seahorse
 socat
 speedtest-cli
