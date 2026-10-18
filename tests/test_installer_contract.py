@@ -430,6 +430,28 @@ install_resume
 
 
 class PayloadAndSecurity(unittest.TestCase):
+    def test_accounts_proof_reads_root_only_sudoers_through_sudo(self):
+        for failure in ('', 'metadata', 'content'):
+            with self.subTest(failure=failure):
+                p = shell(post('''
+getent() { echo 'asyraf:x:1000:1000::/home/asyraf:/bin/bash'; }
+id() { echo 'asyraf wheel'; }
+stat() { [[ ${@: -1} == "$HOME" ]] || return 79; echo 1000:1000:700; }
+cmp() { return 80; }
+sudo() {
+  case "$1" in
+    stat) [[ ${FAILURE:-} != metadata ]] || return 81; echo 0:0:440 ;;
+    cmp) [[ ${FAILURE:-} != content ]] ;;
+    visudo) return 0 ;;
+    -n) return 0 ;;
+    passwd) echo "$3 P" ;;
+    *) return 82 ;;
+  esac
+}
+accounts_ok
+'''), env={'FAILURE': failure})
+                self.assertEqual(p.returncode, 0 if not failure else 1, p.stderr)
+
     def test_all_bin_and_special_targets_map_canonically(self):
         mapping = payloads.entries(ROOT, Path('/home/test'))
         by_source = {str(source.relative_to(ROOT)): destination for _, source, destination, _ in mapping}

@@ -562,8 +562,8 @@ vault_health() {
 accounts_ok() {
     local account
     [[ $(getent passwd asyraf | cut -d: -f3-4,6-7) == '1000:1000:/home/asyraf:/bin/bash' ]] || return 1
-    [[ $(stat -c '%u:%g:%a' /etc/sudoers.d/10-asyraf-nopasswd) == 0:0:440 ]] || return 1
-    cmp -s "$REPO/desired/host/zenbook/sudoers/10-asyraf-nopasswd" /etc/sudoers.d/10-asyraf-nopasswd || return 1
+    [[ $(sudo stat -c '%u:%g:%a' /etc/sudoers.d/10-asyraf-nopasswd) == 0:0:440 ]] || return 1
+    sudo cmp -s "$REPO/desired/host/zenbook/sudoers/10-asyraf-nopasswd" /etc/sudoers.d/10-asyraf-nopasswd || return 1
     sudo visudo -c || return 1
     sudo -n true || return 1
     id -nG asyraf | grep -Eq '(^| )wheel( |$)' || return 1

@@ -35,7 +35,7 @@ This current authorization supersedes historical per-slice no-push/no-branch gat
   canonical revision, package set and security artifacts; compatibility is bounded to
   the tested package transaction plus accepted runtime, without future update immunity.
 
-**PROOF:** 75 installer tests PASS locally, including real temporary Git private-file
+**PROOF:** 76 installer tests PASS locally, including real temporary Git private-file
 restore/drift/refusal, worktree-snapshot independence, disk refusal/error cases, PAM
 semantic gates, UKI PE section bounds, report omission/permission gates, failure-stop
 semantics and a mocked fresh-ISO pacstrap failure followed by resume. That simulation
@@ -142,6 +142,12 @@ bytes); no workstation firmware was modified. These checks preserve the accepted
 Microsoft/OEM retention policy; absent, unreadable, nonvolatile or malformed defaults
 refuse instead of silently enrolling a reduced trust set. All 75 installer tests,
 ShellCheck and Python/Bash syntax pass; latest head CI is recorded in PR #92.
+
+**Latest account-proof delta:** native sudo owns `/etc/sudoers.d` with root-only
+traversal (0750). The final account check previously attempted unprivileged stat/cmp
+and could falsely fail an otherwise correct target. These reads now use accepted
+sudo access, preserving exact owner/mode/content checks. The regression verifies
+success through sudo and refusal for changed metadata/content. All 76 tests pass.
 
 **GAP / blockers:**
 - No fresh-UM3406GA end-to-end installer proof. Isolated virtual ISO preflight is
