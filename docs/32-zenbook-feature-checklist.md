@@ -12,15 +12,22 @@
 | Mic dan kamera AI | Mic laptop diterima; kualitas mic headset/BT dan final kamera belum ditutup | Bukan syarat mempertahankan panggilan; final framing/speaker/teks menunggu uji yang ditunda operator |
 | Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
 
-### Antrean uji sesi berikutnya — pemasangan tidak menunggu jawaban uji
+### Perbaikan hambatan uji OCR — Issue107
 
-Kebijakan18Oktober: lanjutkan semua pemasangan yang layak; pengujian pemakaian dikumpulkan untuk sesi lain. Tidak perlu menyiapkan panggilan/perangkat sekarang. Ini satu tempat untuk mengingat yang belum diterima; tes teknis/CI bukan pengganti penilaian Anda. `helpme` hanya ditambah setelah fitur diterima.
+- [x] Operator `ocr layar` gagal ENOENT dan kursor seleksi tidak muncul. Script hanya mengecek socket berkas X11; native Xorg ternyata tetap aktif lewat abstract Unix socket. Kesimpulan historis “tidak ada sesi X” dari path yang hilang dikoreksi; penyebab hilangnya path belum diketahui.
+- [x] Enam pembaca sesi (OCR/HP/Cast/baca/fokus/captions) kini mencoba abstract socket lalu fallback berkas, mempertahankan local DISPLAY, timeout dan peerPID/start. Tidak membuat ulang socket host, restart X, menambah paket/service atau mengubah pilihan fitur.
+- [x]5tes transport native private Xvfb,77tes kontrak terkait dan7check OCR native private PASS, termasuk memilih tulisan publik pada layar uji saat socket berkasnya dihapus. Clipboard/layar pribadi operator tidak diakses. Live keenam pembaca sesi PASS; materialisasi dan fullCLI receipt MATCH, backup privat x11-session-proof/deploy.7qo2j0vz.
+- [ ] Uji ulang operator; baru setelah diterima tambahkan OCR pada bagian terbawah helpme. Tiga status kamera masih UNAVAILABLE karena broker sebelumnya dihentikan; siapkan broker sesuai pemakai sebelum giliran uji kamera, tanpa merekam untuk pembuktian.
 
-| Fitur siap | Uji ringkas nanti | Belum terbukti |
+### Antrean uji aktif — satu fitur setiap giliran
+
+Kebijakan19Oktober: Anda kini meminta menguji tujuh kandidat. Mulai OCR, lalu HP USB, Live Captions, Speaker AI, bingkai kamera, kontak mata dan Cast ketika receiver tersedia. Penundaan18Oktober di catatan historis sudah diganti oleh keputusan ini. Uji dilakukan satu per satu dengan petunjuk jelas; tidak perlu menyiapkan panggilan/perangkat sebelum gilirannya. Tes teknis/CI bukan pengganti penilaian Anda; `helpme` hanya ditambah setelah fitur diterima.
+
+| Fitur siap | Uji ringkas | Belum terbukti |
 |---|---|---|
 | Kontak mata | Camera AI +`ai mata on/off`; lirik sedikit, berkedip, berbalik; bandingkan kelancaran dan bersama blur/framing | Bentuk mata/kacamata, kenyamanan, FPS/lag call; bawaan OFF |
 | Cast | Saat ada TV Miracast: `cast on`, pilih penerima, cek gambar/suara dan `cast off` | Receiver/P2P nyata, audio manual, kelancaran/sinkronisasi |
-| OCR | `ocr layar`, pilih tulisan → Ctrl+V; `ocr FILE` → Ctrl+V; ulangi layar lalu Escape | Akurasi gambar/area pilihan Anda |
+| OCR | Uji aktif: `ocr layar`, tarik kotak tulisan, tunggu `OCR=COPIED`, Ctrl+V di chat/editor. File dan Escape menyusul | Percobaan pertama gagal ENOENT sebelum seleksi; Issue107 memperbaiki transport X11 dan sudah terpasang. Menunggu uji ulang Anda |
 | HP USB | Satu Android/kabel data +izin USB debugging; `hp on`, klik/ketik/scroll; `hp off`; ON lagi lalu × | Izin perangkat, kontrol, kelancaran/latensi |
 | Live Captions | Putar video percakapan → `ai teks on`; tunggu5–8detik; OFF dan tombol× | Akurasi bahasa, jeda, kenyamanan panel |
 | Speaker AI | Bandingkan `ai speaker off/on` pada percakapan; akhiri OFF bila mendengar musik | Kualitas/latensi suara nyata |

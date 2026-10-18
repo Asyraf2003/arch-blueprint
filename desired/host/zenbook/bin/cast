@@ -54,12 +54,25 @@ def owned(record):
                 and argv[4]==record['token'])
 
 
+def x11_peer(number):
+    # Native Linux X may remain reachable through its abstract socket even
+    # after the filesystem socket disappears. Keep exact peer PID ownership.
+    failure = None
+    for address in ('\0/tmp/.X11-unix/X'+number, '/tmp/.X11-unix/X'+number):
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+                peer.settimeout(1)
+                peer.connect(address)
+                return struct.unpack('3i', peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
+        except (FileNotFoundError, ConnectionRefusedError) as exc:
+            failure = exc
+    raise Unavailable('sesi X11 lokal tidak dapat dihubungi.') from failure
+
+
 def session():
     match = re.fullmatch(r':([0-9]+)(?:\.0)?',os.environ.get('DISPLAY',''))
     if not match: raise Unavailable('perlu sesi X11 lokal.')
-    with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as peer:
-        peer.settimeout(1); peer.connect('/tmp/.X11-unix/X'+match[1])
-        pid,_,_ = struct.unpack('3i',peer.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
+    pid = x11_peer(match[1])
     fields = Path(f'/proc/{pid}/stat').read_text().rsplit(')',1)[1].split()
     return f'{pid}:{fields[19]}'
 

@@ -27,7 +27,7 @@ if sys.argv[1:]!=['--private']:
 root=Path(os.environ['OCR_NATIVE_ROOT']);env=dict(os.environ);checks=[]
 binary=os.environ.get('OCR_XVFB') or shutil.which('Xvfb')
 if not binary:raise SystemExit('UNAVAILABLE: private Xvfb test provider missing')
-x=subprocess.Popen([binary,'-displayfd','1','-screen','0','1200x800x24','-nolisten','tcp'],
+x=subprocess.Popen([binary,'-displayfd','1','-screen','0','1200x800x24','-noreset','-nolisten','tcp'],
                    stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,env=env)
 def command(*argv,**kw):
     value=subprocess.run(argv,env=env,cwd=root,capture_output=True,timeout=15,**kw)
@@ -44,6 +44,12 @@ def ocr(*args):
 try:
     assert select.select([x.stdout],[],[],5)[0],'Xvfb not ready'
     env['DISPLAY']=':'+x.stdout.readline().strip()
+    if os.environ.get('OCR_ABSTRACT_ONLY')=='1':
+        owned_socket=Path('/tmp/.X11-unix/X'+env['DISPLAY'][1:])
+        assert owned_socket.is_socket()
+        owned_socket.unlink()  # Only the new private fixture, never the host socket.
+        command('xset','q')
+        checks.append('native private X remains reachable with only abstract socket')
     clip('previous selection')
     result=ocr();assert result.returncode==0 and 'OCR=READY' in result.stdout,result.stderr
     assert clip()=='previous selection';checks.append('native query does not change clipboard')

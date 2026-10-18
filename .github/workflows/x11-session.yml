@@ -1,0 +1,14 @@
+name: Local X11 session transport
+on:
+  pull_request:
+    paths: ['desired/host/zenbook/bin/ocr', 'desired/host/zenbook/bin/hp', 'desired/host/zenbook/bin/cast', 'desired/host/zenbook/bin/baca', 'desired/host/zenbook/bin/fokus', 'desired/host/zenbook/bin/zenbook-captions', 'tests/test-x11-session-transport.py', '.github/workflows/x11-session.yml']
+  push:
+    branches: [main]
+    paths: ['desired/host/zenbook/bin/ocr', 'desired/host/zenbook/bin/hp', 'desired/host/zenbook/bin/cast', 'desired/host/zenbook/bin/baca', 'desired/host/zenbook/bin/fokus', 'desired/host/zenbook/bin/zenbook-captions', 'tests/test-x11-session-transport.py', '.github/workflows/x11-session.yml']
+jobs:
+  native-local-peer-identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb x11-xserver-utils
+      - run: python3 -B tests/test-x11-session-transport.py

@@ -7,6 +7,23 @@ This is the general Windows Snipping Tool Text Actions subset, newly added to
 the original matrix; not evidence of an ASUS-only feature, Windows redaction,
 table reconstruction, automatic translation or NPU execution.
 
+## Operator steps
+
+1. Run `ocr layar` in a terminal. Do not append a filename.
+2. Hold the left mouse button, drag a rectangle around visible text, and release.
+3. Wait for `OCR=COPIED` in the terminal.
+4. Click a scratch editor/chat input and press Ctrl+V.
+
+For an existing picture instead, run `ocr "/path/to/picture.jpg"`; do not put
+`layar` before the filename. Press Escape to cancel a region selection. Test
+one selection first; cancellation and chosen-image accuracy can follow.
+
+The local X session may use a Linux abstract Unix socket while its filesystem
+socket is absent. Probe the abstract endpoint first, falling back only for a
+missing/refused endpoint; the same local numeric DISPLAY and native peer
+identity are retained. Do not recreate host sockets or require logout/startx
+as a workaround. Issue107 fixes the failure before the selector launches.
+
 ## Native providers and behavior
 
 Tesseract owns local OCR on CPU with `eng+ind`, two OpenMP threads. Explicit
@@ -62,8 +79,8 @@ readiness as MANUAL/on-demand, never ON screen observation.
 4. Operator later runs `ocr layar`, selects visible text, then Ctrl+V into a
    scratch editor; compare spelling. Run `ocr ~/Pictures/example.png` on a chosen
    image and paste. Escape a new selection: previous clipboard should remain.
-   Tests are explicitly deferred while operator busy; append helpme only after
-   acceptance, with existing sections retained.
+   Operator testing is active from19October; explain one step at a time and
+   append helpme only after acceptance, with existing sections retained.
 
 Cancel a running command with Escape/Ctrl+C as applicable. File rollback requires
 no active OCR invocation; compare installed hashes with the deployed candidate,
@@ -80,6 +97,11 @@ or clipboard is accessed. `tests/native-local-ocr.py`: private Xvfb +private D-B
 native text2image creates an explicit public bilingual fixture; native engine and
 xclip produce exact text both from TIFF and actual selected screen region.
 Also query unchanged, blank/invalid input unchanged, native Escape cleanup.
+Set `OCR_ABSTRACT_ONLY=1` to remove only the fresh private Xvfb filesystem
+socket (`-noreset`) and repeat the real native selection/cancellation proof.
+`tests/test-x11-session-transport.py` covers six readers on real private Xvfb,
+abstract-only operation, filesystem fallback, stopped/remote/invalid sessions
+and unchanged native PID/start identity.
 Synthetic accuracy/timing is not general real-document acceptance. No private
 media or recognized operator text is put into Git/GitHub.
 
