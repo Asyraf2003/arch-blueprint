@@ -40,7 +40,8 @@ iso_track_resources() {
     ISO_OWNS_ROOT=0
     ISO_OWNS_CRYPT=0
     ISO_ROOT_ID=
-    trap 'iso_cleanup "$?"' EXIT
+    # A trap's return value alone does not replace the shell's original status.
+    trap 'iso_cleanup "$?"; exit "$?"' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
 }

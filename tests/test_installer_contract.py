@@ -1161,6 +1161,22 @@ iso_cleanup 19
         self.assertNotIn('FALSE_CLOSE', p.stdout)
         self.assertIn('PENDING', p.stderr)
 
+    def test_exit_trap_propagates_cleanup_failure_without_hiding_original_error(self):
+        for original, replaced, expected in ((0, False, 0), (0, True, 1),
+                                              (23, False, 23), (23, True, 23)):
+            with self.subTest(original=original, replaced=replaced):
+                p = shell(iso(f'''
+iso_track_resources
+ISO_OWNS_ROOT={int(replaced)}
+ISO_ROOT_ID=253:0
+findmnt() {{ echo 254:9; }}
+umount() {{ echo FALSE_UNMOUNT; }}
+exit {original}
+'''))
+                self.assertEqual(p.returncode, expected, p.stderr)
+                self.assertNotIn('FALSE_UNMOUNT', p.stdout)
+                self.assertEqual('PENDING' in p.stderr, replaced)
+
 
 if __name__ == '__main__':
     unittest.main()
