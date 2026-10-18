@@ -1,6 +1,6 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-18
+Updated: 2026-10-19
 Phase: INSTALLER IMPLEMENTATION — DRAFT PR #92 / PHYSICAL RECONSTRUCTION PROOF PENDING
 Status: RESUME + CANONICAL PAYLOAD + EVIDENCE GATES IMPLEMENTED; NO INSTALLER E2E PASS
 
@@ -8,207 +8,112 @@ This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical workstation runtime evidence below is retained; it does not certify this installer.
 
-## Installer checkpoint (2026-10-18)
+## Installer checkpoint (2026-10-19)
 
-**GOAL / authority:** operator explicitly authorized installer-only changes, safe tests,
-commit/push and updates to existing draft PR #92 on `feat/one-command-clean-installer`.
-Dedicated worktree: `/home/asyraf/projects/arch-blueprint-installer`. Feature worktrees,
-feature payloads in `desired/host/zenbook/bin/`, other branches and PR merges are excluded.
-This current authorization supersedes historical per-slice no-push/no-branch gates.
+**GOAL / authority:** installer-only reconstruction from canonical main, with explicit
+operator authorization for safe tests, commit/push and existing draft PR #92 updates.
+Dedicated worktree: `/home/asyraf/projects/arch-blueprint-installer`, branch
+`feat/one-command-clean-installer`. Do not touch feature payloads, other agents'
+worktrees or unmerged feature PRs. No merge is authorized.
 
 **FACT / implemented:**
-- Environment-aware `bash install`; read-only check/plan, ISO + target resume and evidence reports.
-- Device-specific erasure and fresh preflight; ISO ESP journal with generated identities,
-  exact original revision, mounted-target adoption and rebooted-ISO identity checks.
-  Resume contains no partition/format dispatch. Pacstrap/chroot failures retain the stage.
-- Self-contained committed Git snapshots omit ignored files, credentials and worktree pointers.
-  Native mkinitcpio/sbctl signing, root/operator/guest accounts, BlueZ radio-off policy,
-  first-login handoff and automatic reboot requests retain explicit security prompts.
-- Installer payload mapping restores bytes/modes/owners and dynamic canonical bin content,
-  including the separate ds/secure-launch targets. Existing host adapters remain owners.
-  Native/AUR updates, NVM pin, Codex login, Lazy lock/Mason providers and dev database are integrated.
-- Official Vault bootstrap is gated by old-server-off/USB confirmation and independent health.
-  Distinct Bitwarden imports, project origins and explicit private file mappings are validated;
-  secret destinations must be untracked and ignored. Reports contain only check results.
-- Every required report check is mandatory: omission, stale acceptance, unavailable runtime
-  or missing private/external input cannot produce READY. Acceptance is tied to boot,
-  canonical revision, package set and security artifacts; compatibility is bounded to
-  the tested package transaction plus accepted runtime, without future update immunity.
+- Environment-aware `bash install`; read-only check/plan, ISO/target resume and reports.
+- No default disk. Exact device-specific ERASE confirmation, firmware-default and busy
+  device checks precede writes. GPT/2 GiB ESP/LUKS2/ext4 identities and the original
+  revision are durably journaled. Resume never dispatches partition/format operations.
+  Cleanup releases only owned resources after identity rechecks; foreign mounts remain.
+- Independent committed snapshots omit ignored files, secrets and worktree pointers.
+  Root/asyraf/guest passwords remain interactive; canonical sudo policy is retained.
+  Native mkinitcpio/sbctl produce direct UKIs, with per-file JSON signing checks and
+  exact ESP/BootCurrent validation. Microsoft/OEM defaults are required and retained.
+- Native/AUR dependencies, canonical payload bytes/modes/owners and existing host
+  reconcilers are integrated. Dynamic bin discovery carries future promoted features.
+  NVM/Node/Codex, editor providers, guest session and local database are orchestrated.
+- Official Vault recovery requires explicit old-server-off/USB confirmation and
+  independent health proof. Projects/private mappings are explicit; secret targets
+  must be untracked and ignored. Missing inputs cannot produce completion receipts.
+- Ordinary authenticated login starts provisioning; the final reboot/login launches
+  canonical Openbox and verification once. No autologin. Interrupted handoffs retry.
+- Mode-0600 text/JSON reports require every contract. Missing/stale runtime acceptance
+  cannot yield READY. Acceptance binds to boot/revision/packages/security artifacts.
+  Compatibility is bounded to the observed transaction/runtime, without update immunity.
 
-**PROOF:** 78 installer tests PASS locally, including real temporary Git private-file
-restore/drift/refusal, worktree-snapshot independence, disk refusal/error cases, PAM
-semantic gates, UKI PE section bounds, report omission/permission gates, failure-stop
-semantics and a mocked fresh-ISO pacstrap failure followed by resume. That simulation
-records exactly one partition/ESP/LUKS/ext4 creation and retries pacstrap before chroot
-and reboot. Bash syntax/Python compile PASS. Existing exclusion (6), maintenance
-worktree (5), database (17), keyboard watcher (4), OSD (6) checks also pass. The broad
-CLI suite has two pre-existing Bash failures (hardcoded /home/asyraf PATH and unguarded
-optional zoxide/fzf providers); both reproduce on the unchanged upstream bashrc.
-These are feature-owned baseline/test conflicts and were not changed by the installer. No disk/enrollment/firmware/recovery action
-was executed on the development workstation. CI result is recorded in PR #92.
+**PROOF / safe checks:** 78 installer tests PASS, including simulated fresh-format ->
+pacstrap failure -> resume with exactly one format sequence, cold ISO recovery,
+resource preservation, stale package-lock refusal/recovery, PAM and signing semantics,
+Git snapshots/private restore, report completeness and graphical handoff failures.
+Bash syntax, Python compile, ShellCheck 0.11.0 and whitespace checks PASS. Push/PR CI
+and GitGuardian passed at `a8d2fbd`; latest head checks are linked in PR #92.
+Existing exclusion (6), maintenance-worktree (5), database (17), keyboard watcher (4)
+and OSD (6) tests passed. Two broad CLI Bash failures reproduce on unchanged upstream
+bashrc (operator PATH and optional zoxide/fzf); feature behavior was not changed.
 
-**Latest boot correctness delta:** upstream `sbctl` verify implementation returns zero
-for unsigned/missing artifacts. Verification now requires JSON records for both exact
-UKI paths with integer `is_signed=1`; absent/duplicate/wrong/unsigned records refuse
-PASS. UEFI entry creation and BootCurrent checks match the generated ESP GPT UUID,
-not merely an old identical label. Explicit operator ownership for `.local` and
-`.local/state`, public mode for nonsecret kernel/config files, and ESP `umask=022`
-remove root-created path/permission blockers to first-login materialization and proof.
-The ESP staging transition uses ordinary unmount/remount, avoiding unsupported
-MS_MOVE under shared ISO mount parents; the fresh-failure/resume simulation rejects
-any move operation and still passes.
-ShellCheck 0.11.0 runs from a temporary downloaded binary; the host package set was
-not changed. The preceding push/PR CI at `855d281` passed; final head CI is linked in
-PR #92. No merge was performed.
+**PROOF / fresh unmodified candidate:** `a8d2fbda9620b04ca6186fb2ee8f534081afbc57`
+(tree `49c5b6de08fa6c922aaeee30a8377544eb25d6bc`) ran against a separate fresh 80 GiB
+QCOW2 with official Arch ISO 2026.10.01, SHA256
+`684ded26c63240ff4a41e8c25ee84ea6da233f557364821f13d12c2b0a9059a5`.
+KVM uses emulated UM3406GA-VM-TEST DMI, persistent swtpm and test-only EDK2
+stable202608 (`2970e5699ba6267f3384ffab20f96647578aebc8`) with upstream
+SecureBootDefaultKeysDxe and an independent public fixture certificate. Tools were
+signature-verified/extracted into a private cache; host packages/firmware were untouched.
+Signed cached packages accelerated downloads with normal signature verification.
+This uses direct official ISO kernel/initramfs, not Ventoy/menu proof.
 
-**Latest one-command handoff delta:** after the post-provisioning reboot, an
-ordinary authenticated `asyraf` TTY login now launches the canonical Openbox session
-and a verification terminal once. No autologin or feature payload changes. The provisioning lock is released before
-starting X so the nested verifier can acquire its own lock. The
-canonical Bash profile is restored when X starts; failed startx retains the retry.
-A durable prepared handoff can finish after interrupted finalization, while an
-unobserved TPM reboot is retried before opening the session. Direct phase failures,
-explicit fail calls and interruption handlers record the failed phase without raw
-command/secret output. Verification first invalidates old READY, including before cancellable acceptance prompts, and records
-revision/tree, boot ID and package-set hash in text/JSON. Eleven added tests cover
-these branches, including a complete mocked provisioning sequence, finalized-state
-retry, failed X, stale READY invalidation and context whitelist. All 51 installer
-tests, Bash parser, ShellCheck 0.11.0 and Python compilation PASS locally. Latest
-head CI and commits are recorded in draft PR #92; physical success is still unproven.
+- Native check/plan resolved all 128 canonical native packages. Explicit erasure,
+  GPT/ESP/LUKS2/ext4 and native pacstrap/chroot/accounts/both signed UKIs succeeded.
+- SIGKILL during pacstrap retained ROOT_READY and native db.lck. Unmodified resume
+  recovered the abandoned lock, preserving root/LUKS identities without reformatting.
+- Declining enrollment retained BOOTSTRAPPED and cleaned owned resources. A newly
+  booted ISO cold-resumed the same disk without reformatting or reasking passwords,
+  then enrolled Microsoft/fixture OEM keys and reached CONFIGURED/bootstrap PASS.
+- Signed UKI boot reached native login with Secure Boot enabled. `/etc` is 0755,
+  `/etc/shadow` 0600; D-Bus/NetworkManager were active without manual repair.
+- Authenticated asyraf TTY login automatically started provisioning. Native update,
+  yay build and the full foreign manifest succeeded (including python-dlib/Howdy).
+  Actual postboot TPM enrollment created a PCR7 token/slot 1, retaining recovery slot 0.
+- Canonical payload application passed. The existing input adapter then refused the
+  absent physical `ASUP1415:00 093A:300C Touchpad`. No adapter/feature was changed or
+  bypassed. packages.done/tpm.done exist; payloads.done does not. Private text/JSON
+  reports correctly say FINAL: FAILED (OPENBOX failure, remaining checks UNVERIFIED).
+- Subsequent poweroff/start with no ISO/direct kernel or passphrase/keyboard input
+  unlocked the same root. Boot ID changed from 6adff506-d8b3-42a5-be18-76aab5b8b7a3
+  to 7ef418ff-8df2-4754-bbaa-9bbf38014971; root UUID stayed
+  931bdee2-57d8-4e8d-bb55-e59ba096daa1. Secure Boot, exact BootCurrent ESP,
+  embedded UKI/kernel, native signing-hook ownership, account policy, both package
+  manifests, target context and payload verification passed independently afterward.
+  Package-set SHA256: 876f49aea6b78209739a894e4890d9894a805836cb619eabd96ec277d58e3653.
 
-**Latest ISO recovery delta:** failures after read-only ESP mount previously left
-resources busy for the next resume. Fresh install and rebooted-ISO resume now track
-only their own temporary ESP, newly opened cryptroot and newly mounted target.
-Exit/signal cleanup unmounts only those resources, rechecks root/mapper device
-identity and preserves foreign or replaced resources with an explicit PENDING result.
-Adopted pre-existing mounts are never claimed for cleanup. Completed ext4 formatting
-plus valid UUID/type is durably recorded as ROOT_READY before mounting, so later
-mount failures can resume; failed/empty/malformed identity probes cannot stamp
-format completion. Journal fields now require the exact UUID/commit shape, and Git
-source/snapshot inspection failures are propagated instead of treated as empty clean
-output. Nine new tests cover cold-ISO validation/mount/cleanup, wrong metadata/root,
-failed mounts, termination, foreign identity and the formatting-to-mount boundary.
-All 60 installer tests, ShellCheck, Bash syntax and Python compilation PASS locally.
-No real disk/mount/enrollment operation was executed by these mocked tests.
-
-**Latest native ISO delta:** official Arch ISO 2026.10.01 (SHA256
-`684ded26c63240ff4a41e8c25ee84ea6da233f557364821f13d12c2b0a9059a5`)
-boots under KVM/OVMF with its official kernel/initramfs and a serial console.
-QEMU 11.1.2, OVMF and dependencies were signature-verified and extracted to a private
-temporary cache; no host packages or firmware were changed. Only an 80 GiB regular
-QCOW2 disk and the read-only ISO are attached. DMI is explicitly emulated, so this
-is not ASUS hardware evidence or a Ventoy/menu test. Candidate `5708c13` passes
-native ISO check/plan and resolves all 128 canonical native packages. The first
-install attempt refused before formatting: `swapon --output NAME` is not supported
-by current util-linux (`--output` abbreviates `--output-all`, leaving NAME as a
-device operand). The installer now uses the explicit read-only `--show=NAME` query;
-a regression executes the native provider instead of mocking away its syntax.
-EXIT cleanup now explicitly exits with its resulting status: a failed EXIT trap
-return alone otherwise preserves an original zero process status. All 62 tests,
-ShellCheck and Bash syntax passed for that delta.
-The corrected swap query then passed actual erasure cancellation (no partitions
-created), explicit selected-device erasure, GPT/ESP/LUKS2/ext4 and pacstrap startup.
-A SIGKILL injection during package download retained the same root/LUKS identities
-and ROOT_READY, but mounted resume exposed an abandoned native `db.lck` blocker.
-The new installer helper removes only an empty regular lock owned by root after
-process inspection and path/inode checks; active package processes, symlink paths,
-hardlinks, unknown ownership/content or inspection failures preserve the lock.
-It runs only after target identity validation, before retrying pacstrap or the
-postboot native/AUR transaction. The helper
-was exercised as root against that exact virtual target and recovered its stale
-lock; the original pinned installer then resumed pacstrap without formatting.
-This test-assisted recovery is distinct from a fresh run of the new candidate.
-All 71 installer tests and ShellCheck pass, including a changing lock, unavailable
-process inspection and postboot refusal before any transaction/completion receipt.
-Further virtual installation proof is pending.
-Temporary VM workspace: `/home/asyraf/.cache/arch-blueprint-installer-vm.lt5rNR9Z`.
-
-**Latest virtual bootstrap proof / firmware boundary:** the pinned candidate
-`a9aa45a` completed real pacstrap (820 resolved packages/dependencies), entered
-arch-chroot, configured native passwords for root/asyraf/guest, generated both UKIs
-and signed them through native sbctl/mkinitcpio. Independent target JSON signature
-verification returns success for both exact UKI paths. Versions: sbctl 0.18-2,
-mkinitcpio 42.2-1, systemd 262-1, linux 7.2.11.arch1-1, linux-lts 6.18.57-2.
-At the preceding checkpoint, enrollment stopped when `sbctl enroll-keys -m -f` could not read OVMF's
-absent dbDefault; the journal remains BOOTSTRAPPED, not CONFIGURED or READY.
-No firmware-key-retention bypass or target boot success is claimed. A disposable
-volatile-default fixture write was refused by OVMF; this is a virtual firmware
-capability boundary, not permission to change real hardware policy.
-The candidate now checks both volatile dbDefault/KEKDefault signature-list bounds
-in ISO preflight, before disk selection/erasure, and again immediately before
-enrollment. This guard is proven to refuse the actual virtual firmware. A read-only
-check of the active Zenbook's default databases passes (attributes 6, sizes 8529/3950
-bytes); no workstation firmware was modified. These checks preserve the accepted
-Microsoft/OEM retention policy; absent, unreadable, nonvolatile or malformed defaults
-refuse instead of silently enrolling a reduced trust set. All 75 installer tests,
-ShellCheck and Python/Bash syntax pass; latest head CI is recorded in PR #92.
-
-**Latest account-proof delta:** native sudo owns `/etc/sudoers.d` with root-only
-traversal (0750). The final account check previously attempted unprivileged stat/cmp
-and could falsely fail an otherwise correct target. These reads now use accepted
-sudo access, preserving exact owner/mode/content checks. The regression verifies
-success through sudo and refusal for changed metadata/content. All 76 tests passed
-for that delta; the corrected account check also passes as the real VM operator.
-
-**Latest virtual boot / TPM proof:** a test-only EDK2 stable202608 firmware build
-(`2970e5699ba6267f3384ffab20f96647578aebc8`) includes the upstream
-SecureBootDefaultKeysDxe driver and a separate public fixture certificate. No host
-firmware/OEM key material is copied, and no installer enrollment policy is relaxed.
-Both volatile default databases pass the candidate preflight. Cold ISO resume found
-a real provider bug: cached `blkid -s PART_ENTRY_TYPE` returns empty for a valid ESP.
-The candidate now uses low-level `blkid -p` and separately checks its exit status;
-wrong types or failed probes (even with plausible output) refuse before mounting.
-The pinned a9aa45a test used an explicit probe-only shell bridge to continue without
-changing its recorded revision. It retained the root/LUKS identities, skipped
-pacstrap and passwords already configured, enrolled Microsoft/fixture OEM keys,
-created the exact ESP boot entry and reached ARCH_BOOTSTRAP=PASS / CONFIGURED.
-This remains test-assisted execution, not a fresh E2E run of the latest candidate.
-
-The virtual target then booted its signed UKI and accepted its LUKS passphrase.
-Independent BootCurrent/ESP-path and embedded UKI/kernel checks pass; kernel is
-7.2.11-arch1-1 and sbctl reports Secure Boot enabled with microsoft/builtin-db/KEK.
-Native services exposed `/etc` mode 0700 inherited from the installer umask during
-pacstrap -K; package extraction preserves an existing directory mode. Restoring only
-that directory to 0755 starts D-Bus/NetworkManager and connects the virtual NIC.
-The candidate now sets the target /etc directory explicitly and scopes umask 022
-to pacstrap, retaining private installer umask 077 outside it. BOOTSTRAPPED retry
-also repairs that directory without changing contained secret file permissions.
-
-The actual installer TPM function was exercised independently as asyraf against
-the pinned target: enrollment created a PCR7 token/keyslot 1 and retained recovery
-keyslot 0. A subsequent VM poweroff/start, with ISO/direct kernel removed and no
-passphrase or keyboard input, reached the same encrypted root and active network.
-Boot IDs differ (469b292d-a5ca-48dc-96db-162de6cc0085 ->
-c6d3f90c-1520-4fff-9a5d-4882ff21eba0). This proves virtual TPM auto-unlock for that
-fixture only. Its systemd 262 NvPCR initialization services still report failures;
-do not claim every TPM service GREEN or physical PCR7/recovery behavior proven.
-All 78 safe regression tests, ShellCheck and Bash syntax pass, covering the new
-low-level probe refusal and umask/directory/secret-permission recovery boundaries.
+Earlier test-assisted a9aa45a runs exposed native swapon syntax, cached blkid ESP
+probing, protected sudoers reads and pacstrap inherited /etc mode bugs. These fixes
+are included in the fresh candidate above, which needed no probe bridge, lock-helper
+injection or manual directory repair. Existing regressions cover the fixes.
+The virtual systemd 262 NvPCR setup/product/login services still fail with missing
+NvPCR indexes; successful PCR7 LUKS unlock does not establish all TPM services GREEN.
+VM/helper processes are stopped and the memory-only disposable credentials retired.
+Private temporary evidence: `/home/asyraf/.cache/arch-blueprint-installer-vm.lt5rNR9Z`.
+No actual workstation disk write, enrollment or private Vault restore was executed.
 
 **GAP / blockers:**
-- No fresh-UM3406GA or latest-candidate E2E installer proof. Test-assisted virtual
-  ISO/resume/enrollment/signed boot and PCR7 auto-unlock are proven; physical firmware,
-  TPM recovery and hardware contracts remain pending. The VM's systemd NvPCR service
-  failures are separate from successful LUKS TPM unlock and remain unclassified.
-- Formatting interrupted before ROOT_READY cannot be safely inferred; resume refuses
-  automatic formatting and requires explicit storage recovery.
-- Official `vault/scripts/bootstrap.sh` refuses existing recovery data and has no general
-  resume operation. Installer preserves partial recovery and refuses overwrite; finish
-  the official Vault procedure before resuming. No Vault repository code was changed.
-- Canonical references lack in-repo payloads for `github-audit`, Rofi `emoji-grid.rasi`
-  and `downloads/Telegram Desktop/Pure OLED Black.png`. Explicit file recovery is
-  implemented; absent sources remain pending rather than fabricating feature content.
-- Secure Boot enrollment, PCR7 TPM boot/recovery, Howdy/password, real guest isolation
-  behavior, all accepted desktop/device behavior, USB age recovery and private project
-  application behavior still require the target's independent proof.
+- Physical UM3406GA input/gesture/NumberPad/audio/Howdy/password/guest and Openbox
+  acceptance remain unproven through this installer. VM touchpad refusal is the
+  reached hardware boundary; do not invent a hardware bypass to obtain READY.
+- Physical firmware, PCR7 auto-unlock and recovery-passphrase behavior still need
+  independent proof. Virtual NvPCR service incompatibility remains unclassified.
+- Vault recovery needs old-server-off, recovery USB/key/passphrase and Tailscale.
+  Official bootstrap has no general resume for existing data; partial recovery must
+  be preserved and completed through the official procedure before continuing.
+- Explicit recovery sources are required for canonical references lacking payloads:
+  github-audit, emoji-grid.rasi and the OLED wallpaper. Do not fabricate feature files.
+- Formatting interrupted before ROOT_READY requires explicit storage recovery;
+  resume must not infer completion or automatically format again.
 
-**NEXT VALID STEP:** obtain a disposable target and recovery inputs; boot the official
-ISO, run candidate check/plan/install, inject recoverable failures and collect text/JSON
-reports after the required reboot and actual Openbox acceptance. Do not merge PR #92
-or declare 100% identity until relevant physical and security contracts pass.
-**Readiness estimate:** 70%, based on implemented orchestration, safe simulation and
-isolated ISO/resume/signed-boot/TPM execution with the explicit test assists above,
-not an end-to-end success rate. Existing workstation GREEN below remains its own evidence.
+**NEXT VALID STEP:** use a disposable physical UM3406GA target plus the canonical
+recovery inputs to pass the reached hardware/private boundary and final reboot/X11
+acceptance. Keep PR #92 draft; do not merge or claim E2E/READY/100% identity.
+**Readiness estimate:** 70% implementation/proof maturity, not an E2E success rate.
+Fresh virtual ISO -> cold resume -> signed boot -> AUR -> TPM reboot is proven;
+physical reconstruction and private/runtime acceptance remain open. Historical
+workstation GREEN below is separate evidence and does not certify this installer.
 
 ## Brave fullscreen mitigation (2026-10-17) — REPO COMMITTED / LIVE PROOF PENDING
 
