@@ -17,7 +17,9 @@
 - [x] Operator `ocr layar` gagal ENOENT dan kursor seleksi tidak muncul. Script hanya mengecek socket berkas X11; native Xorg ternyata tetap aktif lewat abstract Unix socket. Kesimpulan historis “tidak ada sesi X” dari path yang hilang dikoreksi; penyebab hilangnya path belum diketahui.
 - [x] Enam pembaca sesi (OCR/HP/Cast/baca/fokus/captions) kini mencoba abstract socket lalu fallback berkas, mempertahankan local DISPLAY, timeout dan peerPID/start. Tidak membuat ulang socket host, restart X, menambah paket/service atau mengubah pilihan fitur.
 - [x]5tes transport native private Xvfb,77tes kontrak terkait dan7check OCR native private PASS, termasuk memilih tulisan publik pada layar uji saat socket berkasnya dihapus. Clipboard/layar pribadi operator tidak diakses. Live keenam pembaca sesi PASS; materialisasi dan fullCLI receipt MATCH, backup privat x11-session-proof/deploy.7qo2j0vz.
-- [ ] Uji ulang operator; baru setelah diterima tambahkan OCR pada bagian terbawah helpme. Tiga status kamera masih UNAVAILABLE karena broker sebelumnya dihentikan; siapkan broker sesuai pemakai sebelum giliran uji kamera, tanpa merekam untuk pembuktian.
+- [x] Uji ulang operator: kursor seleksi dan salin teks jelas berhasil (`OCR=COPIED`, hasil ditempel). DraftPR108 seluruh8CI PASS padaa99ca0a. Kegagalan transport awal tertutup.
+- [ ] Akurasi teks bercampur gambar belum diterima. Satu pilihan tidak menemukan teks dan clipboard tetap, pilihan lain berhasil. Perbandingan native8gambar sintetis ×3mode menunjukkan mode alternatif dapat menambah sampah karakter; belum mengganti engine/mode secara buta. Berikutnya satu file contoh gagal milik operator untuk tuning terarah, bukan merekam layar secara otomatis. OCR tetap di luar helpme/G; Escape dan file belum diuji operator.
+- [ ] Tiga status kamera masih UNAVAILABLE karena broker sebelumnya dihentikan; siapkan broker sesuai pemakai sebelum giliran uji kamera, tanpa merekam untuk pembuktian.
 
 ### Antrean uji aktif — satu fitur setiap giliran
 
@@ -27,7 +29,7 @@ Kebijakan19Oktober: Anda kini meminta menguji tujuh kandidat. Mulai OCR, lalu HP
 |---|---|---|
 | Kontak mata | Camera AI +`ai mata on/off`; lirik sedikit, berkedip, berbalik; bandingkan kelancaran dan bersama blur/framing | Bentuk mata/kacamata, kenyamanan, FPS/lag call; bawaan OFF |
 | Cast | Saat ada TV Miracast: `cast on`, pilih penerima, cek gambar/suara dan `cast off` | Receiver/P2P nyata, audio manual, kelancaran/sinkronisasi |
-| OCR | Uji aktif: `ocr layar`, tarik kotak tulisan, tunggu `OCR=COPIED`, Ctrl+V di chat/editor. File dan Escape menyusul | Percobaan pertama gagal ENOENT sebelum seleksi; Issue107 memperbaiki transport X11 dan sudah terpasang. Menunggu uji ulang Anda |
+| OCR | Uji aktif: `ocr layar`, tarik kotak tulisan, tunggu `OCR=COPIED`, Ctrl+V di chat/editor. File dan Escape menyusul | Seleksi/salin teks jelas berhasil19Oktober setelah Issue107; akurasi teks bercampur gambar masih gagal. Memerlukan satu contoh file gagal sebelum tuning; Escape/file belum diuji operator |
 | HP USB | Satu Android/kabel data +izin USB debugging; `hp on`, klik/ketik/scroll; `hp off`; ON lagi lalu × | Izin perangkat, kontrol, kelancaran/latensi |
 | Live Captions | Putar video percakapan → `ai teks on`; tunggu5–8detik; OFF dan tombol× | Akurasi bahasa, jeda, kenyamanan panel |
 | Speaker AI | Bandingkan `ai speaker off/on` pada percakapan; akhiri OFF bila mendengar musik | Kualitas/latensi suara nyata |
