@@ -27,12 +27,19 @@ Kebijakan18Oktober: lanjutkan semua pemasangan yang layak; pengujian pemakaian d
 
 Progres **pemetaan: 100% domain daftar sudah dicatat**. Untuk penerapan, setelah OCR ditambahkan dan Sleep Assistant dilewatkan operator18Oktober, 36 dari 59 baris relevan memiliki status utama G, sekitar61%; ini ukuran cakupan kasar, bukan persentase seluruh Windows11 atau bukti36fitur selesai seluruh lifecycle. Pembagi:69baris dikurangi9N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. Riwayat36/60 (~60%) setelah penambahan OCR kembali36/59 karena Sleep Assistant tidak dibutuhkan; ini perubahan scope, bukan penambahan fitur yang lulus uji. G dapat berarti runtime/hardware tertentu saja; gap pada baris tetap terbuka. Estimasi75% kesiapan rekonstruksi pada15Oktober di bawah adalah histori, bukan hasil uji end-to-end. **Clone main → PC baru sama persis belum terbukti dan belum dinyatakan selesai.**
 
-### Cast/layar nirkabel — Issue99 / feat/zenbook-wireless-display
+### TaskFirst regresi timeout — Issue101 / fix/zenbook-taskfirst-probe-timeout
+
+- [x] Dashboard menemukan service sudah failed16.00 akibat ping2detik timeout; recovery native sukses melepas queue. Bukan akibat Cast/deploy dan tidak ada call/download yang perlu dipertahankan.
+- [x] Regresi direproduksi FAIL pada parser/loop asli dengan clock/command palsu; perbaikan mengembalikan None ke feedback existing, cap dilepas/bypass dan observer tetap hidup/later probes berjalan. Tidak mengubah cap, retry/idle/context/timeout/startup policy atau menambah restart-loop/CLI/service.
+- [x]4worker +14feedback +6private deploy tests PASS. Existing bounded apply/enable/verify-auto native PASS, enabled/active kembali. Backup taskfirst/deploy/backup.gwzfe7mw dan summary privat taskfirst-timeout-proof/summary.json. Tidak membutuhkan tes panggilan baru untuk fix kehilangan measurement ini.
+
+### Cast/layar nirkabel — Issue99 / draft PR100 / feat/zenbook-wireless-display
 
 - [x] Instalasi provider native gnome-network-displays-blueprint0.99.0-2; recipe lokal plus backport resmi upstream9512cac. Stock0.99.0 abort/double-free saat normal close dibuktikan di namespace/GDB; patch scope variabel memperbaiki native close exit0. Tidak membuat streaming framework baru.
 - [x] CLI cast on/off, default OFF, tanpa autostart. ON membuka native picker; PILIH_PENERIMA bukan tersambung. Audio tidak dialihkan otomatis; worker/child/session dan exact PipeWire module ownership menjaga cleanup/refusal. Native NM/wpa_supplicant P2P sudah tersedia; tidak mengganti backend. Firewalld running/activatable ditolak agar native tidak add/reload zona diam-diam.
 - [x]9contract tests,6native private-Xvfb/D-Bus/PipeWire checks PASS: idempotent ON, normal WM close, provider/worker SIGKILL recovery dan OFF; defaults tetap dan module dibersihkan. Tidak mengakses desktop/bus/network host; bukan proof stream/TV nyata.
 - [x] Materialisasi cast/pc-health OFF: source/live/full CLI receipt7b292205a716a63026909de4f3f39e553e015af74870cb0987ede6dc051ced42 MATCH; default/gain/mute audio, owner clipboard dan proses host GND tetap. Backup wireless-display-proof/deploy.mw5hrytd. Health Cast MANUAL/OFF; full dashboard exit1 secara jujur karena sesi X tidak aktif (baca/fokus) dan TaskFirst failed akibat timeout ping16.00, sebelum deploy Cast. Native TaskFirst recovery sudah menghapus queue; timeout ditangani pada slice berikut, jangan klaim full health PASS.
+- [x] Seluruh5check CI PASS pada53afe88, draftPR100; tidak merge.
 - [ ] Receiver/TV tidak tersedia, operator tests ditunda ke sesi lain; no helpme/G. Lifecycle/build/update/recovery dan uji ringkas: desired/host/zenbook/cast/README.md.
 
 ### Sleep Assistant — telaah read-only18Oktober

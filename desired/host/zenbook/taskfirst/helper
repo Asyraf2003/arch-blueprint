@@ -46,7 +46,12 @@ def counters(iface):
 
 
 def rtt(iface):
-    p=subprocess.run(['/usr/bin/ping','-n','-q','-I',iface,'-c','1','-W','1','1.1.1.1'],capture_output=True,text=True,timeout=2)
+    try:
+        p=subprocess.run(['/usr/bin/ping','-n','-q','-I',iface,'-c','1','-W','1','1.1.1.1'],capture_output=True,text=True,timeout=2)
+    except subprocess.TimeoutExpired:
+        # Resume/route loss can outlast ping's own wait. This is a lost
+        # measurement, not an ownership failure; existing feedback releases caps.
+        return None
     found=re.search(r'= ([0-9.]+)/([0-9.]+)/',p.stdout)
     return float(found[1]) if p.returncode==0 and found else None
 
