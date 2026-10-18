@@ -35,7 +35,7 @@ This current authorization supersedes historical per-slice no-push/no-branch gat
   canonical revision, package set and security artifacts; compatibility is bounded to
   the tested package transaction plus accepted runtime, without future update immunity.
 
-**PROOF:** 62 installer tests PASS locally, including real temporary Git private-file
+**PROOF:** 68 installer tests PASS locally, including real temporary Git private-file
 restore/drift/refusal, worktree-snapshot independence, disk refusal/error cases, PAM
 semantic gates, UKI PE section bounds, report omission/permission gates, failure-stop
 semantics and a mocked fresh-ISO pacstrap failure followed by resume. That simulation
@@ -105,7 +105,19 @@ device operand). The installer now uses the explicit read-only `--show=NAME` que
 a regression executes the native provider instead of mocking away its syntax.
 EXIT cleanup now explicitly exits with its resulting status: a failed EXIT trap
 return alone otherwise preserves an original zero process status. All 62 tests,
-ShellCheck and Bash syntax pass. Further virtual installation proof is pending.
+ShellCheck and Bash syntax passed for that delta.
+The corrected swap query then passed actual erasure cancellation (no partitions
+created), explicit selected-device erasure, GPT/ESP/LUKS2/ext4 and pacstrap startup.
+A SIGKILL injection during package download retained the same root/LUKS identities
+and ROOT_READY, but mounted resume exposed an abandoned native `db.lck` blocker.
+The new ISO-only helper removes only an empty regular lock owned by root after
+process inspection and path/inode checks; active package processes, symlink paths,
+hardlinks, unknown ownership/content or inspection failures preserve the lock.
+It runs only after target identity validation, before retrying pacstrap. The helper
+was exercised as root against that exact virtual target and recovered its stale
+lock; the original pinned installer then resumed pacstrap without formatting.
+This test-assisted recovery is distinct from a fresh run of the new candidate.
+All 68 installer tests and ShellCheck pass. Further virtual installation proof is pending.
 Temporary VM workspace: `/home/asyraf/.cache/arch-blueprint-installer-vm.lt5rNR9Z`.
 
 **GAP / blockers:**

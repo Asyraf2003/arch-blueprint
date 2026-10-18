@@ -147,6 +147,9 @@ continue_iso() {
     case "$current" in
         ROOT_READY)
             info 'Install/retry native packages with pacstrap'
+            if [[ -e $TARGET_ROOT/var/lib/pacman/db.lck || -L $TARGET_ROOT/var/lib/pacman/db.lck ]]; then
+                python3 "$REPO/scripts/installer/package_lock.py" "$TARGET_ROOT"
+            fi
             pacstrap -K "$TARGET_ROOT" "${NATIVE[@]}" "${ISO_EXTRA[@]}"
             genfstab -U "$TARGET_ROOT" > "$TARGET_ROOT/etc/fstab"
             stage_source

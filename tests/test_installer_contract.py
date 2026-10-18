@@ -25,6 +25,7 @@ def module(name):
 
 
 payloads, private, report, runtime = [module(n) for n in ('payloads', 'private', 'report', 'runtime')]
+package_lock = module('package_lock')
 with mock.patch.dict('sys.modules', {'private': private}):
     external = module('external')
 
@@ -76,6 +77,76 @@ swapon() {
   printf '%s\\n' "${SWAP:-}"
 }
 '''
+
+
+class NativePackageLock(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / 'target'
+        self.lock = self.root / 'var/lib/pacman/db.lck'
+        self.lock.parent.mkdir(parents=True)
+        self.proc = Path(self.temp.name) / 'proc'
+        self.proc.mkdir()
+
+    def test_absent_lock_is_unchanged(self):
+        self.assertFalse(package_lock.recover(self.root, self.proc))
+        self.assertFalse(self.lock.exists())
+
+    def test_empty_abandoned_lock_is_recovered(self):
+        self.lock.touch()
+        pid = self.proc / '123'
+        pid.mkdir()
+        (pid / 'comm').write_text('bash\n')
+        self.assertTrue(package_lock.recover(self.root, self.proc))
+        self.assertFalse(self.lock.exists())
+
+    def test_active_package_process_preserves_lock(self):
+        self.lock.touch()
+        pid = self.proc / '123'
+        pid.mkdir()
+        for manager in ('pacman', 'pacstrap', 'arch-chroot', 'paru', 'packagekitd'):
+            (pid / 'comm').write_text(manager + '\n')
+            with self.subTest(manager=manager), self.assertRaisesRegex(ValueError, 'still active'):
+                package_lock.recover(self.root, self.proc)
+            self.assertTrue(self.lock.exists())
+
+    def test_unknown_lock_content_or_owner_is_preserved(self):
+        self.lock.write_text('unexpected')
+        with self.assertRaisesRegex(ValueError, 'metadata'):
+            package_lock.recover(self.root, self.proc)
+        self.assertEqual(self.lock.read_text(), 'unexpected')
+        self.lock.write_text('')
+        with mock.patch.object(package_lock.os, 'geteuid', return_value=os.geteuid() + 1):
+            with self.assertRaisesRegex(ValueError, 'metadata'):
+                package_lock.recover(self.root, self.proc)
+        self.assertTrue(self.lock.exists())
+
+    def test_symlinks_and_hardlinks_are_preserved(self):
+        actual = Path(self.temp.name) / 'actual'
+        actual.touch()
+        self.lock.symlink_to(actual)
+        with self.assertRaisesRegex(ValueError, 'symlink'):
+            package_lock.recover(self.root, self.proc)
+        self.lock.unlink()
+        os.link(actual, self.lock)
+        with self.assertRaisesRegex(ValueError, 'metadata'):
+            package_lock.recover(self.root, self.proc)
+        self.assertTrue(actual.exists())
+        self.lock.unlink()
+        self.lock.parent.rename(self.lock.parent.with_name('original'))
+        self.lock.parent.symlink_to(self.lock.parent.with_name('original'), target_is_directory=True)
+        self.lock.touch()
+        with self.assertRaisesRegex(ValueError, 'symlink'):
+            package_lock.recover(self.root, self.proc)
+        self.assertTrue(self.lock.exists())
+
+    def test_unavailable_process_inspection_preserves_lock(self):
+        self.lock.touch()
+        self.proc.rmdir()
+        with self.assertRaisesRegex(ValueError, 'inspection unavailable'):
+            package_lock.recover(self.root, self.proc)
+        self.assertTrue(self.lock.exists())
 
 
 class Entrypoint(unittest.TestCase):
