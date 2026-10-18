@@ -72,6 +72,9 @@ sbctl sign -s /boot/EFI/Linux/arch-linux.efi
 sbctl sign -s /boot/EFI/Linux/arch-linux-lts.efi
 if [[ ! -f $ROOT_STATE/secureboot-enrolled ]]; then
     [[ $(efi_flag SetupMode) == 1 ]] || { echo 'Firmware left Setup Mode without an enrollment checkpoint; inspect keys before resume' >&2; exit 5; }
+    python3 "$SOURCE/scripts/installer/runtime.py" firmware-defaults || {
+        echo 'Firmware defaults unavailable; OEM-key retention cannot be proved' >&2; exit 5;
+    }
     echo 'Firmware trust will change; Microsoft and firmware OEM certificates are retained.'
     read -r -p 'Type ENROLL to continue: ' answer
     [[ $answer == ENROLL ]] || { echo 'Secure Boot enrollment declined; ISO resume preserves this target' >&2; exit 5; }

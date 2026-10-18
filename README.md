@@ -25,6 +25,9 @@ bash install
 canonical native manifest, and asks for a disk with **no default**. USB, small, busy,
 mapped, swap-bearing and already labeled Blueprint disks are refused. Destruction
 requires the exact `ERASE <selected-device>` response, followed by another busy check.
+Preflight requires readable volatile `dbDefault` and `KEKDefault` firmware databases
+for the accepted Microsoft/OEM key-retention policy. Missing or malformed defaults
+stop before disk erasure; the installer does not fall back to a reduced trust set.
 The selected entire disk becomes GPT + 2 GiB ESP + LUKS2/ext4. Keep the LUKS
 passphrase in the approved off-machine recovery store; the installer never logs it.
 

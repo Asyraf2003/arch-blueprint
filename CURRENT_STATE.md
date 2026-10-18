@@ -35,7 +35,7 @@ This current authorization supersedes historical per-slice no-push/no-branch gat
   canonical revision, package set and security artifacts; compatibility is bounded to
   the tested package transaction plus accepted runtime, without future update immunity.
 
-**PROOF:** 71 installer tests PASS locally, including real temporary Git private-file
+**PROOF:** 75 installer tests PASS locally, including real temporary Git private-file
 restore/drift/refusal, worktree-snapshot independence, disk refusal/error cases, PAM
 semantic gates, UKI PE section bounds, report omission/permission gates, failure-stop
 semantics and a mocked fresh-ISO pacstrap failure followed by resume. That simulation
@@ -123,9 +123,31 @@ process inspection and postboot refusal before any transaction/completion receip
 Further virtual installation proof is pending.
 Temporary VM workspace: `/home/asyraf/.cache/arch-blueprint-installer-vm.lt5rNR9Z`.
 
+**Latest virtual bootstrap proof / firmware boundary:** the pinned candidate
+`a9aa45a` completed real pacstrap (820 resolved packages/dependencies), entered
+arch-chroot, configured native passwords for root/asyraf/guest, generated both UKIs
+and signed them through native sbctl/mkinitcpio. Independent target JSON signature
+verification returns success for both exact UKI paths. Versions: sbctl 0.18-2,
+mkinitcpio 42.2-1, systemd 262-1, linux 7.2.11.arch1-1, linux-lts 6.18.57-2.
+Enrollment correctly stopped when `sbctl enroll-keys -m -f` could not read OVMF's
+absent dbDefault; the journal remains BOOTSTRAPPED, not CONFIGURED or READY.
+No firmware-key-retention bypass or target boot success is claimed. A disposable
+volatile-default fixture write was refused by OVMF; this is a virtual firmware
+capability boundary, not permission to change real hardware policy.
+The candidate now checks both volatile dbDefault/KEKDefault signature-list bounds
+in ISO preflight, before disk selection/erasure, and again immediately before
+enrollment. This guard is proven to refuse the actual virtual firmware. A read-only
+check of the active Zenbook's default databases passes (attributes 6, sizes 8529/3950
+bytes); no workstation firmware was modified. These checks preserve the accepted
+Microsoft/OEM retention policy; absent, unreadable, nonvolatile or malformed defaults
+refuse instead of silently enrolling a reduced trust set. All 75 installer tests,
+ShellCheck and Python/Bash syntax pass; latest head CI is recorded in PR #92.
+
 **GAP / blockers:**
 - No fresh-UM3406GA end-to-end installer proof. Isolated virtual ISO preflight is
-  proven; actual installation, disk boot and target hardware contracts remain pending.
+  proven through native packages/accounts/signed UKIs; firmware enrollment, disk boot
+  and target hardware contracts remain pending. Further VM enrollment needs a firmware
+  fixture supplying trusted volatile OEM defaults; do not relax the installer policy.
 - Formatting interrupted before ROOT_READY cannot be safely inferred; resume refuses
   automatic formatting and requires explicit storage recovery.
 - Official `vault/scripts/bootstrap.sh` refuses existing recovery data and has no general
@@ -142,7 +164,8 @@ Temporary VM workspace: `/home/asyraf/.cache/arch-blueprint-installer-vm.lt5rNR9
 ISO, run candidate check/plan/install, inject recoverable failures and collect text/JSON
 reports after the required reboot and actual Openbox acceptance. Do not merge PR #92
 or declare 100% identity until relevant physical and security contracts pass.
-**Readiness estimate:** 60%, based on implemented orchestration and safe simulation,
+**Readiness estimate:** 65%, based on implemented orchestration, safe simulation and
+actual isolated ISO-to-signed-UKI execution,
 not an end-to-end success rate. Existing workstation GREEN below remains its own evidence.
 
 ## Brave fullscreen mitigation (2026-10-17) — REPO COMMITTED / LIVE PROOF PENDING

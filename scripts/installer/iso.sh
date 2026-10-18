@@ -69,6 +69,8 @@ check() {
     local source_status
     source_status=$(git -C "$REPO" status --porcelain) || fail 'Cannot inspect installer source'
     [[ -z $source_status ]] || fail 'Installer source must be a clean committed checkout'
+    python3 "$REPO/scripts/installer/runtime.py" firmware-defaults ||
+        fail 'Cannot read valid volatile dbDefault/KEKDefault for required OEM-key retention; inspect firmware defaults before disk erasure'
     info 'PREFLIGHT=PASS (Arch ISO, UM3406GA, UEFI)'
 }
 setup_mode() {

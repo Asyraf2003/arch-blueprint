@@ -82,6 +82,27 @@ def signed_files_valid(records, expected):
     return len(set(names)) == len(names) and set(names) == set(expected)
 
 
+def firmware_defaults_valid(directory=Path('/sys/firmware/efi/efivars')):
+    # sbctl enroll-keys -m -f imports dbDefault and KEKDefault. Their absence
+    # blocked actual OVMF enrollment; discover that before accepting disk erasure.
+    for name in ('dbDefault', 'KEKDefault'):
+        path = directory / f'{name}-8be4df61-93ca-11d2-aa0d-00e098032b8c'
+        data = path.read_bytes()
+        if len(data) < 32 or int.from_bytes(data[:4], 'little') & 1:
+            return False  # Defaults must be volatile, as required by sbctl.
+        offset = 4
+        while offset < len(data):
+            if len(data) - offset < 28:
+                return False
+            size, header, signature = struct.unpack_from('<III', data, offset + 16)
+            body = size - 28 - header
+            if (signature <= 16 or body < signature or body % signature
+                    or size > len(data) - offset):
+                return False
+            offset += size
+    return True
+
+
 def direct_entry(text, partuuid, current_only=True):
     current = re.search(r'^BootCurrent: ([A-Fa-f0-9]{4})$', text, re.M)
     if current_only and not current:
@@ -99,6 +120,8 @@ def direct_entry(text, partuuid, current_only=True):
 
 
 def main(mode, repo):
+    if mode == 'firmware-defaults':
+        return firmware_defaults_valid()
     if mode == 'pam':
         return (pam_valid(Path('/etc/pam.d/sudo').read_text(), 'system-auth')
                 and pam_valid(Path('/etc/pam.d/login').read_text(), 'system-local-login', True))

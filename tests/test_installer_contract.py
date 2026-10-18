@@ -184,6 +184,49 @@ packages
         self.assertNotIn('FALSE_', p.stdout)
 
 
+class FirmwareDefaults(unittest.TestCase):
+    @staticmethod
+    def database(attributes=6, size=48, header=0, signature=20):
+        return struct.pack('<I', attributes) + bytes(16) + struct.pack('<III', size, header, signature) + bytes(20)
+
+    def validate(self, db, kek):
+        with tempfile.TemporaryDirectory() as td:
+            directory = Path(td)
+            for name, value in (('dbDefault', db), ('KEKDefault', kek)):
+                if value is not None:
+                    (directory / f'{name}-8be4df61-93ca-11d2-aa0d-00e098032b8c').write_bytes(value)
+            return runtime.firmware_defaults_valid(directory)
+
+    def test_both_volatile_signature_databases_required(self):
+        good = self.database()
+        self.assertTrue(self.validate(good, good))
+        for db, kek in ((None, good), (good, None)):
+            with self.subTest(db=db, kek=kek), self.assertRaises(FileNotFoundError):
+                self.validate(db, kek)
+
+    def test_nonvolatile_empty_and_malformed_databases_refuse(self):
+        bad = (self.database(attributes=7), b'', bytes(4), self.database()[:-1],
+               self.database(size=0), self.database(header=1),
+               self.database(signature=16), self.database(size=49),
+               self.database() + b'trailing')
+        for value in bad:
+            with self.subTest(value=value):
+                self.assertFalse(self.validate(value, self.database()))
+
+    def test_multiple_signature_lists_are_supported(self):
+        good = self.database()
+        self.assertTrue(self.validate(good + good[4:], good))
+
+    def test_enrollment_and_erase_require_firmware_default_check(self):
+        iso_text = (ROOT / 'scripts/installer/iso.sh').read_text()
+        self.assertIn('runtime.py" firmware-defaults', iso_text.split('setup_mode()', 1)[0])
+        flow = iso_text.split('install_live() {', 1)[1]
+        self.assertLess(flow.index('    check\n'), flow.index('    select_disk\n'))
+        target = (ROOT / 'scripts/installer/target.sh').read_text()
+        flow = target.split('if [[ ! -f $ROOT_STATE/secureboot-enrolled ]]; then', 1)[1]
+        self.assertLess(flow.index('runtime.py" firmware-defaults'), flow.index('sbctl enroll-keys'))
+
+
 class Entrypoint(unittest.TestCase):
     def test_shell_parser(self):
         for path in [ROOT / 'install', *(ROOT / 'scripts/installer').glob('*.sh')]:
