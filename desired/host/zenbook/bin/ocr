@@ -18,6 +18,10 @@ import tempfile
 SCRIPT = str(Path(__file__).resolve())
 MODEL = Path.home()/'bin/.ocr/text_detection_en_ppocrv3_2023may.onnx'
 MODEL_SHA = '03f550c6b406fda8bf54bd8327815f6c7e2edd98cea02348c93d879254366587'
+REC = MODEL.with_name('latin_PP-OCRv5_rec_mobile.onnx')
+REC_SHA = 'b20bd37c168a570f583afbc8cd7925603890efbcdc000a59e22c269d160b5f5a'
+CHARACTERS = MODEL.with_name('latin-characters.json')
+CHARACTERS_SHA = '861eed560fd9f87161fef28a3672f0cba8ff797853c60e8d3bbd9e787a5a9570'
 
 
 class Unavailable(Exception): pass
@@ -55,6 +59,9 @@ def assets():
         raise Unavailable('provider python-opencv belum tersedia.')
     if MODEL.is_symlink() or not MODEL.is_file() or MODEL.stat().st_size != 2423490 or hashlib.sha256(MODEL.read_bytes()).hexdigest() != MODEL_SHA:
         raise Unavailable('model deteksi teks belum cocok; jalankan ocr/reconcile.py apply lalu verify dari blueprint.')
+    for path,size,digest in ((REC,7904513,REC_SHA),(CHARACTERS,4149,CHARACTERS_SHA)):
+        if path.is_symlink() or not path.is_file() or path.stat().st_size!=size or hashlib.sha256(path.read_bytes()).hexdigest()!=digest:
+            raise Unavailable('model pembaca teks belum cocok; jalankan ocr/reconcile.py apply lalu verify dari blueprint.')
 
 
 def ready():
@@ -142,16 +149,33 @@ def engine():
         if np.median(gray)<128:gray=255-gray
         gray=cv.copyMakeBorder(gray,10,10,10,10,cv.BORDER_CONSTANT,value=255)
         lines.append((float(q[:,1].mean()),float(q[:,0].mean()),gray))
+    recognizer=cv.dnn.readNet(str(REC))
+    characters=['']+json.loads(CHARACTERS.read_text())+[' ']
     output=[]
     for _,_,line in sorted(lines,key=lambda item:(item[0],item[1])):
         remaining=deadline-time.monotonic()
         if remaining<=0:raise Unavailable('batas waktu OCR; pilih area lebih kecil.')
-        # Anonymous in-memory file: no extracted line image/history on disk.
-        fd=os.memfd_create('ocr-line',os.MFD_CLOEXEC)
-        with os.fdopen(fd,'w+b') as stream:
-            stream.write(cv.imencode('.png',line)[1].tobytes());stream.seek(0)
-            text=native(['tesseract','stdin','stdout','-l','eng+ind','--psm','13'],min(5,remaining),image=stream).decode('utf-8').strip().replace('\x0c','').strip()
-        if text:output.append(text)
+        # Native Latin scene recognizer: no per-line process/model reload,
+        # semantic rewriting or table of expected words.
+        line=line[10:-10,10:-10]
+        height,width=line.shape
+        resized_width=int(np.ceil(48*width/height))
+        if resized_width>2048:raise Unavailable('baris terlalu panjang; pilih area lebih kecil.')
+        target_width=max(320,int(np.ceil(resized_width/32))*32)
+        resized=cv.resize(line,(resized_width,48)).astype(np.float32)/127.5-1.
+        blob=np.zeros((1,3,48,target_width),np.float32)
+        blob[0,:,:,:resized_width]=resized[None,:,:]
+        recognizer.setInput(blob);prediction=recognizer.forward()
+        if prediction.ndim!=3 or prediction.shape[0]!=1 or prediction.shape[2]!=len(characters) or not np.isfinite(prediction).all():
+            raise Unavailable('output model pembaca teks tidak valid.')
+        prediction=prediction[0];indices=prediction.argmax(axis=-1)
+        tokens=[];confidence=[];previous=-1
+        for i,index in enumerate(indices):
+            if index and index!=previous:
+                tokens.append(characters[index]);confidence.append(float(prediction[i,index]))
+            previous=index
+        text=''.join(tokens).strip()
+        if text and confidence and float(np.mean(confidence))>=.5:output.append(text)
     if not output:
         remaining=deadline-time.monotonic()
         if remaining<=0:raise Unavailable('batas waktu OCR; pilih area lebih kecil.')

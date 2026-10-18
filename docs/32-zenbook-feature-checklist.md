@@ -12,13 +12,13 @@
 | Mic dan kamera AI | Mic laptop diterima; kualitas mic headset/BT dan final kamera belum ditutup | Bukan syarat mempertahankan panggilan; final framing/speaker/teks menunggu uji yang ditunda operator |
 | Rekonstruksi PC | Canonical desired state dan lifecycle tersedia; seluruh fitur belum masuk main | Review/integrasi PR lalu buktikan rekonstruksi fresh target, bukan hanya menyalin file ke PC sekarang |
 
-### OCR teks dalam gambar — Issue109
+### OCR teks dalam gambar — Issue109 / PR110
 
-- [x] File contoh yang Anda berikan memperlihatkan blok UI dan tulisan miring di dalam video. Mode dokumen melewatkan tulisan tersebut; pergantian mode/kontras saja belum cukup. Analisis hanya pada file yang diberikan, tanpa mengambil layar/clipboard Anda.
-- [x] Kandidat baru memakai pendeteksi PP-OCRv3 OpenCV Zoo2,4MB +Tesseract existing: temukan blok → luruskan/perbesar baris → baca. Tidak ada crop khusus Instagram atau penggantian kata secara manual. CLI tetap `ocr layar` / `ocr FILE`; model/lisensi/metadata berada di~/bin/.ocr dan tersedia canonical. Paket runtime baru0, tanpa service/NPU/cloud.
-- [x]15kontrak frontend/lifetime +8asset recovery +5transport +6health PASS.6check OCR scene publik dan7check native seleksi/clipboard/Escape PASS. Contoh privat kini menangkap tulisan utama, sebagian spasi masih kurang tepat; sekitar5detik pada contoh ini. Screenshot/transkrip tidak dipublish.
-- [x] Materialisasi/verify model dan OCR selesai; fullCLI source/live/receipt MATCH. Lifecycle/build/recovery pada ocr/README.md dan runbook21; asset apply tidak butuh download. Backup privat ocr-scene-proof/deploy.4wyfdxo2 dan ocr/deploy/backup.php9xajc.
-- [ ] Uji ulang seluruh Story oleh Anda; belum helpme/G. Bagian yang tertutup coretan tidak bisa diambil dari screenshot, dan teks kecil/blur/bergaya masih dapat salah.
+- [x] File contoh Anda memperlihatkan blok UI dan tulisan miring dalam video. Mode dokumen melewatkan tulisan; kandidat pendeteksi awal memperbaiki pencarian blok, tetapi Anda melaporkan huruf/spasi masih salah. Kualitas belum diterima.
+- [x] Refinement kini memakai OpenCV native untuk dua tahap: PP-OCRv3 detector2,4MB → pelurusan baris → Latin PP-OCRv5 recognizer7,9MB. Generic CTC decoding, tidak menebak/mengganti kata memakai aturan khusus gambar. Tesseract existing hanya fallback dokumen. Tidak memasang paket runtime/framework/service/NPU/cloud; dua model, peta karakter, metadata dan fulllicense canonical/live di~/bin/.ocr.
+- [x]16kontrak frontend/lifetime/corruptasset +8recovery PASS;6check native scene publik dan7native seleksi/clipboard/Escape PASS. Tiga baris utama pada contoh privat terbaru kini tepat di crop Story dan seluruh file; proses keseluruhan sekitar0,88/1,13detik pada dua input ini. Bukan janji semua gambar sempurna. Source tetap, screenshot/transkrip tidak dipublish. Model Tesseract lebih besar yang tidak membantu tidak dipasang.
+- [x] Materialisasi/verify kedua model dan OCR selesai; fullCLI source/live/receipt MATCH. Lifecycle/recovery pada ocr/README.md dan runbook21; asset apply tidak download. Backup privat CLI ocr-scene-proof/deploy.1avf598x dan model ocr/deploy/backup.xd28dzm7. CI kandidat pertama4check PASS; refinement menunggu CI baru.
+- [ ] Uji ulang file tetap `ocr ~/Screenshot.png`, tempel di chat. Teks terminal ikut bila terlihat pada screenshot. Belum helpme/G; teks tertutup coretan/terlalu blur/bergaya atau urutan kolom kompleks tetap dapat tidak terbaca/keliru.
 
 ### Perbaikan hambatan uji OCR — Issue107
 

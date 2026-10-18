@@ -78,7 +78,8 @@ class OCR(unittest.TestCase):
             p=self.bin/name;p.write_text(PROVIDER);p.chmod(0o755)
         (self.bin/'cv2.py').write_text('# fake availability; real inference is covered by native scene tests\n')
         self.home=self.root/'home';model=self.home/'bin/.ocr';model.mkdir(parents=True)
-        shutil.copyfile(ASSETS/'text_detection_en_ppocrv3_2023may.onnx',model/'text_detection_en_ppocrv3_2023may.onnx')
+        for name in ('text_detection_en_ppocrv3_2023may.onnx','latin_PP-OCRv5_rec_mobile.onnx','latin-characters.json'):
+            shutil.copyfile(ASSETS/name,model/name)
         self.image=self.root/'image with spaces ; $().png';self.image.write_bytes(b'public-fixture')
         self.clip=self.root/'clipboard';self.clip.write_bytes(b'previous selection')
         self.env=dict(os.environ,PYTHONPATH=str(self.bin),HOME=str(self.home),DISPLAY=self.display,XDG_RUNTIME_DIR=str(self.run_dir),
@@ -134,6 +135,15 @@ class OCR(unittest.TestCase):
         model=self.home/'bin/.ocr/text_detection_en_ppocrv3_2023may.onnx';model.write_bytes(b'corrupt')
         result=self.cmd('layar');self.assertIn('model deteksi',result.stderr)
         self.assertFalse((self.root/'calls').exists());self.assertEqual(self.clip.read_bytes(),b'previous selection')
+
+    def test_corrupt_recognizer_or_character_map_fails_before_capture(self):
+        for name in ('latin_PP-OCRv5_rec_mobile.onnx','latin-characters.json'):
+            with self.subTest(asset=name):
+                path=self.home/'bin/.ocr'/name;before=path.read_bytes();path.write_bytes(b'corrupt')
+                try:
+                    result=self.cmd('layar');self.assertIn('model pembaca',result.stderr)
+                    self.assertFalse((self.root/'calls').exists());self.assertEqual(self.clip.read_bytes(),b'previous selection')
+                finally:path.write_bytes(before)
 
     def test_whole_scene_timeout_stops_engine_and_its_tesseract(self):
         module=runpy.run_path(str(SOURCE));self.env['OCR_TEST_MODE']='slow'

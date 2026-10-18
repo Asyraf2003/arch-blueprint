@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pinned local OCR detector assets only; native packages/CLI have their existing owners."""
+"""Pinned local OCR assets only; native packages/CLI have their existing owners."""
 import hashlib
 import json
 import os
@@ -12,7 +12,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 TARGET = Path.home()/'bin/.ocr'
 STATE = Path(os.environ.get('XDG_STATE_HOME', str(Path.home()/'.local/state')))/'arch-blueprint/ocr/deploy'
-NAMES = ('text_detection_en_ppocrv3_2023may.onnx', 'model.json', 'LICENSE.model')
+NAMES = ('text_detection_en_ppocrv3_2023may.onnx','model.json','LICENSE.model','latin_PP-OCRv5_rec_mobile.onnx','latin-characters.json','LICENSE.rec','LICENSE.exporter')
 
 
 def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -40,8 +40,10 @@ def verify():
     if sha(TARGET/NAMES[0]) != metadata()['sha256'] or (TARGET/NAMES[0]).stat().st_size != metadata()['size']:
         raise RuntimeError('checksum/ukuran model salah.')
     for name in NAMES[1:]:
-        if sha(TARGET/name) != sha(HERE/name): raise RuntimeError('metadata/lisensi tidak cocok.')
-    subprocess.run([sys.executable,'-B','-c','import cv2 as cv,sys; cv.dnn_TextDetectionModel_DB(cv.dnn.readNet(sys.argv[1]))',str(TARGET/NAMES[0])],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=8)
+        if sha(TARGET/name) != sha(HERE/name): raise RuntimeError('asset/metadata/lisensi tidak cocok.')
+    rec=metadata()['recognizer']
+    if sha(TARGET/rec['model'])!=rec['sha256'] or sha(TARGET/rec['characters'])!=rec['character_sha256']:raise RuntimeError('pembaca/karakter tidak cocok.')
+    subprocess.run([sys.executable,'-B','-c','import cv2 as cv,sys; cv.dnn_TextDetectionModel_DB(cv.dnn.readNet(sys.argv[1])); cv.dnn.readNet(sys.argv[2])',str(TARGET/NAMES[0]),str(TARGET/metadata()['recognizer']['model'])],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=8)
     print('OCR_ASSETS=PASS\nOCR_ACTIVATION=UNCHANGED')
 
 

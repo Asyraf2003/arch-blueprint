@@ -7,5 +7,21 @@
   "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/47534e27c9851bb1128ccc0102f1145e27f23f98/models/text_detection_ppocr/text_detection_en_ppocrv3_2023may.onnx",
   "license": "Apache-2.0",
   "purpose": "Latin scene-text detection; existing Tesseract eng+ind reads rectified lines",
-  "device": "CPU"
+  "device": "CPU",
+  "recognizer": {
+    "model": "latin_PP-OCRv5_rec_mobile.onnx",
+    "size": 7904513,
+    "sha256": "b20bd37c168a570f583afbc8cd7925603890efbcdc000a59e22c269d160b5f5a",
+    "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/latin_PP-OCRv5_rec_mobile.onnx",
+    "export_source": "RapidAI/RapidOCR",
+    "export_revision": "7cfd3d9ef786a2e538ca30df700325e72e85b5f5",
+    "export_manifest": "python/rapidocr/default_models.yaml",
+    "publisher_license": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/README.md",
+    "license": "Apache-2.0",
+    "characters": "latin-characters.json",
+    "character_source": "character metadata embedded in the same verified ONNX model",
+    "character_count": 502,
+    "character_sha256": "861eed560fd9f87161fef28a3672f0cba8ff797853c60e8d3bbd9e787a5a9570",
+    "runtime": "existing native OpenCV DNN CPU; no RapidOCR/Paddle/ONNX Runtime installation"
+  }
 }

@@ -33,8 +33,21 @@ python-opencv/NumPy. Its2,423,490byte OpenCV Zoo model is pinned at revision
 Model, metadata and full Apache2 license are canonical and materialize under
 ~/bin/.ocr,0600. It is a detector, not an NPU workload or remote AI service.
 
-Tesseract reads the detected/rectified lines locally with `eng+ind` and raw-line
-mode13, two OpenMP threads. Explicit
+A second native OpenCV model, Latin PP-OCRv5 mobile, reads the rectified lines.
+It is7,904,513bytes/SHA256
+b20bd37c168a570f583afbc8cd7925603890efbcdc000a59e22c269d160b5f5a,
+from RapidAI's pinned v3.10.0 ONNX distribution. The publisher model card and
+upstream PaddleOCR/RapidOCR licenses declare Apache2; both full licenses are
+retained. Its502-character map is extracted unchanged from that verified model's
+metadata (SHA861eed560fd9f87161fef28a3672f0cba8ff797853c60e8d3bbd9e787a5a9570).
+The generic greedy CTC decode removes repeated/blank tokens and retains learned
+spaces; it does not substitute expected words. Lines with mean selected-token
+confidence below0.5 are omitted. Scores are model heuristics, not accuracy proof.
+No Paddle/RapidOCR/ONNX Runtime package is installed: existing OpenCV DNN CPU
+runs both networks. No application-specific crop, preset or vocabulary is used.
+
+Tesseract `eng+ind` remains only the document fallback when no detected line
+produces accepted text. Explicit
 language data uses declared Arch packages tesseract/tesseract-data-eng/
 tesseract-data-ind; native dependencies own Leptonica and orientation data.
 First installed provider5.5.3-1, language packages2:4.1.0-5. Existing
@@ -49,12 +62,15 @@ and inverted for a dark local background. Lines are read top-to-bottom; complex
 column/table reading order is not reconstructed. Latin username/UI text and
 lettering inside pictures use the same path; there is no Instagram-specific crop,
 text substitution or per-application setting. If no line yields text, the former
-PSM3 document pass is a bounded fallback. Anonymous memfd descriptors carry the
-line images to Tesseract; no extracted line files are written. The user filename
+PSM3 document pass is a bounded fallback. Line pixels stay in memory; an
+anonymous memfd carries original input to the Tesseract fallback. No extracted
+line files are written. The user filename
 is never interpreted as a Tesseract option or image-list filename. Normal readable raster input is intended; PDF conversion
 is not included. File size40MiB, decoded16Mpixel and whole engine30s bounds reject oversized/slow input;
 OpenCV uses2CPU threads, max detector edge1280 rounded to32, at most100blocks,
-per-line native process5s within a shared27s work budget. Deadline failure returns
+recognition uses48pixel height and variable width320–2048; one shared27s work
+budget sits within the30s outer process deadline. A line that is too long is
+UNAVAILABLE instead of being silently truncated. Deadline failure returns
 UNAVAILABLE before any clipboard copy, rather than silently publishing a partial result.
 These are practical limits, not an untrusted-image decoder sandbox. Sparse,
 tiny, blurry, stylized or complex-column text can be wrong or missed. Empty OCR
@@ -89,7 +105,7 @@ readiness as MANUAL/on-demand, never ON screen observation.
 1. Install the declared Tesseract language packages and existing python-opencv
    via the normal native manifest workflow. From this directory run
    `python3 -B reconcile.py apply` then `python3 -B reconcile.py verify` to
-   materialize/verify model, metadata and license. Model is already canonical;
+   materialize/verify both models, character map, metadata and full licenses. Model is already canonical;
    apply does not download or alter native packages. Keep the printed backup path.
 2. Materialize only `bin/ocr` and matching `bin/pc-health`,0755, through bounded
    existing CLI materialization. Keep all previous GREEN scripts intact.
@@ -134,7 +150,9 @@ comparison; neither image nor recognized contents is published to Git/GitHub.
 Synthetic accuracy/timing is not general real-document acceptance. No private
 media or recognized operator text is put into Git/GitHub.
 
-Sources: [OpenCV Zoo detector/source/license](https://github.com/opencv/opencv_zoo/tree/47534e27c9851bb1128ccc0102f1145e27f23f98/models/text_detection_ppocr),
+Sources: [RapidOCR recognizer export/SHA manifest](https://github.com/RapidAI/RapidOCR/blob/7cfd3d9ef786a2e538ca30df700325e72e85b5f5/python/rapidocr/default_models.yaml),
+[recognizer publisher/license](https://www.modelscope.cn/models/RapidAI/RapidOCR),
+[OpenCV Zoo detector/source/license](https://github.com/opencv/opencv_zoo/tree/47534e27c9851bb1128ccc0102f1145e27f23f98/models/text_detection_ppocr),
 [Microsoft Text Actions/local recognition](https://support.microsoft.com/en-au/windows/apps/use-snipping-tool-to-capture-screenshots),
 [Tesseract native CLI](https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage.html),
 [Arch Tesseract](https://archlinux.org/packages/extra/x86_64/tesseract/).
