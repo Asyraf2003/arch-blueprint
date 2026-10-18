@@ -35,7 +35,7 @@ This current authorization supersedes historical per-slice no-push/no-branch gat
   canonical revision, package set and security artifacts; compatibility is bounded to
   the tested package transaction plus accepted runtime, without future update immunity.
 
-**PROOF:** 76 installer tests PASS locally, including real temporary Git private-file
+**PROOF:** 78 installer tests PASS locally, including real temporary Git private-file
 restore/drift/refusal, worktree-snapshot independence, disk refusal/error cases, PAM
 semantic gates, UKI PE section bounds, report omission/permission gates, failure-stop
 semantics and a mocked fresh-ISO pacstrap failure followed by resume. That simulation
@@ -129,7 +129,7 @@ arch-chroot, configured native passwords for root/asyraf/guest, generated both U
 and signed them through native sbctl/mkinitcpio. Independent target JSON signature
 verification returns success for both exact UKI paths. Versions: sbctl 0.18-2,
 mkinitcpio 42.2-1, systemd 262-1, linux 7.2.11.arch1-1, linux-lts 6.18.57-2.
-Enrollment correctly stopped when `sbctl enroll-keys -m -f` could not read OVMF's
+At the preceding checkpoint, enrollment stopped when `sbctl enroll-keys -m -f` could not read OVMF's
 absent dbDefault; the journal remains BOOTSTRAPPED, not CONFIGURED or READY.
 No firmware-key-retention bypass or target boot success is claimed. A disposable
 volatile-default fixture write was refused by OVMF; this is a virtual firmware
@@ -147,13 +147,49 @@ ShellCheck and Python/Bash syntax pass; latest head CI is recorded in PR #92.
 traversal (0750). The final account check previously attempted unprivileged stat/cmp
 and could falsely fail an otherwise correct target. These reads now use accepted
 sudo access, preserving exact owner/mode/content checks. The regression verifies
-success through sudo and refusal for changed metadata/content. All 76 tests pass.
+success through sudo and refusal for changed metadata/content. All 76 tests passed
+for that delta; the corrected account check also passes as the real VM operator.
+
+**Latest virtual boot / TPM proof:** a test-only EDK2 stable202608 firmware build
+(`2970e5699ba6267f3384ffab20f96647578aebc8`) includes the upstream
+SecureBootDefaultKeysDxe driver and a separate public fixture certificate. No host
+firmware/OEM key material is copied, and no installer enrollment policy is relaxed.
+Both volatile default databases pass the candidate preflight. Cold ISO resume found
+a real provider bug: cached `blkid -s PART_ENTRY_TYPE` returns empty for a valid ESP.
+The candidate now uses low-level `blkid -p` and separately checks its exit status;
+wrong types or failed probes (even with plausible output) refuse before mounting.
+The pinned a9aa45a test used an explicit probe-only shell bridge to continue without
+changing its recorded revision. It retained the root/LUKS identities, skipped
+pacstrap and passwords already configured, enrolled Microsoft/fixture OEM keys,
+created the exact ESP boot entry and reached ARCH_BOOTSTRAP=PASS / CONFIGURED.
+This remains test-assisted execution, not a fresh E2E run of the latest candidate.
+
+The virtual target then booted its signed UKI and accepted its LUKS passphrase.
+Independent BootCurrent/ESP-path and embedded UKI/kernel checks pass; kernel is
+7.2.11-arch1-1 and sbctl reports Secure Boot enabled with microsoft/builtin-db/KEK.
+Native services exposed `/etc` mode 0700 inherited from the installer umask during
+pacstrap -K; package extraction preserves an existing directory mode. Restoring only
+that directory to 0755 starts D-Bus/NetworkManager and connects the virtual NIC.
+The candidate now sets the target /etc directory explicitly and scopes umask 022
+to pacstrap, retaining private installer umask 077 outside it. BOOTSTRAPPED retry
+also repairs that directory without changing contained secret file permissions.
+
+The actual installer TPM function was exercised independently as asyraf against
+the pinned target: enrollment created a PCR7 token/keyslot 1 and retained recovery
+keyslot 0. A subsequent VM poweroff/start, with ISO/direct kernel removed and no
+passphrase or keyboard input, reached the same encrypted root and active network.
+Boot IDs differ (469b292d-a5ca-48dc-96db-162de6cc0085 ->
+c6d3f90c-1520-4fff-9a5d-4882ff21eba0). This proves virtual TPM auto-unlock for that
+fixture only. Its systemd 262 NvPCR initialization services still report failures;
+do not claim every TPM service GREEN or physical PCR7/recovery behavior proven.
+All 78 safe regression tests, ShellCheck and Bash syntax pass, covering the new
+low-level probe refusal and umask/directory/secret-permission recovery boundaries.
 
 **GAP / blockers:**
-- No fresh-UM3406GA end-to-end installer proof. Isolated virtual ISO preflight is
-  proven through native packages/accounts/signed UKIs; firmware enrollment, disk boot
-  and target hardware contracts remain pending. Further VM enrollment needs a firmware
-  fixture supplying trusted volatile OEM defaults; do not relax the installer policy.
+- No fresh-UM3406GA or latest-candidate E2E installer proof. Test-assisted virtual
+  ISO/resume/enrollment/signed boot and PCR7 auto-unlock are proven; physical firmware,
+  TPM recovery and hardware contracts remain pending. The VM's systemd NvPCR service
+  failures are separate from successful LUKS TPM unlock and remain unclassified.
 - Formatting interrupted before ROOT_READY cannot be safely inferred; resume refuses
   automatic formatting and requires explicit storage recovery.
 - Official `vault/scripts/bootstrap.sh` refuses existing recovery data and has no general
@@ -170,8 +206,8 @@ success through sudo and refusal for changed metadata/content. All 76 tests pass
 ISO, run candidate check/plan/install, inject recoverable failures and collect text/JSON
 reports after the required reboot and actual Openbox acceptance. Do not merge PR #92
 or declare 100% identity until relevant physical and security contracts pass.
-**Readiness estimate:** 65%, based on implemented orchestration, safe simulation and
-actual isolated ISO-to-signed-UKI execution,
+**Readiness estimate:** 70%, based on implemented orchestration, safe simulation and
+isolated ISO/resume/signed-boot/TPM execution with the explicit test assists above,
 not an end-to-end success rate. Existing workstation GREEN below remains its own evidence.
 
 ## Brave fullscreen mitigation (2026-10-17) — REPO COMMITTED / LIVE PROOF PENDING

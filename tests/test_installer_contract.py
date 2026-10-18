@@ -347,6 +347,7 @@ continue_iso
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             (root / 'etc').mkdir()
+            (root / 'etc').chmod(0o700)
             journal = root / 'journal'
             journal.mkdir()
             (journal / 'phase').write_text('ROOT_READY\n')
@@ -356,7 +357,7 @@ TARGET_ROOT={str(root)!r}
 NATIVE=(base)
 DISK=/dev/fake
 LUKS=/dev/fake2
-pacstrap() {{ echo PACSTRAP; }}
+pacstrap() {{ [[ $(umask) == 0022 ]] || exit 91; echo PACSTRAP; }}
 genfstab() {{ echo FSTAB; }}
 stage_source() {{ echo SNAPSHOT; }}
 arch-chroot() {{ echo CHROOT; }}
@@ -366,11 +367,38 @@ systemctl() {{ echo REBOOT; }}
 sgdisk() {{ exit 89; }}
 mkfs.ext4() {{ exit 90; }}
 continue_iso
+[[ $(umask) == 0077 ]] || exit 92
 '''))
             self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual((root / 'etc').stat().st_mode & 0o777, 0o755)
             self.assertEqual((journal / 'phase').read_text().strip(), 'CONFIGURED')
             self.assertEqual((root / 'etc/fstab').read_text(), 'FSTAB\n')
             self.assertLess(p.stdout.index('PACSTRAP'), p.stdout.index('CHROOT'))
+
+    def test_bootstrapped_retry_repairs_only_etc_directory_mode(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            etc, journal = root / 'etc', root / 'journal'
+            etc.mkdir(mode=0o700)
+            journal.mkdir()
+            secret = etc / 'shadow'
+            secret.write_text('test-only')
+            secret.chmod(0o600)
+            (journal / 'phase').write_text('BOOTSTRAPPED\n')
+            p = shell(iso(f'''
+JOURNAL={str(journal)!r}
+TARGET_ROOT={str(root)!r}
+DISK=/dev/fake
+LUKS=/dev/fake2
+pacstrap() {{ echo FALSE_PACKAGES; exit 90; }}
+arch-chroot() {{ return 52; }}
+continue_iso
+'''))
+            self.assertEqual(p.returncode, 52, p.stderr)
+            self.assertNotIn('FALSE_', p.stdout)
+            self.assertEqual(etc.stat().st_mode & 0o777, 0o755)
+            self.assertEqual(secret.stat().st_mode & 0o777, 0o600)
+            self.assertEqual((journal / 'phase').read_text(), 'BOOTSTRAPPED\n')
 
     def test_ambiguous_phase_fails_without_any_provider(self):
         for phase in ('LUKS_STARTED', 'LUKS_READY', 'ROOT_STARTED', 'bogus'):
@@ -1215,7 +1243,9 @@ lsblk() {{
 swapon() {{ :; }}
 blkid() {{
     case "$*" in
-        '-s PART_ENTRY_TYPE '*) echo c12a7328-f81f-11d2-ba4b-00a0c93ec93b ;;
+        '-p -s PART_ENTRY_TYPE '*)
+            if [[ $FAULT == parttype-probe ]]; then echo c12a7328-f81f-11d2-ba4b-00a0c93ec93b; return 93; fi
+            if [[ $FAULT == parttype ]]; then echo wrong-type; else echo c12a7328-f81f-11d2-ba4b-00a0c93ec93b; fi ;;
         '-s TYPE -o value /dev/fake1') echo vfat ;;
         '-s TYPE -o value /dev/mapper/cryptroot') echo ext4 ;;
         '-s PARTUUID -o value /dev/fake1') echo cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee ;;
@@ -1282,6 +1312,14 @@ mkfs.ext4() {{ echo FALSE_FORMAT; exit 99; }}
                 self.assertNotIn('CONTINUED_VERIFIED_TARGET', p.stdout)
                 self.assertNotIn('OPEN', calls)
                 self.assertNotIn('CLOSE', calls)
+
+    def test_non_esp_or_failed_low_level_partition_probe_never_mounts(self):
+        for fault in ('parttype', 'parttype-probe'):
+            with self.subTest(fault=fault):
+                p, calls = self.resume_fixture(fault)
+                self.assertNotEqual(p.returncode, 0)
+                self.assertNotIn('CONTINUED_VERIFIED_TARGET', p.stdout)
+                self.assertEqual(calls, '')
 
     def test_root_uuid_mismatch_closes_only_just_opened_mapping(self):
         p, calls = self.resume_fixture('root-uuid')

@@ -146,20 +146,23 @@ stage_source() {
 continue_iso() {
     local current
     current=$(cat "$JOURNAL/phase")
-    case "$current" in
-        ROOT_READY)
-            info 'Install/retry native packages with pacstrap'
-            if [[ -e $TARGET_ROOT/var/lib/pacman/db.lck || -L $TARGET_ROOT/var/lib/pacman/db.lck ]]; then
-                python3 "$REPO/scripts/installer/package_lock.py" "$TARGET_ROOT"
-            fi
-            pacstrap -K "$TARGET_ROOT" "${NATIVE[@]}" "${ISO_EXTRA[@]}"
-            genfstab -U "$TARGET_ROOT" > "$TARGET_ROOT/etc/fstab"
-            stage_source
-            phase BOOTSTRAPPED
-            ;;
-        BOOTSTRAPPED|CONFIGURED) ;;
+    case "$current" in ROOT_READY|BOOTSTRAPPED|CONFIGURED) ;;
         *) fail 'Interrupted formatting is ambiguous; manual storage recovery required. Resume never reformats.' ;;
     esac
+    # pacstrap -K creates /etc before filesystem is extracted. Native pacman
+    # preserves existing directory modes, so the installer's private umask must
+    # not make the system /etc inaccessible to service users or the operator.
+    install -d -m 0755 "$TARGET_ROOT/etc"
+    if [[ $current == ROOT_READY ]]; then
+        info 'Install/retry native packages with pacstrap'
+        if [[ -e $TARGET_ROOT/var/lib/pacman/db.lck || -L $TARGET_ROOT/var/lib/pacman/db.lck ]]; then
+            python3 "$REPO/scripts/installer/package_lock.py" "$TARGET_ROOT"
+        fi
+        (umask 022; pacstrap -K "$TARGET_ROOT" "${NATIVE[@]}" "${ISO_EXTRA[@]}")
+        genfstab -U "$TARGET_ROOT" > "$TARGET_ROOT/etc/fstab"
+        stage_source
+        phase BOOTSTRAPPED
+    fi
     arch-chroot "$TARGET_ROOT" /usr/bin/bash /opt/arch-blueprint-install/scripts/installer/target.sh "$DISK" "$LUKS"
     phase CONFIGURED
     info 'ARCH_BOOTSTRAP=PASS; firmware and first boot required; NOT yet READY'
@@ -279,13 +282,15 @@ resume_iso() {
     fi
     prepare_mountpoint
     iso_track_resources
-    local selected root_uuid revision current temporary expected_esp expected_luks parent
+    local selected root_uuid revision current temporary expected_esp expected_luks parent esp_type
     lsblk -o NAME,PATH,SIZE,PARTLABEL,PARTUUID,FSTYPE,MOUNTPOINTS
     read -r -p 'Existing Blueprint ESP partition path (resume only): ' selected
     [[ -n $selected ]] || fail 'Resume ESP not selected'
     ESP=$(readlink -f -- "$selected")
     is_block "$ESP" && [[ $(lsblk -dnro TYPE "$ESP") == part ]] || fail 'Resume requires an ESP partition'
-    [[ $(blkid -s PART_ENTRY_TYPE -o value "$ESP") == c12a7328-f81f-11d2-ba4b-00a0c93ec93b ]] || fail 'Not an EFI system partition'
+    # PART_ENTRY_TYPE belongs to low-level probing, not the cached filesystem view.
+    esp_type=$(blkid -p -s PART_ENTRY_TYPE -o value "$ESP") || fail 'Cannot probe EFI partition type'
+    [[ $esp_type == c12a7328-f81f-11d2-ba4b-00a0c93ec93b ]] || fail 'Not an EFI system partition'
     [[ $(blkid -s TYPE -o value "$ESP") == vfat ]] || fail 'ESP is not vfat'
     parent=$(lsblk -dnro PKNAME "$ESP")
     DISK=/dev/${parent##*/}
