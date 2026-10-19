@@ -2,7 +2,7 @@
 
 ## Ringkasan untuk operator — 19 Oktober 2026
 
-**Pengujian19Oktober: pc status/kontrol diterima dan dicatat helpme; kualitas mic/BT/kamera serta startx/reboot tetap terbuka. HP USB kini diterima setelah bug pemeriksa kesiapan diperbaiki: gambar, klik/scroll/ketik, OFF/ON dan tutup× berhasil; proses kembali OFF. Berikutnya Live Captions ON dengan panel tampil, isi teks belum diterima; sedang uji satu bahasa ucapan dahulu. Tidak mengubah mode kritikal untuk pengujian ini.**
+**Handoff19Oktober: pc status/kontrol diterima dan dicatat helpme; kualitas mic/BT/kamera serta startx/reboot tetap terbuka. HP USB diterima setelah bug pemeriksa kesiapan diperbaiki: gambar, klik/scroll/ketik, OFF/ON dan tutup× berhasil; proses kembali OFF. Live Captions juga OFF: operator menjelaskan teks tertinggal3–4detik ditambah kesalahan kata. Belum ada tuning atau benchmark baru yang selesai; berikutnya ukur offline sebelum memperbaiki. Prompt sesi baru ada di [docs/33-zenbook-session-handoff.md](33-zenbook-session-handoff.md). Rencana shortcut Copilot/AltGr dicatat; event tombol dan pembagian ON/OFF belum diputuskan, rc.xml belum diubah.**
 
 **Tidak perlu mempertahankan telepon/download. NumberPad, IR, tampilan F8, cleaner dan output pc-health sudah berhasil diuji. Keyring Spotify: pilihan sudah terenkripsi + otomatis via TPM; sudah diterima: Spotify/Brave masuk tanpa form GNOME.**
 
@@ -41,7 +41,7 @@ Kebijakan terbaru19Oktober: OCR dan HP USB sudah diterima, pc status/kontrol jug
 | Cast | Saat ada TV Miracast: `cast on`, pilih penerima, cek gambar/suara dan `cast off` | Receiver/P2P nyata, audio manual, kelancaran/sinkronisasi |
 | OCR — selesai uji utama | Hasil teks campuran gambar diterima19Oktober, helpme ditambah; tidak perlu mengulang uji Story | File/Escape dan kualitas input lain tetap observasi; bukan jaminan semua gambar terbaca |
 | HP USB — selesai uji utama | Redmi12 dan izin Android diterima; bug syarat log lama diperbaiki,13uji PASS. Uji ulang gambar/klik/scroll/ketik/× diterima; native HP=OFF, worker/2child gone. Helpme ditambah; Issue113 | HP lain, cabut-pasang USB, otorisasi PC baru dan latensi/sesi panjang tetap observasi |
-| Live Captions | ON/panel tampil, tetapi podcast penuh Indonesia tetap menghasilkan teks melenceng. Routing monitor ke sink aktif terbukti; contoh salah-versus-ucapan diminta sebelum tuning | Akurasi GAGAL, amplitudo/ASR/bahasa perlu dibedakan; OFF/× dan acceptance belum ditutup; no helpme/G |
+| Live Captions | Panel/teks tampil pada uji, sekarang OFF. Klarifikasi operator: teks tertinggal3–4detik ditambah kata kurang presisi; belum diperbaiki. Ukur timing/akurasi offline sebelum tuning | Routing topology terbukti, kualitas/latensi belum diterima; OFF/× acceptance tetap terpisah; no helpme/G |
 | Speaker AI | Bandingkan `ai speaker off/on` pada percakapan; akhiri OFF bila mendengar musik | Kualitas/latensi suara nyata |
 | Bingkai kamera | Camera AI +`ai bingkai on`, gerak kecil/lalu cepat; OFF mengembalikan sudut penuh | Respons/jitter/natural; terakhir masih kurang nyaman |
 | Kamera AI | Bandingkan `ai kamera on/off`, rambut/bahu/jari dan gerak kamera; nanti satu panggilan singkat | Bokeh akhir, latar lolos sesaat, kualitas/latensi call |

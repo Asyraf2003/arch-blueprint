@@ -2,7 +2,7 @@
 
 Updated: 2026-10-19
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR FEATURE TESTS
-Status: HP USB ACCEPTED / CAPTIONS INDONESIAN CONTENT FAILED / EXAMPLE REQUESTED
+Status: SESSION HANDOFF READY / HP USB ACCEPTED / CAPTIONS OFF / CAPTION FIX NOT IMPLEMENTED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -18,6 +18,12 @@ Prove that a fresh Arch installation can be rebuilt into the accepted Personal A
 without depending on undocumented state or chat history.
 
 ## OPERATOR CHECKPOINT — READ THIS FIRST
+
+- SESSION HANDOFF19Oct: operator asks whether to change sessions before continuing, and requests future Openbox shortcuts for existing on/off CLIs using the Copilot key and AltGr (example Copilot+C for camera ON). Recommend a new session at this boundary; restart prompt is docs/33-zenbook-session-handoff.md. This turn changes documentation only: no rc.xml, CLI, model, package or live-device change. Actual emitted Copilot/AltGr events and final ON/OFF/chord semantics are UNKNOWN and must be checked with official ASUS/Microsoft/kernel/Openbox references plus a bounded manual key test before choosing bindings. Preserve existing Fx/F8/Fn+Esc/gestures and live-only SUPER+A AppFlowy; never overwrite full live rc.xml. Work/idle group profiles were examples, not an implementation request.
+
+- CURRENT CAPTION BOUNDARY19Oct: last read-only queries show ai teks OFF and HP OFF. No caption tuning implemented and no completed new offline timing/accuracy benchmark. Partial public FLEURS fixture attempt at ~/.local/state/arch-blueprint/captions-latency-proof.fg_pgxm9 has no fixtures.json; previous download session no longer exists. Do not claim verified samples or a benchmark result, and do not rerun it just to confirm history. Active branch fix/zenbook-caption-latency starts at ad3a87d (draft PR114); current checkpoint is documentation only. Resume latency/accuracy measurement with existing native provider and bounded public speech, then select the smallest justified change. HP accepted proof and helpme remain valid; no repeat HP test required.
+
+- LATEST CAPTIONS CLARIFICATION19Oct: operator explains captions correspond to speech3–4seconds earlier, plus some imprecise words; do NOT treat the entire earlier mismatch as unrelated fabricated content or proven wrong-language routing. Current code explicitly FIRST4s/STEP2s/WINDOW6s, base-q5_1 multilingual59,707,625bytes (NOT tiny), CPU2threads, single inference/latest ring/no queue. Authorized ai teks off completed cleanly for offline latency/accuracy comparison; operator need not keep podcast playing. Investigate timing/decoder tradeoffs with public speech/native CLI before selecting source/model changes; no user audio capture/transcript publication or automatic critical-device switch. Google FLEURS official repo metadata now found: revision70bb2e84b976b7e960aa89f1c648e09c59f894dd has data/id_id/test.tsv and audio/test.tar.gz. Viewer API500 and old fleurs.py404 are source-access failures, not hardware/recognizer proof; use bounded official pinned raw samples, no dataset SDK/framework install. HP Issue113 published as draftPR114/ad3a87d,4/4CI PASS private hp-ready-proof.62h3zpfk/ci.json. HP/help runtime accepted/deployed; new work branch fix/zenbook-caption-latency stacks on114. Caption content/lifecycle not yet accepted,38/59 parity unchanged.
 
 - CAPTIONS RESULT19Oct: real full-Indonesian podcast still produces text not matching speech. Do NOT claim single-language acceptance or tune the model/language blindly. Native graph shows owned blueprint_live_captions RUNNING linked to native analog Audio/Sink RUNNING with4playback links, no mic source; that proves routing topology, not amplitude/recognition. Panel/worker ON, content accuracy FAILED. Requested one short displayed-versus-spoken sentence pair from operator (not a recording/full transcript); await it to discriminate language/ASR error. No user transcript read or saved by agent, no caption helpme/G. Finish publishing already accepted HP fix independently; preserve current audio/camera/pc mode.
 
@@ -437,7 +443,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-HP USB accepted/OFF/owned cleanup proven/helpme deployed; finish Issue113 PR stacked on112 and inspect CI without retest. Active Live Captions ON has FAILED accuracy on full-Indonesian podcast; await short wrong-text versus spoken example before selecting ASR/language repair. Routing topology monitor->native sink RUNNING is proven, amplitude/recognition not. Do not publish user's transcript/record extra audio, no captions helpme/G. Remaining speaker AI/framing/eye/Cast plus final camera/mic-headset quality.38/59 (~64%) parity,5installed U candidates pending. Preserve pc/native state; reconstruction unproven/no measured instant-ready percentage; no auto merge/reboot.
+Hand off using docs/33-zenbook-session-handoff.md, then resume Live Captions latency/accuracy review on fix/zenbook-caption-latency. Caption and HP are OFF; draft PR114/ad3a87d already published with4CI PASS, so do not repeat its publication/testing. Operator clarified text trails matching speech by3–4s plus word errors; the earlier request for a mismatched sentence pair and earlier ON status are superseded. No completed new public-sample benchmark or caption fix yet. Measure existing FIRST4s/STEP2s/WINDOW6s/base-q5_1/CPU2 behavior offline before changing window/decoder/model; no user recording/transcript collection. Future Copilot/AltGr shortcuts require actual key-event identification and final chord/action policy first; no rc.xml changes yet. Remaining speaker AI/framing/eye/Cast plus final camera/mic-headset quality.38/59 (~64%) parity,5installed U candidates pending; no captions helpme/G. Preserve pc/native state; reconstruction unproven/no measured instant-ready percentage; no auto merge/reboot.
 
 ## PROOF REQUIRED TO CLOSE PROJECT BASELINE
 
