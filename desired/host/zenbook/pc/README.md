@@ -73,10 +73,10 @@ reviewed replacement owns it. Do not remove the fallback while AI is active.
 
 ## Evidence
 
-Eleven private tests cover missing-marker policy, query-only behavior, broken
+Twelve private tests cover missing-marker policy, query-only behavior, broken
 feature scripts, partial failure/remaining branches, repeated default, damaged
 mode recovery, saved experimental selections, startx policy, symlink refusal,
-exact native worker stop with a foreign process left alive, and all activation
+exact native worker stop with a foreign process left alive, orphan-caption refusal, and all activation
 gates. Activation-gate tests deny subprocess execution and use private HOME/
 config/runtime: a fixture path error must fail before touching live providers.
 An initial fixture mistake is recorded in CURRENT_STATE; its accidental workers
