@@ -218,4 +218,10 @@ Keyring aplikasi : terbuka otomatis; scan wajah atau password pembuka aplikasi t
 OCR
 ocr layar : pilih area layar, salin tulisannya ke clipboard
 ocr <file> : ambil tulisan dari gambar; tempel dengan Ctrl+V
+
+MODE PC
+pc : status fitur kritikal, auto/manual dan on/off
+pc default : mic/speaker asli, kamera fisik, lampu keyboard manual F4
+pc ai : mulai eksperimen seperti startx; auto aktif, efek manual OFF
+Mode : tersimpan setelah startx/reboot; tutup sumber Camera AI bila masih dipakai
 HELP

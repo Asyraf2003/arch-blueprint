@@ -98,7 +98,9 @@ then proves the actual installed ADB private-loopback ownership, absent-USB
 selection, scrcpy failure, cleanup and refusal to auto-spawn a replacement. No
 physical phone access. The native proof is not a deployment/CI/root hook.
 
-Operator is busy and explicitly defers testing; do not re-ask now. Later:
+The operator resumed feature testing on19October. Phone/data-cable readiness is
+the first gate; do not access a phone or start ADB before the chosen test setup.
+Proceed one step at a time:
 
 - Connect one Android with a data USB cable; unlock it and enable USB debugging.
   `hp on`; approve the computer on the phone. If initial ON says unauthorized,
