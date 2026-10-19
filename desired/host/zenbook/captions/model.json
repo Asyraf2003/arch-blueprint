@@ -7,5 +7,5 @@
   "size": 59707625,
   "license": "MIT",
   "language": "auto; multilingual; no translation",
-  "runtime": "CPU,2threads,no NPU"
+  "runtime": "CPU,4threads,no NPU"
 }

@@ -8,7 +8,8 @@ masuk, bukan tracker tambahan.
 Lanjutkan proyek Asyraf2003/arch-blueprint untuk ASUS Zenbook UM3406GA.
 Worktree: /home/asyraf/projects/arch-blueprint-features
 Branch: fix/zenbook-caption-latency, bertumpuk di fix/zenbook-hp-readiness
-(draft PR114, commit ad3a87d). Jangan pindah ke main atau menghapus worktree.
+(parent draft PR114, commit ad3a87d; handoff dc3425e). Jangan pindah ke main
+atau menghapus worktree. Baca CURRENT_STATE untuk publikasi kandidat terbaru.
 
 Baca AGENTS.md, PROJECT_DOCTRINE.md dan checkpoint TERATAS CURRENT_STATE.md,
 lalu docs/32-zenbook-feature-checklist.md. Baca bagian runbook21 dan provider
@@ -18,16 +19,23 @@ ulang atau mengikuti status ON/permintaan uji lama yang sudah digantikan.
 Pekerjaan aktif: perbaiki Live Captions `ai teks on/off`. Operator menjelaskan
 teks biasanya sesuai ucapan 3–4 detik sebelumnya, ditambah kesalahan kata.
 Jangan menyimpulkan semua teks halusinasi atau salah routing/bahasa.
-HP dan caption terakhir sudah OFF; pengguna tidak perlu terus memutar video.
-Belum ada perbaikan caption atau hasil benchmark baru yang selesai.
+HP diterima dan caption OFF; pengguna tidak perlu terus memutar video.
+Kandidat perbaikan kini sudah terpasang OFF dengan bukti offline selesai;
+belum diterima pada video nyata. PC aktual DEFAULT dipertahankan.
 
 Baca desired/host/zenbook/bin/zenbook-captions dan captions/README.md.
-Existing: base-q5_1 multilingual ~57MiB (bukan tiny), CPU 2 thread,
-FIRST=4s, STEP=2s, WINDOW=6s, satu inference dan ring terbaru tanpa antrean.
-Ukur timing/akurasi offline dengan audio publik berlisensi sebelum memilih
-tuning. Jangan asal mengecilkan window/mengganti model atau menambah framework.
-Fixture FLEURS privat sebelumnya belum selesai/terverifikasi; rincian kegagalan
-dan lokasi ada di CURRENT_STATE. Jangan menyebutnya benchmark yang sudah lulus.
+Model tetap base-q5_1 multilingual ~57MiB (bukan tiny), CPU 4 thread,
+FIRST=3s, STEP=1s minimum, WINDOW=6s, konteks native0, satu inference/ring terbaru
+tanpa antrean.21tes PASS;12sampel publik FLEURS (enam holdout) memberi perbaikan
+kecil WER ID40,7→37,0%/EN11,5→8,0%; replay decoder teks pertama5,58→4,54detik.
+Gunakan bukti captions-latency-v2.xu5mcabs; jangan ulang benchmark/tes diterima.
+Model small percobaan tidak dipasang karena lebih lambat. Kesalahan kata masih
+banyak; jangan mengklaim akurasi/lag video diterima atau menambah helpme/G.
+Fixture lama captions-latency-proof.fg_pgxm9 tetap gagal/bukan benchmark valid.
+Sandbox agent menolak IPC PipeWire; file deployment OFF memakai query/proses,
+bukan proof routing baru. PC default aktual bukan AI snapshot lama. Tunggu
+pilihan operator untuk uji via pc ai di terminalnya; itu menginisialisasi kamera
+AI/keyboard AUTO, jadi jangan beralih otomatis. Detail/backups di CURRENT_STATE.
 Jangan merekam audio pengguna, mengambil transcript/clipboard pribadi, atau
 mengubah mic/speaker/camera/keyboard/mode PC demi pengujian offline.
 

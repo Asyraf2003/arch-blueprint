@@ -24,7 +24,7 @@ ASSETS = Path.home()/'bin/.teks'
 MODEL = ASSETS/'ggml-base-q5_1.bin'
 MODEL_SHA = '422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898'
 NODE = 'blueprint_live_captions'
-RATE, WINDOW, FIRST, STEP = 16000, 6, 4, 2
+RATE, WINDOW, FIRST, STEP = 16000, 6, 3, 1
 MAX_BYTES = RATE*2*WINDOW
 
 
@@ -107,8 +107,8 @@ def monitor(items, pid):
 
 
 def asr_args():
-    return ['whisper-cli', '-m', str(MODEL), '-f', '-', '-ng', '-t', '2', '-l', 'auto',
-            '-nt', '-np', '-nf', '-bo', '1', '-bs', '1', '-mc', '0', '-sns', '-ac', '512',
+    return ['whisper-cli', '-m', str(MODEL), '-f', '-', '-ng', '-t', '4', '-l', 'auto',
+            '-nt', '-np', '-nf', '-bo', '1', '-bs', '1', '-mc', '0', '-sns', '-ac', '0',
             '-otxt', '-of', '-']
 
 
@@ -315,7 +315,7 @@ def worker(root, token):
 
 
 def usage():
-    print('ai teks on/off : teks lokal dari audio aplikasi, bukan mic\nTanpa argumen: keadaan dan petunjuk. Bawaan OFF, tanpa autostart.\nBahasa otomatis, bukan terjemahan. Jendela 6 detik terakhir dapat direvisi.\nTidak menyimpan audio/transkrip; CPU 2 thread, bukan NPU.')
+    print('ai teks on/off : teks lokal dari audio aplikasi, bukan mic\nTanpa argumen: keadaan dan petunjuk. Bawaan OFF, tanpa autostart.\nBahasa otomatis, bukan terjemahan. Jendela 6 detik terakhir dapat direvisi.\nTidak menyimpan audio/transkrip; CPU 4 thread, bukan NPU.')
 
 
 def run(args):

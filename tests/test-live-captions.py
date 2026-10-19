@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import wave
 from unittest.mock import Mock, patch
@@ -75,9 +76,67 @@ class CaptionContracts(unittest.TestCase):
 
     def test_asr_has_explicit_memory_output_cpu_and_no_history(self):
         args=cap.asr_args()
-        for option,value in [('-f','-'),('-of','-'),('-t','2'),('-l','auto')]:self.assertEqual(args[args.index(option)+1],value)
+        for option,value in [('-f','-'),('-of','-'),('-t','4'),('-l','auto'),('-ac','0')]:self.assertEqual(args[args.index(option)+1],value)
         self.assertIn('-otxt',args);self.assertIn('-ng',args);self.assertNotIn('-tr',args)
         self.assertNotIn('-oj',args);self.assertNotIn('--save-audio',args)
+
+    def decode_fixture(self, inference_seconds, reset_during_asr=False):
+        # Exercise the actual decoder with continuous capture and a slow child,
+        # without initializing Engine (which would start native pw-record).
+        now=[0.0]; calls=[]; published=[]
+        engine=object.__new__(cap.Engine)
+        engine.ring=cap.Ring();engine.lock=threading.Lock()
+        engine.error=None;engine.asr=None
+        def advance(seconds):
+            now[0]+=seconds
+            engine.ring.append(b'\0\4'*round(seconds*cap.RATE))
+        class Halt:
+            stopped=False
+            def is_set(self):return self.stopped
+            def wait(self, seconds):
+                if now[0]>15:self.stopped=True
+                if self.stopped:return True
+                advance(seconds);return False
+        engine.halt=Halt()
+        def publish(text, status):
+            published.append((now[0],text))
+            if len(published)==3:engine.halt.stopped=True
+        engine.publish=publish
+        def child(args):
+            process=Mock();process.returncode=0;process.poll.return_value=0
+            def communicate(wav, timeout):
+                with wave.open(io.BytesIO(wav)) as stream:
+                    calls.append((now[0],stream.getnframes()/cap.RATE))
+                advance(inference_seconds)
+                if reset_during_asr and len(calls)==1:engine.ring.reset()
+                return b'public fixture',b''
+            process.communicate.side_effect=communicate
+            return process
+        with patch.object(cap.time,'monotonic',side_effect=lambda:now[0]), \
+                patch.object(cap,'child',side_effect=child):
+            engine.decode()
+        self.assertIsNone(engine.error)
+        self.assertIsNone(engine.asr)
+        return calls,published
+
+    def test_first_caption_and_cadence_without_shortening_context(self):
+        calls,published=self.decode_fixture(.25)
+        self.assertLess(published[0][0],3.5)  # Old FIRST=4 fails this boundary.
+        self.assertGreaterEqual(calls[0][1],3)
+        self.assertLess(calls[1][0]-calls[0][0],1.2)  # Old STEP=2 fails.
+
+    def test_slow_inference_reads_latest_ring_without_a_queue(self):
+        calls,published=self.decode_fixture(2.5)
+        self.assertEqual(len(calls),3)
+        for previous,current in zip(calls,calls[1:]):
+            self.assertGreaterEqual(current[0]-previous[0],2.5)
+            self.assertLess(current[0]-previous[0],2.7)
+        self.assertAlmostEqual(calls[-1][1],6)
+        self.assertEqual(len(published),3)
+
+    def test_route_change_during_inference_discards_stale_result(self):
+        calls,published=self.decode_fixture(.25,reset_during_asr=True)
+        self.assertGreaterEqual(published[0][0]-calls[0][0],3)
 
     def test_stale_or_reused_pid_is_not_alive(self):
         record=dict(pid=4,start='x',token='a'*32,argv=['python',cap.SCRIPT,'_worker','/fixture','a'*32])
@@ -109,7 +168,8 @@ class CaptionContracts(unittest.TestCase):
             start.assert_not_called()
 
     def test_dispatch_preserves_returncode_and_never_initializes_mic(self):
-        with patch.object(ai,'CAPTIONS',Path(__file__)),patch.object(ai.os,'access',return_value=True), \
+        with tempfile.TemporaryDirectory() as config,patch.dict(os.environ,XDG_CONFIG_HOME=config), \
+                patch.object(ai,'CAPTIONS',Path(__file__)),patch.object(ai.os,'access',return_value=True), \
                 patch.object(ai.subprocess,'run',return_value=Mock(returncode=9)) as call:
             self.assertEqual(ai.run(['teks','on']),9)
             call.assert_called_once_with([str(Path(__file__)),'on'],check=False)
