@@ -1,8 +1,8 @@
 # Critical-device bypass
 
 `pc` shows selected mode and usage. `pc default` bypasses the experiment layer
-for microphone, speaker, RGB camera and keyboard lighting. `pc ai` restores the
-experiment choices observed before bypass. Existing experiment behavior remains
+for microphone, speaker, RGB camera and keyboard lighting. `pc ai` starts the
+critical-device experiment layer like a fresh startx. Experiment behavior remains
 the initial mode when there is no marker; this is the operator's explicit policy,
 not a request to enable every AI effect. `pc default` persists until `pc ai`,
 including across startx/reboot. No package removal, OS reset or new service.
@@ -25,20 +25,30 @@ DEFAULT:
   Query/OFF/recovery remain available. `pc-health` shows selected mode and DEFAULT
   verification; failed recovery returns UNAVAILABLE, never a false PASS.
 
-AI restores only previously observed ON effects; it does not turn on every effect.
-The startx hook retains existing AI-mode behavior (kbd auto and on-demand Camera
-AI broker). In DEFAULT the same hook enforces bypass. Existing browser/call apps
+AI and the AI-mode startx hook use the same initialization, including when AI
+is already selected:
+- Stop prior critical-device effects and verify the native bypass first.
+- Start keyboard AUTO and a fresh on-demand Camera AI broker: blur ON, framing
+  and eye correction OFF. The broker opens RGB capture only when an app uses it.
+- Leave AI mic/speaker, OEM speaker tuning and live captions OFF. These manual
+  effects, framing and eye correction need their usual individual ON commands.
+- Preserve native volume/mute. Do not reset wallpaper, Night Light, networking,
+  authentication or other unrelated settings; their existing owners remain.
+
+In DEFAULT the startx hook enforces bypass. Existing browser/call apps
 may need their camera reopened and physical `USB2.0 FHD UVC WebCam` selected in
 DEFAULT, `Camera AI` in AI mode. An already open file descriptor cannot be
 transparently redirected to another camera by V4L2. Use mode switches between
 calls; manual invocation is an explicit routing/worker change.
 
 State: `${XDG_CONFIG_HOME:-~/.config}/arch-blueprint/pc-mode` stores `ai` or
-`default`,0600. `${XDG_STATE_HOME:-~/.local/state}/arch-blueprint/pc/resume.json`
-remembers experiment ON/OFF choices, not audio/image data. Repeating DEFAULT
-keeps the original resume choices. Unknown/broken hardware/controllers may
-prevent restoration; review the reported error. DEFAULT intent remains saved
-on failure and independent branches are still attempted. No background manager
+`default`,0600. No saved ON/OFF snapshot is consumed or created. An obsolete
+`${XDG_STATE_HOME:-~/.local/state}/arch-blueprint/pc/resume.json` from the first
+candidate is ignored and left untouched; it is not a reconstruction input.
+Unknown/broken hardware/controllers may prevent startup; review the reported
+error. Failed AI startup attempts the independent native bypass again; DEFAULT
+intent remains saved and an incomplete recovery is reported as UNAVAILABLE.
+DEFAULT branches are still attempted independently. No background manager
 or claim of transactional restoration of every unrelated OS setting.
 
 ## Reconstruct, apply and verify
@@ -51,8 +61,8 @@ or claim of transactional restoration of every unrelated OS setting.
    `install -m0600 camera-ai.rules camera-default.rules ~/bin/.pc/`
    `pc` verifies their compiled-in SHA values before changing native rules.
 3. Keep the original camera/model/IR/Howdy setup from its existing lifecycle.
-   On a new install default policy for this operator is AI mode; no secret resume
-   file is required. For a chosen persistent bypass run `pc default`.
+   On a new install initial policy for this operator is AI mode; no prior effect
+   state is required. For a chosen persistent bypass run `pc default`.
 4. Check `pc` (DEFAULT verifies actual device/routes/absence of owned DSP),
    `pc-health --features`, native mic/vol and camera/keyboard behavior. Do not
    capture operator media merely for deployment proof.
@@ -61,8 +71,9 @@ The controller changes only the existing `/etc/udev/rules.d/71-zenbook-camera-ai
 through native sudo install/mv/udevadm. It refuses a rule that matches neither
 pinned variant, touches identified onboard RGB nodes only and retains IR policy.
 Failed DEFAULT does not automatically re-enable AI. Retry DEFAULT after resolving
-the reported device/ownership condition. `pc ai` is explicit recovery to the
-prior experimental choices, with honest failure if an effect cannot restart.
+the reported device/ownership condition. `pc ai` explicitly restarts the automatic
+experiment owners with manual effects OFF, and reports failure if startup or
+its fallback cannot complete. Repeating `pc ai` resets this same critical scope.
 
 For deployment rollback: enter DEFAULT first; compare current CLI, assets,
 autostart and receipts against the deployment hashes, restore only matching
@@ -73,14 +84,19 @@ reviewed replacement owns it. Do not remove the fallback while AI is active.
 
 ## Evidence
 
-Twelve private tests cover missing-marker policy, query-only behavior, broken
+Sixteen private tests cover missing-marker policy, query-only behavior, broken
 feature scripts, partial failure/remaining branches, repeated default, damaged
-mode recovery, saved experimental selections, startx policy, symlink refusal,
-exact native worker stop with a foreign process left alive, orphan-caption refusal, and all activation
+mode recovery, ignored old snapshots, identical AI/startx initialization,
+repeated AI/manual-effect reset, startup failure/fallback and failed fallback,
+symlink refusal, exact native worker stop with a foreign process left alive,
+orphan-caption refusal, and all activation
 gates. Activation-gate tests deny subprocess execution and use private HOME/
 config/runtime: a fixture path error must fail before touching live providers.
 An initial fixture mistake is recorded in CURRENT_STATE; its accidental workers
 were explicitly stopped and the prior native state restored. Native device proof
 covers real DEFAULT, feature-CLI-unavailable fallback, direct RGB permission/IR
-protection, AI activation refusal and return to prior AI selections without
-recording. Actual next-startx/reboot and app/device quality remain operator tests.
+protection and AI activation refusal without recording. The earlier native
+roundtrip restored prior selections and does NOT prove the corrected fresh-start
+semantics. This correction is tested in private fixtures and only the CLI file
+is materialized: the operator is remote, so no host mode switch/provider restart
+is performed. Actual mode/startx/reboot and app/device acceptance remain pending.

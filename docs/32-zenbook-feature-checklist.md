@@ -2,7 +2,7 @@
 
 ## Ringkasan untuk operator — 19 Oktober 2026
 
-**Prioritas19Oktober: `pc default` / `pc ai` untuk jalur kritikal sudah terpasang dan lolos native proof, menunggu uji Anda. Bawaan eksperimen tetap; DEFAULT bypass mic/speaker/kamera/keyboard dan bertahan sampai pc ai. OCR sudah diterima dan dicatat di helpme. Antrean tujuh fitur lain ditunda selama jalur pemulihan ini diselesaikan.**
+**Prioritas19Oktober: jalur kritikal `pc default` / `pc ai`. Bawaan tetap eksperimen; DEFAULT bypass mic/speaker/kamera/keyboard dan bertahan sampai pc ai. Koreksi terbaru: pc ai seperti awal startx, mengaktifkan auto keyboard/kamera sesuai pemakaian dan memulai efek manual dalam keadaan OFF; bukan memulihkan pilihan lama. Koreksi lolos16uji terisolasi; tidak menjalankan pergantian mode/perangkat karena Anda sedang remote. Native proof kandidat sebelumnya hanya membuktikan bypass, bukan perilaku startup yang dikoreksi. Penerimaan penggunaan nyata masih menunggu. OCR sudah diterima dan dicatat di helpme. Antrean fitur lain ditunda.**
 
 **Tidak perlu mempertahankan telepon/download. NumberPad, IR, tampilan F8, cleaner dan output pc-health sudah berhasil diuji. Keyring Spotify: pilihan sudah terenkripsi + otomatis via TPM; sudah diterima: Spotify/Brave masuk tanpa form GNOME.**
 

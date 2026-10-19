@@ -19,28 +19,73 @@ class Mode(unittest.TestCase):
   self.assertFalse(m.MODE.exists())
  def test_default_survives_broken_effect_scripts_and_runs_independent_paths(self):
   done=[]
-  with patch.object(m,'snapshot',return_value={'mic':True,'speaker':False}),patch.object(m,'call',side_effect=RuntimeError('broken script')),patch.object(m,'stop_native',side_effect=lambda:done.append('worker')),patch.object(m,'cleanup_camera',side_effect=lambda:done.append('camera-node')),patch.object(m,'native_audio',side_effect=lambda k:done.append(k)),patch.object(m,'camera_rule',side_effect=lambda mode:done.append(mode)),patch.object(m,'verify_default'):
+  with patch.object(m,'call',side_effect=RuntimeError('broken script')),patch.object(m,'stop_native',side_effect=lambda:done.append('worker')),patch.object(m,'cleanup_camera',side_effect=lambda:done.append('camera-node')),patch.object(m,'native_audio',side_effect=lambda k:done.append(k)),patch.object(m,'camera_rule',side_effect=lambda mode:done.append(mode)),patch.object(m,'verify_default'):
    # Provider errors are represented by the CLI's Unavailable/OSError contract.
    m.call.side_effect=m.Unavailable('broken effect script');m.default_mode()
   self.assertEqual(done,['worker','camera-node','source','sink','default']);self.assertEqual(m.mode(),'default')
-  self.assertEqual(m.read(m.STATE/'resume.json'),{'mic':True,'speaker':False})
+  self.assertFalse((m.STATE/'resume.json').exists())
  def test_partial_failure_does_not_skip_speaker_or_erase_default_intent(self):
   done=[]
-  with patch.object(m,'snapshot',return_value={}),patch.object(m,'call',return_value=''),patch.object(m,'stop_native',side_effect=m.Unavailable('failed')),patch.object(m,'cleanup_camera'),patch.object(m,'native_audio',side_effect=lambda k:done.append(k)),patch.object(m,'camera_rule'),patch.object(m,'verify_default'):
+  with patch.object(m,'call',return_value=''),patch.object(m,'stop_native',side_effect=m.Unavailable('failed')),patch.object(m,'cleanup_camera'),patch.object(m,'native_audio',side_effect=lambda k:done.append(k)),patch.object(m,'camera_rule'),patch.object(m,'verify_default'):
    with self.assertRaises(m.Unavailable):m.default_mode()
   self.assertEqual(done,['source','sink']);self.assertEqual(m.mode(),'default')
- def test_repeat_default_keeps_original_experiment_choices(self):
-  m.atomic(m.MODE,'default\n');m.atomic(m.STATE/'resume.json','{"mic":true}\n')
-  with patch.object(m,'snapshot',side_effect=AssertionError('overwrite')),patch.object(m,'call'),patch.object(m,'stop_native'),patch.object(m,'cleanup_camera'),patch.object(m,'native_audio'),patch.object(m,'camera_rule'),patch.object(m,'verify_default'):m.default_mode()
-  self.assertEqual(m.read(m.STATE/'resume.json'),{'mic':True})
+ def test_repeat_default_does_not_consume_or_change_obsolete_resume_state(self):
+  m.atomic(m.MODE,'default\n');m.atomic(m.STATE/'resume.json','obsolete invalid JSON')
+  with patch.object(m,'call'),patch.object(m,'stop_native'),patch.object(m,'cleanup_camera'),patch.object(m,'native_audio'),patch.object(m,'camera_rule'),patch.object(m,'verify_default'):
+   m.default_mode();m.default_mode()
+  self.assertEqual((m.STATE/'resume.json').read_text(),'obsolete invalid JSON')
  def test_corrupt_mode_can_still_select_recovery(self):
   m.atomic(m.MODE,'damaged')
-  with patch.object(m,'snapshot',side_effect=AssertionError('snapshot')),patch.object(m,'call'),patch.object(m,'stop_native'),patch.object(m,'cleanup_camera'),patch.object(m,'native_audio'),patch.object(m,'camera_rule'),patch.object(m,'verify_default'):m.default_mode()
+  with patch.object(m,'call'),patch.object(m,'stop_native'),patch.object(m,'cleanup_camera'),patch.object(m,'native_audio'),patch.object(m,'camera_rule'),patch.object(m,'verify_default'):m.default_mode()
   self.assertEqual(m.mode(),'default')
- def test_ai_restores_only_prior_enabled_choices(self):
-  m.atomic(m.MODE,'default\n');m.atomic(m.STATE/'resume.json','{"mic":true,"speaker":false,"kamera":true}\n');calls=[]
-  with patch.object(m,'camera_rule'),patch.object(m,'call',side_effect=lambda *args,**kw:calls.append(tuple(str(x) for x in args))):m.ai_mode()
-  self.assertEqual(m.mode(),'ai');self.assertEqual([x[1:] for x in calls],[('mic','on'),('kamera','on')])
+ def test_ai_and_startx_reset_manual_effects_and_start_only_automatic_owners(self):
+  old='{"mic":true,"speaker":true,"audio":true,"teks":true,"bingkai":true,"mata":true,"kamera":false,"kbd":false}\n'
+  for initial,args in [('default',['ai']),('ai',['ai']),('ai',['_session'])]:
+   with self.subTest(initial=initial,args=args):
+    m.atomic(m.MODE,initial+'\n');m.atomic(m.STATE/'resume.json',old);calls=[];rules=[]
+    def call(*argv,**kw):
+     calls.append((Path(argv[0]).name,*argv[1:]))
+     self.assertEqual(m.mode(),'ai' if calls[-1] in [('kbd','on'),('zenbook-camera','start')] else 'default')
+     return ''
+    with patch.object(m,'call',side_effect=call),patch.object(m,'stop_native'),patch.object(m,'cleanup_camera'),patch.object(m,'native_audio'),patch.object(m,'camera_rule',side_effect=rules.append),patch.object(m,'verify_default') as verify:
+     m.run(args)
+    self.assertEqual(m.mode(),'ai');verify.assert_called_once()
+    self.assertEqual(rules,['default','ai'])
+    self.assertEqual(calls,[('ai','teks','off'),('ai','mic','off'),('ai','speaker','off'),('audio','off'),('kbd','off'),('zenbook-camera','stop'),('kbd','on'),('zenbook-camera','start')])
+    self.assertEqual((m.STATE/'resume.json').read_text(),old)
+ def test_ai_recovery_failure_prevents_any_activation(self):
+  with patch.object(m,'call') as call,patch.object(m,'stop_native',side_effect=m.Unavailable('worker stuck')),patch.object(m,'cleanup_camera'),patch.object(m,'native_audio'),patch.object(m,'camera_rule') as rule,patch.object(m,'verify_default'):
+   with self.assertRaisesRegex(m.Unavailable,'pemulihan belum lengkap'):m.ai_mode()
+  self.assertEqual(m.mode(),'default');rule.assert_called_once_with('default')
+  self.assertFalse(any(x.args[1:] in [('on',),('start',)] for x in call.call_args_list))
+ def test_ai_startup_failure_recovers_default_and_reports_failure(self):
+  for failure in [('kbd','on'),('zenbook-camera','start')]:
+   with self.subTest(failure=failure):
+    calls=[];rules=[]
+    def call(*args,**kw):
+     action=(Path(args[0]).name,*args[1:]);calls.append(action)
+     if action==failure:raise m.Unavailable('startup failed')
+     return ''
+    with patch.object(m,'call',side_effect=call),patch.object(m,'stop_native') as stop,patch.object(m,'cleanup_camera'),patch.object(m,'native_audio'),patch.object(m,'camera_rule',side_effect=rules.append),patch.object(m,'verify_default'):
+     with self.assertRaisesRegex(m.Unavailable,'kembali ke pc default'):m.ai_mode()
+    self.assertEqual(m.mode(),'default');self.assertEqual(stop.call_count,2)
+    self.assertEqual(rules,['default','ai','default'])
+    self.assertEqual(calls[-1],('zenbook-camera','stop'))
+    if failure==('kbd','on'):self.assertNotIn(('zenbook-camera','start'),calls)
+ def test_ai_permission_failure_recovers_before_starting_any_worker(self):
+  def rule(selected):
+   if selected=='ai':raise m.Unavailable('rule failed')
+  with patch.object(m,'call') as call,patch.object(m,'stop_native'),patch.object(m,'cleanup_camera'),patch.object(m,'native_audio'),patch.object(m,'camera_rule',side_effect=rule),patch.object(m,'verify_default'):
+   with self.assertRaisesRegex(m.Unavailable,'rule failed.*kembali ke pc default'):m.ai_mode()
+  self.assertEqual(m.mode(),'default')
+  self.assertFalse(any(x.args[1:] in [('on',),('start',)] for x in call.call_args_list))
+ def test_ai_failed_rollback_is_unavailable_and_retains_default_intent(self):
+  def call(*args,**kw):
+   if (Path(args[0]).name,*args[1:])==('kbd','on'):raise m.Unavailable('startup failed')
+   return ''
+  with patch.object(m,'call',side_effect=call),patch.object(m,'stop_native',side_effect=[None,m.Unavailable('recovery failed')]),patch.object(m,'cleanup_camera'),patch.object(m,'native_audio') as native,patch.object(m,'camera_rule'),patch.object(m,'verify_default'):
+   with self.assertRaisesRegex(m.Unavailable,'startup failed.*DEFAULT belum lengkap.*recovery failed'):m.ai_mode()
+  self.assertEqual(m.mode(),'default');self.assertEqual(native.call_count,4)
  def test_session_default_does_not_run_ai_startup(self):
   m.atomic(m.MODE,'default\n')
   with patch.object(m,'default_mode') as off,patch.object(m,'ai_mode',side_effect=AssertionError('AI start')):m.run(['_session'])

@@ -156,16 +156,6 @@ def camera_rule(selected):
         if accessible!=expected:raise Unavailable('akses kamera belum cocok: '+n['path'])
     return 'RGB native; IR/Howdy tetap' if selected=='default' else 'RGB melalui broker AI; IR/Howdy tetap'
 
-def snapshot():
-    commands={'mic':('ai','mic'),'speaker':('ai','speaker'),'audio':('audio',),'kbd':('kbd',),'kamera':('ai','kamera'),'bingkai':('ai','bingkai'),'mata':('ai','mata'),'teks':('ai','teks')}
-    result={}
-    for name,args in commands.items():
-        try:
-            value=call(BIN/args[0],*args[1:],timeout=5).splitlines()[0]
-            result[name]=('AUTO' in value and 'MANUAL' not in value) if name=='kbd' else bool(re.search(r'=(?:ON)(?:\b| /)',value))
-        except (Unavailable,subprocess.TimeoutExpired):result[name]=False
-    return result
-
 def verify_default():
     issues=[]
     for kind in ('source','sink'):
@@ -187,53 +177,52 @@ def verify_default():
     except Exception as exc:issues.append('kamera: '+str(exc))
     if issues:raise Unavailable('; '.join(issues))
 
-def default_mode():
-    try:previous=mode()
-    except Unavailable:previous='default'
-    if previous=='ai':atomic(STATE/'resume.json',json.dumps(snapshot())+'\n')
+def default_mode(announce=True):
     atomic(MODE,'default\n') # fail closed before quiescing any experiment
     errors=[]
     for args in (('ai','teks','off'),('ai','mic','off'),('ai','speaker','off'),('audio','off'),('kbd','off'),('zenbook-camera','stop')):
         try:call(BIN/args[0],*args[1:],timeout=9)
         except (OSError,Unavailable,subprocess.TimeoutExpired):pass # independent native path below verifies outcome
     for label,action in [('worker',stop_native),('camera-node',cleanup_camera),('mic',lambda:native_audio('source')),('speaker',lambda:native_audio('sink')),('kamera',lambda:camera_rule('default'))]:
-        try:print(label.upper()+'='+str(action() or 'STOPPED'))
+        try:
+            result=action()
+            if announce:print(label.upper()+'='+str(result or 'STOPPED'))
         except Exception as exc:errors.append(label+': '+str(exc))
     try:verify_default()
     except Exception as exc:errors.append(str(exc))
     if errors:raise Unavailable('MODE=default tersimpan; pemulihan belum lengkap: '+'; '.join(errors))
-    print('PC_MODE=default | VERIFIED; mic/speaker asli, kamera RGB native, keyboard F4 manual')
+    if announce:print('PC_MODE=default | VERIFIED; mic/speaker asli, kamera RGB native, keyboard F4 manual')
 
-def ai_mode(session=False):
-    previous=mode()
-    if previous=='ai' and not session:
-        print('PC_MODE=ai | sudah aktif; pilihan fitur tidak diubah');return
-    camera_rule('ai')
-    atomic(MODE,'ai\n')
-    if session:
+def ai_mode():
+    mode() # reject an invalid policy before enabling anything
+    # The same fresh start for explicit pc ai and the startx hook. Retire any
+    # earlier manual effects before starting only the existing automatic owners.
+    default_mode(announce=False)
+    try:
+        camera_rule('ai')
+        atomic(MODE,'ai\n')
         call(BIN/'kbd','on',timeout=10);call(BIN/'zenbook-camera','start',timeout=10)
-    elif previous=='default':
-        saved=read(STATE/'resume.json',{})
-        if not isinstance(saved,dict):raise Unavailable('resume eksperimen rusak.')
-        for name,args in [('audio',('audio','on')),('mic',('ai','mic','on')),('speaker',('ai','speaker','on')),('kbd',('kbd','on')),('kamera',('ai','kamera','on')),('bingkai',('ai','bingkai','on')),('mata',('ai','mata','on')),('teks',('ai','teks','on'))]:
-            if saved.get(name) is True:call(BIN/args[0],*args[1:],timeout=12)
-        if not saved.get('kamera'):
-            call(BIN/'ai','kamera','off',timeout=12)
-    print('PC_MODE=ai | eksperimen/pilihan sebelumnya; pc default untuk bypass')
+    except (Exception,KeyboardInterrupt) as exc:
+        try:default_mode(announce=False)
+        except (Exception,KeyboardInterrupt) as recovery:
+            raise Unavailable('awal eksperimen gagal: '+str(exc)+'; pemulihan DEFAULT belum lengkap: '+str(recovery)) from exc
+        raise Unavailable('awal eksperimen gagal: '+str(exc)+'; kembali ke pc default (VERIFIED).') from exc
+    print('PC_MODE=ai | awal sesi eksperimen; keyboard AUTO, Camera AI otomatis saat dipakai (blur ON)')
+    print('MANUAL=OFF | AI mic/speaker, audio, teks, bingkai, mata; nyalakan lewat CLI masing-masing')
 
 def run(args):
     if args not in ([],['default'],['ai'],['_session']):raise Unavailable('gunakan pc default atau pc ai.')
     if not args:
         print('PC_MODE='+mode())
         if mode()=='default':verify_default();print('BYPASS=VERIFIED')
-        print('pc default : bypass AI/DSP/keyboard auto; perangkat native\npc ai : kembali ke eksperimen/pilihan sebelumnya\nPilihan tersimpan melewati startx/reboot; volume dan mute dipertahankan.')
+        print('pc default : bypass AI/DSP/keyboard auto; perangkat native\npc ai : mulai seperti startx; fitur otomatis aktif, efek manual OFF\nMode tersimpan melewati startx/reboot; volume dan mute dipertahankan.')
         return
     safe(STATE);STATE.mkdir(parents=True,exist_ok=True,mode=0o700)
     lock=STATE/'lock';safe(lock)
     with lock.open('a') as stream:
         fcntl.flock(stream,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if args==['default'] or args==['_session'] and mode()=='default':default_mode()
-        else:ai_mode(session=args==['_session'])
+        else:ai_mode()
 
 if __name__=='__main__':
     try:run(sys.argv[1:])
