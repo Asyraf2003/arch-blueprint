@@ -2,7 +2,7 @@
 
 ## Ringkasan untuk operator — 19 Oktober 2026
 
-**Pengujian fitur dilanjutkan19Oktober. Anda menerima tampilan/kontrol pc terbaru; catat pc di helpme tanpa menganggap kualitas mic/BT/kamera atau startx/reboot selesai. DEFAULT tetap bypass kritikal persisten; AI mulai seperti startx dengan keyboard AUTO, Camera AI sesuai pemakaian, efek manual OFF. Regresi OBS menahan Camera AI sudah diperbaiki: sisa node = INCOMPLETE, alasan/pemilik dan seluruh status tetap ditampilkan.23uji kontrak +6uji kesehatan +12CI PASS. Agent tidak mengganti mode/perangkat. Berikutnya HP USB bila perangkat siap, atau Live Captions; satu fitur per giliran.**
+**Pengujian19Oktober: pc status/kontrol diterima dan dicatat helpme; kualitas mic/BT/kamera serta startx/reboot tetap terbuka. HP USB kini diterima setelah bug pemeriksa kesiapan diperbaiki: gambar, klik/scroll/ketik, OFF/ON dan tutup× berhasil; proses kembali OFF. Berikutnya Live Captions ON dengan panel tampil, isi teks belum diterima; sedang uji satu bahasa ucapan dahulu. Tidak mengubah mode kritikal untuk pengujian ini.**
 
 **Tidak perlu mempertahankan telepon/download. NumberPad, IR, tampilan F8, cleaner dan output pc-health sudah berhasil diuji. Keyring Spotify: pilihan sudah terenkripsi + otomatis via TPM; sudah diterima: Spotify/Brave masuk tanpa form GNOME.**
 
@@ -33,21 +33,21 @@
 
 ### Antrean uji aktif — satu fitur setiap giliran
 
-Kebijakan terbaru19Oktober: OCR sudah diterima dan jeda perbaikan pc selesai untuk cakupan status/kontrol. Tersisa enam kandidat teknis: HP USB, Live Captions, Speaker AI, bingkai kamera, kontak mata dan Cast ketika receiver tersedia. Mulai HP USB bila HP/kabel siap, atau Live Captions bila belum. Uji dilakukan satu per satu dengan petunjuk jelas; tidak perlu menyiapkan panggilan/perangkat sebelum gilirannya. Tes teknis/CI bukan pengganti penilaian Anda; `helpme` hanya ditambah setelah fitur diterima. Final kualitas blur/mic headset/BT dan lifecycle tetap gap terpisah.
+Kebijakan terbaru19Oktober: OCR dan HP USB sudah diterima, pc status/kontrol juga. Tersisa lima kandidat teknis: Live Captions, Speaker AI, bingkai kamera, kontak mata dan Cast ketika receiver tersedia. Saat ini uji Live Captions; jangan menyiapkan panggilan/perangkat lain sebelum gilirannya. Tes teknis/CI bukan pengganti penilaian Anda; `helpme` hanya ditambah setelah fitur diterima. Final kualitas blur/mic headset/BT dan lifecycle tetap gap terpisah.
 
 | Fitur siap | Uji ringkas | Belum terbukti |
 |---|---|---|
 | Kontak mata | Camera AI +`ai mata on/off`; lirik sedikit, berkedip, berbalik; bandingkan kelancaran dan bersama blur/framing | Bentuk mata/kacamata, kenyamanan, FPS/lag call; bawaan OFF |
 | Cast | Saat ada TV Miracast: `cast on`, pilih penerima, cek gambar/suara dan `cast off` | Receiver/P2P nyata, audio manual, kelancaran/sinkronisasi |
 | OCR — selesai uji utama | Hasil teks campuran gambar diterima19Oktober, helpme ditambah; tidak perlu mengulang uji Story | File/Escape dan kualitas input lain tetap observasi; bukan jaminan semua gambar terbaca |
-| HP USB | Percobaan19Oktober: hp on gagal, sysfs tidak melihat HP; kembali OFF. Kabel langsung ke Zenbook, HP mengisi daya tanpa menu USB; menunggu kabel data terbukti/port lain atau pilihan tunda | Jalur data belum terbukti; belum sampai Android trust/izin/kontrol. Jangan ubah script/udev sebelum ada perangkat USB |
-| Live Captions | Putar video percakapan → `ai teks on`; tunggu5–8detik; OFF dan tombol× | Akurasi bahasa, jeda, kenyamanan panel |
+| HP USB — selesai uji utama | Redmi12 dan izin Android diterima; bug syarat log lama diperbaiki,13uji PASS. Uji ulang gambar/klik/scroll/ketik/× diterima; native HP=OFF, worker/2child gone. Helpme ditambah; Issue113 | HP lain, cabut-pasang USB, otorisasi PC baru dan latensi/sesi panjang tetap observasi |
+| Live Captions | ON/panel tampil, tetapi podcast penuh Indonesia tetap menghasilkan teks melenceng. Routing monitor ke sink aktif terbukti; contoh salah-versus-ucapan diminta sebelum tuning | Akurasi GAGAL, amplitudo/ASR/bahasa perlu dibedakan; OFF/× dan acceptance belum ditutup; no helpme/G |
 | Speaker AI | Bandingkan `ai speaker off/on` pada percakapan; akhiri OFF bila mendengar musik | Kualitas/latensi suara nyata |
 | Bingkai kamera | Camera AI +`ai bingkai on`, gerak kecil/lalu cepat; OFF mengembalikan sudut penuh | Respons/jitter/natural; terakhir masih kurang nyaman |
 | Kamera AI | Bandingkan `ai kamera on/off`, rambut/bahu/jari dan gerak kamera; nanti satu panggilan singkat | Bokeh akhir, latar lolos sesaat, kualitas/latensi call |
 | Mic headset/BT | Nanti bandingkan ON/OFF pada input headset yang benar; lepas headset dan pastikan fallback laptop | Ucapan teredam/dropout/echo dan fallback; mic laptop awal sudah diterima |
 
-Progres **pemetaan: 100% domain daftar sudah dicatat**. Setelah OCR diterima, **37 dari59baris relevan berstatus utama G (~63%)**, enam U sudah terpasang menunggu uji.22baris belum G mencakup enam kandidat itu, cakupan parsial dan kebutuhan hardware/provider/input atau padanan aman yang belum tersedia; bukan22fitur siap dipasang. Pembagi:69baris dikurangi9N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama. Koreksi36→37 berasal dari penerimaan OCR yang sebelumnya belum diteruskan ke baris matriks, bukan fitur baru pada sesi ini. Angka adalah cakupan fungsi yang dipetakan, bukan seluruh Windows11 atau37fitur selesai semua lifecycle. Estimasi75% rekonstruksi15Oktober adalah histori; **belum ada uji rekonstruksi lengkap yang lulus dan belum ada persentase kesiapan instan yang terukur**. Integrasi PR ke main dan proof target bersih masih diperlukan: clone main → PC baru sama persis belum dinyatakan siap.
+Progres **pemetaan: 100% domain daftar sudah dicatat**. Setelah OCR dan HP USB diterima, **38 dari59baris relevan berstatus utama G (~64%)**, lima U terpasang menunggu uji.21baris belum G mencakup lima kandidat itu, cakupan parsial dan kebutuhan hardware/provider/input atau padanan aman yang belum tersedia; bukan21fitur siap dipasang. Pembagi:69baris dikurangi9N dan1N/V; G/U dan G/N tidak dihitung sebagai G utama.36→37 berasal dari koreksi penerimaan OCR yang tertinggal;37→38 dari uji nyata subset USB GlideX. Angka adalah cakupan fungsi, bukan seluruh Windows11 atau38fitur selesai semua lifecycle. Estimasi75% rekonstruksi15Oktober adalah histori; **belum ada uji rekonstruksi lengkap yang lulus dan belum ada persentase kesiapan instan yang terukur**. Integrasi PR ke main dan proof target bersih masih diperlukan: clone main → PC baru sama persis belum dinyatakan siap.
 
 ### Kontak mata CPU — Issue105 / draft PR106 / feat/zenbook-eye-contact
 
@@ -61,7 +61,7 @@ Progres **pemetaan: 100% domain daftar sudah dicatat**. Setelah OCR diterima, **
 
 ### Penutupan persiapan yang tersedia — Issue103 / docs/zenbook-feature-test-handoff
 
-**Terpasang dan lolos tes teknis, belum diterima operator:** Cast, HP USB, Live Captions, Speaker AI, automatic framing dan eye contact CPU. OCR kemudian sudah diterima dan masuk helpme/G. Kamera blur serta mic headset/BT sudah memiliki kandidat perbaikan tetapi acceptance kualitas akhirnya belum ditutup. Tidak menaikkan kandidat tertunda ke G atau memasukkan kontrolnya ke helpme. Seluruh fitur lama yang diterima tetap dipertahankan.
+**Terpasang dan lolos tes teknis, belum diterima operator:** Cast, Live Captions, Speaker AI, automatic framing dan eye contact CPU. OCR serta subset HP USB kemudian diterima dan masuk helpme/G. Kamera blur serta mic headset/BT memiliki kandidat perbaikan tetapi acceptance kualitas akhirnya belum ditutup. Tidak menaikkan kandidat tertunda ke G atau memasukkan kontrolnya ke helpme. Fitur lama yang diterima tetap dipertahankan.
 
 **Belum berarti semua Windows11 berhasil dipasang.** Sisa di bawah punya batas mekanisme/input/perangkat yang nyata; tidak dibuat dummy CLI atau diklaim sudah ON. Pemetaan awal tidak diulang. Riset tambahan18Oktober hanya untuk penentu keputusan yang belum tersedia.
 
@@ -470,7 +470,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | File/Nearby sharing | UI; ASUS Switch | G runtime Android kirim/terima/cancel diterima | qrcp HTTP private-LAN + local OpenCV QR; ds cloud tetap | kirim FILE / terima FOLDER | Jaringan lain/large files/lifecycle lanjut; bukan Quick Share protocol | Sedang | 3 selesai runtime #84 |
 | ScreenXpert window UX | Model mencantumkan app | G/U tiling/switch/desktop existing | Openbox/wmctrl | Existing shortcuts | Subfitur spesifik belum dibuktikan | Rendah | — |
 | ScreenPad/Duo | Tidak terbukti pada unit | N NumberPad bukan ScreenPad | Tidak ada | Tidak dibuat | Jangan menyalin fitur model lain | — | — |
-| GlideX | Model mencantumkan app | U kandidat USB Android; V lainnya | Native scrcpy + ADB private loopback | hp on/off | Tes HP/izin/kontrol/latensi pending; audio tetap HP; bukan semua GlideX | Sedang | 3 aktif #95 |
+| GlideX | Model mencantumkan app | G subset USB Android diterima19Oktober; V lainnya | Native scrcpy + ADB private loopback, visible owned first-frame readiness | hp on/off | Redmi12 view/kontrol/OFF/× PASS; audio tetap HP; HP lain/latensi/unplug/lifecycle lanjut belum proof; bukan semua GlideX | Sedang | 3 selesai runtime #95/#113 |
 | System Diagnosis | Service/task tertangkap | G/U pc-health terbatas | Existing health probes | pc-health existing | Bukan diagnosis OEM lengkap/stress test | Rendah | — / 3 |
 | OEM Live Update | ASUS updater services | G/N package lifecycle Linux | Existing pacman/update pc | update pc existing | Firmware update terpisah | Tinggi untuk firmware | — |
 | ASUS Switch/Recovery | Service/cantuman OEM | N Windows workflow | Existing blueprint/private recovery | Existing reconstruction | Jangan membawa service Windows | — | — |

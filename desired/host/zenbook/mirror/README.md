@@ -31,8 +31,13 @@ The initial viewing budget is longest edge1600px, at most30fps, zero added video
 buffer. Aspect ratio remains native. `--no-audio` preserves phone audio; this is
 not audio forwarding. Clipboard auto-sync is disabled; explicit native clipboard
 shortcuts remain available. No phone screen-off/stay-awake/screensaver policy is
-changed. A visible X11 window owned by scrcpy and its first texture report are
-both required before ON is acknowledged. This proves render startup, not control
+changed. A visible X11 window with the exact title and launched scrcpy PID is
+required before ON is acknowledged. Native scrcpy creates its video window
+hidden and shows it after the first video frame; see upstream v5.0.1 `screen.c`
+below. X search explicitly combines all criteria. The additional legacy
+`Texture:` log condition rejected real working video when that log was not
+observed through the output pipe. No arbitrary window or log alone is adopted.
+This proves native render startup, not control
 permission, actual30fps, latency, image quality, or phone compatibility.
 
 Unauthorized/offline/ambiguous/no-permission/missing device/provider/unsupported
@@ -41,7 +46,9 @@ not a failure: status only describes the inactive workflow and never probes USB.
 Native optional `android-udev` rules may be needed if a connected phone reports
 no USB permissions; review the actual interface/rule rather than running as root
 or granting arbitrary device access. No such permission failure has been probed
-on the operator's phone yet.
+on the operator's phone yet. During the19October Redmi12 trial, native USB
+ff:42:01 permissions were already user-readable/writable; no udev change was
+needed. Android's computer-trust prompt was explicitly accepted by the operator.
 
 ## Lifecycle and recovery
 
@@ -56,8 +63,9 @@ grace period. No separately discovered/shared ADB process is signalled.
 
 Private runtime `$XDG_RUNTIME_DIR/arch-blueprint/hp` (0700/0600) contains only
 generated PID/starttime/argv, random owner token, script hash, X identity and
-phase/reason. Provider output is held in a bounded64KiB memory tail for readiness,
-not written to a phone/session log. There is no image/recording/clipboard history.
+phase/reason. Provider output is continuously drained/discarded, never written
+to a phone/session log or used as a rendering-readiness signal. There is no
+image/recording/clipboard history.
 After a crash, status reports UNAVAILABLE until explicit `hp off` checks that
 recorded children are gone and clears the failed receipt. A mismatched live
 owner or surviving stale child is refused for review, not killed by name.
@@ -86,11 +94,30 @@ camera/microphone/audio/network preference needs restoring.
 
 ## Proof and deferred operator test
 
-`tests/test-android-mirror.py` exercises private Xvfb windows with fake USB/render
+`tests/test-android-mirror.py` has13tests using private Xvfb windows with fake USB/render
 providers: no real device enumeration/capture. It verifies truthful readiness,
 idempotency, query-only status, unauthorized/ambiguous/permission/offline/absent
 failure, foreign-owner refusal, window/provider/worker/X-session cleanup. This
-does not establish phone compatibility or control quality.
+does not establish phone compatibility or control quality. The fake video
+window stays hidden until a frame is available, matching native upstream.
+Regression cases cover first-frame visibility without a texture log, hidden/
+no-frame and log-only cases, wrong-title/wrong-PID refusal, and owned cleanup.
+
+Actual19October trial (Issue113): the operator saw the phone screen appear then
+close after12s. Instrumented metadata confirmed the exact visible provider window
+but no legacy texture log. The new no-log regression fails the original
+controller and passes with the correction. Only ~/bin/hp plus its CLI receipt
+were updated with a guarded backup; no package/phone-setting/audio/camera-mode
+change. Corrected native hp on returns HP=ON and remains active. An operator
+control success report was followed by a request to repeat; native OFF/ON passed,
+and the operator accepted repeated view/click/scroll/type and window-close.
+Follow-up metadata confirms HP=OFF, no visible HP window and both recorded native
+children plus worker gone. An initial eight-second observation did not yet see
+the close complete; do not present it as a measured shutdown latency bound.
+The HP USB subset is accepted and helpme appended; other phones, unplug/reconnect,
+new computer trust and long-run/latency remain separate gaps.
+Instrumented proof stores window/PID/renderer metadata only,
+never phone pixels/content; it is not a replay input.
 
 Opt-in `tests/proof-android-mirror-native.py` requires explicit root mount/net/PID
 namespaces. It hides `/dev/bus/usb` and `/sys/bus/usb` before dropping privileges,
@@ -114,6 +141,7 @@ Proceed one step at a time:
 ## Primary behavior references
 
 - [scrcpy connection/select-usb](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/connection.md)
+- [scrcpy video window and first-frame visibility](https://github.com/Genymobile/scrcpy/blob/v5.0.1/app/src/screen.c)
 - [scrcpy audio](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/audio.md)
 - [Arch scrcpy provider](https://archlinux.org/packages/extra/x86_64/scrcpy/)
 - [ADB native client manual](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/docs/user/adb.1.md)

@@ -52,13 +52,17 @@ x.XDefaultRootWindow.argtypes=[C.c_void_p];x.XDefaultRootWindow.restype=C.c_ulon
 x.XCreateSimpleWindow.argtypes=[C.c_void_p,C.c_ulong,C.c_int,C.c_int,C.c_uint,C.c_uint,C.c_uint,C.c_ulong,C.c_ulong]
 x.XCreateSimpleWindow.restype=C.c_ulong
 w=x.XCreateSimpleWindow(d,x.XDefaultRootWindow(d),0,0,300,600,0,0,0)
-x.XStoreName.argtypes=[C.c_void_p,C.c_ulong,C.c_char_p];x.XStoreName(d,w,b'HP Android')
+x.XStoreName.argtypes=[C.c_void_p,C.c_ulong,C.c_char_p]
+mode=os.environ.get('MIRROR_MODE','ready')
+x.XStoreName(d,w,b'Other window' if mode=='wrong-title' else b'HP Android')
 x.XInternAtom.argtypes=[C.c_void_p,C.c_char_p,C.c_int];x.XInternAtom.restype=C.c_ulong
 x.XChangeProperty.argtypes=[C.c_void_p,C.c_ulong,C.c_ulong,C.c_ulong,C.c_int,C.c_int,C.c_void_p,C.c_int]
-pid=C.c_ulong(os.getpid());x.XChangeProperty(d,w,x.XInternAtom(d,b'_NET_WM_PID',0),6,32,0,C.byref(pid),1)
+pid=C.c_ulong(os.getppid() if mode=='wrong-pid' else os.getpid());x.XChangeProperty(d,w,x.XInternAtom(d,b'_NET_WM_PID',0),6,32,0,C.byref(pid),1)
 x.XMapWindow.argtypes=[C.c_void_p,C.c_ulong];x.XFlush.argtypes=[C.c_void_p]
-if os.environ.get('MIRROR_MODE')!='no-window':x.XMapWindow(d,w);x.XFlush(d)
-if os.environ.get('MIRROR_MODE')!='no-frame':print('INFO: Texture: 720x1600',flush=True)
+# Native scrcpy maps its video window only after first frame. A stale texture
+# log can never substitute for the real exact-owned visible window.
+if mode not in ('no-window','no-frame'):x.XMapWindow(d,w);x.XFlush(d)
+if mode not in ('no-frame','no-log'):print('INFO: Texture: 720x1600',flush=True)
 while True:time.sleep(.1)
 '''
 
@@ -143,8 +147,14 @@ class Lifecycle(unittest.TestCase):
             self.assertIn('UNAVAILABLE',result.stderr);self.no_children(self.record());self.cmd('off')
         self.assertNotIn('scrcpy',(self.root/'calls').read_text())
 
-    def test_window_without_frame_and_frame_without_window_are_not_ready(self):
-        for mode in ['no-frame','no-window']:
+    def test_ready_does_not_require_legacy_texture_log(self):
+        self.env['MIRROR_MODE']='no-log'
+        self.cmd('on');record=self.record();self.assertEqual(record['phase'],'READY')
+        self.assertIn('HP=ON',self.cmd().stdout)
+        self.cmd('off');self.no_children(record)
+
+    def assert_not_ready(self,modes):
+        for mode in modes:
             self.env['MIRROR_MODE']=mode
             with subprocess.Popen([str(self.bin/'hp'),'on'],env=self.env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True) as client:
                 record=wait(lambda:self.record() if len(self.record().get('children',[]))==2 else None)
@@ -152,6 +162,12 @@ class Lifecycle(unittest.TestCase):
                 os.kill(record['pid'],signal.SIGTERM)
                 _,err=client.communicate(timeout=10);self.assertNotEqual(client.returncode,0);self.assertIn('UNAVAILABLE',err)
             self.no_children(record);self.cmd('off')
+
+    def test_hidden_first_frame_and_log_without_visible_window_are_not_ready(self):
+        self.assert_not_ready(['no-frame','no-window'])
+
+    def test_matching_title_or_pid_alone_is_not_ready(self):
+        self.assert_not_ready(['wrong-pid','wrong-title'])
 
     def test_window_close_stops_server(self):
         self.cmd('on');record=self.record();os.kill(record['children'][1]['pid'],signal.SIGUSR1)

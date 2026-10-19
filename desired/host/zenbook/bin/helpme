@@ -224,4 +224,9 @@ pc : status fitur kritikal, auto/manual dan on/off
 pc default : mic/speaker asli, kamera fisik, lampu keyboard manual F4
 pc ai : mulai eksperimen seperti startx; auto aktif, efek manual OFF
 Mode : tersimpan setelah startx/reboot; tutup sumber Camera AI bila masih dipakai
+
+HP ANDROID
+hp : keadaan dan petunjuk
+hp on/off : tampilkan dan kendalikan layar Android lewat USB
+Audio : tetap di HP; izinkan USB debugging pada HP saat diminta
 HELP

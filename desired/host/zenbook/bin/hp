@@ -130,7 +130,7 @@ def usb_ready(result):
 
 
 def window(pid):
-    value = subprocess.run(['xdotool', 'search', '--onlyvisible', '--pid', str(pid),
+    value = subprocess.run(['xdotool', 'search', '--all', '--onlyvisible', '--pid', str(pid),
                             '--name', '^'+TITLE+'$'], capture_output=True, text=True, timeout=2)
     return value.returncode == 0 and bool(value.stdout.strip())
 
@@ -183,7 +183,7 @@ def worker(root, token):
             time.sleep(.05)
             record['children'] = [identity(p.pid) for p in processes if p.poll() is None]
             save(root/'owner.json', record)
-            deadline = time.monotonic()+12; tail = b''; texture = False; checked = 0
+            deadline = time.monotonic()+12; checked = 0
             while not stopping:
                 if server.poll() is not None: raise Unavailable('server USB berhenti.')
                 if stream.poll() is not None:
@@ -191,14 +191,16 @@ def worker(root, token):
                         raise Unavailable('scrcpy berhenti; periksa dukungan video/kontrol dan koneksi USB HP.')
                     break
                 if select.select([stream.stdout], [], [], .1)[0]:
-                    data = os.read(stream.stdout.fileno(), 16384)
-                    tail = (tail+data)[-65536:]
-                    texture = texture or bool(re.search(rb'Texture: [1-9][0-9]*x[1-9][0-9]*', tail))
+                    os.read(stream.stdout.fileno(), 16384) # Drain native logs; never save device/media output.
                 if time.monotonic()-checked >= .5:
                     checked = time.monotonic()
                     if session() != record['session']: raise Unavailable('sesi X11 berubah/berakhir.')
                     if record['phase'] == 'STARTING':
-                        if texture and window(stream.pid): record['phase'] = 'READY'
+                        # Native scrcpy keeps a video window hidden until its
+                        # first frame. Do not require a legacy "Texture:" log
+                        # to be emitted/flushed through the provider pipe.
+                        # Require that visible window's exact PID AND title.
+                        if window(stream.pid): record['phase'] = 'READY'
                         elif checked > deadline: raise Unavailable('jendela/frame HP belum siap dalam 12 detik.')
                     record['updated'] = checked; save(root/'owner.json', record)
             record.update(phase='STOPPED')
