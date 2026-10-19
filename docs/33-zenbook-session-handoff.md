@@ -8,7 +8,7 @@ masuk, bukan tracker tambahan.
 Lanjutkan proyek Asyraf2003/arch-blueprint untuk ASUS Zenbook UM3406GA.
 Worktree: /home/asyraf/projects/arch-blueprint-features
 Branch: fix/zenbook-caption-latency, bertumpuk di fix/zenbook-hp-readiness
-(parent draft PR114, commit ad3a87d; handoff dc3425e). Jangan pindah ke main
+(draft PR115, source ee1c806/4CI PASS; parent PR114/ad3a87d). Jangan pindah ke main
 atau menghapus worktree. Baca CURRENT_STATE untuk publikasi kandidat terbaru.
 
 Baca AGENTS.md, PROJECT_DOCTRINE.md dan checkpoint TERATAS CURRENT_STATE.md,
@@ -34,8 +34,8 @@ banyak; jangan mengklaim akurasi/lag video diterima atau menambah helpme/G.
 Fixture lama captions-latency-proof.fg_pgxm9 tetap gagal/bukan benchmark valid.
 Sandbox agent menolak IPC PipeWire; file deployment OFF memakai query/proses,
 bukan proof routing baru. PC default aktual bukan AI snapshot lama. Tunggu
-pilihan operator untuk uji via pc ai di terminalnya; itu menginisialisasi kamera
-AI/keyboard AUTO, jadi jangan beralih otomatis. Detail/backups di CURRENT_STATE.
+hasil pc ai dari operator yang sudah memilih uji manual; itu menginisialisasi
+kamera AI/keyboard AUTO, jadi jangan beralih otomatis atas namanya. Detail/backups di CURRENT_STATE.
 Jangan merekam audio pengguna, mengambil transcript/clipboard pribadi, atau
 mengubah mic/speaker/camera/keyboard/mode PC demi pengujian offline.
 
