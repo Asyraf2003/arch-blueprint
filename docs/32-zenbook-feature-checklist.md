@@ -2,6 +2,8 @@
 
 ## Ringkasan untuk operator — 19 Oktober 2026
 
+**Prioritas19Oktober: `pc default` / `pc ai` untuk jalur kritikal sudah terpasang dan lolos native proof, menunggu uji Anda. Bawaan eksperimen tetap; DEFAULT bypass mic/speaker/kamera/keyboard dan bertahan sampai pc ai. OCR sudah diterima dan dicatat di helpme. Antrean tujuh fitur lain ditunda selama jalur pemulihan ini diselesaikan.**
+
 **Tidak perlu mempertahankan telepon/download. NumberPad, IR, tampilan F8, cleaner dan output pc-health sudah berhasil diuji. Keyring Spotify: pilihan sudah terenkripsi + otomatis via TPM; sudah diterima: Spotify/Brave masuk tanpa form GNOME.**
 
 | Bagian | Status sekarang | Berikutnya |
@@ -18,7 +20,7 @@
 - [x] Refinement kini memakai OpenCV native untuk dua tahap: PP-OCRv3 detector2,4MB → pelurusan baris → Latin PP-OCRv5 recognizer7,9MB. Generic CTC decoding, tidak menebak/mengganti kata memakai aturan khusus gambar. Tesseract existing hanya fallback dokumen. Tidak memasang paket runtime/framework/service/NPU/cloud; dua model, peta karakter, metadata dan fulllicense canonical/live di~/bin/.ocr.
 - [x]16kontrak frontend/lifetime/corruptasset +8recovery PASS;6check native scene publik dan7native seleksi/clipboard/Escape PASS. Tiga baris utama pada contoh privat terbaru kini tepat di crop Story dan seluruh file; proses keseluruhan sekitar0,88/1,13detik pada dua input ini. Bukan janji semua gambar sempurna. Source tetap, screenshot/transkrip tidak dipublish. Model Tesseract lebih besar yang tidak membantu tidak dipasang.
 - [x] Materialisasi/verify kedua model dan OCR selesai; fullCLI source/live/receipt MATCH. Lifecycle/recovery pada ocr/README.md dan runbook21; asset apply tidak download. Backup privat CLI ocr-scene-proof/deploy.1avf598x dan model ocr/deploy/backup.xd28dzm7. CI kandidat pertama4check PASS; refinement menunggu CI baru.
-- [ ] Uji ulang file tetap `ocr ~/Screenshot.png`, tempel di chat. Teks terminal ikut bila terlihat pada screenshot. Belum helpme/G; teks tertutup coretan/terlalu blur/bergaya atau urutan kolom kompleks tetap dapat tidak terbaca/keliru.
+- [x] Operator menerima hasil terbaru: cukup memuaskan. OCR layar/file dicatat paling bawah helpme, bagian sebelumnya tetap. Teks tertutup/blur/bergaya dan urutan kolom kompleks tetap keterbatasan; bukan janji OCR sempurna.
 
 ### Perbaikan hambatan uji OCR — Issue107
 
@@ -37,7 +39,7 @@ Kebijakan19Oktober: Anda kini meminta menguji tujuh kandidat. Mulai OCR, lalu HP
 |---|---|---|
 | Kontak mata | Camera AI +`ai mata on/off`; lirik sedikit, berkedip, berbalik; bandingkan kelancaran dan bersama blur/framing | Bentuk mata/kacamata, kenyamanan, FPS/lag call; bawaan OFF |
 | Cast | Saat ada TV Miracast: `cast on`, pilih penerima, cek gambar/suara dan `cast off` | Receiver/P2P nyata, audio manual, kelancaran/sinkronisasi |
-| OCR | Uji aktif: `ocr layar`, tarik kotak tulisan, tunggu `OCR=COPIED`, Ctrl+V di chat/editor. File dan Escape menyusul | Seleksi/salin teks jelas berhasil; Issue109 menambahkan pendeteksi blok teks dan kandidat sudah terpasang. Screenshot gagal telah dipakai untuk uji lokal; menunggu uji ulang Story/akurasi Anda |
+| OCR | Diterima19Oktober, helpme ditambah; `ocr layar`, tarik kotak tulisan, tunggu `OCR=COPIED`, Ctrl+V di chat/editor. File dan Escape menyusul | Seleksi/salin teks jelas berhasil; Issue109 menambahkan pendeteksi blok teks dan kandidat sudah terpasang. Screenshot gagal telah dipakai untuk uji lokal; menunggu uji ulang Story/akurasi Anda |
 | HP USB | Satu Android/kabel data +izin USB debugging; `hp on`, klik/ketik/scroll; `hp off`; ON lagi lalu × | Izin perangkat, kontrol, kelancaran/latensi |
 | Live Captions | Putar video percakapan → `ai teks on`; tunggu5–8detik; OFF dan tombol× | Akurasi bahasa, jeda, kenyamanan panel |
 | Speaker AI | Bandingkan `ai speaker off/on` pada percakapan; akhiri OFF bila mendengar musik | Kualitas/latensi suara nyata |

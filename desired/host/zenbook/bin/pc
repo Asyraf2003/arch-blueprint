@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Native critical-device bypass. No DSP import, daemon, model or OS reset."""
+import fcntl,hashlib,json,os,re,select,signal,stat,subprocess,sys,tempfile,time
+from pathlib import Path
+BIN=Path.home()/'bin'
+CONFIG=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint'
+MODE=CONFIG/'pc-mode'
+STATE=Path(os.environ.get('XDG_STATE_HOME',str(Path.home()/'.local/state')))/'arch-blueprint/pc'
+RUNTIME=Path(os.environ.get('XDG_RUNTIME_DIR','/nonexistent'))/'arch-blueprint'
+RULE=Path('/etc/udev/rules.d/71-zenbook-camera-ai.rules')
+ASSETS=BIN/'.pc'
+RULE_HASHES={'ai': '1ebc9647701e90a664202383c1c7a1d7cf3bca043c464217ead2b2c7d0071eb0', 'default': '9020d0c2108f4f96733eb0c53224a48ef62576b338330f962bd3ba2e92d4ae6a'}
+RGB='pci-0000:63:00.4-usb-0:1:1.0'
+IR='pci-0000:63:00.4-usb-0:1:1.2'
+FILTERS=('blueprint_mic_ai','blueprint_mic_ai_capture','blueprint_speaker_ai','blueprint_speaker_ai_output','blueprint_audio_input','blueprint_audio_output')
+
+class Unavailable(Exception):pass
+
+def safe(path):
+    if any(p.is_symlink() for p in (path,*path.parents)):raise Unavailable('symlink ditolak: '+str(path))
+    if path.exists() and path.stat().st_uid!=os.getuid():raise Unavailable('pemilik tidak cocok: '+str(path))
+
+def read(path,default=None):
+    safe(path)
+    return json.loads(path.read_text()) if path.exists() else default
+
+def atomic(path,data):
+    safe(path);path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+    fd,tmp=tempfile.mkstemp(prefix='.'+path.name+'.',dir=path.parent)
+    try:
+        os.fchmod(fd,0o600)
+        with os.fdopen(fd,'w') as stream:stream.write(data)
+        os.replace(tmp,path)
+    finally:Path(tmp).unlink(missing_ok=True)
+
+def mode():
+    safe(MODE)
+    value=MODE.read_text().strip() if MODE.exists() else 'ai'
+    if value not in ('ai','default'):raise Unavailable('pc-mode rusak; pc default untuk pemulihan.')
+    return value
+
+def call(*args,timeout=8):
+    r=subprocess.run([str(x) for x in args],capture_output=True,text=True,timeout=timeout)
+    if r.returncode:raise Unavailable((r.stderr or r.stdout or 'provider gagal: '+str(args[0])).strip()[:350])
+    return r.stdout.strip()
+
+def pulse(kind):return json.loads(call('pactl','-f','json','list',kind))
+
+def physical(kind):
+    candidates=[n for n in pulse(kind+'s') if n['properties'].get('device.api') in ('alsa','bluez5') and not n['name'].endswith('.monitor')]
+    current=call('pactl','get-default-'+kind)
+    chosen=next((n for n in candidates if n['name']==current),None)
+    if chosen:return chosen
+    if not candidates:raise Unavailable('perangkat fisik '+kind+' tidak tersedia.')
+    # Prefer an active native device; with no active device use the laptop ALSA.
+    return sorted(candidates,key=lambda n:(n.get('state')!='RUNNING',n['properties'].get('device.api')!='alsa',n['name']))[0]
+
+def native_audio(kind):
+    target=physical(kind);name=target['name']
+    call('pactl','set-default-'+kind,name)
+    streams='source-outputs' if kind=='source' else 'sink-inputs'
+    command='move-source-output' if kind=='source' else 'move-sink-input'
+    devices={n['index']:n['name'] for n in pulse(kind+'s')}
+    for stream in pulse(streams):
+        if devices.get(stream.get(kind),'') in FILTERS:
+            call('pactl',command,str(stream['index']),name)
+    if call('pactl','get-default-'+kind)!=name:raise Unavailable('default '+kind+' readback tidak cocok.')
+    actual=next(n for n in pulse(kind+'s') if n['name']==name)
+    if actual['mute']!=target['mute'] or actual['volume']!=target['volume']:raise Unavailable('gain/mute fisik berubah; periksa kontrol native.')
+    return name+(' | MUTED (mic/vol unmute bila diinginkan)' if actual['mute'] else ' | UNMUTED')
+
+def process(pid):
+    try:
+        p=Path('/proc')/str(pid);fields=(p/'stat').read_text().rsplit(')',1)[1].split()
+        if p.stat().st_uid!=os.getuid() or fields[0]=='Z':return None
+        return fields[19],(p/'cmdline').read_bytes().decode().rstrip('\0').split('\0')
+    except (OSError,ValueError,UnicodeError):return None
+
+def owned(info):
+    if not info:return False
+    argv=info[1]
+    scripts={'ai':('--speaker-worker',),'audio':('--worker',),'kbd':('_watch',),'zenbook-camera':('_watch','_capture'),'zenbook-captions':('_worker',)}
+    if len(argv)>2 and any(argv[1]==str(BIN/name) and argv[2] in actions for name,actions in scripts.items()):return True
+    return bool(len(argv)==3 and Path(argv[0]).name=='pipewire' and argv[1]=='-c' and argv[2] in [str(RUNTIME/name/'filter.conf') for name in ('ai-mic','ai-speaker','audio')])
+
+def stop_native():
+    # Independent of feature code/model health; exact user/script/args/start +pidfd.
+    for p in Path('/proc').iterdir():
+        if not p.name.isdecimal():continue
+        pid=int(p.name);before=process(pid)
+        if not owned(before):continue
+        try:fd=os.pidfd_open(pid)
+        except ProcessLookupError:continue
+        try:
+            if process(pid)!=before:raise Unavailable('identitas worker berubah; tidak menebak PID.')
+            signal.pidfd_send_signal(fd,signal.SIGTERM)
+            if not select.select([fd],[],[],2)[0]:
+                if process(pid)!=before:raise Unavailable('identitas worker berubah saat stop.')
+                signal.pidfd_send_signal(fd,signal.SIGKILL)
+                if not select.select([fd],[],[],2)[0]:raise Unavailable('worker tidak berhenti.')
+        finally:os.close(fd)
+    if any(owned(process(int(p.name))) for p in Path('/proc').iterdir() if p.name.isdecimal()):raise Unavailable('worker eksperimen masih aktif.')
+
+def nodes():
+    result=[]
+    for p in Path('/sys/class/video4linux').glob('video*'):
+        props=dict(line.split('=',1) for line in call('udevadm','info','--query=property','--path='+str(p)).splitlines() if '=' in line)
+        if props.get('ID_VENDOR_ID')=='3277' and props.get('ID_MODEL_ID')=='0055' and props.get('ID_PATH') in (RGB,IR):
+            device=Path('/dev')/p.name;result.append(dict(path=str(device),sysfs=str(p),route=props['ID_PATH'],rdev=device.stat().st_rdev,index=(p/'index').read_text().strip()))
+    for route in (RGB,IR):
+        if sum(n['route']==route and n['index']=='0' for n in result)!=1:raise Unavailable('RGB/IR onboard tidak unik; tidak mengubah perangkat lain.')
+    return result
+
+def cleanup_camera():
+    path=STATE.parent/'ai-camera/node.json';record=read(path,{})
+    if not record:return
+    if record.get('uid')!=os.getuid() or record.get('script')!=str(BIN/'zenbook-camera'):
+        raise Unavailable('camera receipt bukan milik controller ini.')
+    if record.get('boot')!=Path('/proc/sys/kernel/random/boot_id').read_text().strip():return
+    info=process(record.get('pid',-1))
+    if info and info[0]==record.get('start'):raise Unavailable('owner kamera masih hidup.')
+    name=record.get('name','')
+    if not re.fullmatch('video[0-9]+',name):raise Unavailable('nama camera recovery salah.')
+    node=Path('/dev')/name
+    if node.exists():
+        if not node.is_char_device() or node.stat().st_rdev!=record.get('rdev') or (Path('/sys/class/video4linux')/name/'name').read_text().strip()!='Camera AI':
+            raise Unavailable('node kamera berubah; tidak menghapus device lain.')
+        call('sudo','-n','v4l2loopback-ctl','query',node)
+        call('sudo','-n','v4l2loopback-ctl','delete',node)
+        if node.exists():raise Unavailable('Camera AI masih dipakai; tutup aplikasi lalu ulangi pc default.')
+    if read(path,{})!=record:raise Unavailable('receipt kamera berubah saat recovery.')
+    path.unlink()
+
+def camera_rule(selected):
+    variants={name:ASSETS/('camera-'+name+'.rules') for name in ('ai','default')}
+    for name,p in variants.items():
+        safe(p)
+        if hashlib.sha256(p.read_bytes()).hexdigest()!=RULE_HASHES[name]:raise Unavailable('asset rule kamera tidak cocok.')
+    if RULE.is_symlink() or RULE.read_bytes() not in [p.read_bytes() for p in variants.values()]:raise Unavailable('rule kamera drift; tidak menimpanya.')
+    items=nodes();source=variants[selected]
+    # Only RGB access changes; original root-only IR/Howdy rule is retained.
+    candidate=str(RULE)+'.pc-'+str(os.getpid())
+    if Path(candidate).exists() or Path(candidate).is_symlink():raise Unavailable('candidate rule sudah ada.')
+    call('sudo','-n','install','-o','root','-g','root','-m','0644',source,candidate)
+    call('sudo','-n','mv','-fT',candidate,RULE)
+    call('sudo','-n','udevadm','control','--reload')
+    rgb=[n for n in items if n['route']==RGB]
+    for n in rgb:
+        call('sudo','-n','setfacl','-b','--',n['path'])
+        call('sudo','-n','udevadm','trigger','--action=change',n['sysfs'])
+    call('sudo','-n','udevadm','settle','--timeout=5')
+    if RULE.read_bytes()!=source.read_bytes():raise Unavailable('rule readback salah.')
+    for n in items:
+        accessible=os.access(n['path'],os.R_OK|os.W_OK)
+        expected=selected=='default' and n['route']==RGB
+        if accessible!=expected:raise Unavailable('akses kamera belum cocok: '+n['path'])
+    return 'RGB native; IR/Howdy tetap' if selected=='default' else 'RGB melalui broker AI; IR/Howdy tetap'
+
+def snapshot():
+    commands={'mic':('ai','mic'),'speaker':('ai','speaker'),'audio':('audio',),'kbd':('kbd',),'kamera':('ai','kamera'),'bingkai':('ai','bingkai'),'mata':('ai','mata'),'teks':('ai','teks')}
+    result={}
+    for name,args in commands.items():
+        try:
+            value=call(BIN/args[0],*args[1:],timeout=5).splitlines()[0]
+            result[name]=('AUTO' in value and 'MANUAL' not in value) if name=='kbd' else bool(re.search(r'=(?:ON)(?:\b| /)',value))
+        except (Unavailable,subprocess.TimeoutExpired):result[name]=False
+    return result
+
+def verify_default():
+    issues=[]
+    for kind in ('source','sink'):
+        try:
+            name=call('pactl','get-default-'+kind)
+            if physical(kind)['name']!=name:raise Unavailable('default bukan perangkat fisik.')
+            if any(n['name'] in FILTERS for n in pulse(kind+'s')):raise Unavailable('node DSP masih ada.')
+        except Exception as exc:issues.append(kind+': '+str(exc))
+    if any(owned(process(int(p.name))) for p in Path('/proc').iterdir() if p.name.isdecimal()):issues.append('worker eksperimen masih hidup')
+    try:
+        if RULE.read_bytes()!=(ASSETS/'camera-default.rules').read_bytes():raise Unavailable('rule bukan default')
+        for n in nodes():
+            if os.access(n['path'],os.R_OK|os.W_OK)!=(n['route']==RGB):raise Unavailable('akses RGB/IR berbeda')
+    except Exception as exc:issues.append('kamera: '+str(exc))
+    if issues:raise Unavailable('; '.join(issues))
+
+def default_mode():
+    try:previous=mode()
+    except Unavailable:previous='default'
+    if previous=='ai':atomic(STATE/'resume.json',json.dumps(snapshot())+'\n')
+    atomic(MODE,'default\n') # fail closed before quiescing any experiment
+    errors=[]
+    for args in (('ai','teks','off'),('ai','mic','off'),('ai','speaker','off'),('audio','off'),('kbd','off'),('zenbook-camera','stop')):
+        try:call(BIN/args[0],*args[1:],timeout=9)
+        except (OSError,Unavailable,subprocess.TimeoutExpired):pass # independent native path below verifies outcome
+    for label,action in [('worker',stop_native),('camera-node',cleanup_camera),('mic',lambda:native_audio('source')),('speaker',lambda:native_audio('sink')),('kamera',lambda:camera_rule('default'))]:
+        try:print(label.upper()+'='+str(action() or 'STOPPED'))
+        except Exception as exc:errors.append(label+': '+str(exc))
+    try:verify_default()
+    except Exception as exc:errors.append(str(exc))
+    if errors:raise Unavailable('MODE=default tersimpan; pemulihan belum lengkap: '+'; '.join(errors))
+    print('PC_MODE=default | VERIFIED; mic/speaker asli, kamera RGB native, keyboard F4 manual')
+
+def ai_mode(session=False):
+    previous=mode()
+    if previous=='ai' and not session:
+        print('PC_MODE=ai | sudah aktif; pilihan fitur tidak diubah');return
+    camera_rule('ai')
+    atomic(MODE,'ai\n')
+    if session:
+        call(BIN/'kbd','on',timeout=10);call(BIN/'zenbook-camera','start',timeout=10)
+    elif previous=='default':
+        saved=read(STATE/'resume.json',{})
+        if not isinstance(saved,dict):raise Unavailable('resume eksperimen rusak.')
+        for name,args in [('audio',('audio','on')),('mic',('ai','mic','on')),('speaker',('ai','speaker','on')),('kbd',('kbd','on')),('kamera',('ai','kamera','on')),('bingkai',('ai','bingkai','on')),('mata',('ai','mata','on')),('teks',('ai','teks','on'))]:
+            if saved.get(name) is True:call(BIN/args[0],*args[1:],timeout=12)
+        if not saved.get('kamera'):
+            call(BIN/'ai','kamera','off',timeout=12)
+    print('PC_MODE=ai | eksperimen/pilihan sebelumnya; pc default untuk bypass')
+
+def run(args):
+    if args not in ([],['default'],['ai'],['_session']):raise Unavailable('gunakan pc default atau pc ai.')
+    if not args:
+        print('PC_MODE='+mode())
+        if mode()=='default':verify_default();print('BYPASS=VERIFIED')
+        print('pc default : bypass AI/DSP/keyboard auto; perangkat native\npc ai : kembali ke eksperimen/pilihan sebelumnya\nPilihan tersimpan melewati startx/reboot; volume dan mute dipertahankan.')
+        return
+    safe(STATE);STATE.mkdir(parents=True,exist_ok=True,mode=0o700)
+    lock=STATE/'lock';safe(lock)
+    with lock.open('a') as stream:
+        fcntl.flock(stream,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if args==['default'] or args==['_session'] and mode()=='default':default_mode()
+        else:ai_mode(session=args==['_session'])
+
+if __name__=='__main__':
+    try:run(sys.argv[1:])
+    except (Exception,KeyboardInterrupt) as exc:print('UNAVAILABLE: '+str(exc),file=sys.stderr);sys.exit(1)

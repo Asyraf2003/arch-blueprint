@@ -140,6 +140,9 @@ features() {
     feature_cli 'Warna hangat' '' 'MALAM=' "$HOME/bin/malam"
     feature_cli 'Baca hitam-putih' 'MANUAL | ' 'BACA=' "$HOME/bin/baca"
     feature_cli 'Fokus' 'MANUAL | ' 'FOKUS=' "$HOME/bin/fokus"
+    if [[ -x $HOME/bin/pc ]]; then
+        feature_cli 'Mode perangkat kritikal' '' 'PC_MODE=' "$HOME/bin/pc"
+    fi
     feature_cli 'Speaker OEM' 'MANUAL | ' 'AUDIO=' "$HOME/bin/audio"
     feature_cli 'Mic AI' 'MANUAL | ' 'AI_MIC=' "$HOME/bin/ai" mic
     feature_cli 'Audio diterima AI' 'MANUAL | ' 'AI_SPEAKER=' "$HOME/bin/ai" speaker

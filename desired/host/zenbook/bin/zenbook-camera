@@ -714,13 +714,21 @@ def stop(root, record):
 def usage():
     print('ai kamera on   blur latar (CPU), satu kontrol untuk Camera AI\n'
           'ai kamera off  gambar normal di input Camera AI yang sama\n'
-          'Bawaan ON setiap startx; capture hanya saat aplikasi memakainya.\n'
+          'Bawaan ON saat startx dalam mode pc ai; pc default memakai RGB native.\n'
           'ai mata on/off : koreksi arah mata CPU; bawaan OFF, bukan NPU\n'
           'ai bingkai on/off : ikuti wajah dengan crop/pan CPU; bawaan OFF\n'
           'Contoh: ai kamera on; ai bingkai on; ai bingkai off')
 
 
 def run(args):
+    policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
+    if args in (['on'],['start'],['bingkai','on'],['mata','on']) and policy.exists() and policy.read_text().strip()!='ai':
+        raise Unavailable('pc default aktif; gunakan pc ai untuk eksperimen.')
+    if policy.exists() and policy.read_text().strip()=='default' and args in ([],['off'],['bingkai'],['mata'],['bingkai','off'],['mata','off']):
+        prefix='AI_FRAMING' if args[:1]==['bingkai'] else 'AI_EYE' if args[:1]==['mata'] else 'AI_CAMERA'
+        print(prefix+'=OFF (pc default; kamera RGB native)')
+        return
+
     if args[:1] == ['_capture'] and len(args) == 3:
         capture_exec(int(args[1]), args[2])
         return

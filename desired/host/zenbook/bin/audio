@@ -286,6 +286,10 @@ Volume tetap vol/F1–F3. Ini bukan renderer Dolby Atmos Windows.''')
 
 
 def run(args):
+    policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
+    if args==['on'] and policy.exists() and policy.read_text().strip()!='ai':
+        raise Unavailable('pc default aktif; gunakan pc ai untuk eksperimen.')
+
     if len(args)>1 or (args and args[0] not in ('on','off')):
         usage();return 2
     runtime=os.environ.get('XDG_RUNTIME_DIR')

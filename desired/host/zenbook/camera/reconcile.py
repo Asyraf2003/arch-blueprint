@@ -137,6 +137,14 @@ def preflight():
 
 
 def verify(items=None):
+    policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
+    if policy.exists() and policy.read_text().strip()=='default':
+        expected=BIN.parent/'pc/camera-default.rules'
+        if RULE.is_symlink() or sha(RULE)!=sha(expected):raise RuntimeError('rule native default belum cocok; pc default dahulu.')
+        for item in nodes() if items is None else items:
+            if os.access(item['path'],os.R_OK|os.W_OK)!=(item['route']==RGB):raise RuntimeError('akses RGB/IR default belum cocok.')
+        print('CAMERA_NATIVE_DEFAULT=PASS\nIR_ROOT_ACCESS=UNCHANGED')
+        return
     items = preflight() if items is None else items
     group = grp.getgrnam(GROUP)
     if group.gr_mem or group.gr_gid in os.getgroups() or os.getgid() == group.gr_gid:
@@ -198,6 +206,9 @@ def rollback(directory):
 
 
 def apply():
+    policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
+    if policy.exists() and policy.read_text().strip()=='default':
+        verify();print('CAMERA_SYSTEM_APPLY=PASS (pc default dipertahankan)');return
     items = preflight()
     try:
         verify(items)
@@ -241,7 +252,7 @@ def apply():
                 temporary.replace(target)
         if os.environ.get('DISPLAY'):
             command(str(Path.home() / 'bin/zenbook-camera'), 'start')
-        elif '"$HOME/bin/zenbook-camera" start &' not in (Path.home() / '.config/openbox/autostart').read_text():
+        elif not any(hook in (Path.home()/'.config/openbox/autostart').read_text() for hook in ('"$HOME/bin/zenbook-camera" start &','"$HOME/bin/pc" _session')):
             raise RuntimeError('TTY apply perlu hook canonical Openbox sebelum membatasi kamera.')
         changed = True
         install_rule(HERE / RULE_NAME)

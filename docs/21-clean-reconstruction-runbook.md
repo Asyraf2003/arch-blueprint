@@ -350,3 +350,5 @@ proved. Actual next-boot/roaming/hotspot/VPN and new-network behavior remain run
 observations, not implied by installed-file equality or whole-host rebuild proof.
 For fault recovery, native lifecycle disable stops/removes owned queues; rollback
 requires receipt/drift review. Do not restore a stale runtime owner journal.
+
+Critical-device bypass (Issue111): materialize matching pc/ai/audio/kbd/zenbook-camera/zenbook-captions/pc-health and existing Openbox autostart, install canonical pc/camera-ai.rules and camera-default.rules into ~/bin/.pc0600, then follow pc/README.md. Initial behavior remains AI; explicit pc default persists across startx/reboot and returns native mic/speaker/RGB plus F4 manual. pc ai restores prior experimental choices. This is not a destructive OS reset. Query pc/default verification, native root-only IR, owned-process fallback and rollback documented in desired/host/zenbook/pc/README.md. Actual reboot/app tests remain pending.

@@ -214,4 +214,8 @@ Saat startx : wp ON, malam AUTO sesuai jam, kbd ON mengikuti cahaya dan aktivita
 Smart Wi-Fi : otomatis memilih jaringan dalam grup Wi-Fi tersimpan; tidak perlu perintah tambahan
 TaskFirst : otomatis sejak boot; menyesuaikan antrean saat jaringan sibuk, bypass bila pengukuran tidak tersedia
 Keyring aplikasi : terbuka otomatis; scan wajah atau password pembuka aplikasi tetap berlaku
+
+OCR
+ocr layar : pilih area layar, salin tulisannya ke clipboard
+ocr <file> : ambil tulisan dari gambar; tempel dengan Ctrl+V
 HELP

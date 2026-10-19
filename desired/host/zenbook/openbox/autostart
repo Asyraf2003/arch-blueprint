@@ -53,10 +53,7 @@ thunar --daemon &
 "$HOME/bin/malam" auto &
 # END arch-blueprint night light
 
-# BEGIN arch-blueprint automatic keyboard backlight
-"$HOME/bin/kbd" on &
-# END arch-blueprint automatic keyboard backlight
-
-# BEGIN arch-blueprint AI camera
-"$HOME/bin/zenbook-camera" start &
-# END arch-blueprint AI camera
+# BEGIN arch-blueprint critical-device mode
+# Retain existing kbd/camera startup in AI mode; persistent DEFAULT bypass wins.
+"$HOME/bin/pc" _session >"${XDG_RUNTIME_DIR:-/tmp}/blueprint-pc-session.log" 2>&1 &
+# END arch-blueprint critical-device mode

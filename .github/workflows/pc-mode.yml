@@ -1,0 +1,13 @@
+name: Critical device safe mode
+on:
+  pull_request:
+    paths: ['desired/host/zenbook/bin/pc', 'desired/host/zenbook/pc/**', 'desired/host/zenbook/bin/ai', 'desired/host/zenbook/bin/audio', 'desired/host/zenbook/bin/kbd', 'desired/host/zenbook/bin/zenbook-camera', 'desired/host/zenbook/bin/zenbook-captions', 'tests/test-pc-mode.py', '.github/workflows/pc-mode.yml']
+  push:
+    branches: [main]
+    paths: ['desired/host/zenbook/bin/pc', 'desired/host/zenbook/pc/**', 'tests/test-pc-mode.py', '.github/workflows/pc-mode.yml']
+jobs:
+  native-bypass-and-activation-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tests/test-pc-mode.py
