@@ -40,7 +40,7 @@ Kebijakan terbaru19Oktober: OCR sudah diterima dan jeda perbaikan pc selesai unt
 | Kontak mata | Camera AI +`ai mata on/off`; lirik sedikit, berkedip, berbalik; bandingkan kelancaran dan bersama blur/framing | Bentuk mata/kacamata, kenyamanan, FPS/lag call; bawaan OFF |
 | Cast | Saat ada TV Miracast: `cast on`, pilih penerima, cek gambar/suara dan `cast off` | Receiver/P2P nyata, audio manual, kelancaran/sinkronisasi |
 | OCR — selesai uji utama | Hasil teks campuran gambar diterima19Oktober, helpme ditambah; tidak perlu mengulang uji Story | File/Escape dan kualitas input lain tetap observasi; bukan jaminan semua gambar terbaca |
-| HP USB | Percobaan19Oktober: hp on gagal belum siap, sysfs belum melihat HP sama sekali; workflow kembali OFF. Periksa kabel langsung ke Zenbook vs perangkat remote/kabel/port dahulu | Belum sampai Android trust/izin/kontrol; jangan ubah script/udev sebelum ada perangkat USB |
+| HP USB | Percobaan19Oktober: hp on gagal, sysfs tidak melihat HP; kembali OFF. Kabel langsung ke Zenbook, HP mengisi daya tanpa menu USB; menunggu kabel data terbukti/port lain atau pilihan tunda | Jalur data belum terbukti; belum sampai Android trust/izin/kontrol. Jangan ubah script/udev sebelum ada perangkat USB |
 | Live Captions | Putar video percakapan → `ai teks on`; tunggu5–8detik; OFF dan tombol× | Akurasi bahasa, jeda, kenyamanan panel |
 | Speaker AI | Bandingkan `ai speaker off/on` pada percakapan; akhiri OFF bila mendengar musik | Kualitas/latensi suara nyata |
 | Bingkai kamera | Camera AI +`ai bingkai on`, gerak kecil/lalu cepat; OFF mengembalikan sudut penuh | Respons/jitter/natural; terakhir masih kurang nyaman |
