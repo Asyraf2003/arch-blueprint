@@ -49,6 +49,14 @@ class Mode(unittest.TestCase):
   target=self.root/'foreign';target.write_text('keep');m.MODE.parent.mkdir(parents=True);m.MODE.symlink_to(target)
   with self.assertRaises(m.Unavailable):m.atomic(m.MODE,'default\n')
   self.assertEqual(target.read_text(),'keep')
+ def test_verification_refuses_orphan_caption_capture_node(self):
+  rule=self.root/'rule';rule.write_text('default');assets=self.root/'assets';assets.mkdir();(assets/'camera-default.rules').write_text('default')
+  source={'name':'native','properties':{'device.api':'alsa'}}
+  def call(*args,**kw):
+   if args[0]=='pw-dump':return json.dumps([{'info':{'props':{'node.name':'blueprint_live_captions'}}}])
+   return 'native'
+  with patch.object(m,'RULE',rule),patch.object(m,'ASSETS',assets),patch.object(m,'nodes',return_value=[]),patch.object(m,'call',side_effect=call),patch.object(m,'physical',return_value=source),patch.object(m,'pulse',return_value=[source]),patch.object(m,'owned',return_value=False):
+   with self.assertRaisesRegex(m.Unavailable,'capture eksperimen'):m.verify_default()
  def test_exact_native_worker_stop_leaves_foreign_process_alive(self):
   script=m.BIN/'kbd';script.write_text('import time;time.sleep(30)\n')
   a=subprocess.Popen([sys.executable,str(script),'_watch','private-token']);b=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'])

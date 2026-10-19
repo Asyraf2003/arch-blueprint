@@ -176,6 +176,11 @@ def verify_default():
         except Exception as exc:issues.append(kind+': '+str(exc))
     if any(owned(process(int(p.name))) for p in Path('/proc').iterdir() if p.name.isdecimal()):issues.append('worker eksperimen masih hidup')
     try:
+        items=json.loads(call('pw-dump'))
+        if any(n.get('info',{}).get('props',{}).get('node.name') in (*FILTERS,'blueprint_live_captions') for n in items):
+            issues.append('node pemrosesan/capture eksperimen masih ada; recovery belum lengkap')
+    except Exception as exc:issues.append('graf audio: '+str(exc))
+    try:
         if RULE.read_bytes()!=(ASSETS/'camera-default.rules').read_bytes():raise Unavailable('rule bukan default')
         for n in nodes():
             if os.access(n['path'],os.R_OK|os.W_OK)!=(n['route']==RGB):raise Unavailable('akses RGB/IR berbeda')
