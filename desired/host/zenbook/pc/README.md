@@ -1,6 +1,14 @@
 # Critical-device bypass
 
-`pc` shows selected mode and usage. `pc default` bypasses the experiment layer
+`pc` shows selected mode, current critical-device states and usage. It reads
+native mic/speaker defaults and mute, keyboard AUTO/MANUAL plus actual lamp
+ON/OFF, on-demand camera state, and each manual effect ON/OFF. Missing, stale,
+timed-out or malformed providers report UNAVAILABLE, not an invented OFF. The
+eight existing feature queries run concurrently with individual three-second
+deadlines; no feature activation or media capture is requested. Other system
+features remain in `pc-health --features`.
+
+`pc default` bypasses the experiment layer
 for microphone, speaker, RGB camera and keyboard lighting. `pc ai` starts the
 critical-device experiment layer like a fresh startx. Experiment behavior remains
 the initial mode when there is no marker; this is the operator's explicit policy,
@@ -24,6 +32,9 @@ DEFAULT:
 - Activation of existing AI/DSP/keyboard-auto controls is refused until `pc ai`.
   Query/OFF/recovery remain available. `pc-health` shows selected mode and DEFAULT
   verification; failed recovery returns UNAVAILABLE, never a false PASS.
+  Verification also requires no remaining Camera AI loopback, including one with
+  an absent/old receipt. Read-only `pc` prints BYPASS=INCOMPLETE and the remaining
+  status rows on failure. It never retries recovery or switches mode implicitly.
 
 AI and the AI-mode startx hook use the same initialization, including when AI
 is already selected:
@@ -40,6 +51,15 @@ may need their camera reopened and physical `USB2.0 FHD UVC WebCam` selected in
 DEFAULT, `Camera AI` in AI mode. An already open file descriptor cannot be
 transparently redirected to another camera by V4L2. Use mode switches between
 calls; manual invocation is an explicit routing/worker change.
+
+If OBS/a browser still holds Camera AI, native loopback deletion can return
+EBUSY after other independent native recovery branches have succeeded. The
+controller keeps the ownership receipt, names observable device holders using
+only `/proc` metadata and asks you to disable that camera source/close its app
+before retrying `pc default`. It does not kill the app or force-detach its open
+descriptor. `pc ai` also waits for that native recovery boundary. Releasing the
+old source permits a later retry; a newly running broker is not a stale node to
+delete. Unknown/changing device identity remains an error, never force-cleaned.
 
 State: `${XDG_CONFIG_HOME:-~/.config}/arch-blueprint/pc-mode` stores `ai` or
 `default`,0600. No saved ON/OFF snapshot is consumed or created. An obsolete
@@ -84,12 +104,15 @@ reviewed replacement owns it. Do not remove the fallback while AI is active.
 
 ## Evidence
 
-Sixteen private tests cover missing-marker policy, query-only behavior, broken
+Twenty-three private tests cover missing-marker policy, query-only behavior, broken
 feature scripts, partial failure/remaining branches, repeated default, damaged
 mode recovery, ignored old snapshots, identical AI/startx initialization,
 repeated AI/manual-effect reset, startup failure/fallback and failed fallback,
 symlink refusal, exact native worker stop with a foreign process left alive,
-orphan-caption refusal, and all activation
+orphan-caption refusal, busy-device receipt retention/application guidance,
+leftover-camera verification with/without a receipt, exact node cleanup and
+foreign identity refusal, actual AUTO/MANUAL/ON/OFF status, provider failure
+reporting without hiding later rows, and all activation
 gates. Activation-gate tests deny subprocess execution and use private HOME/
 config/runtime: a fixture path error must fail before touching live providers.
 An initial fixture mistake is recorded in CURRENT_STATE; its accidental workers
@@ -99,4 +122,9 @@ protection and AI activation refusal without recording. The earlier native
 roundtrip restored prior selections and does NOT prove the corrected fresh-start
 semantics. This correction is tested in private fixtures and only the CLI file
 is materialized: the operator is remote, so no host mode switch/provider restart
-is performed. Actual mode/startx/reboot and app/device acceptance remain pending.
+is performed. Operator subsequently hit the real OBS-held EBUSY boundary and
+released the source. Read-only metadata then showed mode AI with a new broker;
+the corrected status query confirmed native unmuted audio, keyboard AUTO,
+camera ON/IDLE and manual effects OFF. The agent did not switch modes or restart
+providers. Native query output is proof of observed state, not acceptance of call
+quality, a new startx or reboot. Those app/device tests remain pending.

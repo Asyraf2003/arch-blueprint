@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Native critical-device bypass. No DSP import, daemon, model or OS reset."""
 import fcntl,hashlib,json,os,re,select,signal,stat,subprocess,sys,tempfile,time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 BIN=Path.home()/'bin'
 CONFIG=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint'
@@ -9,6 +10,9 @@ STATE=Path(os.environ.get('XDG_STATE_HOME',str(Path.home()/'.local/state')))/'ar
 RUNTIME=Path(os.environ.get('XDG_RUNTIME_DIR','/nonexistent'))/'arch-blueprint'
 RULE=Path('/etc/udev/rules.d/71-zenbook-camera-ai.rules')
 ASSETS=BIN/'.pc'
+DEV=Path('/dev')
+VIDEO=Path('/sys/class/video4linux')
+BOOT=Path('/proc/sys/kernel/random/boot_id')
 RULE_HASHES={'ai': '1ebc9647701e90a664202383c1c7a1d7cf3bca043c464217ead2b2c7d0071eb0', 'default': '9020d0c2108f4f96733eb0c53224a48ef62576b338330f962bd3ba2e92d4ae6a'}
 RGB='pci-0000:63:00.4-usb-0:1:1.0'
 IR='pci-0000:63:00.4-usb-0:1:1.2'
@@ -111,23 +115,51 @@ def nodes():
         if sum(n['route']==route and n['index']=='0' for n in result)!=1:raise Unavailable('RGB/IR onboard tidak unik; tidak mengubah perangkat lain.')
     return result
 
-def cleanup_camera():
+def camera_record():
     path=STATE.parent/'ai-camera/node.json';record=read(path,{})
-    if not record:return
-    if record.get('uid')!=os.getuid() or record.get('script')!=str(BIN/'zenbook-camera'):
+    if not record:return path,{},None
+    if not isinstance(record,dict) or record.get('uid')!=os.getuid() or record.get('script')!=str(BIN/'zenbook-camera'):
         raise Unavailable('camera receipt bukan milik controller ini.')
-    if record.get('boot')!=Path('/proc/sys/kernel/random/boot_id').read_text().strip():return
-    info=process(record.get('pid',-1))
-    if info and info[0]==record.get('start'):raise Unavailable('owner kamera masih hidup.')
+    if record.get('boot')!=BOOT.read_text().strip():return path,{},None
     name=record.get('name','')
     if not re.fullmatch('video[0-9]+',name):raise Unavailable('nama camera recovery salah.')
-    node=Path('/dev')/name
+    node=DEV/name
     if node.exists():
-        if not node.is_char_device() or node.stat().st_rdev!=record.get('rdev') or (Path('/sys/class/video4linux')/name/'name').read_text().strip()!='Camera AI':
+        if node.is_symlink() or not node.is_char_device() or node.stat().st_rdev!=record.get('rdev') or (VIDEO/name/'name').read_text().strip()!='Camera AI':
             raise Unavailable('node kamera berubah; tidak menghapus device lain.')
+    return path,record,node
+
+def camera_holders(node):
+    result=[];device=node.stat().st_rdev
+    for p in Path('/proc').iterdir():
+        if not p.name.isdecimal():continue
+        try:
+            if p.stat().st_uid!=os.getuid():continue
+            for fd in (p/'fd').iterdir():
+                try:
+                    info=fd.stat()
+                    if stat.S_ISCHR(info.st_mode) and info.st_rdev==device:
+                        name=(p/'comm').read_text().strip()
+                        result.append(re.sub(r'[^\w .+-]','?',name)[:60]+' (PID '+p.name+')');break
+                except OSError:continue
+        except OSError:continue
+    return ', '.join(result)
+
+def camera_notice(node):
+    users=camera_holders(node)
+    return ('Camera AI '+str(node)+(' masih dibuka '+users if users else ' belum dilepas')+
+            '; nonaktifkan sumber Camera AI/tutup aplikasi pemakainya, lalu ulangi pc default.')
+
+def cleanup_camera():
+    path,record,node=camera_record()
+    if not record:return
+    info=process(record.get('pid',-1))
+    if info and info[0]==record.get('start'):raise Unavailable('owner kamera masih hidup.')
+    if node.exists():
         call('sudo','-n','v4l2loopback-ctl','query',node)
-        call('sudo','-n','v4l2loopback-ctl','delete',node)
-        if node.exists():raise Unavailable('Camera AI masih dipakai; tutup aplikasi lalu ulangi pc default.')
+        try:call('sudo','-n','v4l2loopback-ctl','delete',node)
+        except Unavailable as exc:raise Unavailable(camera_notice(node)+' Detail: '+str(exc)) from exc
+        if node.exists():raise Unavailable(camera_notice(node))
     if read(path,{})!=record:raise Unavailable('receipt kamera berubah saat recovery.')
     path.unlink()
 
@@ -175,7 +207,61 @@ def verify_default():
         for n in nodes():
             if os.access(n['path'],os.R_OK|os.W_OK)!=(n['route']==RGB):raise Unavailable('akses RGB/IR berbeda')
     except Exception as exc:issues.append('kamera: '+str(exc))
+    try:
+        _,_,recorded=camera_record()
+        pending={recorded} if recorded and recorded.exists() else set()
+        # An absent/old receipt cannot certify an unexplained Camera AI node.
+        for p in VIDEO.glob('video*'):
+            if (p/'name').read_text().strip()=='Camera AI':pending.add(DEV/p.name)
+        if pending:raise Unavailable('; '.join(camera_notice(p) for p in sorted(pending)))
+    except Exception as exc:issues.append('camera-node: '+str(exc))
     if issues:raise Unavailable('; '.join(issues))
+
+def feature_status(item):
+    label,control,prefix,args=item
+    try:
+        output=call(BIN/args[0],*args[1:],timeout=3)
+        value=next((line[len(prefix):] for line in output.splitlines() if line.startswith(prefix)),'')
+        if not value:raise Unavailable('jawaban provider tidak memiliki status yang dikenali.')
+        if prefix=='KBD=':
+            level=re.search(r'\blevel=([0-3])\b',value)
+            if not level:raise Unavailable('level lampu keyboard tidak terbaca.')
+            state=value.split()[0]
+            state='MANUAL' if state in ('OFF','MANUAL') else state
+            value=state+' | lampu='+('OFF' if level[1]=='0' else 'ON')+' | '+value.partition(' ')[2]
+        return label+' : '+control+value,False
+    except (OSError,Unavailable,subprocess.TimeoutExpired) as exc:
+        return label+' : UNAVAILABLE — '+str(exc).replace('\n',' ')[:350],True
+
+def show_status():
+    selected=mode();gaps=[]
+    print('PC_MODE='+selected)
+    if selected=='default':
+        try:verify_default();print('BYPASS=VERIFIED')
+        except Exception as exc:
+            print('BYPASS=INCOMPLETE');print('Pemulihan : UNAVAILABLE — '+str(exc));gaps.append(str(exc))
+    print('Status saat ini; tidak menyalakan fitur atau merekam kamera/mikrofon.')
+    for label,kind in [('Mic sistem','source'),('Speaker sistem','sink')]:
+        try:
+            name=call('pactl','get-default-'+kind,timeout=3)
+            target=next(n for n in pulse(kind+'s') if n['name']==name)
+            route='NATIVE' if target.get('properties',{}).get('device.api') in ('alsa','bluez5') else 'VIRTUAL'
+            print(label+' : '+route+' | '+('MUTED' if target['mute'] else 'UNMUTED')+' | '+name)
+        except (OSError,Unavailable,subprocess.TimeoutExpired,ValueError,StopIteration,KeyError) as exc:
+            print(label+' : UNAVAILABLE — '+str(exc));gaps.append(label)
+    features=[('Lampu keyboard','','KBD=',('kbd',)),('Mic AI','MANUAL | ','AI_MIC=',('ai','mic')),
+              ('Speaker AI','MANUAL | ','AI_SPEAKER=',('ai','speaker')),('Speaker OEM','MANUAL | ','AUDIO=',('audio',)),
+              ('Kamera AI','BYPASS | ' if selected=='default' else 'OTOMATIS SAAT DIPAKAI | ','AI_CAMERA=',('ai','kamera')),
+              ('Bingkai kamera','MANUAL | ','AI_FRAMING=',('ai','bingkai')),('Kontak mata','MANUAL | ','AI_EYE=',('ai','mata')),
+              ('Teks audio','MANUAL | ','AI_CAPTIONS=',('ai','teks'))]
+    with ThreadPoolExecutor(max_workers=len(features)) as pool:
+        for line,failed in pool.map(feature_status,features):
+            print(line)
+            if failed:gaps.append(line)
+    print('Awal pc ai/startx : keyboard AUTO; Camera AI sesuai pemakai (blur ON); efek manual OFF.')
+    if selected=='default':print('Startx berikutnya : tetap DEFAULT; otomatis kritikal dibypass sampai pc ai.')
+    print('pc default : bypass AI/DSP/keyboard auto; perangkat native\npc ai : mulai seperti startx; fitur otomatis aktif, efek manual OFF\nMode tersimpan melewati startx/reboot; volume dan mute dipertahankan.\nFitur lainnya : pc-health --features')
+    if gaps:raise Unavailable('status belum lengkap; lihat rincian di atas.')
 
 def default_mode(announce=True):
     atomic(MODE,'default\n') # fail closed before quiescing any experiment
@@ -213,10 +299,7 @@ def ai_mode():
 def run(args):
     if args not in ([],['default'],['ai'],['_session']):raise Unavailable('gunakan pc default atau pc ai.')
     if not args:
-        print('PC_MODE='+mode())
-        if mode()=='default':verify_default();print('BYPASS=VERIFIED')
-        print('pc default : bypass AI/DSP/keyboard auto; perangkat native\npc ai : mulai seperti startx; fitur otomatis aktif, efek manual OFF\nMode tersimpan melewati startx/reboot; volume dan mute dipertahankan.')
-        return
+        show_status();return
     safe(STATE);STATE.mkdir(parents=True,exist_ok=True,mode=0o700)
     lock=STATE/'lock';safe(lock)
     with lock.open('a') as stream:

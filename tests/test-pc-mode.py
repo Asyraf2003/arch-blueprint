@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Critical recovery contracts. Native process test only touches its private fixture."""
-import importlib.machinery,importlib.util,json,os,subprocess,sys,tempfile,unittest
+import contextlib,importlib.machinery,importlib.util,io,json,os,subprocess,sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 sys.dont_write_bytecode=True
@@ -10,13 +10,46 @@ spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module
 class Mode(unittest.TestCase):
  def setUp(self):
   t=tempfile.TemporaryDirectory(prefix='pc-mode-');self.addCleanup(t.cleanup);self.root=Path(t.name)
-  for name,value in {'BIN':self.root/'bin','CONFIG':self.root/'config/arch-blueprint','MODE':self.root/'config/arch-blueprint/pc-mode','STATE':self.root/'state','RUNTIME':self.root/'run'}.items():
+  for name,value in {'BIN':self.root/'bin','CONFIG':self.root/'config/arch-blueprint','MODE':self.root/'config/arch-blueprint/pc-mode','STATE':self.root/'state','RUNTIME':self.root/'run','DEV':self.root/'dev','VIDEO':self.root/'sys','BOOT':self.root/'boot'}.items():
    p=patch.object(m,name,value);p.start();self.addCleanup(p.stop)
-  m.BIN.mkdir();m.STATE.mkdir()
+  m.BIN.mkdir();m.STATE.mkdir();m.DEV.mkdir();m.VIDEO.mkdir();m.BOOT.write_text('private-boot\n')
+  self.output=io.StringIO();stdout=contextlib.redirect_stdout(self.output);stdout.__enter__();self.addCleanup(stdout.__exit__,None,None,None)
  def test_existing_behavior_remains_ai_without_marker(self):self.assertEqual(m.mode(),'ai')
  def test_query_never_switches_or_stops_anything(self):
-  with patch.object(m,'call',side_effect=AssertionError('mutation')),patch.object(m,'stop_native',side_effect=AssertionError('mutation')):m.run([])
+  calls=[]
+  def call(*args,**kw):
+   calls.append(tuple(str(x) for x in args))
+   if args[0]=='pactl':
+    self.assertIn(args[1],('get-default-source','get-default-sink'));return 'native'
+   action=(Path(args[0]).name,*args[1:])
+   statuses={('kbd',):'KBD=AUTO level=3 cahaya=1 lux',('audio',):'AUDIO=OFF',('ai','mic'):'AI_MIC=OFF',('ai','speaker'):'AI_SPEAKER=OFF',('ai','kamera'):'AI_CAMERA=ON (CPU; IDLE)',('ai','bingkai'):'AI_FRAMING=OFF',('ai','mata'):'AI_EYE=OFF',('ai','teks'):'AI_CAPTIONS=OFF'}
+   self.assertIn(action,statuses);return statuses[action]
+  device=dict(name='native',mute=False,properties={'device.api':'alsa'})
+  with patch.object(m,'call',side_effect=call),patch.object(m,'pulse',return_value=[device]),patch.object(m,'stop_native',side_effect=AssertionError('mutation')),patch.object(m,'atomic',side_effect=AssertionError('mutation')):
+   m.run([])
   self.assertFalse(m.MODE.exists())
+  for text in ('Lampu keyboard : AUTO | lampu=ON','Mic AI : MANUAL | OFF','Speaker AI : MANUAL | OFF','Kamera AI : OTOMATIS SAAT DIPAKAI | ON (CPU; IDLE)','Teks audio : MANUAL | OFF','Mic sistem : NATIVE | UNMUTED'):
+   self.assertIn(text,self.output.getvalue())
+  self.assertEqual(len(calls),10)
+ def test_query_prints_remaining_rows_and_incomplete_bypass_after_busy_camera(self):
+  m.atomic(m.MODE,'default\n')
+  with patch.object(m,'verify_default',side_effect=m.Unavailable('Camera AI video4 dibuka obs')),patch.object(m,'call',return_value='native'),patch.object(m,'pulse',return_value=[dict(name='native',mute=False,properties={'device.api':'alsa'})]),patch.object(m,'feature_status',side_effect=lambda item:(item[0]+' : MANUAL | OFF',False)):
+   with self.assertRaisesRegex(m.Unavailable,'status belum lengkap'):m.run([])
+  text=self.output.getvalue()
+  for value in ('BYPASS=INCOMPLETE','Camera AI video4 dibuka obs','Mic AI : MANUAL | OFF','Teks audio : MANUAL | OFF','pc default :'):self.assertIn(value,text)
+  self.assertNotIn('BYPASS=VERIFIED',text)
+ def test_status_provider_timeout_malformed_and_error_are_not_off(self):
+  item=('Mic AI','MANUAL | ','AI_MIC=',('ai','mic'))
+  for outcome in (m.Unavailable('stale owner'),subprocess.TimeoutExpired('ai',3),'no status'):
+   with self.subTest(outcome=outcome),patch.object(m,'call') as call:
+    if isinstance(outcome,Exception):call.side_effect=outcome
+    else:call.return_value=outcome
+    text,failed=m.feature_status(item)
+   self.assertTrue(failed);self.assertIn('UNAVAILABLE',text);self.assertNotIn('MANUAL | OFF',text)
+ def test_keyboard_manual_and_auto_are_distinct_from_led_on_off(self):
+  for status,expected in [('KBD=AUTO level=0 cahaya=50 lux','AUTO | lampu=OFF'),('KBD=OFF level=3 cahaya=1 lux','MANUAL | lampu=ON')]:
+   with patch.object(m,'call',return_value=status):text,failed=m.feature_status(('Lampu keyboard','','KBD=',('kbd',)))
+   self.assertFalse(failed);self.assertIn(expected,text)
  def test_default_survives_broken_effect_scripts_and_runs_independent_paths(self):
   done=[]
   with patch.object(m,'call',side_effect=RuntimeError('broken script')),patch.object(m,'stop_native',side_effect=lambda:done.append('worker')),patch.object(m,'cleanup_camera',side_effect=lambda:done.append('camera-node')),patch.object(m,'native_audio',side_effect=lambda k:done.append(k)),patch.object(m,'camera_rule',side_effect=lambda mode:done.append(mode)),patch.object(m,'verify_default'):
@@ -102,6 +135,44 @@ class Mode(unittest.TestCase):
    return 'native'
   with patch.object(m,'RULE',rule),patch.object(m,'ASSETS',assets),patch.object(m,'nodes',return_value=[]),patch.object(m,'call',side_effect=call),patch.object(m,'physical',return_value=source),patch.object(m,'pulse',return_value=[source]),patch.object(m,'owned',return_value=False):
    with self.assertRaisesRegex(m.Unavailable,'capture eksperimen'):m.verify_default()
+ def camera_fixture(self):
+  node=m.DEV/'video4';node.write_bytes(b'fixture, never real video')
+  sysnode=m.VIDEO/node.name;sysnode.mkdir();(sysnode/'name').write_text('Camera AI\n')
+  record=dict(name=node.name,rdev=node.stat().st_rdev,uid=os.getuid(),boot='private-boot',pid=99999999,start='123',script=str(m.BIN/'zenbook-camera'))
+  path=m.STATE.parent/'ai-camera/node.json';m.atomic(path,json.dumps(record))
+  return path,node
+ def test_busy_delete_retains_receipt_and_gives_application_guidance(self):
+  path,node=self.camera_fixture();before=path.read_bytes()
+  def call(*args,**kw):
+   self.assertIn(args,(('sudo','-n','v4l2loopback-ctl','query',node),('sudo','-n','v4l2loopback-ctl','delete',node)))
+   if args[3]=='delete':raise m.Unavailable('/dev/video4: Device or resource busy')
+   return ''
+  with patch.object(Path,'is_char_device',return_value=True),patch.object(m,'process',return_value=None),patch.object(m,'call',side_effect=call),patch.object(m,'camera_holders',return_value='obs (PID 123)'):
+   with self.assertRaisesRegex(m.Unavailable,'obs.*nonaktifkan sumber Camera AI.*pc default'):m.cleanup_camera()
+  self.assertEqual(path.read_bytes(),before);self.assertTrue(node.exists())
+ def test_verification_refuses_remaining_camera_with_and_without_receipt(self):
+  receipt,node=self.camera_fixture()
+  rule=self.root/'rule';rule.write_text('default');assets=self.root/'assets';assets.mkdir();(assets/'camera-default.rules').write_text('default')
+  source={'name':'native','properties':{'device.api':'alsa'}}
+  def call(*args,**kw):return '[]' if args[0]=='pw-dump' else 'native'
+  with patch.object(Path,'is_char_device',return_value=True),patch.object(m,'RULE',rule),patch.object(m,'ASSETS',assets),patch.object(m,'nodes',return_value=[]),patch.object(m,'call',side_effect=call),patch.object(m,'physical',return_value=source),patch.object(m,'pulse',return_value=[source]),patch.object(m,'owned',return_value=False),patch.object(m,'camera_holders',return_value='obs (PID 123)'):
+   for has_receipt in (True,False):
+    with self.subTest(has_receipt=has_receipt),self.assertRaisesRegex(m.Unavailable,'camera-node: Camera AI.*obs'):m.verify_default()
+    receipt.unlink(missing_ok=True)
+  self.assertTrue(node.exists())
+ def test_camera_recovery_deletes_only_proven_node_then_receipt(self):
+  receipt,node=self.camera_fixture();calls=[]
+  def call(*args,**kw):
+   calls.append(args[3])
+   if args[3]=='delete':node.unlink();(m.VIDEO/node.name/'name').unlink();(m.VIDEO/node.name).rmdir()
+   return ''
+  with patch.object(Path,'is_char_device',return_value=True),patch.object(m,'process',return_value=None),patch.object(m,'call',side_effect=call):m.cleanup_camera()
+  self.assertEqual(calls,['query','delete']);self.assertFalse(node.exists());self.assertFalse(receipt.exists())
+ def test_changed_camera_identity_is_never_deleted(self):
+  receipt,node=self.camera_fixture();(m.VIDEO/node.name/'name').write_text('Foreign Camera')
+  with patch.object(Path,'is_char_device',return_value=True),patch.object(m,'call',side_effect=AssertionError('native mutation')):
+   with self.assertRaisesRegex(m.Unavailable,'node kamera berubah'):m.cleanup_camera()
+  self.assertTrue(receipt.exists());self.assertTrue(node.exists())
  def test_exact_native_worker_stop_leaves_foreign_process_alive(self):
   script=m.BIN/'kbd';script.write_text('import time;time.sleep(30)\n')
   a=subprocess.Popen([sys.executable,str(script),'_watch','private-token']);b=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'])
