@@ -27,6 +27,6 @@ jobs:
       - name: Group state, recovery and PC-mode isolation
         run: python3 tests/test-feature-shortcuts.py
       - name: Native keyboard test dependencies
-        run: sudo apt-get update && sudo apt-get install -y xvfb openbox xdotool x11-xkb-utils x11-utils libxtst6
+        run: sudo apt-get update && sudo apt-get install -y xvfb openbox xdotool x11-xkb-utils x11-utils x11-xserver-utils libxtst6
       - name: Private Openbox dispatch with fake providers
         run: python3 tests/native-feature-shortcuts.py
