@@ -114,6 +114,10 @@ tersedia. Tidak memasang shortcut E yang tidak dipilih atau mengulang tes Cast.
 
 ## Bukti dan batas
 
+- Source387f1d3 dipublikasikan pada draftPR115, semua15CI PASS. Kegagalan awal
+ runner karena xmodmap belum terpasang diperbaiki melalui dependency CI saja;
+ full dispatch Openbox dengan provider palsu kemudian PASS. Bukti privat
+ copilot-controls.9dmih7_p/ci-387f1d3.json. Tidak mengubah deployment runtime.
 - 22 kontrak shortcut/provider PASS; termasuk partial group, error/status/readback,
  timeout process-group, token PC, OEM/Tailscale tetap, hotspot terminal.
 - 36 kasus native Openbox/XTest PASS pada desktop privat dengan provider palsu:

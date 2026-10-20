@@ -8,7 +8,7 @@ masuk, bukan tracker tambahan.
 Lanjutkan proyek Asyraf2003/arch-blueprint untuk ASUS Zenbook UM3406GA.
 Worktree: /home/asyraf/projects/arch-blueprint-features
 Branch: fix/zenbook-caption-latency, bertumpuk di fix/zenbook-hp-readiness
-(draft PR115, work-mode source9deb54f/13CI PASS; parent PR114/ad3a87d). Jangan pindah ke main
+(draft PR115, shortcut source387f1d3/15CI PASS; parent PR114/ad3a87d). Jangan pindah ke main
 atau menghapus worktree. Baca CURRENT_STATE untuk publikasi kandidat terbaru.
 
 Baca AGENTS.md, PROJECT_DOCTRINE.md dan checkpoint TERATAS CURRENT_STATE.md,
@@ -31,6 +31,12 @@ headlessPC8case jugaPASS. Tidak ada aktivasi fitur asli/modePC/capture/inputhost
 untuk tes. Readernative12grup cocok, Bluetoothcontroller tetaptimeout/P2. Vhanya
 notifikasi, bukan mematikanTailscale. F7panel-onlynext/queryRandRunchangedPASS;
 layareksternal/fisikkeyboard tetap belumditerima. Mode tersimpan OFF dipertahankan.
+
+Publikasi shortcut selesai:8cff2d6 + CI-only387f1d3, semua15checks PASS.
+Kegagalan pertama hanya dependensi xmodmap runner yang belum ada; sudah ditambah,
+bukan perubahan fitur live. Bukti ci-387f1d3.json di proofdeployment di bawah.
+Berikutnya penggunaan biasa satu shortcut: Copilot+W dua kali, amati ON/OFF.
+Jangan memaksa semua shortcut/fitur diuji sekaligus atau mengulang yang diterima.
 
 Super+Copilot berhasil melalui keychainnativeW-S-0xc9 + observersekali jalan
 padaSuper, commit setelahCopilotdilepas sementaraSupermasihditahan. Rootcommit
