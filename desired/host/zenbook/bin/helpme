@@ -221,9 +221,10 @@ ocr <file> : ambil tulisan dari gambar; tempel dengan Ctrl+V
 
 MODE PC
 pc : status fitur kritikal, auto/manual dan on/off
-pc default : mic/speaker asli, kamera fisik, lampu keyboard manual F4
-pc ai : mulai eksperimen seperti startx; auto aktif, efek manual OFF
+pc ai off : perangkat kritikal native/manual, F4 tetap; tuning speaker OEM tetap ON
+pc ai : keyboard AUTO, Camera AI otomatis saat dipakai; tuning OEM ON, efek AI manual OFF
 Mode : tersimpan setelah startx/reboot; tutup sumber Camera AI bila masih dipakai
+Boot : kecerahan layar 50%, volume 50% sekali per boot; mute tetap
 
 HP ANDROID
 hp : keadaan dan petunjuk

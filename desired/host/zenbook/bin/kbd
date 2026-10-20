@@ -35,7 +35,7 @@ def usage():
 kbd off  hentikan otomatis, pertahankan level lampu saat ini
 F4: hentikan auto dan pertahankan level manual.
 Auto mati setelah 30 detik tidak mengetik; mengetik lagi mengikuti cahaya.
-Startx memulai auto dalam mode pc ai; pc default tetap F4 manual. Contoh: kbd on''')
+Startx memulai auto dalam mode pc ai; pc ai off memakai F4 manual. Contoh: kbd on''')
 
 
 def number(path):
@@ -360,8 +360,8 @@ def watch(root, token):
 
 def run(args):
     policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
-    if args==['on'] and policy.exists() and policy.read_text().strip()!='ai':
-        raise Unavailable('pc default aktif; gunakan pc ai untuk eksperimen.')
+    if args==['on'] and policy.exists() and policy.read_text().strip() not in ('ai','off'):
+        raise Unavailable('pemulihan perangkat belum selesai; gunakan pc ai off atau pc ai.')
 
     runtime = os.environ.get('XDG_RUNTIME_DIR')
     if not runtime:

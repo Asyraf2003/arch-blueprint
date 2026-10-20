@@ -16,12 +16,44 @@ lalu docs/32-zenbook-feature-checklist.md. Baca bagian runbook21 dan provider
 yang diperlukan saja. Pakai bukti yang sudah ada; jangan discovery hardware
 ulang atau mengikuti status ON/permintaan uji lama yang sudah digantikan.
 
-Pekerjaan aktif: perbaiki Live Captions `ai teks on/off`. Operator menjelaskan
+Prioritas terbaru20Oktober: operator mengotorisasi implementasi keputusan yang
+sudah jelas, tanpa pertanyaan berulang. Increment pertama SUDAH DEPLOY:
+pc ai off menggantikan pc default pada perangkat kritikal; OEM speaker tuning
+ON pada KEDUA mode dan live ACTIVE. Manual individual ON boleh setelah OFF,
+legacy default hanya marker recovery. Startup pc _session memasang layar50% dan
+volume50% sekali per boot, native readback/boot receipt, mute tetap; query/toggle
+tidak reset nilai.31mode/startup+14OEM+12camera-system+6health PASS. Backup dan
+receipt dalam CURRENT_STATE/pc-ai-off-proof.cjcuihrn. ModeAI/camera owner tidak
+diubah/restart; hanya tuning OEM yang diminta dinyalakan. User sudah melaporkan
+restart mencapaiAI versi lama; itu bukan proof50-50 versi baru dan tidak perlu
+reboot/uji ulang yang diterima.
+
+Berikutnya extend mode kerja dengan keputusan sudah jelas: wp/malam OFF,
+sync/Smart Wi-Fi/TaskFirst OFF, backup otomatis OFF/manual tetap, idle1/10;
+satu boundary implementasi/proof tiap langkah. Tahap CLI sekarang menyebut scope
+kritikal/audio; jangan klaim seluruh mode kerja selesai. Touchégg, Tailscale,
+Docker/Vaultwarden, native input/SSH/Wi-Fi/audio/jam tetap. AppImage helper belum
+dipilih; pertahankan current. Jelasan AppImage sudah memakai bukti AppFlowy yang
+ada di ~/Applications dan entri menu. Persistensi OFF versus kembaliAI tiap
+startx masih pertanyaan terpisah; increment tidak mengubah aturan persistensi
+kritikal sebelumnya. Jangan jadikan pertanyaan itu alasan menunda pekerjaan
+independen yang sudah diputuskan.
+
+OEM harus segera dimaksimalkan penyerapan DNA Windows11: port statis sudah ada/
+diterima, sisa adaptif/leveler/DRC/rendering belum lengkap; kerjakan satu gap
+nyata sesudah kontrol mode. Jangan menganggap XML otomatis menyediakan mesin
+Dolby lengkap atau menambahkan preset generic. Caption dan shortcut tetap
+pending sebagaimana di bawah; queryIPC sesi20Oktober berhasil, batas sandbox
+19Oktober historis. Bluetooth/keyring/XDG/PyXDG/AppFlowy shortcut P2 ditunda.
+
+Pekerjaan caption untuk dilanjutkan setelah boundary di atas:
+perbaiki Live Captions `ai teks on/off`. Operator menjelaskan
 teks biasanya sesuai ucapan 3–4 detik sebelumnya, ditambah kesalahan kata.
 Jangan menyimpulkan semua teks halusinasi atau salah routing/bahasa.
 HP diterima dan caption OFF; pengguna tidak perlu terus memutar video.
 Kandidat perbaikan kini sudah terpasang OFF dengan bukti offline selesai;
-belum diterima pada video nyata. PC aktual DEFAULT dipertahankan.
+belum diterima pada video nyata. PC DEFAULT dipertahankan saat deployment19Oktober;
+query live20Oktober kini membuktikan mode AI, tanpa agent berpindah mode.
 
 Baca desired/host/zenbook/bin/zenbook-captions dan captions/README.md.
 Model tetap base-q5_1 multilingual ~57MiB (bukan tiny), CPU 4 thread,
@@ -32,10 +64,11 @@ Gunakan bukti captions-latency-v2.xu5mcabs; jangan ulang benchmark/tes diterima.
 Model small percobaan tidak dipasang karena lebih lambat. Kesalahan kata masih
 banyak; jangan mengklaim akurasi/lag video diterima atau menambah helpme/G.
 Fixture lama captions-latency-proof.fg_pgxm9 tetap gagal/bukan benchmark valid.
-Sandbox agent menolak IPC PipeWire; file deployment OFF memakai query/proses,
-bukan proof routing baru. PC default aktual bukan AI snapshot lama. Tunggu
-hasil pc ai dari operator yang sudah memilih uji manual; itu menginisialisasi
-kamera AI/keyboard AUTO, jadi jangan beralih otomatis atas namanya. Detail/backups di CURRENT_STATE.
+Sandbox19Oktober menolak IPC PipeWire; file deployment OFF saat itu memakai
+query/proses, bukan proof routing baru. Status20Oktober tidak menggantikan
+acceptance video/call/startx. Setelah kebijakan startup selesai, lanjutkan dari
+playback siap ke uji caption satu langkah; jangan menginisialisasi ulang
+kamera AI/keyboard AUTO atau beralih mode otomatis. Detail/backups di CURRENT_STATE.
 Jangan merekam audio pengguna, mengambil transcript/clipboard pribadi, atau
 mengubah mic/speaker/camera/keyboard/mode PC demi pengujian offline.
 
@@ -62,8 +95,8 @@ Ini bukan persentase seluruh Windows11. Kualitas akhir blur/mic headset/BT
 dan beberapa lifecycle masih terbuka. Blueprint clone-main ke PC baru setara
 belum dibuktikan; stack PR belum diintegrasikan dan belum ada proof fresh target.
 
-Pertahankan CLI GREEN. `pc default` adalah bypass native persisten;
-`pc ai` = inisialisasi kritikal seperti startx, bukan menyalakan semua efek
+Pertahankan CLI GREEN. `pc ai off` memakai native/manual untuk kritikal;
+OEM tetap ON. `pc ai` = inisialisasi kritikal seperti startx, bukan menyalakan semua efek
 atau memulihkan snapshot ON. Jangan reset/switch mode atau restart provider
 kritikal saat remote tanpa kebutuhan dan otorisasi untuk uji itu.
 Utamakan primitive/paket Linux yang sudah ada. Issue, commit, push dan draft PR

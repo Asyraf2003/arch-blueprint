@@ -138,9 +138,9 @@ def preflight():
 
 def verify(items=None):
     policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
-    if policy.exists() and policy.read_text().strip()=='default':
+    if policy.exists() and policy.read_text().strip() in ('default','off'):
         expected=BIN.parent/'pc/camera-default.rules'
-        if RULE.is_symlink() or sha(RULE)!=sha(expected):raise RuntimeError('rule native default belum cocok; pc default dahulu.')
+        if RULE.is_symlink() or sha(RULE)!=sha(expected):raise RuntimeError('rule native belum cocok; pc ai off dahulu.')
         for item in nodes() if items is None else items:
             if os.access(item['path'],os.R_OK|os.W_OK)!=(item['route']==RGB):raise RuntimeError('akses RGB/IR default belum cocok.')
         print('CAMERA_NATIVE_DEFAULT=PASS\nIR_ROOT_ACCESS=UNCHANGED')
@@ -207,8 +207,8 @@ def rollback(directory):
 
 def apply():
     policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
-    if policy.exists() and policy.read_text().strip()=='default':
-        verify();print('CAMERA_SYSTEM_APPLY=PASS (pc default dipertahankan)');return
+    if policy.exists() and policy.read_text().strip() in ('default','off'):
+        verify();print('CAMERA_SYSTEM_APPLY=PASS (pc ai off dipertahankan)');return
     items = preflight()
     try:
         verify(items)

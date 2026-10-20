@@ -1,8 +1,10 @@
 # OEM speaker tuning: audio on/off
 
 One tuning, operator-selected `audio on` / `audio off`, no numbered presets.
-No arguments reports actual ACTIVE/BYPASS state and usage. Default OFF, no
-autostart. The target is this unit's internal ALC294/Cirrus speaker path; it is
+No arguments reports actual ACTIVE/BYPASS state and usage. The existing
+`pc _session` hook starts this OEM tuning in both `pc ai` and `pc ai off`.
+This is baseline speaker processing, separate from AI effects. Manual
+`audio off` remains available for explicit bypass/recovery. The target is this unit's internal ALC294/Cirrus speaker path; it is
 not the proprietary Dolby Atmos renderer. Existing `vol`, `mic`, Fn keys and
 AI microphone are preserved. Physical gain/mute and default output preferences
 are never written by the controller.
@@ -118,7 +120,7 @@ python desired/host/zenbook/audio/reconcile.py rollback BACKUP
 
 Recovery is hash-guarded files-only restore/removal; it never copies runtime PIDs
 or changes volume/default/mute. After operator speaker A/B acceptance, helpme and the host aggregate include
-this files-only slice. Runtime ON is always explicit; physical jack observation
+this files-only slice. Startup ON is owned by the existing PC hook; physical jack observation
 can follow without claiming active-call continuity.
 
 ## Proof

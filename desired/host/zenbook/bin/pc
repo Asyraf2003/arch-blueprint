@@ -16,7 +16,7 @@ BOOT=Path('/proc/sys/kernel/random/boot_id')
 RULE_HASHES={'ai': '1ebc9647701e90a664202383c1c7a1d7cf3bca043c464217ead2b2c7d0071eb0', 'default': '9020d0c2108f4f96733eb0c53224a48ef62576b338330f962bd3ba2e92d4ae6a'}
 RGB='pci-0000:63:00.4-usb-0:1:1.0'
 IR='pci-0000:63:00.4-usb-0:1:1.2'
-FILTERS=('blueprint_mic_ai','blueprint_mic_ai_capture','blueprint_speaker_ai','blueprint_speaker_ai_output','blueprint_audio_input','blueprint_audio_output')
+FILTERS=('blueprint_mic_ai','blueprint_mic_ai_capture','blueprint_speaker_ai','blueprint_speaker_ai_output')
 
 class Unavailable(Exception):pass
 
@@ -37,11 +37,31 @@ def atomic(path,data):
         os.replace(tmp,path)
     finally:Path(tmp).unlink(missing_ok=True)
 
+def boot_defaults():
+    """Set operator startup preferences once per boot, never on a query/toggle."""
+    receipt=STATE/'startup-boot';safe(receipt)
+    boot=BOOT.read_text().strip()
+    if receipt.exists() and receipt.read_text().strip()==boot:return
+    errors=[]
+    for label,args in [('kecerahan',('light','50')),('volume',('vol','50'))]:
+        try:
+            call(BIN/args[0],args[1])
+            if label=='kecerahan':
+                actual=int(call('brightnessctl','-d','amdgpu_bl1','get'))
+                maximum=int(call('brightnessctl','-d','amdgpu_bl1','max'))
+                if maximum<=0 or abs(actual-maximum/2)>1:raise Unavailable('readback bukan 50%.')
+            elif not re.fullmatch(r'Volume: 0\.50(?: \[MUTED\])?',call('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')):
+                raise Unavailable('readback bukan 50%.')
+        except Exception as exc:errors.append(label+': '+str(exc))
+    if errors:raise Unavailable('startup 50/50 belum lengkap; '+'; '.join(errors))
+    atomic(receipt,boot+'\n')
+    print('STARTUP=layar 50%, volume 50%; sekali per boot, mute dipertahankan')
+
 def mode():
     safe(MODE)
     value=MODE.read_text().strip() if MODE.exists() else 'ai'
-    if value not in ('ai','default'):raise Unavailable('pc-mode rusak; pc default untuk pemulihan.')
-    return value
+    if value not in ('ai','off','default'):raise Unavailable('pc-mode rusak; pc ai off untuk pemulihan.')
+    return 'off' if value=='default' else value
 
 def call(*args,timeout=8):
     r=subprocess.run([str(x) for x in args],capture_output=True,text=True,timeout=timeout)
@@ -83,9 +103,9 @@ def process(pid):
 def owned(info):
     if not info:return False
     argv=info[1]
-    scripts={'ai':('--speaker-worker',),'audio':('--worker',),'kbd':('_watch',),'zenbook-camera':('_watch','_capture'),'zenbook-captions':('_worker',)}
+    scripts={'ai':('--speaker-worker',),'kbd':('_watch',),'zenbook-camera':('_watch','_capture'),'zenbook-captions':('_worker',)}
     if len(argv)>2 and any(argv[1]==str(BIN/name) and argv[2] in actions for name,actions in scripts.items()):return True
-    return bool(len(argv)==3 and Path(argv[0]).name=='pipewire' and argv[1]=='-c' and argv[2] in [str(RUNTIME/name/'filter.conf') for name in ('ai-mic','ai-speaker','audio')])
+    return bool(len(argv)==3 and Path(argv[0]).name=='pipewire' and argv[1]=='-c' and argv[2] in [str(RUNTIME/name/'filter.conf') for name in ('ai-mic','ai-speaker')])
 
 def stop_native():
     # Independent of feature code/model health; exact user/script/args/start +pidfd.
@@ -148,7 +168,7 @@ def camera_holders(node):
 def camera_notice(node):
     users=camera_holders(node)
     return ('Camera AI '+str(node)+(' masih dibuka '+users if users else ' belum dilepas')+
-            '; nonaktifkan sumber Camera AI/tutup aplikasi pemakainya, lalu ulangi pc default.')
+            '; nonaktifkan sumber Camera AI/tutup aplikasi pemakainya, lalu ulangi pc ai off.')
 
 def cleanup_camera():
     path,record,node=camera_record()
@@ -236,7 +256,9 @@ def feature_status(item):
 def show_status():
     selected=mode();gaps=[]
     print('PC_MODE='+selected)
-    if selected=='default':
+    # An OFF policy permits deliberate individual ON commands. Only an
+    # interrupted/legacy recovery marker claims to enforce a complete bypass.
+    if selected=='off' and MODE.exists() and MODE.read_text().strip()=='default':
         try:verify_default();print('BYPASS=VERIFIED')
         except Exception as exc:
             print('BYPASS=INCOMPLETE');print('Pemulihan : UNAVAILABLE — '+str(exc));gaps.append(str(exc))
@@ -250,23 +272,23 @@ def show_status():
         except (OSError,Unavailable,subprocess.TimeoutExpired,ValueError,StopIteration,KeyError) as exc:
             print(label+' : UNAVAILABLE — '+str(exc));gaps.append(label)
     features=[('Lampu keyboard','','KBD=',('kbd',)),('Mic AI','MANUAL | ','AI_MIC=',('ai','mic')),
-              ('Speaker AI','MANUAL | ','AI_SPEAKER=',('ai','speaker')),('Speaker OEM','MANUAL | ','AUDIO=',('audio',)),
-              ('Kamera AI','BYPASS | ' if selected=='default' else 'OTOMATIS SAAT DIPAKAI | ','AI_CAMERA=',('ai','kamera')),
+              ('Speaker AI','MANUAL | ','AI_SPEAKER=',('ai','speaker')),('Speaker OEM','BAWAAN KEDUA MODE | ','AUDIO=',('audio',)),
+              ('Kamera AI','MANUAL | ' if selected=='off' else 'OTOMATIS SAAT DIPAKAI | ','AI_CAMERA=',('ai','kamera')),
               ('Bingkai kamera','MANUAL | ','AI_FRAMING=',('ai','bingkai')),('Kontak mata','MANUAL | ','AI_EYE=',('ai','mata')),
               ('Teks audio','MANUAL | ','AI_CAPTIONS=',('ai','teks'))]
     with ThreadPoolExecutor(max_workers=len(features)) as pool:
         for line,failed in pool.map(feature_status,features):
             print(line)
             if failed:gaps.append(line)
-    print('Awal pc ai/startx : keyboard AUTO; Camera AI sesuai pemakai (blur ON); efek manual OFF.')
-    if selected=='default':print('Startx berikutnya : tetap DEFAULT; otomatis kritikal dibypass sampai pc ai.')
-    print('pc default : bypass AI/DSP/keyboard auto; perangkat native\npc ai : mulai seperti startx; fitur otomatis aktif, efek manual OFF\nMode tersimpan melewati startx/reboot; volume dan mute dipertahankan.\nFitur lainnya : pc-health --features')
+    print('Awal pc ai : keyboard AUTO; Camera AI sesuai pemakai (blur ON); efek AI manual OFF; tuning OEM ON.')
+    if selected=='off':print('Otomatis kritikal OFF; fitur individual tetap boleh dinyalakan manual.')
+    print('pc ai off : perangkat kritikal native/manual; tuning OEM tetap ON\npc ai : mulai otomatis kritikal; tuning OEM ON, efek AI manual OFF\nMode kritikal tersimpan melewati startx/reboot; tanpa marker bawaan AI.\nCakupan tahap ini: perangkat kritikal/audio; mode kerja wallpaper/sync/jaringan/idle menyusul.\nFitur lainnya : pc-health --features')
     if gaps:raise Unavailable('status belum lengkap; lihat rincian di atas.')
 
 def default_mode(announce=True):
     atomic(MODE,'default\n') # fail closed before quiescing any experiment
     errors=[]
-    for args in (('ai','teks','off'),('ai','mic','off'),('ai','speaker','off'),('audio','off'),('kbd','off'),('zenbook-camera','stop')):
+    for args in (('ai','teks','off'),('ai','mic','off'),('ai','speaker','off'),('kbd','off'),('zenbook-camera','stop')):
         try:call(BIN/args[0],*args[1:],timeout=9)
         except (OSError,Unavailable,subprocess.TimeoutExpired):pass # independent native path below verifies outcome
     for label,action in [('worker',stop_native),('camera-node',cleanup_camera),('mic',lambda:native_audio('source')),('speaker',lambda:native_audio('sink')),('kamera',lambda:camera_rule('default'))]:
@@ -274,10 +296,16 @@ def default_mode(announce=True):
             result=action()
             if announce:print(label.upper()+'='+str(result or 'STOPPED'))
         except Exception as exc:errors.append(label+': '+str(exc))
+    # OEM tuning is native baseline intent in both modes, not an AI effect.
+    try:call(BIN/'audio','on',timeout=9)
+    except Exception as exc:errors.append('tuning OEM: '+str(exc))
     try:verify_default()
     except Exception as exc:errors.append(str(exc))
-    if errors:raise Unavailable('MODE=default tersimpan; pemulihan belum lengkap: '+'; '.join(errors))
-    if announce:print('PC_MODE=default | VERIFIED; mic/speaker asli, kamera RGB native, keyboard F4 manual')
+    if errors:raise Unavailable('AI OFF dipilih; pemulihan belum lengkap: '+'; '.join(errors))
+    atomic(MODE,'off\n')
+    if announce:
+        print('PC_MODE=off | VERIFIED; mic/speaker native, kamera RGB native, keyboard F4 manual; tuning OEM ON')
+        print('TAHAP=perangkat kritikal/audio; wallpaper/sync/jaringan/idle belum diubah oleh mode ini')
 
 def ai_mode():
     mode() # reject an invalid policy before enabling anything
@@ -292,20 +320,25 @@ def ai_mode():
         try:default_mode(announce=False)
         except (Exception,KeyboardInterrupt) as recovery:
             raise Unavailable('awal eksperimen gagal: '+str(exc)+'; pemulihan DEFAULT belum lengkap: '+str(recovery)) from exc
-        raise Unavailable('awal eksperimen gagal: '+str(exc)+'; kembali ke pc default (VERIFIED).') from exc
+        raise Unavailable('awal eksperimen gagal: '+str(exc)+'; kembali ke pc ai off (VERIFIED).') from exc
     print('PC_MODE=ai | awal sesi eksperimen; keyboard AUTO, Camera AI otomatis saat dipakai (blur ON)')
-    print('MANUAL=OFF | AI mic/speaker, audio, teks, bingkai, mata; nyalakan lewat CLI masing-masing')
+    print('MANUAL=OFF | AI mic/speaker, teks, bingkai, mata; tuning OEM ON di kedua mode')
 
 def run(args):
-    if args not in ([],['default'],['ai'],['_session']):raise Unavailable('gunakan pc default atau pc ai.')
+    if args not in ([],['ai','off'],['ai'],['_session']):raise Unavailable('gunakan pc ai atau pc ai off.')
     if not args:
         show_status();return
     safe(STATE);STATE.mkdir(parents=True,exist_ok=True,mode=0o700)
     lock=STATE/'lock';safe(lock)
     with lock.open('a') as stream:
         fcntl.flock(stream,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if args==['default'] or args==['_session'] and mode()=='default':default_mode()
-        else:ai_mode()
+        action=default_mode if args==['ai','off'] or args==['_session'] and mode()=='off' else ai_mode
+        if args!=['_session']:action();return
+        errors=[]
+        for startup in (action,boot_defaults):
+            try:startup()
+            except Exception as exc:errors.append(str(exc))
+        if errors:raise Unavailable('; '.join(errors))
 
 if __name__=='__main__':
     try:run(sys.argv[1:])

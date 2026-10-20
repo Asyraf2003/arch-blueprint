@@ -65,7 +65,7 @@ class FeatureStatus(unittest.TestCase):
     def test_actual_modes_and_effect_states_are_visible(self):
         r,calls=self.run_health()
         for text in ['Lampu keyboard : AUTO level=0','Warna hangat : AUTO',
-                     'Fokus : MANUAL | ON','Speaker OEM : MANUAL | ON / BYPASS',
+                     'Fokus : MANUAL | ON','Speaker OEM : BAWAAN KEDUA MODE | ON / BYPASS',
                      'Mic AI : MANUAL | OFF','Audio diterima AI : MANUAL | OFF','Kamera AI : saat dipakai | ON (CPU; IDLE)',
                      'Kontak mata kamera : MANUAL | OFF','Bingkai kamera : MANUAL | OFF','Teks audio : MANUAL | OFF','Layar HP : MANUAL | OFF','Layar nirkabel : MANUAL | OFF',
                      'OCR : saat dipanggil | READY (MANUAL; CPU; eng+ind)',

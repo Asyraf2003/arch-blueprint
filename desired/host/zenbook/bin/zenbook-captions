@@ -320,8 +320,8 @@ def usage():
 
 def run(args):
     policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
-    if args==['on'] and policy.exists() and policy.read_text().strip()!='ai':
-        raise Unavailable('pc default aktif; gunakan pc ai untuk eksperimen.')
+    if args==['on'] and policy.exists() and policy.read_text().strip() not in ('ai','off'):
+        raise Unavailable('pemulihan perangkat belum selesai; gunakan pc ai off atau pc ai.')
 
     if args not in ([], ['on'], ['off']): usage(); return 2
     value = os.environ.get('XDG_RUNTIME_DIR', '')

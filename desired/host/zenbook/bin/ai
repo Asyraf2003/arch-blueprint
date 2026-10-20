@@ -614,8 +614,8 @@ def speaker_run(args):
 
 def run(args):
     policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
-    if len(args)==2 and args[1]=='on' and policy.exists() and policy.read_text().strip()!='ai':
-        raise Unavailable('pc default aktif; gunakan pc ai untuk eksperimen.')
+    if len(args)==2 and args[1]=='on' and policy.exists() and policy.read_text().strip() not in ('ai','off'):
+        raise Unavailable('pemulihan perangkat belum selesai; gunakan pc ai off atau pc ai.')
 
     if args[:1] == ['teks']:
         if args[1:] not in ([], ['on'], ['off']):

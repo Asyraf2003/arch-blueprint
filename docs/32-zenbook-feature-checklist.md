@@ -1,8 +1,8 @@
 # Checklist fitur Zenbook UM3406GA
 
-## Ringkasan untuk operator — 19 Oktober 2026
+## Ringkasan untuk operator — 20 Oktober 2026
 
-**Update19Oktober: pc status/kontrol dan HP USB sudah diterima; tidak perlu uji ulang. Kandidat perbaikan Live Captions sudah terpasang OFF: model tetap base, analisis awal3s/interval minimum1s/4thread/konteks standar.21tes dan pembandingan publik offline lulus; replay decoder menunjukkan teks pertama5,58→4,54detik, akurasi sedikit membaik tetapi kesalahan Indonesia masih banyak. Ini belum penerimaan kualitas video. pc default dipertahankan saat pemasangan; operator kini memilih uji manual dan sedang diminta hasil pc ai karena itu juga menginisialisasi kamera/keyboard. Prompt sesi ada di [docs/33-zenbook-session-handoff.md](33-zenbook-session-handoff.md). Shortcut Copilot/AltGr tetap sesudahnya; event dan pembagian ON/OFF belum diputuskan, rc.xml belum diubah.**
+**Update20Oktober: `pc ai off` kini menggantikan `pc default` untuk perangkat kritikal; tuning speaker OEM tetap ON di kedua mode dan sekarang terbukti ACTIVE. Startup layar/volume50% sekali per boot terpasang;31tes mode/startup,14OEM,12camera-system,6health PASS. Belum proof boot baru; tidak perlu restart paksa atau mengulang tes diterima. Bagian mode kerja wp/malam/sync/Smart Wi-Fi/TaskFirst/backup/idle1-10menit menyusul, belum diklaim selesai. Tuning ini port DNA speaker OEM yang sudah ada, belum semua algoritme Dolby Windows. Caption candidate tetap OFF/menunggu penerimaan video nyata; bukti offline19Oktober dipakai kembali. Detail operasional di CURRENT_STATE dan prompt [docs/33](33-zenbook-session-handoff.md).**
 
 **Tidak perlu mempertahankan telepon/download. NumberPad, IR, tampilan F8, cleaner dan output pc-health sudah berhasil diuji. Keyring Spotify: pilihan sudah terenkripsi + otomatis via TPM; sudah diterima: Spotify/Brave masuk tanpa form GNOME.**
 
@@ -33,7 +33,7 @@
 
 ### Antrean uji aktif — satu fitur setiap giliran
 
-Kebijakan terbaru19Oktober: OCR dan HP USB sudah diterima, pc status/kontrol juga. Tersisa lima kandidat teknis: Live Captions, Speaker AI, bingkai kamera, kontak mata dan Cast ketika receiver tersedia. Saat ini uji Live Captions; jangan menyiapkan panggilan/perangkat lain sebelum gilirannya. Tes teknis/CI bukan pengganti penilaian Anda; `helpme` hanya ditambah setelah fitur diterima. Final kualitas blur/mic headset/BT dan lifecycle tetap gap terpisah.
+Kebijakan terbaru19Oktober: OCR dan HP USB sudah diterima, pc status/kontrol juga. Tersisa lima kandidat teknis: Live Captions, Speaker AI, bingkai kamera, kontak mata dan Cast ketika receiver tersedia. Prioritas20Oktober sementara dialihkan operator ke kontrol pc ai off dan OEM selalu-ON/startup50-50; uji Live Captions tetap menunggu tanpa menyiapkan panggilan/perangkat lain. Tes teknis/CI bukan pengganti penilaian Anda; `helpme` hanya ditambah setelah fitur diterima. Final kualitas blur/mic headset/BT dan lifecycle tetap gap terpisah.
 
 | Fitur siap | Uji ringkas | Belum terbukti |
 |---|---|---|
@@ -41,7 +41,7 @@ Kebijakan terbaru19Oktober: OCR dan HP USB sudah diterima, pc status/kontrol jug
 | Cast | Saat ada TV Miracast: `cast on`, pilih penerima, cek gambar/suara dan `cast off` | Receiver/P2P nyata, audio manual, kelancaran/sinkronisasi |
 | OCR — selesai uji utama | Hasil teks campuran gambar diterima19Oktober, helpme ditambah; tidak perlu mengulang uji Story | File/Escape dan kualitas input lain tetap observasi; bukan jaminan semua gambar terbaca |
 | HP USB — selesai uji utama | Redmi12 dan izin Android diterima; bug syarat log lama diperbaiki,13uji PASS. Uji ulang gambar/klik/scroll/ketik/× diterima; native HP=OFF, worker/2child gone. Helpme ditambah; Issue113 | HP lain, cabut-pasang USB, otorisasi PC baru dan latensi/sesi panjang tetap observasi |
-| Live Captions | Kandidat perbaikan terpasang OFF,21tes/public offline/replay PASS. Teks pertama pada replay5,58→4,54s, akurasi sedikit lebih baik; model tetap base dan ring6s. pc default aktual dipertahankan | Kualitas/latensi video belum diterima; WER Indonesia masih37% pada6sampel kecil, bukan klaim semua ucapan. Uji modeAI dipilih operator, hasil pc ai belum diterima; OFF/× acceptance terpisah; no helpme/G |
+| Live Captions | Kandidat perbaikan terpasang OFF,21tes/public offline/replay PASS. Teks pertama pada replay5,58→4,54s, akurasi sedikit lebih baik; model tetap base dan ring6s. mode AI kini teramati; caption tetap OFF | Kualitas/latensi video belum diterima; WER Indonesia masih37% pada6sampel kecil, bukan klaim semua ucapan. Hasil modeAI/restart sudah dilaporkan operator; kualitas caption belum diterima; OFF/× acceptance terpisah; no helpme/G |
 | Speaker AI | Bandingkan `ai speaker off/on` pada percakapan; akhiri OFF bila mendengar musik | Kualitas/latensi suara nyata |
 | Bingkai kamera | Camera AI +`ai bingkai on`, gerak kecil/lalu cepat; OFF mengembalikan sudut penuh | Respons/jitter/natural; terakhir masih kurang nyaman |
 | Kamera AI | Bandingkan `ai kamera on/off`, rambut/bahu/jari dan gerak kamera; nanti satu panggilan singkat | Bokeh akhir, latar lolos sesaat, kualitas/latensi call |

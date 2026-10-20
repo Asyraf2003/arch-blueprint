@@ -280,16 +280,12 @@ def ready(record,path):
 def usage():
     print('''audio on    tuning speaker OEM UM3406GA (port parameter Dolby ke DSP Linux)
 audio off   lepas tuning, gunakan jalur audio asli
-Tanpa argumen: keadaan dan petunjuk. Tidak autostart.
+Tanpa argumen: keadaan dan petunjuk. Tuning bawaan kedua mode pc ai/pc ai off.
 Khusus speaker laptop; headset kabel/BT/HDMI tidak memakai koreksi speaker.
 Volume tetap vol/F1–F3. Ini bukan renderer Dolby Atmos Windows.''')
 
 
 def run(args):
-    policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
-    if args==['on'] and policy.exists() and policy.read_text().strip()!='ai':
-        raise Unavailable('pc default aktif; gunakan pc ai untuk eksperimen.')
-
     if len(args)>1 or (args and args[0] not in ('on','off')):
         usage();return 2
     runtime=os.environ.get('XDG_RUNTIME_DIR')

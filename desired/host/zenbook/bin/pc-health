@@ -143,7 +143,7 @@ features() {
     if [[ -x $HOME/bin/pc ]]; then
         feature_cli 'Mode perangkat kritikal' '' 'PC_MODE=' "$HOME/bin/pc"
     fi
-    feature_cli 'Speaker OEM' 'MANUAL | ' 'AUDIO=' "$HOME/bin/audio"
+    feature_cli 'Speaker OEM' 'BAWAAN KEDUA MODE | ' 'AUDIO=' "$HOME/bin/audio"
     feature_cli 'Mic AI' 'MANUAL | ' 'AI_MIC=' "$HOME/bin/ai" mic
     feature_cli 'Audio diterima AI' 'MANUAL | ' 'AI_SPEAKER=' "$HOME/bin/ai" speaker
     feature_cli 'Kamera AI' 'saat dipakai | ' 'AI_CAMERA=' "$HOME/bin/ai" kamera
