@@ -68,6 +68,67 @@ def call(*args,timeout=8):
     if r.returncode:raise Unavailable((r.stderr or r.stdout or 'provider gagal: '+str(args[0])).strip()[:350])
     return r.stdout.strip()
 
+def unit_state(unit,user=False):
+    args=['systemctl',*(['--user'] if user else []),'show',unit,'--property=ActiveState,UnitFileState']
+    return dict(line.split('=',1) for line in call(*args).splitlines() if '=' in line)
+
+def automatic_unit(unit,enabled):
+    # Disable the automatic owner only; manual service invocation remains valid.
+    call('sudo','-n','systemctl','enable' if enabled else 'disable','--now',unit,timeout=30)
+    current=unit_state(unit)
+    if current.get('ActiveState')!=('active' if enabled else 'inactive') or current.get('UnitFileState')!=('enabled' if enabled else 'disabled'):
+        raise Unavailable('status unit belum sesuai: '+unit)
+
+def smart_wifi(enabled):
+    flag=BIN/'.wifi-smart/disabled';safe(flag)
+    if enabled:
+        flag.unlink(missing_ok=True)
+        call('systemctl','--user','enable','blueprint-wifi-smart-gate.service')
+        call('systemctl','--user','start','blueprint-wifi-smart-gate.service',timeout=20)
+        if unit_state('blueprint-wifi-smart-gate.service',True).get('UnitFileState')!='enabled':
+            raise Unavailable('gate Smart Wi-Fi belum enabled.')
+        return
+    # The existing helper checks this flag even when NM explicitly starts its
+    # gate. Write it before stopping timers; never kill an ongoing handover.
+    atomic(flag,'pc ai off\n')
+    call('systemctl','--user','stop','blueprint-wifi-smart.timer','blueprint-wifi-smart-gate.service',timeout=20)
+    end=time.monotonic()+20
+    while unit_state('blueprint-wifi-smart.service',True).get('ActiveState') in ('active','activating','deactivating'):
+        if time.monotonic()>=end:raise Unavailable('evaluasi Smart Wi-Fi masih berjalan; timer OFF, ulangi setelah selesai.')
+        time.sleep(.2)
+    if unit_state('blueprint-wifi-smart.service',True).get('ActiveState')!='inactive':
+        raise Unavailable('evaluasi Smart Wi-Fi tidak berhenti normal; review status provider.')
+    call('systemctl','--user','disable','blueprint-wifi-smart-gate.service')
+    if unit_state('blueprint-wifi-smart.timer',True).get('ActiveState')!='inactive' or unit_state('blueprint-wifi-smart-gate.service',True).get('UnitFileState')!='disabled':
+        raise Unavailable('Smart Wi-Fi belum sepenuhnya OFF.')
+
+def sync_mode(enabled):
+    if enabled:
+        call('systemctl','--user','start','drive-sync.timer')
+    else:
+        call('systemctl','--user','stop','drive-sync.timer','drive-sync.service',timeout=35)
+        call('systemctl','--user','reset-failed','drive-sync.service')
+    if unit_state('drive-sync.timer',True).get('ActiveState')!=('active' if enabled else 'inactive'):
+        raise Unavailable('timer Drive Sync belum sesuai.')
+    if not enabled and unit_state('drive-sync.service',True).get('ActiveState')!='inactive':
+        raise Unavailable('pekerjaan Drive Sync belum berhenti.')
+
+def work_mode(enabled):
+    errors=[]
+    actions=[('wallpaper',lambda:call(BIN/'wp','on' if enabled else 'off')),
+             ('Night Light',lambda:call(BIN/'malam','auto' if enabled else 'off')),
+             ('idle',lambda:call(BIN/'bat','.3' if enabled else '.1','..30' if enabled else '..10')),
+             ('Drive Sync',lambda:sync_mode(enabled)),
+             ('Smart Wi-Fi',lambda:smart_wifi(enabled)),
+             ('TaskFirst',lambda:automatic_unit('blueprint-taskfirst.service',enabled)),
+             ('backup otomatis',lambda:automatic_unit('vaultwarden-backup.timer',enabled))]
+    for label,action in actions:
+        try:action()
+        except Exception as exc:errors.append(label+': '+str(exc))
+    if errors:raise Unavailable('mode kerja belum lengkap; '+'; '.join(errors))
+    print('MODE_HARIAN=ON | wp ON, malam AUTO, sync/Smart Wi-Fi/TaskFirst/backup otomatis ON; idle 3/30 menit' if enabled else
+          'MODE_KERJA=ON | wp/malam/sync/Smart Wi-Fi/TaskFirst/backup otomatis OFF; idle 1/10 menit')
+
 def pulse(kind):return json.loads(call('pactl','-f','json','list',kind))
 
 def physical(kind):
@@ -282,7 +343,7 @@ def show_status():
             if failed:gaps.append(line)
     print('Awal pc ai : keyboard AUTO; Camera AI sesuai pemakai (blur ON); efek AI manual OFF; tuning OEM ON.')
     if selected=='off':print('Otomatis kritikal OFF; fitur individual tetap boleh dinyalakan manual.')
-    print('pc ai off : perangkat kritikal native/manual; tuning OEM tetap ON\npc ai : mulai otomatis kritikal; tuning OEM ON, efek AI manual OFF\nMode kritikal tersimpan melewati startx/reboot; tanpa marker bawaan AI.\nCakupan tahap ini: perangkat kritikal/audio; mode kerja wallpaper/sync/jaringan/idle menyusul.\nFitur lainnya : pc-health --features')
+    print('pc ai off : mode kerja; otomatisasi tambahan OFF, idle 1/10 menit, tuning OEM tetap ON\npc ai : mode harian; otomatisasi normal ON, idle 3/30 menit, efek AI manual OFF\nMode tersimpan melewati startx/reboot; tanpa marker bawaan AI.\nBackup manual tetap tersedia; Wi-Fi/native audio/gesture/SSH/Tailscale/Vaultwarden tetap.\nFitur lainnya : pc-health --features')
     if gaps:raise Unavailable('status belum lengkap; lihat rincian di atas.')
 
 def default_mode(announce=True):
@@ -305,7 +366,6 @@ def default_mode(announce=True):
     atomic(MODE,'off\n')
     if announce:
         print('PC_MODE=off | VERIFIED; mic/speaker native, kamera RGB native, keyboard F4 manual; tuning OEM ON')
-        print('TAHAP=perangkat kritikal/audio; wallpaper/sync/jaringan/idle belum diubah oleh mode ini')
 
 def ai_mode():
     mode() # reject an invalid policy before enabling anything
@@ -333,9 +393,12 @@ def run(args):
     with lock.open('a') as stream:
         fcntl.flock(stream,fcntl.LOCK_EX|fcntl.LOCK_NB)
         action=default_mode if args==['ai','off'] or args==['_session'] and mode()=='off' else ai_mode
-        if args!=['_session']:action();return
         errors=[]
-        for startup in (action,boot_defaults):
+        # Work preferences follow the final selected mode after critical
+        # fallback. A broken independent owner must not skip the other owners.
+        startups=[action,lambda:work_mode(mode()=='ai')]
+        if args==['_session']:startups.append(boot_defaults)
+        for startup in startups:
             try:startup()
             except Exception as exc:errors.append(str(exc))
         if errors:raise Unavailable('; '.join(errors))

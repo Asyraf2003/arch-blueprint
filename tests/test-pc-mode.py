@@ -13,6 +13,7 @@ class Mode(unittest.TestCase):
   for name,value in {'BIN':self.root/'bin','CONFIG':self.root/'config/arch-blueprint','MODE':self.root/'config/arch-blueprint/pc-mode','STATE':self.root/'state','RUNTIME':self.root/'run','DEV':self.root/'dev','VIDEO':self.root/'sys','BOOT':self.root/'boot'}.items():
    p=patch.object(m,name,value);p.start();self.addCleanup(p.stop)
   m.BIN.mkdir();m.STATE.mkdir();m.DEV.mkdir();m.VIDEO.mkdir();m.BOOT.write_text('private-boot\n')
+  work=patch.object(m,'work_mode');work.start();self.addCleanup(work.stop)
   self.output=io.StringIO();stdout=contextlib.redirect_stdout(self.output);stdout.__enter__();self.addCleanup(stdout.__exit__,None,None,None)
  def test_existing_behavior_remains_ai_without_marker(self):self.assertEqual(m.mode(),'ai')
  def test_query_never_switches_or_stops_anything(self):

@@ -115,7 +115,7 @@ features() {
     else
         feature_unavailable 'Baterai / bat' 'charge threshold / platform_profile tidak terbaca'
     fi
-    printf 'Default boot bat : AUTO sekali per boot; 100%%, balanced, layar 3 menit, suspend 30 menit\n'
+    printf 'Default boot bat : 100%%, balanced; pc ai idle 3/30 menit, pc ai off idle 1/10 menit\n'
     if [[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/arch-blueprint/power-idle.conf" ]]; then
         printf 'Idle tersimpan : '
         awk '/^(OFF_MINUTES|SUSPEND_MINUTES)=[0-9]+$/ {printf "%s ", $0} END {print "(konfigurasi; bukan observasi suspend)"}' "${XDG_CONFIG_HOME:-$HOME/.config}/arch-blueprint/power-idle.conf"
@@ -134,7 +134,7 @@ features() {
     else
         feature_unavailable 'VRAM' "${vram_status%%$'\n'*}"
     fi
-    printf 'Wallpaper : AUTO saat startx\n'
+    printf 'Wallpaper : startup mengikuti mode pc ai / pc ai off\n'
     feature_wallpaper
     feature_cli 'Lampu keyboard' '' 'KBD=' "$HOME/bin/kbd"
     feature_cli 'Warna hangat' '' 'MALAM=' "$HOME/bin/malam"
@@ -170,6 +170,8 @@ features() {
     feature_unit 'Smart Wi-Fi timer' blueprint-wifi-smart.timer user
     printf 'Smart Wi-Fi : timer boleh inactive saat di luar grup; gate enabled berarti otomatis dipersiapkan\n'
     feature_unit 'TaskFirst' blueprint-taskfirst.service system
+    feature_unit 'Drive Sync timer' drive-sync.timer user
+    feature_unit 'Backup Vaultwarden otomatis' vaultwarden-backup.timer system
     unit_on=$(timeout 4s systemctl --user is-active "asus_numberpad_driver@$USER.service" 2>/dev/null)
     if [[ "$unit_on" == active && -r /usr/share/asus-numberpad-driver/numberpad_dev ]]; then
         value=$(awk -F= 'tolower($1) ~ /^enabled[[:space:]]*$/ {gsub(/[[:space:]]/,"",$2); print tolower($2); exit}' /usr/share/asus-numberpad-driver/numberpad_dev)

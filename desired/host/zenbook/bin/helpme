@@ -210,9 +210,9 @@ kirim <file> : kirim file ke HP lewat QR dan browser pada Wi-Fi yang sama
 terima <folder> : terima file dari HP lewat QR ke subfolder baru
 
 FITUR OTOMATIS
-Saat startx : wp ON, malam AUTO sesuai jam, kbd ON mengikuti cahaya dan aktivitas mengetik
-Smart Wi-Fi : otomatis memilih jaringan dalam grup Wi-Fi tersimpan; tidak perlu perintah tambahan
-TaskFirst : otomatis sejak boot; menyesuaikan antrean saat jaringan sibuk, bypass bila pengukuran tidak tersedia
+Saat startx : mengikuti mode PC tersimpan; pc ai memakai wp ON, malam AUTO, kbd AUTO
+Smart Wi-Fi : otomatis dalam grup Wi-Fi tersimpan saat pc ai; OFF saat pc ai off
+TaskFirst : otomatis saat pc ai, OFF saat pc ai off; bypass bila pengukuran tidak tersedia
 Keyring aplikasi : terbuka otomatis; scan wajah atau password pembuka aplikasi tetap berlaku
 
 OCR
@@ -221,10 +221,12 @@ ocr <file> : ambil tulisan dari gambar; tempel dengan Ctrl+V
 
 MODE PC
 pc : status fitur kritikal, auto/manual dan on/off
-pc ai off : perangkat kritikal native/manual, F4 tetap; tuning speaker OEM tetap ON
-pc ai : keyboard AUTO, Camera AI otomatis saat dipakai; tuning OEM ON, efek AI manual OFF
+pc ai off : mode kerja; wp/malam/sync/Smart Wi-Fi/TaskFirst/backup otomatis OFF, idle 1/10 menit
+pc ai : mode harian; otomatisasi kembali ON, idle 3/30 menit; efek AI tambahan manual OFF
+Kedua mode : tuning speaker OEM, Wi-Fi, gesture, SSH, Tailscale dan Vaultwarden tetap
 Mode : tersimpan setelah startx/reboot; tutup sumber Camera AI bila masih dipakai
 Boot : kecerahan layar 50%, volume 50% sekali per boot; mute tetap
+sudo systemctl start vaultwarden-backup.service : jalankan backup Vaultwarden manual
 
 HP ANDROID
 hp : keadaan dan petunjuk

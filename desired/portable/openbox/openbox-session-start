@@ -7,7 +7,10 @@ cleanup() {
 
 trap cleanup EXIT HUP INT TERM
 
-"$HOME/.local/bin/ds" on
-
+# On the Zenbook PC owns sync startup. Keep the existing portable default
+# for machines without that host-specific controller.
+if [[ ! -x "$HOME/bin/pc" ]]; then
+    "$HOME/.local/bin/ds" on
+fi
 /usr/bin/openbox-session
 exit $?

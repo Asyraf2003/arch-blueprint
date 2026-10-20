@@ -1,4 +1,4 @@
-# Prompt sesi berikutnya — 19 Oktober 2026
+# Prompt sesi berikutnya — 20 Oktober 2026
 
 Salin blok berikut ke sesi Codex baru yang membuka workspace yang sama.
 `CURRENT_STATE.md` tetap sumber status operasional; dokumen ini adalah prompt
@@ -28,20 +28,24 @@ diubah/restart; hanya tuning OEM yang diminta dinyalakan. User sudah melaporkan
 restart mencapaiAI versi lama; itu bukan proof50-50 versi baru dan tidak perlu
 reboot/uji ulang yang diterima.
 
-Berikutnya extend mode kerja dengan keputusan sudah jelas: wp/malam OFF,
-sync/Smart Wi-Fi/TaskFirst OFF, backup otomatis OFF/manual tetap, idle1/10;
-satu boundary implementasi/proof tiap langkah. Tahap CLI sekarang menyebut scope
-kritikal/audio; jangan klaim seluruh mode kerja selesai. Touchégg, Tailscale,
-Docker/Vaultwarden, native input/SSH/Wi-Fi/audio/jam tetap. AppImage helper belum
-dipilih; pertahankan current. Jelasan AppImage sudah memakai bukti AppFlowy yang
-ada di ~/Applications dan entri menu. Persistensi OFF versus kembaliAI tiap
-startx masih pertanyaan terpisah; increment tidak mengubah aturan persistensi
-kritikal sebelumnya. Jangan jadikan pertanyaan itu alasan menunda pekerjaan
-independen yang sudah diputuskan.
+Mode kerja kini juga SUDAH DEPLOY dan native OFF->AI PASS20Oktober:
+OFF: wp/malam/sync/Smart Wi-Fi/TaskFirst/backup otomatis OFF, idle1/10 dan
+DPMS60s; manual backup tetap tersedia, OEMACTIVE. AI mengembalikan wpON,
+malamAUTO, idle3/30/DPMS180s, sync dan otomatisasi normal. Smart Wi-Fi tetap
+kondisional grup, bukan selalu timerON. Final runtimeAI. Native volume/mute/
+brightness/network dan Docker/Tailscale/Touchégg/SSH/Vaultwarden tetap.
+31mode+15work+6health+6TaskFirst-deploy PASS; proof pc-work-mode-proof.ct0ljomj, backup/receipt
+CURRENT_STATE. Startup wp/malam/sync sekarang milik pc _session, bat watcher
+setelah configidle, wrapper tetap cleanup sync di EXIT. TaskFirst reconstruct
+menghormati OFF. Tidak reboot/startx/capture/uji media diterima ulang.
+
+Pertahankan AppImage helper dan aturan persistensi existing sampai keputusan
+berbeda. Jangan tanyakan ulang fitur mode kerja yang sudah lengkap. Real boot
+baru untuk50-50 dan startup masih pending; tidak meminta restart paksa.
 
 OEM harus segera dimaksimalkan penyerapan DNA Windows11: port statis sudah ada/
 diterima, sisa adaptif/leveler/DRC/rendering belum lengkap; kerjakan satu gap
-nyata sesudah kontrol mode. Jangan menganggap XML otomatis menyediakan mesin
+nyata berikutnya setelah publikasi kontrol mode yang sudah selesai. Jangan menganggap XML otomatis menyediakan mesin
 Dolby lengkap atau menambahkan preset generic. Caption dan shortcut tetap
 pending sebagaimana di bawah; queryIPC sesi20Oktober berhasil, batas sandbox
 19Oktober historis. Bluetooth/keyring/XDG/PyXDG/AppFlowy shortcut P2 ditunda.

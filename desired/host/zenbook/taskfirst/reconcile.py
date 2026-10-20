@@ -107,18 +107,31 @@ def enable():
     if ctl('is-active',UNIT,check=False).returncode:raise RuntimeError('native service failed; inspect journal before proceeding')
     print('TASKFIRST_ENABLED=PASS; automatic native observer')
 
+def pc_off():
+    policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
+    safe(policy)
+    value=policy.read_text().strip() if policy.exists() else 'ai'
+    if value not in ('ai','off','default'):raise RuntimeError('unknown PC policy; not changing TaskFirst activation')
+    return value in ('off','default')
+
 
 def reconstruct():
     # Exact canonical files on an active worker need no deployment/restart.
     # Changed files still pass through apply's quiet/drift/rollback boundary.
+    off=pc_off()
     try:verify()
     except RuntimeError:apply()
-    enable()
+    if off:ctl('disable','--now',UNIT)
+    else:enable()
     verify_auto()
 
 
 def verify_auto():
     verify()
+    if pc_off():
+        if ctl('is-enabled',UNIT,check=False).returncode==0 or ctl('show','--value','-p','ActiveState',UNIT).stdout.strip()!='inactive':
+            raise RuntimeError('pc ai off requires TaskFirst disabled and inactive')
+        print('TASKFIRST_AUTO=OFF (pc ai off)');return
     if ctl('is-enabled',UNIT,check=False).returncode or ctl('is-active',UNIT,check=False).returncode:
         raise RuntimeError('automatic TaskFirst is not enabled and active')
     print('TASKFIRST_AUTO=PASS')

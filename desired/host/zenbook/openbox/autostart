@@ -22,8 +22,6 @@ if [ -x "$HOME/bin/zenbook-kbd-osd-watch" ]; then
 fi
 # END arch-blueprint firmware keyboard-backlight OSD watcher
 
-# Battery/power idle policy: xset handles OLED display-off; bat handles idle suspend.
-"$HOME/bin/bat" idle-daemon >/tmp/arch-blueprint-bat-idle.log 2>&1 &
 #
 # These things are run when an Openbox X Session is started.
 # You may place a similar script in $HOME/.config/openbox/autostart
@@ -45,15 +43,11 @@ fi
 # Thunar removable-media integration
 thunar --daemon &
 
-# BEGIN arch-blueprint wallpaper
-"$HOME/bin/wp" on &
-# END arch-blueprint wallpaper
-
-# BEGIN arch-blueprint night light
-"$HOME/bin/malam" auto &
-# END arch-blueprint night light
-
 # BEGIN arch-blueprint critical-device mode
-# Retain existing kbd/camera startup in AI mode; persistent DEFAULT bypass wins.
-"$HOME/bin/pc" _session >"${XDG_RUNTIME_DIR:-/tmp}/blueprint-pc-session.log" 2>&1 &
+# PC owns daily/work startup, including wallpaper, night light and sync.
+# Apply its idle configuration before the existing bat watcher reads it.
+(
+  "$HOME/bin/pc" _session >"${XDG_RUNTIME_DIR:-/tmp}/blueprint-pc-session.log" 2>&1
+  exec "$HOME/bin/bat" idle-daemon >/tmp/arch-blueprint-bat-idle.log 2>&1
+) &
 # END arch-blueprint critical-device mode

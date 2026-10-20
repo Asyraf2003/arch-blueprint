@@ -17,15 +17,34 @@ Individual ON commands remain available after successful OFF. The exact onboard
 RGB/IR identity, pinned rules, pidfd worker ownership, busy-camera refusal and
 native audio volume/mute preservation remain unchanged.
 
-This increment covers critical devices, OEM audio and the requested startup
-50/50 defaults. The wider work mode (wallpaper, Night Light, Drive Sync, Smart
-Wi-Fi, TaskFirst, backup timer and 1/10-minute idle) is not implemented yet.
-Touchégg, Tailscale, Docker/Vaultwarden and normal input remain independent.
+The work mode also sets wallpaper/Night Light OFF, idle display1minute and
+suspend10minutes, stops Drive Sync timer/job, and disables automatic Smart Wi-Fi,
+TaskFirst and the Vaultwarden backup timer. `pc ai` returns to wallpaper ON,
+Night Light AUTO, idle3/30minutes and the normal automatic owners. It restores
+the daily defaults rather than saved snapshots of arbitrary manual settings.
+Touchégg, Tailscale, Docker/Vaultwarden, native Wi-Fi/audio/input, SSH and the
+clock remain independent. `sudo systemctl start vaultwarden-backup.service`
+remains available manually; turning its timer OFF does not stop a running backup.
+
+Smart Wi-Fi uses its existing private disabled flag before stopping its timer/
+gate, so NM dispatcher events cannot restart automatic handovers. An ongoing
+worker is allowed to finish with a20second bound; no forced worker termination.
+A failed/busy provider is UNAVAILABLE, while independent mode branches continue.
+TaskFirst uses its native stop/recovery lifecycle. Its reconstruction now honors
+the selected OFF mode instead of unconditionally enabling the service. Native
+systemd enable/disable is used for TaskFirst and the backup timer; no new service.
+
+The Openbox hook owns wallpaper/Night Light/sync startup. The outer session
+wrapper keeps its existing sync cleanup on exit; on this host it does not start
+sync first. Machines without ~/bin/pc retain their portable sync startup.
+The bat idle daemon starts after PC initialization has applied the selected idle
+configuration, avoiding competing startup setters. File deployment does not
+replay this startup or restart the current session.
 
 ## Policy and recovery
 
 `${XDG_CONFIG_HOME:-~/.config}/arch-blueprint/pc-mode` stores `ai` or `off`,0600.
-Missing marker means AI. This increment retains the existing selected-mode
+Missing marker means AI. The controller retains the existing selected-mode
 persistence across startx/reboot; a distinct session-only OFF policy remains an
 operator decision. No ON/OFF snapshot is consumed or generated.
 
@@ -59,8 +78,9 @@ The setting takes effect when the Openbox session starts, not in early firmware.
 
 Materialize matching `pc`, `ai`, `audio`, `kbd`, `zenbook-camera`,
 `zenbook-captions`, `pc-health` and helpme through the bounded CLI workflow.
-Use audio/reconcile.py for the matching CLI/assets receipt. Retain the existing
-Openbox hook and pinned ~/bin/.pc camera rule assets; no whole-host replay.
+Use audio/reconcile.py for the matching CLI/assets receipt. Materialize the
+matching Openbox autostart and portable session wrapper with guarded receipts;
+retain the pinned ~/bin/.pc camera rule assets. No whole-host replay.
 Camera reconstruction recognizes both `off` and legacy `default` markers and
 preserves the native rule instead of reactivating AI. Reconcile helpers install
 files/permissions only, never bypass the operator-selected mode for a trial.

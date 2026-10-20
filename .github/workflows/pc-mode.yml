@@ -1,13 +1,14 @@
 name: Critical device safe mode
 on:
   pull_request:
-    paths: ['desired/host/zenbook/bin/pc', 'desired/host/zenbook/pc/**', 'desired/host/zenbook/bin/ai', 'desired/host/zenbook/bin/audio', 'desired/host/zenbook/bin/kbd', 'desired/host/zenbook/bin/zenbook-camera', 'desired/host/zenbook/bin/zenbook-captions', 'tests/test-pc-mode.py', '.github/workflows/pc-mode.yml']
+    paths: ['desired/host/zenbook/bin/pc', 'desired/host/zenbook/pc/**', 'desired/host/zenbook/openbox/autostart', 'desired/portable/openbox/openbox-session-start', 'desired/host/zenbook/bin/ai', 'desired/host/zenbook/bin/audio', 'desired/host/zenbook/bin/kbd', 'desired/host/zenbook/bin/zenbook-camera', 'desired/host/zenbook/bin/zenbook-captions', 'tests/test-pc-mode.py', 'tests/test-pc-work-mode.py', '.github/workflows/pc-mode.yml']
   push:
     branches: [main]
-    paths: ['desired/host/zenbook/bin/pc', 'desired/host/zenbook/pc/**', 'tests/test-pc-mode.py', '.github/workflows/pc-mode.yml']
+    paths: ['desired/host/zenbook/bin/pc', 'desired/host/zenbook/pc/**', 'desired/host/zenbook/openbox/autostart', 'desired/portable/openbox/openbox-session-start', 'tests/test-pc-mode.py', 'tests/test-pc-work-mode.py', '.github/workflows/pc-mode.yml']
 jobs:
   native-bypass-and-activation-gates:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: python3 -B tests/test-pc-mode.py
+      - run: python3 -B tests/test-pc-work-mode.py
