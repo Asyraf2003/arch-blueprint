@@ -8,7 +8,7 @@ masuk, bukan tracker tambahan.
 Lanjutkan proyek Asyraf2003/arch-blueprint untuk ASUS Zenbook UM3406GA.
 Worktree: /home/asyraf/projects/arch-blueprint-features
 Branch: fix/zenbook-caption-latency, bertumpuk di fix/zenbook-hp-readiness
-(draft PR115, source ee1c806/4CI PASS; parent PR114/ad3a87d). Jangan pindah ke main
+(draft PR115, work-mode source9deb54f/13CI PASS; parent PR114/ad3a87d). Jangan pindah ke main
 atau menghapus worktree. Baca CURRENT_STATE untuk publikasi kandidat terbaru.
 
 Baca AGENTS.md, PROJECT_DOCTRINE.md dan checkpoint TERATAS CURRENT_STATE.md,
@@ -34,7 +34,7 @@ DPMS60s; manual backup tetap tersedia, OEMACTIVE. AI mengembalikan wpON,
 malamAUTO, idle3/30/DPMS180s, sync dan otomatisasi normal. Smart Wi-Fi tetap
 kondisional grup, bukan selalu timerON. Final runtimeAI. Native volume/mute/
 brightness/network dan Docker/Tailscale/Touchégg/SSH/Vaultwarden tetap.
-31mode+15work+6health+6TaskFirst-deploy PASS; proof pc-work-mode-proof.ct0ljomj, backup/receipt
+31mode+15work+6health+6TaskFirst-deploy PASS;13CI source9deb54f PASS; proof pc-work-mode-proof.ct0ljomj, backup/receipt
 CURRENT_STATE. Startup wp/malam/sync sekarang milik pc _session, bat watcher
 setelah configidle, wrapper tetap cleanup sync di EXIT. TaskFirst reconstruct
 menghormati OFF. Tidak reboot/startx/capture/uji media diterima ulang.
