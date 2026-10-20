@@ -87,13 +87,18 @@ kesiapan dari banyaknya file atau CI yang lulus saja.
 
 PRIVATE INPUT, DATA DAN BOOTSTRAP
 
-Saya menyebut dokumen privat GitHub sebagai tempat panduan input/pemulihan.
-Periksa lokasi dan akses dokumen tersebut dari sumber yang tersedia; jangan
-mengarang nama repo/path atau mengklaim isinya sudah dibaca. Jika belum dapat
-ditemukan, tandai GAP dan tanyakan lokasi yang diperlukan, bukan nilai rahasia.
-Dokumen yang ada sekarang, docs/19-private-recovery.md, memilih Bitwarden
-Secure Notes untuk artifact rahasia tertentu. Jelaskan hubungan dokumen privat
-GitHub dengan owner tersebut sebelum mengubah kebijakan penyimpanannya.
+Saya mengonfirmasi bahwa di GitHub SUDAH ADA repo privat terkait Vaultwarden
+dan repo privat berisi kredensial/pemulihan saya. Keduanya harus masuk analisis
+alur bootstrap dan rekonstruksi; bukan dianggap dokumen yang baru akan dibuat.
+Nama/URL/path persis belum disebut dalam prompt ini. Temukan melalui metadata
+GitHub dan referensi repo yang tersedia, lalu periksa struktur, dokumentasi dan
+kontrak pemulihannya tanpa menampilkan nilai rahasia. Jika tidak ditemukan atau
+akses belum tersedia, tandai GAP dan tanyakan lokasi/akses, bukan isi password.
+Jangan mengarang nama repo atau mengklaim isinya sudah dibaca.
+docs/19-private-recovery.md sebelumnya memilih Bitwarden Secure Notes untuk
+artifact tertentu. Cocokkan catatan itu dengan kedua sumber privat GitHub yang
+saya konfirmasi; jangan menganggap Bitwarden satu-satunya sumber atau mengubah
+mekanisme pemulihan sebelum hubungan dan pemilik datanya jelas.
 
 Susun daftar input yang harus saya siapkan: jenis input, sumber/owner, tahap
 pemakaian, apakah dibuat ulang/restore/login, dan apakah benar-benar wajib.
