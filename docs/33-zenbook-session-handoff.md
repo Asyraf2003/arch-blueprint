@@ -12,11 +12,35 @@ Branch: fix/zenbook-caption-latency, bertumpuk di fix/zenbook-hp-readiness
 atau menghapus worktree. Baca CURRENT_STATE untuk publikasi kandidat terbaru.
 
 Baca AGENTS.md, PROJECT_DOCTRINE.md dan checkpoint TERATAS CURRENT_STATE.md,
-lalu docs/32-zenbook-feature-checklist.md. Baca bagian runbook21 dan provider
+lalu docs/32-zenbook-feature-checklist.md dan docs/34-zenbook-shortcut-map.md. Baca bagian runbook21 dan provider
 yang diperlukan saja. Pakai bukti yang sudah ada; jangan discovery hardware
 ulang atau mengikuti status ON/permintaan uji lama yang sudah digantikan.
 
-Prioritas terbaru20Oktober: operator mengotorisasi implementasi keputusan yang
+Prioritas TERBARU20Oktober: desain shortcut rc.xml untuk SELURUH kontrol
+relevan, satu shortcut TOGGLE ON/OFF, kelompokkan menurut ekosistem utamanya.
+Kamera blur/bingkai/mata harus satu pemanggilan. Bukan enam AI terpisah.
+W(jaringan)/B(Bluetooth)/V(VPN)/H(HP) adalah CONTOH, belum pilihan final.
+Operator minta daftar bentrokan huruf dan saran untuk ia tentukan. Peta lengkap
+docs/34 sudah disusun dari bin/helpme/live; jangan pasang C atau kelompok lain
+sebelum pilihan tersebut. Audio AI bersama/terpisah dan radioWiFi ikutSmart
+atau tidak masih ambigu. Tailscale ada, script/aliasvpn belum ada; jangan
+mengklaim VPN full-tunnel. Hotspot interaktif, Cast pemilih, kirim/terima perlu
+argumen. OEM selaluON, jangan dimatikan oleh AudioAI. OCR satu aksi, bukan toggle.
+Data operator: Copilot Super+Shift+XF86Assistant/keycodes133+50+201; AltGr
+Alt_R108. Live map201=F23/shiftXF86Assistant; Alt_R masihMod1 bersamaAlt_L.
+Private Openbox/Xvfb dengan maplive telah membuktikan Copilot held/tap+C ON,
+Copilot+AltGr+C OFF termasuk AltGr-first, serta existingAlt binding tetap.
+Proof copilot-shortcut-proof.d_dzc7ec, no live input/map/rc/provider mutation.
+BareAlt_R prefix belum berhasil; jangan dianggap modifier independen.
+Gesture toggle SUDAH DIPILIH; explicitAltGrOFF ditolak, proof lama tetap dapat
+dipakai untuk eventCopilot. AltGr belum mendapat peran baru. Kandidat docs/34
+Ccamera/AaudioAI/Tteks/Wsmart/Bbt/Hhp/Vtailscale/Ppc/Kkbd/Ffokus/Nnight/Lwp/
+Rbaca/Dsync/Jhotspot/Sserver/ECast/opsional1backup BUKAN keputusan operator.
+Jangan ubah rc.xml sebelum keputusan kelompok/huruf; pertahankan seluruh bindinglive,
+Fkey/F8/FnEsc dan W-aAppFlowy. Permintaan ini mendahului pendingcaption/OEM;
+jangan memaksa penerimaan caption atau tes lama sebelum shortcut.
+
+Checkpoint kerja sebelumnya20Oktober: operator mengotorisasi keputusan yang
 sudah jelas, tanpa pertanyaan berulang. Increment pertama SUDAH DEPLOY:
 pc ai off menggantikan pc default pada perangkat kritikal; OEM speaker tuning
 ON pada KEDUA mode dan live ACTIVE. Manual individual ON boleh setelah OFF,
@@ -76,14 +100,11 @@ kamera AI/keyboard AUTO atau beralih mode otomatis. Detail/backups di CURRENT_ST
 Jangan merekam audio pengguna, mengambil transcript/clipboard pribadi, atau
 mengubah mic/speaker/camera/keyboard/mode PC demi pengujian offline.
 
-Permintaan baru untuk sesudahnya: semua kontrol script on/off yang cocok
-ingin diberi shortcut di rc.xml, memakai tombol logo Copilot dan AltGr.
-Contoh operator: Copilot+C untuk kamera AI ON. Cari dahulu apa event tombol
-fisik yang benar pada laptop ini melalui bukti lokal, referensi resmi dan
-uji tekan tombol singkat bila diperlukan. Jangan menganggap Copilot adalah
-modifier bebas atau menebak keycode. Pembagian ON/OFF, kombinasi AltGr,
-toggle dan daftar tombol belum final; sepakati saat informasi sudah cukup.
-Jangan ubah rc.xml sebelum boundary tersebut jelas. Canonical berada di
+Shortcut sekarang tugas AKTIF di atas, bukan sesudahcaption. Data tombol dan
+proofprivat sudah cukup; jangan discoveryulang. Toggle sudah final, pembagian
+kelompok/huruf/AltGr belum final. Operator akan memilih dari bentrokan dan saran.
+Implementasi sesudah keputusan satu kelompok per langkah, bukan semua sekaligus.
+Canonical berada di
 desired/host/zenbook/openbox/rc.xml; pertahankan shortcut existing, F4/manual,
 F1–F3, F8 emoji, Fn+Esc dan binding SUPER+A AppFlowy yang masih live-only.
 Jangan menimpa seluruh rc.xml. Kelompok work/idle hanya contoh lama, bukan tugas.
