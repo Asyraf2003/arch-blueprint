@@ -32,7 +32,7 @@ The explicit `apply` first installs (or upgrades with) the minimal portable pack
 
 Existing configs are backed up before changes. Unexpected Nginx multi-vhost/listener setups, ambiguous PHP configuration and non-default root credentials **fail closed**. The tool does *not* reconfigure a PC hosting an existing web application without explicit review.
 
-The command does not enable services for automatic startup on reboot, preserving the existing operator's manual-service policy. `maria start` is a convenience helper on Zenbook; other PCs can start the three services via systemd or explicitly select enable-at-boot later.
+The command does not enable services for automatic startup on reboot, preserving the existing operator's manual-service policy. `maria on` is a convenience helper on Zenbook; other PCs can start the three services via systemd or explicitly select enable-at-boot later.
 
 ## Proof and limits
 

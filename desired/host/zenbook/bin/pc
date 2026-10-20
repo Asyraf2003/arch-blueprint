@@ -341,9 +341,9 @@ def show_status():
         for line,failed in pool.map(feature_status,features):
             print(line)
             if failed:gaps.append(line)
-    print('Awal pc ai : keyboard AUTO; Camera AI sesuai pemakai (blur ON); efek AI manual OFF; tuning OEM ON.')
+    print('Awal mode AI : keyboard AUTO; Camera AI sesuai pemakai (blur ON); efek AI manual OFF; tuning OEM ON.')
     if selected=='off':print('Otomatis kritikal OFF; fitur individual tetap boleh dinyalakan manual.')
-    print('pc ai off : mode kerja; otomatisasi tambahan OFF, idle 1/10 menit, tuning OEM tetap ON\npc ai : mode harian; otomatisasi normal ON, idle 3/30 menit, efek AI manual OFF\nMode tersimpan melewati startx/reboot; tanpa marker bawaan AI.\nBackup manual tetap tersedia; Wi-Fi/native audio/gesture/SSH/Tailscale/Vaultwarden tetap.\nFitur lainnya : pc-health --features')
+    print('SUPER + Copilot : berganti mode harian AI / mode kerja non-AI\nMode kerja : otomatisasi tambahan OFF, idle 1/10 menit, tuning OEM tetap ON\nMode harian : otomatisasi normal ON, idle 3/30 menit, efek AI manual OFF\nMode tersimpan melewati startx/reboot; tanpa marker bawaan AI.\nBackup manual tetap tersedia; Wi-Fi/native audio/gesture/SSH/Tailscale/Vaultwarden tetap.\nFitur lainnya : pc-health --features')
     if gaps:raise Unavailable('status belum lengkap; lihat rincian di atas.')
 
 def default_mode(announce=True):
@@ -385,14 +385,15 @@ def ai_mode():
     print('MANUAL=OFF | AI mic/speaker, teks, bingkai, mata; tuning OEM ON di kedua mode')
 
 def run(args):
-    if args not in ([],['ai','off'],['ai'],['_session']):raise Unavailable('gunakan pc ai atau pc ai off.')
+    if args not in ([],['ai','off'],['ai'],['_session'],['_toggle']):raise Unavailable('gunakan pc untuk status; SUPER + Copilot untuk mode.')
     if not args:
         show_status();return
     safe(STATE);STATE.mkdir(parents=True,exist_ok=True,mode=0o700)
     lock=STATE/'lock';safe(lock)
     with lock.open('a') as stream:
         fcntl.flock(stream,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        action=default_mode if args==['ai','off'] or args==['_session'] and mode()=='off' else ai_mode
+        toggle_off=args==['_toggle'] and (mode()=='ai' or MODE.exists() and MODE.read_text().strip()=='default')
+        action=default_mode if args==['ai','off'] or args==['_session'] and mode()=='off' or toggle_off else ai_mode
         errors=[]
         # Work preferences follow the final selected mode after critical
         # fallback. A broken independent owner must not skip the other owners.
@@ -402,6 +403,7 @@ def run(args):
             try:startup()
             except Exception as exc:errors.append(str(exc))
         if errors:raise Unavailable('; '.join(errors))
+        if args==['_toggle']:print('PC_SHORTCUT_MODE='+mode())
 
 if __name__=='__main__':
     try:run(sys.argv[1:])

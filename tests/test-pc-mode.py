@@ -37,8 +37,24 @@ class Mode(unittest.TestCase):
   with patch.object(m,'verify_default',side_effect=m.Unavailable('Camera AI video4 dibuka obs')),patch.object(m,'call',return_value='native'),patch.object(m,'pulse',return_value=[dict(name='native',mute=False,properties={'device.api':'alsa'})]),patch.object(m,'feature_status',side_effect=lambda item:(item[0]+' : MANUAL | OFF',False)):
    with self.assertRaisesRegex(m.Unavailable,'status belum lengkap'):m.run([])
   text=self.output.getvalue()
-  for value in ('BYPASS=INCOMPLETE','Camera AI video4 dibuka obs','Mic AI : MANUAL | OFF','Teks audio : MANUAL | OFF','pc ai off :'):self.assertIn(value,text)
+  for value in ('BYPASS=INCOMPLETE','Camera AI video4 dibuka obs','Mic AI : MANUAL | OFF','Teks audio : MANUAL | OFF','SUPER + Copilot :'):self.assertIn(value,text)
   self.assertNotIn('BYPASS=VERIFIED',text)
+ def test_shortcut_toggle_uses_existing_owners_and_never_boot_defaults_or_status(self):
+  for initial,expected in [('ai','off'),('off','ai'),('default','off')]:
+   with self.subTest(initial=initial):
+    m.atomic(m.MODE,initial+'\n')
+    with patch.object(m,'default_mode',side_effect=lambda:m.atomic(m.MODE,'off\n')) as off,patch.object(m,'ai_mode',side_effect=lambda:m.atomic(m.MODE,'ai\n')) as ai,patch.object(m,'work_mode') as work,patch.object(m,'boot_defaults') as boot,patch.object(m,'show_status') as query:
+     m.run(['_toggle'])
+    self.assertEqual(m.mode(),expected);work.assert_called_once_with(expected=='ai')
+    self.assertEqual(off.call_count,int(expected=='off'));self.assertEqual(ai.call_count,int(expected=='ai'))
+    boot.assert_not_called();query.assert_not_called();self.assertIn('PC_SHORTCUT_MODE='+expected,self.output.getvalue())
+ def test_shortcut_failure_never_reports_completion_and_still_applies_fallback_work(self):
+  def failed():
+   m.atomic(m.MODE,'off\n');raise m.Unavailable('fixture recovery fault')
+  with patch.object(m,'ai_mode',side_effect=failed),patch.object(m,'work_mode') as work:
+   m.atomic(m.MODE,'off\n')
+   with self.assertRaisesRegex(m.Unavailable,'recovery fault'):m.run(['_toggle'])
+  work.assert_called_once_with(False);self.assertNotIn('PC_SHORTCUT_MODE=',self.output.getvalue())
  def test_status_provider_timeout_malformed_and_error_are_not_off(self):
   item=('Mic AI','MANUAL | ','AI_MIC=',('ai','mic'))
   for outcome in (m.Unavailable('stale owner'),subprocess.TimeoutExpired('ai',3),'no status'):
@@ -190,7 +206,7 @@ class Mode(unittest.TestCase):
  def test_public_off_command_replaces_old_default_command(self):
   with patch.object(m,'default_mode') as off,patch.object(m,'ai_mode') as on:
    m.run(['ai','off']);off.assert_called_once();on.assert_not_called()
-   with self.assertRaisesRegex(m.Unavailable,'pc ai off'):m.run(['default'])
+   with self.assertRaisesRegex(m.Unavailable,'SUPER \\+ Copilot'):m.run(['default'])
   with patch.object(m,'default_mode') as off,patch.object(m,'ai_mode') as on,patch.object(m,'boot_defaults') as boot:
    m.run(['ai']);on.assert_called_once();off.assert_not_called();boot.assert_not_called()
  def test_off_permits_manual_ai_state_without_claiming_incomplete_bypass(self):

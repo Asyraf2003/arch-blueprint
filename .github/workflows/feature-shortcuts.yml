@@ -1,0 +1,32 @@
+name: Copilot Feature Shortcuts
+on:
+  pull_request:
+    paths:
+      - "desired/host/zenbook/bin/zenbook-shortcut"
+      - "desired/host/zenbook/bin/maria"
+      - "desired/host/zenbook/bin/pc"
+      - "desired/host/zenbook/openbox/rc.xml"
+      - "tests/test-feature-shortcuts.py"
+      - "tests/native-feature-shortcuts.py"
+      - ".github/workflows/feature-shortcuts.yml"
+  push:
+    branches: [main]
+    paths:
+      - "desired/host/zenbook/bin/zenbook-shortcut"
+      - "desired/host/zenbook/bin/maria"
+      - "desired/host/zenbook/bin/pc"
+      - "desired/host/zenbook/openbox/rc.xml"
+      - "tests/test-feature-shortcuts.py"
+      - "tests/native-feature-shortcuts.py"
+      - ".github/workflows/feature-shortcuts.yml"
+jobs:
+  toggle-and-isolation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Group state, recovery and PC-mode isolation
+        run: python3 tests/test-feature-shortcuts.py
+      - name: Native keyboard test dependencies
+        run: sudo apt-get update && sudo apt-get install -y xvfb openbox xdotool x11-xkb-utils x11-utils libxtst6
+      - name: Private Openbox dispatch with fake providers
+        run: python3 tests/native-feature-shortcuts.py

@@ -192,6 +192,66 @@
 <keyboard>
   <chainQuitKey>C-g</chainQuitKey>
 
+  <!-- Fn Lock exposes either F7 or the display-logo keysym. -->
+  <keybind key="F7 XF86Display">
+    <action name="Execute"><command>/home/asyraf/bin/layar next</command></action>
+  </keybind>
+
+  <!-- Observe Super for one bounded gesture; letters remain native keychains. -->
+  <keybind key="Super_L W-Super_L Super_R W-Super_R">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut _super</command></action>
+  </keybind>
+  <keybind key="W-S-0xc9">
+    <keybind key="c W-S-c W-c S-c">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut kamera</command></action>
+    </keybind>
+    <keybind key="a W-S-a W-a S-a">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut audio</command></action>
+    </keybind>
+    <keybind key="t W-S-t W-t S-t">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut teks</command></action>
+    </keybind>
+    <keybind key="w W-S-w W-w S-w">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut wallpaper</command></action>
+    </keybind>
+    <keybind key="b W-S-b W-b S-b">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut bluetooth</command></action>
+    </keybind>
+    <keybind key="r W-S-r W-r S-r">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut baca</command></action>
+    </keybind>
+    <keybind key="g W-S-g W-g S-g">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut sync</command></action>
+    </keybind>
+    <keybind key="h W-S-h W-h S-h">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut hp</command></action>
+    </keybind>
+    <keybind key="j W-S-j W-j S-j">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut hotspot</command></action>
+    </keybind>
+    <keybind key="m W-S-m W-m S-m">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut malam</command></action>
+    </keybind>
+    <keybind key="s W-S-s W-s S-s">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut server</command></action>
+    </keybind>
+    <keybind key="k W-S-k W-k S-k">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut kbd</command></action>
+    </keybind>
+    <keybind key="f W-S-f W-f S-f">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut fokus</command></action>
+    </keybind>
+    <keybind key="v W-S-v W-v S-v">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut vpn</command></action>
+    </keybind>
+    <!-- Commit only if physical Super remains after Copilot releases. -->
+    <keybind key="W-0xc9">
+      <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut pc</command></action>
+    </keybind>
+  </keybind>
+  <!-- A commit arriving after a letter completed is deliberately harmless. -->
+  <keybind key="W-0xc9"><action name="BreakChroot"/></keybind>
+
   <!-- Keybindings for desktop switching -->
   <keybind key="C-A-Left">
     <action name="GoToDesktop"><to>left</to><wrap>no</wrap></action>

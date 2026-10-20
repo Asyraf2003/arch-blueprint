@@ -16,29 +16,39 @@ lalu docs/32-zenbook-feature-checklist.md dan docs/34-zenbook-shortcut-map.md. B
 yang diperlukan saja. Pakai bukti yang sudah ada; jangan discovery hardware
 ulang atau mengikuti status ON/permintaan uji lama yang sudah digantikan.
 
-Prioritas TERBARU20Oktober: desain shortcut rc.xml untuk SELURUH kontrol
-relevan, satu shortcut TOGGLE ON/OFF, kelompokkan menurut ekosistem utamanya.
-Kamera blur/bingkai/mata harus satu pemanggilan. Bukan enam AI terpisah.
-W(jaringan)/B(Bluetooth)/V(VPN)/H(HP) adalah CONTOH, belum pilihan final.
-Operator minta daftar bentrokan huruf dan saran untuk ia tentukan. Peta lengkap
-docs/34 sudah disusun dari bin/helpme/live; jangan pasang C atau kelompok lain
-sebelum pilihan tersebut. Audio AI bersama/terpisah dan radioWiFi ikutSmart
-atau tidak masih ambigu. Tailscale ada, script/aliasvpn belum ada; jangan
-mengklaim VPN full-tunnel. Hotspot interaktif, Cast pemilih, kirim/terima perlu
-argumen. OEM selaluON, jangan dimatikan oleh AudioAI. OCR satu aksi, bukan toggle.
-Data operator: Copilot Super+Shift+XF86Assistant/keycodes133+50+201; AltGr
-Alt_R108. Live map201=F23/shiftXF86Assistant; Alt_R masihMod1 bersamaAlt_L.
-Private Openbox/Xvfb dengan maplive telah membuktikan Copilot held/tap+C ON,
-Copilot+AltGr+C OFF termasuk AltGr-first, serta existingAlt binding tetap.
-Proof copilot-shortcut-proof.d_dzc7ec, no live input/map/rc/provider mutation.
-BareAlt_R prefix belum berhasil; jangan dianggap modifier independen.
-Gesture toggle SUDAH DIPILIH; explicitAltGrOFF ditolak, proof lama tetap dapat
-dipakai untuk eventCopilot. AltGr belum mendapat peran baru. Kandidat docs/34
-Ccamera/AaudioAI/Tteks/Wsmart/Bbt/Hhp/Vtailscale/Ppc/Kkbd/Ffokus/Nnight/Lwp/
-Rbaca/Dsync/Jhotspot/Sserver/ECast/opsional1backup BUKAN keputusan operator.
-Jangan ubah rc.xml sebelum keputusan kelompok/huruf; pertahankan seluruh bindinglive,
-Fkey/F8/FnEsc dan W-aAppFlowy. Permintaan ini mendahului pendingcaption/OEM;
-jangan memaksa penerimaan caption atau tes lama sebelum shortcut.
+Prioritas TERBARU20Oktober: shortcut SUDAH TERPASANG. Baca docs/34 untuk map final:
+Super ditahan dahulu+Copilot = mode AI/non-AI; Ckamera(blur/bingkai/mata), AaudioAI
+(mic+speaker), Tcaption, Wwallpaper, BBluetooth, Rbaca, GDriveSync, HHP, Jhotspot,
+Mmalam, SserverMariaDB/PHP/nginx, KkbdAUTO, Ffokus, VreservedVPN. F7/logo display
+mengulang laptop→duplikat→perluas→eksternal→laptop, disetujui operator. WiFi tetap
+CLI/otomasi, OEM/Tailscale/Vaultwarden tetap. Tidak ada shortcutbackup terpisah.
+Helpme sudah memakai shortcut, duplikasi on/off dihapus kecualiWiFi/BT/konfigurasi.
+pc CLI/status cukup status+petunjukshortcut; on/off lama tetap internal recovery.
+
+22kontrakshortcut+36nativeOpenboxXTest PASS;16display+6Mariafake+5PCterfokus+
+6exclusion PASS. Native36 memakai providerpalsu di copilot-native-qtv7chwp;
+headlessPC8case jugaPASS. Tidak ada aktivasi fitur asli/modePC/capture/inputhost
+untuk tes. Readernative12grup cocok, Bluetoothcontroller tetaptimeout/P2. Vhanya
+notifikasi, bukan mematikanTailscale. F7panel-onlynext/queryRandRunchangedPASS;
+layareksternal/fisikkeyboard tetap belumditerima. Mode tersimpan OFF dipertahankan.
+
+Super+Copilot berhasil melalui keychainnativeW-S-0xc9 + observersekali jalan
+padaSuper, commit setelahCopilotdilepas sementaraSupermasihditahan. Rootcommit
+no-op sehingga huruf yang selesai tidak berubah menjadi modePC. TidakF24/XKB
+remap/daemon/unitbaru. Operator MENOLAK permintaan tesfisik tambahan sebelumnya;
+physical-copilot.py TIDAK perlu dijalankan. Tidak ada alternatifCtrl/P/urutanbaru
+atau pilihanhurufyangmasihditunggu; jangan tanya ulang haltersebut. Ujifisik
+cukup penggunaan shortcut yang dipilih, satuperlangkah ketikaoperator siap.
+
+Deployment/proof copilot-controls.9dmih7_p, backupdeploy.nvc1dfa4 dan
+shortcuts-deploy.nwu0eoai. FinalfullCLIreceipt8f1fd885... cocokhasilmerge;
+rawcanonical/live berbeda karena W-aAppFlowy existing dan satu noteChatGPTDesktop
+helpme live dihapus setelahdeploypertama. Guard awal menolak drift, rekonstruksi
+row tersebut tepatmereproduksireceiptsebelumnya; editlive dipertahankan, belum
+jadikebijakancanonical/P2. Janganoverwritefullrc/helpme atauclaimbyteMATCH.
+Openboxhanyareconfigure; tidak restartprovider/startx/reboot. Filepc _toggle
+memakaiowner modekerja accepted dan tidakreset50/50. PublikasiCI terbaru lihat
+CURRENT_STATE. Tesmedia/workmode/HP/captionoffline yangditerima tidakdiulang.
 
 Checkpoint kerja sebelumnya20Oktober: operator mengotorisasi keputusan yang
 sudah jelas, tanpa pertanyaan berulang. Increment pertama SUDAH DEPLOY:
@@ -100,14 +110,11 @@ kamera AI/keyboard AUTO atau beralih mode otomatis. Detail/backups di CURRENT_ST
 Jangan merekam audio pengguna, mengambil transcript/clipboard pribadi, atau
 mengubah mic/speaker/camera/keyboard/mode PC demi pengujian offline.
 
-Shortcut sekarang tugas AKTIF di atas, bukan sesudahcaption. Data tombol dan
-proofprivat sudah cukup; jangan discoveryulang. Toggle sudah final, pembagian
-kelompok/huruf/AltGr belum final. Operator akan memilih dari bentrokan dan saran.
-Implementasi sesudah keputusan satu kelompok per langkah, bukan semua sekaligus.
-Canonical berada di
-desired/host/zenbook/openbox/rc.xml; pertahankan shortcut existing, F4/manual,
-F1–F3, F8 emoji, Fn+Esc dan binding SUPER+A AppFlowy yang masih live-only.
-Jangan menimpa seluruh rc.xml. Kelompok work/idle hanya contoh lama, bukan tugas.
+Shortcut sekarang SUDAH TERPASANG di atas, bukan sesudahcaption. Data tombol
+133+50+201 dan nativeproof sudah cukup untuk implementasi. Penerimaanfisik
+belumditentukanolehXTest. AltGr tidakditugaskan/remap. Pertahankan F4/F1-F3/F7/
+F8/FnEsc/gesture dan live-onlySuper+A; janganreplayfullrc. Tidakadatugasuntuk
+membuatmenusistem/framework atau memaksauji fitur lain sebelumshortcut.
 
 HP USB sudah diterima: gambar, klik/scroll/ketik, OFF/ON dan × pada Redmi12.
 Bug readiness diperbaiki, 13 tes lulus, helpme sudah ditambah. Draft PR114

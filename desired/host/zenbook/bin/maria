@@ -7,14 +7,14 @@ status_unit() {
 }
 
 case "${1:-}" in
-    start)
+    on|start)
         sudo systemctl start mariadb
         sudo systemctl start php-fpm
         sudo systemctl start nginx
         echo "STACK_START=PASS"
         ;;
 
-    stop)
+    off|stop)
         sudo systemctl stop nginx
         sudo systemctl stop php-fpm
         sudo systemctl stop mariadb
@@ -46,8 +46,8 @@ case "${1:-}" in
 
     *)
         printf '%s\n' \
-            'maria start' \
-            'maria stop' \
+            'maria on' \
+            'maria off' \
             'maria restart' \
             'maria stackstatus' \
             'maria status' \

@@ -45,7 +45,7 @@ The apply operation:
 8. Enables phpMyAdmin's `AllowNoPassword` only after both listeners have passed localhost-only proof.
 9. Proves HTTP login HTML, passwordless root over TCP, and denial of direct web access to phpMyAdmin config.
 
-Existing files altered by apply are backed up as `*.bak-blueprint-YYYYmmddHHMMSS`. The known temporary manual phpMyAdmin Nginx block from 2026-10-12 is adopted and replaced by the managed include. The reconciler is intentionally independent of `maria start/stop/restart`: `maria` only owns service convenience, not configuration.
+Existing files altered by apply are backed up as `*.bak-blueprint-YYYYmmddHHMMSS`. The known temporary manual phpMyAdmin Nginx block from 2026-10-12 is adopted and replaced by the managed include. The reconciler is intentionally independent of `maria on/off/restart`: `maria` only owns service convenience, not configuration. Legacy start/stop aliases remain compatible.
 
 ## PROOF / closure boundary
 

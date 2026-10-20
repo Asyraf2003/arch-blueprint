@@ -1,0 +1,20 @@
+name: Native Display Controls
+on:
+  pull_request:
+    paths:
+      - "desired/host/zenbook/bin/layar"
+      - "tests/test-display-controls.py"
+      - ".github/workflows/display-controls.yml"
+  push:
+    branches: [main]
+    paths:
+      - "desired/host/zenbook/bin/layar"
+      - "tests/test-display-controls.py"
+      - ".github/workflows/display-controls.yml"
+jobs:
+  layout-and-recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Isolated layout, hotplug and failure recovery
+        run: python3 tests/test-display-controls.py

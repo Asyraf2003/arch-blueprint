@@ -4,6 +4,7 @@ set -euo pipefail
 cat <<'HELP'
 ZENBOOK ARCH
 SUPER : tombol Windows
+Copilot + huruf : tekan lagi untuk berganti ON/OFF; ada pemberitahuan hasil
 
 SESI DAN APLIKASI
 startx : mulai sesi Openbox dari TTY
@@ -54,6 +55,8 @@ NumberPad kanan ketuk saat aktif : matikan NumberPad
 3 jari kiri / kanan : pindah aplikasi seperti Alt-Tab
 4 jari kiri / kanan : desktop berikutnya / sebelumnya
 F8 / SUPER + Period : emoji picker
+F7 / tombol logo layar : laptop → duplikat → perluas → eksternal → laptop
+Layar eksternal : HDMI/DP; bila belum terhubung, F7 hanya memberi pemberitahuan
 Tombol volume : mute / turunkan / naikkan volume
 Tombol mic mute : mute / unmute mikrofon
 Tombol brightness : turunkan / naikkan kecerahan layar
@@ -93,49 +96,50 @@ Perbedaan : bat 1/2/3 memilih profil platform/kipas; epp 1/2/3 memilih preferens
 Governor : epp tidak mengubah governor CPU
 
 WALLPAPER
-wp on/off : gambar gunung utuh tanpa crop, ruang sisa hitam
+Copilot + W : wallpaper gunung / latar hitam, gambar utuh tanpa crop
 wp : petunjuk; media di ~/bin/.wp/
-Awal sesi : otomatis ON setiap startx; OFF hanya menghitamkan background sesi ini
+Awal sesi : mengikuti mode PC; OFF hanya menghitamkan background sesi ini
 
 WARNA HANGAT
-malam on/off : warna hangat manual 4500 K
+Copilot + M : warna hangat manual 4500 K / kembali normal
 malam auto : hangat 19.00–04.59, normal 05.00–18.59 waktu lokal
-malam : mode dan pilihan; startx memulai AUTO
+malam : mode dan pilihan; mode PC harian memulai AUTO
 Mode manual : berlaku sampai perintah/sesi berikutnya; OFF memulihkan warna awal dan menghentikan jadwal
 Kecerahan : tetap light; bukan HDR, gamut clamp, atau OLED refresh
 
-MIKROFON AI
-ai mic on/off : peredam noise RNNoise di CPU, bukan NPU
-ai / ai mic : keadaan dan pilihan
+AUDIO AI
+Copilot + A : peredam noise mic dan speaker AI bersama, RNNoise CPU
 Input : ON menjadikan Mic AI default dan memindahkan capture aktif; OFF memulihkan input sebelumnya
 Volume : mic mengatur input default; gain fisik tidak dinaikkan, Mic AI memiliki volume virtual sendiri
 OBS : pilih Default; matikan noise suppression OBS saat membandingkan ON/OFF
 Awal boot : AI tidak otomatis ON; mic unmute bila recovery membisukan input
 Headset / BT : kualitas masih diperbaiki; mic laptop sudah diterima
+Speaker AI : masih kandidat; dapat memengaruhi musik, uji dengar belum diterima
+Speaker OEM / Dolby : tetap aktif, tidak ikut dimatikan oleh shortcut Audio AI
 
 LAMPU KEYBOARD
-kbd on/off : kontrol otomatis berdasarkan sensor cahaya ALS, tanpa kamera
+Copilot + K : keyboard AUTO berdasarkan sensor cahaya ALS, tanpa kamera
 kbd : mode, level, lux, dan petunjuk
 Cahaya : <=10 lux level 3; >=30 lux mati; di antaranya mempertahankan level
 Timeout : mati setelah 30 detik tidak mengetik; mengetik menyalakan sesuai cahaya
 Mouse : tidak mengulang timer lampu
 F4 : kembali manual dan ganti level; kbd off mempertahankan level saat itu
-Awal sesi : otomatis ON setiap startx; kbd on mengaktifkan kembali
+Awal sesi : mengikuti mode PC; Copilot + K mengaktifkan kembali setelah F4 manual
 
 FOKUS
-fokus on/off : redupkan area di luar jendela aktif sebesar 55 persen
+Copilot + F : redupkan area di luar jendela aktif sebesar 55 persen / pulihkan
 fokus : keadaan dan petunjuk; default OFF, tanpa autostart
 Interaksi : klik tetap masuk; jendela fullscreen aktif tidak diredupkan
 
 SPEAKER LAPTOP
-audio on/off : tuning speaker dari XML Dolby UM3406GA melalui DSP Linux
-audio : ACTIVE/BYPASS dan petunjuk; tanpa autostart
+Speaker OEM : tuning dari XML Dolby UM3406GA melalui DSP Linux, selalu ON di kedua mode PC
+audio : status ACTIVE/BYPASS dan petunjuk
 Output lain : headset kabel, BT, dan HDMI melewati tuning speaker laptop
 Volume : tetap vol dan F1–F3
 Pemrosesan : port tuning speaker, bukan renderer Dolby Atmos Windows
 
 BACA
-baca on/off : layar laptop hitam-putih melalui matriks warna native
+Copilot + R : layar laptop hitam-putih / warna semula melalui matriks native
 baca : keadaan dan petunjuk; tanpa autostart
 Warna : OFF memulihkan matriks awal; tidak mengubah ICC, compositor/fokus, atau layar eksternal
 Kecerahan : tetap light; efek hangat malam tetap berlaku
@@ -151,6 +155,7 @@ wifi forget "PROFILE" : hapus profil tersimpan
 wifi pass "PROFILE" : tampilkan password profil tersimpan
 
 BLUETOOTH
+Copilot + B : nyalakan / matikan Bluetooth
 bt status : status Bluetooth
 bt on/off : nyalakan / matikan Bluetooth
 bt scan [seconds] : cari perangkat
@@ -160,7 +165,8 @@ bt pair <MAC> / trust <MAC> / untrust <MAC> : pairing dan kepercayaan perangkat
 bt info <MAC> / remove <MAC> : informasi / hapus perangkat
 
 HOTSPOT
-hotspot on/off : bagikan koneksi internet laptop
+Copilot + J : bagikan koneksi internet / hentikan hotspot
+hotspot on : atur nama/password lewat terminal, lalu aktifkan
 hotspot : keadaan dan petunjuk; tanpa autostart
 Saat ON : tanya nama/password; Enter mempertahankan nilai tersimpan
 Saat OFF : kredensial tetap tersimpan; Wi-Fi utama tetap terhubung
@@ -168,7 +174,8 @@ Adaptor : Wi-Fi utama dan hotspot harus memakai kanal yang sama
 Uji HP : data seluler OFF agar internet benar-benar melalui hotspot
 
 SERVER WEB LOKAL
-maria start / stop / restart : kontrol MariaDB, PHP-FPM, dan nginx
+Copilot + S : nyalakan / matikan MariaDB, PHP-FPM, dan nginx bersama
+maria restart : mulai ulang ketiga service
 maria stackstatus : status ketiga service
 maria status : status MariaDB
 maria phpstatus : status PHP-FPM
@@ -210,9 +217,9 @@ kirim <file> : kirim file ke HP lewat QR dan browser pada Wi-Fi yang sama
 terima <folder> : terima file dari HP lewat QR ke subfolder baru
 
 FITUR OTOMATIS
-Saat startx : mengikuti mode PC tersimpan; pc ai memakai wp ON, malam AUTO, kbd AUTO
-Smart Wi-Fi : otomatis dalam grup Wi-Fi tersimpan saat pc ai; OFF saat pc ai off
-TaskFirst : otomatis saat pc ai, OFF saat pc ai off; bypass bila pengukuran tidak tersedia
+Saat startx : mengikuti mode PC tersimpan; mode AI memakai wp ON, malam AUTO, kbd AUTO
+Smart Wi-Fi : otomatis dalam grup Wi-Fi tersimpan saat mode AI; OFF saat mode kerja
+TaskFirst : otomatis saat mode AI, OFF saat mode kerja; bypass bila pengukuran tidak tersedia
 Keyring aplikasi : terbuka otomatis; scan wajah atau password pembuka aplikasi tetap berlaku
 
 OCR
@@ -221,8 +228,9 @@ ocr <file> : ambil tulisan dari gambar; tempel dengan Ctrl+V
 
 MODE PC
 pc : status fitur kritikal, auto/manual dan on/off
-pc ai off : mode kerja; wp/malam/sync/Smart Wi-Fi/TaskFirst/backup otomatis OFF, idle 1/10 menit
-pc ai : mode harian; otomatisasi kembali ON, idle 3/30 menit; efek AI tambahan manual OFF
+SUPER + Copilot : berganti mode harian AI / mode kerja non-AI; tahan SUPER lalu tekan/lepas Copilot
+Mode kerja : wp/malam/sync/Smart Wi-Fi/TaskFirst/backup otomatis OFF, idle 1/10 menit
+Mode harian : otomatisasi kembali ON, idle 3/30 menit; efek AI tambahan manual OFF
 Kedua mode : tuning speaker OEM, Wi-Fi, gesture, SSH, Tailscale dan Vaultwarden tetap
 Mode : tersimpan setelah startx/reboot; tutup sumber Camera AI bila masih dipakai
 Boot : kecerahan layar 50%, volume 50% sekali per boot; mute tetap
@@ -230,6 +238,23 @@ sudo systemctl start vaultwarden-backup.service : jalankan backup Vaultwarden ma
 
 HP ANDROID
 hp : keadaan dan petunjuk
-hp on/off : tampilkan dan kendalikan layar Android lewat USB
+Copilot + H : tampilkan/kendalikan Android lewat USB / hentikan
 Audio : tetap di HP; izinkan USB debugging pada HP saat diminta
+
+KAMERA AI
+Copilot + C : blur, bingkai wajah, dan kontak mata bersama
+Status campuran : penekanan pertama mematikan ketiganya; berikutnya menyalakan bersama
+Bingkai dan kontak mata : kandidat terpasang, kualitas belum diterima
+
+TEKS AUDIO
+Copilot + T : teks lokal dari audio aplikasi / hentikan, bukan dari mic
+Caption : kandidat perbaikan terpasang; uji video nyata belum diterima
+
+GOOGLE DRIVE
+Copilot + G : sinkronisasi Google Drive / hentikan jadwal dan job sync
+Drive Sync : berbeda dari backup Vaultwarden; Vaultwarden tetap berjalan
+
+VPN
+Copilot + V : shortcut disiapkan; memberi pemberitahuan sampai VPN dikonfigurasi
+Tailscale existing : tetap mengikuti pengaturan yang ada
 HELP

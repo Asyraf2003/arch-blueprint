@@ -1,91 +1,144 @@
-# Peta usulan shortcut Copilot — 20 Oktober 2026
+# Shortcut Zenbook — 20 Oktober 2026
 
-Status: DESAIN, belum dipasang. Status operasional tetap di `CURRENT_STATE.md`.
+Status: TERPASANG, bukti teknis selesai; penerimaan tombol fisik dan layar eksternal
+masih observasi operator. `CURRENT_STATE.md` tetap status operasional utama.
 
-## Keputusan operator yang sudah pasti
+## Kontrol yang dipilih operator
 
-- Satu shortcut bergantian ON/OFF setiap pemanggilan, bukan tombol ON dan OFF terpisah.
-- Petakan seluruh kontrol yang relevan, bukan hanya enam efek AI.
-- Satukan anggota satu ekosistem di bawah fitur utamanya. Kamera mencakup blur,
-  bingkai dan kontak mata; jangan membuat shortcut bingkai/mata terpisah.
-- C/W/B/V/H yang disebut operator adalah contoh, bukan persetujuan huruf final.
-- Laporkan bentrokan huruf dan usulkan alternatif; operator menentukan pembagian.
-- Kerjakan bertahap setelah kelompok dan huruf dipilih. Belum ada otorisasi untuk
-  menebak anggota kelompok yang masih ambigu atau mengubah seluruh shortcut sekaligus.
+Tekan kombinasi yang sama lagi untuk berganti ON/OFF. `pc` hanya menampilkan
+status dalam bantuan publik; kontrol mode memakai Super ditahan dahulu lalu
+Copilot ditekan/dilepas seperti shortcut modifier biasa.
 
-## Inventaris dan pemetaan untuk ditinjau
+| Tombol | Kelompok yang dipanggil |
+|---|---|
+| Super + Copilot | Mode AI harian ↔ mode kerja non-AI existing |
+| Copilot + C | Kamera: blur + bingkai + kontak mata |
+| Copilot + A | Audio AI: mic + speaker, OEM tidak ikut OFF |
+| Copilot + T | Caption dari audio aplikasi |
+| Copilot + W | Wallpaper gunung ↔ latar hitam |
+| Copilot + B | Radio Bluetooth |
+| Copilot + R | Baca hitam-putih |
+| Copilot + G | Google Drive Sync, bukan backup Vaultwarden |
+| Copilot + H | Tampilan + kontrol HP melalui USB |
+| Copilot + J | Hotspot; ON membuka terminal nama/password existing |
+| Copilot + M | Night Light manual4500K ↔ OFF; AUTO yang aktif dihentikan saat OFF |
+| Copilot + S | MariaDB + PHP-FPM + nginx bersama |
+| Copilot + K | Keyboard AUTO; F4 tetap manual |
+| Copilot + F | Fokus / redup area luar jendela |
+| Copilot + V | Disiapkan; pemberitahuan VPN belum dikonfigurasi |
+| F7 / event logo display | Laptop → duplikat → perluas → eksternal → laptop |
 
-Semua huruf di bawah berarti **Copilot + huruf**. Kolom usulan belum mengikat.
-Inventaris berasal dari canonical/live `~/bin`, `helpme`, `pc-health`, serta
-owner mode kerja yang sudah dibuktikan. Ini tidak mengubah status penerimaan fitur.
+W untuk Smart Wi-Fi, L wallpaper, N Night Light, D sync, P mode PC, E Cast dan
+angka1 backup adalah usulan lama yang tidak dipakai. Huruf C/T/K/F dikonfirmasi
+operator secara eksplisit. AltGr belum ditugaskan atau diremap.
 
-| Kelompok | Anggota / kontrol yang tersedia | Usulan | Batas atau keputusan yang masih perlu |
-|---|---|---|---|
-| Kamera AI | `ai kamera`, `ai bingkai`, `ai mata` | C | Kelompok tiga efek sudah diminta; ON/OFF bersama masih perlu implementasi. Framing/mata belum diterima kualitasnya. |
-| Audio AI | `ai mic` + `ai speaker` | A | Usulan satu kelompok. Operator menentukan apakah dua arah audio ingin ikut berganti bersama. OEM tidak ikut OFF. |
-| Teks audio | `ai teks` | T | Usulan tetap mandiri karena membuka/menutup caption; belum diterima pada video nyata. |
-| Jaringan pintar | Smart Wi-Fi + TaskFirst | W | Keduanya sudah ada, belum punya satu kontrol publik mandiri. Putuskan apakah radio `wifi on/off` ikut atau tetap terpisah. |
-| Bluetooth | `bt on/off` | B | Kontrol radio saja; pairing/perangkat tetap kontrol native. Gap pembaca controller yang sudah tercatat belum ditutup. |
-| HP USB | `hp on/off`: gambar + input Android melalui scrcpy | H | Sudah satu ekosistem. Transfer file membutuhkan file/folder, bukan fitur menetap ON/OFF. |
-| VPN / jaringan privat | Tailscale existing | V | Contoh dari operator. Tidak ada script/alias `vpn` dalam canonical/live bin dan shell yang dibaca; belum ada adapter toggle. Bukan klaim exit-node/full-tunnel. |
-| Mode PC | `pc ai` ↔ `pc ai off` | P | Mengikuti paket harian/kerja existing, termasuk idle; jangan menciptakan profil baru. |
-| Keyboard AUTO | `kbd on/off` | K | F4 manual tetap berfungsi. |
-| Fokus | `fokus on/off` | F | Redup area di luar jendela aktif. |
-| Night Light | `malam on/off`, mode `auto` juga ada | N | N dari Night Light; contoh ON manual4500K berbeda dari mengaktifkan jadwal AUTO. Semantik ON belum dipilih. |
-| Wallpaper | `wp on/off` | L | L dari latar; menghindari W jaringan. |
-| Baca | `baca on/off` | R | R dari reading; menghindari B Bluetooth. |
-| Drive Sync | `ds on/off` | D | Toggle jadwal/job sync existing, bukan backup Vaultwarden. |
-| Hotspot | `hotspot on/off` | J | J dari jaringan dibagikan; menghindari H HP. ON existing meminta nama/password di terminal. |
-| Server web lokal | `maria start/stop`: MariaDB + PHP-FPM + nginx | S | S dari server; satu paket existing, bukan Docker/Vaultwarden. |
-| Cast | `cast on/off`: pilihan penerima Miracast + output miliknya | E | E dari external display; menghindari C kamera. ON membuka pemilih; receiver belum tersedia untuk penerimaan. |
-| Backup otomatis | `vaultwarden-backup.timer`; service manual terpisah | 1, opsional | B sudah bertabrakan. Belum ada CLI toggle mandiri; OFF jadwal harus tetap mengizinkan backup manual. |
-| Speaker OEM / Dolby port | `audio on/off` | Tetap ON | Keputusan sebelumnya selalu ON di kedua mode; jangan ikut dimatikan oleh Audio AI atau Bluetooth. Tidak mengklaim engine Dolby Windows lengkap. |
+Wi-Fi tetap lewat CLI, Smart Wi-Fi/TaskFirst mengikuti otomasi/mode existing.
+OEM speaker tuning selalu ON; Tailscale, Docker/Vaultwarden, SSH, Touchégg,
+notifikasi, Thunar dan clock tidak menjadi target sakelar baru. Backup timer
+Vaultwarden tetap mengikuti mode PC, service backup manual tetap tersedia.
+G hanya mengatur Drive Sync. V tidak diam-diam memutus Tailscale.
 
-Huruf A untuk Audio AI di atas adalah **usulan baru**, bukan fakta bahwa mic dan
-speaker harus selalu bersama. Bila operator menginginkan dua kontrol mandiri,
-calon M=Mic dan S=Speaker akan berbenturan dengan malam/MariaDB/server/sync.
-Begitu juga batas jaringan: radio OFF memutus koneksi Wi-Fi; Smart Wi-Fi/TaskFirst
-OFF sendiri masih dapat mempertahankan koneksi biasa. Jangan memilih diam-diam.
+## Semantik dan antarmuka
 
-## Bentrokan nama dan alternatif
+`zenbook-shortcut` adalah helper sekali jalan, tanpa daemon/unit baru. Huruf dan
+aksi tetap di canonical `openbox/rc.xml`. Status setiap provider dibaca sebelum
+memilih arah; tidak menyimpan boolean ON yang dapat basi. Bila satu anggota
+kelompok masih ON, penekanan berikutnya menyamakan semua OFF; semua OFF → ON.
+Status rusak/timeout bukan OFF dan tidak memicu aktivasi tebakan. OFF kelompok
+mencoba anggota lain meski satu gagal; gagal ON dilaporkan sebagai gagal/parsial,
+bukan sukses palsu. Penekanan berikutnya membaca status nyata lagi. Semua
+keberhasilan membutuhkan readback dan menghasilkan notifikasi singkat.
 
-| Huruf awal | Nama yang bertabrakan | Usulan pembagian |
-|---|---|---|
-| C | Camera, Cast | C kamera, E Cast |
-| W | Wi-Fi, wallpaper | W jaringan, L latar |
-| B | Bluetooth, baca, backup, bingkai | B Bluetooth, R baca, 1 backup bila diinginkan; bingkai masuk C |
-| H | HP, hotspot | H HP, J hotspot |
-| M | Mic, malam, MariaDB, mata | Audio AI A (atau mic M bila dipisah), N Night Light, S server; mata masuk C |
-| S | Speaker, sync, server | Audio AI A (atau speaker S bila dipisah), D Drive Sync; pilih huruf lain untuk server jika S dipakai speaker |
-| K / T | Keyboard/kirim, teks/terima | K keyboard dan T teks; kirim/terima tetap satu aksi dengan pilihan file/folder, bukan toggle otomatis |
+Query yang timeout membersihkan process group miliknya, termasuk child
+bluetoothctl; tidak meninggalkan listener. Query<=12detik, aksi BT<=15detik.
+Aksi owner lain memakai lifecycle/timeout existing agar recovery tidak dipotong.
+Pemanggilan shortcut bersamaan tidak diantrekan. Setelah kontrol selesai,
+penekanan baru membaca keadaan terbaru.
 
-## Perintah yang sifatnya berbeda
+`maria on/off` menjadi nama publik; start/stop lama tetap alias kompatibilitas,
+restart/status tetap tersedia. Ini tidak mengganti verba native systemctl atau
+start/stop internal broker kamera. `pc _toggle` adalah jalur internal shortcut:
+pemilihan mode dilakukan dalam lock PC existing, memakai fungsi harian/kerja
+existing, tidak menjalankan default boot50/50. Marker pemulihan legacy terlebih
+dahulu menyelesaikan OFF. Completion marker hanya keluar jika seluruh mode selesai.
+`pc ai`/`pc ai off` tetap tersedia untuk kompatibilitas dan recovery, tetapi bukan
+antarmuka yang ditampilkan pada helpme/status normal.
 
-- `ocr layar` dapat diberi calon O sebagai satu aksi memilih area dan menyalin teks,
-  bukan ON/OFF. OCR file memerlukan file.
-- `kirim FILE` / `terima FOLDER` termasuk alur transfer HP, tetapi tidak otomatis
-  dijalankan saat H ON. Usulan bila diperlukan: pemilih aksi/file dalam alur HP;
-  bentuknya belum dipilih, jangan membangun menu baru tanpa keputusan tersebut.
-- Screenshot sudah mempunyai Print/Alt+Print/Shift+Print. Mute/volume/brightness,
-  NumberPad, emoji, Fn+Esc dan gesture memiliki kontrol accepted; pertahankan.
-- `bat`/`epp`/`vram` memilih nilai atau profil, bukan sakelar biner. P hanya memakai
-  idle/profil kerja yang sudah dimiliki `pc`; tidak mengubah charging/EPP/VRAM.
-- `update`, `clean`, `sai`, Git, pemeriksaan status dan backup manual bukan toggle.
-  Tidak ada alasan menjalankannya otomatis hanya karena shortcut ON.
-- Docker/Vaultwarden, SSH, Touchégg, Wi-Fi native, notifikasi, Thunar dan sinkronisasi
-  jam mempunyai kebijakan existing. Jangan mengarang sakelar baru dari kata
-  “semua”; kebijakan always-ON/normal tetap berlaku kecuali operator memilih berbeda.
+Operator secara eksplisit meminta helpme memakai penjelasan shortcut dan
+menghapus duplikasi perintah on/off untuk fitur tersebut. Wi-Fi/BT dan konfigurasi
+seperti hotspot/nama-password tetap tersedia. Ini menggantikan aturan lama
+append-only/menunggu penerimaan untuk dokumentasi shortcut; tidak mempromosikan
+kualitas speaker AI, framing, eye atau caption menjadi GREEN.
 
-## Bukti teknis yang dipakai kembali
+## Super + Copilot di Openbox
 
-Openbox3.6.1-14 dan map live sudah diuji pada display Xvfb privat: prefix
-`W-S-0xc9`, leaf `c W-S-c`, menerima Copilot ditahan+C maupun Copilot dilepas lalu C.
-Proof: `~/.local/state/arch-blueprint/copilot-shortcut-proof.d_dzc7ec`.
-Uji explicit AltGr-OFF lama hanya bukti kandidat; desain itu sudah ditolak operator.
-Alt_R108 berbagi Mod1 dengan Alt_L; bare AltGr-prefix belum berhasil dan belum ada
-pembagian AltGr final. Jangan menganggap AltGr modifier independen yang sudah siap.
+Map operator: Super133, Shift50, Copilot201; Copilot sendiri menghasilkan ketiganya.
+Mask saat tombol201 ditekan sama dengan tambahan Super yang sudah ditahan. Itu
+hanya membuktikan kesamaan mask awal, bukan bahwa lifecycle tak bisa dibedakan.
+Permintaan tes fisik tambahan dibatalkan setelah koreksi operator; tidak ada
+kewajiban menjalankan physical-copilot.py dan tidak ada gesture pengganti dipilih.
 
-Belum ada rc.xml/XKB/helper/provider yang diubah. Pertahankan binding live-only
-W-a AppFlowy dan seluruh binding GREEN; tidak menimpa rc.xml penuh. Uji berikutnya
-hanya untuk implementasi kelompok yang dipilih, menggunakan dummy pada display
-privat sebelum uji fisik operator. Jangan mengulang uji media/work-mode yang diterima.
+Implementasi akhir mempertahankan keychain native langsung W-S-0xc9, sehingga
+Copilot+huruf cepat tidak menunggu helper. Super_L/Right menjalankan observer
+sekali jalan<=3detik; hanya keymap Shift/Super/Copilot yang diperiksa, tanpa
+menyimpan teks/tombol lain. Jika Copilot sudah dilepas dan Super masih ditahan,
+observer mengirim satu event keycode201 tanpa Shift sebagai commit di keychain.
+Di luar keychain commit tersebut no-op. Huruf yang sudah menghabiskan keychain
+tidak dapat berubah menjadi aktivasi PC yang terlambat, bahkan bila handler lambat.
+Token runtime/lock mencegah commit ulang dan membatasi jalur internal pc.
+Tidak ada F24 virtual, pemetaan XKB global, listener tetap atau paket baru.
+
+Native Openbox dipakai sesuai [dokumentasi keychain](https://openbox.org/help/Bindings).
+Detail input di atas adalah bukti fixture dan peta laptop, bukan jaminan semua
+keyboard/hardware. Penerimaan urutan tombol fisik operator tetap terbuka.
+
+## F7 dan Cast
+
+F7 dan XF86Display terikat pada `layar next`, mengikuti Fn Lock. `layar` adalah
+query saja. Siklus empat mode disetujui operator lewat jawaban async. Native
+[xrandr](https://man.archlinux.org/man/xrandr.1.en) tetap pemilik konfigurasi layar:
+duplikat memilih resolusi bersama, mode lain memakai resolusi pilihan layar dan
+perluas ke kanan. Tidak ada kebijakan DPI/skala baru; transform/rotasi/panning
+khusus ditolak sebelum mutasi. Lebih dari satu layar eksternal juga tidak ditebak.
+Target dibuktikan aktif sebelum sumber dimatikan, lalu readback; gagal memulihkan
+layout sebelumnya atau panel laptop dan melaporkan recovery yang sebenarnya.
+Tanpa layar eksternal hanya pemberitahuan, tanpa perubahan RandR.
+
+`xorg-xrandr` sudah terpasang di host dan kini dicatat pada manifest native agar
+F7 dapat direkonstruksi. Tidak ada paket host yang diinstal. Library libXtst untuk
+gesture sudah dependency native `xdotool` yang tercatat; tidak membuat provider baru.
+
+F7 ini layout panel/HDMI/DP. Cast/Miracast nirkabel masih provider existing yang
+membuka pemilih penerima; bukan bukti pairing atau penerimaan TV. Receiver belum
+tersedia. Tidak memasang shortcut E yang tidak dipilih atau mengulang tes Cast.
+
+## Bukti dan batas
+
+- 22 kontrak shortcut/provider PASS; termasuk partial group, error/status/readback,
+ timeout process-group, token PC, OEM/Tailscale tetap, hotspot terminal.
+- 36 kasus native Openbox/XTest PASS pada desktop privat dengan provider palsu:
+ semua13kelompok dua arah, V reserved, PC kiri/kanan/hold-repeat, Copilot sendiri,
+ handler lambat, Super+B existing, F7/logo display. Tidak ada input pada desktop
+ operator, feature invocation asli, capture media atau mode PC asli untuk tes.
+- 8 kasus mode terfokus juga PASS dengan fixture XKB headless seperti CI. Sebelum
+ final native36, satu run pertama mulai terlalu awal sebelum passive grabs siap;
+ fixture readiness diperbaiki, bukan pemetaan yang diasumsikan lulus.
+- 16 kontrak display/recovery dan native panel-only query/next PASS. Enam Maria
+ fake-service case PASS. Lima PC test terfokus dan enam kontrak exclusion PASS.
+ Bukti mode kerja/caption/audio/HP sebelumnya dipakai kembali, bukan diuji ulang.
+- Reader native baru cocok untuk12kelompok; Bluetooth tetap UNAVAILABLE/timeout
+ pada controller existing. B melaporkan kegagalan itu, tidak menebak OFF atau
+ memperbaiki BlueZ di luar scope. Tidak ada child query tertinggal teramati.
+
+Bukti privat: copilot-controls.9dmih7_p, native final copilot-native-qtv7chwp,
+headless copilot-native-s007h_ty. Backup F7 deploy.nvc1dfa4 dan shortcut
+shortcuts-deploy.nwu0eoai. Saat deployment mode tersimpan OFF dipertahankan,
+Openbox hanya reconfigure; tidak restart provider/startx/reboot.
+
+Merge live mempertahankan W-a AppFlowy yang belum canonical. Guard kedua juga
+menemukan satu baris note ChatGPT Desktop di helpme live dihapus sejak deploy
+pertama. Penambahan kembali baris itu dalam rekonstruksi sementara menghasilkan
+receipt pertama PERSIS; tidak ada drift lain. Edit live itu dipertahankan sebagai
+overlay dokumentasi P2, tidak ditebak sebagai kebijakan canonical baru. Karena itu
+CLI/live receipt cocok dengan hasil merge yang direview, bukan byte-match seluruh
+canonical helpme. Jangan menimpa overlay tersebut secara diam-diam pada replay.

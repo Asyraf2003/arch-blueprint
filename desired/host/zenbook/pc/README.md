@@ -5,6 +5,13 @@ lamp ON/OFF, Camera AI and individual effects. Eight provider queries run
 concurrently with three-second deadlines. Missing/stale/malformed providers are
 UNAVAILABLE; status never activates a feature or captures media.
 
+Daily control is **Super held first + Copilot** in Openbox. The internal
+`pc _toggle` chooses the opposite mode under the existing PC lock and reuses
+the functions below, including work preferences and recovery. It never applies
+the boot50/50 defaults. `pc` and helpme present status/shortcut guidance; the
+older explicit arguments below remain for compatibility and recovery. See
+`docs/34-zenbook-shortcut-map.md` for the other selected shortcuts and proofs.
+
 `pc ai` initializes the daily automatic critical devices: keyboard AUTO and
 on-demand Camera AI, blur ON, framing/eye OFF. AI mic/speaker and captions start
 OFF and remain individually selectable. OEM speaker tuning starts ON.
