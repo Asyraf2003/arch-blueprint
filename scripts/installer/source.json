@@ -8,7 +8,8 @@
     "wallpaper",
     "fokus",
     "audio",
-    "ocr"
+    "ocr",
+    "camera"
   ],
   "assembly_pending": [
     "feature-assets-and-activation",
