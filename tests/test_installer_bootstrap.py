@@ -185,6 +185,30 @@ class Bootstrap(unittest.TestCase):
 
 
 class FoundationFailures(unittest.TestCase):
+    def test_package_preflight_uses_empty_target_database_and_preserves_failure(self):
+        for status in (0, 65):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as folder:
+                body = f'''set -Eeuo pipefail
+REPO={str(ROOT)!r}
+source "$REPO/scripts/installer/common.sh"
+source "$REPO/scripts/installer/iso.sh"
+ISO_RUNTIME={folder!r}
+fail() {{ echo "$*" >&2; exit 41; }}
+pacman() {{
+    [[ $1 == -Sp && $2 == --dbpath && $3 == "$ISO_RUNTIME"/* ]] || return 92
+    [[ -d $3/local && -z $(ls -A "$3/local") && -L $3/sync ]] || return 93
+    [[ $(readlink "$3/sync") == /var/lib/pacman/sync ]] || return 94
+    echo NATIVE_FRESH_DB_CALLED
+    return {status}
+}}
+resolve_packages
+'''
+                result = subprocess.run(['bash', '-c', body], text=True, capture_output=True)
+                self.assertEqual(result.returncode, 41 if status else 0, result.stderr)
+                self.assertEqual(list(Path(folder).iterdir()), [])
+                if status:
+                    self.assertIn('NATIVE_FRESH_DB_CALLED', result.stderr)
+
     def test_failed_boot_blocks_tpm_but_private_check_and_welcome_continue(self):
         with tempfile.TemporaryDirectory() as folder:
             body = f'''set -Eeuo pipefail

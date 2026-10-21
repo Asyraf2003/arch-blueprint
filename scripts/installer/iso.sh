@@ -102,8 +102,21 @@ setup_mode() {
 resolve_packages() {
     mapfile -t NATIVE < <(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$REPO/desired/host/zenbook/packages/native.txt")
     [[ -n ${NATIVE[0]:-} ]] || fail 'Native package manifest empty'
-    pacman -Sp --noconfirm -- "${NATIVE[@]}" "${ISO_EXTRA[@]}" >/dev/null ||
-        fail 'Native packages unavailable; refresh the ISO package databases/network before retrying'
+    # Resolve for pacstrap's empty target, not the live ISO's installed database.
+    # ISO-only versioned packages (e.g. systemd-resolvconf) must not falsely block
+    # a newer coherent target transaction. No dependency bypass or ISO upgrade.
+    local database result=0
+    database=$(mktemp -d "$ISO_RUNTIME/blueprint-package-db.XXXXXXXX")
+    mkdir "$database/local"
+    ln -s /var/lib/pacman/sync "$database/sync"
+    pacman -Sp --dbpath "$database" --logfile /dev/null --noconfirm -- "${NATIVE[@]}" "${ISO_EXTRA[@]}" \
+        >"$database/plan" 2>"$database/errors" || result=$?
+    if ((result)); then
+        cat "$database/errors" >&2
+        tail -n 12 "$database/plan" >&2
+    fi
+    rm -rf -- "$database"
+    ((result == 0)) || fail 'Native packages unavailable for the fresh target; check the reported package/network failure before retrying'
     printf 'NATIVE_PACKAGE_COUNT=%s\n' "${#NATIVE[@]}"
 }
 assert_idle_disk() {
