@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Explicit host lifecycle; encrypted/generated credentials never enter Git."""
+"""Native keyring lifecycle; recovery input may live in the approved private repo."""
 import fcntl
+import hashlib
 import importlib.machinery
 import importlib.util
+import json
 import os
 from pathlib import Path
 import secrets
@@ -99,6 +101,12 @@ def require_empty_vault():
 
 
 def require_empty_session():
+    owner = provider.bus('call', 'org.freedesktop.DBus', '/org/freedesktop/DBus',
+                         'org.freedesktop.DBus', 'NameHasOwner', 's', provider.SERVICE)
+    if owner == 'b false':
+        return  # Fresh target: native apply will start its package-owned daemon.
+    if owner != 'b true':
+        raise RuntimeError('user session bus ownership is unavailable; defer provider start')
     collections = provider.bus('get-property', provider.SERVICE, '/org/freedesktop/secrets',
                                'org.freedesktop.Secret.Service', 'Collections')
     if collections not in ('ao 1 "/org/freedesktop/secrets/collection/session"',
@@ -159,7 +167,7 @@ def enroll():
     exclusive(RECOVERY, armored, 0o600)
     seal(value)
     del value
-    print('KEYRING_RECOVERY=ENCRYPTED_LOCAL_COPY; external backup still required')
+    print('KEYRING_RECOVERY=ENCRYPTED_LOCAL_COPY; prepare inputs/keyring in the private credentials repository')
 
 
 def materialize():
@@ -228,13 +236,27 @@ def apply():
 
 def recover():
     preflight()
-    if not sys.stdin.isatty():
-        raise RuntimeError('recovery requires operator TTY for SSH private-key passphrase')
     safe_parents(RECOVERY)
+    private = os.environ.get('ARCH_BLUEPRINT_CREDENTIALS_DIR')
+    manifest = Path(private) / 'inputs/keyring/manifest.json' if private else None
+    native_identity = HOME / '.ssh/id_ed25519'
+    automatic = False
+    if manifest and manifest.is_file():
+        safe_parents(manifest)
+        data = json.loads(manifest.read_text())
+        if data.get('schema') != 1 or data.get('envelope') != 'private-age-identity-v1':
+            raise RuntimeError('private keyring recovery envelope is not configured')
+        if hashlib.sha256(RECOVERY.read_bytes()).hexdigest() != data['recovery_sha256']:
+            raise RuntimeError('private/native recovery copy differs; preserve files')
+        native_identity = Path(private) / 'inputs/vault/identity.txt'
+        safe_parents(native_identity)
+        automatic = True
+    if not automatic and not sys.stdin.isatty():
+        raise RuntimeError('recovery requires operator TTY for SSH private-key passphrase')
     # age can prompt on the controlling TTY; only plaintext stdout is captured.
     result = subprocess.run(['/usr/bin/age', '--decrypt', '--identity',
-                             str(HOME / '.ssh/id_ed25519'), str(RECOVERY)],
-                            stdout=subprocess.PIPE, check=False)
+                             str(native_identity), str(RECOVERY)],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE if automatic else None, check=False)
     if result.returncode or not provider.re.fullmatch(rb'[0-9a-f]{64}', result.stdout):
         raise RuntimeError('encrypted recovery unavailable/invalid')
     seal(result.stdout, replace=True)
@@ -273,6 +295,6 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         print('UNAVAILABLE: ' + str(error), file=sys.stderr)
         sys.exit(1)
