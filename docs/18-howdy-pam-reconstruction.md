@@ -42,6 +42,14 @@ The config intentionally includes the Zenbook camera path:
 - snapshots disabled;
 - Howdy enabled.
 
+The reconstruction installer now resolves the onboard IR function by its proven
+udev route/index and verifies its native `/dev/v4l/by-path/...-video-index0` link.
+It renders only `device_path` to that link instead of assuming another boot will
+assign `/dev/video2` to IR. All other config settings remain canonical. Camera
+ownership verification precedes this stage. The three public dlib model files
+are supplied by the native `howdy-git` package; its AUR recipe owns their download
+and checksums. Reconstruction validates them with dlib before enrollment.
+
 ## PAM Activation Contract
 
 Do not freeze the complete package-owned PAM files into Git.
@@ -91,6 +99,16 @@ Face models are sensitive generated biometric state.
 They are not copied into Git and are not required as preserved binary state.
 
 Fresh reconstruction must re-enroll the operator using the provider workflow, e.g. `sudo howdy add`, after camera/config/PAM setup is proven.
+
+The connected installer uses explicit `howdy --user <selected-user>` arguments.
+It validates every PAM anchor before configuration writes, installs config and
+the custom browser service, checks native provider models, enrolls locally when
+no model exists, then activates sudo/login PAM. Enrollment failure leaves their
+native password stack unchanged and blocks only dependent authentication work.
+Per-target root-only file journals support interrupted retry and guarded rollback
+through the private guide's `./start auth` / `./start auth-rollback`. Enrollment
+models remain native generated state and are retained by file rollback. A journal
+or provider/model-list success is not proof of real face/password acceptance.
 
 Password authentication remains available; Howdy is not the sole authentication path.
 

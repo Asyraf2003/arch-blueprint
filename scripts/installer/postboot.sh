@@ -55,6 +55,8 @@ source "$REPO/scripts/installer/recovery.sh"
 source "$REPO/scripts/installer/keyring.sh"
 # shellcheck source=scripts/installer/assets.sh
 source "$REPO/scripts/installer/assets.sh"
+# shellcheck source=scripts/installer/auth.sh
+source "$REPO/scripts/installer/auth.sh"
 tpm_enroll() {
     if tpm_token_ok; then
         if [[ ! -f $STATE/tpm-enrollment-boot-id ]]; then
@@ -198,59 +200,6 @@ AUTOSTART
     sudo visudo -c
     done_step guest
 }
-howdy_setup() {
-    if has_step howdy && howdy_semantics; then return 0; fi
-    say 'Enroll Howdy face biometrics and insert bounded native PAM rules'
-    if ! has_step face; then
-        printf 'Face enrollment opens the camera; password fallback must remain usable.\n'
-        sudo howdy add
-        done_step face
-    fi
-    # Preflight all PAM anchors before changing either package-owned file.
-    # Keep a root-only recovery copy and change only the specific auth rule.
-    sudo python3 - <<'PY'
-import os, pathlib, re, shutil, tempfile
-root = pathlib.Path("/var/lib/arch-blueprint-install/pam-backup")
-root.mkdir(parents=True, exist_ok=True, mode=0o700)
-specs = [
-    (pathlib.Path("/etc/pam.d/sudo"), "system-auth"),
-    (pathlib.Path("/etc/pam.d/login"), "system-local-login"),
-]
-changes = []
-for path, included in specs:
-    original = path.read_text()
-    lines = original.splitlines(keepends=True)
-    anchor = re.compile(r"^\s*auth\s+include\s+" + re.escape(included) + r"\s*$")
-    where = [i for i, line in enumerate(lines) if anchor.fullmatch(line.rstrip("\n"))]
-    if len(where) != 1:
-        raise SystemExit(f"Refuse ambiguous PAM anchor: {path}")
-    existing = [i for i, line in enumerate(lines) if re.search(r"^\s*auth\s+sufficient\s+pam_howdy\.so\s*$", line)]
-    if path.name == "login":
-        gates = [i for i, line in enumerate(lines) if re.search(r"^\s*auth\s+required\s+pam_nologin\.so(?:\s|$)", line)]
-        if len(gates) != 1 or gates[0] >= where[0] or (existing and gates[0] >= existing[0]):
-            raise SystemExit("Refuse login PAM change: invalid pam_nologin gate")
-    if existing:
-        if len(existing) != 1 or existing[0] >= where[0]:
-            raise SystemExit(f"Refuse unexpected pre-existing Howdy PAM position: {path}")
-        continue
-    if path.name == "login" and not any("pam_nologin.so" in x for x in lines[:where[0]]):
-        raise SystemExit("Refuse login PAM change: missing pam_nologin gate")
-    lines.insert(where[0], "auth        sufficient      pam_howdy.so\n")
-    changes.append((path, original, "".join(lines)))
-for path, original, replacement in changes:
-    backup = root / (path.name + ".before-blueprint")
-    if not backup.exists():
-        shutil.copy2(path, backup)
-    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".blueprint-", delete=False) as tmp:
-        os.fchmod(tmp.fileno(), path.stat().st_mode & 0o777)
-        tmp.write(replacement.encode())
-        tmp.flush()
-        os.fsync(tmp.fileno())
-        candidate = pathlib.Path(tmp.name)
-    os.replace(candidate, path)
-PY
-    done_step howdy
-}
 database() {
     if bash "$REPO/scripts/setup-local-dev-db.sh" verify >/dev/null 2>&1; then return 0; fi
     say 'Restore accepted localhost-only development database'
@@ -369,7 +318,7 @@ phase_dependencies() {
         payloads)
             if [[ ${ARCH_BLUEPRINT_FILES:-0} == 1 ]]; then echo files_packages_ready; else echo packages; fi
             ;;
-        guest_session|howdy_setup|database|post_update_snapshot) echo packages ;;
+        guest_session|database|post_update_snapshot) echo packages ;;
         vault_ready)
             if [[ ${ARCH_BLUEPRINT_VAULT:-0} != 1 ]]; then echo packages; fi
             ;;
@@ -400,6 +349,16 @@ phase_dependencies() {
         keyring_reseal) echo keyring_files ;;
         keyring_activate) echo keyring_reseal ;;
         keyring_complete) echo keyring_activate ;;
+        auth_ready) ;;
+        auth_ir)
+            if [[ ${ARCH_BLUEPRINT_AUTH:-0} == 1 ]]; then echo auth_ready; else echo asset_camera; fi
+            ;;
+        auth_preflight) echo auth_ir ;;
+        auth_files) echo auth_preflight ;;
+        auth_models) echo auth_files ;;
+        auth_enroll) echo auth_models ;;
+        auth_pam) echo auth_enroll ;;
+        howdy_setup) echo auth_pam ;;
         asset_ready) ;;
         asset_*)
             if [[ ${ARCH_BLUEPRINT_ASSET:-0} == 1 ]]; then echo asset_ready; else echo 'packages payloads'; fi
@@ -411,7 +370,7 @@ phase_dependencies() {
 phase_category() {
     case "$1" in
         packages|package_*|files_packages_ready|providers|database|post_update_snapshot) echo PACKAGES ;;
-        tpm_enroll|howdy_setup|recover|recovery_*|keyring_*) echo SECURITY ;;
+        tpm_enroll|howdy_setup|auth_*|recover|recovery_*|keyring_*) echo SECURITY ;;
         payloads|external_dependencies|payload_verification) echo OPENBOX ;;
         services_ready|service_*) echo FEATURES ;;
         guest_session|foundation_accounts) echo ACCOUNTS ;;
@@ -527,11 +486,12 @@ install_resume() {
     trap 'provisioning_failed 130' INT
     trap 'provisioning_failed 143' TERM
     for phase in packages tpm_enroll payloads service_network service_time service_storage service_power service_radio service_audio input_adapter gesture_adapter \
-        guest_session howdy_setup database providers vault_ready vault_source vault_packages \
+        guest_session database providers vault_ready vault_source vault_packages \
         vault_provider vault_restore vault_server vault_tailnet vault_backup vault_client vault_setup \
         recovery_ready recovery_vault_ready recovery_ssh_file recovery_ssh_agent recovery_ssh_auth recovery_user_rclone recovery_root_rclone recover \
         keyring_ready keyring_files keyring_reseal keyring_activate keyring_complete \
         asset_wallpaper asset_fokus asset_audio asset_ocr asset_camera asset_caption \
+        auth_ir auth_preflight auth_files auth_models auth_enroll auth_pam howdy_setup \
         github_projects external_dependencies payload_verification post_update_snapshot; do
         run_phase "$phase"
     done
@@ -721,6 +681,7 @@ verify_report() {
     check SECURITY TPM_ENROLLMENT tpm_token_ok
     pending_check SECURITY TPM_REBOOTED tpm_reboot_observed
     check SECURITY PAM_HOWDY_SEMANTICS howdy_semantics
+    check SECURITY NATIVE_AUTH_FILES sudo python3 "$REPO/scripts/installer/auth.py" verify
     check SECURITY PRIVATE_PERMISSIONS private_artifact_permissions
     pending_check SECURITY AUTH_AND_RECOVERY_BEHAVIOR acceptance_current
     check ACCOUNTS ACCOUNT_POLICY accounts_ok
@@ -783,7 +744,7 @@ case ${1:-} in
         [[ $# -eq 1 ]] || fail 'Usage: bash install check'
         printf 'TARGET_CONTEXT=PASS\n'
         ;;
-    resume|verify|foundation|packages|files|files-rollback|services|services-rollback|vault|recovery|keyring|wallpaper|fokus|audio|ocr|camera|caption)
+    resume|verify|foundation|packages|files|files-rollback|services|services-rollback|vault|recovery|keyring|auth|auth-rollback|wallpaper|fokus|audio|ocr|camera|caption)
         [[ $# -eq 1 || ( $1 == verify && $# -eq 2 && $2 == --accept ) ]] || fail 'Invalid arguments'
         python3 - "$STATE" <<'PYSAFE'
 from pathlib import Path
@@ -799,6 +760,13 @@ PYSAFE
         if [[ $1 == wallpaper || $1 == fokus || $1 == audio || $1 == ocr || $1 == camera || $1 == caption ]]; then
             source_clean || fail 'Installer checkout has uncommitted changes'
             asset_resume "$1"
+        elif [[ $1 == auth || $1 == auth-rollback ]]; then
+            source_clean || fail 'Installer checkout has uncommitted changes'
+            if [[ $1 == auth-rollback ]]; then
+                sudo python3 "$REPO/scripts/installer/auth.py" rollback
+                rm -f -- "$STATE/howdy.done"
+                invalidate_report
+            else auth_resume; fi
         elif [[ $1 == keyring ]]; then
             source_clean || fail 'Installer checkout has uncommitted changes'
             keyring_resume

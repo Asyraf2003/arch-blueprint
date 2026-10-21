@@ -35,11 +35,13 @@ install_resume
             self.assertIn('Belum dibuktikan (', result.stdout)
             return phases, (state / 'phases').read_text().splitlines(), result
 
-    def test_payload_failure_still_runs_guest_auth_database_and_vault(self):
+    def test_payload_failure_still_runs_guest_database_and_vault_but_blocks_configured_auth(self):
         phases, called, _ = self.run_failure('payloads')
-        for name in ('tpm_enroll', 'guest_session', 'howdy_setup', 'database', 'vault_setup', 'post_update_snapshot'):
+        for name in ('tpm_enroll', 'guest_session', 'database', 'vault_setup', 'post_update_snapshot'):
             self.assertIn(name, called)
             self.assertEqual(phases[name]['status'], 'PASS')
+        self.assertEqual(phases['howdy_setup']['status'], 'BLOCKED')
+        self.assertNotIn('howdy_setup', called)
         for name in ('input_adapter', 'gesture_adapter', 'providers', 'recovery_ready', 'github_projects', 'external_dependencies', 'payload_verification'):
             self.assertNotIn(name, called)
             self.assertEqual(phases[name]['status'], 'BLOCKED')
