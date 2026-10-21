@@ -74,7 +74,7 @@ open_target_root() {
     [[ -n $ISO_ROOT_ID ]] || fail 'Cannot record opened root device identity'
 }
 mount_target_root() {
-    mount /dev/mapper/cryptroot "$TARGET_ROOT"
+    mount -t ext4 /dev/mapper/cryptroot "$TARGET_ROOT"
     ISO_OWNS_ROOT=1
 }
 check() {
@@ -256,7 +256,7 @@ install_live() {
     local temporary
     temporary=$(mktemp -d "$ISO_RUNTIME/blueprint-esp.XXXXXXXX")
     ISO_TEMP_ESP=$temporary
-    mount -o umask=022 "$ESP" "$temporary"
+    mount -t vfat -o umask=022 "$ESP" "$temporary"
     JOURNAL=$temporary/arch-blueprint-install
     mkdir -p "$JOURNAL"
     local identity
@@ -290,7 +290,7 @@ install_live() {
     umount "$temporary"
     rmdir "$temporary"
     ISO_TEMP_ESP=
-    mount -o umask=022 "$ESP" "$TARGET_ROOT/boot"
+    mount -t vfat -o umask=022 "$ESP" "$TARGET_ROOT/boot"
     JOURNAL=$TARGET_ROOT/boot/arch-blueprint-install
     continue_iso
 }
@@ -361,7 +361,7 @@ resume_iso() {
     assert_idle_disk
     temporary=$(mktemp -d "$ISO_RUNTIME/blueprint-esp.XXXXXXXX")
     ISO_TEMP_ESP=$temporary
-    mount -o ro,nosuid,nodev,noexec "$ESP" "$temporary"
+    mount -t vfat -o ro,nosuid,nodev,noexec "$ESP" "$temporary"
     JOURNAL=$temporary/arch-blueprint-install
     expected_esp=$(read_journal esp-partuuid)
     expected_luks=$(read_journal luks-partuuid)
@@ -382,7 +382,7 @@ resume_iso() {
     umount "$temporary"
     rmdir "$temporary"
     ISO_TEMP_ESP=
-    mount -o umask=022 "$ESP" "$TARGET_ROOT/boot"
+    mount -t vfat -o umask=022 "$ESP" "$TARGET_ROOT/boot"
     JOURNAL=$TARGET_ROOT/boot/arch-blueprint-install
     # Disk identity is established. Only native package/configuration work follows.
     if [[ $current == ROOT_READY ]]; then pacman -Sy --noconfirm; resolve_packages; fi

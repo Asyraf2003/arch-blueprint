@@ -44,6 +44,7 @@ def iso(body):
 source "$REPO/scripts/installer/common.sh"
 source "$REPO/scripts/installer/iso.sh"
 ARCH_BLUEPRINT_CREDENTIALS_DIR=$REPO
+ISO_RUNTIME=${{TMPDIR:-/tmp}}
 # The native private-input transport has its own fixture suite. Existing storage
 # providers continue to model formatting/opening and count those operations here.
 python3() {{
@@ -857,8 +858,8 @@ class BinaryAndProof(unittest.TestCase):
         self.assertIn('install -d -m 0755 /etc/kernel', target)
         self.assertIn('/etc/kernel/cmdline', target.split('chmod 0644 ', 1)[1].split('\n', 1)[0])
         iso_text = (ROOT / 'scripts/installer/iso.sh').read_text()
-        self.assertIn('mount -o umask=022 "$ESP" "$temporary"', iso_text)
-        self.assertIn('mount -o umask=022 "$ESP" "$TARGET_ROOT/boot"', iso_text)
+        self.assertIn('mount -t vfat -o umask=022 "$ESP" "$temporary"', iso_text)
+        self.assertIn('mount -t vfat -o umask=022 "$ESP" "$TARGET_ROOT/boot"', iso_text)
 
     def test_pe_payload_uses_virtual_length_and_rejects_bad_bounds(self):
         data = bytearray(512)
@@ -967,7 +968,7 @@ cryptsetup() {{
 }}
 mount() {{
     [[ $1 != --move ]] || exit 97
-    if [[ $1 == -o && ${{@: -1}} == "$TARGET_ROOT/boot" ]]; then
+    if [[ ${{@: -1}} == "$TARGET_ROOT/boot" ]]; then
       cp -a {str(base / 'esp-storage')!r}/. "$TARGET_ROOT/boot/"
     fi
 }}
