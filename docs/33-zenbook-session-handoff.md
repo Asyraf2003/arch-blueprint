@@ -52,23 +52,32 @@ memulai instalasi. Bukti dan SHA publikasi terbaru lihat checkpoint TERATAS.
 boot/resume kandidat digunakan ulang sesuai cakupannya, tidak diulang dan
 bukan bukti rekonstruksi feature tree baru atau Ventoy/perangkat fisik.
 
-GitHub API melalui direct curl dengan auth gh existing sudah berhasil dan owner
-terverifikasi. Transport gh/Git sendiri gagal DNS pada lingkungan eksekusi ini;
-gunakan jalur API yang terbukti, jangan meminta login/permission ulang tanpa
-sebab. Temporary auth config jangan dicetak dan hapus setelah dipakai.
+Native gh dan Git HTTPS dengan credential helper gh sekarang berhasil untuk
+read/push/fetch/merge; owner sudah terverifikasi. GitHub MCP tidak tersedia pada
+turn penutupan pekerjaan4. Prioritaskan connector yang tersedia dan cukup, atau
+gunakan transport native yang sudah terbukti. Jangan meminta login/permission
+ulang atau mengekstrak token untuk audit tanpa sebab baru.
 
 PEKERJAAN BERIKUTNYA
-Pekerjaan3 CLOSED: blueprint Issue122/PR123 merged ke feature stack; private
-Issue7/PR8 merged ke main. Private pin b7db16b (SHA lengkap di checkpoint).
-Installer100 +private31 CI dan shortcut/exclusion contracts PASS. Profil target
-publik dari input privat mengikuti pilihan akun/home/UID/GID/hostname; tidak ada
-akun, credential atau sistem live yang diubah. Proof account/boot nyata belum ada.
-Selanjutnya pekerjaan4: ISO → boot/resume, input password root/user/LUKS native,
-handoff input privat dan revisi/journal yang konsisten, laporan kegagalan fondasi,
-dan README tunggal yang lengkap. Gunakan target disposable yang terpisah; jangan
-memakai disk workstation acuan. Satu boundary, GREEN, reuse proof accepted sampai
-ada perubahan dependency/source relevan. Tidak perlu nilai rahasia untuk fixture.
-GitHub MCP sekarang berhasil untuk read/write/PR/merge; prioritaskan jika tersedia.
+Pekerjaan3 dan4 CLOSED. Blueprint Issue124/PR125 merged ke feature stack; private
+Issue9/PR10 merged ke main. Private pin7b944be (SHA lengkap di checkpoint).
+Installer115 +private35 CI PASS. Target disposable native membuktikan password
+root/user/guest, akun/home/UID/GID alternatif, handoff privat, UKI bertanda tangan,
+SecureBoot=1/SetupMode=0, login biasa → private continue, dan enrollment TPM PCR7.
+Poweroff penuh → QEMU baru dengan disk/TPM/firmware yang sama membuka disk tanpa
+input passphrase; login berikutnya FOUNDATION=BOOT_CHECKS_PASS, TPM_REBOOTED PASS.
+Welcome tetap PARTIAL, workstation BLOCKED. Satu timeout signature mirror pulih
+melalui ./start resume yang sudah ditulis dalam panduan; ini proof fondasi yang
+di-resume, bukan penerimaan end-to-end tanpa intervensi. Proof warm crash/cold ISO
+resume tanpa format dari source91d82d6 dipakai ulang; lihat batas di checkpoint.
+
+Berikutnya pekerjaan5 SAJA: paket bertipe native/AUR/tiga recipe lokal. Gunakan
+owner pacman/makepkg native, build nonroot, teruskan pekerjaan independen bila
+komponen gagal, lalu perbarui panduan privat/pin. Jangan mulai file/service/Vault/
+fitur/provider/sesi sekaligus. Tidak perlu rahasia riil untuk fixture. PC acuan,
+input riil dan data vault tidak diubah. VM/helpers pekerjaan4 sudah dihentikan;
+bukti dan artefak disimpan pada path di checkpoint. Jangan ulang boot/feature
+proof accepted tanpa perubahan dependency/source yang benar-benar relevan.
 
 TETAP DIBAWA
 - Source fitur belum terintegrasi seluruhnya ke main. Jangan mengklaim clone-main
