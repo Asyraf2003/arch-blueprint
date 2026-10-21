@@ -7,7 +7,8 @@
   "assets_connected": [
     "wallpaper",
     "fokus",
-    "audio"
+    "audio",
+    "ocr"
   ],
   "assembly_pending": [
     "feature-assets-and-activation",

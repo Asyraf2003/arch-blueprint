@@ -19,6 +19,12 @@ asset_audio() {
     python3 "$owner" verify
     done_step asset-audio
 }
+asset_ocr() {
+    local owner=$REPO/desired/host/zenbook/ocr/reconcile.py
+    if ! python3 "$owner" verify >/dev/null 2>&1; then python3 "$owner" apply; fi
+    python3 "$owner" verify
+    done_step asset-ocr
+}
 asset_resume() {
     local owner=$1
     # shellcheck disable=SC2034 # The shared strict dispatcher reads this map.
