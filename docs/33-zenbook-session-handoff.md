@@ -64,7 +64,7 @@ melalui commentary lalu teruskan pekerjaan berikutnya; tidak perlu turn/izin bar
 Jika input/keputusan konkret belum ada, tanyakan pada consuming boundary dan
 teruskan pekerjaan independen. Jangan menandai dependensi gagal sebagai PASS.
 
-Pekerjaan1–9 tersambung. Bukti native accepted1–7 tetap dipakai ulang.
+Pekerjaan1–10 tersambung. Bukti native accepted1–7 tetap dipakai ulang.
 Pekerjaan8: blueprint PR133 source48f7dc5/merge044891e, private PR20 source9ddbaf3/
 merge33b2ae5, Vault PR2+PR3 source4f61a1e/merge37254c4. CI162 installer +46 privat
 +19 Vault PASS. Source code Vault dipin terpisah dari arsip terbaru; restore
@@ -88,12 +88,18 @@ native boleh refresh; key/crypt/remote drift dipertahankan. File privat dapat
 melanjutkan saat Vault Note tertunda. Actual input dan native acceptance ditunda;
 tidak ada ekspor key/config/TPM pada PC acuan oleh agen. Semua detail di checkpoint.
 
-Sekarang10: keyring native. Sediakan backup privat encrypted-directory dan
-recovery, import tanpa mengosongkan/mengganti vault, lalu native reseal/apply.
-Jangan setup vault baru atau menganggap private backup sudah ada. Lalu11 owner
-asset satu per satu,12 auth,13 provider/proyek,14 startup,15 panduan+penerimaan
-tertunda. Pekerjaan14 mengikat handoff→canonical profile dan receipt payload;
-pekerjaan6 belum membuktikan integrasi itu. Jangan deploy pada PC acuan.
+Pekerjaan10: PR137 codeb237bcc dan private PR24 code61bcd56 sudah merged;
+CI178 installer +13 keyring lifecycle +54 privat PASS. ./start keyring-input
+menyiapkan backup native secara eksplisit oleh operator, bukan agen. Target
+./start keyring mengimpor→reseal→apply native; tidak setup vault kosong, tidak
+menimpa app writes sesudah handoff. Actual input/TPM/app acceptance ditunda.
+
+Sekarang11a wallpaper/media, lalu fokus, OEM audio, OCR, camera/model/PC rules,
+caption sebagai pekerjaan terpisah. Periksa overlap CLI dari file materializer:
+owner assets harus menerima exact canonical CLI yang sudah distage, menolak drift.
+Lalu12 auth,13 provider/proyek,14 startup,15 panduan+penerimaan tertunda.
+Pekerjaan14 mengikat handoff→canonical profile dan receipt payload; pekerjaan6
+belum membuktikan integrasi itu. Jangan deploy pada PC acuan.
 
 TETAP DIBAWA
 - Source fitur belum terintegrasi seluruhnya ke main. Jangan mengklaim clone-main

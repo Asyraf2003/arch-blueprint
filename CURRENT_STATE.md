@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-22
-Phase: FIRST FRESH RECONSTRUCTION / NATIVE KEYRING INTEGRATION
-Status: JOBS1–9 CONNECTED / JOB10 ACTIVE / OPERATOR ACCEPTANCE DEFERRED
+Phase: FIRST FRESH RECONSTRUCTION / FEATURE OWNER INTEGRATION
+Status: JOBS1–10 CONNECTED / JOB11a ACTIVE / OPERATOR ACCEPTANCE DEFERRED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -12,12 +12,12 @@ Historical evidence/docs do not override this checkpoint.
 
 -22Oct operator: "belakangan ujinya, fokus pasang setelah sudah semua baru saya uji coba sekaligus". Defer operator Tailscale authorization and actual target/desktop acceptance until installation wiring through job15 is ready. Continue focused implementation and meaningful fixture checks; no further requests to execute acceptance tests now. Report each connected job, and distinguish implementation completion from native/final acceptance. Preserve accepted jobs1–7 evidence and reference workstation overlays. Do not claim GREEN from deferred tests.
 
-### Current boundary — job10 implementation prepared; publication pending
+### Job10 implementation connected — publication complete; native acceptance deferred
 
-- Latest directive remains finish installation wiring through15, then operator tests together. Implementation1–9 connected; job10 restore/reseal/provider wiring is prepared. No real keyring file/password export or source TPM/daemon/session mutation has been performed. Actual inputs/keyring is not assumed present; operator runs the local sole-guide preparation command later.
+- Latest directive remains finish installation wiring through15, then operator tests together. Implementation1–10 connected; job11a wallpaper/media is next. No real keyring file/password export or source TPM/daemon/session mutation has been performed. Actual inputs/keyring is not assumed present; operator runs the local sole-guide preparation command later.
 - Private ./start keyring-input explicitly reads native encrypted files, opens the existing independent password through native TPM (or legacy recovery fallback), re-envelopes the SAME password to the existing private age identity and retains old recovery ciphertext. This is an export, not a vault/password reset. Concurrent native file changes refuse before partial publication. Native age roundtrip dummy fixture PASS; no new crypto provider/framework/store introduced.
 - Target ./start keyring connects import→native recover/reseal→native apply/verify. Whole-set hash/type/drift preflight, owned file journal, mode0600/private recovery directory and interrupted retry preserve old data. Handoff is journaled before provider startup so subsequent native app writes are never overwritten by the old snapshot on retry. Native owner preserves old TPM ciphertext and its existing stock-startup recovery on apply failure. setup is never invoked.
-- Six import/continuation cases PASS;13 native lifecycle fault cases PASS including new private-envelope non-TTY/native seal and fresh absent-provider branch vs missing bus. Four private export/dispatch cases PASS, including real dummy age decrypt and busy-source refusal. Accepted physical Secret Service/Spotify/Brave/boot proof is reused as contract, not claimed on a new target. Required exact CI/publication next; tracking blueprint136/private23. Then job11 owners sequentially: wallpaper/media, fokus, OEM audio, OCR, camera/model/PC rules, caption.
+- Six import/continuation cases PASS;13 native lifecycle fault cases PASS including new private-envelope non-TTY/native seal and fresh absent-provider branch vs missing bus. Four private export/dispatch cases PASS, including real dummy age decrypt and busy-source refusal. Accepted physical Secret Service/Spotify/Brave/boot proof is reused as contract, not claimed on a new target. Publication: blueprint PR137 codeb237bccded8d0aeae8dbe4a4a107a8af9ee1bf9f merged, private PR24 code61bcd560760bcecfa873dccef9d1b1bc3e759229 merged main; map pins b237bcc. Exact CI39666784128/job119453821395 PASS178 installer;39666784321/job119453821864 PASS13 keyring lifecycle;39666779525/job119453806176 PASS54 private. Logs in job8 proof cache. Tracking blueprint136/private23 retain deferred acceptance. Next job11 owners sequentially: wallpaper/media, fokus, OEM audio, OCR, camera/model/PC rules, caption.
 
 ### Job9 implementation connected — 22October2026; native acceptance deferred
 
