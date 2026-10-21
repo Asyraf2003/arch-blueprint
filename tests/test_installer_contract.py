@@ -210,7 +210,7 @@ sudo() {
   exit 90
 }
 done_step() { echo FALSE_COMPLETION; }
-packages
+package_native
 '''))
         self.assertEqual(p.returncode, 71, p.stderr)
         self.assertNotIn('FALSE_', p.stdout)

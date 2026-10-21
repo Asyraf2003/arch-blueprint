@@ -2,7 +2,9 @@
 # Loaded by install only. Resume never dispatches partition/format operations.
 TARGET_ROOT=/mnt
 ISO_RUNTIME=/run
-ISO_EXTRA=(zram-generator tpm2-tss systemd-ukify openssh acpid unzip)
+# shellcheck source=scripts/installer/packages.sh
+source "$REPO/scripts/installer/packages.sh"
+ISO_EXTRA=("${FOUNDATION_PACKAGES[@]}")
 iso_start_summary() {
     ISO_SUMMARY_ENABLED=1
     ISO_CURRENT_STEP=PREFLIGHT

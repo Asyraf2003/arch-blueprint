@@ -10,7 +10,7 @@ info() { printf '\n==> %s\n' "$*"; }
 need() { command -v "$1" >/dev/null || fail "Missing command: $1"; }
 usage() {
     cat <<'HELP'
-Usage: bash install [describe|check|plan|foundation|resume-foundation|resume|verify [--accept]]
+Usage: bash install [describe|check|plan|foundation|resume-foundation|packages|resume|verify [--accept]]
   describe      Source contract only; no root/ISO/hardware/network required
   no arguments   Arch ISO: guided install; installed target: resume or verify
   check          Read-only environment and prerequisite assessment
@@ -18,6 +18,7 @@ Usage: bash install [describe|check|plan|foundation|resume-foundation|resume|ver
   resume         ISO: existing ESP journal, never format; target: retry provisioning
   foundation     ISO: boot foundation only; target: TPM/boot checks, no feature replay
   resume-foundation  Existing ISO foundation only; never format
+  packages      Installed recorded target: native/AUR/local packages only
   verify         Target: read-only reports; --accept records physical/runtime proof
 Disk erasure requires typing ERASE <selected-device>. No disk is selected by default.
 HELP
@@ -25,7 +26,7 @@ HELP
 mode=${1:-auto}
 case "$mode" in
     help|-h|--help) usage; exit 0 ;;
-    auto|apply|install|describe|check|plan|resume|verify|foundation|resume-foundation) ;;
+    auto|apply|install|describe|check|plan|resume|verify|foundation|resume-foundation|packages) ;;
     *) usage >&2; exit 64 ;;
 esac
 if [[ $mode != verify && $# -gt 1 ]] || [[ $mode == verify && ( $# -gt 2 || ( $# -eq 2 && $2 != --accept ) ) ]]; then
@@ -37,6 +38,9 @@ fi
 # The selected implementation is being connected to the newer feature tree.
 # Do not dispatch its old mutators before the dependent reconstruction jobs close.
 case "$mode" in
+    packages)
+        python3 "$REPO/scripts/installer/source.py" require-packages
+        ;;
     foundation|resume-foundation)
         python3 "$REPO/scripts/installer/source.py" require-foundation
         export ARCH_BLUEPRINT_FOUNDATION=1

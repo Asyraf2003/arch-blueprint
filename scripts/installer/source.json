@@ -5,7 +5,6 @@
   "entrypoint": "install",
   "failure_policy": "continue-independent-and-summarize",
   "assembly_pending": [
-    "native-aur-local-packages",
     "fresh-file-materialization",
     "native-services",
     "two-repository-vault-recovery",

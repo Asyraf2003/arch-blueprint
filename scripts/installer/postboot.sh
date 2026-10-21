@@ -45,27 +45,8 @@ require_network() {
     getent hosts github.com >/dev/null 2>&1 ||
         fail 'GitHub unreachable. Check nmcli connection, network and DNS, then resume'
 }
-packages() {
-    if has_step packages && manifest_ok native && manifest_ok foreign; then return 0; fi
-    require_network
-    sudo python3 "$REPO/scripts/installer/package_lock.py" /
-    local -a native
-    mapfile -t native < <(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$REPO/desired/host/zenbook/packages/native.txt")
-    sudo pacman -Syu --needed --noconfirm -- "${native[@]}" zram-generator tpm2-tss systemd-ukify openssh acpid unzip
-    if ! command -v yay >/dev/null 2>&1; then
-        say 'Build yay from native AUR source as an unprivileged user'
-        local src
-        src=$(mktemp -d "$STATE/yay.XXXXXXXX")
-        git clone --depth 1 https://aur.archlinux.org/yay.git "$src"
-        (cd "$src" && makepkg -si --noconfirm)
-        rm -rf -- "$src"
-    fi
-    mapfile -t FOREIGN < <(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$REPO/desired/host/zenbook/packages/foreign.txt" | sed '/^yay$/d')
-    if [[ -n ${FOREIGN[0]:-} ]]; then
-        yay -Syu --needed --noconfirm -- "${FOREIGN[@]}"
-    fi
-    done_step packages
-}
+# shellcheck source=scripts/installer/packages.sh
+source "$REPO/scripts/installer/packages.sh"
 tpm_enroll() {
     if tpm_token_ok; then
         if [[ ! -f $STATE/tpm-enrollment-boot-id ]]; then
@@ -396,7 +377,10 @@ PROFILE
 phase_dependencies() {
     case "$1" in
         # TPM tooling is already installed by the ISO foundation (ISO_EXTRA).
-        packages|foundation_boot|foundation_accounts|foundation_private) ;;
+        packages|package_native|foundation_boot|foundation_accounts|foundation_private) ;;
+        package_yay|package_local_*|package_kernel) echo package_native ;;
+        package_aur_howdy_git) echo 'package_native package_yay package_aur_python_dlib' ;;
+        package_aur_*) echo 'package_native package_yay' ;;
         tpm_enroll)
             if [[ ${ARCH_BLUEPRINT_FOUNDATION:-0} == 1 ]]; then echo 'foundation_boot foundation_private'; fi
             ;;
@@ -409,7 +393,7 @@ phase_dependencies() {
 }
 phase_category() {
     case "$1" in
-        packages|providers|database|post_update_snapshot) echo PACKAGES ;;
+        packages|package_*|providers|database|post_update_snapshot) echo PACKAGES ;;
         tpm_enroll|howdy_setup|recover) echo SECURITY ;;
         payloads|external_dependencies|payload_verification) echo OPENBOX ;;
         guest_session|foundation_accounts) echo ACCOUNTS ;;
@@ -428,6 +412,7 @@ record_phase() {
 }
 run_phase() {
     local phase=$1 dependency blocked='' result dependencies
+    shift
     CURRENT_PHASE=$phase
     CURRENT_CATEGORY=$(phase_category "$phase")
     dependencies=$(phase_dependencies "$phase")
@@ -448,7 +433,9 @@ run_phase() {
         trap - INT TERM
         set -Eeuo pipefail
         IN_PHASE_WORKER=1
-        "$phase"
+        # Optional native package handler/arguments keep package jobs in this
+        # same strict dispatcher and durable report, without eval or a new runner.
+        if (($#)); then "$@"; else "$phase"; fi
     )
     result=$?
     set -e
@@ -783,7 +770,7 @@ case ${1:-} in
         [[ $# -eq 1 ]] || fail 'Usage: bash install check'
         printf 'TARGET_CONTEXT=PASS\n'
         ;;
-    resume|verify|foundation)
+    resume|verify|foundation|packages)
         [[ $# -eq 1 || ( $1 == verify && $# -eq 2 && $2 == --accept ) ]] || fail 'Invalid arguments'
         python3 - "$STATE" <<'PYSAFE'
 from pathlib import Path
@@ -796,7 +783,10 @@ PYSAFE
         [[ ! -L $STATE ]] || fail 'State directory cannot be a symlink'
         installer_lock "$STATE/installer.lock"
         trap 'rm -f -- "$STATE"/recovery.* "$STATE"/findings.* "$STATE"/context.*' EXIT
-        if [[ $1 == foundation ]]; then
+        if [[ $1 == packages ]]; then
+            source_clean || fail 'Installer checkout has uncommitted changes'
+            packages_resume
+        elif [[ $1 == foundation ]]; then
             source_clean || fail 'Installer checkout has uncommitted changes'
             foundation_resume
         elif [[ $1 == resume ]]; then
