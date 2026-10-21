@@ -58,18 +58,17 @@ gunakan jalur API yang terbukti, jangan meminta login/permission ulang tanpa
 sebab. Temporary auth config jangan dicetak dan hapus setelah dipakai.
 
 PEKERJAAN BERIKUTNYA
-Pekerjaan3 identitas sudah diimplementasikan dan lulus proof lokal terarah;
-lihat checkpoint TERATAS untuk status publikasi/pin terbaru. Profil target
-/etc/arch-blueprint/operator.conf berasal dari input privat nonrahasia; UID/GID,
-home/hostname, akun/sudoers, izin, shell/Openbox dan Drive mengikuti pilihan.
-Uji akun default dan alternatif memakai fixture; native visudo/libobt/install
-lulus sesuai cakupan, bukan pembuatan user/boot nyata pada PC acuan.
-Sesudah publikasi pekerjaan3 selesai, pekerjaan4: ISO → boot/resume, input
-password native/LUKS, handoff input privat, laporan kegagalan fondasi dan panduan
-README tunggal yang lengkap. Pilih target disposable saat proof native dibutuhkan;
-jangan memakai disk workstation acuan. Tetap satu pekerjaan, GREEN, reuse proof
-accepted kecuali source/dependensi terkait berubah. Input riil hanya diminta saat
-consumer yang sedang dikerjakan benar-benar membutuhkannya.
+Pekerjaan3 CLOSED: blueprint Issue122/PR123 merged ke feature stack; private
+Issue7/PR8 merged ke main. Private pin b7db16b (SHA lengkap di checkpoint).
+Installer100 +private31 CI dan shortcut/exclusion contracts PASS. Profil target
+publik dari input privat mengikuti pilihan akun/home/UID/GID/hostname; tidak ada
+akun, credential atau sistem live yang diubah. Proof account/boot nyata belum ada.
+Selanjutnya pekerjaan4: ISO → boot/resume, input password root/user/LUKS native,
+handoff input privat dan revisi/journal yang konsisten, laporan kegagalan fondasi,
+dan README tunggal yang lengkap. Gunakan target disposable yang terpisah; jangan
+memakai disk workstation acuan. Satu boundary, GREEN, reuse proof accepted sampai
+ada perubahan dependency/source relevan. Tidak perlu nilai rahasia untuk fixture.
+GitHub MCP sekarang berhasil untuk read/write/PR/merge; prioritaskan jika tersedia.
 
 TETAP DIBAWA
 - Source fitur belum terintegrasi seluruhnya ke main. Jangan mengklaim clone-main
