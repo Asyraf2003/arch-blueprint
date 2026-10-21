@@ -1,6 +1,14 @@
 # Clean Reconstruction Runbook
 
-Status: CANONICAL EXECUTION PLAN — first fresh reconstruction is in progress.
+Status: TECHNICAL RECONSTRUCTION REFERENCE — installer connection and fresh-target proof remain pending.
+
+The sole operator guide is the README in
+[`Asyraf2003/arch-credentials`](https://github.com/Asyraf2003/arch-credentials).
+It includes GitHub access/clone and must eventually drive this sequence without
+requiring the operator to open this technical reference or another guide.
+Current private ownership is defined at the top of `docs/19-private-recovery.md`;
+the approved implementation order is `docs/35-reconstruction-workflow-review.md`.
+Latest operator decisions and `CURRENT_STATE.md` supersede historical gate prose.
 
 ## Purpose
 
@@ -15,14 +23,16 @@ A clean reconstruction is the only proof that may close the final project gate.
 Required public/canonical input:
 - this `arch-blueprint` repository.
 
-Required private/external inputs:
-- Bitwarden access;
-- Secure Notes containing the exact current:
+Required private inputs from the two operator-selected repositories:
+- `Asyraf2003/arch-credentials`: bootstrap access/tokens, vault-backup opening
+  material, target identity/password inputs and their one-guide instructions;
+- `Asyraf2003/vault`: Vaultwarden infrastructure and backed-up data;
+- after vault recovery, Notes containing the exact current:
   - root rclone config;
   - user rclone config;
   - SSH private key;
 - operator-selected account password;
-- LUKS recovery passphrase from its approved off-machine recovery source;
+- LUKS passphrase from the operator-selected private input path;
 - provider credentials needed to re-authenticate services such as Codex/Claude;
 - Wi-Fi credentials as needed.
 
@@ -210,7 +220,13 @@ The historical `howdy test` compatibility patch is conditional only if the insta
 Follow:
 - `docs/19-private-recovery.md`.
 
-Restore from Bitwarden Secure Notes:
+Recover the Vaultwarden service/data using repo `vault` and the opening/access
+inputs in repo `arch-credentials`, then restore the existing Notes or the explicit
+source selected in the private mapping. Do not assume independent cloud access.
+The USB-only bootstrap adapter is a scheduled implementation boundary; this
+reference is not permission to run setup over the active vault.
+
+Restore the distinct artifacts:
 - root rclone config → `/root/.config/rclone/rclone.conf`, root:root 0600;
 - user rclone config → `~/.config/rclone/rclone.conf`, asyraf:asyraf 0600;
 - SSH private key → `~/.ssh/id_ed25519`, asyraf:asyraf 0600.

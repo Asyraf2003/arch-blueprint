@@ -59,6 +59,22 @@ A temporary detour through another OS, disk replacement, or machine replacement 
 
 Understanding, discovery, documentation, declarative state, and automation are means toward that capability. They are not substitutes for reconstruction proof.
 
+Operator acceptance lock (21 October 2026): the README in the private credentials
+repository is the sole operator guide, readable on the operator's phone. It must
+include initial GitHub access/clone and every instruction needed to reach the
+accepted workstation. Requiring another guide, AI directions, improvised commands
+or trial-and-error fails that reconstruction attempt even if manual repair later
+works. Correct the cause/guide and prove the corrected path.
+
+The operator consciously selects two private recovery repositories: existing
+`Asyraf2003/vault` plus `Asyraf2003/arch-credentials`. All recovery material may be
+held inside them; no mandatory third store, external key/USB or extra encryption
+layer. Values belong in the private recovery repositories, never this blueprint.
+Use stored inputs automatically where the native boundary permits; necessary
+manual/provider input is prompted and explained in that same private guide.
+Latest operator decisions override historical policy. Escalate an older fact
+only for a concrete critical consequence that remains undecided.
+
 ---
 
 ## 2. SYSTEM PHILOSOPHY LOCK

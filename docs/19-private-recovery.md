@@ -1,5 +1,48 @@
 # Private Recovery Ownership
 
+## Current contract — operator decision 21 October 2026
+
+The operator guide and bootstrap-input repository now exists as
+[`Asyraf2003/arch-credentials`](https://github.com/Asyraf2003/arch-credentials).
+Its README is the only guide the operator should need, including GitHub access,
+clone, local input entry and the eventual full reconstruction sequence.
+Input preparation is implemented; whole-installer connection and fresh-target
+proof remain pending. Do not call a complete input file a reconstructed system.
+
+Current source roles:
+
+- `arch-credentials`: guide, bootstrap credentials/tokens and the material needed
+  to open the Vaultwarden backup and access the reconstructed vault/PC;
+- `vault`: native Vaultwarden infrastructure and encrypted backup database/files;
+- restored Vaultwarden: everyday credentials and the existing SSH/rclone Notes;
+- `arch-blueprint`: intent, paths, permissions, implementation and proof metadata;
+  no secret values.
+
+Operator consciously requires all recovery material in those two private repos.
+There is no required external recovery store, USB, off-repository key or extra
+encryption layer. The native age backup format remains; its opening material is
+provided by the credentials checkout. The existing vault bootstrap's USB path
+needs the bounded adapter scheduled in the approved workflow; it has not been run
+on the active server. The three historical Notes are in local Vaultwarden,
+not an independently available Bitwarden cloud account.
+
+Dependency order: private bootstrap inputs → vault data/service recovery → vault
+access → SSH/rclone/keyring/project consumers according to their explicit mapping.
+Keep root and user rclone inputs distinct. Native keyring data and recovery input
+still need a concrete mapping into the two repos; availability is not assumed.
+New target-specific TPM/UUID/boot/session identities are generated natively.
+
+The operator enters/imports real values locally through the private repo. Logs,
+chat and blueprint commits contain names/status/ownership only. First-slice tests
+use dummy inputs. Full rebuild passes only if the operator can follow that one
+README without other guides or ad hoc repair. A failed guide is fixed and proved
+again, not retroactively marked GREEN after manual debugging.
+
+## Historical classification — superseded where the current contract differs
+
+The following records retain old artifact/proof context. They are not authority
+to require a third recovery source or treat the Notes as independent cloud access.
+
 Status: GREEN/CLOSED — Bitwarden Secure Notes are the accepted initial private recovery mechanism.
 
 ## Principle
