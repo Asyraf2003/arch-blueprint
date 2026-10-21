@@ -30,6 +30,7 @@ foundation_resume() {
     record_phase workstation BLOCKED requires:remaining-assembly
     python3 "$REPO/scripts/installer/report.py" "$findings" "$STATE" || :
     rm -f "$findings"
+    # shellcheck disable=SC2034 # Read by postboot's shared abort handler.
     CURRENT_PHASE=''
     trap - ERR INT TERM
     if ((FIRST_PHASE_FAILURE)); then

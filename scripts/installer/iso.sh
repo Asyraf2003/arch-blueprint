@@ -186,7 +186,9 @@ continue_iso() {
         *) fail 'Interrupted formatting is ambiguous; manual storage recovery required. Resume never reformats.' ;;
     esac
     # Preserve input before pacstrap so an interrupted package bootstrap is cold-resumable.
+    ISO_CURRENT_STEP=PRIVATE_HANDOFF
     stage_private
+    ISO_CURRENT_STEP=IDENTITY
     stage_operator
     # pacstrap -K creates /etc before filesystem is extracted. Native pacman
     # preserves existing directory modes, so the installer's private umask must

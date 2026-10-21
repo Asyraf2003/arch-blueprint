@@ -22,10 +22,10 @@ snapshot_checkout() {
     [[ $revision =~ ^[a-fA-F0-9]{40}$ ]] || return 1
     if [[ -e $destination ]]; then
         [[ -d $destination/.git && ! -L $destination ]] || return 1
-        [[ $(git -C "$destination" rev-parse HEAD) == "$revision" ]] || return 1
-        status=$(git -C "$destination" status --porcelain) || return 1
+        [[ $(git -c safe.directory="$destination" -C "$destination" rev-parse HEAD) == "$revision" ]] || return 1
+        status=$(git -c safe.directory="$destination" -C "$destination" status --porcelain) || return 1
         [[ -z $status ]] || return 1
-        [[ $(git -C "$destination" remote get-url origin) == "$CANONICAL_URL" ]] || return 1
+        [[ $(git -c safe.directory="$destination" -C "$destination" remote get-url origin) == "$CANONICAL_URL" ]] || return 1
         return 0
     fi
     git clone --no-local --no-checkout -- "$source" "$destination" || return 1

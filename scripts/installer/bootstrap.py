@@ -26,7 +26,9 @@ def native(argv, **kwargs):
 
 
 def git(folder, *args):
-    return native(['git', '-C', str(folder), *args]).decode().strip()
+    # ISO/chroot root resumes a checkout handed to the recorded operator UID.
+    # Trust only this exact explicit path for this command, never global config.
+    return native(['git', '-c', 'safe.directory=' + str(folder), '-C', str(folder), *args]).decode().strip()
 
 
 def safe(path):
