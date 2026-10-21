@@ -58,14 +58,18 @@ gunakan jalur API yang terbukti, jangan meminta login/permission ulang tanpa
 sebab. Temporary auth config jangan dicetak dan hapus setelah dipakai.
 
 PEKERJAAN BERIKUTNYA
-Pekerjaan2 dan2b CLOSED: PR119/121 blueprint merged ke feature stack; PR4/6
-credentials merged ke main. Private map pin b191859 (lengkap di checkpoint).
-88 installer CI +28 private CI PASS. Source plan aktual PASS tanpa deploy.
-Selanjutnya pekerjaan3: alirkan input username/home/UID ke consumer sesuai docs35.
-Tidak perlu nilai password/token riil untuk fixture boundary ini. Jangan membuat
-user atau mengubah identitas workstation acuan. ISO/foundation report/guide tetap
-pekerjaan4; postboot fixture bukan proof Ventoy/perangkat fisik. Jangan membuka
-paket/fitur/VPN sebagai banyak pekerjaan paralel atau mengulang proof accepted.
+Pekerjaan3 identitas sudah diimplementasikan dan lulus proof lokal terarah;
+lihat checkpoint TERATAS untuk status publikasi/pin terbaru. Profil target
+/etc/arch-blueprint/operator.conf berasal dari input privat nonrahasia; UID/GID,
+home/hostname, akun/sudoers, izin, shell/Openbox dan Drive mengikuti pilihan.
+Uji akun default dan alternatif memakai fixture; native visudo/libobt/install
+lulus sesuai cakupan, bukan pembuatan user/boot nyata pada PC acuan.
+Sesudah publikasi pekerjaan3 selesai, pekerjaan4: ISO → boot/resume, input
+password native/LUKS, handoff input privat, laporan kegagalan fondasi dan panduan
+README tunggal yang lengkap. Pilih target disposable saat proof native dibutuhkan;
+jangan memakai disk workstation acuan. Tetap satu pekerjaan, GREEN, reuse proof
+accepted kecuali source/dependensi terkait berubah. Input riil hanya diminta saat
+consumer yang sedang dikerjakan benar-benar membutuhkannya.
 
 TETAP DIBAWA
 - Source fitur belum terintegrasi seluruhnya ke main. Jangan mengklaim clone-main

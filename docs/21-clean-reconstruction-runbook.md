@@ -19,6 +19,14 @@ BLOCKED, and finish with Welcome plus a short result summary. Partial results
 never imply GREEN. The existing postboot phase controller implements this policy; ISO/foundation
 reporting and downstream integrations remain dependent jobs.
 
+Target identity is supplied by the private input identity block (optional UID,
+GID and home), validated before fresh disk changes, and persisted as the public
+`/etc/arch-blueprint/operator.conf`. Native account creation, selected sudoers,
+installer checks and home consumers use that record. Conflicting identities on
+resume are preserved/refused rather than renamed. This code/fixture boundary is
+connected; native stored passwords, ISO-to-boot handoff and target proof remain
+job4. The private README remains the sole operator guide.
+
 ## Purpose
 
 This document is the shortest path from a fresh Arch target to the accepted Personal Arch v2 workstation baseline.

@@ -17,7 +17,8 @@ fail() {
 done_step() { atomic_value "$STATE/$1.done" "$(git -C "$REPO" rev-parse HEAD)"; }
 has_step() { [[ -f $STATE/$1.done ]] && [[ $(cat "$STATE/$1.done") == "$(git -C "$REPO" rev-parse HEAD)" ]]; }
 target_context() {
-    [[ $EUID -ne 0 && $USER == asyraf && $HOME == /home/asyraf && $(id -u) == 1000 ]] || return 1
+    load_operator || return 1
+    [[ $EUID -ne 0 && $USER == "$TARGET_USERNAME" && $HOME == "$TARGET_HOME" && $(id -u) == "$TARGET_UID" && $(id -g) == "$TARGET_GID" ]] || return 1
     [[ -f /etc/arch-release && ! -d /run/archiso && -d $REPO/.git ]] || return 1
     [[ $(sudo stat -c '%u:%a' "$ROOT_STATE") == 0:700 ]] || return 1
     local device expected
@@ -314,8 +315,8 @@ PYSAFE
     rm -f "$temporary"
 }
 recover() {
-    restore_note "$HOME/.ssh/id_ed25519" asyraf
-    restore_note "$HOME/.config/rclone/rclone.conf" asyraf
+    restore_note "$HOME/.ssh/id_ed25519" "$TARGET_USERNAME"
+    restore_note "$HOME/.config/rclone/rclone.conf" "$TARGET_USERNAME"
     restore_note /root/.config/rclone/rclone.conf root
     private_artifact_permissions || fail 'Private artifact ownership/mode or path invalid'
     # Exact rclone restore identities are authoritative only before provider token refresh.
@@ -475,7 +476,7 @@ finish_handoff() {
     done_step provisioned
     rm -f "$STATE/pending" "$HOME/.bash_profile.canonical"
     sudo bash -c 'printf "POSTBOOT\n" > /var/lib/arch-blueprint-install/phase'
-    printf 'PROVISIONING=PASS; log in as asyraf after reboot. Openbox and verification will open automatically once.\n'
+    printf 'PROVISIONING=PASS; log in as %s after reboot. Openbox and verification will open automatically once.\n' "$TARGET_USERNAME"
     CURRENT_PHASE=reboot
     sudo systemctl reboot
     trap - ERR INT TERM
@@ -588,8 +589,8 @@ PY
 }
 private_artifact_permissions() {
     [[ ! -L $HOME/.ssh && ! -L $HOME/.config && ! -L $HOME/.config/rclone ]] || return 1
-    [[ -f $HOME/.ssh/id_ed25519 && ! -L $HOME/.ssh/id_ed25519 && $(stat -c '%u:%g:%a' "$HOME/.ssh/id_ed25519") == 1000:1000:600 ]] || return 1
-    [[ -f $HOME/.config/rclone/rclone.conf && ! -L $HOME/.config/rclone/rclone.conf && $(stat -c '%u:%g:%a' "$HOME/.config/rclone/rclone.conf") == 1000:1000:600 ]] || return 1
+    [[ -f $HOME/.ssh/id_ed25519 && ! -L $HOME/.ssh/id_ed25519 && $(stat -c '%u:%g:%a' "$HOME/.ssh/id_ed25519") == "$TARGET_UID:$TARGET_GID:600" ]] || return 1
+    [[ -f $HOME/.config/rclone/rclone.conf && ! -L $HOME/.config/rclone/rclone.conf && $(stat -c '%u:%g:%a' "$HOME/.config/rclone/rclone.conf") == "$TARGET_UID:$TARGET_GID:600" ]] || return 1
     sudo test ! -L /root/.config/rclone || return 1
     sudo test ! -L /root/.config/rclone/rclone.conf || return 1
     [[ $(sudo stat -c '%u:%g:%a' /root/.config/rclone/rclone.conf) == 0:0:600 ]]
@@ -603,10 +604,10 @@ ssh_identity_ok() {
 }
 vault_health() {
     local path=$HOME/projects/vault fqdn ip
-    [[ -d $path/.git && $(stat -c '%u:%a' "$path/.env") == 1000:600 ]] || return 1
+    [[ -d $path/.git && $(stat -c '%u:%a' "$path/.env") == "$TARGET_UID:600" ]] || return 1
     [[ $(gh repo view Asyraf2003/vault --json visibility --jq .visibility) == PRIVATE ]] || return 1
     [[ $(sudo docker container inspect --format '{{.State.Running}}' vaultwarden) == true ]] || return 1
-    [[ $(stat -c '%u:%a' "$HOME/vaultwarden-data") == 1000:700 ]] || return 1
+    [[ $(stat -c '%u:%a' "$HOME/vaultwarden-data") == "$TARGET_UID:700" ]] || return 1
     [[ $(sudo sqlite3 -readonly "$HOME/vaultwarden-data/db.sqlite3" 'PRAGMA integrity_check;') == ok ]] || return 1
     systemctl is-active --quiet tailscaled.service || return 1
     systemctl is-enabled --quiet vaultwarden-backup.timer || return 1
@@ -619,16 +620,19 @@ vault_health() {
 }
 accounts_ok() {
     local account
-    [[ $(getent passwd asyraf | cut -d: -f3-4,6-7) == '1000:1000:/home/asyraf:/bin/bash' ]] || return 1
-    [[ $(sudo stat -c '%u:%g:%a' /etc/sudoers.d/10-asyraf-nopasswd) == 0:0:440 ]] || return 1
-    sudo cmp -s "$REPO/desired/host/zenbook/sudoers/10-asyraf-nopasswd" /etc/sudoers.d/10-asyraf-nopasswd || return 1
+    [[ $(getent passwd "$TARGET_USERNAME" | cut -d: -f3-4,6-7) == "$TARGET_UID:$TARGET_GID:$TARGET_HOME:$TARGET_SHELL" ]] || return 1
+    [[ $(sudo stat -c '%u:%g:%a' "/etc/sudoers.d/10-$TARGET_USERNAME-nopasswd") == 0:0:440 ]] || return 1
+    local expected actual
+    expected=$(python3 "$REPO/scripts/installer/identity.py" sudoers 10-asyraf-nopasswd) || return 1
+    actual=$(sudo cat "/etc/sudoers.d/10-$TARGET_USERNAME-nopasswd") || return 1
+    [[ $actual == "$expected" ]] || return 1
     sudo visudo -c || return 1
     sudo -n true || return 1
-    id -nG asyraf | grep -Eq '(^| )wheel( |$)' || return 1
-    for account in root asyraf guest; do
+    id -nG "$TARGET_USERNAME" | grep -Eq '(^| )wheel( |$)' || return 1
+    for account in root "$TARGET_USERNAME" guest; do
         [[ $(sudo passwd -S "$account" | awk '{print $2}') == P ]] || return 1
     done
-    [[ $(stat -c '%u:%g:%a' "$HOME") == 1000:1000:700 ]]
+    [[ $(stat -c '%u:%g:%a' "$HOME") == "$TARGET_UID:$TARGET_GID:700" ]]
 }
 guest_no_sudo() {
     local groups uid gid
@@ -640,7 +644,7 @@ guest_no_sudo() {
     gid=$(id -g guest) || return 1
     [[ $(sudo stat -c '%u:%g:%a' /home/guest) == "$uid:$gid:700" ]] || return 1
     [[ $(sudo stat -c '%u:%g:%a' /home/guest/.config/openbox/rc.xml) == "$uid:$gid:644" ]] || return 1
-    sudo -u guest test ! -r /home/asyraf/.ssh/id_ed25519 || return 1
+    sudo -u guest test ! -r "$TARGET_HOME/.ssh/id_ed25519" || return 1
     sudo -u guest test ! -r /root/.config/rclone/rclone.conf
 }
 source_clean() {
@@ -777,7 +781,7 @@ p=Path(sys.argv[1])
 if any(x.is_symlink() for x in (p,*p.parents)): sys.exit(1)
 PYSAFE
         mkdir -p "$STATE"
-        [[ $(stat -c '%u:%g:%a' "$STATE") == 1000:1000:700 ]] || fail 'State must be owned privately by the operator'
+        [[ $(stat -c '%u:%g:%a' "$STATE") == "$TARGET_UID:$TARGET_GID:700" ]] || fail 'State must be owned privately by the operator'
         [[ ! -L $STATE ]] || fail 'State directory cannot be a symlink'
         installer_lock "$STATE/installer.lock"
         trap 'rm -f -- "$STATE"/recovery.* "$STATE"/findings.* "$STATE"/context.*' EXIT

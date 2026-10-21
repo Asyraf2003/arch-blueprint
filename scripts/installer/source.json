@@ -5,7 +5,7 @@
   "entrypoint": "install",
   "failure_policy": "continue-independent-and-summarize",
   "assembly_pending": [
-    "target-identity-inputs",
+    "iso-boot-resume",
     "native-aur-local-packages",
     "fresh-file-materialization",
     "native-services",

@@ -1,5 +1,5 @@
 [Unit]
-Description=Encrypted Google Drive backup for /home/asyraf
+Description=Encrypted Google Drive backup for %h
 
 [Service]
 Type=oneshot

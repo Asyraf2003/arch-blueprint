@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-21
-Phase: FIRST FRESH RECONSTRUCTION / PINNED INSTALLER SOURCE CONNECTION
-Status: JOB2 + JOB2B CLOSED / CI GREEN / NEXT JOB3 IDENTITY INPUT PROPAGATION
+Phase: FIRST FRESH RECONSTRUCTION / TARGET IDENTITY PROPAGATION
+Status: JOB3 IMPLEMENTED / FOCUSED LOCAL PROOF GREEN / PUBLICATION IN PROGRESS
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -22,6 +22,17 @@ Operator acceptance clarification21Oct: the credentials-private repository is th
 ## OPERATOR CHECKPOINT — READ THIS FIRST
 
 
+- JOB3 IMPLEMENTED21Oct / latest: private input accepts optional uid/gid/home while preserving legacy input and secrets. UID defaults1000, GID follows UID, home=/home/username (alternative homes stay under /home without shell/XML metacharacters). ISO preflight validates selected identity BEFORE lock/mount/disk changes. After mounting the new target, identity.py writes public /etc/arch-blueprint/operator.conf with no password/token; resume reuses it and refuses a changed selection without replacing it. Chroot target creates/verifies native account/group with explicit selected UID/GID/home, detects name/ID/home collisions before account mutations, renders the existing NOPASSWD policy for that account and uses selected hostname/paths. Common/postboot/first-session, file/private/vault ownership checks and guest isolation consume the recorded identity. No account was created or changed on this workstation.
+
+- JOB3 CONSUMERS / PROOF21Oct: canonical bashrc uses native HOME, Openbox command paths use native tilde expansion, Drive root helper selects the profile account and verifies its NSS home, user unit uses %h, and payload apply/verify compares the rendered Drive sudoers bytes. This avoids injecting target-specific home paths into canonical payloads/update-pc promotion. Native libobt expansion of ALL changed Openbox command paths passed for /home/asyraf and /home/workspaces/frank, including quoted emoji selector args; no host X11 input/reconfigure or feature activation. Primary source confirms Execute calls obt_paths_expand_tilde: https://github.com/danakj/openbox/blob/master/openbox/actions/execute.c and obt/paths.c. Native visudo parsed both sudoers policies for default/alternative accounts. Default sudoers bytes remain identical; alternative selected output contains no default username/home. Recording account providers prove native argv, exact-account reuse and four collision branches before mutation; native install/cat/test prove rendered Drive file bytes/mode in a temporary root with simulated target UID/root ownership. This is NOT actual native account creation/chown or fresh boot proof; system useradd cannot open its audit interface in this execution sandbox. Job4/new target owns that proof.
+
+- JOB3 LOCAL CHECKS21Oct:32 affected identity/payload/handoff/source tests PASS, then two added causal tests PASS (rendered native-file materialization and missing private identity before any disk provider). New identity suite has12 tests. Three new private identity tests and14 existing input contracts passed with dummy values; a duplicate unittest import collection was removed before CI. Bash syntax and whitespace checks PASS. Existing native VM, physical feature quality and update-pc maintenance-worktree proofs reused; not rerun. Private actual input files and vault repo/data are untouched. Native source fixture prefix now accepts portable Openbox command paths. Identity assembly boundary closes; explicit iso-boot-resume remains pending alongside package/data/feature/service integrations, so run remains gated.
+
+- PUBLICATION / NEXT VALID STEP21Oct: blueprint Issue122 and private Issue7 record job3. Finish scoped PR/CI/pin publication, then job4: connect ISO → boot → resume, native stored password/LUKS input handling, cold handoff of private bootstrap inputs and foundation failure reporting, keeping the sole operator README complete. Actual account/boot/target proof is new due the changed identity boundary; reuse unchanged earlier storage/resume proof until a changed dependency justifies the relevant rerun. Do not install on the reference workstation or start package/feature/VPN jobs in parallel. Ask only when a target/disk or unavailable real input is genuinely needed.
+
+### Historical checkpoints — superseded where newer entries above disagree
+
+
 - JOB2 + JOB2B CLOSED21Oct / latest: one selected existing installer is connected to the sole private guide, and postboot now records failed components while continuing independent work. Dependent phases are BLOCKED with reasons; strict phase failure never stamps completion. Input/gesture are separate calls. Welcome always provides a short successful/failed/skipped/blocked/unverified summary; full report retains category/target acceptance. Partial provisioning preserves pending state and has no successful handoff/reboot. Cancellation still stops. Remaining assembly is explicit; no target installation or live feature/package/service/storage mutation was performed.
 
 - FINAL PUBLICATION / PROOF21Oct: blueprint Issue118/PR119 (source ed7fb760635358a7a2f8c5a5b989f9eff2ed22e4) and Issue120/PR121 (source72a2a8f0e7a12a923f6251640096eaa109017245 + test expectation correction b191859c9852a975e5c21cea9ca5510fb73cd45b) are merged into fix/zenbook-caption-latency. Latest merge199d054aeac642a3739d10e73b3842072acd4b2e. Exact b191859 CI:88 installer tests, Bash/Python syntax, ShellCheck, clean-tree check and GitGuardian PASS. Local23 affected phase/handoff/report tests +11 summary refinement +3 corrected source tests PASS; accepted VM/physical/features were not rerun. The first72a2a8f CI failure was only a stale pending-report assertion (87/88 pass), corrected before merge. Private Issue3/PR4 and Issue5/PR6 merged to main, latest7750c11916261d8ad5f486d3e929f599f9f639b1; exact01f8b32bb7e193d3d20441448632646c3fd5c8e5 PR6 input-contract (28 tests) and GitGuardian PASS. Local objects/trees and GitHub signed merges match. Issue118/120 closed explicitly; private issues closed by merged PRs.
@@ -30,7 +41,6 @@ Operator acceptance clarification21Oct: the credentials-private repository is th
 
 - NEXT VALID STEP21Oct / latest: job3 of docs35, propagate target identity input to account/sudoers, installer context and affected shell/launcher/Drive consumers. Use default and alternative username/home/UID fixture targets; keep current workstation identities unchanged. No need to ask actual password/token values for this code/fixture boundary. Afterwards job4 closes ISO → boot/resume and includes foundation failure reporting plus the single private guide; postboot tests do not prove Ventoy/ISO/physical behavior. Preserve accepted source/overlay contracts, execute one focused job at a time, and ask unavailable operator inputs only when their consuming boundary needs them.
 
-### Historical checkpoints — superseded where newer entries above disagree
 
 
 

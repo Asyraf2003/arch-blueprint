@@ -121,7 +121,7 @@ print(prefix+'='+('ON' if data.get(domain) else 'OFF'))
     tree=ET.parse(REPO/'desired/host/zenbook/openbox/rc.xml')
     ns={'o':'http://openbox.org/3.4/rc'}
     for command in tree.findall('.//o:command',ns):
-        if command.text.startswith('/home/asyraf/bin/zenbook-shortcut '):
+        if command.text.startswith(('~/bin/zenbook-shortcut ', '/home/asyraf/bin/zenbook-shortcut ')):
             command.text=str(binpath/'launch')+' '+command.text.rsplit(' ',1)[1]
         else:
             command.text=str(binpath/'marker')+' '+('F7' if '/layar next' in command.text else 'old')

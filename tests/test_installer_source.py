@@ -33,7 +33,8 @@ class SourceContract(unittest.TestCase):
         self.assertEqual(data['failure_policy'], 'continue-independent-and-summarize')
         self.assertFalse(data['workstation_proven'])
         self.assertNotIn('independent-phase-report', data['assembly_pending'])
-        self.assertIn('target-identity-inputs', data['assembly_pending'])
+        self.assertNotIn('target-identity-inputs', data['assembly_pending'])
+        self.assertTrue(data['assembly_pending'])
         self.assertRegex(data['revision'], '^[a-f0-9]{40}$')
 
     def test_unfinished_assembly_never_dispatches_old_mutating_modes(self):

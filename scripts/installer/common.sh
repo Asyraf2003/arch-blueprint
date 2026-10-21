@@ -42,3 +42,10 @@ efi_flag() {
 }
 
 is_block() { [[ -b $1 ]]; }
+
+load_operator() {
+    local assignments
+    assignments=$(python3 "$REPO/scripts/installer/identity.py" env) || return 1
+    # Only validated TARGET_* fields from the public native identity record.
+    eval "$assignments"
+}

@@ -7,9 +7,13 @@ umask 077
 DISK=$1
 LUKS=$2
 SOURCE=/opt/arch-blueprint-install
+REPO=$SOURCE
 [[ -d $SOURCE/.git && -b $LUKS && -e /etc/arch-release ]] || { echo 'TARGET=INVALID_CONTEXT' >&2; exit 2; }
 # shellcheck source=scripts/installer/common.sh
 source "$SOURCE/scripts/installer/common.sh"
+# shellcheck source=scripts/installer/accounts.sh
+source "$SOURCE/scripts/installer/accounts.sh"
+load_operator
 mountpoint -q /boot || { echo 'TARGET=ESP_NOT_MOUNTED' >&2; exit 2; }
 ROOT_STATE=/var/lib/arch-blueprint-install
 install -d -m 0700 "$ROOT_STATE"
@@ -28,27 +32,20 @@ sed -i 's/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 locale-gen
 printf 'LANG=en_US.UTF-8\n' > /etc/locale.conf
 printf 'KEYMAP=us\n' > /etc/vconsole.conf
-printf 'arch\n' > /etc/hostname
-printf '127.0.0.1 localhost\n::1 localhost\n127.0.1.1 arch.localdomain arch\n' > /etc/hosts
-say 'Configure root, asyraf and guest (passwords interactive, never stored)'
-if ! getent group asyraf >/dev/null; then groupadd -g 1000 asyraf; fi
-[[ $(getent group asyraf | cut -d: -f3) == 1000 ]] || { echo 'Unexpected asyraf GID' >&2; exit 3; }
-if ! id asyraf >/dev/null 2>&1; then useradd -m -u 1000 -g asyraf -G wheel -s /bin/bash asyraf; fi
-[[ $(getent passwd asyraf | cut -d: -f3-7) == '1000:1000::/home/asyraf:/bin/bash' ]] || {
-    echo 'Unexpected asyraf identity' >&2; exit 3;
-}
-usermod -aG wheel asyraf
+printf '%s\n' "$TARGET_HOSTNAME" > /etc/hostname
+printf '127.0.0.1 localhost\n::1 localhost\n127.0.1.1 %s.localdomain %s\n' "$TARGET_HOSTNAME" "$TARGET_HOSTNAME" > /etc/hosts
+say "Configure root, $TARGET_USERNAME and guest"
+configure_operator
 if ! id guest >/dev/null 2>&1; then useradd -m -U -s /bin/bash guest; fi
 [[ $(getent passwd guest | cut -d: -f6-7) == '/home/guest:/bin/bash' ]] || exit 3
 if id -nG guest | grep -Eq '(^| )(wheel|sudo|docker|disk|storage)( |$)'; then
     echo 'Guest cannot be an administrator or access privileged groups' >&2; exit 3
 fi
-chmod 0700 /home/asyraf /home/guest
-install -Dm0440 "$SOURCE/desired/host/zenbook/sudoers/10-asyraf-nopasswd" /etc/sudoers.d/10-asyraf-nopasswd
+chmod 0700 "$TARGET_HOME" /home/guest
 visudo -c
 # A successful native password state survives interrupted target configuration.
 if [[ $(passwd -S root | awk '{print $2}') != P ]]; then passwd root; fi
-if [[ $(passwd -S asyraf | awk '{print $2}') != P ]]; then passwd asyraf; fi
+if [[ $(passwd -S "$TARGET_USERNAME" | awk '{print $2}') != P ]]; then passwd "$TARGET_USERNAME"; fi
 if [[ $(passwd -S guest | awk '{print $2}') != P ]]; then passwd guest; fi
 say 'Configure direct UKI boot using target LUKS UUID'
 grep -q '^HOOKS=' /etc/mkinitcpio.conf || { echo 'mkinitcpio.conf missing HOOKS' >&2; exit 4; }
@@ -109,30 +106,30 @@ compression-algorithm = zstd
 ZRAM
 chmod 0644 /etc/systemd/zram-generator.conf
 say 'Stage independent committed checkout in the operator home'
-install -d -m 0755 /home/asyraf/projects/arch
+install -d -m 0755 "$TARGET_HOME/projects/arch"
 # No .git pointer, credential helper, ignored files or token-bearing remote is copied.
-if [[ -d /home/asyraf/projects/arch/arch-blueprint.partial ]]; then rm -rf /home/asyraf/projects/arch/arch-blueprint.partial; fi
-if [[ ! -e /home/asyraf/projects/arch/arch-blueprint ]]; then
-    snapshot_checkout "$SOURCE" /home/asyraf/projects/arch/arch-blueprint.partial
-    mv /home/asyraf/projects/arch/arch-blueprint.partial /home/asyraf/projects/arch/arch-blueprint
+if [[ -d "$TARGET_HOME/projects/arch/arch-blueprint.partial" ]]; then rm -rf "$TARGET_HOME/projects/arch/arch-blueprint.partial"; fi
+if [[ ! -e "$TARGET_HOME/projects/arch/arch-blueprint" ]]; then
+    snapshot_checkout "$SOURCE" "$TARGET_HOME/projects/arch/arch-blueprint.partial"
+    mv "$TARGET_HOME/projects/arch/arch-blueprint.partial" "$TARGET_HOME/projects/arch/arch-blueprint"
 fi
-snapshot_checkout "$SOURCE" /home/asyraf/projects/arch/arch-blueprint
-chown -R asyraf:asyraf /home/asyraf/projects
+snapshot_checkout "$SOURCE" "$TARGET_HOME/projects/arch/arch-blueprint"
+chown -R "$TARGET_UID:$TARGET_GID" "$TARGET_HOME/projects"
 # install -d applies ownership to explicit operands only, not implicit parents.
-install -d -m 0700 -o asyraf -g asyraf \
-    /home/asyraf/.local /home/asyraf/.local/state \
-    /home/asyraf/.local/state/arch-blueprint-install
-if [[ ! -f /home/asyraf/.local/state/arch-blueprint-install/provisioned.done ]]; then
-    touch /home/asyraf/.local/state/arch-blueprint-install/pending
-    chown asyraf:asyraf /home/asyraf/.local/state/arch-blueprint-install/pending
-    cat > /home/asyraf/.bash_profile <<'PROFILE'
+install -d -m 0700 -o "$TARGET_UID" -g "$TARGET_GID" \
+    "$TARGET_HOME/.local" "$TARGET_HOME/.local/state" \
+    "$TARGET_HOME/.local/state/arch-blueprint-install"
+if [[ ! -f "$TARGET_HOME/.local/state/arch-blueprint-install/provisioned.done" ]]; then
+    touch "$TARGET_HOME/.local/state/arch-blueprint-install/pending"
+    chown "$TARGET_UID:$TARGET_GID" "$TARGET_HOME/.local/state/arch-blueprint-install/pending"
+    cat > "$TARGET_HOME/.bash_profile" <<'PROFILE'
 # First-login handoff. Failure stays resumable and preserves a normal TTY shell.
 if [[ -z ${DISPLAY:-} && -f $HOME/.local/state/arch-blueprint-install/pending ]]; then
     bash "$HOME/projects/arch/arch-blueprint/install" resume
 fi
 [[ -f $HOME/.bashrc ]] && . "$HOME/.bashrc"
 PROFILE
-    chown asyraf:asyraf /home/asyraf/.bash_profile
+    chown "$TARGET_UID:$TARGET_GID" "$TARGET_HOME/.bash_profile"
 fi
 atomic_value "$ROOT_STATE/phase" BOOTSTRAPPED
 printf 'TARGET=PASS\nPOSTBOOT=PENDING\nFIRST_BOOT=REQUIRED\n'

@@ -12,7 +12,7 @@ PS1='[\u@\h \W]\$ '
 export PATH="$HOME/bin:$PATH"
 
 # >>> Codex installer >>>
-export PATH="/home/asyraf/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
 # <<< Codex installer <<<
 eval "$(zoxide init bash)"
 eval "$(fzf --bash)"

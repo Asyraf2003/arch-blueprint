@@ -348,3 +348,12 @@ dengan prasyaratnya. Adapter input dan gesture terpisah. Penutup Welcome singkat
 merangkum hasil; laporan lengkap disimpan. Partial mempertahankan pending dan
 belum masuk handoff/reboot sukses. Job4 tetap menutup laporan kegagalan fondasi
 ISO serta panduan operator lengkap. Berikutnya pekerjaan3, input identitas.
+
+
+Hasil pekerjaan3: satu profil target publik dari input privat mengalir ke native
+account/group, sudoers, hostname, handoff dan pemeriksaan owner/izin. Shell dan
+Openbox memakai home sesi; helper Drive memilih akun profil melalui NSS. UID/GID
+opsional tetap kompatibel dengan input awal; tidak mengubah akun PC acuan.
+Proof fixture/default+alternatif, visudo native, ekspansi libobt dan file/mode
+terarah tidak mengganti proof native account/boot target. Berikutnya pekerjaan4:
+panduan dan input native ISO/boot/resume, termasuk laporan kegagalan fondasi.
