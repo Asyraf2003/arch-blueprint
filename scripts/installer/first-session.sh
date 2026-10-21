@@ -5,8 +5,11 @@ set +x
 umask 077
 REPO=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 STATE=$HOME/.local/state/arch-blueprint-install
+# shellcheck source=scripts/installer/common.sh
+source "$REPO/scripts/installer/common.sh"
 first_session_context() {
-    [[ $EUID -ne 0 && $USER == asyraf && $HOME == /home/asyraf && -n ${DISPLAY:-} ]] || return 1
+    load_operator || return 1
+    [[ $EUID -ne 0 && $USER == "$TARGET_USERNAME" && $HOME == "$TARGET_HOME" && $(id -u) == "$TARGET_UID" && $(id -g) == "$TARGET_GID" && -n ${DISPLAY:-} ]] || return 1
     [[ -f $STATE/provisioned.done && -f $STATE/first-session.pending && ! -f $STATE/pending ]]
 }
 first_session() {

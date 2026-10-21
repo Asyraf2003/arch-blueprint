@@ -24,7 +24,10 @@ def module(name):
     return value
 
 
-payloads, private, report, runtime = [module(n) for n in ('payloads', 'private', 'report', 'runtime')]
+identity = module('identity')
+with mock.patch.dict('sys.modules', {'identity': identity}):
+    payloads = module('payloads')
+private, report, runtime = [module(n) for n in ('private', 'report', 'runtime')]
 package_lock = module('package_lock')
 with mock.patch.dict('sys.modules', {'private': private}):
     external = module('external')
@@ -40,6 +43,9 @@ def iso(body):
     return f'''REPO={str(ROOT)!r}
 source "$REPO/scripts/installer/common.sh"
 source "$REPO/scripts/installer/iso.sh"
+# The account-profile boundary has dedicated default/alternative identity fixtures.
+stage_operator() {{ :; }}
+check_operator_input() {{ :; }}
 fail() {{ echo "REFUSED: $*" >&2; exit 41; }}
 info() {{ :; }}
 {body}
@@ -58,6 +64,9 @@ POSTBOOT_PHASES = ('packages', 'tpm_enroll', 'payloads', 'input_adapter', 'gestu
 
 def phase_stubs():
     return '\n'.join(f'{name}() {{ echo {name} >> "$STATE/phases"; }}' for name in POSTBOOT_PHASES)
+
+
+DEFAULT_OPERATOR = 'TARGET_USERNAME=asyraf; TARGET_UID=1000; TARGET_GID=1000; TARGET_HOME=/home/asyraf; TARGET_HOSTNAME=fixture; TARGET_SHELL=/bin/bash'
 
 
 DISK_MOCKS = '''
@@ -473,15 +482,15 @@ class PayloadAndSecurity(unittest.TestCase):
     def test_accounts_proof_reads_root_only_sudoers_through_sudo(self):
         for failure in ('', 'metadata', 'content'):
             with self.subTest(failure=failure):
-                p = shell(post('''
+                p = shell(post(DEFAULT_OPERATOR + '''
 getent() { echo 'asyraf:x:1000:1000::/home/asyraf:/bin/bash'; }
 id() { echo 'asyraf wheel'; }
 stat() { [[ ${@: -1} == "$HOME" ]] || return 79; echo 1000:1000:700; }
-cmp() { return 80; }
+python3() { echo 'asyraf ALL=(ALL:ALL) NOPASSWD: ALL'; }
 sudo() {
   case "$1" in
     stat) [[ ${FAILURE:-} != metadata ]] || return 81; echo 0:0:440 ;;
-    cmp) [[ ${FAILURE:-} != content ]] ;;
+    cat) [[ ${FAILURE:-} != content ]] || return 80; echo 'asyraf ALL=(ALL:ALL) NOPASSWD: ALL' ;;
     visudo) return 0 ;;
     -n) return 0 ;;
     passwd) echo "$3 P" ;;
@@ -823,10 +832,10 @@ class BinaryAndProof(unittest.TestCase):
         target = (ROOT / 'scripts/installer/target.sh').read_text()
         command = target.split('# install -d applies ownership', 1)[1].split('if [[ ! -f', 1)[0]
         command = command[command.index('install -d'):]
-        p = shell('install() { printf "%s\\n" "$@"; }\n' + command)
+        p = shell(DEFAULT_OPERATOR + '\ninstall() { printf "%s\\n" "$@"; }\n' + command)
         self.assertEqual(p.returncode, 0, p.stderr)
         args = p.stdout.splitlines()
-        self.assertIn('asyraf', args)
+        self.assertIn('1000', args)
         self.assertEqual([a for a in args if a.startswith('/home/')], [
             '/home/asyraf/.local', '/home/asyraf/.local/state',
             '/home/asyraf/.local/state/arch-blueprint-install'])
@@ -1013,6 +1022,7 @@ install_resume
             p = shell(post(f'''
 HOME={str(home)!r}
 STATE={str(state)!r}
+{DEFAULT_OPERATOR}
 {definitions}
 python3() {{ :; }}
 pacman() {{ echo 'fixture 1.0'; }}
@@ -1033,6 +1043,7 @@ install_resume
             p = shell(post(f'''
 HOME={str(home)!r}
 STATE={str(state)!r}
+{DEFAULT_OPERATOR}
 packages() {{ exit 99; }}
 sudo() {{ :; }}
 install_resume

@@ -1,11 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# The public profile selects the account; NSS owns its actual home directory.
+profile=/etc/arch-blueprint/operator.conf
+[[ -f $profile && ! -L $profile ]] || exit 2
+target_user=$(sed -n 's/^USER=//p' "$profile")
+[[ $target_user =~ ^[a-z_][a-z0-9_-]*$ && $target_user != root && $target_user != guest ]] || exit 2
+target_home=$(getent passwd "$target_user" | cut -d: -f6)
+[[ $target_home == /home/* && $target_home == "$(sed -n 's/^HOME=//p' "$profile")" ]] || exit 2
+
 exec 9>/run/lock/arch-drive-sync.lock
 flock -n 9 || exit 0
 
 exec /usr/bin/rclone copy \
-  /home/asyraf \
+  "$target_home" \
   ArchBackupCrypt:home \
   --config /root/.config/rclone/rclone.conf \
   --links \

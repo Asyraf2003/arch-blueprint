@@ -143,6 +143,13 @@ stage_source() {
     fi
     snapshot_checkout "$REPO" "$destination" || fail 'Existing target snapshot differs; refusing overwrite'
 }
+stage_operator() {
+    python3 "$REPO/scripts/installer/identity.py" stage "$TARGET_ROOT" "${ARCH_BLUEPRINT_CREDENTIALS_DIR:-}"
+}
+check_operator_input() {
+    [[ -n ${ARCH_BLUEPRINT_CREDENTIALS_DIR:-} ]] || fail 'Start from the private credentials guide; target identity input is required before disk changes'
+    python3 "$REPO/scripts/installer/identity.py" check-private "$ARCH_BLUEPRINT_CREDENTIALS_DIR" >/dev/null
+}
 continue_iso() {
     local current
     current=$(cat "$JOURNAL/phase")
@@ -163,10 +170,11 @@ continue_iso() {
         stage_source
         phase BOOTSTRAPPED
     fi
+    stage_operator
     arch-chroot "$TARGET_ROOT" /usr/bin/bash /opt/arch-blueprint-install/scripts/installer/target.sh "$DISK" "$LUKS"
     phase CONFIGURED
     info 'ARCH_BOOTSTRAP=PASS; firmware and first boot required; NOT yet READY'
-    printf 'Enable Secure Boot in UEFI, retain the LUKS passphrase off-machine, then log in as asyraf.\n'
+    printf 'Enable Secure Boot in UEFI, then use the target account and recovery input from the private guide.\n'
     sync
     umount -R "$TARGET_ROOT"
     ISO_OWNS_ROOT=0
@@ -177,6 +185,7 @@ continue_iso() {
 install_live() {
     check
     setup_mode
+    check_operator_input
     installer_lock "$ISO_RUNTIME/arch-blueprint-install.lock"
     prepare_mountpoint
     iso_track_resources
