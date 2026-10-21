@@ -190,8 +190,8 @@ README repo kredensial privat (satu-satunya panduan yang Anda ikuti)
        → clone proyek → .env/data yang dipilih → migrations/seeds
   → aktivasi sesi PC/default yang sudah dipilih setelah dependensinya siap
   → bukti boot/perilaku/data/proyek + perilaku update pada target baru
-  → semua kontrak wajib PASS dan hanya panduan privat dipakai
-  → Welcome to Arch Frankenstein
+  → Welcome to Arch Frankenstein + ringkasan berhasil/gagal/dilewati/terblokir
+  → GREEN hanya jika semua kontrak wajib PASS dan hanya panduan privat dipakai
 ```
 
 Jalur Arch minimal yang sudah ada masuk setelah validasi fondasi dan identitas;
@@ -200,12 +200,14 @@ oleh entrypoint. Resume tidak boleh dispatch partition/format. Pada hardware
 lain, dependensi portable diteruskan meski adapter nonkritikal tidak cocok.
 Gagal jaringan/paket wajib/boot/auth tidak disamarkan menjadi “skip fitur”.
 
-Simpan status fase per target menggunakan journal/report existing, bukan engine
+Koreksi operator terbaru: kegagalan komponen dicatat dan pekerjaan independen
+tetap diteruskan. Dependensi yang kehilangan prasyarat ditandai BLOCKED beserta
+alasannya. Simpan status fase menggunakan journal/report existing, bukan engine
 baru. Bedakan PASS, FAIL, input/acceptance belum tersedia, dan SKIP karena tidak
-didukung. Report harus menyebut dependensi yang terblokir dan langkah berikut
-yang **sudah ditulis pada panduan privat**. Desktop boleh tersedia sebagai hasil
-parsial, tetapi banner sukses akhir hanya keluar jika gate wajib terpenuhi.
-Jangan mencetak sukses hanya berdasarkan selesai provisioning atau daemon healthy.
+didukung. Report menyebut langkah berikut yang **sudah ditulis pada panduan
+privat**. Penutup Welcome tetap tampil dengan ringkasan singkat hasil, termasuk
+hasil parsial; status kesiapan/GREEN hanya jika gate wajib terpenuhi. Fondasi
+gagal memblokir pekerjaan yang bergantung padanya, bukan pelaporan independen.
 
 ## 6. Input dan pemulihan — informasi yang harus tersedia
 
@@ -269,7 +271,7 @@ angkat hanya intent yang memang portable, sediakan sesi/package subset yang
 tidak memanggil hardware Zenbook, lalu buktikan fresh target hardware berbeda.
 Tidak melonggarkan gate DMI/udev saja dan menganggap semua tuning cocok.
 Report harus membuktikan unsupported adapter tidak memblokir cabang independen
-dan kegagalan fondasi tidak menghasilkan banner sukses. Tidak perlu menunggu
+dan kegagalan fondasi tidak menghasilkan status GREEN. Tidak perlu menunggu
 seluruh parity Windows atau implementasi HDR/NPU sebelum baseline bisa direbuild.
 
 Helpme, Super+Copilot fisik dan VPN tetap pekerjaan produk terpisah:
@@ -325,7 +327,16 @@ daftar proyek/dataset wajib, serta apakah fitur kandidat tertentu wajib sebelum
 release. Format helpme dan provider VPN tetap pilihan yang belum diberikan.
 Tidak perlu memutuskan semua itu sekarang untuk mereview urutan ini.
 
-**Berikutnya:** pekerjaan2, memilih dan menyambungkan satu installer existing.
-Repo privat telah melalui Issue1 → commit → PR2 → main dengan CI PASS. Input
-riil dan proof rekonstruksi tetap pending. Belum ada perubahan sistem live,
-pengujian ulang fitur accepted, restore vault atau merge stack fitur ke main.
+**Pekerjaan2:** dipilih `install` + `scripts/installer` dari kandidat
+`one-command-clean-installer@a8af926`. Fondasi native boot/resume kandidat
+mempunyai proof VM sebelumnya; proof itu dipakai ulang sesuai cakupannya,
+bukan diklaim sebagai rekonstruksi feature tree terbaru. Kontrak `describe`
+dan private `./start plan` mengikat sumber ke satu commit penuh. Sambungan
+identitas/paket/restore/fitur masih dinyatakan dalam `assembly_pending`, sehingga
+mutator lama tidak dijalankan seolah integrasi selesai.
+
+**Berikutnya:** pekerjaan2b, sesuai koreksi operator: ubah pelaksana fase existing
+untuk mencatat kegagalan, lanjut pekerjaan independen, BLOCKED untuk prasyarat
+gagal, lalu Welcome + ringkasan. Ini satu boundary orchestration/report, sebelum
+pekerjaan3 identitas dan consumer berikutnya. Tidak membangun engine baru atau
+mengulang proof VM/fitur accepted. Input riil dan proof rekonstruksi tetap pending.

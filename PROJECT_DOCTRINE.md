@@ -75,6 +75,14 @@ manual/provider input is prompted and explained in that same private guide.
 Latest operator decisions override historical policy. Escalate an older fact
 only for a concrete critical consequence that remains undecided.
 
+Failure handling (latest operator clarification, 21 October 2026): record a
+component failure and continue all independent work. Mark dependent work BLOCKED
+with its missing prerequisite; do not run it blindly. The final "Welcome to Arch
+Frankenstein" includes a short successful/failed/skipped/blocked summary, including
+partial results. The welcome text is not a readiness certificate: only a target
+with all required contracts proven may be reported GREEN. Foundation failures
+block their dependents, not independent reporting or recovery instructions.
+
 ---
 
 ## 2. SYSTEM PHILOSOPHY LOCK

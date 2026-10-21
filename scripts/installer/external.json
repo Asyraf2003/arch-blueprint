@@ -1,0 +1,5 @@
+[
+  ["desired/host/zenbook/bash/bashrc", "github-audit", ".local/bin/github-audit", "0755"],
+  ["desired/host/zenbook/openbox/rc.xml", "emoji-grid.rasi", ".config/rofi/emoji-grid.rasi", "0644"],
+  ["desired/host/zenbook/openbox/autostart", "Pure OLED Black.png", "downloads/Telegram Desktop/Pure OLED Black.png", "0644"]
+]

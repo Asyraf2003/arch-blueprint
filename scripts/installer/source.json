@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "implementation": "one-command-clean-installer",
+  "origin_commit": "a8af92635c3c57e261dd5fd5c9152163294b7f2c",
+  "entrypoint": "install",
+  "failure_policy": "continue-independent-and-summarize",
+  "assembly_pending": [
+    "target-identity-inputs",
+    "independent-phase-report",
+    "native-aur-local-packages",
+    "fresh-file-materialization",
+    "native-services",
+    "two-repository-vault-recovery",
+    "ssh-rclone-keyring-recovery",
+    "feature-assets-and-activation",
+    "providers-and-projects",
+    "session-startup-integration"
+  ]
+}
