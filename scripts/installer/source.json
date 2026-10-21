@@ -9,10 +9,11 @@
     "fokus",
     "audio",
     "ocr",
-    "camera"
+    "camera",
+    "caption"
   ],
   "assembly_pending": [
-    "feature-assets-and-activation",
+    "native-face-auth",
     "providers-and-projects",
     "session-startup-integration"
   ]
