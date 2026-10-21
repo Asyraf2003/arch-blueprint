@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Describe the selected source; no target/provider probing or mutation."""
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def describe(root=ROOT):
+    data = json.loads((root / 'scripts/installer/source.json').read_text())
+    if data.get('schema') != 1 or data.get('entrypoint') != 'install':
+        raise ValueError('source contract')
+    if not re.fullmatch(r'[0-9a-f]{40}', data.get('origin_commit', '')):
+        raise ValueError('origin')
+    pending = data.get('assembly_pending')
+    if not isinstance(pending, list) or any(not isinstance(x, str) or not re.fullmatch(r'[a-z][a-z0-9-]+', x) for x in pending):
+        raise ValueError('assembly')
+    if data.get('failure_policy') != 'continue-independent-and-summarize':
+        raise ValueError('failure policy')
+    revision = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'],
+                              capture_output=True, text=True, check=True).stdout.strip()
+    if not re.fullmatch(r'[0-9a-f]{40}', revision):
+        raise ValueError('revision')
+    return {
+        'schema': 1, 'kind': 'arch-blueprint-installer',
+        'revision': revision, 'entrypoint': data['entrypoint'],
+        'implementation': data['implementation'], 'origin_commit': data['origin_commit'],
+        'failure_policy': data['failure_policy'], 'assembly_pending': pending,
+        'workstation_proven': False,
+    }
+
+
+def main(args=None):
+    args = sys.argv[1:] if args is None else args
+    try:
+        data = describe()
+        if args == ['describe']:
+            print(json.dumps(data, sort_keys=True))
+            return 0
+        if args == ['require-assembled']:
+            if data['assembly_pending']:
+                print('ARCH_INSTALL=FAIL: assembly pending: ' + ', '.join(data['assembly_pending']), file=sys.stderr)
+                return 2
+            return 0
+        return 64
+    except (OSError, ValueError, TypeError, subprocess.CalledProcessError):
+        print('ARCH_INSTALL=FAIL: source contract unavailable or invalid', file=sys.stderr)
+        return 2
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

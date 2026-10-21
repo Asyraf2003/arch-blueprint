@@ -31,33 +31,40 @@ KEPUTUSAN OPERATOR TERBARU
   bila perlu input manual, petunjuk dan informasi tetap dari README privat.
 - Pembahasan terbaru mengungguli dokumen/keputusan lama. Bahas kembali hanya
   fakta lama dengan konsekuensi kritikal konkret yang masih perlu dipertimbangkan.
+- Kegagalan komponen dicatat; lanjut semua pekerjaan independen. Dependensi
+  yang kehilangan prasyarat ditandai BLOCKED. Welcome di akhir tetap tampil
+  dengan ringkasan berhasil/gagal/dilewati/terblokir, termasuk hasil parsial.
+  Status GREEN hanya setelah kontrak wajib benar-benar lulus.
 - Eksekusi SATU pekerjaan terfokus, pertahankan GREEN. Tidak perlu izin tiap
   perintah rutin yang sudah berada dalam lingkup. Gunakan Issue/commit/PR dan
   main untuk hasil terfokus yang selesai; jangan merge stack fitur tak terkait.
 
-SUDAH SELESAI: PEKERJAAN1
-Repo PRIVATE Asyraf2003/arch-credentials dibuat; checkout lokal
-/home/asyraf/projects/arch-credentials, clean main. Issue1/PR2 merged;14tes
-input baru dan CI PASS. README, peta sumber, template input dan ./start ada.
-./start input adalah input lokal operator; ./start check melaporkan kelengkapan.
-./start run masih menolak deploy: installer belum disambungkan. Tidak ada nilai
-input riil diimpor, vault dibuka atau perubahan sistem live. SHA/bukti lengkap
-ada di checkpoint. Repo vault existing tidak diubah.
+PEKERJAAN1 SUDAH MERGED / PEKERJAAN2 SAMBUNGAN SUMBER
+Repo PRIVATE Asyraf2003/arch-credentials ada di
+/home/asyraf/projects/arch-credentials. README adalah panduan tunggal; start
+input/check menyiapkan input lokal. Tidak ada input riil yang diimpor agen.
+Pekerjaan2 memilih SATU installer existing: install + scripts/installer dari
+one-command-clean-installer@a8af926. Kandidat install.sh tidak digabungkan.
+Private start plan mengambil commit penuh yang dipin lalu memanggil describe,
+tanpa deploy. Assembly identitas/paket/private/fitur belum selesai; run belum
+memulai instalasi. Bukti dan SHA publikasi terbaru lihat checkpoint TERATAS.
+81 tes installer +14 source bridge +14 input lokal PASS. Proof VM native
+boot/resume kandidat digunakan ulang sesuai cakupannya, tidak diulang dan
+bukan bukti rekonstruksi feature tree baru atau Ventoy/perangkat fisik.
 
 GitHub API melalui direct curl dengan auth gh existing sudah berhasil dan owner
 terverifikasi. Transport gh/Git sendiri gagal DNS pada lingkungan eksekusi ini;
 gunakan jalur API yang terbukti, jangan meminta login/permission ulang tanpa
 sebab. Temporary auth config jangan dicetak dan hapus setelah dipakai.
 
-PEKERJAAN BERIKUTNYA:2
-Pilih dan sambungkan SATU installer existing ke private entrypoint. Kandidat:
-- feat/one-command-clean-installer, install + scripts/installer;
-- feat/zenbook-reconstruction-installer, install.sh + installer.
-Analisis ownership/gap awal sudah tersimpan di docs35. Bandingkan delta yang
-menentukan pilihan, jangan memetakan ulang semuanya atau membuat installer3.
-Jangan jalankan installer pada workstation acuan. Jangan membuka username,
-package, model AI, helpme, Copilot atau VPN sebagai banyak pekerjaan paralel.
-Input riil yang belum tersedia tidak memblokir pemilihan source installer.
+PEKERJAAN BERIKUTNYA
+Tuntaskan publikasi/pin/proof pekerjaan2 bila checkpoint masih menyebut pending.
+Sesudah itu pekerjaan2b: ubah pelaksana fase dan report EXISTING supaya kegagalan
+komponen tidak menghentikan cabang independen, dependensi gagal BLOCKED, dan
+Welcome merangkum hasil. Jangan membuat engine baru. Lalu pekerjaan3 identitas
+sesuai docs35. Jangan jalankan installer pada workstation acuan atau membuka
+paket/fitur/VPN sebagai banyak pekerjaan paralel. Input riil yang belum tersedia
+tidak memblokir pekerjaan code/fixture yang independen.
 
 TETAP DIBAWA
 - Source fitur belum terintegrasi seluruhnya ke main. Jangan mengklaim clone-main

@@ -10,6 +10,14 @@ Current private ownership is defined at the top of `docs/19-private-recovery.md`
 the approved implementation order is `docs/35-reconstruction-workflow-review.md`.
 Latest operator decisions and `CURRENT_STATE.md` supersede historical gate prose.
 
+Selected source: `install` + `scripts/installer`, imported from the existing
+`one-command-clean-installer@a8af926` implementation. The private entrypoint pins
+an exact blueprint commit and uses `install describe` to inspect assembly status.
+Pending integration blocks deployment of the old mutators. Latest failure policy:
+record component failures, continue independent work, mark failed dependencies
+BLOCKED, and finish with Welcome plus a short result summary. Partial results
+never imply GREEN. The phase-controller change is the next focused job.
+
 ## Purpose
 
 This document is the shortest path from a fresh Arch target to the accepted Personal Arch v2 workstation baseline.

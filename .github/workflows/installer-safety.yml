@@ -1,0 +1,26 @@
+name: Arch Blueprint Installer Safety Checks
+on:
+  push:
+    branches: ["main", "feat/one-command-clean-installer"]
+  pull_request:
+    paths:
+      - "install"
+      - "scripts/installer/**"
+      - "desired/**"
+      - "tests/test_installer*.py"
+      - ".github/workflows/installer-safety.yml"
+jobs:
+  syntax-and-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bash syntax and ShellCheck
+        run: |
+          for file in install scripts/installer/*.sh; do bash -n "$file"; done
+          shellcheck -x -S warning install scripts/installer/*.sh
+      - name: Python syntax
+        run: python3 -B -c 'import ast,pathlib; [ast.parse(p.read_text()) for p in pathlib.Path("scripts/installer").glob("*.py")]'
+      - name: Non-destructive installer regression and simulation
+        run: python3 -B -m unittest discover -s tests -p 'test_installer*.py' -v
+      - name: Working tree remains clean after verification
+        run: test -z "$(git status --porcelain)"

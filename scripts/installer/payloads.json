@@ -1,0 +1,19 @@
+[
+  ["home", "desired/portable/bash/bash_profile", ".bash_profile", "0644"],
+  ["home", "desired/host/zenbook/bash/bashrc", ".bashrc", "0644"],
+  ["home", "desired/portable/alacritty/alacritty.toml", ".config/alacritty/alacritty.toml", "0644"],
+  ["home", "desired/host/zenbook/openbox/rc.xml", ".config/openbox/rc.xml", "0644"],
+  ["home", "desired/host/zenbook/openbox/autostart", ".config/openbox/autostart", "0755"],
+  ["home", "desired/portable/openbox/openbox-session-start", ".local/bin/openbox-session-start", "0755"],
+  ["home", "desired/portable/openbox/xinitrc", ".xinitrc", "0644"],
+  ["home", "desired/host/zenbook/dunst/dunstrc", ".config/dunst/dunstrc", "0644"],
+  ["home", "desired/portable/nvim/init.lua", ".config/nvim/init.lua", "0644"],
+  ["home", "desired/portable/nvim/lazy-lock.json", ".config/nvim/lazy-lock.json", "0644"],
+  ["home", "desired/host/zenbook/systemd/user/drive-sync.service", ".config/systemd/user/drive-sync.service", "0644"],
+  ["home", "desired/host/zenbook/systemd/user/drive-sync.timer", ".config/systemd/user/drive-sync.timer", "0644"],
+  ["root", "desired/host/zenbook/pam/browser-auth", "/etc/pam.d/browser-auth", "0644"],
+  ["root", "desired/host/zenbook/howdy/config.ini", "/etc/howdy/config.ini", "0644"],
+  ["root", "desired/host/zenbook/etc/X11/xorg.conf.d/30-touchpad.conf", "/etc/X11/xorg.conf.d/30-touchpad.conf", "0644"],
+  ["root", "desired/host/zenbook/libexec/arch-drive-sync", "/usr/local/libexec/arch-drive-sync", "0755"],
+  ["root", "desired/host/zenbook/sudoers/arch-drive-sync", "/etc/sudoers.d/arch-drive-sync", "0440"]
+]
