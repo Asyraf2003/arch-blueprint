@@ -31,6 +31,12 @@ asset_camera() {
     python3 "$owner" verify
     done_step asset-camera
 }
+asset_caption() {
+    local owner=$REPO/desired/host/zenbook/captions/reconcile.py
+    if ! python3 "$owner" verify >/dev/null 2>&1; then python3 "$owner" apply; fi
+    python3 "$owner" verify
+    done_step asset-caption
+}
 asset_resume() {
     local owner=$1
     # shellcheck disable=SC2034 # The shared strict dispatcher reads this map.
