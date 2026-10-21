@@ -140,6 +140,36 @@ packages_resume
                 new = json.loads((state / 'packages/qrcp-blueprint/installed.json').read_text())
                 self.assertNotEqual(receipt['recipe_sha256'], new['recipe_sha256'])
                 self.assertTrue(Path(receipt['artifact']).is_file(), 'previous artifact must remain')
+                previous = (state / 'packages/qrcp-blueprint/installed.json').read_bytes()
+                (recipe / 'fix.patch').write_text('another reviewed patch\n')
+                def install_failure(args, **kwargs):
+                    if args[:3] == ['sudo', 'pacman', '-U']:
+                        raise subprocess.CalledProcessError(39, args)
+                    return run(args, **kwargs)
+                with patch.object(packages, 'run', side_effect=install_failure):
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        packages.local_package('qrcp-blueprint', state, state / 'repo')
+                self.assertEqual((state / 'packages/qrcp-blueprint/installed.json').read_bytes(), previous)
+                self.assertEqual(len(list((state / 'packages/qrcp-blueprint').glob('*/build-*/*.pkg.tar.zst'))), 3)
+
+    def test_aur_receipt_retains_native_artifact_and_upstream_recipe_identity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            state = Path(temporary)
+            checkout = state / 'packages/yay/source'
+            (checkout / '.git').mkdir(parents=True)
+            (checkout / 'PKGBUILD').write_text('reviewed AUR recipe')
+            artifact = checkout / 'yay.pkg.tar.zst'
+            artifact.write_bytes(b'native package archive')
+            def output(args, **kwargs):
+                return 'yay 12.5-1' if args[0] == 'pacman' else 'b' * 40
+            with patch.object(packages, 'aur_evidence', return_value={'name': 'yay', 'kind': 'aur', 'version': '12.5-1'}), \
+                    patch.object(packages, 'output', side_effect=output):
+                packages.record_aur('yay', state)
+            data = json.loads((state / 'packages/yay/installed.json').read_text())
+            self.assertEqual(data['aur_revision'], 'b' * 40)
+            self.assertEqual(data['pkgbuild_sha256'], packages.digest(checkout / 'PKGBUILD'))
+            self.assertEqual(Path(data['artifact']).read_bytes(), artifact.read_bytes())
+            self.assertNotEqual(Path(data['artifact']), artifact)
 
     def test_aur_abi_change_and_import_failure_invalidate_resume_receipt(self):
         with tempfile.TemporaryDirectory() as temporary:

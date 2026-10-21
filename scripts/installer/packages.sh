@@ -27,6 +27,7 @@ package_yay() {
 package_aur() {
     local name=$1
     if python3 "$REPO/scripts/installer/packages.py" aur-ready "$name" "$STATE"; then
+        python3 "$REPO/scripts/installer/packages.py" record-aur "$name" "$STATE"
         printf 'PACKAGE_REUSED=%s\n' "$name"
         return
     fi
