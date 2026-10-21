@@ -1,12 +1,26 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-21
+Updated: 2026-10-22
 Phase: FIRST FRESH RECONSTRUCTION / TWO-REPOSITORY VAULT RECOVERY
-Status: JOB7 CLOSED / JOB8 ACTIVE / FINAL WORKSTATION NOT_PROVEN
+Status: JOB7 CLOSED / JOB8 INTEGRATION ACTIVE / OPERATOR ACCEPTANCE DEFERRED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
+
+### Latest execution steering — finish installation wiring before operator testing
+
+-22Oct operator: "belakangan ujinya, fokus pasang setelah sudah semua baru saya uji coba sekaligus". Defer operator Tailscale authorization and actual target/desktop acceptance until installation wiring through job15 is ready. Continue focused implementation and meaningful fixture checks; no further requests to execute acceptance tests now. Report each connected job, and distinguish implementation completion from native/final acceptance. Preserve accepted jobs1–7 evidence and reference workstation overlays. Do not claim GREEN from deferred tests.
+
+### Job8 current checkpoint — real input supplied; native acceptance deferred
+
+- Latest operator steering: "sudah saya isi" then "lanjutkan". Private Vault email/master are present; optional Tailscale auth key is empty. Earlier deferred/absent-input notes are superseded. Never dump values or ask for the master again without a new actual failure. Private prep PR18 merged07c34567f6bbe696db870b0edb978105e552a45d after45-case CI39620517338/job119292415030 PASS; actual-input PR19 merged3873cf9bf926ac0bb2eca2604659723ac5247508 from5590b00ef9038a04398445035d48e92a646abc71 after45-case CI39622666416/job119299902327 PASS. Issue17 remains open for the final bridge.
+- Operator explicitly selected a new age identity plus a new read-only SQLite snapshot. Private inputs/vault/identity.txt and recipient.txt exist. Existing backup.sh with a one-shot new public-recipient override produced backups/vaultwarden-20261021T145013-258994385.tar.gz.age (~436KiB). SQLite online backup/integrity, encryption and real archive inspection PASS. No plaintext retained on the reference host. Old archives, active database/server and active recipient remain unchanged.
+- Vault development is isolated at /home/asyraf/projects/vault-reconstruction, feat/private-input-recovery0b445564fb68f960d0bb46ef7afd76022b83d13a, draftPR2 / Issue1.13 native age/SQLite/path/resume/endpoint/client-contract cases PASS; exact CI39623342478/job119302185013 recovery PASS. The live /home/asyraf/projects/vault advanced natively to4e6079adf113fa1b117ccfab367c26e6e10f5143 via its scheduled21Oct16:00UTC backup publication; worktree is clean and the formerly untracked20Oct archive has been preserved/published. No agent code staged there. Candidate push owner stages only encrypted snapshots and refuses unrelated code/index/remote-source changes. Native push-path proof still pending.
+- Candidate compose pins the observed production public image digestsha256:efb3cde962015fcc036b2ea625242248611943b27212ebf4392841fb30fad055. No production Docker mutation. Arch Bitwarden package requires a different Node LTS while baseline owns stock nodejs/npm. Native upstream @bitwarden/cli2026.10.0 is isolated under the selected user's .local/share/vaultwarden-cli/2026.10.0, package-lock integritysha512-aDl9FXaiVWdrWpAjCA6aZHOuJVwqrjwYjVM3AlIzfec0i209/3puNoHglGUIZnyCs/j3LdcvO7024RckPcXXsA==. Official Arch/upstream docs and npm metadata support this; do not replace baseline Node or add a recipe.
+- Native job8 VM: /home/asyraf/.cache/arch-blueprint-job8-vm.6ae9mehr, overlay of stopped job7 disk, SSH22398/HTTP18998. Native tailscale/jq plus isolated npm provider installed successfully. Actual new snapshot restored into selected frank2401:2402 HOME/home/workspaces/frank, own Docker server /alive PASS (native-restore-local-server.log). The old foundation source journal remains unchanged; scoped native proof is not full private-guide acceptance. Required real input transferred directly over observer SSH/SCP with private modes, never through the HTTP fixture share. Helpers had stopped across the session gap; restarted22Oct using the same disk/TPM, without repeating package/provider/restore proof.
+- NEXT: finish the pinned Vault code/latest ciphertext bridge, bounded installer phases/private guide and scoped fixture checks. Operator deferred native tailnet authorization and combined real acceptance until all wiring is ready; do not ask again now. Native CLI loopback login failed because upstream2026.10 rejects HTTP (InsecureUrlNotAllowedError); /api/config URLs correctly match loopback. This is scoped fixture instrumentation, not evidence of bad private login. Production client already requires tailnet HTTPS; no downgrade/extra master-input request. VM/helpers stopped; disk/TPM retained. Never copy production tailnet identity. Blueprint Issue132 / vault Issue1 / private Issue17 remain open. No job8 acceptance or final workstation GREEN yet.
+- Key-epoch preparation22Oct: active native backup owner/absence of EnvironmentFile/recipient override verified without exposing values. Public /home/asyraf/.config/vaultwarden-backup/recipient.txt now equals the new private recipient; old public recipient retained in private inputs/vault/previous-recipient.txt. No server/container/data changes. Need publish a newer snapshot under the new recipient after reviewed Vault source promotion, because the native scheduled21Oct16:00 snapshot used the old key and sorts newer than the prepared14:50 snapshot. This is bounded backup-source preparation, not active Vault cutover.
 
 ### Execution directive / job7 accepted / job8 next
 

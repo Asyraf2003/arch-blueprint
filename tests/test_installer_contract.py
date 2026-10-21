@@ -71,7 +71,9 @@ def post(body):
 
 POSTBOOT_PHASES = ('packages', 'tpm_enroll', 'payloads', 'service_network', 'service_time',
                    'service_storage', 'service_power', 'service_radio', 'service_audio', 'input_adapter', 'gesture_adapter',
-                   'guest_session', 'howdy_setup', 'database', 'providers', 'vault_setup',
+                   'guest_session', 'howdy_setup', 'database', 'providers', 'vault_ready', 'vault_source',
+                   'vault_packages', 'vault_provider', 'vault_restore', 'vault_server', 'vault_tailnet',
+                   'vault_backup', 'vault_client', 'vault_setup',
                    'recover', 'github_projects', 'external_dependencies',
                    'payload_verification', 'post_update_snapshot')
 

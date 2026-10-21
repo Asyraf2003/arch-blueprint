@@ -5,7 +5,6 @@
   "entrypoint": "install",
   "failure_policy": "continue-independent-and-summarize",
   "assembly_pending": [
-    "two-repository-vault-recovery",
     "ssh-rclone-keyring-recovery",
     "feature-assets-and-activation",
     "providers-and-projects",
