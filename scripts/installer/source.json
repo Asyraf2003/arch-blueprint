@@ -5,7 +5,7 @@
   "entrypoint": "install",
   "failure_policy": "continue-independent-and-summarize",
   "assembly_pending": [
-    "ssh-rclone-keyring-recovery",
+    "native-keyring-recovery",
     "feature-assets-and-activation",
     "providers-and-projects",
     "session-startup-integration"

@@ -113,6 +113,15 @@ Do not store the private-key contents or raw rclone configs in this repository.
 
 ## Recovery Classification
 
+Reconstruction wiring (22October2026): private inputs/recovery.json selects each
+artifact explicitly from restored self-hosted Vaultwarden or an operator-imported
+file in the credentials repo. Native SSH verifies the accepted key fingerprint,
+TPM/agent and GitHub authentication. The GitHub SSH provider intentionally exits1
+after successful authentication; use its success message/account as well as status
+([upstream contract](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/testing-your-ssh-connection)).
+Root/user rclone retain separate consumers and native OAuth refresh. Historical
+raw token hashes above are evidence, not a fixed recovery requirement.
+
 | Private/input state | Recovery strategy |
 | --- | --- |
 | operator account password | regenerate/set interactively |

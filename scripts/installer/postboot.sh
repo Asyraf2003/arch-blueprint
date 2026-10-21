@@ -49,6 +49,8 @@ require_network() {
 source "$REPO/scripts/installer/packages.sh"
 # shellcheck source=scripts/installer/vault.sh
 source "$REPO/scripts/installer/vault.sh"
+# shellcheck source=scripts/installer/recovery.sh
+source "$REPO/scripts/installer/recovery.sh"
 tpm_enroll() {
     if tpm_token_ok; then
         if [[ ! -f $STATE/tpm-enrollment-boot-id ]]; then
@@ -283,64 +285,6 @@ providers() {
     cmp -s "$REPO/desired/portable/nvim/lazy-lock.json" "$HOME/.config/nvim/lazy-lock.json" || fail 'Editor provider restore changed canonical lock'
     done_step providers
 }
-restore_note() {
-    local destination=$1 owner=$2 source temporary line complete=0
-    if [[ $owner == root ]]; then
-        if sudo test -s "$destination"; then return 0; fi
-    elif [[ -s $destination ]]; then return 0; fi
-    if [[ $owner == root ]]; then
-        sudo test ! -L /root/.config || fail 'Unsafe root config path'
-        sudo test ! -L /root/.config/rclone || fail 'Unsafe root rclone path'
-        sudo test ! -L "$destination" || fail 'Unsafe root secret path'
-    else
-        python3 - "$destination" <<'PYSAFE'
-from pathlib import Path
-import sys
-p=Path(sys.argv[1])
-if any(x.is_symlink() for x in (p,*p.parents)): sys.exit(1)
-PYSAFE
-    fi
-    say "Restore Bitwarden Secure Note for $destination"
-    read -r -p 'Existing recovery file path (blank to paste securely here): ' source
-    temporary=$(mktemp "$STATE/recovery.XXXXXXXX")
-    if [[ -n $source ]]; then
-        [[ -f $source && ! -L $source ]] || { rm -f "$temporary"; fail 'Recovery input must be a regular file'; }
-        cat -- "$source" > "$temporary"
-    else
-        printf 'Paste the exact Secure Note, then type END on a separate line. Input is hidden.\n'
-        while IFS= read -rs line; do
-            if [[ $line == END ]]; then complete=1; break; fi
-            printf '%s\n' "$line" >> "$temporary"
-        done
-        unset line
-        printf '\n'
-        ((complete == 1)) || { rm -f "$temporary"; fail 'Recovery input interrupted'; }
-    fi
-    [[ -s $temporary ]] || { rm -f "$temporary"; fail 'Empty recovery artifact'; }
-    if [[ $owner == root ]]; then
-        sudo install -d -m 0700 -o root -g root /root/.config/rclone
-        sudo install -m 0600 -o root -g root "$temporary" "$destination"
-    else
-        install -d -m 0700 "$(dirname "$destination")"
-        install -m 0600 "$temporary" "$destination"
-    fi
-    rm -f "$temporary"
-}
-recover() {
-    restore_note "$HOME/.ssh/id_ed25519" "$TARGET_USERNAME"
-    restore_note "$HOME/.config/rclone/rclone.conf" "$TARGET_USERNAME"
-    restore_note /root/.config/rclone/rclone.conf root
-    private_artifact_permissions || fail 'Private artifact ownership/mode or path invalid'
-    # Exact rclone restore identities are authoritative only before provider token refresh.
-    if ! has_step recovery; then
-        [[ $(sha256sum "$HOME/.config/rclone/rclone.conf" | cut -d ' ' -f1) == "$(recovery_hash home)" ]] || fail 'User rclone differs from accepted recovery artifact'
-        [[ $(sudo sha256sum /root/.config/rclone/rclone.conf | cut -d ' ' -f1) == "$(recovery_hash root)" ]] || fail 'Root rclone differs from accepted recovery artifact'
-    fi
-    bash "$REPO/desired/host/zenbook/ssh-agent/reconcile.sh" setup
-    ssh_identity_ok || fail 'Restored SSH fingerprint differs from canonical recovery contract'
-    bash "$REPO/desired/host/zenbook/reconcile.sh" apply
-    done_step recovery
-}
 github_projects() {
     require_network
     if ! gh auth status -h github.com >/dev/null 2>&1; then
@@ -433,7 +377,18 @@ phase_dependencies() {
         vault_client) echo 'vault_provider vault_tailnet' ;;
         vault_setup) echo 'vault_backup vault_client' ;;
         input_adapter|gesture_adapter|providers|github_projects|external_dependencies) echo 'packages payloads' ;;
-        recover) echo 'payloads vault_setup' ;;
+        recovery_ready)
+            if [[ ${ARCH_BLUEPRINT_RECOVERY:-0} != 1 ]]; then echo payloads; fi
+            ;;
+        recovery_vault_ready)
+            if [[ ${ARCH_BLUEPRINT_RECOVERY:-0} != 1 && -n $(recovery_dependency any) ]]; then echo vault_setup; fi
+            ;;
+        recovery_ssh_file) echo recovery_ready "$(recovery_dependency ssh_key)" ;;
+        recovery_user_rclone) echo recovery_ready "$(recovery_dependency user_rclone)" ;;
+        recovery_root_rclone) echo recovery_ready "$(recovery_dependency root_rclone)" ;;
+        recovery_ssh_agent) echo recovery_ssh_file ;;
+        recovery_ssh_auth) echo recovery_ssh_agent ;;
+        recover) echo 'recovery_ssh_auth recovery_user_rclone recovery_root_rclone' ;;
         payload_verification) echo payloads ;;
         *) return 1 ;;
     esac
@@ -441,7 +396,7 @@ phase_dependencies() {
 phase_category() {
     case "$1" in
         packages|package_*|files_packages_ready|providers|database|post_update_snapshot) echo PACKAGES ;;
-        tpm_enroll|howdy_setup|recover) echo SECURITY ;;
+        tpm_enroll|howdy_setup|recover|recovery_*) echo SECURITY ;;
         payloads|external_dependencies|payload_verification) echo OPENBOX ;;
         services_ready|service_*) echo FEATURES ;;
         guest_session|foundation_accounts) echo ACCOUNTS ;;
@@ -558,7 +513,8 @@ install_resume() {
     trap 'provisioning_failed 143' TERM
     for phase in packages tpm_enroll payloads service_network service_time service_storage service_power service_radio service_audio input_adapter gesture_adapter \
         guest_session howdy_setup database providers vault_ready vault_source vault_packages \
-        vault_provider vault_restore vault_server vault_tailnet vault_backup vault_client vault_setup recover \
+        vault_provider vault_restore vault_server vault_tailnet vault_backup vault_client vault_setup \
+        recovery_ready recovery_vault_ready recovery_ssh_file recovery_ssh_agent recovery_ssh_auth recovery_user_rclone recovery_root_rclone recover \
         github_projects external_dependencies payload_verification post_update_snapshot; do
         run_phase "$phase"
     done
@@ -617,15 +573,6 @@ valid=any(t.get("type")=="systemd-tpm2" and t.get("tpm2-pcrs")==[7] and t.get("k
 sys.exit(0 if valid and m.get("keyslots") else 1)'
 }
 howdy_semantics() { python3 "$REPO/scripts/installer/runtime.py" pam; }
-recovery_hash() {
-    python3 - "$REPO/docs/19-private-recovery.md" "$1" <<'PY'
-import pathlib,re,sys
-text=pathlib.Path(sys.argv[1]).read_text()
-match=re.search(re.escape(sys.argv[2])+r' rclone sha256:\s*`([0-9a-f]{64})`', text)
-if not match: sys.exit(1)
-print(match[1])
-PY
-}
 private_artifact_permissions() {
     [[ ! -L $HOME/.ssh && ! -L $HOME/.config && ! -L $HOME/.config/rclone ]] || return 1
     [[ -f $HOME/.ssh/id_ed25519 && ! -L $HOME/.ssh/id_ed25519 && $(stat -c '%u:%g:%a' "$HOME/.ssh/id_ed25519") == "$TARGET_UID:$TARGET_GID:600" ]] || return 1
@@ -819,7 +766,7 @@ case ${1:-} in
         [[ $# -eq 1 ]] || fail 'Usage: bash install check'
         printf 'TARGET_CONTEXT=PASS\n'
         ;;
-    resume|verify|foundation|packages|files|files-rollback|services|services-rollback|vault)
+    resume|verify|foundation|packages|files|files-rollback|services|services-rollback|vault|recovery)
         [[ $# -eq 1 || ( $1 == verify && $# -eq 2 && $2 == --accept ) ]] || fail 'Invalid arguments'
         python3 - "$STATE" <<'PYSAFE'
 from pathlib import Path
@@ -832,7 +779,10 @@ PYSAFE
         [[ ! -L $STATE ]] || fail 'State directory cannot be a symlink'
         installer_lock "$STATE/installer.lock"
         trap 'rm -f -- "$STATE"/recovery.* "$STATE"/findings.* "$STATE"/context.*' EXIT
-        if [[ $1 == vault ]]; then
+        if [[ $1 == recovery ]]; then
+            source_clean || fail 'Installer checkout has uncommitted changes'
+            recovery_resume
+        elif [[ $1 == vault ]]; then
             source_clean || fail 'Installer checkout has uncommitted changes'
             vault_resume
         elif [[ $1 == services-rollback ]]; then

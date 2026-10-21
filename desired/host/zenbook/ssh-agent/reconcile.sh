@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+set +x
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 REPO_ROOT=$(cd -- "$SCRIPT_DIR/../../../.." && pwd -P)
@@ -47,14 +48,26 @@ credential_works() {
 
 enroll_credential() {
     local secret tmp
-    [[ -t 0 ]] || fail "TPM credential enrollment requires an interactive TTY"
-
     sudo install -d -o root -g root -m 0700 /etc/credstore.encrypted
     tmp="${CREDENTIAL_FILE}.new"
     sudo rm -f -- "$tmp"
 
-    read -rsp 'SSH key passphrase (TPM enrollment, one time): ' secret
-    echo
+    local private=${ARCH_BLUEPRINT_CREDENTIALS_DIR:-$HOME/projects/arch-credentials}
+    secret=''
+    if [[ -f $private/inputs/recovery.json && ! -L $private/inputs/recovery.json ]]; then
+        secret=$(python3 - "$private/inputs/recovery.json" <<'PY'
+import json,sys
+with open(sys.argv[1]) as source: value=json.load(source)['ssh_passphrase']
+if not isinstance(value,str) or '\0' in value or '\n' in value: sys.exit(1)
+print(value,end='')
+PY
+)
+    fi
+    if [[ -z $secret ]]; then
+        [[ -t 0 ]] || fail 'SSH passphrase input pending in the private recovery repository'
+        read -rsp 'SSH key passphrase (from private recovery input, one time): ' secret
+        echo
+    fi
 
     if ! printf '%s' "$secret" | sudo systemd-creds encrypt \
         --with-key=tpm2 \

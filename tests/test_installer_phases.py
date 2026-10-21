@@ -40,7 +40,7 @@ install_resume
         for name in ('tpm_enroll', 'guest_session', 'howdy_setup', 'database', 'vault_setup', 'post_update_snapshot'):
             self.assertIn(name, called)
             self.assertEqual(phases[name]['status'], 'PASS')
-        for name in ('input_adapter', 'gesture_adapter', 'providers', 'recover', 'github_projects', 'external_dependencies', 'payload_verification'):
+        for name in ('input_adapter', 'gesture_adapter', 'providers', 'recovery_ready', 'github_projects', 'external_dependencies', 'payload_verification'):
             self.assertNotIn(name, called)
             self.assertEqual(phases[name]['status'], 'BLOCKED')
             self.assertIn('payloads', phases[name]['reason'])
@@ -54,7 +54,8 @@ install_resume
     def test_vault_failure_blocks_recovery_but_projects_continue(self):
         phases, called, _ = self.run_failure('vault_setup')
         self.assertNotIn('recover', called)
-        self.assertEqual(phases['recover']['reason'], 'requires:vault_setup')
+        self.assertEqual(phases['recovery_vault_ready']['reason'], 'requires:vault_setup')
+        self.assertEqual(phases['recover']['status'], 'BLOCKED')
         self.assertIn('github_projects', called)
         self.assertEqual(phases['github_projects']['status'], 'PASS')
 
