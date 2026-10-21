@@ -94,10 +94,12 @@ menyiapkan backup native secara eksplisit oleh operator, bukan agen. Target
 ./start keyring mengimpor→reseal→apply native; tidak setup vault kosong, tidak
 menimpa app writes sesudah handoff. Actual input/TPM/app acceptance ditunda.
 
-Sekarang11a wallpaper/media, lalu fokus, OEM audio, OCR, camera/model/PC rules,
-caption sebagai pekerjaan terpisah. Periksa overlap CLI dari file materializer:
-owner assets harus menerima exact canonical CLI yang sudah distage, menolak drift.
-Lalu12 auth,13 provider/proyek,14 startup,15 panduan+penerimaan tertunda.
+Pekerjaan11 tersambung: wallpaper PR138, fokus PR139, OEM audio PR141, OCR PR142,
+camera PR143, caption PR144; semuanya merged dengan CI PASS. Fokus/audio menerima
+hanya exact canonical CLI staged dan menjaga drift/native rollback. Owner lain
+tidak diubah; accepted model/native proofs dipakai ulang. Private PR26 merged main,
+pin de42fcd; README dan command enam aset tersedia. Target acceptance ditunda.
+Sekarang12 auth,13 provider/proyek,14 startup,15 panduan+penerimaan tertunda.
 Pekerjaan14 mengikat handoff→canonical profile dan receipt payload; pekerjaan6
 belum membuktikan integrasi itu. Jangan deploy pada PC acuan.
 

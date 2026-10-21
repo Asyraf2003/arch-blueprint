@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-22
-Phase: FIRST FRESH RECONSTRUCTION / FEATURE OWNER INTEGRATION
-Status: JOBS1–10 CONNECTED / JOB11a ACTIVE / OPERATOR ACCEPTANCE DEFERRED
+Phase: FIRST FRESH RECONSTRUCTION / NATIVE FACE AUTH INTEGRATION
+Status: JOBS1–11 CONNECTED / JOB12 ACTIVE / OPERATOR ACCEPTANCE DEFERRED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -11,6 +11,17 @@ Historical evidence/docs do not override this checkpoint.
 ### Latest execution steering — finish installation wiring before operator testing
 
 -22Oct operator: "belakangan ujinya, fokus pasang setelah sudah semua baru saya uji coba sekaligus". Defer operator Tailscale authorization and actual target/desktop acceptance until installation wiring through job15 is ready. Continue focused implementation and meaningful fixture checks; no further requests to execute acceptance tests now. Report each connected job, and distinguish implementation completion from native/final acceptance. Preserve accepted jobs1–7 evidence and reference workstation overlays. Do not claim GREEN from deferred tests.
+
+### Job11 implementation connected — six owners; target acceptance deferred
+
+- Wallpaper PR138 source928baa35139463d311fda7da77943889f1af0194 merged62c01f2 after installer CI39667100306/job119454915521 PASS179 cases. Fresh HOME canonical CLI + native owner media apply/reuse PASS, no renderer or reference display changes.
+- Focus PR139 source982b79900d8f0c9996f71b2a46a18763f9c0a796 mergedfa73c01. Exact CI39667328478/job119455702324 installer PASS180;39667328457/job119455702379 native synthetic overlay PASS. Focus accepts only exact canonical staged CLI/mode when all generated assets are absent, retains its native build/backup/drift lifecycle, verifies/reuses on retry. Focus overlap/rollback/drift fixture PASS; initial test safely refused a real active runtime, corrected test XDG isolation. No host runtime mutation.
+- OEM audio PR141 sourcea14e2a899d13acb8de2c73fd207947d3b6c86d69 merged5052e91. Exact installer CI39667552002/job119456472593 and native audio provenance/port CI39667552197/job119456473663 PASS. New isolated native asset-copy/rollback/drift fixture PASS, no graph/gain/mute change. Only exact canonical staged CLI is adopted; existing owner lifecycle remains.
+- OCR PR142 source79c2f7fbf53a43226e6d5315a1643efbc36eb259 merged806991a. Exact CI39668055993/job119458238642 PASS182 installer cases, syntax/ShellCheck/clean-tree. Unchanged native model owner handles pinned assets/licenses; new strict-phase fault case proves independent projects and final failure reporting still run. No repeated OCR model download or physical proof.
+- Camera PR143 source5de2de846832d4698104a49bf6f1932793357bd0 merged6f1cd86. Exact CI39668359357/job119459299030 PASS182. It delegates models, exact RGB/IR nodes, kernel/module, idle guard and ACL/rule recovery to the unchanged native owner.
+- Caption PR144 sourcede42fcdad9515acd8cef84488f90a61eeed4031d merged7ab2acc. Exact installer CI39668581430/job119460074440 PASS. Unchanged native owner checks model size/SHA, metadata/licenses, idle state and provider CLI; no model cache/runtime replay. Physical quality/latency acceptance remains pending.
+- Private Issue25/PR26 sourced3edc4343216d096a73351eea31dcf40d6976d0b merged main; pin full de42fcd. Exact CI39668704928/job119460496151 PASS, including two new bounded capability tests. All six commands check their own capability, not merely another owner's availability. Sole README contains their sources, retry and native recovery/limits. Logs ci-blueprint-job11d/11e/11f and ci-private-job11 in job8 cache. Tracking blueprint140 remains open for deferred target acceptance.
+- NEXT job12 only: native Howdy config/browser-auth plus semantic sudo/login PAM insertion after matching IR and local face enrollment. Existing old howdy_setup enrolls before config/IR validation and lacks config deployment/recovery; replace that bounded boundary, not the PAM stack. Provider dlib model data is another native prerequisite; inspect its declared package path and use provider lifecycle, not old biometric blobs. Actual operator tests remain deferred; code/fixture work does not deploy to reference PC.
 
 ### Job10 implementation connected — publication complete; native acceptance deferred
 
