@@ -53,6 +53,8 @@ source "$REPO/scripts/installer/vault.sh"
 source "$REPO/scripts/installer/recovery.sh"
 # shellcheck source=scripts/installer/keyring.sh
 source "$REPO/scripts/installer/keyring.sh"
+# shellcheck source=scripts/installer/assets.sh
+source "$REPO/scripts/installer/assets.sh"
 tpm_enroll() {
     if tpm_token_ok; then
         if [[ ! -f $STATE/tpm-enrollment-boot-id ]]; then
@@ -398,6 +400,10 @@ phase_dependencies() {
         keyring_reseal) echo keyring_files ;;
         keyring_activate) echo keyring_reseal ;;
         keyring_complete) echo keyring_activate ;;
+        asset_ready) ;;
+        asset_*)
+            if [[ ${ARCH_BLUEPRINT_ASSET:-0} == 1 ]]; then echo asset_ready; else echo 'packages payloads'; fi
+            ;;
         payload_verification) echo payloads ;;
         *) return 1 ;;
     esac
@@ -525,6 +531,7 @@ install_resume() {
         vault_provider vault_restore vault_server vault_tailnet vault_backup vault_client vault_setup \
         recovery_ready recovery_vault_ready recovery_ssh_file recovery_ssh_agent recovery_ssh_auth recovery_user_rclone recovery_root_rclone recover \
         keyring_ready keyring_files keyring_reseal keyring_activate keyring_complete \
+        asset_wallpaper \
         github_projects external_dependencies payload_verification post_update_snapshot; do
         run_phase "$phase"
     done
@@ -776,7 +783,7 @@ case ${1:-} in
         [[ $# -eq 1 ]] || fail 'Usage: bash install check'
         printf 'TARGET_CONTEXT=PASS\n'
         ;;
-    resume|verify|foundation|packages|files|files-rollback|services|services-rollback|vault|recovery|keyring)
+    resume|verify|foundation|packages|files|files-rollback|services|services-rollback|vault|recovery|keyring|wallpaper)
         [[ $# -eq 1 || ( $1 == verify && $# -eq 2 && $2 == --accept ) ]] || fail 'Invalid arguments'
         python3 - "$STATE" <<'PYSAFE'
 from pathlib import Path
@@ -789,7 +796,10 @@ PYSAFE
         [[ ! -L $STATE ]] || fail 'State directory cannot be a symlink'
         installer_lock "$STATE/installer.lock"
         trap 'rm -f -- "$STATE"/recovery.* "$STATE"/findings.* "$STATE"/context.*' EXIT
-        if [[ $1 == keyring ]]; then
+        if [[ $1 == wallpaper ]]; then
+            source_clean || fail 'Installer checkout has uncommitted changes'
+            asset_resume "$1"
+        elif [[ $1 == keyring ]]; then
             source_clean || fail 'Installer checkout has uncommitted changes'
             keyring_resume
         elif [[ $1 == recovery ]]; then
