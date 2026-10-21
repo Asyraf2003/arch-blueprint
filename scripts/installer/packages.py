@@ -195,6 +195,21 @@ def record_aur(name, state, root=ROOT):
         data['origin_evidence'] = 'installed-package-only'
     if name == 'python-dlib':
         data['build_option'] = '_build_cuda=0 (upstream CPU variant)'
+        candidates = checkout.parent.glob('cpu-build-*/*.pkg.tar.*')
+    else:
+        candidates = checkout.glob('*.pkg.tar.*')
+    for artifact in candidates:
+        if artifact.name.endswith('.sig'):
+            continue
+        if output(['pacman', '-Qp', '--', str(artifact)]).split() != [name, data['version']]:
+            continue
+        fingerprint = digest(artifact)
+        destination = state / 'packages' / name / 'artifacts' / fingerprint / artifact.name
+        destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        shutil.copyfile(artifact, destination)
+        data['artifact'] = str(destination)
+        data['artifact_sha256'] = fingerprint
+        break
     save(state / 'packages' / name / 'installed.json', data)
 
 
@@ -217,7 +232,6 @@ def cpu_dlib(state):
     build = Path(tempfile.mkdtemp(prefix='cpu-build-', dir=source.parent))
     (build / 'PKGBUILD').write_text(recipe.replace('\n_build_cuda=1\n', '\n_build_cuda=0\n'))
     run(['makepkg', '--syncdeps', '--install', '--noconfirm'], cwd=build)
-    record_aur('python-dlib', state)
 
 
 def kernels():

@@ -66,6 +66,7 @@ packages() {
     done_step packages
 }
 packages_resume() {
+    # shellcheck disable=SC2034 # Read through postboot's strict phase dispatcher.
     local -A PHASE_RESULTS=()
     local FIRST_PHASE_FAILURE=0
     atomic_value "$STATE/provisioning.tsv" ''
@@ -76,6 +77,7 @@ packages_resume() {
     run_phase packages
     record_phase workstation BLOCKED requires:remaining-assembly
     python3 "$REPO/scripts/installer/report.py" /dev/null "$STATE" || :
+    # shellcheck disable=SC2034 # Shared postboot abort handler reads this state.
     CURRENT_PHASE=''
     trap - ERR INT TERM
     if ((FIRST_PHASE_FAILURE)); then
