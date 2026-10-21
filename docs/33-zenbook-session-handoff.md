@@ -39,7 +39,7 @@ KEPUTUSAN OPERATOR TERBARU
   perintah rutin yang sudah berada dalam lingkup. Gunakan Issue/commit/PR dan
   main untuk hasil terfokus yang selesai; jangan merge stack fitur tak terkait.
 
-PEKERJAAN1 SUDAH MERGED / PEKERJAAN2 SAMBUNGAN SUMBER
+RIWAYAT PEKERJAAN1–2 / BUKTI LAMA DIPAKAI ULANG
 Repo PRIVATE Asyraf2003/arch-credentials ada di
 /home/asyraf/projects/arch-credentials. README adalah panduan tunggal; start
 input/check menyiapkan input lokal. Tidak ada input riil yang diimpor agen.
@@ -54,14 +54,14 @@ bukan bukti rekonstruksi feature tree baru atau Ventoy/perangkat fisik.
 
 Native gh dan Git HTTPS dengan credential helper gh sekarang berhasil untuk
 read/push/fetch/merge; owner sudah terverifikasi. GitHub MCP tidak tersedia pada
-turn penutupan pekerjaan4. Prioritaskan connector yang tersedia dan cukup, atau
+turn penutupan pekerjaan5. Prioritaskan connector yang tersedia dan cukup, atau
 gunakan transport native yang sudah terbukti. Jangan meminta login/permission
 ulang atau mengekstrak token untuk audit tanpa sebab baru.
 
 PEKERJAAN BERIKUTNYA
-Pekerjaan3 dan4 CLOSED. Blueprint Issue124/PR125 merged ke feature stack; private
-Issue9/PR10 merged ke main. Private pin7b944be (SHA lengkap di checkpoint).
-Installer115 +private35 CI PASS. Target disposable native membuktikan password
+Pekerjaan3–5 CLOSED. Blueprint Issue126/PR127 merged ke feature stack; private
+Issue11/PR12 merged ke main. Private pind9e1154 (SHA lengkap di checkpoint).
+Installer127 +private37 CI PASS. Target disposable pekerjaan4 membuktikan password
 root/user/guest, akun/home/UID/GID alternatif, handoff privat, UKI bertanda tangan,
 SecureBoot=1/SetupMode=0, login biasa → private continue, dan enrollment TPM PCR7.
 Poweroff penuh → QEMU baru dengan disk/TPM/firmware yang sama membuka disk tanpa
@@ -71,13 +71,25 @@ melalui ./start resume yang sudah ditulis dalam panduan; ini proof fondasi yang
 di-resume, bukan penerimaan end-to-end tanpa intervensi. Proof warm crash/cold ISO
 resume tanpa format dari source91d82d6 dipakai ulang; lihat batas di checkpoint.
 
-Berikutnya pekerjaan5 SAJA: paket bertipe native/AUR/tiga recipe lokal. Gunakan
-owner pacman/makepkg native, build nonroot, teruskan pekerjaan independen bila
-komponen gagal, lalu perbarui panduan privat/pin. Jangan mulai file/service/Vault/
-fitur/provider/sesi sekaligus. Tidak perlu rahasia riil untuk fixture. PC acuan,
-input riil dan data vault tidak diubah. VM/helpers pekerjaan4 sudah dihentikan;
-bukti dan artefak disimpan pada path di checkpoint. Jangan ulang boot/feature
-proof accepted tanpa perubahan dependency/source yang benar-benar relevan.
+Pekerjaan5 memakai overlay disposable dari fondasi yang diterima, tanpa menulis
+disk dasarnya. Semua146 native +6AUR incl yay +3recipe lokal terpasang/terperiksa,
+dlib CPU dan MediaPipe vision import PASS, artefak/hash/recipe/native owner PASS,
+kernel/header/DKMS/UKI/signature PASS. Semua12 fase paket PASS, tanpa reboot kernel
+tambahan. Mirror timeout dan SourceForge gagal tercatat sebagai FAILED; retry
+memakai ulang receipt sukses. Pamtester memakai cache arsip sumber publik dengan
+checksum AUR yang sama; bukan bukti live download atau alur panduan penuh. Entry
+packages menolak journal/source lama; proof memanggil fungsi paket sebagai user
+normal dari source bersih tanpa memalsukan journal7b. Welcome tetap PARTIAL dan
+workstation BLOCKED. Lihat cakupan fixture dan proof path di checkpoint.
+
+Berikutnya pekerjaan6 SAJA: materialisasi fresh-file dari owner/payload map existing.
+Absent→create, sama→reuse, drift→preserve/refuse; mode/owner/identitas, receipt dan
+rollback dibuktikan di home/root disposable. Pertahankan tujuan ds/secure-launch
+dan overlay W-a AppFlowy/helpme pada PC acuan. Jangan mulai service/Vault/SSH/fitur/
+provider/sesi sekaligus. Tidak perlu rahasia riil untuk fixture. PC acuan, input
+riil dan data vault tidak diubah. VM/helpers pekerjaan4/5 sudah dihentikan; bukti
+dan artefak disimpan pada path di checkpoint. Jangan ulang tes paket/boot/feature
+accepted tanpa perubahan dependency/source yang benar-benar relevan.
 
 TETAP DIBAWA
 - Source fitur belum terintegrasi seluruhnya ke main. Jangan mengklaim clone-main
