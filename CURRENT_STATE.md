@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-22
-Phase: FIRST FRESH RECONSTRUCTION / SSH-RCLONE INTEGRATION
-Status: JOBS1–8 CONNECTED / JOB9 ACTIVE / OPERATOR ACCEPTANCE DEFERRED
+Phase: FIRST FRESH RECONSTRUCTION / NATIVE KEYRING INTEGRATION
+Status: JOBS1–9 CONNECTED / JOB10 ACTIVE / OPERATOR ACCEPTANCE DEFERRED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -12,12 +12,18 @@ Historical evidence/docs do not override this checkpoint.
 
 -22Oct operator: "belakangan ujinya, fokus pasang setelah sudah semua baru saya uji coba sekaligus". Defer operator Tailscale authorization and actual target/desktop acceptance until installation wiring through job15 is ready. Continue focused implementation and meaningful fixture checks; no further requests to execute acceptance tests now. Report each connected job, and distinguish implementation completion from native/final acceptance. Preserve accepted jobs1–7 evidence and reference workstation overlays. Do not claim GREEN from deferred tests.
 
-### Current boundary — job9 implementation prepared; publication pending
+### Current boundary — job10 native keyring wiring next
 
-- Latest directive remains finish installation wiring through15, then operator tests together. Jobs1–8 connected; native acceptance9 and HTTPS/old-item acceptance8 remain deferred. No reference workstation SSH/rclone/TPM/session change and no actual private artifact import in job9.
-- Prepared finite recovery.py/recovery.sh consumers and ./start recovery-input/recovery. Explicit inputs/recovery.json chooses Vault Note UUID or an operator-imported file inside the private repo; root/user are separate. Three actual source selections/passphrase are still unfilled; operator can prepare them locally later from the sole guide. Never dump values. Vaultwarden remains the daily source; imported native recovery files stay inside the approved private repo.
-- Removes manual external-file/paste restore, historical OAuth hash enforcement and broad host replay. Root source/identity guard + existing payload file journal own0600 writes/retry/rollback; SSH native fingerprint checked before installation, native TPM enrollment consumes stored passphrase on stdin, native agent/auth retained. Rclone binding excludes only provider-generated token refresh; other crypt/remote changes are preserved/refused. File-sourced consumers can continue while Vault Note branch is blocked; missing SSH does not stop root/user rclone.
--10 focused cases PASS: real dummy encrypted OpenSSH fingerprint, root/user paths/permissions, foreign preservation, OAuth refresh, interrupted apply recovery, missing unrelated input, graph continuation and recorded native TPM stdin without TTY. Existing phase graph tests PASS after dependency change. Actual GitHub SSH/Drive/TPM/boot acceptance is deferred, not inferred from fixtures. Required exact CI/publication next, then job10 native keyring wiring. Tracking blueprint Issue134/private Issue21.
+- Latest directive remains finish installation wiring through15, then operator tests together. Implementation jobs1–9 connected; actual recovery-source inputs9 and native HTTPS/old-item acceptance8 remain deferred. No reference SSH/rclone/TPM/session mutation, artifact import or face/app acceptance in job9. Final workstation is NOT_PROVEN.
+- Job10: preserve the existing native encrypted keyring and independent unlock password. Wire explicit private input export/import plus native recover/reseal/apply, never setup over the existing vault. Existing native encrypted-directory/recovery and TPM/stdin/Secret Service contracts are accepted; reuse them. Actual private keyring backup is not assumed present. Source native files/password stay untouched by code/fixture development; any future real export is the operator's explicit local private-input command.
+
+### Job9 implementation connected — 22October2026; native acceptance deferred
+
+- PUBLICATION: blueprint Issue134/PR135 mergedf9c8ec2; exact code0c5d7bbee557baa6b719b809cafecdbfd492c1f0. Private Issue21/PR22 mergeda5570e1; exact codeb0ce21e37c826a34240136b77a7a6b4c2f21d36a on main. Private installer pin full0c5d7bb, Vault pin unchanged4f61a1e. Required CI run39651120891/job119399386532 PASS172 installer cases, syntax/ShellCheck/clean-tree; private39651191035/job119399632542 PASS50 cases. Exact blueprint head verified completed/success. Logs ci-blueprint-job9-0c5d7bb.log/ci-private-job9-b0ce21e.log in job8 proof cache. No old boot/package/physical-feature sweep repeated.
+- FLOW: ./start recovery-input writes only explicit local input in the private repo; ./start recovery dispatches source capability require-recovery and the existing strict parent. Three finite consumers choose restored-Vaultwarden Secure Note UUID or explicitly imported private file under inputs/recovery; root/user selection must differ. Actual selections and SSH passphrase remain unfilled placeholders until the operator prepares them locally. No actual secret is imported/read for audit or printed. README contains source preparation, storage/push and target retry/provider-login steps.
+- NATIVE OWNERS: root worker requires exact recorded source and identity, writes key/user-rclone/root-rclone0600 to finite selected-home/root paths, reuses the existing payload journal for absent/exact/drift/interruption and guarded recovery. Native OpenSSH checks the accepted docs19 fingerprint before key installation. Existing TPM/agent reconciler consumes stored passphrase via native stdin and otherwise retains TTY fallback; GitHub SSH success requires the expected account/message and documented exit1. Provider outputs withheld. No broad host replay or fixed historical OAuth hash check.
+- RCLONE: independent root/user paths and native Drive access probe. Receipt binding excludes only native token refresh, preserving refreshed tokens on same-source retry; crypt/remote/owner/mode changes refuse/preserve. Vault Note branches wait for native Vault; file-sourced branches continue independently. Missing SSH still permits both rclone owners. Job10 remains gated separately as native-keyring-recovery; full reconstruction not dispatched yet.
+-10 focused cases PASS: actual dummy encrypted OpenSSH fingerprint, root/user owner/path/mode, foreign preservation, OAuth refresh+guarded rollback, interrupted apply, missing unrelated input and independent phase graph, plus recorded native TPM stdin without TTY. Initial new TPM fixture incorrectly evaluated BASH_SOURCE inline and omitted sudo-n; fixed fixture to source a real temporary file/model native options; final exact CI passes. No actual TPM seal/SSH login/Drive account/boot proof claimed from simulation. Operator has deferred those until combined target acceptance.
 
 ### Job8 implementation connected — 22 October2026; acceptance deferred
 

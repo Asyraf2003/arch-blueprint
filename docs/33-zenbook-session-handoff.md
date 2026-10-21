@@ -64,7 +64,7 @@ melalui commentary lalu teruskan pekerjaan berikutnya; tidak perlu turn/izin bar
 Jika input/keputusan konkret belum ada, tanyakan pada consuming boundary dan
 teruskan pekerjaan independen. Jangan menandai dependensi gagal sebagai PASS.
 
-Pekerjaan1–8 tersambung. Bukti native accepted1–7 tetap dipakai ulang.
+Pekerjaan1–9 tersambung. Bukti native accepted1–7 tetap dipakai ulang.
 Pekerjaan8: blueprint PR133 source48f7dc5/merge044891e, private PR20 source9ddbaf3/
 merge33b2ae5, Vault PR2+PR3 source4f61a1e/merge37254c4. CI162 installer +46 privat
 +19 Vault PASS. Source code Vault dipin terpisah dari arsip terbaru; restore
@@ -80,13 +80,20 @@ bukti password salah. HTTPS/item lama dan acceptance final tetap NOT_PROVEN.
 Lanjut implementasi satu per satu dengan fixture terarah, bukan menandai semua
 GREEN atau mengulang bukti accepted. VM8/helpers dihentikan; disk/TPM tersimpan.
 
-Sekarang pekerjaan9: SSH dan DUA config rclone dari Vaultwarden lokal yang pulih,
-melalui mapping privat eksplisit. Jangan mempertahankan paste/file eksternal,
-hash OAuth historis atau broad host replay di recover lama. Native SSH/TPM owner
-tetap dipakai; nilai input hanya lokal/private. Lalu10 keyring,11 owner asset satu
-per satu,12 auth,13 provider/proyek,14 startup,15 panduan+penerimaan tertunda.
-Pekerjaan14 harus mengikat handoff→canonical profile dan receipt payload;
-pekerjaan6 belum membuktikan integrasi akhir itu. Jangan deploy pada PC acuan.
+Pekerjaan9 tersambung: PR135 code0c5d7bb/mergef9c8ec2, private PR22 codeb0ce21e/
+mergea5570e1. CI172 installer +50 privat PASS. ./start recovery-input menyiapkan
+mapping Note UUID/file privat; ./start recovery memakai consumer SSH/root-rclone/
+user-rclone yang terpisah, fingerprint native, TPM/agent dan provider. Token OAuth
+native boleh refresh; key/crypt/remote drift dipertahankan. File privat dapat
+melanjutkan saat Vault Note tertunda. Actual input dan native acceptance ditunda;
+tidak ada ekspor key/config/TPM pada PC acuan oleh agen. Semua detail di checkpoint.
+
+Sekarang10: keyring native. Sediakan backup privat encrypted-directory dan
+recovery, import tanpa mengosongkan/mengganti vault, lalu native reseal/apply.
+Jangan setup vault baru atau menganggap private backup sudah ada. Lalu11 owner
+asset satu per satu,12 auth,13 provider/proyek,14 startup,15 panduan+penerimaan
+tertunda. Pekerjaan14 mengikat handoff→canonical profile dan receipt payload;
+pekerjaan6 belum membuktikan integrasi itu. Jangan deploy pada PC acuan.
 
 TETAP DIBAWA
 - Source fitur belum terintegrasi seluruhnya ke main. Jangan mengklaim clone-main
