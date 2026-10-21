@@ -160,7 +160,7 @@ def change(item, home, operator, journal, transaction):
         if snapshot(destination) != item['before']:
             raise ValueError('Payload changed after preflight; preserved')
         record = {'target': str(destination), 'before': item['before'],
-                  'after': snapshot(candidate),
+                  'after': snapshot(candidate), 'staged': str(candidate),
                   'backup': base64.b64encode(destination.read_bytes()).decode() if item['before'] else None}
         transaction['changes'].append(record)
         save(journal, transaction)
@@ -169,6 +169,20 @@ def change(item, home, operator, journal, transaction):
             raise ValueError('Written payload differs')
     finally:
         candidate.unlink(missing_ok=True)
+        sync_directory(destination.parent)
+
+
+def remove_staged(record):
+    for name, expected in (('staged', record['after']), ('restore_staged', record.get('restoration'))):
+        if name not in record:
+            continue
+        path = Path(record[name])
+        observed = snapshot(path)
+        if observed is not None:
+            if observed != expected:
+                raise ValueError('Staged file drifted; preserved')
+            path.unlink()
+            sync_directory(path.parent)
 
 
 def recover(journal, transaction):
@@ -178,6 +192,7 @@ def recover(journal, transaction):
             continue
         destination = Path(record['target'])
         try:
+            remove_staged(record)
             current = snapshot(destination)
             if current != record['before'] and current != record.get('restoration', object()):
                 # Inode + bytes/mode/owner prove this write belongs to the apply.
@@ -190,6 +205,7 @@ def recover(journal, transaction):
                     temporary = stage(destination, base64.b64decode(record['backup']), record['before'])
                     try:
                         record['restoration'] = snapshot(temporary)
+                        record['restore_staged'] = str(temporary)
                         save(journal, transaction)
                         put(temporary, destination, current)
                     finally:

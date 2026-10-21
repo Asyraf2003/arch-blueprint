@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -206,6 +207,30 @@ class FreshFiles(unittest.TestCase):
         self.call('apply')
         self.call('verify')
         self.assertEqual(self.journal()['status'], 'COMMITTED')
+
+    def test_sigkill_recovery_removes_only_the_recorded_staging_inode(self):
+        script = '''import json,os,signal,sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import payloads
+payloads.ROOT_OWNER=(os.getuid(),os.getgid())
+native_put=payloads.put
+def killed(*args):
+    native_put(*args)
+    os.kill(os.getpid(),signal.SIGKILL)
+payloads.put=killed
+payloads.materialize('apply',Path(sys.argv[2]),json.loads(sys.argv[3]),Path(sys.argv[4]),'a'*40)
+'''
+        result = subprocess.run([sys.executable, '-B', '-c', script, str(ROOT / 'scripts/installer'),
+                                 str(self.repo), json.dumps(self.operator), str(self.root)], capture_output=True)
+        self.assertEqual(result.returncode, -9, result.stderr)
+        self.assertEqual(len(list(self.home.glob('.blueprint-*'))), 1)
+        foreign = self.home / '.blueprint-operator-owned'
+        foreign.write_text('foreign unrelated file\n')
+        self.call('apply')
+        self.call('verify')
+        self.assertEqual(list(self.home.glob('.blueprint-*')), [foreign])
+        self.assertEqual(foreign.read_text(), 'foreign unrelated file\n')
 
     def test_interrupted_apply_refuses_changed_source_without_touching_owned_file(self):
         self.cut_after_first_write()

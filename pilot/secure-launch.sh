@@ -142,6 +142,7 @@ prepare_rollback() {
         exit 30
     }
 
+    # shellcheck disable=SC2174 # Only this owner's state directory requires 0700.
     mkdir -p -m 0700 -- "$STATE_ROOT"
     rollback_dir=$(mktemp -d -- "$STATE_ROOT/rollback.pending.XXXXXX")
     chmod 0700 -- "$rollback_dir"
@@ -185,6 +186,7 @@ restore_rollback() {
 
 update_receipt() {
     local hash=$1 tmp
+    # shellcheck disable=SC2174 # Only this owner's state directory requires 0700.
     mkdir -p -m 0700 -- "$STATE_ROOT" || return 1
     tmp=$(mktemp -- "$STATE_ROOT/.receipt.XXXXXX") || return 1
     printf '%s\n' "$hash" > "$tmp" || { rm -f -- "$tmp"; return 1; }
@@ -285,6 +287,7 @@ record_current() {
         echo 'ERROR: canonical/live differs; receipt preserved' >&2
         exit 48
     }
+    # shellcheck disable=SC2174 # Only this owner's state directory requires 0700.
     mkdir -p -m 0700 -- "$STATE_ROOT"
     local temporary
     temporary=$(mktemp -- "$STATE_ROOT/.receipt.XXXXXX")
