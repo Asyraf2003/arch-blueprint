@@ -74,12 +74,14 @@ POSTBOOT_PHASES = ('packages', 'tpm_enroll', 'payloads', 'service_network', 'ser
                    'guest_session', 'howdy_setup', 'database', 'providers', 'vault_ready', 'vault_source',
                    'vault_packages', 'vault_provider', 'vault_restore', 'vault_server', 'vault_tailnet',
                    'vault_backup', 'vault_client', 'vault_setup',
-                   'recover', 'github_projects', 'external_dependencies',
+                   'recovery_ready', 'recovery_vault_ready', 'recovery_ssh_file', 'recovery_ssh_agent', 'recovery_ssh_auth', 'recovery_user_rclone',
+                   'recovery_root_rclone', 'recover', 'github_projects', 'external_dependencies',
                    'payload_verification', 'post_update_snapshot')
 
 
 def phase_stubs():
-    return '\n'.join(f'{name}() {{ echo {name} >> "$STATE/phases"; }}' for name in POSTBOOT_PHASES)
+    return ('recovery_dependency() { echo recovery_vault_ready; }\n' +
+            '\n'.join(f'{name}() {{ echo {name} >> "$STATE/phases"; }}' for name in POSTBOOT_PHASES))
 
 
 DEFAULT_OPERATOR = 'TARGET_USERNAME=asyraf; TARGET_UID=1000; TARGET_GID=1000; TARGET_HOME=/home/asyraf; TARGET_HOSTNAME=fixture; TARGET_SHELL=/bin/bash'
