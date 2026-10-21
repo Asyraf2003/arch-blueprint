@@ -3,10 +3,32 @@
 TARGET_ROOT=/mnt
 ISO_RUNTIME=/run
 ISO_EXTRA=(zram-generator tpm2-tss systemd-ukify openssh acpid unzip)
+iso_start_summary() {
+    ISO_SUMMARY_ENABLED=1
+    ISO_CURRENT_STEP=PREFLIGHT
+    iso_track_resources
+}
+iso_summary() {
+    [[ ${ISO_SUMMARY_ENABLED:-0} == 1 ]] || return 0
+    local result=$1 folder
+    ISO_SUMMARY_ENABLED=0
+    folder=$(mktemp -d "$ISO_RUNTIME/blueprint-report.XXXXXXXX") || return 0
+    if ((result)); then
+        printf 'BOOT\tISO_%s\tFAIL\nBOOT\tTARGET_BOOT\tBLOCKED\n' "${ISO_CURRENT_STEP:-UNKNOWN}" > "$folder/findings"
+    else
+        printf 'BOOT\tISO_CONFIGURATION\tPASS\nBOOT\tTARGET_BOOT\tUNVERIFIED\n' > "$folder/findings"
+    fi
+    python3 "$REPO/scripts/installer/report.py" "$folder/findings" "$folder" || :
+    if [[ ${ISO_OWNS_ROOT:-0} == 1 && -d $TARGET_ROOT/var/lib/arch-blueprint-install ]]; then
+        install -m 0600 "$folder/installation-report.json" "$TARGET_ROOT/var/lib/arch-blueprint-install/iso-report.json" || :
+    fi
+    printf 'ISO_REPORT=%s/installation-report.txt\n' "$folder"
+}
 iso_cleanup() {
     local result=$1 pending=0
     trap - EXIT INT TERM
     set +e
+    iso_summary "$result"
     # Never adopt/unmount somebody else's pre-existing target here. Only mounts
     # created by this invocation are tracked, and root identity must still match.
     if [[ ${ISO_OWNS_ROOT:-0} == 1 ]]; then
@@ -46,7 +68,7 @@ iso_track_resources() {
     trap 'exit 143' TERM
 }
 open_target_root() {
-    cryptsetup open "$LUKS" cryptroot
+    python3 "$REPO/scripts/installer/bootstrap.py" open "$ARCH_BLUEPRINT_CREDENTIALS_DIR" "$LUKS"
     ISO_OWNS_CRYPT=1
     ISO_ROOT_ID=$(lsblk -dnro MAJ:MIN /dev/mapper/cryptroot)
     [[ -n $ISO_ROOT_ID ]] || fail 'Cannot record opened root device identity'
@@ -146,9 +168,16 @@ stage_source() {
 stage_operator() {
     python3 "$REPO/scripts/installer/identity.py" stage "$TARGET_ROOT" "${ARCH_BLUEPRINT_CREDENTIALS_DIR:-}"
 }
+stage_private() {
+    install -d -m 0755 "$TARGET_ROOT/var" "$TARGET_ROOT/var/lib" "$TARGET_ROOT/etc" "$TARGET_ROOT/etc/arch-blueprint"
+    python3 "$REPO/scripts/installer/bootstrap.py" stage "$TARGET_ROOT" "$ARCH_BLUEPRINT_CREDENTIALS_DIR"
+    ARCH_BLUEPRINT_CREDENTIALS_DIR=$TARGET_ROOT/var/lib/arch-blueprint-install/credentials
+    export ARCH_BLUEPRINT_CREDENTIALS_DIR
+}
 check_operator_input() {
     [[ -n ${ARCH_BLUEPRINT_CREDENTIALS_DIR:-} ]] || fail 'Start from the private credentials guide; target identity input is required before disk changes'
     python3 "$REPO/scripts/installer/identity.py" check-private "$ARCH_BLUEPRINT_CREDENTIALS_DIR" >/dev/null
+    python3 "$REPO/scripts/installer/bootstrap.py" check "$ARCH_BLUEPRINT_CREDENTIALS_DIR"
 }
 continue_iso() {
     local current
@@ -156,11 +185,15 @@ continue_iso() {
     case "$current" in ROOT_READY|BOOTSTRAPPED|CONFIGURED) ;;
         *) fail 'Interrupted formatting is ambiguous; manual storage recovery required. Resume never reformats.' ;;
     esac
+    # Preserve input before pacstrap so an interrupted package bootstrap is cold-resumable.
+    stage_private
+    stage_operator
     # pacstrap -K creates /etc before filesystem is extracted. Native pacman
     # preserves existing directory modes, so the installer's private umask must
     # not make the system /etc inaccessible to service users or the operator.
     install -d -m 0755 "$TARGET_ROOT/etc"
     if [[ $current == ROOT_READY ]]; then
+        ISO_CURRENT_STEP=PACKAGES
         info 'Install/retry native packages with pacstrap'
         if [[ -e $TARGET_ROOT/var/lib/pacman/db.lck || -L $TARGET_ROOT/var/lib/pacman/db.lck ]]; then
             python3 "$REPO/scripts/installer/package_lock.py" "$TARGET_ROOT"
@@ -170,11 +203,12 @@ continue_iso() {
         stage_source
         phase BOOTSTRAPPED
     fi
-    stage_operator
+    ISO_CURRENT_STEP=TARGET_CONFIGURATION
     arch-chroot "$TARGET_ROOT" /usr/bin/bash /opt/arch-blueprint-install/scripts/installer/target.sh "$DISK" "$LUKS"
     phase CONFIGURED
     info 'ARCH_BOOTSTRAP=PASS; firmware and first boot required; NOT yet READY'
     printf 'Enable Secure Boot in UEFI, then use the target account and recovery input from the private guide.\n'
+    iso_summary 0
     sync
     umount -R "$TARGET_ROOT"
     ISO_OWNS_ROOT=0
@@ -183,6 +217,7 @@ continue_iso() {
     systemctl reboot --firmware-setup || systemctl reboot
 }
 install_live() {
+    iso_start_summary
     check
     setup_mode
     check_operator_input
@@ -193,6 +228,7 @@ install_live() {
     pacman -Sy --noconfirm
     resolve_packages
     select_disk
+    ISO_CURRENT_STEP=STORAGE
     sgdisk --zap-all "$DISK"
     sgdisk -n 1:0:+2G -t 1:ef00 -c 1:ARCH-ESP "$DISK"
     sgdisk -n 2:0:0 -t 2:8309 -c 2:ARCH-LUKS "$DISK"
@@ -215,9 +251,11 @@ install_live() {
     write_identity luks-partuuid "$identity"
     identity=$(git -C "$REPO" rev-parse HEAD)
     write_identity revision "$identity"
+    identity=$(git -C "$ARCH_BLUEPRINT_CREDENTIALS_DIR" rev-parse HEAD)
+    write_identity credentials-revision "$identity"
     phase LUKS_STARTED
-    info 'Create LUKS2 passphrase; keep its recovery copy off-machine (never logged)'
-    cryptsetup luksFormat --type luks2 --verify-passphrase "$LUKS"
+    info 'Create LUKS2 using the passphrase stored in the private repository'
+    python3 "$REPO/scripts/installer/bootstrap.py" format "$ARCH_BLUEPRINT_CREDENTIALS_DIR" "$LUKS"
     identity=$(cryptsetup luksUUID "$LUKS")
     write_identity luks-uuid "$identity"
     phase LUKS_READY
@@ -243,7 +281,7 @@ install_live() {
 }
 valid_identity() {
     case "$1" in
-        revision) [[ $2 =~ ^[a-fA-F0-9]{40}$ ]] ;;
+        revision|credentials-revision) [[ $2 =~ ^[a-fA-F0-9]{40}$ ]] ;;
         esp-partuuid|luks-partuuid|luks-uuid|root-uuid)
             [[ $2 =~ ^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$ ]] ;;
         *) return 1 ;;
@@ -283,7 +321,9 @@ resume_mounted() {
     continue_iso
 }
 resume_iso() {
+    iso_start_summary
     check
+    check_operator_input
     installer_lock "$ISO_RUNTIME/arch-blueprint-install.lock"
     if mountpoint -q "$TARGET_ROOT"; then
         resume_mounted

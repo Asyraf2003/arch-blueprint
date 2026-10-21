@@ -29,6 +29,7 @@ def describe(root=ROOT):
         'revision': revision, 'entrypoint': data['entrypoint'],
         'implementation': data['implementation'], 'origin_commit': data['origin_commit'],
         'failure_policy': data['failure_policy'], 'assembly_pending': pending,
+        'foundation_connected': 'iso-boot-resume' not in pending,
         'workstation_proven': False,
     }
 
@@ -40,9 +41,10 @@ def main(args=None):
         if args == ['describe']:
             print(json.dumps(data, sort_keys=True))
             return 0
-        if args == ['require-assembled']:
-            if data['assembly_pending']:
-                print('ARCH_INSTALL=FAIL: assembly pending: ' + ', '.join(data['assembly_pending']), file=sys.stderr)
+        if args in (['require-assembled'], ['require-foundation']):
+            pending = data['assembly_pending'] if args == ['require-assembled'] else [x for x in data['assembly_pending'] if x == 'iso-boot-resume']
+            if pending:
+                print('ARCH_INSTALL=FAIL: assembly pending: ' + ', '.join(pending), file=sys.stderr)
                 return 2
             return 0
         return 64

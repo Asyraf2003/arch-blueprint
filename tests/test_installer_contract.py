@@ -43,9 +43,21 @@ def iso(body):
     return f'''REPO={str(ROOT)!r}
 source "$REPO/scripts/installer/common.sh"
 source "$REPO/scripts/installer/iso.sh"
+ARCH_BLUEPRINT_CREDENTIALS_DIR=$REPO
+# The native private-input transport has its own fixture suite. Existing storage
+# providers continue to model formatting/opening and count those operations here.
+python3() {{
+    if [[ $1 == "$REPO/scripts/installer/bootstrap.py" && $2 == format ]]; then
+        cryptsetup luksFormat "$4"
+    elif [[ $1 == "$REPO/scripts/installer/bootstrap.py" && $2 == open ]]; then
+        cryptsetup open "$4" cryptroot
+    else command python3 "$@"; fi
+}}
 # The account-profile boundary has dedicated default/alternative identity fixtures.
 stage_operator() {{ :; }}
 check_operator_input() {{ :; }}
+stage_private() {{ :; }}
+iso_start_summary() {{ :; }}
 fail() {{ echo "REFUSED: $*" >&2; exit 41; }}
 info() {{ :; }}
 {body}

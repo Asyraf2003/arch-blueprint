@@ -35,6 +35,7 @@ printf 'KEYMAP=us\n' > /etc/vconsole.conf
 printf '%s\n' "$TARGET_HOSTNAME" > /etc/hostname
 printf '127.0.0.1 localhost\n::1 localhost\n127.0.1.1 %s.localdomain %s\n' "$TARGET_HOSTNAME" "$TARGET_HOSTNAME" > /etc/hosts
 say "Configure root, $TARGET_USERNAME and guest"
+install -d -m 0755 "$(dirname -- "$TARGET_HOME")"
 configure_operator
 if ! id guest >/dev/null 2>&1; then useradd -m -U -s /bin/bash guest; fi
 [[ $(getent passwd guest | cut -d: -f6-7) == '/home/guest:/bin/bash' ]] || exit 3
@@ -43,10 +44,7 @@ if id -nG guest | grep -Eq '(^| )(wheel|sudo|docker|disk|storage)( |$)'; then
 fi
 chmod 0700 "$TARGET_HOME" /home/guest
 visudo -c
-# A successful native password state survives interrupted target configuration.
-if [[ $(passwd -S root | awk '{print $2}') != P ]]; then passwd root; fi
-if [[ $(passwd -S "$TARGET_USERNAME" | awk '{print $2}') != P ]]; then passwd "$TARGET_USERNAME"; fi
-if [[ $(passwd -S guest | awk '{print $2}') != P ]]; then passwd guest; fi
+python3 "$SOURCE/scripts/installer/bootstrap.py" passwords "$ROOT_STATE/credentials"
 say 'Configure direct UKI boot using target LUKS UUID'
 grep -q '^HOOKS=' /etc/mkinitcpio.conf || { echo 'mkinitcpio.conf missing HOOKS' >&2; exit 4; }
 sed -i 's/^HOOKS=.*/HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)/' /etc/mkinitcpio.conf
@@ -115,6 +113,7 @@ if [[ ! -e "$TARGET_HOME/projects/arch/arch-blueprint" ]]; then
 fi
 snapshot_checkout "$SOURCE" "$TARGET_HOME/projects/arch/arch-blueprint"
 chown -R "$TARGET_UID:$TARGET_GID" "$TARGET_HOME/projects"
+python3 "$SOURCE/scripts/installer/bootstrap.py" handoff "$ROOT_STATE/credentials"
 # install -d applies ownership to explicit operands only, not implicit parents.
 install -d -m 0700 -o "$TARGET_UID" -g "$TARGET_GID" \
     "$TARGET_HOME/.local" "$TARGET_HOME/.local/state" \
@@ -125,7 +124,7 @@ if [[ ! -f "$TARGET_HOME/.local/state/arch-blueprint-install/provisioned.done" ]
     cat > "$TARGET_HOME/.bash_profile" <<'PROFILE'
 # First-login handoff. Failure stays resumable and preserves a normal TTY shell.
 if [[ -z ${DISPLAY:-} && -f $HOME/.local/state/arch-blueprint-install/pending ]]; then
-    bash "$HOME/projects/arch/arch-blueprint/install" resume
+    python3 "$HOME/projects/arch-credentials/start" continue
 fi
 [[ -f $HOME/.bashrc ]] && . "$HOME/.bashrc"
 PROFILE
