@@ -74,12 +74,37 @@ tpm_enroll() {
 payloads() {
 
     say 'Materialize canonical workstation payloads'
+    bash "$REPO/pilot/local-workflow-scripts.sh" validate
+    bash "$REPO/pilot/secure-launch.sh" validate
     python3 "$REPO/scripts/installer/payloads.py" apply
-    sudo visudo -c
-    systemctl --user daemon-reload
-    install -d -m 0700 "$HOME/.config/arch-blueprint"
     bash "$REPO/pilot/local-workflow-scripts.sh" record-current
+    bash "$REPO/pilot/secure-launch.sh" record-current
     done_step payloads
+}
+
+files_resume() {
+    # shellcheck disable=SC2034 # Shared strict dispatcher reads the local map.
+    local -A PHASE_RESULTS=()
+    local FIRST_PHASE_FAILURE=0
+    atomic_value "$STATE/provisioning.tsv" ''
+    invalidate_report
+    trap 'provisioning_failed "$?"' ERR
+    trap 'provisioning_failed 130' INT
+    trap 'provisioning_failed 143' TERM
+    # Package deployment has its own native receipts; do not repeat Syu/builds.
+    run_phase files_packages_ready
+    run_phase payloads
+    run_phase payload_verification
+    record_phase workstation BLOCKED requires:remaining-assembly
+    python3 "$REPO/scripts/installer/report.py" /dev/null "$STATE" || :
+    # shellcheck disable=SC2034 # Shared abort handler reads this value.
+    CURRENT_PHASE=''
+    trap - ERR INT TERM
+    ((FIRST_PHASE_FAILURE == 0)) || return "$FIRST_PHASE_FAILURE"
+    printf 'FILES=PASS; WORKSTATION=NOT_PROVEN\n'
+}
+files_packages_ready() {
+    has_step packages || fail 'Finish ./start packages at the recorded source before file deployment'
 }
 input_adapter() { bash "$REPO/desired/host/zenbook/input/reconcile.sh" apply; }
 gesture_adapter() { bash "$REPO/desired/host/zenbook/gesture/reconcile.sh" apply; }
@@ -377,14 +402,17 @@ PROFILE
 phase_dependencies() {
     case "$1" in
         # TPM tooling is already installed by the ISO foundation (ISO_EXTRA).
-        packages|package_native|foundation_boot|foundation_accounts|foundation_private) ;;
+        packages|package_native|files_packages_ready|foundation_boot|foundation_accounts|foundation_private) ;;
         package_yay|package_local_*|package_kernel) echo package_native ;;
         package_aur_howdy_git) echo 'package_native package_yay package_aur_python_dlib' ;;
         package_aur_*) echo 'package_native package_yay' ;;
         tpm_enroll)
             if [[ ${ARCH_BLUEPRINT_FOUNDATION:-0} == 1 ]]; then echo 'foundation_boot foundation_private'; fi
             ;;
-        payloads|guest_session|howdy_setup|database|vault_setup|post_update_snapshot) echo packages ;;
+        payloads)
+            if [[ ${ARCH_BLUEPRINT_FILES:-0} == 1 ]]; then echo files_packages_ready; else echo packages; fi
+            ;;
+        guest_session|howdy_setup|database|vault_setup|post_update_snapshot) echo packages ;;
         input_adapter|gesture_adapter|providers|github_projects|external_dependencies) echo 'packages payloads' ;;
         recover) echo 'payloads vault_setup' ;;
         payload_verification) echo payloads ;;
@@ -393,7 +421,7 @@ phase_dependencies() {
 }
 phase_category() {
     case "$1" in
-        packages|package_*|providers|database|post_update_snapshot) echo PACKAGES ;;
+        packages|package_*|files_packages_ready|providers|database|post_update_snapshot) echo PACKAGES ;;
         tpm_enroll|howdy_setup|recover) echo SECURITY ;;
         payloads|external_dependencies|payload_verification) echo OPENBOX ;;
         guest_session|foundation_accounts) echo ACCOUNTS ;;
@@ -770,7 +798,7 @@ case ${1:-} in
         [[ $# -eq 1 ]] || fail 'Usage: bash install check'
         printf 'TARGET_CONTEXT=PASS\n'
         ;;
-    resume|verify|foundation|packages)
+    resume|verify|foundation|packages|files|files-rollback)
         [[ $# -eq 1 || ( $1 == verify && $# -eq 2 && $2 == --accept ) ]] || fail 'Invalid arguments'
         python3 - "$STATE" <<'PYSAFE'
 from pathlib import Path
@@ -783,7 +811,14 @@ PYSAFE
         [[ ! -L $STATE ]] || fail 'State directory cannot be a symlink'
         installer_lock "$STATE/installer.lock"
         trap 'rm -f -- "$STATE"/recovery.* "$STATE"/findings.* "$STATE"/context.*' EXIT
-        if [[ $1 == packages ]]; then
+        if [[ $1 == files-rollback ]]; then
+            source_clean || fail 'Installer checkout has uncommitted changes'
+            python3 "$REPO/scripts/installer/payloads.py" rollback
+            rm -f "$STATE/payloads.done"
+        elif [[ $1 == files ]]; then
+            source_clean || fail 'Installer checkout has uncommitted changes'
+            files_resume
+        elif [[ $1 == packages ]]; then
             source_clean || fail 'Installer checkout has uncommitted changes'
             packages_resume
         elif [[ $1 == foundation ]]; then

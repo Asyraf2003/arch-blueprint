@@ -155,8 +155,8 @@ install_live
                 self.assertEqual(events, '')
 
     def test_materialized_drive_sudoers_uses_selected_identity_and_verifies_rendered_bytes(self):
-        # Native install/cat/test operate only below the temporary root; privilege
-        # and target UID metadata are recording providers, not real host chown.
+        # Native file writes and sudoers parsing stay below the temporary root.
+        # Numeric root ownership is covered separately on the disposable Arch VM.
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             repo = root / 'repo'
@@ -170,27 +170,10 @@ install_live
             mapping = repo / 'scripts/installer/payloads.json'
             mapping.parent.mkdir(parents=True)
             destination = root / 'target/etc/sudoers.d/arch-drive-sync'
-            mapping.write_text(json.dumps([['root', str(source.relative_to(repo)), str(destination), '0440']]))
-            native_run, native_output = subprocess.run, subprocess.check_output
-            def run(args, **kwargs):
-                args = list(args)
-                if args[0] == 'sudo':
-                    args = args[1:]
-                    if args[0] == 'install':
-                        for option in ('-o', '-g'):
-                            index = args.index(option)
-                            del args[index:index+2]
-                return native_run(args, **kwargs)
-            def output(args, **kwargs):
-                if args[:2] == ['sudo', 'stat']:
-                    return f'0:0:{destination.stat().st_mode & 0o777:o}'.encode()
-                return native_output(args[1:] if args[0] == 'sudo' else args, **kwargs)
-            with patch.object(payloads.os, 'getuid', return_value=ALTERNATIVE['uid']), \
-                    patch.object(payloads.os, 'getgid', return_value=ALTERNATIVE['gid']), \
-                    patch.object(payloads.subprocess, 'run', side_effect=run), \
-                    patch.object(payloads.subprocess, 'check_output', side_effect=output):
-                payloads.run('apply', repo, Path(ALTERNATIVE['home']), ALTERNATIVE)
-                payloads.run('verify', repo, Path(ALTERNATIVE['home']), ALTERNATIVE)
+            mapping.write_text(json.dumps([['root', str(source.relative_to(repo)), '/etc/sudoers.d/arch-drive-sync', '0440']]))
+            with patch.object(payloads, 'ROOT_OWNER', (os.getuid(), os.getgid())):
+                for mode in ('apply', 'verify'):
+                    payloads.materialize(mode, repo, ALTERNATIVE, root / 'target', 'a' * 40)
             self.assertTrue(destination.read_text().startswith('frank ALL='))
             self.assertNotIn('asyraf', destination.read_text())
             self.assertEqual(destination.stat().st_mode & 0o777, 0o440)
