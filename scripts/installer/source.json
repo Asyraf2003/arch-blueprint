@@ -6,7 +6,6 @@
   "failure_policy": "continue-independent-and-summarize",
   "assembly_pending": [
     "target-identity-inputs",
-    "independent-phase-report",
     "native-aur-local-packages",
     "fresh-file-materialization",
     "native-services",

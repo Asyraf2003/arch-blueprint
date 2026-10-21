@@ -2,7 +2,7 @@
 
 Updated: 2026-10-21
 Phase: FIRST FRESH RECONSTRUCTION / PINNED INSTALLER SOURCE CONNECTION
-Status: WORKFLOW APPROVED / JOB2 SOURCE BRIDGE VERIFIED LOCALLY / PUBLICATION IN PROGRESS
+Status: JOB2 MERGED / JOB2B INDEPENDENT POSTBOOT PHASES VERIFIED / PUBLICATION IN PROGRESS
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -21,6 +21,17 @@ Operator acceptance clarification21Oct: the credentials-private repository is th
 
 ## OPERATOR CHECKPOINT — READ THIS FIRST
 
+
+- JOB2 CLOSED / PUBLICATION21Oct: blueprint Issue118/PR119 merged into the requested feature stack, merge081d3e52c3445718fad76853f471982b7c242cad, sourceed7fb760635358a7a2f8c5a5b989f9eff2ed22e4. Private Issue3/PR4 merged to main f0cff008c0034d20dbd9c8b73b14fc6380ef970b, source9c8742409959a0e26f53c345b77eee71c055fe4c. Both PRs installer/input CI and GitGuardian PASS. Local native commit/tree and imported GitHub signed merges match exact remote hashes. Private recovery-map pins ed7fb760635358a7a2f8c5a5b989f9eff2ed22e4. Actual ./start plan validated that published source and printed SOURCE_CONNECTED/ASSEMBLY_PENDING/NOT_PROVEN with no target probe/deploy. Its ignored cache was populated by local native Git due the already-proven sandbox Git DNS restriction; this is not a claim of actual GitHub Git fetch in this sandbox. Native fetch/upgrade/conflict behavior is covered by isolated fixtures. Selected source and accepted desired payloads are now in one tree; downstream integrations remain explicit.
+
+- JOB2B CI CORRECTION21Oct: source72a2a8f CI ShellCheck/Bash/Python and87/88 installer tests PASS; the only failure was a stale test requiring independent-phase-report to remain pending after it was implemented. Corrected that expectation (report no longer pending, identity still pending);3 affected source-contract tests PASS locally. No runtime implementation changed for this correction. Await revised exact-source CI before merge/pin promotion.
+
+- JOB2B IMPLEMENTED / LOCAL PROOF21Oct: existing postboot.sh now runs each phase in a strict subshell outside conditional contexts, records PASS/FAIL/BLOCKED with exit/dependency reason in an atomic per-target provisioning.tsv, and continues independent work. Input and gesture adapters are separate phase calls; canonical files no longer depend on input hardware acceptance. TPM uses the already-installed ISO foundation and can continue after package-phase failure; package consumers BLOCKED. Vault failure blocks dependent recovery, not independent HTTPS project cloning. Explicit fail/inner command failure cannot stamp done or run the rest of that failed phase. Operator interrupt130/143 still cancels. Report persists phase reasons, supports SKIP, always prints a short Welcome/results summary, and retains FAILED/PARTIAL until required evidence passes. Partial provisioning keeps pending/no provisioned marker/no automatic successful handoff/reboot. Existing full-success and crash-resume handoff preserved. 23 targeted phase/handoff/report tests PASS (7 new fault cases plus changed-boundary regressions); Bash syntax PASS. Summary-only output refinement also passed11 affected tests; CI/publication remain pending. Native VM/feature/physical accepted proofs reused, not repeated.
+
+- NEXT VALID STEP21Oct / latest: finish job2b CI/publication and advance the private pin to the reviewed phase-controller revision; then job3 account identity propagation from docs35. Do not collect real secrets or deploy during this code/fixture work. Job4 must also finish ISO/foundation failure reporting and the private ISO-to-boot/resume guide: postboot continuation proof is not a claim that every ISO/storage failure can safely execute dependent stages. Foundation failure blocks dependent mutation; reporting/recovery stays independent.
+
+
+### Historical checkpoints — superseded where newer entries above disagree
 
 - LATEST FAILURE POLICY21Oct: operator explicitly corrects stop-on-error: record each failed component and continue independent work. Mark dependents BLOCKED with the missing prerequisite; do not blindly run them. The final Welcome to Arch Frankenstein includes a short successful/failed/skipped/blocked summary even for partial results. Welcome is not a GREEN certificate. Required failure still prevents full readiness; foundation failure blocks its dependents, not independent reporting/recovery. This supersedes old banner-only-after-success prose and old postboot stop-at-first-failure behavior.
 
@@ -41,8 +52,6 @@ Operator acceptance clarification21Oct: the credentials-private repository is th
 - ACCESS BOUNDARY CLOSED21Oct: gh/direct Git transport still fail DNS in this execution environment, but approved direct curl with existing local gh credential successfully authenticates Asyraf2003 through GitHub API; vault is PRIVATE and operator has admin/push. That transport created the new PRIVATE repo, Issue/PR and verified publication without printing tokens. Existing vault source/backup remains unchanged. Do not ask for GitHub login/permission again merely because gh's own transport fails; use the proven API path, with temporary credential files removed after use.
 
 - NEXT VALID STEP21Oct: job2 of docs35 — compare the two existing installer contracts just enough to select ONE implementation and connect the private entrypoint, preserving the accepted feature source and source-of-truth boundaries. Do not start username/paket/feature/VPN fixes simultaneously or run the old installer on this workstation. The operator can enter pending private inputs locally with /home/asyraf/projects/arch-credentials/start input; input availability does not require reopening old recovery policy or blocking unrelated installer source selection. Native/input-to-provider restore and new-target proof remain later dependent jobs.
-
-### Historical checkpoints — superseded where newer entries above disagree
 
 - WORKFLOW REVIEW DRAFT21Oct / historical: docs/35-reconstruction-workflow-review.md contains repository ownership/entrypoint analysis, actual installer divergence, Ventoy-to-desktop dependencies, input/recovery owners, pass/rollback criteria and the recommended first focused job. No implementation/runtime/remote mutation or accepted tests executed. NEXT VALID STEP is operator review/correction of this draft, not immediate feature repair or installer execution. The first proposed job after approval is creating the credentials-private repo and its single-guide/bootstrap contract, then aligning recovery ownership. Creation is NOT done and API GitHub access currently fails connectivity from this environment.
 

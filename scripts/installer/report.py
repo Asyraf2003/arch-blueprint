@@ -10,6 +10,7 @@ import tempfile
 
 CATEGORIES = ('BOOT', 'SECURITY', 'ACCOUNTS', 'PACKAGES', 'OPENBOX', 'FEATURES',
               'VAULT', 'PROJECTS', 'PRIVATE_ENV', 'UPDATE_COMPATIBILITY')
+STATUSES = ('PASS', 'FAIL', 'SKIP', 'BLOCKED', 'UNVERIFIED')
 
 
 REQUIRED_CHECKS = {
@@ -90,16 +91,32 @@ def write(findings, state, context=None):
     if any(key not in patterns or not isinstance(value, str) or not re.fullmatch(patterns[key], value)
            for key, value in context.items()):
         raise ValueError('Invalid report context')
-    checks = []
-    for line in findings.read_text().splitlines():
-        category, name, status = line.split('\t')
-        if category not in CATEGORIES or status not in ('PASS', 'FAIL', 'UNVERIFIED'):
+    checks, phases = [], []
+    journal = state / 'provisioning.tsv'
+    records = [(line, False) for line in findings.read_text().splitlines()]
+    if journal.exists():
+        records += [(line, True) for line in journal.read_text().splitlines() if line]
+    for line, phase in records:
+        fields = line.split('\t')
+        if len(fields) != (4 if phase else 3):
+            raise ValueError('Invalid evidence record')
+        category, name, status = fields[:3]
+        if (category not in CATEGORIES or status not in STATUSES
+                or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*', name)):
             raise ValueError('Invalid evidence record')
         if any(c['name'] == name for c in checks):
             raise ValueError('Duplicate evidence record')
-        checks.append({'category': category, 'name': name, 'status': status})
+        check = {'category': category, 'name': name, 'status': status}
+        if phase:
+            reason = fields[3]
+            if not re.fullmatch(r'(complete|exit:[0-9]+|requires:[a-z0-9_, -]+|unsupported:[a-z0-9-]+)', reason):
+                raise ValueError('Invalid phase reason')
+            check['reason'] = reason
+            phases.append(check)
+        checks.append(check)
     report = summarize(checks)
     report['context'] = context
+    report['phases'] = phases
     checks = report['checks']
     text = ''.join(f'{key.upper()}={value}\n' for key, value in context.items())
     text += ''.join(f"{c['name']}={c['status']}\n" for c in checks)
@@ -107,13 +124,23 @@ def write(findings, state, context=None):
     text += f"REPORT_FAIL={sum(c['status'] == 'FAIL' for c in checks)}\n"
     text += f"REPORT_PENDING={sum(c['status'] == 'UNVERIFIED' for c in checks)}\n"
     text += f"FINAL: {report['final']}\n"
-    if report['final'] == 'READY':
-        text += 'Welcome asyraf to Arch Linux\n'
-    else:
+    if report['final'] != 'READY':
         text += 'ARCH_BLUEPRINT=NOT_YET_100_PERCENT_VERIFIED\n'
+    summary = '\nWelcome to Arch Frankenstein\n'
+    summary += 'Hasil: ' + report['final'] + '\n'
+    summary_checks = phases + [c for c in checks if c['name'].startswith('PROVISIONING_ABORT_')] if phases else checks
+    for status, label in (('PASS', 'Berhasil'), ('FAIL', 'Gagal'), ('SKIP', 'Dilewati'),
+                          ('BLOCKED', 'Terblokir'), ('UNVERIFIED', 'Belum dibuktikan')):
+        source = checks if status == 'UNVERIFIED' else summary_checks
+        names = [c['name'].removeprefix('PROVISIONING_') for c in source if c['status'] == status]
+        shown = ', '.join(names[:8]) or '-'
+        if len(names) > 8:
+            shown += f', +{len(names) - 8} lainnya'
+        summary += f'{label} ({len(names)}): {shown}\n'
+    text += summary
     atomic(state / 'installation-report.json', json.dumps(report, indent=2) + '\n')
     atomic(state / 'installation-report.txt', text)
-    print(text, end='')
+    print(summary, end='')
     return report['final'] == 'READY'
 
 

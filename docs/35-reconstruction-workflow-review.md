@@ -335,8 +335,16 @@ dan private `./start plan` mengikat sumber ke satu commit penuh. Sambungan
 identitas/paket/restore/fitur masih dinyatakan dalam `assembly_pending`, sehingga
 mutator lama tidak dijalankan seolah integrasi selesai.
 
-**Berikutnya:** pekerjaan2b, sesuai koreksi operator: ubah pelaksana fase existing
+**Pekerjaan2b:** sesuai koreksi operator, ubah pelaksana fase existing
 untuk mencatat kegagalan, lanjut pekerjaan independen, BLOCKED untuk prasyarat
 gagal, lalu Welcome + ringkasan. Ini satu boundary orchestration/report, sebelum
 pekerjaan3 identitas dan consumer berikutnya. Tidak membangun engine baru atau
 mengulang proof VM/fitur accepted. Input riil dan proof rekonstruksi tetap pending.
+
+
+Hasil pekerjaan2b: pelaksana postboot existing kini memakai worker Bash strict per
+fase dan journal atomic, melanjutkan pekerjaan independen, serta mencatat BLOCKED
+dengan prasyaratnya. Adapter input dan gesture terpisah. Penutup Welcome singkat
+merangkum hasil; laporan lengkap disimpan. Partial mempertahankan pending dan
+belum masuk handoff/reboot sukses. Job4 tetap menutup laporan kegagalan fondasi
+ISO serta panduan operator lengkap. Berikutnya pekerjaan3, input identitas.

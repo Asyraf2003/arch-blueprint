@@ -50,6 +50,16 @@ def post(body):
     return f'source {str(ROOT / "scripts/installer/postboot.sh")!r}\n{body}'
 
 
+POSTBOOT_PHASES = ('packages', 'tpm_enroll', 'payloads', 'input_adapter', 'gesture_adapter',
+                   'guest_session', 'howdy_setup', 'database', 'providers', 'vault_setup',
+                   'recover', 'github_projects', 'external_dependencies',
+                   'payload_verification', 'post_update_snapshot')
+
+
+def phase_stubs():
+    return '\n'.join(f'{name}() {{ echo {name} >> "$STATE/phases"; }}' for name in POSTBOOT_PHASES)
+
+
 DISK_MOCKS = '''
 DISK=/dev/blueprint-test
 is_block() { :; }
@@ -442,18 +452,20 @@ continue_iso
             self.assertNotIn('TOKEN_SENTINEL', (target / '.git/config').read_text())
             self.assertEqual(git('-C', str(target), 'fsck', '--full'), '')
 
-    def test_postboot_failure_stops_before_any_later_phase(self):
+    def test_package_failure_continues_tpm_and_blocks_package_dependents(self):
         with tempfile.TemporaryDirectory() as td:
             (Path(td) / 'pending').touch()
             p = shell(post(f'''
 STATE={td!r}
+{phase_stubs()}
 packages() {{ return 57; }}
-tpm_enroll() {{ echo FALSE_TPM; }}
-payloads() {{ echo FALSE_PAYLOADS; }}
 install_resume
 '''))
             self.assertEqual(p.returncode, 57, p.stderr)
-            self.assertNotIn('FALSE_', p.stdout)
+            self.assertEqual((Path(td) / 'phases').read_text().splitlines(), ['tpm_enroll'])
+            data = json.loads((Path(td) / 'installation-report.json').read_text())
+            self.assertTrue(any(c['status'] == 'BLOCKED' for c in data['phases']))
+            self.assertIn('Welcome to Arch Frankenstein', p.stdout)
             self.assertTrue((Path(td) / 'pending').exists())
 
 
@@ -634,7 +646,7 @@ class FinalReport(unittest.TestCase):
                 checks = self.all_checks() + [{'category': category, 'name': 'missing', 'status': status}]
                 self.assertEqual(report.summarize(checks)['final'], final)
 
-    def test_reports_private_and_welcome_only_when_ready(self):
+    def test_reports_private_with_welcome_and_honest_readiness(self):
         with tempfile.TemporaryDirectory() as td:
             state = Path(td)
             findings = state / 'findings'
@@ -645,7 +657,7 @@ class FinalReport(unittest.TestCase):
                     self.assertEqual(report.write(findings, state), complete)
                 for suffix in ('txt', 'json'):
                     self.assertEqual((state / f'installation-report.{suffix}').stat().st_mode & 0o777, 0o600)
-                self.assertEqual('Welcome asyraf to Arch Linux' in (state / 'installation-report.txt').read_text(), complete)
+                self.assertIn('Welcome to Arch Frankenstein', (state / 'installation-report.txt').read_text())
 
     def test_duplicate_evidence_refused(self):
         with tempfile.TemporaryDirectory() as td:
@@ -979,13 +991,14 @@ class AutomaticHandoff(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             (Path(td) / 'pending').touch()
             p = shell(post(f'''STATE={td!r}
+{phase_stubs()}
 packages() {{ fail 'Missing recovery input'; }}
 install_resume
 '''))
             self.assertEqual(p.returncode, 1)
             data = json.loads((Path(td) / 'installation-report.json').read_text())
             self.assertEqual(data['final'], 'FAILED')
-            self.assertIn('PHASE=packages', p.stderr)
+            self.assertIn('PHASE=packages STATUS=FAIL', p.stdout)
             self.assertTrue((Path(td) / 'pending').exists())
 
     def test_mock_postboot_stages_handoff_and_retries_interrupted_finalization(self):
@@ -995,8 +1008,7 @@ install_resume
             state.mkdir(parents=True)
             (state / 'pending').touch()
             (home / '.bash_profile.canonical').write_text('canonical staged profile\n')
-            phases = ('packages', 'tpm_enroll', 'payloads', 'guest_session', 'howdy_setup',
-                      'database', 'providers', 'vault_setup', 'recover', 'github_projects')
+            phases = POSTBOOT_PHASES
             definitions = '\n'.join(f'{name}() {{ echo {name} >> "$STATE/phases"; }}' for name in phases)
             p = shell(post(f'''
 HOME={str(home)!r}
@@ -1129,13 +1141,14 @@ first_session
             (state / 'pending').touch()
             p = shell(post(f'''
 STATE={td!r}
+{phase_stubs()}
 packages() {{ local password=SECRET_SENTINEL; return 57; }}
 install_resume
 '''))
             self.assertEqual(p.returncode, 57)
             data = json.loads((state / 'installation-report.json').read_text())
             self.assertEqual(data['final'], 'FAILED')
-            self.assertIn({'category': 'PACKAGES', 'name': 'PROVISIONING_packages', 'status': 'FAIL'}, data['checks'])
+            self.assertIn({'category': 'PACKAGES', 'name': 'PROVISIONING_packages', 'status': 'FAIL', 'reason': 'exit:57'}, data['checks'])
             self.assertNotIn('SECRET_SENTINEL', p.stdout + p.stderr + json.dumps(data))
             self.assertTrue((state / 'pending').exists())
 
@@ -1174,7 +1187,7 @@ verify_report
             self.assertEqual(p.returncode, 73)
             data = json.loads((state / 'installation-report.json').read_text())
             self.assertEqual(data['final'], 'PARTIAL')
-            self.assertNotIn('Welcome', (state / 'installation-report.txt').read_text())
+            self.assertIn('Welcome to Arch Frankenstein', (state / 'installation-report.txt').read_text())
 
     def test_report_context_whitelists_identifiers_and_hashes_only(self):
         with tempfile.TemporaryDirectory() as td:
