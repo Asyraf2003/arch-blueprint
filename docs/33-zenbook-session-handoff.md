@@ -46,8 +46,8 @@ input/check menyiapkan input lokal. Tidak ada input riil yang diimpor agen.
 Pekerjaan2 memilih SATU installer existing: install + scripts/installer dari
 one-command-clean-installer@a8af926. Kandidat install.sh tidak digabungkan.
 Private start plan mengambil commit penuh yang dipin lalu memanggil describe,
-tanpa deploy. Assembly identitas/paket/private/fitur belum selesai; run belum
-memulai instalasi. Bukti dan SHA publikasi terbaru lihat checkpoint TERATAS.
+tanpa deploy. Pada checkpoint pekerjaan2, assembly identitas/paket/private/fitur
+belum selesai. Bukti dan SHA publikasi terbaru lihat checkpoint TERATAS.
 81 tes installer +14 source bridge +14 input lokal PASS. Proof VM native
 boot/resume kandidat digunakan ulang sesuai cakupannya, tidak diulang dan
 bukan bukti rekonstruksi feature tree baru atau Ventoy/perangkat fisik.
@@ -59,9 +59,15 @@ gunakan transport native yang sudah terbukti. Jangan meminta login/permission
 ulang atau mengekstrak token untuk audit tanpa sebab baru.
 
 PEKERJAAN BERIKUTNYA
-Pekerjaan3–5 CLOSED. Blueprint Issue126/PR127 merged ke feature stack; private
-Issue11/PR12 merged ke main. Private pind9e1154 (SHA lengkap di checkpoint).
-Installer127 +private37 CI PASS. Target disposable pekerjaan4 membuktikan password
+Pekerjaan3–6 CLOSED. Terbaru blueprint Issue128/PR129 merged ke feature stack
+(source175d62c, merge4503ab0); private Issue13/PR14 merged ke main64ed8ca.
+Private pin175d62c3af9e53fc6a37f759482c881b628ed0de. Checklist utama6/15=40%,
+bukan estimasi usaha/waktu karena pekerjaan11 mempunyai beberapa owner terpisah.
+Log eksekusi CI144 installer +39 privat PASS. Metadata check GitHub masih QUEUED
+pada publikasi meskipun log selesai; merge normal memakai expected SHA berhasil,
+tanpa admin/check override. Bukan klaim badge check completed. Rincian di checkpoint.
+Bukti pekerjaan4/5 berikut dipakai ulang, tanpa sweep paket/boot/fitur tambahan.
+Target disposable pekerjaan4 membuktikan password
 root/user/guest, akun/home/UID/GID alternatif, handoff privat, UKI bertanda tangan,
 SecureBoot=1/SetupMode=0, login biasa → private continue, dan enrollment TPM PCR7.
 Poweroff penuh → QEMU baru dengan disk/TPM/firmware yang sama membuka disk tanpa
@@ -82,14 +88,26 @@ packages menolak journal/source lama; proof memanggil fungsi paket sebagai user
 normal dari source bersih tanpa memalsukan journal7b. Welcome tetap PARTIAL dan
 workstation BLOCKED. Lihat cakupan fixture dan proof path di checkpoint.
 
-Berikutnya pekerjaan6 SAJA: materialisasi fresh-file dari owner/payload map existing.
-Absent→create, sama→reuse, drift→preserve/refuse; mode/owner/identitas, receipt dan
-rollback dibuktikan di home/root disposable. Pertahankan tujuan ds/secure-launch
-dan overlay W-a AppFlowy/helpme pada PC acuan. Jangan mulai service/Vault/SSH/fitur/
-provider/sesi sekaligus. Tidak perlu rahasia riil untuk fixture. PC acuan, input
-riil dan data vault tidak diubah. VM/helpers pekerjaan4/5 sudah dihentikan; bukti
-dan artefak disimpan pada path di checkpoint. Jangan ulang tes paket/boot/feature
-accepted tanpa perubahan dependency/source yang benar-benar relevan.
+Pekerjaan6 membuktikan53 file native di root/home kosong dan akun alternatif
+frank2401:2402. Absent→create, exact byte/mode/owner→reuse, drift→preserve/refuse.
+Receipt memakai hasil rendered; ds0755 dan secure-launch0711 di .local/bin,
+CLI lain di bin. Handoff privat/PAM/Howdy dan state layanan tidak berubah.
+Rollback native/skeleton, overlay refusal, partial write serta SIGKILL recovery
+PASS; staging tercatat dibersihkan sesuai inode. Reapply exact menjaga inode dan
+journal rollback. Entry files menolak source journal fondasi lama tanpa menulis
+ulang journal; proof scoped phase/worker bukan alur panduan penuh. Lihat batas dan
+lokasi bukti di checkpoint. VM/helpers pekerjaan6 sudah dihentikan; disk dan bukti
+tersimpan. Jangan ulang proof file/paket/boot/fitur accepted tanpa sebab baru.
+
+Berikutnya pekerjaan7 SAJA: lengkapi layanan native dasar pada target disposable.
+Network/time/DNS, storage/power/maintenance dan PipeWire/WirePlumber mengikuti owner
+serta kebijakan accepted. Jangan enable template/static unit membabi buta, reset
+network/container lain, atau mencampur mode PC dengan ordinary services. Pemulihan
+mencatat konfigurasi/drop-in dan enablement milik pekerjaan tersebut. Bukan job
+Vault/SSH/asset/PAM/provider/sesi sekaligus, dan belum perlu input rahasia riil.
+Pekerjaan14 harus mengikat transisi pending handoff→canonical profile dan receipt
+payload; pekerjaan6 belum membuktikan transisi integrasi akhir itu. Panduan tunggal
+privat/final acceptance tetap menjadi pekerjaan15 setelah dependensi tersambung.
 
 TETAP DIBAWA
 - Source fitur belum terintegrasi seluruhnya ke main. Jangan mengklaim clone-main
