@@ -76,7 +76,7 @@ POSTBOOT_PHASES = ('packages', 'tpm_enroll', 'payloads', 'service_network', 'ser
                    'vault_backup', 'vault_client', 'vault_setup',
                    'recovery_ready', 'recovery_vault_ready', 'recovery_ssh_file', 'recovery_ssh_agent', 'recovery_ssh_auth', 'recovery_user_rclone',
                    'recovery_root_rclone', 'recover', 'keyring_ready', 'keyring_files', 'keyring_reseal',
-                   'keyring_activate', 'keyring_complete', 'asset_wallpaper', 'asset_fokus', 'asset_audio', 'github_projects', 'external_dependencies',
+                   'keyring_activate', 'keyring_complete', 'asset_wallpaper', 'asset_fokus', 'asset_audio', 'asset_ocr', 'github_projects', 'external_dependencies',
                    'payload_verification', 'post_update_snapshot')
 
 

@@ -34,7 +34,7 @@ HELP
 mode=${1:-auto}
 case "$mode" in
     help|-h|--help) usage; exit 0 ;;
-    auto|apply|install|describe|check|plan|resume|verify|foundation|resume-foundation|packages|files|files-rollback|services|services-rollback|vault|recovery|keyring|wallpaper|fokus|audio) ;;
+    auto|apply|install|describe|check|plan|resume|verify|foundation|resume-foundation|packages|files|files-rollback|services|services-rollback|vault|recovery|keyring|wallpaper|fokus|audio|ocr) ;;
     *) usage >&2; exit 64 ;;
 esac
 if [[ $mode != verify && $# -gt 1 ]] || [[ $mode == verify && ( $# -gt 2 || ( $# -eq 2 && $2 != --accept ) ) ]]; then
@@ -46,7 +46,7 @@ fi
 # The selected implementation is being connected to the newer feature tree.
 # Do not dispatch its old mutators before the dependent reconstruction jobs close.
 case "$mode" in
-    wallpaper|fokus|audio)
+    wallpaper|fokus|audio|ocr)
         python3 "$REPO/scripts/installer/source.py" require-asset "$mode"
         export ARCH_BLUEPRINT_ASSET=1
         ;;
