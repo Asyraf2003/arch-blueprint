@@ -32,6 +32,8 @@ class SourceContract(unittest.TestCase):
         self.assertEqual(data['implementation'], 'one-command-clean-installer')
         self.assertEqual(data['failure_policy'], 'continue-independent-and-summarize')
         self.assertFalse(data['workstation_proven'])
+        self.assertTrue(data['foundation_connected'])
+        self.assertNotIn('iso-boot-resume', data['assembly_pending'])
         self.assertNotIn('independent-phase-report', data['assembly_pending'])
         self.assertNotIn('target-identity-inputs', data['assembly_pending'])
         self.assertTrue(data['assembly_pending'])

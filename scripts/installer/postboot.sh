@@ -80,11 +80,11 @@ tpm_enroll() {
     device=$(sudo cryptsetup status cryptroot | awk '/^[[:space:]]*device:/ {print $2; exit}')
     [[ -b $device ]] || fail 'Cannot identify the active encrypted root partition'
     [[ $(sudo blkid -s TYPE -o value "$device") == crypto_LUKS ]] || fail 'Refusing non-LUKS TPM enrollment'
-    printf 'The existing LUKS passphrase remains your offline recovery method.\n'
+    printf 'The existing LUKS passphrase remains available in your private recovery repository.\n'
     local ok
     read -r -p 'Type TPM to enroll the current encrypted root for automatic unlock: ' ok
     [[ $ok == TPM ]] || fail 'TPM enrollment was not authorized'
-    sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 "$device"
+    sudo python3 "$REPO/scripts/installer/bootstrap.py" enroll "$HOME/projects/arch-credentials" "$device"
     sudo cryptsetup luksDump "$device" | grep -q systemd-tpm2 || fail 'TPM token missing after enrollment'
     cat /proc/sys/kernel/random/boot_id > "$STATE/tpm-enrollment-boot-id"
     done_step tpm
@@ -396,7 +396,10 @@ PROFILE
 phase_dependencies() {
     case "$1" in
         # TPM tooling is already installed by the ISO foundation (ISO_EXTRA).
-        packages|tpm_enroll) ;;
+        packages|foundation_boot|foundation_accounts|foundation_private) ;;
+        tpm_enroll)
+            if [[ ${ARCH_BLUEPRINT_FOUNDATION:-0} == 1 ]]; then echo 'foundation_boot foundation_private'; fi
+            ;;
         payloads|guest_session|howdy_setup|database|vault_setup|post_update_snapshot) echo packages ;;
         input_adapter|gesture_adapter|providers|github_projects|external_dependencies) echo 'packages payloads' ;;
         recover) echo 'payloads vault_setup' ;;
@@ -409,10 +412,10 @@ phase_category() {
         packages|providers|database|post_update_snapshot) echo PACKAGES ;;
         tpm_enroll|howdy_setup|recover) echo SECURITY ;;
         payloads|external_dependencies|payload_verification) echo OPENBOX ;;
-        guest_session) echo ACCOUNTS ;;
+        guest_session|foundation_accounts) echo ACCOUNTS ;;
         vault_setup) echo VAULT ;;
         github_projects) echo PROJECTS ;;
-        handoff) echo BOOT ;;
+        handoff|foundation_boot|foundation_private) echo BOOT ;;
         *) echo FEATURES ;;
     esac
 }
@@ -634,18 +637,24 @@ accounts_ok() {
     done
     [[ $(stat -c '%u:%g:%a' "$HOME") == "$TARGET_UID:$TARGET_GID:700" ]]
 }
-guest_no_sudo() {
-    local groups uid gid
+guest_account_ok() {
+    local groups uid gid listing
     groups=$(id -nG guest) || return 1
     [[ $groups != '' ]] || return 1
     if grep -Eq '(^| )(wheel|sudo|docker|disk|storage)( |$)' <<< "$groups"; then return 1; fi
-    if sudo -l -U guest >/dev/null 2>&1; then return 1; fi
+    # Native sudo 1.9.17p2 can return 0 while listing no permission for another
+    # user. Require its explicit negative policy result, not that exit status.
+    listing=$(sudo env LC_ALL=C sudo -l -U guest 2>&1) || :
+    [[ $listing == "User guest is not allowed to run sudo on $TARGET_HOSTNAME." ]] || return 1
     uid=$(id -u guest) || return 1
     gid=$(id -g guest) || return 1
     [[ $(sudo stat -c '%u:%g:%a' /home/guest) == "$uid:$gid:700" ]] || return 1
-    [[ $(sudo stat -c '%u:%g:%a' /home/guest/.config/openbox/rc.xml) == "$uid:$gid:644" ]] || return 1
     sudo -u guest test ! -r "$TARGET_HOME/.ssh/id_ed25519" || return 1
     sudo -u guest test ! -r /root/.config/rclone/rclone.conf
+}
+guest_no_sudo() {
+    guest_account_ok || return 1
+    [[ $(sudo stat -c '%u:%g:%a' /home/guest/.config/openbox/rc.xml) == "$(id -u guest):$(id -g guest):644" ]]
 }
 source_clean() {
     local status
@@ -765,6 +774,8 @@ accept_runtime() {
 }
 # Sourcing exposes functions for isolated tests only and performs no target actions.
 if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return 0; fi
+# shellcheck source=scripts/installer/foundation.sh
+source "$REPO/scripts/installer/foundation.sh"
 # Refuse unrelated installed machines before creating state, locks, or invoking adapters.
 target_context || fail 'Not the recorded encrypted installation target (identity/context mismatch)'
 case ${1:-} in
@@ -772,7 +783,7 @@ case ${1:-} in
         [[ $# -eq 1 ]] || fail 'Usage: bash install check'
         printf 'TARGET_CONTEXT=PASS\n'
         ;;
-    resume|verify)
+    resume|verify|foundation)
         [[ $# -eq 1 || ( $1 == verify && $# -eq 2 && $2 == --accept ) ]] || fail 'Invalid arguments'
         python3 - "$STATE" <<'PYSAFE'
 from pathlib import Path
@@ -785,7 +796,10 @@ PYSAFE
         [[ ! -L $STATE ]] || fail 'State directory cannot be a symlink'
         installer_lock "$STATE/installer.lock"
         trap 'rm -f -- "$STATE"/recovery.* "$STATE"/findings.* "$STATE"/context.*' EXIT
-        if [[ $1 == resume ]]; then
+        if [[ $1 == foundation ]]; then
+            source_clean || fail 'Installer checkout has uncommitted changes'
+            foundation_resume
+        elif [[ $1 == resume ]]; then
             source_clean || fail 'Installer checkout has uncommitted changes'
             install_resume
         else

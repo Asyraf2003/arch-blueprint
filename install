@@ -10,12 +10,14 @@ info() { printf '\n==> %s\n' "$*"; }
 need() { command -v "$1" >/dev/null || fail "Missing command: $1"; }
 usage() {
     cat <<'HELP'
-Usage: bash install [describe|check|plan|resume|verify [--accept]]
+Usage: bash install [describe|check|plan|foundation|resume-foundation|resume|verify [--accept]]
   describe      Source contract only; no root/ISO/hardware/network required
   no arguments   Arch ISO: guided install; installed target: resume or verify
   check          Read-only environment and prerequisite assessment
   plan           Read-only ISO plan; never refreshes databases or writes disks
   resume         ISO: existing ESP journal, never format; target: retry provisioning
+  foundation     ISO: boot foundation only; target: TPM/boot checks, no feature replay
+  resume-foundation  Existing ISO foundation only; never format
   verify         Target: read-only reports; --accept records physical/runtime proof
 Disk erasure requires typing ERASE <selected-device>. No disk is selected by default.
 HELP
@@ -23,7 +25,7 @@ HELP
 mode=${1:-auto}
 case "$mode" in
     help|-h|--help) usage; exit 0 ;;
-    auto|apply|install|describe|check|plan|resume|verify) ;;
+    auto|apply|install|describe|check|plan|resume|verify|foundation|resume-foundation) ;;
     *) usage >&2; exit 64 ;;
 esac
 if [[ $mode != verify && $# -gt 1 ]] || [[ $mode == verify && ( $# -gt 2 || ( $# -eq 2 && $2 != --accept ) ) ]]; then
@@ -35,6 +37,10 @@ fi
 # The selected implementation is being connected to the newer feature tree.
 # Do not dispatch its old mutators before the dependent reconstruction jobs close.
 case "$mode" in
+    foundation|resume-foundation)
+        python3 "$REPO/scripts/installer/source.py" require-foundation
+        export ARCH_BLUEPRINT_FOUNDATION=1
+        ;;
     auto|apply|install|resume|verify)
         python3 "$REPO/scripts/installer/source.py" require-assembled
         ;;
@@ -43,14 +49,15 @@ if [[ -d /run/archiso || $mode == plan || $mode == apply || $mode == install ]];
     # shellcheck source=scripts/installer/iso.sh
     source "$REPO/scripts/installer/iso.sh"
     case "$mode" in
-        auto|apply|install) install_live ;;
+        auto|apply|install|foundation) install_live ;;
         check) check ;;
         plan) show_plan ;;
-        resume) resume_iso ;;
+        resume|resume-foundation) resume_iso ;;
         *) fail 'Boot into the installed target to verify runtime behavior' ;;
     esac
 else
     [[ -f /etc/arch-release ]] || fail 'Boot official Arch ISO or the installed Blueprint target'
     if [[ $mode == auto ]]; then mode=resume; fi
+    if [[ $mode == foundation || $mode == resume-foundation ]]; then mode=foundation; fi
     exec bash "$REPO/scripts/installer/postboot.sh" "$mode" "${@:2}"
 fi
