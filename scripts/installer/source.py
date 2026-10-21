@@ -34,6 +34,7 @@ def describe(root=ROOT):
         'files_connected': not any(x in pending for x in ('iso-boot-resume', 'native-aur-local-packages', 'fresh-file-materialization')),
         'services_connected': not any(x in pending for x in ('iso-boot-resume', 'native-aur-local-packages', 'fresh-file-materialization', 'native-services')),
         'vault_connected': not any(x in pending for x in ('iso-boot-resume', 'native-aur-local-packages', 'fresh-file-materialization', 'native-services', 'two-repository-vault-recovery')),
+        'keyring_connected': not any(x in pending for x in ('iso-boot-resume', 'native-aur-local-packages', 'fresh-file-materialization', 'native-services', 'two-repository-vault-recovery', 'ssh-rclone-keyring-recovery', 'native-keyring-recovery')),
         'recovery_connected': not any(x in pending for x in ('iso-boot-resume', 'native-aur-local-packages', 'fresh-file-materialization', 'native-services', 'two-repository-vault-recovery', 'ssh-rclone-keyring-recovery', 'ssh-rclone-recovery')),
         'workstation_proven': False,
     }
@@ -46,16 +47,18 @@ def main(args=None):
         if args == ['describe']:
             print(json.dumps(data, sort_keys=True))
             return 0
-        if args in (['require-assembled'], ['require-foundation'], ['require-packages'], ['require-files'], ['require-services'], ['require-vault'], ['require-recovery']):
+        if args in (['require-assembled'], ['require-foundation'], ['require-packages'], ['require-files'], ['require-services'], ['require-vault'], ['require-recovery'], ['require-keyring']):
             boundaries = ('iso-boot-resume',)
-            if args in (['require-packages'], ['require-files'], ['require-services'], ['require-vault'], ['require-recovery']):
+            if args in (['require-packages'], ['require-files'], ['require-services'], ['require-vault'], ['require-recovery'], ['require-keyring']):
                 boundaries += ('native-aur-local-packages',)
-            if args in (['require-files'], ['require-services'], ['require-vault'], ['require-recovery']):
+            if args in (['require-files'], ['require-services'], ['require-vault'], ['require-recovery'], ['require-keyring']):
                 boundaries += ('fresh-file-materialization',)
-            if args in (['require-services'], ['require-vault'], ['require-recovery']):
+            if args in (['require-services'], ['require-vault'], ['require-recovery'], ['require-keyring']):
                 boundaries += ('native-services',)
-            if args in (['require-vault'], ['require-recovery']):
+            if args in (['require-vault'], ['require-recovery'], ['require-keyring']):
                 boundaries += ('two-repository-vault-recovery',)
+            if args == ['require-keyring']:
+                boundaries += ('ssh-rclone-keyring-recovery', 'native-keyring-recovery')
             if args == ['require-recovery']:
                 boundaries += ('ssh-rclone-keyring-recovery', 'ssh-rclone-recovery')
             pending = data['assembly_pending'] if args == ['require-assembled'] else [x for x in data['assembly_pending'] if x in boundaries]

@@ -2,6 +2,8 @@
 """Fault boundaries plus optional isolated real GNOME/age restart proof."""
 import importlib.machinery
 import importlib.util
+import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -40,6 +42,32 @@ class FaultTests(unittest.TestCase):
                     self.h.daemon()
                 execute.assert_not_called()
 
+    def test_private_age_envelope_recovers_without_tty_and_keeps_native_sealing_owner(self):
+        private = self.root / 'private'
+        (private / 'inputs/keyring').mkdir(parents=True)
+        (private / 'inputs/vault').mkdir()
+        recovery = self.root / 'recovery.age'
+        recovery.write_bytes(b'DUMMY_NATIVE_AGE_ENVELOPE')
+        identity = private / 'inputs/vault/identity.txt'
+        identity.write_bytes(b'DUMMY_NATIVE_IDENTITY')
+        (private / 'inputs/keyring/manifest.json').write_text(json.dumps({'schema': 1,
+            'envelope': 'private-age-identity-v1', 'recovery_sha256': hashlib.sha256(recovery.read_bytes()).hexdigest()}))
+        with patch.dict(os.environ, {'ARCH_BLUEPRINT_CREDENTIALS_DIR': str(private)}), \
+                patch.object(self.r, 'preflight'), patch.object(self.r, 'RECOVERY', recovery), \
+                patch.object(self.r.sys.stdin, 'isatty', return_value=False), \
+                patch.object(self.r.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, b'a' * 64)) as native, \
+                patch.object(self.r, 'seal') as seal:
+            self.r.recover()
+        self.assertIn(str(identity), native.call_args.args[0])
+        seal.assert_called_once_with(b'a' * 64, replace=True)
+
+    def test_legacy_ssh_recovery_keeps_its_tty_requirement(self):
+        with patch.dict(os.environ, {}, clear=True), patch.object(self.r, 'preflight'), \
+                patch.object(self.r, 'RECOVERY', self.root / 'unused.age'), \
+                patch.object(self.r.sys.stdin, 'isatty', return_value=False):
+            with self.assertRaisesRegex(RuntimeError, 'operator TTY'):
+                self.r.recover()
+
     def test_default_session_or_locked_is_not_accepted(self):
         for alias, locked in [('o "/"', 'b false'),
                               ('o "/org/freedesktop/secrets/collection/session"', 'b false'),
@@ -57,9 +85,20 @@ class FaultTests(unittest.TestCase):
 
     def test_transient_items_prevent_restart(self):
         with patch.object(self.r.provider, 'bus', side_effect=[
+            'b true',
             'ao 1 "/org/freedesktop/secrets/collection/session"',
             'ao 1 "/org/freedesktop/secrets/collection/session/1"']):
             with self.assertRaisesRegex(RuntimeError, 'transient items'):
+                self.r.require_empty_session()
+
+    def test_fresh_absent_provider_allows_native_start_without_querying_collections(self):
+        with patch.object(self.r.provider, 'bus', return_value='b false') as query:
+            self.r.require_empty_session()
+        self.assertEqual(query.call_count, 1)
+
+    def test_missing_session_bus_is_not_mistaken_for_an_empty_provider(self):
+        with patch.object(self.r.provider, 'bus', return_value=''):
+            with self.assertRaisesRegex(RuntimeError, 'session bus ownership'):
                 self.r.require_empty_session()
 
     def test_target_symlinks_and_overwrite_refused(self):

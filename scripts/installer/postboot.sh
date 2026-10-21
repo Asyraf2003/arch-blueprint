@@ -51,6 +51,8 @@ source "$REPO/scripts/installer/packages.sh"
 source "$REPO/scripts/installer/vault.sh"
 # shellcheck source=scripts/installer/recovery.sh
 source "$REPO/scripts/installer/recovery.sh"
+# shellcheck source=scripts/installer/keyring.sh
+source "$REPO/scripts/installer/keyring.sh"
 tpm_enroll() {
     if tpm_token_ok; then
         if [[ ! -f $STATE/tpm-enrollment-boot-id ]]; then
@@ -389,6 +391,13 @@ phase_dependencies() {
         recovery_ssh_agent) echo recovery_ssh_file ;;
         recovery_ssh_auth) echo recovery_ssh_agent ;;
         recover) echo 'recovery_ssh_auth recovery_user_rclone recovery_root_rclone' ;;
+        keyring_ready)
+            if [[ ${ARCH_BLUEPRINT_KEYRING:-0} != 1 ]]; then echo 'packages payloads'; fi
+            ;;
+        keyring_files) echo keyring_ready ;;
+        keyring_reseal) echo keyring_files ;;
+        keyring_activate) echo keyring_reseal ;;
+        keyring_complete) echo keyring_activate ;;
         payload_verification) echo payloads ;;
         *) return 1 ;;
     esac
@@ -396,7 +405,7 @@ phase_dependencies() {
 phase_category() {
     case "$1" in
         packages|package_*|files_packages_ready|providers|database|post_update_snapshot) echo PACKAGES ;;
-        tpm_enroll|howdy_setup|recover|recovery_*) echo SECURITY ;;
+        tpm_enroll|howdy_setup|recover|recovery_*|keyring_*) echo SECURITY ;;
         payloads|external_dependencies|payload_verification) echo OPENBOX ;;
         services_ready|service_*) echo FEATURES ;;
         guest_session|foundation_accounts) echo ACCOUNTS ;;
@@ -515,6 +524,7 @@ install_resume() {
         guest_session howdy_setup database providers vault_ready vault_source vault_packages \
         vault_provider vault_restore vault_server vault_tailnet vault_backup vault_client vault_setup \
         recovery_ready recovery_vault_ready recovery_ssh_file recovery_ssh_agent recovery_ssh_auth recovery_user_rclone recovery_root_rclone recover \
+        keyring_ready keyring_files keyring_reseal keyring_activate keyring_complete \
         github_projects external_dependencies payload_verification post_update_snapshot; do
         run_phase "$phase"
     done
@@ -766,7 +776,7 @@ case ${1:-} in
         [[ $# -eq 1 ]] || fail 'Usage: bash install check'
         printf 'TARGET_CONTEXT=PASS\n'
         ;;
-    resume|verify|foundation|packages|files|files-rollback|services|services-rollback|vault|recovery)
+    resume|verify|foundation|packages|files|files-rollback|services|services-rollback|vault|recovery|keyring)
         [[ $# -eq 1 || ( $1 == verify && $# -eq 2 && $2 == --accept ) ]] || fail 'Invalid arguments'
         python3 - "$STATE" <<'PYSAFE'
 from pathlib import Path
@@ -779,7 +789,10 @@ PYSAFE
         [[ ! -L $STATE ]] || fail 'State directory cannot be a symlink'
         installer_lock "$STATE/installer.lock"
         trap 'rm -f -- "$STATE"/recovery.* "$STATE"/findings.* "$STATE"/context.*' EXIT
-        if [[ $1 == recovery ]]; then
+        if [[ $1 == keyring ]]; then
+            source_clean || fail 'Installer checkout has uncommitted changes'
+            keyring_resume
+        elif [[ $1 == recovery ]]; then
             source_clean || fail 'Installer checkout has uncommitted changes'
             recovery_resume
         elif [[ $1 == vault ]]; then

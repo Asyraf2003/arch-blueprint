@@ -23,8 +23,8 @@ stdin instead; native isolated restart proof includes a stored dummy item.
 | `~/bin/.keyring/helper` | Materialized executable,0755 |
 | `~/.config/systemd/user/gnome-keyring-daemon.service.d/10-blueprint-tpm.conf` | Materialized native drop-in,0644 |
 | `/etc/credstore.encrypted/zenbook-keyring.cred` | Root0600 TPM ciphertext; private, never Git |
-| `~/.local/share/keyrings/` | Native encrypted vault/generated private state; never Git |
-| `~/.local/state/arch-blueprint/keyring/recovery.age` | Private0600 armored encrypted recovery, never Git |
+| `~/.local/share/keyrings/` | Native encrypted vault/generated private state; explicit export to the approved private credentials repo, never blueprint |
+| `~/.local/state/arch-blueprint/keyring/recovery.age` | Private0600 armored recovery; explicit private recovery input, never blueprint |
 
 `age` and `gnome-keyring` are existing installed native packages. `age` is added
 to the native manifest so recovery is also available after reconstruction.
@@ -77,11 +77,26 @@ application secrets or decrypts the TPM credential.
 
 ## Recovery before reinstall, TPM clear or replacement
 
+The latest operator policy selects the private credentials README as the sole
+guide. Its `./start keyring-input` explicitly exports native encrypted files and
+re-envelopes the unchanged independent vault password to the already-selected
+private age identity. The previous recovery ciphertext is retained privately;
+the source daemon/vault/password are unchanged. The agent does not run that export
+as an audit. A target uses bounded `./start keyring`: hash-checked import, native
+recover/reseal and apply. Native application writes are preserved after provider
+handoff. No setup over an existing vault or extra external store is required.
+
+When ARCH_BLUEPRINT_CREDENTIALS_DIR selects a valid prepared manifest, recover
+uses that private age identity without a TTY. Outside that explicit path the
+existing SSH-recipient/TTY recovery below remains available. A missing user bus
+is an error; an absent Secret Service is a valid fresh-target state and native
+apply starts the package-owned provider. An existing provider still must have no
+transient session items before restart.
+
 Keep **both** the encrypted native `~/.local/share/keyrings/` directory and
-`recovery.age` outside this disk, using the already accepted private backup owner.
-The armored recovery file can be a Bitwarden Secure Note named
-`zenbook-keyring-recovery.age`; do not paste it into an Issue or commit it.
-External backup is an operator/private recovery task, not silently assumed done.
+`recovery.age` in the two approved private recovery repositories. Prepared input
+is an explicit operator action; it is not silently assumed done. Never put their
+contents in a public blueprint or Issue.
 The existing SSH private key and its known passphrase must remain independently
 recoverable through the accepted Bitwarden path (`docs/19-private-recovery.md`).
 
