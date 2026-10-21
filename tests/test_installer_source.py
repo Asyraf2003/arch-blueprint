@@ -33,6 +33,8 @@ class SourceContract(unittest.TestCase):
         self.assertEqual(data['failure_policy'], 'continue-independent-and-summarize')
         self.assertFalse(data['workstation_proven'])
         self.assertTrue(data['foundation_connected'])
+        self.assertTrue(data['packages_connected'])
+        self.assertNotIn('native-aur-local-packages', data['assembly_pending'])
         self.assertNotIn('iso-boot-resume', data['assembly_pending'])
         self.assertNotIn('independent-phase-report', data['assembly_pending'])
         self.assertNotIn('target-identity-inputs', data['assembly_pending'])
