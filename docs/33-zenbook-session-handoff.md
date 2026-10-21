@@ -58,13 +58,15 @@ gunakan jalur API yang terbukti, jangan meminta login/permission ulang tanpa
 sebab. Temporary auth config jangan dicetak dan hapus setelah dipakai.
 
 PEKERJAAN BERIKUTNYA
-Tuntaskan publikasi/pin/proof pekerjaan2 bila checkpoint masih menyebut pending.
-Sesudah itu pekerjaan2b: ubah pelaksana fase dan report EXISTING supaya kegagalan
-komponen tidak menghentikan cabang independen, dependensi gagal BLOCKED, dan
-Welcome merangkum hasil. Jangan membuat engine baru. Lalu pekerjaan3 identitas
-sesuai docs35. Jangan jalankan installer pada workstation acuan atau membuka
-paket/fitur/VPN sebagai banyak pekerjaan paralel. Input riil yang belum tersedia
-tidak memblokir pekerjaan code/fixture yang independen.
+Lihat checkpoint TERATAS untuk publication/pin pekerjaan2b. Pelaksana postboot
+existing sudah diubah: strict worker per fase, journal atomic, lanjut independen,
+BLOCKED untuk prasyarat gagal, dan ringkasan Welcome. 23 tes terarah lokal PASS.
+Partial mempertahankan pending; tidak masuk handoff/reboot sukses. ISO/foundation
+report/guide tetap boundary pekerjaan4, bukan dibuktikan oleh postboot fixtures.
+Tuntaskan publikasi/pin bila checkpoint menyebut pending, lalu pekerjaan3 input
+identitas sesuai docs35. Jangan jalankan installer pada workstation acuan atau
+membuka paket/fitur/VPN sebagai banyak pekerjaan paralel. Input riil yang belum
+tersedia tidak memblokir pekerjaan code/fixture yang independen.
 
 TETAP DIBAWA
 - Source fitur belum terintegrasi seluruhnya ke main. Jangan mengklaim clone-main

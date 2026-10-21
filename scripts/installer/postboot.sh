@@ -11,7 +11,7 @@ ROOT_STATE=/var/lib/arch-blueprint-install
 say() { printf '\n==> %s\n' "$*"; }
 fail() {
     printf 'POSTBOOT=FAIL: %s\n' "$*" >&2
-    if [[ -n ${CURRENT_PHASE:-} ]]; then provisioning_failed 1; fi
+    if [[ -n ${CURRENT_PHASE:-} && ${IN_PHASE_WORKER:-0} != 1 ]]; then provisioning_failed 1; fi
     exit 1
 }
 done_step() { atomic_value "$STATE/$1.done" "$(git -C "$REPO" rev-parse HEAD)"; }
@@ -94,12 +94,18 @@ payloads() {
     say 'Materialize canonical workstation payloads'
     python3 "$REPO/scripts/installer/payloads.py" apply
     sudo visudo -c
-    bash "$REPO/desired/host/zenbook/input/reconcile.sh" apply
-    bash "$REPO/desired/host/zenbook/gesture/reconcile.sh" apply
     systemctl --user daemon-reload
     install -d -m 0700 "$HOME/.config/arch-blueprint"
     bash "$REPO/pilot/local-workflow-scripts.sh" record-current
     done_step payloads
+}
+input_adapter() { bash "$REPO/desired/host/zenbook/input/reconcile.sh" apply; }
+gesture_adapter() { bash "$REPO/desired/host/zenbook/gesture/reconcile.sh" apply; }
+external_dependencies() { python3 "$REPO/scripts/installer/external.py" apply; }
+payload_verification() { python3 "$REPO/scripts/installer/payloads.py" verify; }
+post_update_snapshot() {
+    pacman -Q | sha256sum | cut -d ' ' -f1 > "$STATE/post-update-packages.sha256"
+    cat /proc/sys/kernel/random/boot_id > "$STATE/post-update-boot-id"
 }
 guest_session() {
 
@@ -386,25 +392,77 @@ fi
 PROFILE
     chmod 0644 "$HOME/.bash_profile"
 }
-run_phase() {
-    CURRENT_PHASE=$1
+phase_dependencies() {
     case "$1" in
-        packages|providers|database) CURRENT_CATEGORY=PACKAGES ;;
-        tpm_enroll|howdy_setup|recover) CURRENT_CATEGORY=SECURITY ;;
-        payloads) CURRENT_CATEGORY=OPENBOX ;;
-        guest_session) CURRENT_CATEGORY=ACCOUNTS ;;
-        vault_setup) CURRENT_CATEGORY=VAULT ;;
-        github_projects) CURRENT_CATEGORY=PROJECTS ;;
-        *) CURRENT_CATEGORY=FEATURES ;;
+        # TPM tooling is already installed by the ISO foundation (ISO_EXTRA).
+        packages|tpm_enroll) ;;
+        payloads|guest_session|howdy_setup|database|vault_setup|post_update_snapshot) echo packages ;;
+        input_adapter|gesture_adapter|providers|github_projects|external_dependencies) echo 'packages payloads' ;;
+        recover) echo 'payloads vault_setup' ;;
+        payload_verification) echo payloads ;;
+        *) return 1 ;;
     esac
-    "$1"
+}
+phase_category() {
+    case "$1" in
+        packages|providers|database|post_update_snapshot) echo PACKAGES ;;
+        tpm_enroll|howdy_setup|recover) echo SECURITY ;;
+        payloads|external_dependencies|payload_verification) echo OPENBOX ;;
+        guest_session) echo ACCOUNTS ;;
+        vault_setup) echo VAULT ;;
+        github_projects) echo PROJECTS ;;
+        handoff) echo BOOT ;;
+        *) echo FEATURES ;;
+    esac
+}
+record_phase() {
+    local phase=$1 status=$2 reason=$3 previous
+    PHASE_RESULTS[$phase]=$status
+    previous=$(cat "$STATE/provisioning.tsv")
+    atomic_value "$STATE/provisioning.tsv" "${previous:+$previous$'\n'}$(phase_category "$phase")"$'\t'"PROVISIONING_$phase"$'\t'"$status"$'\t'"$reason"
+    printf 'PHASE=%s STATUS=%s REASON=%s\n' "$phase" "$status" "$reason"
+}
+run_phase() {
+    local phase=$1 dependency blocked='' result dependencies
+    CURRENT_PHASE=$phase
+    CURRENT_CATEGORY=$(phase_category "$phase")
+    dependencies=$(phase_dependencies "$phase")
+    for dependency in $dependencies; do
+        if [[ ${PHASE_RESULTS[$dependency]:-UNVERIFIED} != PASS ]]; then
+            blocked+=${blocked:+,}$dependency
+        fi
+    done
+    if [[ -n $blocked ]]; then
+        record_phase "$phase" BLOCKED "requires:$blocked"
+        return 0
+    fi
+    # No if/! context: a fresh strict subshell must retain errexit inside the
+    # phase. Only the parent collects its status and continues independent work.
+    trap - ERR
+    set +e
+    (
+        trap - INT TERM
+        set -Eeuo pipefail
+        IN_PHASE_WORKER=1
+        "$phase"
+    )
+    result=$?
+    set -e
+    trap 'provisioning_failed "$?"' ERR
+    if ((result == 130 || result == 143)); then provisioning_failed "$result"; fi
+    if ((result)); then
+        record_phase "$phase" FAIL "exit:$result"
+        if ((FIRST_PHASE_FAILURE == 0)); then FIRST_PHASE_FAILURE=$result; fi
+    else
+        record_phase "$phase" PASS complete
+    fi
 }
 provisioning_failed() {
     local result=$1 findings
     trap - ERR INT TERM
     set +e
     findings=$(mktemp "$STATE/findings.XXXXXXXX")
-    printf '%s\tPROVISIONING_%s\tFAIL\n' "${CURRENT_CATEGORY:-FEATURES}" "${CURRENT_PHASE:-UNKNOWN}" > "$findings"
+    printf '%s\tPROVISIONING_ABORT_%s\tFAIL\n' "${CURRENT_CATEGORY:-FEATURES}" "${CURRENT_PHASE:-UNKNOWN}" > "$findings"
     python3 "$REPO/scripts/installer/report.py" "$findings" "$STATE"
     rm -f "$findings"
     printf 'PROVISIONING=FAILED PHASE=%s; preserve the target and run bash install resume.\n' "${CURRENT_PHASE:-UNKNOWN}" >&2
@@ -451,29 +509,29 @@ install_resume() {
         return
     fi
     [[ -f $STATE/pending ]] || fail 'No active first-boot installation'
-    # Mutating phases are called directly. Never put them in if/! contexts that
-    # disable Bash errexit inside a function and could stamp a failed phase done.
+    local -A PHASE_RESULTS=()
+    local FIRST_PHASE_FAILURE=0 phase
+    atomic_value "$STATE/provisioning.tsv" ''
+    # Invalidate stale READY before any target mutation, including on interruption.
+    invalidate_report
     trap 'provisioning_failed "$?"' ERR
     trap 'provisioning_failed 130' INT
     trap 'provisioning_failed 143' TERM
-    run_phase packages
-    run_phase tpm_enroll
-    run_phase payloads
-    run_phase guest_session
-    run_phase howdy_setup
-    run_phase database
-    run_phase providers
-    run_phase vault_setup
-    run_phase recover
-    run_phase github_projects
-    CURRENT_PHASE=external_dependencies
-    CURRENT_CATEGORY=OPENBOX
-    python3 "$REPO/scripts/installer/external.py" apply
-    CURRENT_PHASE=payload_verification
-    CURRENT_CATEGORY=OPENBOX
-    python3 "$REPO/scripts/installer/payloads.py" verify
-    pacman -Q | sha256sum | cut -d ' ' -f1 > "$STATE/post-update-packages.sha256"
-    cat /proc/sys/kernel/random/boot_id > "$STATE/post-update-boot-id"
+    for phase in packages tpm_enroll payloads input_adapter gesture_adapter \
+        guest_session howdy_setup database providers vault_setup recover \
+        github_projects external_dependencies payload_verification post_update_snapshot; do
+        run_phase "$phase"
+    done
+    if ((FIRST_PHASE_FAILURE)); then
+        record_phase handoff BLOCKED requires:complete-provisioning
+    fi
+    python3 "$REPO/scripts/installer/report.py" /dev/null "$STATE" || :
+    if ((FIRST_PHASE_FAILURE)); then
+        printf 'PROVISIONING=PARTIAL; independent work finished. Pending state retained for resume.\n' >&2
+        CURRENT_PHASE=''
+        trap - ERR INT TERM
+        return "$FIRST_PHASE_FAILURE"
+    fi
     say 'Provisioning complete; reboot for TPM and real Openbox proof'
     # A durable prepared checkpoint makes interrupted finalization resumable.
     done_step handoff-ready

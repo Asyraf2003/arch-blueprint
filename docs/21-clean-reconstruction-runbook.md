@@ -16,7 +16,8 @@ an exact blueprint commit and uses `install describe` to inspect assembly status
 Pending integration blocks deployment of the old mutators. Latest failure policy:
 record component failures, continue independent work, mark failed dependencies
 BLOCKED, and finish with Welcome plus a short result summary. Partial results
-never imply GREEN. The phase-controller change is the next focused job.
+never imply GREEN. The existing postboot phase controller implements this policy; ISO/foundation
+reporting and downstream integrations remain dependent jobs.
 
 ## Purpose
 
