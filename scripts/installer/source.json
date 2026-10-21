@@ -6,7 +6,8 @@
   "failure_policy": "continue-independent-and-summarize",
   "assets_connected": [
     "wallpaper",
-    "fokus"
+    "fokus",
+    "audio"
   ],
   "assembly_pending": [
     "feature-assets-and-activation",

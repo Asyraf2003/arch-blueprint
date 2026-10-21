@@ -68,7 +68,9 @@ def apply():
     for p in SOURCES+TARGETS:safe(p)
     latest=STATE/'latest.json';known=json.loads(latest.read_text()) if latest.exists() else None
     if any(p.exists() for p in TARGETS):
-        if not known or any(not p.is_file() or sha(p)!=h for p,h in zip(TARGETS,known['after'])):
+        staged=(known is None and TARGETS[0].is_file() and sha(TARGETS[0])==sha(SOURCES[0])
+                and TARGETS[0].stat().st_mode&0o777==0o755 and not any(p.exists() for p in TARGETS[1:]))
+        if not staged and (not known or any(not p.is_file() or sha(p)!=h for p,h in zip(TARGETS,known['after']))):
             raise RuntimeError('target existing/drift belum direview; tidak menimpanya.')
     backup=Path(tempfile.mkdtemp(prefix='backup.',dir=STATE));before=[]
     for i,p in enumerate(TARGETS):
