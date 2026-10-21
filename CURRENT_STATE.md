@@ -2,7 +2,7 @@
 
 Updated: 2026-10-21
 Phase: FIRST FRESH RECONSTRUCTION / PINNED INSTALLER SOURCE CONNECTION
-Status: JOB2 MERGED / JOB2B INDEPENDENT POSTBOOT PHASES VERIFIED / PUBLICATION IN PROGRESS
+Status: JOB2 + JOB2B CLOSED / CI GREEN / NEXT JOB3 IDENTITY INPUT PROPAGATION
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -22,6 +22,18 @@ Operator acceptance clarification21Oct: the credentials-private repository is th
 ## OPERATOR CHECKPOINT — READ THIS FIRST
 
 
+- JOB2 + JOB2B CLOSED21Oct / latest: one selected existing installer is connected to the sole private guide, and postboot now records failed components while continuing independent work. Dependent phases are BLOCKED with reasons; strict phase failure never stamps completion. Input/gesture are separate calls. Welcome always provides a short successful/failed/skipped/blocked/unverified summary; full report retains category/target acceptance. Partial provisioning preserves pending state and has no successful handoff/reboot. Cancellation still stops. Remaining assembly is explicit; no target installation or live feature/package/service/storage mutation was performed.
+
+- FINAL PUBLICATION / PROOF21Oct: blueprint Issue118/PR119 (source ed7fb760635358a7a2f8c5a5b989f9eff2ed22e4) and Issue120/PR121 (source72a2a8f0e7a12a923f6251640096eaa109017245 + test expectation correction b191859c9852a975e5c21cea9ca5510fb73cd45b) are merged into fix/zenbook-caption-latency. Latest merge199d054aeac642a3739d10e73b3842072acd4b2e. Exact b191859 CI:88 installer tests, Bash/Python syntax, ShellCheck, clean-tree check and GitGuardian PASS. Local23 affected phase/handoff/report tests +11 summary refinement +3 corrected source tests PASS; accepted VM/physical/features were not rerun. The first72a2a8f CI failure was only a stale pending-report assertion (87/88 pass), corrected before merge. Private Issue3/PR4 and Issue5/PR6 merged to main, latest7750c11916261d8ad5f486d3e929f599f9f639b1; exact01f8b32bb7e193d3d20441448632646c3fd5c8e5 PR6 input-contract (28 tests) and GitGuardian PASS. Local objects/trees and GitHub signed merges match. Issue118/120 closed explicitly; private issues closed by merged PRs.
+
+- PRIVATE ENTRYPOINT PROOF21Oct: recovery-map now pins full b191859c9852a975e5c21cea9ca5510fb73cd45b. Actual ./start plan reports that revision, SOURCE_CONNECTED, continue-independent policy, nine remaining assembly boundaries and WORKSTATION=NOT_PROVEN; independent-phase-report is no longer pending. Each source revision lives in its own ignored native Git checkout; previous sources retained. Because direct Git DNS is already known blocked in this execution sandbox, these actual code checkouts were populated by local native Git with canonical remote; no real GitHub Git-fetch success in this sandbox is claimed. Native fetch/upgrade/conflict behavior is covered by isolated Git fixtures. Credentials/input values were not imported or changed; vault repo/data unchanged. Real reconstruction is NOT yet proven and run remains gated on remaining integrations.
+
+- NEXT VALID STEP21Oct / latest: job3 of docs35, propagate target identity input to account/sudoers, installer context and affected shell/launcher/Drive consumers. Use default and alternative username/home/UID fixture targets; keep current workstation identities unchanged. No need to ask actual password/token values for this code/fixture boundary. Afterwards job4 closes ISO → boot/resume and includes foundation failure reporting plus the single private guide; postboot tests do not prove Ventoy/ISO/physical behavior. Preserve accepted source/overlay contracts, execute one focused job at a time, and ask unavailable operator inputs only when their consuming boundary needs them.
+
+### Historical checkpoints — superseded where newer entries above disagree
+
+
+
 - JOB2 CLOSED / PUBLICATION21Oct: blueprint Issue118/PR119 merged into the requested feature stack, merge081d3e52c3445718fad76853f471982b7c242cad, sourceed7fb760635358a7a2f8c5a5b989f9eff2ed22e4. Private Issue3/PR4 merged to main f0cff008c0034d20dbd9c8b73b14fc6380ef970b, source9c8742409959a0e26f53c345b77eee71c055fe4c. Both PRs installer/input CI and GitGuardian PASS. Local native commit/tree and imported GitHub signed merges match exact remote hashes. Private recovery-map pins ed7fb760635358a7a2f8c5a5b989f9eff2ed22e4. Actual ./start plan validated that published source and printed SOURCE_CONNECTED/ASSEMBLY_PENDING/NOT_PROVEN with no target probe/deploy. Its ignored cache was populated by local native Git due the already-proven sandbox Git DNS restriction; this is not a claim of actual GitHub Git fetch in this sandbox. Native fetch/upgrade/conflict behavior is covered by isolated fixtures. Selected source and accepted desired payloads are now in one tree; downstream integrations remain explicit.
 
 - JOB2B CI CORRECTION21Oct: source72a2a8f CI ShellCheck/Bash/Python and87/88 installer tests PASS; the only failure was a stale test requiring independent-phase-report to remain pending after it was implemented. Corrected that expectation (report no longer pending, identity still pending);3 affected source-contract tests PASS locally. No runtime implementation changed for this correction. Await revised exact-source CI before merge/pin promotion.
@@ -30,8 +42,6 @@ Operator acceptance clarification21Oct: the credentials-private repository is th
 
 - NEXT VALID STEP21Oct / latest: finish job2b CI/publication and advance the private pin to the reviewed phase-controller revision; then job3 account identity propagation from docs35. Do not collect real secrets or deploy during this code/fixture work. Job4 must also finish ISO/foundation failure reporting and the private ISO-to-boot/resume guide: postboot continuation proof is not a claim that every ISO/storage failure can safely execute dependent stages. Foundation failure blocks dependent mutation; reporting/recovery stays independent.
 
-
-### Historical checkpoints — superseded where newer entries above disagree
 
 - LATEST FAILURE POLICY21Oct: operator explicitly corrects stop-on-error: record each failed component and continue independent work. Mark dependents BLOCKED with the missing prerequisite; do not blindly run them. The final Welcome to Arch Frankenstein includes a short successful/failed/skipped/blocked summary even for partial results. Welcome is not a GREEN certificate. Required failure still prevents full readiness; foundation failure blocks its dependents, not independent reporting/recovery. This supersedes old banner-only-after-success prose and old postboot stop-at-first-failure behavior.
 

@@ -58,15 +58,14 @@ gunakan jalur API yang terbukti, jangan meminta login/permission ulang tanpa
 sebab. Temporary auth config jangan dicetak dan hapus setelah dipakai.
 
 PEKERJAAN BERIKUTNYA
-Lihat checkpoint TERATAS untuk publication/pin pekerjaan2b. Pelaksana postboot
-existing sudah diubah: strict worker per fase, journal atomic, lanjut independen,
-BLOCKED untuk prasyarat gagal, dan ringkasan Welcome. 23 tes terarah lokal PASS.
-Partial mempertahankan pending; tidak masuk handoff/reboot sukses. ISO/foundation
-report/guide tetap boundary pekerjaan4, bukan dibuktikan oleh postboot fixtures.
-Tuntaskan publikasi/pin bila checkpoint menyebut pending, lalu pekerjaan3 input
-identitas sesuai docs35. Jangan jalankan installer pada workstation acuan atau
-membuka paket/fitur/VPN sebagai banyak pekerjaan paralel. Input riil yang belum
-tersedia tidak memblokir pekerjaan code/fixture yang independen.
+Pekerjaan2 dan2b CLOSED: PR119/121 blueprint merged ke feature stack; PR4/6
+credentials merged ke main. Private map pin b191859 (lengkap di checkpoint).
+88 installer CI +28 private CI PASS. Source plan aktual PASS tanpa deploy.
+Selanjutnya pekerjaan3: alirkan input username/home/UID ke consumer sesuai docs35.
+Tidak perlu nilai password/token riil untuk fixture boundary ini. Jangan membuat
+user atau mengubah identitas workstation acuan. ISO/foundation report/guide tetap
+pekerjaan4; postboot fixture bukan proof Ventoy/perangkat fisik. Jangan membuka
+paket/fitur/VPN sebagai banyak pekerjaan paralel atau mengulang proof accepted.
 
 TETAP DIBAWA
 - Source fitur belum terintegrasi seluruhnya ke main. Jangan mengklaim clone-main
