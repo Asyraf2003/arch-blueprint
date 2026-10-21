@@ -4,7 +4,10 @@
   "origin_commit": "a8af92635c3c57e261dd5fd5c9152163294b7f2c",
   "entrypoint": "install",
   "failure_policy": "continue-independent-and-summarize",
-  "assets_connected": ["wallpaper"],
+  "assets_connected": [
+    "wallpaper",
+    "fokus"
+  ],
   "assembly_pending": [
     "feature-assets-and-activation",
     "providers-and-projects",

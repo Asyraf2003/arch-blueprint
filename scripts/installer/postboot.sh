@@ -531,7 +531,7 @@ install_resume() {
         vault_provider vault_restore vault_server vault_tailnet vault_backup vault_client vault_setup \
         recovery_ready recovery_vault_ready recovery_ssh_file recovery_ssh_agent recovery_ssh_auth recovery_user_rclone recovery_root_rclone recover \
         keyring_ready keyring_files keyring_reseal keyring_activate keyring_complete \
-        asset_wallpaper \
+        asset_wallpaper asset_fokus \
         github_projects external_dependencies payload_verification post_update_snapshot; do
         run_phase "$phase"
     done
@@ -783,7 +783,7 @@ case ${1:-} in
         [[ $# -eq 1 ]] || fail 'Usage: bash install check'
         printf 'TARGET_CONTEXT=PASS\n'
         ;;
-    resume|verify|foundation|packages|files|files-rollback|services|services-rollback|vault|recovery|keyring|wallpaper)
+    resume|verify|foundation|packages|files|files-rollback|services|services-rollback|vault|recovery|keyring|wallpaper|fokus)
         [[ $# -eq 1 || ( $1 == verify && $# -eq 2 && $2 == --accept ) ]] || fail 'Invalid arguments'
         python3 - "$STATE" <<'PYSAFE'
 from pathlib import Path
@@ -796,7 +796,7 @@ PYSAFE
         [[ ! -L $STATE ]] || fail 'State directory cannot be a symlink'
         installer_lock "$STATE/installer.lock"
         trap 'rm -f -- "$STATE"/recovery.* "$STATE"/findings.* "$STATE"/context.*' EXIT
-        if [[ $1 == wallpaper ]]; then
+        if [[ $1 == wallpaper || $1 == fokus ]]; then
             source_clean || fail 'Installer checkout has uncommitted changes'
             asset_resume "$1"
         elif [[ $1 == keyring ]]; then
