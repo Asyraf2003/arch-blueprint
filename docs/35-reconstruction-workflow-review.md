@@ -240,6 +240,8 @@ supaya pemulihan tidak mengambil salinan yang sudah basi tanpa diketahui.
 
 ## 7. Urutan pekerjaan setelah workflow disetujui
 
+Koreksi operator22Oktober: selesaikan wiring instalasi secara berurutan sampai15, lalu operator menguji sekaligus. Bukti fixture/CI tetap terarah; native acceptance yang ditunda tidak disebut GREEN.
+
 Ini urutan dependensi, bukan izin mengerjakan semua tahap sekaligus. Satu baris
 ditutup sebelum memilih pekerjaan berikutnya; daftar sub-boundary juga dikerjakan
 satu per satu. Perubahan layanan/format/boot hanya pada target yang memang

@@ -1,6 +1,6 @@
 # Handoff — Arch Frankenstein
 
-Diperbarui21Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
+Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
 ```text
 Lanjutkan /home/asyraf/projects/arch-blueprint-features,
@@ -64,29 +64,29 @@ melalui commentary lalu teruskan pekerjaan berikutnya; tidak perlu turn/izin bar
 Jika input/keputusan konkret belum ada, tanyakan pada consuming boundary dan
 teruskan pekerjaan independen. Jangan menandai dependensi gagal sebagai PASS.
 
-Pekerjaan1–7 CLOSED,7/15 checklist utama≈47%, bukan estimasi usaha/waktu.
-Terbaru blueprint Issue130/PR131 merge9a060b7, sourceac8beab; private Issue15/PR16
-merge8ee1106 di main, pinac8beabb090084fc8d816845998e1e31897a4eac.
-CI155 installer +41 privat PASS. Langkah7 native network/time/storage/ACPI/radio
-policy/user audio apply/reuse/rollback PASS pada target disposable frank2401:2402.
-DNS berfungsi tanpa restart NM, NTP synchronized, zram/TRIM/ACPI aktif, PipeWire
-graph native tersedia; Bluetooth radio tidak diaktifkan. Rollback konfigurasi dan
-enablement awal terbukti. Root scoped API dan observer user manager adalah fixture,
-bukan acceptance panduan penuh; source journal fondasi lama tidak dipalsukan.
-Lihat checkpoint untuk SHA lengkap, proof path, cakupan dan batas. VM/helpers
-pekerjaan7 dihentikan; bukti paket/boot/file/fitur accepted dipakai ulang.
+Pekerjaan1–8 tersambung. Bukti native accepted1–7 tetap dipakai ulang.
+Pekerjaan8: blueprint PR133 source48f7dc5/merge044891e, private PR20 source9ddbaf3/
+merge33b2ae5, Vault PR2+PR3 source4f61a1e/merge37254c4. CI162 installer +46 privat
++19 Vault PASS. Source code Vault dipin terpisah dari arsip terbaru; restore
+mempertahankan data/arsip miliknya, dispatcher melanjutkan fase independen.
+Snapshot nyata/SQLite dan server Docker lokal VM lulus. Kunci baru sudah menjadi
+recipient backup berikutnya; native backup/push main berhasil setelah perbaikan
+HTTPS eksplisit untuk origin SSH. Server/database lama tidak direstore/direstart.
 
-Sekarang pekerjaan8: pemulihan Vaultwarden dari Asyraf2003/vault ditambah input
-pembuka/bootstrap di Asyraf2003/arch-credentials. Baca owner existing serta lokasi,
-akses archive dan input minimum tanpa mencetak rahasia. Jangan menjalankan bootstrap
-pada vault server aktif. Bukti archive/SQLite, service/client/backup dan panduan
-harus dipisah; fixture bukan penerimaan data nyata. Bila input riil diperlukan,
-pandu pengisian lokal dalam repo privat. Bukan Bitwarden cloud sebagai sumber tunggal.
-Sesudah8 tutup satu per satu9–15 sesuai dependencies docs35; pekerjaan11 mempunyai
-beberapa owner terpisah. Jangan memulai semuanya sekaligus atau mengulang accepted
-proof tanpa perubahan source/dependency yang relevan. Pekerjaan14 harus mengikat
-transisi pending handoff→canonical profile dan receipt payload; pekerjaan6 belum
-membuktikan integrasi akhir itu. Final acceptance15 tetap hanya dari README privat.
+Koreksi operator22Oktober: "belakangan ujinya, fokus pasang setelah sudah semua
+baru saya uji coba sekaligus". Tunda permintaan login node Tailscale/uji target
+operator hingga semua wiring siap. CLI upstream menolak HTTP loopback; bukan
+bukti password salah. HTTPS/item lama dan acceptance final tetap NOT_PROVEN.
+Lanjut implementasi satu per satu dengan fixture terarah, bukan menandai semua
+GREEN atau mengulang bukti accepted. VM8/helpers dihentikan; disk/TPM tersimpan.
+
+Sekarang pekerjaan9: SSH dan DUA config rclone dari Vaultwarden lokal yang pulih,
+melalui mapping privat eksplisit. Jangan mempertahankan paste/file eksternal,
+hash OAuth historis atau broad host replay di recover lama. Native SSH/TPM owner
+tetap dipakai; nilai input hanya lokal/private. Lalu10 keyring,11 owner asset satu
+per satu,12 auth,13 provider/proyek,14 startup,15 panduan+penerimaan tertunda.
+Pekerjaan14 harus mengikat handoff→canonical profile dan receipt payload;
+pekerjaan6 belum membuktikan integrasi akhir itu. Jangan deploy pada PC acuan.
 
 TETAP DIBAWA
 - Source fitur belum terintegrasi seluruhnya ke main. Jangan mengklaim clone-main
