@@ -1,14 +1,20 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-21
-Phase: FIRST FRESH RECONSTRUCTION / FRESH-FILE MATERIALIZATION NEXT
-Status: JOB5 CLOSED / NATIVE PACKAGE PROOF PASS / WORKSTATION NOT PROVEN
+Phase: FIRST FRESH RECONSTRUCTION / FRESH-FILE MATERIALIZATION
+Status: JOB6 IN PROGRESS / ACCEPTED PACKAGE AND BOOT PROOF RETAINED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
-### Current checkpoint — job5 closed, 21 October 2026
+### Job6 in progress — 21 October 2026
+
+- Authorized: fresh-file materialization only. Implement the approved absent/create, exact/reuse, drift/preserve contract in existing scripts/installer/payloads.py; no new configuration framework. Full preflight, rendered-byte/mode/owner receipt, owned rollback and restart recovery. Preserve first-login handoff and current W-a AppFlowy/helpme overlays. No host deployment or real input access; reuse accepted package/boot/feature evidence. Progress estimate given to operator: roughly30%, based on5/15 main jobs with unequal/subdivided work, NOT final acceptance.
+- Discovery: old materializer unconditionally installs over existing files, records no transactional rollback, and gives secure-launch0755 despite pilot owner0711. ds stays0755 at .local/bin. Native useradd skeleton files on a fresh target need an exact native-template baseline with backup; arbitrary existing drift still refuses. PAM/browser-auth and package-owned Howdy config belong to job12, not file-only deployment. Unit files are staged without reload/activation; startup remains pending.
+- Current work: code/fixture proof and focused Issues/PRs. Target/reference workstation untouched. Do not claim job6 connected or finished before native temporary-root/home and rollback/conflict proof close.
+
+### Job5 accepted checkpoint — retained
 
 - PUBLICATION: blueprint Issue126 / PR127 MERGED into `fix/zenbook-caption-latency`, source `d9e1154dca77145c7d144e8ec574a564ff6d0ae5`, merge `c87716c59065069542cb47b7955d6c2cb150274f`. Private Issue11 / PR12 MERGED into main, source `9a10174b5c672b1c3f74b3439c2d855efed4e7e8`, merge `74ff53d0ca6552ef84fbd62d5ba4007a23ce5883`. Both issues CLOSED. Local fast-forwarded merge trees match the tested PR heads. The private map pins full blueprintd9e1154; a following docs-only checkpoint does not require repinning code or another boot proof. Do not merge unrelated blueprint feature stacks to main.
 - EXACT CI ACCEPTED: blueprintd9e1154 run39593540352/job119200167428 passed127 installer cases, Bash/Python syntax, ShellCheck, clean-tree and GitGuardian. Private9a10174 run39593608913/job119200399270 passed37 unique input/source/dispatch cases and GitGuardian. New12 package contracts cover classification/order, independent failure/dependency blocking, strict cancellation, native build/install argv, CPU options, ABI/import receipt invalidation, artifact preservation and failed-install receipt retention. Initial CI caught two unannotated shared Bash variables, then one old lock fixture calling the new aggregate without its report state; both corrected before publication. No accepted physical/feature quality sweep was repeated.

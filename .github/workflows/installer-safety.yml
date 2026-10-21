@@ -6,6 +6,7 @@ on:
     paths:
       - "install"
       - "scripts/installer/**"
+      - "pilot/secure-launch.sh"
       - "desired/**"
       - "tests/test_installer*.py"
       - ".github/workflows/installer-safety.yml"
@@ -18,8 +19,8 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends openbox
       - name: Bash syntax and ShellCheck
         run: |
-          for file in install scripts/installer/*.sh; do bash -n "$file"; done
-          shellcheck -x -S warning install scripts/installer/*.sh
+          for file in install scripts/installer/*.sh pilot/secure-launch.sh; do bash -n "$file"; done
+          shellcheck -x -S warning install scripts/installer/*.sh pilot/secure-launch.sh
       - name: Python syntax
         run: python3 -B -c 'import ast,pathlib; [ast.parse(p.read_text()) for p in pathlib.Path("scripts/installer").glob("*.py")]'
       - name: Non-destructive installer regression and simulation

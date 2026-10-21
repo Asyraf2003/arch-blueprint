@@ -10,7 +10,7 @@ info() { printf '\n==> %s\n' "$*"; }
 need() { command -v "$1" >/dev/null || fail "Missing command: $1"; }
 usage() {
     cat <<'HELP'
-Usage: bash install [describe|check|plan|foundation|resume-foundation|packages|resume|verify [--accept]]
+Usage: bash install [describe|check|plan|foundation|resume-foundation|packages|files|files-rollback|resume|verify [--accept]]
   describe      Source contract only; no root/ISO/hardware/network required
   no arguments   Arch ISO: guided install; installed target: resume or verify
   check          Read-only environment and prerequisite assessment
@@ -19,6 +19,8 @@ Usage: bash install [describe|check|plan|foundation|resume-foundation|packages|r
   foundation     ISO: boot foundation only; target: TPM/boot checks, no feature replay
   resume-foundation  Existing ISO foundation only; never format
   packages      Installed recorded target: native/AUR/local packages only
+  files         Installed recorded target: stage files, no service/session start
+  files-rollback  Restore only unchanged files owned by the last file apply
   verify         Target: read-only reports; --accept records physical/runtime proof
 Disk erasure requires typing ERASE <selected-device>. No disk is selected by default.
 HELP
@@ -26,7 +28,7 @@ HELP
 mode=${1:-auto}
 case "$mode" in
     help|-h|--help) usage; exit 0 ;;
-    auto|apply|install|describe|check|plan|resume|verify|foundation|resume-foundation|packages) ;;
+    auto|apply|install|describe|check|plan|resume|verify|foundation|resume-foundation|packages|files|files-rollback) ;;
     *) usage >&2; exit 64 ;;
 esac
 if [[ $mode != verify && $# -gt 1 ]] || [[ $mode == verify && ( $# -gt 2 || ( $# -eq 2 && $2 != --accept ) ) ]]; then
@@ -38,6 +40,10 @@ fi
 # The selected implementation is being connected to the newer feature tree.
 # Do not dispatch its old mutators before the dependent reconstruction jobs close.
 case "$mode" in
+    files|files-rollback)
+        python3 "$REPO/scripts/installer/source.py" require-files
+        export ARCH_BLUEPRINT_FILES=1
+        ;;
     packages)
         python3 "$REPO/scripts/installer/source.py" require-packages
         ;;

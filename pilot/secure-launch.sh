@@ -142,6 +142,7 @@ prepare_rollback() {
         exit 30
     }
 
+    # shellcheck disable=SC2174 # Only this owner's state directory requires 0700.
     mkdir -p -m 0700 -- "$STATE_ROOT"
     rollback_dir=$(mktemp -d -- "$STATE_ROOT/rollback.pending.XXXXXX")
     chmod 0700 -- "$rollback_dir"
@@ -185,6 +186,7 @@ restore_rollback() {
 
 update_receipt() {
     local hash=$1 tmp
+    # shellcheck disable=SC2174 # Only this owner's state directory requires 0700.
     mkdir -p -m 0700 -- "$STATE_ROOT" || return 1
     tmp=$(mktemp -- "$STATE_ROOT/.receipt.XXXXXX") || return 1
     printf '%s\n' "$hash" > "$tmp" || { rm -f -- "$tmp"; return 1; }
@@ -278,12 +280,30 @@ apply_candidate() {
     printf 'apply=PASS\npost_apply_proof=PASS\nreceipt=UPDATED\n'
 }
 
+record_current() {
+    validate_candidate
+    require_regular "$TARGET" live-target
+    [[ $(sha "$CANONICAL") == "$(sha "$TARGET")" && $(stat -c '%a' -- "$TARGET") == "$DESIRED_MODE" ]] || {
+        echo 'ERROR: canonical/live differs; receipt preserved' >&2
+        exit 48
+    }
+    # shellcheck disable=SC2174 # Only this owner's state directory requires 0700.
+    mkdir -p -m 0700 -- "$STATE_ROOT"
+    local temporary
+    temporary=$(mktemp -- "$STATE_ROOT/.receipt.XXXXXX")
+    printf '%s\n' "$(sha "$TARGET")" > "$temporary"
+    chmod 0600 -- "$temporary"
+    mv -fT -- "$temporary" "$RECEIPT"
+    printf 'proof_only=PASS\nreceipt=UPDATED\n'
+}
+
 usage() {
     cat <<'USAGE'
 Usage:
   bash pilot/secure-launch.sh observe
   bash pilot/secure-launch.sh validate
   bash pilot/secure-launch.sh preflight
+  bash pilot/secure-launch.sh record-current
   bash pilot/secure-launch.sh prepare-rollback --expect-live sha256:<HEX> --expect-mode <MODE>
   bash pilot/secure-launch.sh apply --expect-canonical sha256:<HEX> --expect-live sha256:<HEX> --expect-mode <MODE> --rollback <PATH>
 
@@ -295,6 +315,7 @@ case ${1:-} in
     observe) [[ $# -eq 1 ]] || { usage >&2; exit 64; }; observe ;;
     validate) [[ $# -eq 1 ]] || { usage >&2; exit 64; }; validate_candidate; printf 'candidate_validation=PASS\n' ;;
     preflight) [[ $# -eq 1 ]] || { usage >&2; exit 64; }; preflight ;;
+    record-current) [[ $# -eq 1 ]] || { usage >&2; exit 64; }; record_current ;;
     prepare-rollback)
         [[ $# -eq 5 && ${2:-} == --expect-live && $3 =~ ^sha256:[0-9a-f]{64}$ \
             && ${4:-} == --expect-mode && $5 =~ ^[0-7]{3,4}$ ]] || { usage >&2; exit 64; }
