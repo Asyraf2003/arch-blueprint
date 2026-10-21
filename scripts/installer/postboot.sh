@@ -106,6 +106,46 @@ files_resume() {
 files_packages_ready() {
     has_step packages || fail 'Finish ./start packages at the recorded source before file deployment'
 }
+services_ready() {
+    has_step packages && has_step payloads || fail 'Finish packages and files at the recorded source before services'
+}
+service_component() { python3 "$REPO/scripts/installer/services.py" apply "$1"; }
+service_network() { service_component network; }
+service_time() { service_component time; }
+service_storage() { service_component storage; }
+service_power() { service_component power; }
+service_radio() { service_component radio; }
+service_audio() { service_component audio; }
+services_resume() {
+    # shellcheck disable=SC2034 # Shared dispatcher reads the local result map.
+    local -A PHASE_RESULTS=()
+    local FIRST_PHASE_FAILURE=0 component
+    atomic_value "$STATE/provisioning.tsv" ''
+    invalidate_report
+    trap 'provisioning_failed "$?"' ERR
+    trap 'provisioning_failed 130' INT
+    trap 'provisioning_failed 143' TERM
+    run_phase services_ready
+    for component in network time storage power radio audio; do
+        run_phase "service_$component" service_component "$component"
+    done
+    record_phase workstation BLOCKED requires:remaining-assembly
+    python3 "$REPO/scripts/installer/report.py" /dev/null "$STATE" || :
+    # shellcheck disable=SC2034 # Shared abort handler reads this value.
+    CURRENT_PHASE=''
+    trap - ERR INT TERM
+    ((FIRST_PHASE_FAILURE == 0)) || return "$FIRST_PHASE_FAILURE"
+    done_step services
+    printf 'SERVICES=PASS; WORKSTATION=NOT_PROVEN\n'
+}
+services_rollback() {
+    local component result=0
+    for component in audio radio power storage time network; do
+        python3 "$REPO/scripts/installer/services.py" rollback "$component" || result=1
+    done
+    rm -f "$STATE/services.done"
+    return "$result"
+}
 input_adapter() { bash "$REPO/desired/host/zenbook/input/reconcile.sh" apply; }
 gesture_adapter() { bash "$REPO/desired/host/zenbook/gesture/reconcile.sh" apply; }
 external_dependencies() { python3 "$REPO/scripts/installer/external.py" apply; }
@@ -402,7 +442,10 @@ PROFILE
 phase_dependencies() {
     case "$1" in
         # TPM tooling is already installed by the ISO foundation (ISO_EXTRA).
-        packages|package_native|files_packages_ready|foundation_boot|foundation_accounts|foundation_private) ;;
+        packages|package_native|files_packages_ready|services_ready|foundation_boot|foundation_accounts|foundation_private) ;;
+        service_*)
+            if [[ ${ARCH_BLUEPRINT_SERVICES:-0} == 1 ]]; then echo services_ready; else echo 'packages payloads'; fi
+            ;;
         package_yay|package_local_*|package_kernel) echo package_native ;;
         package_aur_howdy_git) echo 'package_native package_yay package_aur_python_dlib' ;;
         package_aur_*) echo 'package_native package_yay' ;;
@@ -424,6 +467,7 @@ phase_category() {
         packages|package_*|files_packages_ready|providers|database|post_update_snapshot) echo PACKAGES ;;
         tpm_enroll|howdy_setup|recover) echo SECURITY ;;
         payloads|external_dependencies|payload_verification) echo OPENBOX ;;
+        services_ready|service_*) echo FEATURES ;;
         guest_session|foundation_accounts) echo ACCOUNTS ;;
         vault_setup) echo VAULT ;;
         github_projects) echo PROJECTS ;;
@@ -536,7 +580,7 @@ install_resume() {
     trap 'provisioning_failed "$?"' ERR
     trap 'provisioning_failed 130' INT
     trap 'provisioning_failed 143' TERM
-    for phase in packages tpm_enroll payloads input_adapter gesture_adapter \
+    for phase in packages tpm_enroll payloads service_network service_time service_storage service_power service_radio service_audio input_adapter gesture_adapter \
         guest_session howdy_setup database providers vault_setup recover \
         github_projects external_dependencies payload_verification post_update_snapshot; do
         run_phase "$phase"
@@ -798,7 +842,7 @@ case ${1:-} in
         [[ $# -eq 1 ]] || fail 'Usage: bash install check'
         printf 'TARGET_CONTEXT=PASS\n'
         ;;
-    resume|verify|foundation|packages|files|files-rollback)
+    resume|verify|foundation|packages|files|files-rollback|services|services-rollback)
         [[ $# -eq 1 || ( $1 == verify && $# -eq 2 && $2 == --accept ) ]] || fail 'Invalid arguments'
         python3 - "$STATE" <<'PYSAFE'
 from pathlib import Path
@@ -811,7 +855,13 @@ PYSAFE
         [[ ! -L $STATE ]] || fail 'State directory cannot be a symlink'
         installer_lock "$STATE/installer.lock"
         trap 'rm -f -- "$STATE"/recovery.* "$STATE"/findings.* "$STATE"/context.*' EXIT
-        if [[ $1 == files-rollback ]]; then
+        if [[ $1 == services-rollback ]]; then
+            source_clean || fail 'Installer checkout has uncommitted changes'
+            services_rollback
+        elif [[ $1 == services ]]; then
+            source_clean || fail 'Installer checkout has uncommitted changes'
+            services_resume
+        elif [[ $1 == files-rollback ]]; then
             source_clean || fail 'Installer checkout has uncommitted changes'
             python3 "$REPO/scripts/installer/payloads.py" rollback
             rm -f "$STATE/payloads.done"

@@ -36,6 +36,8 @@ class SourceContract(unittest.TestCase):
         self.assertTrue(data['packages_connected'])
         self.assertTrue(data['files_connected'])
         self.assertNotIn('fresh-file-materialization', data['assembly_pending'])
+        self.assertTrue(data['services_connected'])
+        self.assertNotIn('native-services', data['assembly_pending'])
         self.assertNotIn('native-aur-local-packages', data['assembly_pending'])
         self.assertNotIn('iso-boot-resume', data['assembly_pending'])
         self.assertNotIn('independent-phase-report', data['assembly_pending'])

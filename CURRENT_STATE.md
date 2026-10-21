@@ -1,12 +1,18 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-21
-Phase: FIRST FRESH RECONSTRUCTION / BASIC NATIVE SERVICES NEXT
-Status: JOB6 CLOSED / NATIVE FILE CONTRACT PASS / FINAL WORKSTATION NOT_PROVEN
+Phase: FIRST FRESH RECONSTRUCTION / BASIC NATIVE SERVICES
+Status: JOB7 IN PROGRESS / JOBS1–6 ACCEPTED / FINAL WORKSTATION NOT_PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
+
+### Execution directive / job7 active
+
+- Latest operator authorization: continue sequentially through approved workflow job15; announce every completed job in commentary and continue the next without requesting routine permission. Ask only for a missing consuming input or unresolved concrete decision, and continue independent work while waiting. Jobs1–6 remain accepted; no repeated accepted proof without a causal change.
+- Job7 active: finite native network/static-DNS, clock, ACPI/TRIM/zram and selected-user PipeWire/WirePlumber lifecycle. Scope only the disposable target and existing installer/private-guide bridge. Preserve Bluetooth AutoEnable=false, no radio switch/network restart/template enablement or PC-mode activation. Capture native enablement/config before changes and provide guarded rollback. Reference machine and real private inputs remain untouched.
+- Publish and close each job before advancing to the next dependency boundary. Job8 consumes private Vault input; ask at that boundary, not by auditing secret values now. Full workstation/final single-guide proof remains pending through job15.
 
 ### Job6 accepted checkpoint — 21 October 2026
 
