@@ -217,6 +217,7 @@ source "$REPO/scripts/installer/foundation.sh"
 STATE={folder!r}
 ARCH_BLUEPRINT_FOUNDATION=1
 foundation_boot() {{ echo boot >> "$STATE/calls"; false; echo INVALID >> "$STATE/calls"; }}
+foundation_accounts() {{ echo accounts >> "$STATE/calls"; }}
 foundation_private() {{ echo private >> "$STATE/calls"; }}
 tpm_enroll() {{ echo INVALID >> "$STATE/calls"; }}
 tpm_reboot_observed() {{ return 1; }}
@@ -224,7 +225,7 @@ foundation_resume
 '''
             result = subprocess.run(['bash', '-c', body], text=True, capture_output=True)
             self.assertNotEqual(result.returncode, 0)
-            self.assertEqual((Path(folder) / 'calls').read_text().splitlines(), ['boot', 'private'])
+            self.assertEqual((Path(folder) / 'calls').read_text().splitlines(), ['boot', 'accounts', 'private'])
             journal = (Path(folder) / 'provisioning.tsv').read_text()
             self.assertIn('PROVISIONING_tpm_enroll\tBLOCKED', journal)
             self.assertIn('Welcome to Arch Frankenstein', result.stdout)
@@ -239,6 +240,8 @@ source "$REPO/scripts/installer/common.sh"
 source "$REPO/scripts/installer/iso.sh"
 ISO_RUNTIME={folder!r}
 iso_start_summary
+iso_complete PREFLIGHT
+iso_complete STORAGE
 ISO_CURRENT_STEP=PACKAGES
 exit 57
 '''
@@ -247,6 +250,35 @@ exit 57
             self.assertIn('Welcome to Arch Frankenstein', result.stdout)
             self.assertIn('ISO_PACKAGES', result.stdout)
             self.assertIn('TARGET_BOOT', result.stdout)
+            reports = list(Path(folder).glob('blueprint-report.*/installation-report.json'))
+            report = json.loads(reports[0].read_text())
+            checks = {c['name']: c['status'] for c in report['checks']}
+            self.assertEqual(checks['ISO_PREFLIGHT'], 'PASS')
+            self.assertEqual(checks['ISO_STORAGE'], 'PASS')
+            self.assertEqual(checks['ISO_PACKAGES'], 'FAIL')
+
+    def test_guest_policy_listing_requires_explicit_negative_even_with_zero_exit(self):
+        for listing, status, expected in (
+                ('User guest is not allowed to run sudo on frank-box.', 0, 0),
+                ('User guest is not allowed to run sudo on frank-box.', 1, 0),
+                ('User guest may run the following commands on frank-box: ALL', 0, 1),
+                ('sudo: policy plugin unavailable', 1, 1)):
+            with self.subTest(listing=listing):
+                body = f'''set -Eeuo pipefail
+source {str(ROOT / 'scripts/installer/postboot.sh')!r}
+TARGET_HOSTNAME=frank-box
+TARGET_HOME=/home/workspaces/frank
+id() {{ case "$1" in -nG) echo guest ;; -u) echo 2402 ;; -g) echo 2403 ;; esac; }}
+sudo() {{
+    if [[ $1 == env ]]; then printf '%s\n' {listing!r}; return {status}; fi
+    if [[ $1 == stat ]]; then echo 2402:2403:700; return 0; fi
+    if [[ $1 == -u && $2 == guest ]]; then return 0; fi
+    return 92
+}}
+guest_account_ok
+'''
+                result = subprocess.run(['bash', '-c', body], text=True, capture_output=True)
+                self.assertEqual(result.returncode, expected, result.stderr)
 
 
 if __name__ == '__main__':

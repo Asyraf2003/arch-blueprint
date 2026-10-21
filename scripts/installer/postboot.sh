@@ -396,7 +396,7 @@ PROFILE
 phase_dependencies() {
     case "$1" in
         # TPM tooling is already installed by the ISO foundation (ISO_EXTRA).
-        packages|foundation_boot|foundation_private) ;;
+        packages|foundation_boot|foundation_accounts|foundation_private) ;;
         tpm_enroll)
             if [[ ${ARCH_BLUEPRINT_FOUNDATION:-0} == 1 ]]; then echo 'foundation_boot foundation_private'; fi
             ;;
@@ -412,7 +412,7 @@ phase_category() {
         packages|providers|database|post_update_snapshot) echo PACKAGES ;;
         tpm_enroll|howdy_setup|recover) echo SECURITY ;;
         payloads|external_dependencies|payload_verification) echo OPENBOX ;;
-        guest_session) echo ACCOUNTS ;;
+        guest_session|foundation_accounts) echo ACCOUNTS ;;
         vault_setup) echo VAULT ;;
         github_projects) echo PROJECTS ;;
         handoff|foundation_boot|foundation_private) echo BOOT ;;
@@ -638,11 +638,14 @@ accounts_ok() {
     [[ $(stat -c '%u:%g:%a' "$HOME") == "$TARGET_UID:$TARGET_GID:700" ]]
 }
 guest_account_ok() {
-    local groups uid gid
+    local groups uid gid listing
     groups=$(id -nG guest) || return 1
     [[ $groups != '' ]] || return 1
     if grep -Eq '(^| )(wheel|sudo|docker|disk|storage)( |$)' <<< "$groups"; then return 1; fi
-    if sudo -l -U guest >/dev/null 2>&1; then return 1; fi
+    # Native sudo 1.9.17p2 can return 0 while listing no permission for another
+    # user. Require its explicit negative policy result, not that exit status.
+    listing=$(sudo env LC_ALL=C sudo -l -U guest 2>&1) || :
+    [[ $listing == "User guest is not allowed to run sudo on $TARGET_HOSTNAME." ]] || return 1
     uid=$(id -u guest) || return 1
     gid=$(id -g guest) || return 1
     [[ $(sudo stat -c '%u:%g:%a' /home/guest) == "$uid:$gid:700" ]] || return 1

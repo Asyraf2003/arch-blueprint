@@ -78,7 +78,7 @@ def validate(folder, repo=REPO):
             or selected.get('revision') != git(repo, 'rev-parse', 'HEAD')):
         raise ValueError('source revision conflict')
     # Local input edits are expected. Bootstrap code must be the reviewed commit.
-    changed = native(['git', '-C', str(folder), 'diff', '--name-only', 'HEAD', '-z']).decode().split('\0')
+    changed = git(folder, 'diff', '--name-only', 'HEAD', '-z').split('\0')
     if any(name and not name.startswith('inputs/') for name in changed):
         raise ValueError('private code changed')
     input_files(folder)

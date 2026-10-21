@@ -6,17 +6,23 @@ ISO_EXTRA=(zram-generator tpm2-tss systemd-ukify openssh acpid unzip)
 iso_start_summary() {
     ISO_SUMMARY_ENABLED=1
     ISO_CURRENT_STEP=PREFLIGHT
+    ISO_COMPLETED_STEPS=''
     iso_track_resources
 }
+iso_complete() { ISO_COMPLETED_STEPS="${ISO_COMPLETED_STEPS:-} $1"; }
 iso_summary() {
     [[ ${ISO_SUMMARY_ENABLED:-0} == 1 ]] || return 0
-    local result=$1 folder
+    local result=$1 folder step
     ISO_SUMMARY_ENABLED=0
     folder=$(mktemp -d "$ISO_RUNTIME/blueprint-report.XXXXXXXX") || return 0
+    : > "$folder/findings"
+    for step in ${ISO_COMPLETED_STEPS:-}; do
+        printf 'BOOT\tISO_%s\tPASS\n' "$step" >> "$folder/findings"
+    done
     if ((result)); then
-        printf 'BOOT\tISO_%s\tFAIL\nBOOT\tTARGET_BOOT\tBLOCKED\n' "${ISO_CURRENT_STEP:-UNKNOWN}" > "$folder/findings"
+        printf 'BOOT\tISO_%s\tFAIL\nBOOT\tTARGET_BOOT\tBLOCKED\n' "${ISO_CURRENT_STEP:-UNKNOWN}" >> "$folder/findings"
     else
-        printf 'BOOT\tISO_CONFIGURATION\tPASS\nBOOT\tTARGET_BOOT\tUNVERIFIED\n' > "$folder/findings"
+        printf 'BOOT\tISO_CONFIGURATION\tPASS\nBOOT\tTARGET_BOOT\tUNVERIFIED\n' >> "$folder/findings"
     fi
     python3 "$REPO/scripts/installer/report.py" "$folder/findings" "$folder" || :
     if [[ ${ISO_OWNS_ROOT:-0} == 1 && -d $TARGET_ROOT/var/lib/arch-blueprint-install ]]; then
@@ -201,8 +207,10 @@ continue_iso() {
     # Preserve input before pacstrap so an interrupted package bootstrap is cold-resumable.
     ISO_CURRENT_STEP=PRIVATE_HANDOFF
     stage_private
+    iso_complete PRIVATE_HANDOFF
     ISO_CURRENT_STEP=IDENTITY
     stage_operator
+    iso_complete IDENTITY
     # pacstrap -K creates /etc before filesystem is extracted. Native pacman
     # preserves existing directory modes, so the installer's private umask must
     # not make the system /etc inaccessible to service users or the operator.
@@ -215,20 +223,29 @@ continue_iso() {
         fi
         (umask 022; pacstrap -K "$TARGET_ROOT" "${NATIVE[@]}" "${ISO_EXTRA[@]}")
         genfstab -U "$TARGET_ROOT" > "$TARGET_ROOT/etc/fstab"
+        iso_complete PACKAGES
+        ISO_CURRENT_STEP=SOURCE_HANDOFF
         stage_source
+        iso_complete SOURCE_HANDOFF
         phase BOOTSTRAPPED
+    else
+        iso_complete PACKAGES
+        iso_complete SOURCE_HANDOFF
     fi
     ISO_CURRENT_STEP=TARGET_CONFIGURATION
     arch-chroot "$TARGET_ROOT" /usr/bin/bash /opt/arch-blueprint-install/scripts/installer/target.sh "$DISK" "$LUKS"
+    iso_complete TARGET_CONFIGURATION
     phase CONFIGURED
     info 'ARCH_BOOTSTRAP=PASS; firmware and first boot required; NOT yet READY'
     printf 'Enable Secure Boot in UEFI, then use the target account and recovery input from the private guide.\n'
-    iso_summary 0
+    ISO_CURRENT_STEP=CLEANUP
     sync
     umount -R "$TARGET_ROOT"
     ISO_OWNS_ROOT=0
     cryptsetup close cryptroot
     ISO_OWNS_CRYPT=0
+    iso_complete CLEANUP
+    iso_summary 0
     systemctl reboot --firmware-setup || systemctl reboot
 }
 install_live() {
@@ -236,6 +253,7 @@ install_live() {
     check
     setup_mode
     check_operator_input
+    iso_complete PREFLIGHT
     installer_lock "$ISO_RUNTIME/arch-blueprint-install.lock"
     prepare_mountpoint
     iso_track_resources
@@ -292,6 +310,7 @@ install_live() {
     ISO_TEMP_ESP=
     mount -t vfat -o umask=022 "$ESP" "$TARGET_ROOT/boot"
     JOURNAL=$TARGET_ROOT/boot/arch-blueprint-install
+    iso_complete STORAGE
     continue_iso
 }
 valid_identity() {
@@ -332,6 +351,7 @@ resume_mounted() {
     DISK=/dev/${parent##*/}
     current=$(cat "$JOURNAL/phase")
     case "$current" in ROOT_READY|BOOTSTRAPPED|CONFIGURED) ;; *) fail 'Ambiguous formatting; resume never formats' ;; esac
+    iso_complete STORAGE
     if [[ $current == ROOT_READY ]]; then pacman -Sy --noconfirm; resolve_packages; fi
     continue_iso
 }
@@ -339,6 +359,7 @@ resume_iso() {
     iso_start_summary
     check
     check_operator_input
+    iso_complete PREFLIGHT
     installer_lock "$ISO_RUNTIME/arch-blueprint-install.lock"
     if mountpoint -q "$TARGET_ROOT"; then
         resume_mounted
@@ -384,6 +405,7 @@ resume_iso() {
     ISO_TEMP_ESP=
     mount -t vfat -o umask=022 "$ESP" "$TARGET_ROOT/boot"
     JOURNAL=$TARGET_ROOT/boot/arch-blueprint-install
+    iso_complete STORAGE
     # Disk identity is established. Only native package/configuration work follows.
     if [[ $current == ROOT_READY ]]; then pacman -Sy --noconfirm; resolve_packages; fi
     continue_iso

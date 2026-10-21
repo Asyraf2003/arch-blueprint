@@ -5,6 +5,8 @@ foundation_boot() {
     python3 "$REPO/scripts/installer/runtime.py" uki
     python3 "$REPO/scripts/installer/runtime.py" signatures
     secure_boot_active
+}
+foundation_accounts() {
     accounts_ok
     guest_account_ok
 }
@@ -14,18 +16,32 @@ foundation_private() {
 foundation_resume() {
     # shellcheck disable=SC2034 # Dynamically scoped into postboot's run_phase.
     local -A PHASE_RESULTS=()
-    local FIRST_PHASE_FAILURE=0 phase findings
+    local FIRST_PHASE_FAILURE=0 phase findings check
     atomic_value "$STATE/provisioning.tsv" ''
     invalidate_report
     trap 'provisioning_failed "$?"' ERR
     trap 'provisioning_failed 130' INT
     trap 'provisioning_failed 143' TERM
-    for phase in foundation_boot foundation_private tpm_enroll; do run_phase "$phase"; done
+    for phase in foundation_boot foundation_accounts foundation_private tpm_enroll; do run_phase "$phase"; done
     findings=$(mktemp "$STATE/findings.XXXXXXXX")
+    if [[ ${PHASE_RESULTS[foundation_boot]} == PASS ]]; then
+        for check in TARGET_IDENTITY ROOT_LUKS DIRECT_UKI_BOOT UKI_KERNEL_MATCH; do
+            printf 'BOOT\t%s\tPASS\n' "$check" >> "$findings"
+        done
+        for check in SECURE_BOOT_ENABLED SIGNED_BOOT_ARTIFACTS; do
+            printf 'SECURITY\t%s\tPASS\n' "$check" >> "$findings"
+        done
+    fi
+    if [[ ${PHASE_RESULTS[foundation_accounts]} == PASS ]]; then
+        printf 'ACCOUNTS\tACCOUNT_POLICY\tPASS\nACCOUNTS\tGUEST_ACCOUNT_POLICY\tPASS\n' >> "$findings"
+    fi
+    if [[ ${PHASE_RESULTS[tpm_enroll]} == PASS ]]; then
+        printf 'SECURITY\tTPM_ENROLLMENT\tPASS\n' >> "$findings"
+    fi
     if tpm_reboot_observed && tpm_token_ok; then
-        printf 'SECURITY\tTPM_REBOOTED\tPASS\n' > "$findings"
+        printf 'SECURITY\tTPM_REBOOTED\tPASS\n' >> "$findings"
     else
-        printf 'SECURITY\tTPM_REBOOTED\tUNVERIFIED\n' > "$findings"
+        printf 'SECURITY\tTPM_REBOOTED\tUNVERIFIED\n' >> "$findings"
     fi
     record_phase workstation BLOCKED requires:remaining-assembly
     python3 "$REPO/scripts/installer/report.py" "$findings" "$STATE" || :
