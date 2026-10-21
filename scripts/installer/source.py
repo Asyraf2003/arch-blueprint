@@ -33,6 +33,7 @@ def describe(root=ROOT):
         'packages_connected': not any(x in pending for x in ('iso-boot-resume', 'native-aur-local-packages')),
         'files_connected': not any(x in pending for x in ('iso-boot-resume', 'native-aur-local-packages', 'fresh-file-materialization')),
         'services_connected': not any(x in pending for x in ('iso-boot-resume', 'native-aur-local-packages', 'fresh-file-materialization', 'native-services')),
+        'vault_connected': not any(x in pending for x in ('iso-boot-resume', 'native-aur-local-packages', 'fresh-file-materialization', 'native-services', 'two-repository-vault-recovery')),
         'workstation_proven': False,
     }
 
@@ -44,14 +45,16 @@ def main(args=None):
         if args == ['describe']:
             print(json.dumps(data, sort_keys=True))
             return 0
-        if args in (['require-assembled'], ['require-foundation'], ['require-packages'], ['require-files'], ['require-services']):
+        if args in (['require-assembled'], ['require-foundation'], ['require-packages'], ['require-files'], ['require-services'], ['require-vault']):
             boundaries = ('iso-boot-resume',)
-            if args in (['require-packages'], ['require-files'], ['require-services']):
+            if args in (['require-packages'], ['require-files'], ['require-services'], ['require-vault']):
                 boundaries += ('native-aur-local-packages',)
-            if args in (['require-files'], ['require-services']):
+            if args in (['require-files'], ['require-services'], ['require-vault']):
                 boundaries += ('fresh-file-materialization',)
-            if args == ['require-services']:
+            if args in (['require-services'], ['require-vault']):
                 boundaries += ('native-services',)
+            if args == ['require-vault']:
+                boundaries += ('two-repository-vault-recovery',)
             pending = data['assembly_pending'] if args == ['require-assembled'] else [x for x in data['assembly_pending'] if x in boundaries]
             if pending:
                 print('ARCH_INSTALL=FAIL: assembly pending: ' + ', '.join(pending), file=sys.stderr)

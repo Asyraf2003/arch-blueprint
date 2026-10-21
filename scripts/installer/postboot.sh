@@ -47,6 +47,8 @@ require_network() {
 }
 # shellcheck source=scripts/installer/packages.sh
 source "$REPO/scripts/installer/packages.sh"
+# shellcheck source=scripts/installer/vault.sh
+source "$REPO/scripts/installer/vault.sh"
 tpm_enroll() {
     if tpm_token_ok; then
         if [[ ! -f $STATE/tpm-enrollment-boot-id ]]; then
@@ -281,42 +283,6 @@ providers() {
     cmp -s "$REPO/desired/portable/nvim/lazy-lock.json" "$HOME/.config/nvim/lazy-lock.json" || fail 'Editor provider restore changed canonical lock'
     done_step providers
 }
-vault_setup() {
-    if has_step vault && vault_health; then return 0; fi
-    say 'Recover private Vaultwarden server (Asyraf2003/vault)'
-    require_network
-    if ! gh auth status -h github.com >/dev/null 2>&1; then
-        say 'Authenticate GitHub for private recovery repositories'
-        gh auth login --hostname github.com --git-protocol https --web
-    fi
-    gh auth setup-git
-    local path=$HOME/projects/vault remote confirm
-    if [[ ! -e $path ]]; then
-        gh repo clone Asyraf2003/vault "$path"
-    fi
-    [[ -d $path/.git ]] || fail "Vault path exists but is not a Git checkout"
-    remote=$(git -C "$path" remote get-url origin)
-    case "$remote" in
-        https://github.com/Asyraf2003/vault|https://github.com/Asyraf2003/vault.git|git@github.com:Asyraf2003/vault|git@github.com:Asyraf2003/vault.git) ;;
-        *) fail 'Vault origin is not the approved private recovery repository' ;;
-    esac
-    [[ -f $path/scripts/bootstrap.sh ]] || fail "Vault bootstrap missing"
-    bash -n "$path/scripts/bootstrap.sh" || fail "Vault bootstrap syntax invalid"
-    echo 'Vault restore requires a USB age recovery key, its passphrase, and Tailscale login.'
-    echo 'The OLD vault server must be OFF to prevent divergent password databases.'
-    echo 'No existing Vaultwarden database or container may already be running here.'
-    read -r -p "Type RESTORE_VAULT only if the old server is OFF and recovery USB is available: " confirm
-    [[ $confirm == RESTORE_VAULT ]] || fail 'Vault recovery deferred; resume after recovery prerequisites are ready'
-    if [[ -f $STATE/vault-started && -d $HOME/vaultwarden-data ]]; then
-        if vault_health; then done_step vault; return 0; fi
-        fail 'Partial Vault recovery: official bootstrap refuses existing data. Preserve it; finish official Vault recovery before resume.'
-    fi
-    atomic_value "$STATE/vault-started" authorized
-    bash "$path/scripts/bootstrap.sh"
-    vault_health || fail 'Vault bootstrap returned without independent health proof'
-    command -v vault >/dev/null 2>&1 || fail 'Vault bootstrap returned but vault command is missing'
-    done_step vault
-}
 restore_note() {
     local destination=$1 owner=$2 source temporary line complete=0
     if [[ $owner == root ]]; then
@@ -455,7 +421,17 @@ phase_dependencies() {
         payloads)
             if [[ ${ARCH_BLUEPRINT_FILES:-0} == 1 ]]; then echo files_packages_ready; else echo packages; fi
             ;;
-        guest_session|howdy_setup|database|vault_setup|post_update_snapshot) echo packages ;;
+        guest_session|howdy_setup|database|post_update_snapshot) echo packages ;;
+        vault_ready)
+            if [[ ${ARCH_BLUEPRINT_VAULT:-0} != 1 ]]; then echo packages; fi
+            ;;
+        vault_source) echo vault_ready ;;
+        vault_packages) echo vault_source ;;
+        vault_provider|vault_restore) echo vault_packages ;;
+        vault_server) echo vault_restore ;;
+        vault_tailnet|vault_backup) echo vault_server ;;
+        vault_client) echo 'vault_provider vault_tailnet' ;;
+        vault_setup) echo 'vault_backup vault_client' ;;
         input_adapter|gesture_adapter|providers|github_projects|external_dependencies) echo 'packages payloads' ;;
         recover) echo 'payloads vault_setup' ;;
         payload_verification) echo payloads ;;
@@ -469,7 +445,7 @@ phase_category() {
         payloads|external_dependencies|payload_verification) echo OPENBOX ;;
         services_ready|service_*) echo FEATURES ;;
         guest_session|foundation_accounts) echo ACCOUNTS ;;
-        vault_setup) echo VAULT ;;
+        vault_*) echo VAULT ;;
         github_projects) echo PROJECTS ;;
         handoff|foundation_boot|foundation_private) echo BOOT ;;
         *) echo FEATURES ;;
@@ -581,7 +557,8 @@ install_resume() {
     trap 'provisioning_failed 130' INT
     trap 'provisioning_failed 143' TERM
     for phase in packages tpm_enroll payloads service_network service_time service_storage service_power service_radio service_audio input_adapter gesture_adapter \
-        guest_session howdy_setup database providers vault_setup recover \
+        guest_session howdy_setup database providers vault_ready vault_source vault_packages \
+        vault_provider vault_restore vault_server vault_tailnet vault_backup vault_client vault_setup recover \
         github_projects external_dependencies payload_verification post_update_snapshot; do
         run_phase "$phase"
     done
@@ -667,7 +644,7 @@ ssh_identity_ok() {
 vault_health() {
     local path=$HOME/projects/vault fqdn ip
     [[ -d $path/.git && $(stat -c '%u:%a' "$path/.env") == "$TARGET_UID:600" ]] || return 1
-    [[ $(gh repo view Asyraf2003/vault --json visibility --jq .visibility) == PRIVATE ]] || return 1
+    python3 "$REPO/scripts/installer/vault.py" verify >/dev/null || return 1
     [[ $(sudo docker container inspect --format '{{.State.Running}}' vaultwarden) == true ]] || return 1
     [[ $(stat -c '%u:%a' "$HOME/vaultwarden-data") == "$TARGET_UID:700" ]] || return 1
     [[ $(sudo sqlite3 -readonly "$HOME/vaultwarden-data/db.sqlite3" 'PRAGMA integrity_check;') == ok ]] || return 1
@@ -842,7 +819,7 @@ case ${1:-} in
         [[ $# -eq 1 ]] || fail 'Usage: bash install check'
         printf 'TARGET_CONTEXT=PASS\n'
         ;;
-    resume|verify|foundation|packages|files|files-rollback|services|services-rollback)
+    resume|verify|foundation|packages|files|files-rollback|services|services-rollback|vault)
         [[ $# -eq 1 || ( $1 == verify && $# -eq 2 && $2 == --accept ) ]] || fail 'Invalid arguments'
         python3 - "$STATE" <<'PYSAFE'
 from pathlib import Path
@@ -855,7 +832,10 @@ PYSAFE
         [[ ! -L $STATE ]] || fail 'State directory cannot be a symlink'
         installer_lock "$STATE/installer.lock"
         trap 'rm -f -- "$STATE"/recovery.* "$STATE"/findings.* "$STATE"/context.*' EXIT
-        if [[ $1 == services-rollback ]]; then
+        if [[ $1 == vault ]]; then
+            source_clean || fail 'Installer checkout has uncommitted changes'
+            vault_resume
+        elif [[ $1 == services-rollback ]]; then
             source_clean || fail 'Installer checkout has uncommitted changes'
             services_rollback
         elif [[ $1 == services ]]; then
