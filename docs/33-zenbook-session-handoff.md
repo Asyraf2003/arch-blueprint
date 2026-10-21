@@ -58,56 +58,35 @@ turn penutupan pekerjaan5. Prioritaskan connector yang tersedia dan cukup, atau
 gunakan transport native yang sudah terbukti. Jangan meminta login/permission
 ulang atau mengekstrak token untuk audit tanpa sebab baru.
 
-PEKERJAAN BERIKUTNYA
-Pekerjaan3–6 CLOSED. Terbaru blueprint Issue128/PR129 merged ke feature stack
-(source175d62c, merge4503ab0); private Issue13/PR14 merged ke main64ed8ca.
-Private pin175d62c3af9e53fc6a37f759482c881b628ed0de. Checklist utama6/15=40%,
-bukan estimasi usaha/waktu karena pekerjaan11 mempunyai beberapa owner terpisah.
-Log eksekusi CI144 installer +39 privat PASS. Metadata check GitHub masih QUEUED
-pada publikasi meskipun log selesai; merge normal memakai expected SHA berhasil,
-tanpa admin/check override. Bukan klaim badge check completed. Rincian di checkpoint.
-Bukti pekerjaan4/5 berikut dipakai ulang, tanpa sweep paket/boot/fitur tambahan.
-Target disposable pekerjaan4 membuktikan password
-root/user/guest, akun/home/UID/GID alternatif, handoff privat, UKI bertanda tangan,
-SecureBoot=1/SetupMode=0, login biasa → private continue, dan enrollment TPM PCR7.
-Poweroff penuh → QEMU baru dengan disk/TPM/firmware yang sama membuka disk tanpa
-input passphrase; login berikutnya FOUNDATION=BOOT_CHECKS_PASS, TPM_REBOOTED PASS.
-Welcome tetap PARTIAL, workstation BLOCKED. Satu timeout signature mirror pulih
-melalui ./start resume yang sudah ditulis dalam panduan; ini proof fondasi yang
-di-resume, bukan penerimaan end-to-end tanpa intervensi. Proof warm crash/cold ISO
-resume tanpa format dari source91d82d6 dipakai ulang; lihat batas di checkpoint.
+PEKERJAAN BERIKUTNYA / TERUSKAN SAMPAI15
+Operator kini meminta lanjut berurutan sampai15. Kabarkan setiap pekerjaan selesai
+melalui commentary lalu teruskan pekerjaan berikutnya; tidak perlu turn/izin baru.
+Jika input/keputusan konkret belum ada, tanyakan pada consuming boundary dan
+teruskan pekerjaan independen. Jangan menandai dependensi gagal sebagai PASS.
 
-Pekerjaan5 memakai overlay disposable dari fondasi yang diterima, tanpa menulis
-disk dasarnya. Semua146 native +6AUR incl yay +3recipe lokal terpasang/terperiksa,
-dlib CPU dan MediaPipe vision import PASS, artefak/hash/recipe/native owner PASS,
-kernel/header/DKMS/UKI/signature PASS. Semua12 fase paket PASS, tanpa reboot kernel
-tambahan. Mirror timeout dan SourceForge gagal tercatat sebagai FAILED; retry
-memakai ulang receipt sukses. Pamtester memakai cache arsip sumber publik dengan
-checksum AUR yang sama; bukan bukti live download atau alur panduan penuh. Entry
-packages menolak journal/source lama; proof memanggil fungsi paket sebagai user
-normal dari source bersih tanpa memalsukan journal7b. Welcome tetap PARTIAL dan
-workstation BLOCKED. Lihat cakupan fixture dan proof path di checkpoint.
+Pekerjaan1–7 CLOSED,7/15 checklist utama≈47%, bukan estimasi usaha/waktu.
+Terbaru blueprint Issue130/PR131 merge9a060b7, sourceac8beab; private Issue15/PR16
+merge8ee1106 di main, pinac8beabb090084fc8d816845998e1e31897a4eac.
+CI155 installer +41 privat PASS. Langkah7 native network/time/storage/ACPI/radio
+policy/user audio apply/reuse/rollback PASS pada target disposable frank2401:2402.
+DNS berfungsi tanpa restart NM, NTP synchronized, zram/TRIM/ACPI aktif, PipeWire
+graph native tersedia; Bluetooth radio tidak diaktifkan. Rollback konfigurasi dan
+enablement awal terbukti. Root scoped API dan observer user manager adalah fixture,
+bukan acceptance panduan penuh; source journal fondasi lama tidak dipalsukan.
+Lihat checkpoint untuk SHA lengkap, proof path, cakupan dan batas. VM/helpers
+pekerjaan7 dihentikan; bukti paket/boot/file/fitur accepted dipakai ulang.
 
-Pekerjaan6 membuktikan53 file native di root/home kosong dan akun alternatif
-frank2401:2402. Absent→create, exact byte/mode/owner→reuse, drift→preserve/refuse.
-Receipt memakai hasil rendered; ds0755 dan secure-launch0711 di .local/bin,
-CLI lain di bin. Handoff privat/PAM/Howdy dan state layanan tidak berubah.
-Rollback native/skeleton, overlay refusal, partial write serta SIGKILL recovery
-PASS; staging tercatat dibersihkan sesuai inode. Reapply exact menjaga inode dan
-journal rollback. Entry files menolak source journal fondasi lama tanpa menulis
-ulang journal; proof scoped phase/worker bukan alur panduan penuh. Lihat batas dan
-lokasi bukti di checkpoint. VM/helpers pekerjaan6 sudah dihentikan; disk dan bukti
-tersimpan. Jangan ulang proof file/paket/boot/fitur accepted tanpa sebab baru.
-
-Berikutnya pekerjaan7 SAJA: lengkapi layanan native dasar pada target disposable.
-Network/time/DNS, storage/power/maintenance dan PipeWire/WirePlumber mengikuti owner
-serta kebijakan accepted. Jangan enable template/static unit membabi buta, reset
-network/container lain, atau mencampur mode PC dengan ordinary services. Pemulihan
-mencatat konfigurasi/drop-in dan enablement milik pekerjaan tersebut. Bukan job
-Vault/SSH/asset/PAM/provider/sesi sekaligus, dan belum perlu input rahasia riil.
-Pekerjaan14 harus mengikat transisi pending handoff→canonical profile dan receipt
-payload; pekerjaan6 belum membuktikan transisi integrasi akhir itu. Panduan tunggal
-privat/final acceptance tetap menjadi pekerjaan15 setelah dependensi tersambung.
+Sekarang pekerjaan8: pemulihan Vaultwarden dari Asyraf2003/vault ditambah input
+pembuka/bootstrap di Asyraf2003/arch-credentials. Baca owner existing serta lokasi,
+akses archive dan input minimum tanpa mencetak rahasia. Jangan menjalankan bootstrap
+pada vault server aktif. Bukti archive/SQLite, service/client/backup dan panduan
+harus dipisah; fixture bukan penerimaan data nyata. Bila input riil diperlukan,
+pandu pengisian lokal dalam repo privat. Bukan Bitwarden cloud sebagai sumber tunggal.
+Sesudah8 tutup satu per satu9–15 sesuai dependencies docs35; pekerjaan11 mempunyai
+beberapa owner terpisah. Jangan memulai semuanya sekaligus atau mengulang accepted
+proof tanpa perubahan source/dependency yang relevan. Pekerjaan14 harus mengikat
+transisi pending handoff→canonical profile dan receipt payload; pekerjaan6 belum
+membuktikan integrasi akhir itu. Final acceptance15 tetap hanya dari README privat.
 
 TETAP DIBAWA
 - Source fitur belum terintegrasi seluruhnya ke main. Jangan mengklaim clone-main
