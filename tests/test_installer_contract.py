@@ -69,7 +69,8 @@ def post(body):
     return f'source {str(ROOT / "scripts/installer/postboot.sh")!r}\n{body}'
 
 
-POSTBOOT_PHASES = ('packages', 'tpm_enroll', 'payloads', 'input_adapter', 'gesture_adapter',
+POSTBOOT_PHASES = ('packages', 'tpm_enroll', 'payloads', 'service_network', 'service_time',
+                   'service_storage', 'service_power', 'service_radio', 'service_audio', 'input_adapter', 'gesture_adapter',
                    'guest_session', 'howdy_setup', 'database', 'providers', 'vault_setup',
                    'recover', 'github_projects', 'external_dependencies',
                    'payload_verification', 'post_update_snapshot')
