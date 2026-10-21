@@ -112,10 +112,13 @@ class Continuation(unittest.TestCase):
             private = Path(temporary)
             (private / 'inputs').mkdir()
             (private / 'inputs/recovery.json').write_text(json.dumps({'ssh_passphrase': 'DUMMY_TPM_INPUT'}))
-            result = shell(script + f'''
+            helper = private / 'reconciler-functions.sh'
+            helper.write_text(script)
+            result = shell(f'''source {str(helper)!r}
 ARCH_BLUEPRINT_CREDENTIALS_DIR={temporary!r}
 CAPTURE={str(private / 'native-sealing-stdin')!r}
 sudo() {{
+    if [[ $1 == -n ]]; then shift; fi
     case "$1" in
         systemd-creds)
             if [[ $2 == encrypt ]]; then cat > "$CAPTURE"; fi
