@@ -1,15 +1,15 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-23
-Phase: ANDROID ↔ PC RECOVERY / D1 DUMMY PACKAGE ENVELOPE
-Status: C FOREGROUND PROVIDER PUBLISHED / D1 LOCAL DUMMY PASS / PUBLICATION PENDING
+Phase: ANDROID ↔ PC RECOVERY / D1 PUBLISHED / NEXT D2 NATIVE OWNER STAGING
+Status: C NATIVE8/8 + D1 NATIVE14 PASS / REAL PACKAGE + WORKSTATION NOT PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — D1 local proof accepted; exact CI/publication next
+### Active boundary — D1 published; D2 native staging is next
 
 - D1 local native proof PASS14: tests/native-recovery-kit.py exercised native
   age/tar with generated keys/dummy data only. Two identities/binary roundtrip,
@@ -19,6 +19,18 @@ Historical evidence/docs do not override this checkpoint.
   candidate replacement/hash binding, version conflict/lock/current drift,
   and CLI all PASS. Python AST and git diff check PASS. The manifest size guard
   was aligned between create/inspect; the affected fixture rerun also PASS14.
+- D1 publication COMPLETE: Issue165 CLOSED; PR166 source
+  2ec4193c58dfdc496b6b4cde47321fcb2c935a75 passed native-envelope
+  CI39865397630/job120126216779 and required installer safety
+  CI39865397664/job120126217331, plus GitGuardian. Merged into the feature stack
+  as6e00a7484a8b2dc6a10f7fb1bb2b35e059f83b6a. These are exact-source proof;
+  don't repeat local/CI fixtures for this metadata-only checkpoint.
+- Sole-guide update COMPLETE: private Issue44/PR45 source
+  4a644abed4e968f0a3f7faba4812fee82b82e461 passed
+  CI39865526481/job120126634757 plus GitGuardian and merged main
+  829b0d65c403d65b0501fc8f71f1e14ada5f06cd. README distinguishes accepted C/D1
+  dummy proof from production readiness. No new operator command/private input;
+  runtime pin remainsf4feae37a45046d0c713346105220ee34e1db32f.
 - scripts/installer/recovery_kit.py introduces create/inspect/promote only for
   explicit immutable owner staging; no capture, extraction, restore or runtime
   activation. Context requires three full revisions + features/required owners;
@@ -30,10 +42,14 @@ Historical evidence/docs do not override this checkpoint.
   after rename may select either complete validated generation. D1 format proof
   does not certify native owner outputs or workstation readiness. Contract:
   docs/38-recovery-package-envelope.md. Dedicated native-age CI added.
-- NEXT: finish exact-source D1 CI + focused PR into fix/zenbook-caption-latency,
-  update the sole private guide's scope/status without moving its runtime pin.
-  Then D2 must prove native owner staging/barrier before actual package export;
-  C/Drive accepted proofs are reused. No phone input or session is pending.
+- NEXT D2: prove consistent native owner staging/barrier with disposable Vault
+  fixtures first, preserving its existing backup/restore lifecycle and keyring
+  consistency guards. D1 supplies only the outer envelope, not a second capture
+  or SQL restore owner. Do not export real inputs, stop the live Vault, migrate
+  keys, activate upload/phone services or start VM merely because D1 is PASS.
+  Production opening keys/enrollment and receipt/transfer integration remain D
+  prerequisites for consumer E, sole-guide F and VM G. Reuse C/Drive/D1 proofs;
+  no operator input/phone session is currently pending.
 
 - Real POCO F6 native experiment PASS: unified session14095 exited0 with
   ANDROID_USB_INTEROPERABILITY=PASS, cases8/8. Private proof directory
@@ -85,9 +101,11 @@ Historical evidence/docs do not override this checkpoint.
   CI39862216951/job120115482225 and merged main76ff2531676cb19d3723161a7cb05db5299513c3.
   The sole README records accepted8/8 + cleanup and skips a second PC startup
   when the same READY session already exists. Do not reopen these tests.
-- Current Blueprint branch feat/recovery-package-envelope starts at60ffb157.
-  Private branch docs/poco-usb-accepted-proof is clean atf42e5ff; its main is
-  published, runtime pin intentionally stillf4feae37 until integration.
+- Blueprint metadata closure branch docs/recovery-envelope-checkpoint starts
+  from published D1 merge6e00a748; publish this checkpoint to
+  fix/zenbook-caption-latency, then start the focused D2 branch from that stack.
+  Private branch docs/recovery-envelope-status is clean at4a644ab; its main is
+  published at829b0d65. Runtime pin intentionally remainsf4feae37 until integration.
 - D1 native owners reviewed READ-ONLY: Vault scripts/backup.sh stages non-DB
   files, uses sqlite3 -readonly .backup, integrity_check, tar.gz validation and
   native age before atomic encrypted output. scripts/restore.py fully decrypts,
