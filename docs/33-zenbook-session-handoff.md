@@ -1,13 +1,13 @@
 # Handoff — Arch Frankenstein
 
-Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
+Diperbarui23Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
 ## Checkpoint terbaru — Drive A/B merged; pemilihan Android C aktif
 
 - Operator meminta eksekusi; PR156 merged `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
   Source A/B merged melalui PR158 pada `f4feae37a45046d0c713346105220ee34e1db32f`.
-  Branch checkpoint `docs/poco-f6-usb-recovery`, dari checkpoint proof ec535312
-  (PR161 merged 0bee0cc5). Mapping lokal media/document/download
+  Branch aktif `feat/poco-usb-recovery`, setelah PR162 perangkat POCO merged.
+  Mapping lokal media/document/download
   sudah ditetapkan ke mypc/media/documents/downloads; ~/media dibuat sesuai
   instruksi. Upload home lama terbukti sedang berjalan lalu dihentikan melalui
   unit existing. Timer disabled/inactive, MainPID/ControlPID0, ControlGroup kosong.
@@ -36,20 +36,35 @@ Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
   CURRENT_STATE → docs36, lalu cocokkan branch/HEAD/diff dan metadata proses/VM.
   Jangan mengulang proof accepted tanpa alasan baru, reset edit, atau format
   target ulang. Catat checkpoint sebelum pekerjaan panjang dan tiap hasil penting.
-- C mengevaluasi Termux private app storage + OpenSSH + age agar bootstrap dapat
-  berjalan sebelum desktop. Operator mengoreksi HP recovery menjadi POCO F6,
-  menanyakan USB. Redmi12 hanya perangkat mirror historis; proof lamanya tidak
-  membuktikan koneksi POCO. Sysfs pada checkpoint ini belum melihat Android;
-  tunggu colok/unlock/debugging USB, lalu baca model/Android/Termux secara bounded
-  lewat owner ADB privat. Jangan install ulang/ganti sumber app atau mengulang
-  tes HP lama. Kandidat USB ialah ADB port-forward ke SSH, bukan ekspor shared storage.
+- C mengevaluasi Termux private app storage + OpenSSH + age untuk bootstrap
+  tanpa desktop. POCO F6 adalah HP recovery; Redmi12 hanya mirror historis.
+  USB/ADB privat PASS: model24069PC21G/peridot, Android16/SDK36/user0. Server
+  probe sudah berhenti; belum ada forward/pairing. Proof privat ada di
+  recovery-android/poco-metadata.ytm77ugr; serial tidak masuk repo.
+  Metadata awal Termux ABSENT sudah historis: user memasang Play Store
+  googleplay.2026.10.09/code142. Screenshot tes.jpeg membuktikan InRelease
+  termux.net gagal dan openssh/age belum siap; jangan percaya pesan up-to-date.
+  Probe menemukan perbedaan jalur DNS pada PC; Android shell juga resolve IP
+  screenshot. DNS/VPN belum diubah. Operator menyetujui ganti aplikasi baru
+  yang kosong, lalu memasang F-Droid sendiri. Metadata23Oktober PASS:
+  Termux0.118.3/code1002, installer org.fdroid.fdroid, user0 installed/launched.
+  User melaporkan dua perintah awal selesai; jangan uninstall/reinstall atau
+  ulang paket tanpa sebab. Cukup pemeriksaan native command/version pada
+  README privat. Host APK/index selesai dari HTTPS dan SHA256 APK cocok indeks;
+  signature JAR tidak diverifikasi karena SHA1 ditolak native Java. Cache UNUSED;
+  jangan memasang ulang HP dari cache. Pemilik download/ADB sudah berhenti.
+  Private PR37 source7134aa8 PASS CI39823504654/job119980607441; guide menyediakan
+  shortcut capability-only, merged ke private main8324aca1639e9a028b99fc423317352bcfcc5812.
+  Pertanyaan async menautkan guide exact itu; tunggu hasil pemeriksaan minimum.
+  Minta hasil pemeriksaan minimum → pairing jika READY. Reuse proof;
+  pemasangan aplikasi belum merupakan C acceptance.
   Belum ada uji VM, ekspor/rotasi rahasia, pairing, upload atau aktivasi timer.
   Evaluasi dan batasnya di docs37 / Issue159;6 kasus native SSH/SFTP+age lokal
   dan exact CI39785749318/job119848367770 PASS pada source bd89e3e. PR160 merged
   4ec1cfc, hanya provider experiment/docs; private pin tetap f4feae37. Key/data
-  dummy dan server loopback sementara membuktikan
-  provider/penolakan peer/kerusakan/putus-retry, belum pairing pertama/transport
-  HP nyata. Lokasi ciphertext darurat dibahas setelah alur dua perangkat.
+  dummy dan server loopback sementara membuktikan provider/penolakan peer/
+  kerusakan/putus-retry, belum pairing pertama/transport HP nyata. Lokasi
+  ciphertext darurat dibahas setelah alur dua perangkat.
 - Jobs1–15 di bawah adalah bukti wiring alur input repo yang lama. Tidak
   membuktikan kemampuan Android ↔ PC atau workstation GREEN. Dokumen lama yang
   mewajibkan seluruh pembuka berada dalam dua repo dikalahkan keputusan terbaru.
@@ -91,13 +106,14 @@ Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
 ```text
 Lanjutkan /home/asyraf/projects/arch-blueprint-features,
-branch checkpoint docs/poco-f6-usb-recovery, repo Asyraf2003/arch-blueprint.
+branch aktif feat/poco-usb-recovery, repo Asyraf2003/arch-blueprint.
 Base/target feature stack tetap fix/zenbook-caption-latency.
 
 Baca AGENTS.md → PROJECT_DOCTRINE.md → checkpoint TERATAS CURRENT_STATE.md
 → docs/36-android-pc-recovery-workflow.md.
-Docs35 pernah disetujui untuk alur lama. Keputusan terbaru docs36 sudah dicatat;
-pilihan alat masih dalam diskusi dan belum ada eksekusi alur Android ↔ PC.
+Docs35 pernah disetujui untuk alur lama. Eksekusi workflow docs36 sudah disetujui;
+C aktif dengan F-Droid terpasang dan pemeriksaan provider HP menunggu hasil.
+Pairing/transfer nyata belum terbukti. Gunakan checkpoint teratas untuk boundary.
 Jangan mengulang discovery/tes accepted hanya karena berganti sesi.
 
 TUJUAN FINAL
@@ -158,9 +174,10 @@ PEKERJAAN BERIKUTNYA / ANDROID C
 Workflow docs36 sudah disetujui dan eksekusi berjalan. A/B source serta panduan
 privat merged, CI PASS; cloud copy/host deployment belum dilakukan. C memilih
 penyimpanan/transfer bootstrap dengan native provider dan dummy input terlebih
-dahulu. HP recovery sekarang POCO F6 sesuai koreksi operator; setelah colok USB
-dan izin debugging, baca metadata yang bisa didapat PC sebelum menanyakannya.
-Proof mirror Redmi12 lama tetap historis, tidak perlu diulang. Setelah paket,
+dahulu. POCO F6 Android16/SDK36/user0 dan ADB metadata sudah PASS; Termux belum
+terpasang pada user aktif. Lanjut persiapan Termux F-Droid, guard paket global,
+native OpenSSH/age, pairing lalu dummy USB proof. Jangan meminta ulang metadata
+yang sudah ada; proof mirror Redmi12 lama tetap historis. Setelah paket,
 consumer serta panduan siap, agen menguji VM kosong mengikuti README, dengan
 interaksi pemilik hanya bila provider/perangkat perlu.
 

@@ -45,14 +45,36 @@ untuk transfer personal; acceptance-nya tidak menjadi bukti transfer recovery.
   jalur aktual jelas; operator tidak perlu membaca dokumen teknis ini.
 
 [Upstream Termux](https://github.com/termux/termux-app#installation) membedakan
-sumber APK dan tanda tangannya; pergantian sumber dapat memerlukan uninstall.
-Karena itu fakta yang masih diperlukan hanya versi Android dan apakah Termux
-terpasang/beserta sumbernya. Operator mengoreksi HP recovery menjadi POCO F6;
-Redmi12 adalah perangkat mirror historis dan proof-nya tidak berlaku untuk POCO.
-Setelah USB diizinkan, baca Android dan keberadaan Termux dari metadata perangkat
-lebih dahulu; sumber APK sideload dapat tetap memerlukan keterangan operator.
-Jika belum ada Termux, F-Droid menjadi kandidat instalasi baru; jangan mengubah
-instalasi existing atau plugin sebelum keadaan HP jelas.
+sumber APK dan tanda tangannya; pergantian sumber membutuhkan uninstall.
+POCO F6 terbukti memakai Android16/SDK36/user0. Guard ABSENT pada awal
+penyambungan kini historis: operator memasang Termux Play Store
+`googleplay.2026.10.09`, code142, installer com.android.vending. Itu versi modern;
+[upstream Play](https://github.com/termux-play-store) menjelaskan codebase dan
+paketnya berbeda dari F-Droid. Jangan mencampur repository kedua sumber.
+
+Screenshot `~/download/tes.jpeg` membuktikan daftar paket dari termux.net gagal
+(koneksi ditolak), lalu openssh/age tidak ditemukan. Ini PHONE_PACKAGES=FAIL,
+bukan bukti kedua paket tidak tersedia. Pada PC, HTTPS gagal verifikasi nama
+host melalui DNS bawaan tetapi berhasil lewat alamat publik dengan verifikasi
+TLS tetap aktif; shell HP juga resolve alamat pada screenshot. Itu membatasi
+sebab pada jalur konektivitas/DNS, belum membuktikan penyebab/provider HP.
+DNS/VPN tidak diubah. Request host ke main repo F-Droid juga timeout, sehingga
+pergantian app sendiri belum menjadi bukti jaringan sehat.
+
+Operator mengonfirmasi aplikasi baru belum berisi data penting dan menyetujui
+pergantian ke F-Droid, lalu memasangnya sendiri. Metadata23Oktober membuktikan
+**0.118.3/code1002, installer org.fdroid.fdroid, user0 installed/launched**.
+User melaporkan dua perintah paket selesai; jangan uninstall/install atau
+mengulang paket untuk reconfirm. Pemeriksaan minimum berikut ialah native
+command/version di README privat PR37. APK host juga lengkap dari HTTPS dan
+hash cocok indeks, tetapi tidak dipakai; native Java menolak signature SHA1
+indeks tersebut, sehingga verifikasi signature tidak diklaim atau dilemahkan.
+
+Guide memakai native mirror selection dan strict APT update untuk persiapan
+baru. Untuk persiapan yang sudah selesai, ada shortcut command/version saja.
+PHONE_PACKAGES=READY hanya membuktikan tahap terminal; SSH/pairing dan alur HP
+dua arah tetap memerlukan proof tersendiri. State artefak, source/CI dan boundary
+terkini disimpan pada CURRENT_STATE. DNS/VPN HP tetap tidak diubah.
 
 ## Kontrak pairing yang harus ditutup pada HP
 
@@ -70,8 +92,10 @@ USB debugging di Developer options dan menerima prompt komputer yang benar.
 [Android](https://developer.android.com/tools/adb#Enabling) menjelaskan syarat itu;
 [Xiaomi](https://www.mi.com/global/support/faq/details/KA-168765/) menjelaskan
 cara memunculkan Developer options melalui OS/MIUI version. Label menu aktual
-tergantung versi HyperOS. Pada metadata sysfs checkpoint ini belum ada Android;
-tidak ada sesi ADB/perubahan HP yang dimulai. USB untuk uji ini tidak menambah
+tergantung versi HyperOS. Setelah operator menyambungkan HP, sysfs melihat
+2717:ff48 dengan ADBff:42:01 dan normal-user read/write. Satu ADB foreground privat
+dengan pemilihan USB eksplisit berhasil membaca metadata, lalu dihentikan/wait.
+Belum ada forward SSH atau perubahan app/file HP. USB untuk uji ini tidak menambah
 pegangan darurat atau mengubah kebijakan tanpa media USB wajib.
 
 Transfer memakai identitas SSH per perangkat, terpisah dari pembuka data age.
@@ -153,6 +177,7 @@ Jangan menjanjikan satu ciphertext dapat dibuka dengan password Google atau
 backup code Google. Lokasi salinan ciphertext ketika kedua perangkat hilang
 tetap keputusan setelah jalur utama ditutup.
 
-NEXT: lengkapi fakta HP yang sudah ditanyakan, tutup pairing/arah transfer dan
+NEXT: periksa runtime OpenSSH/age tanpa mengulang pemasangan yang selesai,
+lalu tutup pairing/arah transfer dan
 uji dummy pada POCO F6 tanpa ekspor nyata. Sesudah C terpilih/teruji, sambungkan
 paket D lalu consumer E serta README F sebelum menjalankan VM G.
