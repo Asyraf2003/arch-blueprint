@@ -1,5 +1,5 @@
 [Unit]
-Description=Encrypted Google Drive backup for %h
+Description=Copy three personal folders to My Drive, retaining remote files
 
 [Service]
 Type=oneshot

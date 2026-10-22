@@ -80,9 +80,8 @@ def rclone_binding(content):
     config = configparser.RawConfigParser()
     config.read_string(content.decode())
     if (config.get('ArchClone', 'type', fallback='') != 'drive'
-            or config.get('ArchBackupCrypt', 'type', fallback='') != 'crypt'
-            or not config.get('ArchBackupCrypt', 'remote', fallback='').startswith('ArchClone:')):
-        raise ValueError('Expected independent Drive/crypt remotes are missing')
+            or config.get('ArchClone', 'team_drive', fallback='').strip()):
+        raise ValueError('Expected plain My Drive remote is missing')
     # Only the native OAuth token field may refresh. Other remote/crypt identity
     # changes remain drift and are never replaced by an old recovery snapshot.
     stable = {section: {key: value for key, value in config.items(section) if key != 'token'}

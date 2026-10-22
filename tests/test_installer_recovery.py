@@ -54,6 +54,25 @@ class PrivateFiles(unittest.TestCase):
             self.apply(mode='rollback')
         self.assertEqual(path.read_bytes(), config('DUMMY_REFRESHED'))
 
+    def test_plain_my_drive_without_crypt_restores_and_preserves_token_refresh(self):
+        original = b'[ArchClone]\ntype = drive\ntoken = DUMMY_OLD\n'
+        refreshed = original.replace(b'DUMMY_OLD', b'DUMMY_REFRESHED')
+        for name in ('root_rclone', 'user_rclone'):
+            with self.subTest(name=name):
+                self.apply(name, original)
+                self.path(name).write_bytes(refreshed)
+                self.apply(name, original)
+                self.assertEqual(self.path(name).read_bytes(), refreshed)
+
+    def test_crypt_alias_and_shared_drive_cannot_replace_the_raw_my_drive_target(self):
+        for content in (b'[ArchClone]\ntype = crypt\nremote = Other:\n',
+                        b'[ArchClone]\ntype = alias\nremote = Other:\n',
+                        b'[ArchClone]\ntype = drive\nteam_drive = DUMMY_SHARED\n'):
+            with self.subTest(content=content):
+                with self.assertRaises(ValueError):
+                    self.apply(content=content)
+                self.assertFalse(self.path().exists())
+
     def test_crypt_identity_drift_is_preserved_and_not_silently_accepted(self):
         self.apply()
         self.path().write_bytes(config(crypt='DIFFERENT_DUMMY_CRYPT'))

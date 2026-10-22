@@ -241,16 +241,15 @@ print(json.dumps(result))
             self.assertEqual(json.loads(result.stdout), [command.replace('~/', profile['home'] + '/') for command in commands])
 
     def test_drive_source_uses_nss_home_and_rejects_disagreement_before_lock_or_copy(self):
-        source = (ROOT / 'desired/host/zenbook/libexec/arch-drive-sync').read_text().split('exec 9>', 1)[0]
+        source = ROOT / 'desired/host/zenbook/libexec/arch-drive-sync'
         for wrong in (False, True):
             with tempfile.TemporaryDirectory() as temporary:
                 profile = Path(temporary) / 'operator.conf'
                 profile.write_text(identity.conf(ALTERNATIVE))
-                prelude = source.replace('profile=/etc/arch-blueprint/operator.conf', 'profile=' + shlex.quote(str(profile)))
                 home = '/home/wrong' if wrong else ALTERNATIVE['home']
                 result = shell(f'''getent() {{ echo 'frank:x:2401:2402::{home}:/bin/bash'; }}
-{prelude}
-printf '%s\\n' "$target_home"
+source {shlex.quote(str(source))}
+selected_home {shlex.quote(str(profile))}
 ''')
                 self.assertEqual(result.returncode, 2 if wrong else 0, result.stderr)
                 if not wrong:

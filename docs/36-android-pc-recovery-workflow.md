@@ -1,13 +1,20 @@
 # Rancangan pemulihan Android ↔ PC
 
 Tanggal: 22 Oktober 2026.
-Status: diskusi/desain; implementasi dan uji VM belum dimulai.
+Status: workflow disetujui operator; pekerjaan A/B aktif, Android dan VM belum dimulai.
 Branch rancangan: `docs/android-pc-recovery-workflow`, dari
 `fix/zenbook-caption-latency@ce4e957885236a3ad52d2148bef8605c07d058ed`.
 Status operasional tunggal tetap [CURRENT_STATE](../CURRENT_STATE.md).
 Riwayat diskusi: [Issue155](https://github.com/Asyraf2003/arch-blueprint/issues/155)
 dan [draftPR156](https://github.com/Asyraf2003/arch-blueprint/pull/156).
-PR dokumentasi belum merged; tidak mengaktifkan alur baru.
+PR156 merged `f5e84d232c921bc46d7b243b9b6554ab907b0c0e` setelah operator meminta
+eksekusi. Branch implementasi A/B: `fix/drive-personal-folders`.
+
+Pekerjaan A menetapkan sumber lokal media/document/download dan tujuan
+mypc/media/documents/downloads. ~/media dibuat sesuai instruksi; legacy mypc/docs
+dipertahankan. Source B dan tes lokal telah disiapkan; status PR/CI/migrasi
+selalu mengikuti checkpoint teratas CURRENT_STATE. Owner host lama ditahan
+melalui drop-in native sementara karena script-nya masih mengunggah home.
 
 ## Keputusan operator yang sudah tetap
 
@@ -33,10 +40,10 @@ PR dokumentasi belum merged; tidak mengaktifkan alur baru.
   improvisasi atau trial-and-error menggagalkan percobaan panduan terkait.
 - Fase gagal dicatat, dependennya BLOCKED, pekerjaan independen diteruskan,
   dan Welcome melaporkan hasil parsial. Teks Welcome tidak membuktikan GREEN.
-- Sesi sekarang dokumentasi/desain saja. Tidak menjalankan installer, upload,
-  ekspor rahasia, pairing HP atau VM. Eksekusi dilakukan pada sesi berikutnya
-  setelah arahan operator untuk mulai; jangan menafsirkan rancangan ini sebagai
-  bukti fitur sudah dipasang.
+- Operator kemudian menyetujui workflow dan meminta eksekusi. Jalankan satu
+  pekerjaan terfokus sesuai urutan; persetujuan rancangan bukan bukti fitur
+  sudah dipasang. Aktivasi upload, ekspor nyata dan uji target mengikuti
+  batas/proof pekerjaan masing-masing.
 
 ## Pembagian sumber
 
@@ -68,7 +75,8 @@ keberadaan remote legacy tidak membenarkan mengunggah tiga folder melalui crypt.
   private adalah bukti scoped sebelumnya, bukan bukti transport/pemulihan Android.
 - Canonical `desired/host/zenbook/libexec/arch-drive-sync` saat ini masih memakai
   `rclone copy "$target_home" ArchBackupCrypt:home`. Ini bertentangan dengan
-  kebijakan tiga folder raw. Kondisi upload live belum diperiksa pada diskusi ini.
+  kebijakan tiga folder raw. Pada pekerjaan A, live script/unit yang sama
+  terbukti aktif lalu dihentikan; status/proof selanjutnya ada di CURRENT_STATE.
 - `scripts/installer/recovery.py:rclone_binding` masih mengharuskan remote Drive
   dan crypt. Consumer perlu disesuaikan dengan tujuan raw yang baru tanpa
   menghapus remote/kunci yang mungkin masih membuka arsip legacy.
@@ -174,7 +182,7 @@ Saat pulih:
    cakupannya masih cocok. Jika checkpoint tidak lengkap, baca status aktual
    secukupnya; UNKNOWN tidak boleh diubah menjadi PASS atau izin mutasi.
 
-Catatan akhir sesi rancangan ini: hanya dokumentasi berubah. Tidak ada VM,
+Catatan historis akhir sesi rancangan: hanya dokumentasi berubah. Tidak ada VM,
 transfer Android, ekspor key, upload Drive, perubahan timer atau rotasi secret
-yang dimulai. Langkah berikutnya adalah menyelesaikan review workflow; setelah
-operator memulai sesi eksekusi, lakukan pekerjaan A/B yang terfokus.
+yang dimulai saat diskusi tersebut. Operator kemudian memulai eksekusi A/B;
+gunakan checkpoint teratas CURRENT_STATE untuk perubahan dan langkah aktif.

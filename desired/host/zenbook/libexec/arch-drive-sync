@@ -1,22 +1,85 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# The public profile selects the account; NSS owns its actual home directory.
-profile=/etc/arch-blueprint/operator.conf
-[[ -f $profile && ! -L $profile ]] || exit 2
-target_user=$(sed -n 's/^USER=//p' "$profile")
-[[ $target_user =~ ^[a-z_][a-z0-9_-]*$ && $target_user != root && $target_user != guest ]] || exit 2
-target_home=$(getent passwd "$target_user" | cut -d: -f6)
-[[ $target_home == /home/* && $target_home == "$(sed -n 's/^HOME=//p' "$profile")" ]] || exit 2
+selected_home() {
+    # The public profile selects the account; NSS owns its actual home directory.
+    local profile=$1 target_user target_home
+    [[ -f $profile && ! -L $profile ]] || return 2
+    target_user=$(sed -n 's/^USER=//p' "$profile")
+    [[ $target_user =~ ^[a-z_][a-z0-9_-]*$ && $target_user != root && $target_user != guest ]] || return 2
+    target_home=$(getent passwd "$target_user" | cut -d: -f6)
+    [[ $target_home == /home/* && $target_home == "$(sed -n 's/^HOME=//p' "$profile")" ]] || return 2
+    printf '%s\n' "$target_home"
+}
 
-exec 9>/run/lock/arch-drive-sync.lock
-flock -n 9 || exit 0
+plain_drive_config() {
+    # Inspect only the provider boundary; never print the config or OAuth token.
+    /usr/bin/python3 - "$1" <<'PY'
+import configparser
+import sys
 
-exec /usr/bin/rclone copy \
-  "$target_home" \
-  ArchBackupCrypt:home \
-  --config /root/.config/rclone/rclone.conf \
-  --links \
-  --create-empty-src-dirs \
-  --stats 30s \
-  --stats-one-line
+try:
+    config = configparser.RawConfigParser()
+    with open(sys.argv[1]) as stream:
+        config.read_file(stream)
+    if (config.get('ArchClone', 'type', fallback='') != 'drive'
+            or config.get('ArchClone', 'team_drive', fallback='').strip()):
+        raise ValueError()
+except (OSError, UnicodeError, ValueError, configparser.Error):
+    sys.exit(2)
+PY
+}
+
+copy_personal_folders() {
+    local source_home=$1 config=$2 lock=$3 provider=$4
+    local mapping source destination succeeded=0 failed=0
+    if [[ ! -d $source_home || -L $source_home || $(realpath -e -- "$source_home") != "$source_home" || -L $lock ]]; then
+        printf 'DRIVE_COPY=FAIL REASON=SOURCE_OR_LOCK_PATH\n' >&2
+        return 2
+    fi
+    exec 9>"$lock"
+    if ! flock -n 9; then
+        printf 'DRIVE_COPY=SKIPPED REASON=ACTIVE_COPY\n'
+        return 0
+    fi
+    # Fixed source/destination pairs: never copy the whole home or follow links.
+    for mapping in media:media document:documents download:downloads; do
+        source=$source_home/${mapping%%:*}
+        destination=${mapping#*:}
+        if [[ ! -d $source || -L $source ]]; then
+            printf 'DRIVE_FOLDER=%s STATUS=FAIL REASON=SOURCE_DIRECTORY\n' "$destination" >&2
+            failed=$((failed + 1))
+            continue
+        fi
+        # Explicit My Drive root overrides any old root_folder_id in this remote.
+        # copy keeps destination-only files when their local copies are deleted.
+        if "$provider" copy "$source" "ArchClone:mypc/$destination" \
+            --config "$config" --drive-root-folder-id=root \
+            --copy-links=false --links=false --skip-links \
+            --create-empty-src-dirs --stats 30s --stats-one-line; then
+            printf 'DRIVE_FOLDER=%s STATUS=PASS\n' "$destination"
+            succeeded=$((succeeded + 1))
+        else
+            printf 'DRIVE_FOLDER=%s STATUS=FAIL REASON=PROVIDER\n' "$destination" >&2
+            failed=$((failed + 1))
+        fi
+    done
+    printf 'DRIVE_COPY_COMPLETED=%s DRIVE_COPY_FAILED=%s\n' "$succeeded" "$failed"
+    [[ $failed == 0 ]]
+}
+
+main() {
+    [[ $# == 0 ]] || return 64
+    local selected_home_path config=/root/.config/rclone/rclone.conf
+    if ! selected_home_path=$(selected_home /etc/arch-blueprint/operator.conf); then
+        printf 'DRIVE_COPY=FAIL REASON=OPERATOR_PROFILE\n' >&2
+        return 2
+    fi
+    if ! plain_drive_config "$config"; then
+        printf 'DRIVE_COPY=FAIL REASON=PLAIN_MY_DRIVE_CONFIG\n' >&2
+        return 2
+    fi
+    copy_personal_folders "$selected_home_path" "$config" /run/lock/arch-drive-sync.lock /usr/bin/rclone
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi

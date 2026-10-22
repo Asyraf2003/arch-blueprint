@@ -1,5 +1,5 @@
 [Unit]
-Description=Run Drive Sync periodically
+Description=Copy media, documents and downloads to Google Drive periodically
 
 [Timer]
 OnActiveSec=5s

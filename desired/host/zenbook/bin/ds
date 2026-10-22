@@ -1,8 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+prepare_folders() {
+    local name
+    for name in media document download; do
+        if [[ ! -e $HOME/$name && ! -L $HOME/$name ]]; then
+            # Run as the selected user, before the privileged copy. An invalid
+            # source still reaches the owner so other folders can be processed.
+            if ! mkdir -m 0755 -- "$HOME/$name"; then
+                printf 'Drive source %s: directory preparation failed\n' "$name" >&2
+            fi
+        fi
+    done
+}
+
 case "${1:-status}" in
   on)
+    prepare_folders
     systemctl --user start drive-sync.timer
     echo "Drive Sync: ON"
     ;;
@@ -15,6 +29,7 @@ case "${1:-status}" in
     ;;
 
   now)
+    prepare_folders
     systemctl --user start drive-sync.service
     echo "Drive Sync: triggered"
     ;;
