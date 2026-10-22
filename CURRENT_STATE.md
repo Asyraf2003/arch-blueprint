@@ -171,6 +171,18 @@ Historical evidence/docs do not override this checkpoint.
   Local Python/bash parse PASS; local ShellCheck unavailable (no package installed
   just for lint). Dedicated CI syntax/ShellCheck checks new files without phone
   access. No native phone server/key/transfer has been started yet in this slice.
+  Source331840a passed exact syntax/ShellCheck CI39826573548/job119991319623.
+  PR164 is OPEN into the feature stack. Its first PC-only session (proof
+  recovery-android/poco-usb-pair.11bhg_bo, unified exec19862) reached
+  USB_BOOTSTRAP=READY but was deliberately cancelled before any phone bootstrap
+  to tighten cleanup reporting. It is NOT a failed phone attempt or acceptance.
+  Owned HTTP/ADB ended, reverse/forward removal completed in native finally.
+  New code distinguishes CASES=PASS from final INTEROPERABILITY=PASS; failure to
+  prove phone session closure/mapping removal gives PARTIAL, not false GREEN.
+  PC session must be restarted once on this actual code before the phone step.
+  Private guide Issue38/PR39 sourcead236dcaed5a89f426f3049723ff1336dd8dc413
+  supplies one phone bootstrap block + actual PHONE_FINGERPRINT. Issue36 is
+  closed for accepted package preparation; Issue159 still open for Android C.
 
 -22Oct latest operator decisions supersede the old private-repo-only secret
   architecture. Primary focus is Android → PC and PC → Android recovery of

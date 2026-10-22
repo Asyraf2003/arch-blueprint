@@ -271,7 +271,7 @@ def main():
         state['interrupted_partial_bytes'] = partial_size
         state['cases']['interrupted_upload_preserves_previous_and_retry'] = 'PASS'
         state.update(result='PASS', stage='DONE')
-        print('ANDROID_USB_INTEROPERABILITY=PASS ' + json.dumps(state['cases']), flush=True)
+        print('ANDROID_USB_CASES=PASS ' + json.dumps(state['cases']), flush=True)
     except BaseException as error:
         state.update(result='FAIL', error=str(error).replace(serial, '<selected-device>'))
         raise
@@ -279,20 +279,27 @@ def main():
         if sftp_options is not None and (root / 'known_hosts').exists():
             try:
                 (root / 'STOP').write_text('close dummy session\n')
-                transfer('put ' + quote(root / 'STOP') + ' STOP\n', timeout=6)
+                stopped = transfer('put ' + quote(root / 'STOP') + ' STOP\n', timeout=6)
                 time.sleep(2)
                 # The peer script exits and stops only its own child.
                 scan = run(['ssh-keyscan', '-T', '1', '-t', 'ed25519', '-p', str(forward),
                             '127.0.0.1'], timeout=3)
-                state['phone_session_closed'] = not bool(scan.stdout.strip())
+                state['phone_session_closed'] = (stopped.returncode == 0 and
+                    adb('get-state').strip() == b'device' and not scan.stdout.strip())
             except (OSError, RuntimeError, subprocess.TimeoutExpired):
                 state['phone_session_closed'] = False
         if forward is not None:
-            try: adb('forward', '--remove', f'tcp:{forward}')
-            except (OSError, RuntimeError, subprocess.TimeoutExpired): pass
+            try:
+                adb('forward', '--remove', f'tcp:{forward}')
+                state['owned_forward_removed'] = True
+            except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                state['owned_forward_removed'] = False
         if reverse:
-            try: adb('reverse', '--remove', 'tcp:8023')
-            except (OSError, RuntimeError, subprocess.TimeoutExpired): pass
+            try:
+                adb('reverse', '--remove', 'tcp:8023')
+                state['owned_reverse_removed'] = True
+            except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                state['owned_reverse_removed'] = False
         for process in (http_server, adb_server):
             if process is not None:
                 if process.poll() is None:
@@ -301,9 +308,14 @@ def main():
                     except subprocess.TimeoutExpired: process.kill(); process.wait(timeout=2)
                 else: process.wait()
         state['owned_servers_stopped'] = True
+        if state['result'] == 'PASS' and not all(state.get(name) for name in
+                ('phone_session_closed', 'owned_forward_removed', 'owned_reverse_removed')):
+            state.update(result='PARTIAL', error='Native cases passed; owned resource cleanup not proven')
         save()
         print('CLEANUP=' + json.dumps({k: state.get(k) for k in
-              ('owned_servers_stopped', 'phone_session_closed')}), flush=True)
+              ('owned_servers_stopped', 'phone_session_closed',
+               'owned_forward_removed', 'owned_reverse_removed')}), flush=True)
+        print('ANDROID_USB_INTEROPERABILITY=' + state['result'], flush=True)
         print('PROOF_DIRECTORY=' + str(root), flush=True)
         signal.alarm(0)
 
