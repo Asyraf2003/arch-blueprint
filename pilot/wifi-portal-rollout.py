@@ -45,16 +45,9 @@ def old_wifi_source():
 
 
 def normalize_live(text):
-    header = "check_captive_portal() {\n"
-    if header in text:
-        assert text.count(header) == 1
-        a = text.index(header)
-        b = text.index('cmd="' + chr(36) + '{1:-status}"', a)
-        text = text[:a] + text[b:]
-        call = "        check_captive_portal\n"
-        if text.count(call) != 1:
-            raise RuntimeError("portal call changed")
-        text = text.replace(call, "", 1)
+    # The old watch block also calls check_captive_portal, at deeper
+    # indentation. Remove that known experiment first so it cannot be
+    # mistaken for a second direct call by 'wifi connect'.
     token = "    watch)\n"
     if token in text:
         if text.count(token) != 1:
@@ -62,8 +55,20 @@ def normalize_live(text):
         a = text.index(token)
         b = text.index("    forget)\n", a)
         text = text[:a] + text[b:]
-    return text
 
+    header = "check_captive_portal() {\n"
+    if header in text:
+        if text.count(header) != 1:
+            raise RuntimeError("portal function structure changed")
+        a = text.index(header)
+        b = text.index('cmd="' + chr(36) + '{1:-status}"', a)
+        text = text[:a] + text[b:]
+        call = "        check_captive_portal\n"
+        # Require exactly one direct invocation in the connect branch.
+        if text.count(call) != 1:
+            raise RuntimeError("portal call changed")
+        text = text.replace(call, "", 1)
+    return text
 
 def preflight():
     live = read(LIVE_WIFI)
