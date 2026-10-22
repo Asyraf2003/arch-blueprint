@@ -392,12 +392,12 @@ def tick(native,store,state,policy):
         state['observed_uuid']=current['uuid'];state['observed_active_path']=current['active_path']
         state['settle_until']=now+120;state.pop('candidate',None)
         store.save(state)
-    if now<state.get('settle_until',0):print('WIFI_SMART=SETTLING');return
-    if now-state.get('last_switch',-100000)<policy['switch_cooldown_seconds']:
-        print('WIFI_SMART=COOLDOWN');return
     healthy=native.healthy()
     if healthy and state.pop('no_internet_notified',None) is not None:
         store.save(state)
+    if now<state.get('settle_until',0):print('WIFI_SMART=SETTLING');return
+    if now-state.get('last_switch',-100000)<policy['switch_cooldown_seconds']:
+        print('WIFI_SMART=COOLDOWN');return
     if healthy and current['group'] is None:
         print('WIFI_SMART=NATIVE_ONLY_HEALTHY');return
     scan=native.freshness()
