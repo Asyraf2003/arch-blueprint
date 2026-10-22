@@ -1,0 +1,18 @@
+name: Native recovery package envelope
+on:
+  pull_request:
+    paths: ['scripts/installer/recovery_kit.py', 'tests/native-recovery-kit.py', '.github/workflows/recovery-kit.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/installer/recovery_kit.py', 'tests/native-recovery-kit.py', '.github/workflows/recovery-kit.yml']
+jobs:
+  native-envelope:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native age provider
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age
+      - name: Dummy package and failure preservation
+        run: python3 -B tests/native-recovery-kit.py
+      - name: Working tree remains clean
+        run: test -z "$(git status --porcelain)"

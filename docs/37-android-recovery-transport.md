@@ -229,6 +229,7 @@ Jangan menjanjikan satu ciphertext dapat dibuka dengan password Google atau
 backup code Google. Lokasi salinan ciphertext ketika kedua perangkat hilang
 tetap keputusan setelah jalur utama ditutup.
 
-NEXT: reuse C foreground/dummy PASS; jangan re-pair/ulang tanpa sebab baru.
-Siapkan dummy package D dari native owner mapping, lalu consumer E dan README F
-sebelum VM G. Migrasi/export nyata menunggu proof path pemulihannya.
+Reuse C foreground/dummy PASS; jangan re-pair/ulang tanpa sebab baru. Kontrak
+dummy package D1 berada di [docs38](38-recovery-package-envelope.md); status dan
+next slice hanya di CURRENT_STATE.md. Consumer E dan README F mendahului VM G.
+Migrasi/export nyata menunggu proof path pemulihannya.

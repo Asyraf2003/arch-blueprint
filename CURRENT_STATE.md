@@ -2,14 +2,38 @@
 
 Updated: 2026-10-23
 Phase: ANDROID ↔ PC RECOVERY / D1 DUMMY PACKAGE ENVELOPE
-Status: C FOREGROUND PROVIDER PUBLISHED / D1 IMPLEMENTATION / REAL RESTORE NOT PROVEN
+Status: C FOREGROUND PROVIDER PUBLISHED / D1 LOCAL DUMMY PASS / PUBLICATION PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — C published; D1 dummy envelope in progress
+### Active boundary — D1 local proof accepted; exact CI/publication next
+
+- D1 local native proof PASS14: tests/native-recovery-kit.py exercised native
+  age/tar with generated keys/dummy data only. Two identities/binary roundtrip,
+  required owner/revision, staging/output/links/concurrent changes, final age
+  failure BEFORE tar despite a nonempty plaintext prefix, expected-context
+  mismatch, manifest/hash/size/layout defects, interrupted pointer/retry,
+  candidate replacement/hash binding, version conflict/lock/current drift,
+  and CLI all PASS. Python AST and git diff check PASS. The manifest size guard
+  was aligned between create/inspect; the affected fixture rerun also PASS14.
+- scripts/installer/recovery_kit.py introduces create/inspect/promote only for
+  explicit immutable owner staging; no capture, extraction, restore or runtime
+  activation. Context requires three full revisions + features/required owners;
+  inspect/promote require independently expected context. Hash binds the actual
+  decrypted ciphertext copy, and a changed later copy cannot be promoted.
+- Native flock/fsync/exclusive version publication + atomic latest.json switch
+  preserve previous complete generations; no pruning or live installer wiring.
+  A failure before switch leaves the previous pointer unchanged; a crash at or
+  after rename may select either complete validated generation. D1 format proof
+  does not certify native owner outputs or workstation readiness. Contract:
+  docs/38-recovery-package-envelope.md. Dedicated native-age CI added.
+- NEXT: finish exact-source D1 CI + focused PR into fix/zenbook-caption-latency,
+  update the sole private guide's scope/status without moving its runtime pin.
+  Then D2 must prove native owner staging/barrier before actual package export;
+  C/Drive accepted proofs are reused. No phone input or session is pending.
 
 - Real POCO F6 native experiment PASS: unified session14095 exited0 with
   ANDROID_USB_INTEROPERABILITY=PASS, cases8/8. Private proof directory
@@ -87,11 +111,9 @@ Historical evidence/docs do not override this checkpoint.
   a clone isn't proof these local outputs are on GitHub. No push, content audit,
   backup execution, restore or service change was done. Reuse this evidence
   for D1; recheck only when real output selection is needed.
-- NEXT D1: implement/validate a dummy envelope with manifest/hash/revision and
-  atomic promotion of a format-validated generation. This is not a readiness
-  certificate for native owner contents or the workstation. Read
-  existing Vault/keyring owners before implementation; no real migration/export
-  or new raw Git input before its consumer path is proven. Final VM waits for D/E/F.
+- D1 began from the above read-only owner mapping. New real migration/export
+  and raw Git input remain outside this dummy envelope slice. Final VM waits
+  for native staging D, consumer E and sole guide F.
 
 ### Prior progression — Drive A/B and preparation before accepted C proof
 

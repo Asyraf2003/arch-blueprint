@@ -1,7 +1,7 @@
 # Rancangan pemulihan Android ↔ PC
 
 Tanggal: 22 Oktober 2026.
-Status: workflow disetujui; A/B source dan panduan merged, C aktif; pairing/VM belum dimulai.
+Status: workflow disetujui; status operasional dan next slice hanya di CURRENT_STATE.md.
 Branch rancangan: `docs/android-pc-recovery-workflow`, dari
 `fix/zenbook-caption-latency@ce4e957885236a3ad52d2148bef8605c07d058ed`.
 Status operasional tunggal tetap [CURRENT_STATE](../CURRENT_STATE.md).
@@ -107,7 +107,10 @@ keberadaan remote legacy tidak membenarkan mengunggah tiga folder melalui crypt.
   4ec1cfc) tercatat di [evaluasi transport](37-android-recovery-transport.md). Pairing pertama serta
   arah client-server foreground PC → Termux sudah terbukti. D dummy package
   berikutnya; production pairing, real snapshot dan consumer belum terintegrasi.
-- Belum terbukti/dipilih: penyimpanan terlindungi di Android, transfer Android–Linux,
+- Provider foreground USB Termux/OpenSSH/age diterima melalui proof C; jangan
+  menganggap production pairing atau penyimpanan/consumer paket sudah siap.
+  Kontrak envelope dummy D1 ada di docs38; format valid bukan snapshot readiness.
+- Belum terbukti/dipilih: perlindungan kunci/penyimpanan Android untuk produksi,
   frekuensi/kriteria snapshot sukses, dan lokasi ciphertext darurat di luar
   kedua perangkat. Jangan otomatis menambahkan recovery kit ke tiga folder Drive.
 - Skenario kehilangan dua perangkat dibahas setelah HP ↔ PC utama jelas;
