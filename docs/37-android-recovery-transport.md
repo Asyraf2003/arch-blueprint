@@ -45,19 +45,36 @@ untuk transfer personal; acceptance-nya tidak menjadi bukti transfer recovery.
   jalur aktual jelas; operator tidak perlu membaca dokumen teknis ini.
 
 [Upstream Termux](https://github.com/termux/termux-app#installation) membedakan
-sumber APK dan tanda tangannya; pergantian sumber dapat memerlukan uninstall.
-Operator mengoreksi HP recovery menjadi POCO F6; Redmi12 hanya perangkat mirror
-historis. Sesudah USB diizinkan, ADB privat membaca model24069PC21G/peridot,
-Android16/SDK36, pengguna aktif0, tanpa paket Termux/plugin pada pengguna itu.
-Jangan meminta ulang versi/source Termux untuk fakta ini. Persiapan instalasi
-baru memilih stable0.118.3/versionCode1002 yang disarankan
-[API F-Droid](https://f-droid.org/api/v1/packages/com.termux). Query global
-`dumpsys package com.termux` juga membuktikan paket tidak ada; tidak ada app
-existing yang perlu diganti. Instalasi baru tidak menggunakan replace.
-Unduhan host mengalami TLS/transfer timeout dan belum menghasilkan APK valid.
-README privat PR37 memuat langkah browser HP → APK resmi → buka Termux → native
-pkg update/install. Operator diminta mengikuti bagian itu; keberhasilan pkg,
-SSH dan age di HP belum terbukti. Partial download belum dapat dipasang.
+sumber APK dan tanda tangannya; pergantian sumber membutuhkan uninstall.
+POCO F6 terbukti memakai Android16/SDK36/user0. Guard ABSENT pada awal
+penyambungan kini historis: operator memasang Termux Play Store
+`googleplay.2026.10.09`, code142, installer com.android.vending. Itu versi modern;
+[upstream Play](https://github.com/termux-play-store) menjelaskan codebase dan
+paketnya berbeda dari F-Droid. Jangan mencampur repository kedua sumber.
+
+Screenshot `~/download/tes.jpeg` membuktikan daftar paket dari termux.net gagal
+(koneksi ditolak), lalu openssh/age tidak ditemukan. Ini PHONE_PACKAGES=FAIL,
+bukan bukti kedua paket tidak tersedia. Pada PC, HTTPS gagal verifikasi nama
+host melalui DNS bawaan tetapi berhasil lewat alamat publik dengan verifikasi
+TLS tetap aktif; shell HP juga resolve alamat pada screenshot. Itu membatasi
+sebab pada jalur konektivitas/DNS, belum membuktikan penyebab/provider HP.
+DNS/VPN tidak diubah. Request host ke main repo F-Droid juga timeout, sehingga
+pergantian app sendiri belum menjadi bukti jaringan sehat.
+
+Operator mengonfirmasi aplikasi baru belum berisi data penting dan menyetujui
+pergantian ke F-Droid, lalu memasangnya sendiri. Metadata23Oktober membuktikan
+**0.118.3/code1002, installer org.fdroid.fdroid, user0 installed/launched**.
+User melaporkan dua perintah paket selesai; jangan uninstall/install atau
+mengulang paket untuk reconfirm. Pemeriksaan minimum berikut ialah native
+command/version di README privat PR37. APK host juga lengkap dari HTTPS dan
+hash cocok indeks, tetapi tidak dipakai; native Java menolak signature SHA1
+indeks tersebut, sehingga verifikasi signature tidak diklaim atau dilemahkan.
+
+Guide memakai native mirror selection dan strict APT update untuk persiapan
+baru. Untuk persiapan yang sudah selesai, ada shortcut command/version saja.
+PHONE_PACKAGES=READY hanya membuktikan tahap terminal; SSH/pairing dan alur HP
+dua arah tetap memerlukan proof tersendiri. State artefak, source/CI dan boundary
+terkini disimpan pada CURRENT_STATE. DNS/VPN HP tetap tidak diubah.
 
 ## Kontrak pairing yang harus ditutup pada HP
 
@@ -160,6 +177,7 @@ Jangan menjanjikan satu ciphertext dapat dibuka dengan password Google atau
 backup code Google. Lokasi salinan ciphertext ketika kedua perangkat hilang
 tetap keputusan setelah jalur utama ditutup.
 
-NEXT: siapkan Termux pada batas fresh-install, tutup pairing/arah transfer dan
+NEXT: periksa runtime OpenSSH/age tanpa mengulang pemasangan yang selesai,
+lalu tutup pairing/arah transfer dan
 uji dummy pada POCO F6 tanpa ekspor nyata. Sesudah C terpilih/teruji, sambungkan
 paket D lalu consumer E serta README F sebelum menjalankan VM G.

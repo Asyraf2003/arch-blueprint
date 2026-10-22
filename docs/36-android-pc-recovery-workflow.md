@@ -90,11 +90,16 @@ keberadaan remote legacy tidak membenarkan mengunggah tiga folder melalui crypt.
   bootstrap tanpa desktop. Operator mengoreksi HP recovery menjadi POCO F6;
   Redmi12 hanya proof mirror historis. USB ADB-forward → SSH menjadi kandidat
   uji awal sesuai pertanyaan operator. Metadata USB/ADB privat sekarang PASS:
-  Android16/SDK36/user0, Termux tidak terpasang pada pengguna aktif. APK baru
-  Global package registry juga tidak mempunyai Termux. F-Droid stable1002/0.118.3
-  dipilih untuk instalasi baru; download host timeout dan operator dituntun lewat
-  README privat PR37 untuk persiapan di HP, tanpa mengganti sumber/uninstall.
-  Evaluasi/fixture bukan
+  Android16/SDK36/user0. Setelah guard awal ABSENT, operator memasang Termux
+  Play Store googleplay.2026.10.09/code142; screenshot membuktikan pengambilan
+  daftar paket gagal, belum package readiness. Operator mengonfirmasi app baru
+  belum berisi data penting dan menyetujui ganti ke F-Droid stable1002/0.118.3.
+  Operator kini memasangnya sendiri: metadata23Oktober membuktikan F-Droid
+  code1002 terpasang/launched. User melaporkan dua perintah paket selesai;
+  jangan ulang install. README privat PR37 memuat pemeriksaan command/version
+  saja untuk tahap yang selesai; pairing menunggu readiness HP.
+  DNS/VPN belum diubah. Host APK lengkap tetapi tidak dipakai memasang HP.
+  Detail proof/artefak/CI dan next boundary ada di CURRENT_STATE. Fixture bukan
   acceptance pada HP nyata.
 - Detail C dan6 kasus native dummy lokal/CI PASS (PR160, source bd89e3e, merge
   4ec1cfc) tercatat di [evaluasi transport](37-android-recovery-transport.md). Pairing pertama serta

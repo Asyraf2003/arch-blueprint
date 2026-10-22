@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-22
+Updated: 2026-10-23
 Phase: ANDROID ↔ PC RECOVERY / ANDROID STORAGE AND TRANSFER SELECTION
-Status: C POCO USB METADATA PASS / TERMUX SETUP NEXT / SSH AND VM NOT PROVEN
+Status: C F-DROID APP PASS / PACKAGE CHECK PENDING / SSH AND VM NOT PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -61,52 +61,72 @@ Historical evidence/docs do not override this checkpoint.
   Existing private inputs remain untouched. Read-only ./start plan reports the
   original assembly CONNECTED and WORKSTATION=NOT_PROVEN. Upload/download/restore
   on the actual account and full target acceptance are still NOT_PROVEN.
-- C latest device correction: the operator uses POCO F6 for recovery and asks
-  to connect by USB. Redmi12 is only the historical accepted mirror device; its
-  USB/control proof does not establish POCO F6 connectivity. Preserve that old
-  proof without repeating it, and collect new evidence only for this new device.
-  Initial USB candidate is an owned ADB forward to Termux OpenSSH, retaining
-  SSH peer validation and private app storage. No network tethering, shared
-  storage export or global ADB reset is needed merely to evaluate this route.
-  After operator connected it, sysfs proves POCO F6 at6-1, VID2717/PIDff48,
-  with MTP06:01:01 and ADBff:42:01; /dev/bus/usb/006/005 accessible read/write
-  by the normal user. No existing ADB process or mirror runtime owner existed.
-  One bounded native ADB foreground server, private loopback endpoint, disabled
-  mDNS/emulator discovery and explicit USB selection read metadata successfully.
-  Result: model24069PC21G, deviceperidot, Android16/SDK36, active Android user0.
-  Package metadata for com.termux (including plugins) is empty for that user:
-  no Termux installation/source to preserve on the active profile. A subsequent
-  targeted global dumpsys package query returns 'Unable to find package:
-  com.termux', closing the other-profile/global-package guard as ABSENT too.
-  Do not ask the operator to retranscribe these facts or use install replace.
-  Private metadata/PID/source proof:
-  ~/.local/state/arch-blueprint/recovery-android/poco-metadata.ytm77ugr/metadata.json
-  contains the selected serial privately; do not commit it. The owned ADB server
-  terminated/waited in finally; no forward, phone app/files or secret export yet.
-  F-Droid website/API suggest stable0.118.3/code1002. Host Python HTTPS timed out
-  at TLS; curl IPv4 transferred bytes but exceeded45s and270s limits. Final owned
-  download result is FAIL, not a valid APK: cache
-  ~/.cache/arch-blueprint/recovery-android/termux-fdroid-1002 has a retained
-  76,677,120-byte com.termux_1002.apk.part; index download failed. No artifact
-  verification/installation occurred and the bounded download processes ended.
-  Do not install the partial file or restart this failed network work merely
-  because the session changes. Phone-browser download is the selected fallback.
-  Private sole-guide Issue36/PR37 source
-  e83a74e7b3dcbd16cc5f9a456d96472fa4f6c38c adds official APK, USB and pkg commands;
-  exact CI39796891538/job119886283537 is QUEUED, no runtime failure observed.
-  The guide revision is published but not merged while required CI is pending.
-  An asynchronous question links that exact private README and asks the operator
-  to install/open Termux and run its two package commands on the phone, then
-  report completion/error. No passwords or keys requested. Keep it pending;
-  do not run dependent phone package/pairing work before completion.
-  NEXT: required private-guide CI → publish main when green; operator completes
-  phone provider preparation → targeted metadata/SSH capability verification.
-  No blanket re-permission needed.
-  Do not switch
-  app source/uninstall or request secrets. Leading candidate is official Termux
-  private app storage + native OpenSSH + age, evaluated for ISO/bootstrap without
-  a desktop dependency. Only the USB ADB metadata stage is proven; no SSH pairing,
-  app install, recovery-key generation/export or VM run yet. It is not C acceptance.
+- C actual phone: POCO F6 (24069PC21G/peridot), Android16/SDK36, active user0.
+  Redmi12 remains only historical accepted mirror proof; do not repeat it.
+  USB at6-1, VID2717/PIDff48, MTP06:01:01 + ADBff:42:01 and normal-user
+  read/write are proven. Bounded private ADB with explicit serial read metadata;
+  owned servers ended/waited, no forward/SSH server or secret export started.
+  Private proof directory (serial stays private):
+  ~/.local/state/arch-blueprint/recovery-android/poco-metadata.ytm77ugr/.
+  Initial com.termux ABSENT proof is historical: the operator has since installed
+  Termux Play Store googleplay.2026.10.09, versionCode142, installer
+  com.android.vending (targetSdk37/minSdk32, no DEBUGGABLE). Do not treat this as
+  the obsolete pre2024 Play version. Current Play source/packages are separate
+  from F-Droid; do not rewrite its repository to F-Droid in place.
+  Operator screenshot ~/download/tes.jpeg proves PHONE_PACKAGES=FAIL:
+  termux.net:443 at103.76.201.195 refused, InRelease failed, openssh/age not found.
+  Its 'All packages are up to date' line is not success. The native Android
+  shell independently resolves that same address. PC system DNS resolves
+  36.86.63.185; TLS hostname verification fails on the original HTTPS URL.
+  A one-request curl --resolve with a fresh address from verified Google DoH
+  succeeds with TLS verification ON and a signed-Release header. This establishes
+  the PC DNS-path difference; it does not prove who changes DNS or that every
+  phone app uses the same route. Proofs repo-connectivity.json and
+  phone-network-owner.json are private. Private DNS is opportunistic with saved
+  specifier one.one.one.one; no global DNS/VPN/network setting was changed.
+  VPN-owner parsing found no package, which does NOT prove no active VPN.
+  A bounded host request to the F-Droid main InRelease also timed out; do not
+  promise an app-source switch alone repairs networking on the phone.
+- C source switch completed by OPERATOR: after confirming the new Play app
+  had no important data and authorizing replacement, operator independently
+  installed Termux F-Droid and reports the two original README package commands
+  have completed. A new bounded ADB metadata probe proves com.termux code1002,
+  version0.118.3, installer+initiatingPackageName org.fdroid.fdroid, installed
+  and launched on user0. Private termux-after-operator-prep.json records proof;
+  owned ADB ended/waited. DO NOT uninstall/reinstall again or repeat completed
+  update/install just to reconfirm. No agent app mutation or network change.
+  Phone package runtime capability remains a GAP: Android metadata cannot read
+  private installed Termux binaries (app is not debuggable). Minimum next input
+  is the native command/version check in the sole private README; no new keys,
+  passwords or content export. If READY, proceed to first SSH pairing; if FAIL,
+  classify that actual error before changing source/network or retrying.
+- C download recovery: explicit source-switch authorization justified one bounded
+  resume of the old failed host download. Both HTTPS files completed successfully:
+  com.termux_1002.apk113,880,067 bytes SHA256
+  e6265a57eb5ca363808488e3b01955958bed93bc0c8a0d281849b363b11027ec matches index-v1
+  metadata; index-v1.jar15,959,619 bytes. Cache files are now named .apk/.jar,
+  not .part. Native Java disables this index's SHA1 JAR signature, so signature
+  verification is NOT claimed and no global algorithm/TLS policy was weakened.
+  artifact.json records scoped results and UNUSED: operator already installed
+  F-Droid independently. Do not install/reverify/redownload this cache without
+  a new cause. Download owners ended; no active download needs cleanup.
+- Private sole-guide PR37 publication COMPLETE: final source
+  7134aa82a5141c677adf6b8768ecb0d34f401faa passed exact
+  CI39823504654/job119980607441 + GitGuardian and merged to private main as
+  8324aca1639e9a028b99fc423317352bcfcc5812. The README records actual F-Droid
+  metadata and a command/version-only shortcut for completed preparation.
+  New installs use native mirror selection plus strict APT update before install;
+  future nonempty apps are preserved. Source pin remains f4feae37 (no runtime
+  installer change). Local private branch is docs/poco-termux-preparation7134aa8,
+  clean, not automatically reset to main. Previous3a2a7dd source CI39800244103/
+  job119898554537 is historical; do not manually rerun accepted tests.
+  An asynchronous question links exact private README8324aca1, requesting ONLY
+  the already-installed native command/version check and READY/error result.
+  Keep that actual missing input pending; do not request device metadata again.
+  NEXT: PHONE_PACKAGES=READY → first SSH pairing + owned USB-forward proof;
+  FAIL → classify that specific error. No blind package retry/source change.
+  No global phone DNS/VPN change, real recovery/export or VM. The failed Play
+  prep is not retroactively counted as a successful sole-guide attempt.
   Upstream storage/package evaluation and pairing/installer boundaries are now
   recorded in docs37 / Issue159. Native experiment
   tests/native-recovery-transport.py passed all6 cases locally with OpenSSH10.6p1
@@ -123,7 +143,7 @@ Historical evidence/docs do not override this checkpoint.
   `4ec1cfc33a957adf7ea6986ce57dae48efe76374`. Issue159 remains open for actual
   phone selection/pairing. This handoff follow-up changes only docs; reuse that
   exact provider proof without rerunning it or B. No installer code changed,
-  so private main/pin deliberately remain cbdd77bf / f4feae37 from B.
+  so private runtime pin remains f4feae37 from B; guide main is now8324aca1.
   Known accepted mirror metadata (native-accepted/summary/trace in the recorded
   hp-ready-proof directory) does not supply Android version or Termux source;
   do not reread it or run the mirror again for those facts.
