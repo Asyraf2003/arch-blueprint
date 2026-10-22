@@ -1,15 +1,39 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-23
-Phase: ANDROID ↔ PC RECOVERY / ANDROID STORAGE AND TRANSFER SELECTION
-Status: C REAL POCO FOREGROUND DUMMY PASS / PROOF PUBLICATION / D PACKAGE NEXT
+Phase: ANDROID ↔ PC RECOVERY / D1 DUMMY PACKAGE ENVELOPE
+Status: C FOREGROUND PROVIDER PUBLISHED / D1 LOCAL DUMMY PASS / PUBLICATION PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — POCO USB interoperability ACCEPTED; publish and advance
+### Active boundary — D1 local proof accepted; exact CI/publication next
+
+- D1 local native proof PASS14: tests/native-recovery-kit.py exercised native
+  age/tar with generated keys/dummy data only. Two identities/binary roundtrip,
+  required owner/revision, staging/output/links/concurrent changes, final age
+  failure BEFORE tar despite a nonempty plaintext prefix, expected-context
+  mismatch, manifest/hash/size/layout defects, interrupted pointer/retry,
+  candidate replacement/hash binding, version conflict/lock/current drift,
+  and CLI all PASS. Python AST and git diff check PASS. The manifest size guard
+  was aligned between create/inspect; the affected fixture rerun also PASS14.
+- scripts/installer/recovery_kit.py introduces create/inspect/promote only for
+  explicit immutable owner staging; no capture, extraction, restore or runtime
+  activation. Context requires three full revisions + features/required owners;
+  inspect/promote require independently expected context. Hash binds the actual
+  decrypted ciphertext copy, and a changed later copy cannot be promoted.
+- Native flock/fsync/exclusive version publication + atomic latest.json switch
+  preserve previous complete generations; no pruning or live installer wiring.
+  A failure before switch leaves the previous pointer unchanged; a crash at or
+  after rename may select either complete validated generation. D1 format proof
+  does not certify native owner outputs or workstation readiness. Contract:
+  docs/38-recovery-package-envelope.md. Dedicated native-age CI added.
+- NEXT: finish exact-source D1 CI + focused PR into fix/zenbook-caption-latency,
+  update the sole private guide's scope/status without moving its runtime pin.
+  Then D2 must prove native owner staging/barrier before actual package export;
+  C/Drive accepted proofs are reused. No phone input or session is pending.
 
 - Real POCO F6 native experiment PASS: unified session14095 exited0 with
   ANDROID_USB_INTEROPERABILITY=PASS, cases8/8. Private proof directory
@@ -54,15 +78,44 @@ Historical evidence/docs do not override this checkpoint.
   source1a541df896202d2ea9c816a97ecd7a1eac769f6b,
   CI39860466693/job120109545434 PASS. Don't reinterpret old failure as success;
   don't repeat packages to repair an expired PC URL.
-- NEXT: publish this accepted proof and tiny warning/guide fixes in Blueprint
-  PR164 (feature stack target only) and a focused private main guide PR.
-  Preserve private runtime pinf4feae37 until installer integration needs new code.
-  Then D1: use existing native owner mapping to prepare/validate a dummy recovery
-  package with manifest/hash/revision and atomic last-success promotion. Read
-  existing Vault/keyring owners before implementation; no real migration/export
-  or new raw Git input before its consumer path is proven. Final VM waits for D/E/F.
+- C publication COMPLETE: PR164 final sourced3378c364e98dd53fea1bcdf1d3f2031d38e91d8
+  passed CI39862099115/job120115087251 and merged into feature stack as
+  60ffb1579b20ddeaed6a55f99ed5c061f5f1c6e2; Issue159 CLOSED for provider evaluation.
+  Private Issue42/PR43 sourcef42e5ffff16ca6da6a45faf0053ff78139101e27 passed
+  CI39862216951/job120115482225 and merged main76ff2531676cb19d3723161a7cb05db5299513c3.
+  The sole README records accepted8/8 + cleanup and skips a second PC startup
+  when the same READY session already exists. Do not reopen these tests.
+- Current Blueprint branch feat/recovery-package-envelope starts at60ffb157.
+  Private branch docs/poco-usb-accepted-proof is clean atf42e5ff; its main is
+  published, runtime pin intentionally stillf4feae37 until integration.
+- D1 native owners reviewed READ-ONLY: Vault scripts/backup.sh stages non-DB
+  files, uses sqlite3 -readonly .backup, integrity_check, tar.gz validation and
+  native age before atomic encrypted output. scripts/restore.py fully decrypts,
+  rejects unsafe tar paths/types/duplicates, verifies SQLite, then installs via
+  owned atomic rename/receipt; reuse it, no second SQL restore owner. The keyring
+  exporter preserves native encrypted files and wraps the existing unlock value,
+  with before/after consistency check and manifest/hashes. Neither exporter ran.
+- D1 boundary: only immutable, explicitly staged owner outputs. Outer native
+  tar+age carries version/source revisions + file hashes; inspect waits for the
+  FINAL age exit before trusting tar/manifest. Rejected candidates must leave
+  the current complete generation intact. Start with generated dummy keys/data;
+  no real secret staging/export, new raw Git commit, activation or VM.
+- Concrete GAP for later real captures: Vault's non-DB file copy precedes the
+  online DB snapshot; SQLite integrity alone is not a proven cross-file
+  attachment/DB consistency barrier. D1 envelope doesn't certify live snapshot
+  consistency. Native owner adapter/barrier proof is required before real
+  publication. Existing keyring consistency guard must also remain.
+- Vault workspace has no AGENTS.md and no parent AGENTS.md discovered; code read
+  only. Local main ee0085d4fc906989e11876f6f092c3c8ed2e1e07 is ahead1, with
+  untracked backups/vaultwarden-20261022T170701-077326120.tar.gz.age. Preserve it;
+  a clone isn't proof these local outputs are on GitHub. No push, content audit,
+  backup execution, restore or service change was done. Reuse this evidence
+  for D1; recheck only when real output selection is needed.
+- D1 began from the above read-only owner mapping. New real migration/export
+  and raw Git input remain outside this dummy envelope slice. Final VM waits
+  for native staging D, consumer E and sole guide F.
 
-### Latest steering — Drive A/B published; Android work C active
+### Prior progression — Drive A/B and preparation before accepted C proof
 
 - Operator now explicitly approved the workflow and instructed execution. Planning
   PR156 was marked ready and merged as `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
