@@ -1,0 +1,8 @@
+[Unit]
+Description=Handle captive-portal login in the active Openbox user session
+
+[Service]
+Type=oneshot
+ExecStart=%h/bin/.wifi-smart/portal event
+TimeoutStartSec=40
+UMask=0077
