@@ -35,13 +35,14 @@ class HS:
 class Native:
     def __init__(self):
         self.link=copy.deepcopy(OLD);self.peers=[copy.deepcopy(OLD),copy.deepcopy(NEW)]
-        self.hs=HS();self.calls=[];self.fail=None;self.scan_time=1000000;self.good=True
+        self.hs=HS();self.calls=[];self.fail=None;self.scan_time=1000000;self.good=True;self.portal_active=False
     def current(self):return copy.deepcopy(self.link)
     def same(self,current):return self.link is not None and all(self.link[k]==current[k] for k in ('uuid','active_path','device','group'))
     def freshness(self):return self.scan_time
     def scan(self,current):self.calls.append('scan');self.scan_time+=120000
     def candidates(self,current):return self.peers
     def healthy(self):return self.good
+    def portal(self):return self.portal_active
     def identity(self,uuid):return uuid+'-hash'
     def connection_uuid(self):return self.link['uuid'] if self.link else None
     def activate(self,uuid,bssid=None):
@@ -90,6 +91,24 @@ class Smart(unittest.TestCase):
 
     def test_only_current_network_never_probes_other_profile(self):
         self.assertIsNone(self.choose(peers=[OLD]));self.assertNotIn('candidate',self.state)
+
+    def test_portal_stops_scans_handover_and_discards_stale_candidate(self):
+        self.n.portal_active=True
+        self.state.update(observed_uuid='old',observed_active_path='/old/1',
+                          settle_until=0,candidate={'uuid':'new','count':2})
+        with patch.object(h,'clock',return_value=1000):
+            h.tick(self.n,self.store,self.state,POLICY)
+        self.assertNotIn('candidate',self.state)
+        self.assertEqual(self.n.calls,[])
+        self.assertNotIn('handover',self.store.load())
+
+    def test_portal_blocks_handover_before_hotspot_or_network_changes(self):
+        self.n.portal_active=True
+        with self.assertRaisesRegex(h.Unavailable,'captive portal active'):
+            h.handover(self.n,self.store,self.state,OLD,NEW,1000)
+        self.assertEqual(self.n.calls,[])
+        self.assertEqual(self.n.hs.events,[])
+        self.assertNotIn('handover',self.state)
 
     def test_standalone_no_scan_no_handover(self):
         self.n.link=None
