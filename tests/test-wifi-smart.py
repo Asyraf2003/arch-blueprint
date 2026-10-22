@@ -64,7 +64,8 @@ class Native:
 class Smart(unittest.TestCase):
     def setUp(self):
         temp=tempfile.TemporaryDirectory(prefix='wifi-smart-fixture-');self.addCleanup(temp.cleanup)
-        env=patch.dict(os.environ,XDG_STATE_HOME=temp.name);env.start();self.addCleanup(env.stop)
+        env=patch.dict(os.environ,{'XDG_STATE_HOME':temp.name,'XDG_RUNTIME_DIR':temp.name})
+        env.start();self.addCleanup(env.stop)
         self.store=h.Store();self.state=self.store.load();self.n=Native()
 
     def choose(self,current=OLD,peers=None,now=1000,scan=1000000,healthy=True):
