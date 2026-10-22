@@ -5,6 +5,9 @@ Status: diskusi/desain; implementasi dan uji VM belum dimulai.
 Branch rancangan: `docs/android-pc-recovery-workflow`, dari
 `fix/zenbook-caption-latency@ce4e957885236a3ad52d2148bef8605c07d058ed`.
 Status operasional tunggal tetap [CURRENT_STATE](../CURRENT_STATE.md).
+Riwayat diskusi: [Issue155](https://github.com/Asyraf2003/arch-blueprint/issues/155)
+dan [draftPR156](https://github.com/Asyraf2003/arch-blueprint/pull/156).
+PR dokumentasi belum merged; tidak mengaktifkan alur baru.
 
 ## Keputusan operator yang sudah tetap
 

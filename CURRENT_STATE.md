@@ -42,6 +42,10 @@ Historical evidence/docs do not override this checkpoint.
   The old 15/15 is scoped wiring of the Git-repo-input workflow, not completion
   of this new Android plan. All previously accepted proof remains reusable to
   its original scope; full workstation acceptance remains NOT_PROVEN.
+- Planning publication: Issue155 and draftPR156 in `Asyraf2003/arch-blueprint`;
+  initial documentation commit `cb6132b8889241ac79240a3f6cb72a3a5c0035e5`.
+  PR remains draft, not merged. Documentation consistency and diff whitespace
+  checks passed; no runtime-code changes or repeat of previously accepted tests.
 - Continuation: checkpoint before long work and after each decision-bearing
   result, not just near a guessed token limit. Record source/branch/diff,
   completed/unfinished work, exact test/CI proof, and one next action. VM work
