@@ -28,8 +28,8 @@ def safe(path):
 
 
 def payloads():
-    mapping=[('helper',BIN/'helper',0o755),('policy.json',BIN/'policy.json',0o644)]
-    mapping += [(name,UNIT/name,0o644) for name in ('blueprint-wifi-smart.service','blueprint-wifi-smart.timer','blueprint-wifi-smart-gate.service')]
+    mapping=[('helper',BIN/'helper',0o755),('portal',BIN/'portal',0o755),('policy.json',BIN/'policy.json',0o644)]
+    mapping += [(name,UNIT/name,0o644) for name in ('blueprint-wifi-smart.service','blueprint-wifi-smart.timer','blueprint-wifi-smart-gate.service','blueprint-wifi-portal.service')]
     result=[(target,(HERE/source).read_bytes(),mode) for source,target,mode in mapping]
     dispatcher=(HERE/'dispatcher.in').read_text().replace('@UID@',str(UID)).replace('@USER@',USER).encode()
     result.append((DISPATCH,dispatcher,0o755));return result
@@ -40,8 +40,10 @@ def unit(*args,check=True):
 
 
 def quiet():
-    status=unit('show','-p','ActiveState','--value','blueprint-wifi-smart.service',check=False).stdout.strip()
-    if status in ('activating','active','deactivating'):raise RuntimeError('worker running; wait before changing deployment')
+    for name in ('blueprint-wifi-smart.service', 'blueprint-wifi-portal.service'):
+        status=unit('show','-p','ActiveState','--value',name,check=False).stdout.strip()
+        if status in ('activating','active','deactivating'):
+            raise RuntimeError('worker running: '+name)
 
 
 def write(path,data,mode):
