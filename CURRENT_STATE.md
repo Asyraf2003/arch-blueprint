@@ -1,19 +1,21 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-22
-Phase: ANDROID ↔ PC RECOVERY / DRIVE CONTRACT IMPLEMENTATION
-Status: WORKFLOW APPROVED / A-B ACTIVE / ANDROID AND VM NOT STARTED
+Phase: ANDROID ↔ PC RECOVERY / ANDROID STORAGE AND TRANSFER SELECTION
+Status: A-B SOURCE AND GUIDE MERGED / C ACTIVE / PHONE AND VM NOT PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
-### Latest steering — approved workflow; first focused Drive correction active
+### Latest steering — Drive A/B published; Android work C active
 
 - Operator now explicitly approved the workflow and instructed execution. Planning
   PR156 was marked ready and merged as `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
-  Active implementation branch is `fix/drive-personal-folders` from that merge.
-  Continue A/B, then the remaining ordered work; unresolved Android tooling is
+  Drive implementation branch `fix/drive-personal-folders` has merged. Current
+  checkpoint branch is `feat/android-recovery-transport`, based on merge
+  `f4feae37a45046d0c713346105220ee34e1db32f`. Continue C, then the remaining ordered
+  work; unresolved Android tooling is
   still not assumed selected. No new blanket approval requests for this workflow.
 - A metadata proof: local sources are `/home/asyraf/document` and
   `/home/asyraf/download`. User explicitly said to create media if missing;
@@ -39,14 +41,35 @@ Historical evidence/docs do not override this checkpoint.
   signal stop, reset only its failed status: both units now inactive/dead,
   MainPID0, empty ControlGroup, timer disabled. Do not create that ready marker;
   remove only the owned drop-in after installing/verifying the corrected helper.
-- B candidate: fixed raw media/document/download → mypc/media/documents/downloads
+- B source: fixed raw media/document/download → mypc/media/documents/downloads
   copies with native no-delete semantics and per-folder continuation; nested
   symlinks skipped, symlinked source refused, My Drive root explicitly selected.
   ds prepares absent directories as the normal user. Recovery accepts plain
   Drive without requiring crypt while retaining legacy sections/drift protection.
   Seven native rclone-to-temporary-local-alias cases,12 recovery and12 identity
   cases PASS; shell/Python syntax and diff check PASS. No native cloud copy,
-  host deployment or repeat of unrelated accepted tests. PR/CI publication next.
+  host deployment or repeat of unrelated accepted tests.
+- B publication is complete: Blueprint Issue157/PR158 source
+  `f44dad66ddd576834490f7223b2c0562cb6741f7` merged as
+  `f4feae37a45046d0c713346105220ee34e1db32f` into fix/zenbook-caption-latency.
+  Exact source CI39782969918/job119838687891 (ShellCheck/native7) and
+  CI39782969911/job119838688221 (full installer safety) PASS. Private Issue34/PR35
+  source `2f0a50a7635202ed745a7e598a217afa1c56253e` passed CI39783452478 and merged
+  to private main as `cbdd77bff0e283691221b4e1048bd8065ad219a6`. Its recovery-map
+  pins Blueprint f4feae37 and its sole README documents three raw folders,
+  controls, retention and the transition away from new raw-secret Git commits.
+  Existing private inputs remain untouched. Read-only ./start plan reports the
+  original assembly CONNECTED and WORKSTATION=NOT_PROVEN. Upload/download/restore
+  on the actual account and full target acceptance are still NOT_PROVEN.
+- C active GAP: existing accepted phone is Redmi12; reuse that proof and do not
+  repeat USB/scrcpy acceptance. Android version and existing Termux/source remain
+  unknown. An asynchronous question asks only those missing facts; do not switch
+  app source/uninstall or request secrets. Leading candidate is official Termux
+  private app storage + native OpenSSH + age, evaluated for ISO/bootstrap without
+  a desktop dependency. No phone pairing, app install, key generation, recovery
+  export or VM run has started. Candidate research is not C device acceptance.
+  NEXT: ground storage/transport in upstream behavior and test the bounded native
+  transfer contract with dummy input; real Redmi pairing waits for phone facts.
 
 -22Oct latest operator decisions supersede the old private-repo-only secret
   architecture. Primary focus is Android → PC and PC → Android recovery of
@@ -67,7 +90,7 @@ Historical evidence/docs do not override this checkpoint.
 - Previous code FACT before B: canonical `desired/host/zenbook/libexec/arch-drive-sync` copied
   the entire selected home to `ArchBackupCrypt:home`; its unit describes encrypted
   backup. `scripts/installer/recovery.py:rclone_binding` requires a crypt remote.
-  Those conflicted with the new Drive contract; B's source candidate corrects them.
+  Those conflicted with the new Drive contract; B's merged source corrects them.
   Live execution and exact selected source/destination mapping were established
   by the A proof above. Do not deploy/activate the old script as the new policy.
 - Existing transfer qrcp HTTP is a personal-file owner, not automatically an

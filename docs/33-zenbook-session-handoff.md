@@ -2,18 +2,22 @@
 
 Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
-## Checkpoint terbaru — workflow disetujui; pekerjaan Drive A/B aktif
+## Checkpoint terbaru — Drive A/B merged; pemilihan Android C aktif
 
 - Operator meminta eksekusi; PR156 merged `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
-  Branch aktif `fix/drive-personal-folders`. Mapping lokal media/document/download
+  Source A/B merged melalui PR158 pada `f4feae37a45046d0c713346105220ee34e1db32f`.
+  Branch aktif `feat/android-recovery-transport`. Mapping lokal media/document/download
   sudah ditetapkan ke mypc/media/documents/downloads; ~/media dibuat sesuai
   instruksi. Upload home lama terbukti sedang berjalan lalu dihentikan melalui
   unit existing. Timer disabled/inactive, MainPID/ControlPID0, ControlGroup kosong.
-  Implementasikan/uji owner pengganti sebelum aktivasi upload. Lihat CURRENT_STATE
-  untuk proof terkini; Android dan VM belum dimulai.
+  Source owner pengganti sudah diuji; pemasangan host/aktivasi upload belum
+  dilakukan. Lihat CURRENT_STATE untuk proof terkini; pairing Android dan VM
+  belum dimulai.
 
-- Source B lulus7 native-copy,12 recovery dan12 identity cases; publikasi CI/PR
-  menyusul. Owner host lama tetap ditahan oleh drop-in
+- Source B lulus7 native-copy,12 recovery dan12 identity cases; exact CI native
+  dan installer PASS. PR158 merged ke feature stack, private PR35 merged ke main
+  pada `cbdd77bff0e283691221b4e1048bd8065ad219a6`, pin f4feae37. Owner host lama
+  tetap ditahan oleh drop-in
   ~/.config/systemd/user/drive-sync.service.d/90-blueprint-policy-hold.conf
   dengan ready path yang masih tidak ada (lihat CURRENT_STATE). Jangan mengisi
   marker untuk melewati hold selama helper lama masih terpasang. Kedua unit
@@ -24,18 +28,20 @@ Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
   code Google, dan passphrase paket recovery terpisah. Tidak mewajibkan USB.
 - Drive hanya `mypc/media`, `mypc/documents`, `mypc/downloads`, file asli tanpa
   arsip/crypt pada jalur ini; penghapusan lokal tetap menyimpan salinan Drive.
-  Canonical script masih menyalin seluruh home ke `ArchBackupCrypt:home`;
-  perilaku live belum diperiksa. Koreksi Drive menjadi pekerjaan terfokus pertama
-  setelah operator memulai eksekusi, bukan dijalankan saat diskusi ini.
+  Canonical source sudah sesuai; live helper lama yang mengunggah home masih
+  terpasang dan ditahan. Jangan membuat ready marker untuk menyalakannya.
 - Rancangan dan tata cara sebelum/sesudah pergantian sesi tersimpan di docs36.
   Pada sesi pulih baca AGENTS → PROJECT_DOCTRINE → checkpoint teratas
   CURRENT_STATE → docs36, lalu cocokkan branch/HEAD/diff dan metadata proses/VM.
   Jangan mengulang proof accepted tanpa alasan baru, reset edit, atau format
   target ulang. Catat checkpoint sebelum pekerjaan panjang dan tiap hasil penting.
-- Branch rancangan `docs/android-pc-recovery-workflow`, dari feature stack
-  `ce4e957885236a3ad52d2148bef8605c07d058ed`. Hanya dokumentasi berubah;
-  tidak ada uji VM, ekspor/rotasi rahasia, pairing, upload atau aktivasi timer.
-  Android storage/transport serta lokasi ciphertext darurat belum dipilih.
+- C mengevaluasi Termux private app storage + OpenSSH + age agar bootstrap dapat
+  berjalan sebelum desktop. Redmi12 sudah diketahui; pertanyaan hanya untuk
+  versi Android dan apakah Termux terpasang/beserta sumbernya sedang menunggu
+  jawaban. Jangan install ulang/ganti sumber app atau mengulang tes HP lama.
+  Belum ada uji VM, ekspor/rotasi rahasia, pairing, upload atau aktivasi timer.
+  Pilihan transport belum terbukti pada HP nyata; lokasi ciphertext darurat
+  tetap dibahas setelah alur dua perangkat.
 - Jobs1–15 di bawah adalah bukti wiring alur input repo yang lama. Tidak
   membuktikan kemampuan Android ↔ PC atau workstation GREEN. Dokumen lama yang
   mewajibkan seluruh pembuka berada dalam dua repo dikalahkan keputusan terbaru.
@@ -77,7 +83,7 @@ Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
 ```text
 Lanjutkan /home/asyraf/projects/arch-blueprint-features,
-branch aktif fix/drive-personal-folders, repo Asyraf2003/arch-blueprint.
+branch aktif feat/android-recovery-transport, repo Asyraf2003/arch-blueprint.
 Base/target feature stack tetap fix/zenbook-caption-latency.
 
 Baca AGENTS.md → PROJECT_DOCTRINE.md → checkpoint TERATAS CURRENT_STATE.md
@@ -140,12 +146,14 @@ turn penutupan pekerjaan5. Prioritaskan connector yang tersedia dan cukup, atau
 gunakan transport native yang sudah terbukti. Jangan meminta login/permission
 ulang atau mengekstrak token untuk audit tanpa sebab baru.
 
-PEKERJAAN BERIKUTNYA / REVIEW WORKFLOW ANDROID
-Diskusi docs36 dahulu; implementasi dimulai pada sesi berikut atas instruksi
-operator. Pekerjaan pertama A/B: verifikasi mapping Drive lalu koreksi owner dan
-consumer menjadi tiga-folder raw/no-delete melalui fixture terisolasi. Tidak
-langsung mengaktifkan upload atau menguji VM. Setelah integrasi HP siap, agen
-menguji VM kosong mengikuti README, dengan interaksi pemilik bila provider perlu.
+PEKERJAAN BERIKUTNYA / ANDROID C
+Workflow docs36 sudah disetujui dan eksekusi berjalan. A/B source serta panduan
+privat merged, CI PASS; cloud copy/host deployment belum dilakukan. C memilih
+penyimpanan/transfer bootstrap dengan native provider dan dummy input terlebih
+dahulu. Tunggu fakta Termux/versi Android sebelum langkah HP yang bergantung
+padanya; jangan meminta ulang model HP atau bukti USB accepted. Setelah paket,
+consumer serta panduan siap, agen menguji VM kosong mengikuti README, dengan
+interaksi pemilik hanya bila provider/perangkat perlu.
 
 Pekerjaan1–10 tersambung. Bukti native accepted1–7 tetap dipakai ulang.
 Pekerjaan8: blueprint PR133 source48f7dc5/merge044891e, private PR20 source9ddbaf3/
