@@ -35,14 +35,17 @@ class HS:
 class Native:
     def __init__(self):
         self.link=copy.deepcopy(OLD);self.peers=[copy.deepcopy(OLD),copy.deepcopy(NEW)]
-        self.hs=HS();self.calls=[];self.fail=None;self.scan_time=1000000;self.good=True;self.portal_active=False
+        self.hs=HS();self.calls=[];self.fail=None;self.scan_time=1000000;self.good=True;self.portal_active=False;self.portal_on_new=False
     def current(self):return copy.deepcopy(self.link)
     def same(self,current):return self.link is not None and all(self.link[k]==current[k] for k in ('uuid','active_path','device','group'))
     def freshness(self):return self.scan_time
     def scan(self,current):self.calls.append('scan');self.scan_time+=120000
-    def candidates(self,current):return self.peers
+    def candidates(self,current,failover=False):
+        self.calls.append(('candidates',failover))
+        return self.peers
     def healthy(self):return self.good
-    def portal(self):return self.portal_active
+    def portal(self):return self.portal_active or (self.portal_on_new and self.connection_uuid()=='new')
+    def refresh_connectivity(self):self.calls.append('refresh_connectivity')
     def identity(self,uuid):return uuid+'-hash'
     def connection_uuid(self):return self.link['uuid'] if self.link else None
     def activate(self,uuid,bssid=None):
@@ -176,6 +179,56 @@ class Smart(unittest.TestCase):
         with patch.object(h.subprocess,'run') as run:
             h.gate(self.n)
         self.assertEqual(run.call_args.args[0],['systemctl','--user','stop',h.TIMER])
+
+    def test_healthy_non_group_wifi_never_scans_or_handover(self):
+        self.n.link['group']=None
+        self.state.update(observed_uuid='old',observed_active_path='/old/1',settle_until=0)
+        with patch.object(h,'clock',return_value=1000):
+            h.tick(self.n,self.store,self.state,POLICY)
+        self.assertEqual(self.n.calls,[])
+
+    def test_offline_non_group_wifi_uses_all_saved_candidate_mode(self):
+        self.n.link['group']=None;self.n.good=False
+        self.state.update(observed_uuid='old',observed_active_path='/old/1',settle_until=0)
+        with patch.object(h,'clock',return_value=1000):
+            h.tick(self.n,self.store,self.state,POLICY)
+        self.assertIn('refresh_connectivity',self.n.calls)
+        self.assertIn(('candidates',True),self.n.calls)
+        self.assertNotIn(('activate','new'),self.n.calls)
+
+    def test_failover_accepts_new_portal_when_old_internet_is_down(self):
+        self.n.good=False;self.n.fail='internet';self.n.portal_on_new=True
+        with patch.object(h.subprocess,'run') as run:
+            self.assertTrue(h.handover(self.n,self.store,self.state,OLD,NEW,1000))
+        self.assertEqual(self.n.connection_uuid(),'new')
+        self.assertEqual(self.store.load()['handover']['phase'],'VERIFIED')
+        self.assertTrue(run.called)
+
+    def test_good_internet_is_never_replaced_with_candidate_portal(self):
+        self.n.good=True;self.n.fail='internet';self.n.portal_on_new=True
+        self.assertFalse(h.handover(self.n,self.store,self.state,OLD,NEW,1000))
+        self.assertEqual(self.n.connection_uuid(),'old')
+        self.assertEqual(self.store.load()['handover']['phase'],'RESTORED')
+
+    def test_offline_old_wifi_restored_without_claiming_internet(self):
+        self.n.good=False;self.n.fail='both-fail'
+        self.assertFalse(h.handover(self.n,self.store,self.state,OLD,NEW,1000))
+        self.assertEqual(self.n.connection_uuid(),'old')
+        self.assertEqual(self.store.load()['handover']['phase'],'RESTORED')
+        self.assertNotIn(('internet','old'),self.n.calls)
+
+    def test_skipped_portal_can_seek_backup_without_portal_lock(self):
+        self.n.good=False;self.n.portal_active=True
+        self.state.update(observed_uuid='old',observed_active_path='/old/1',settle_until=0)
+        with patch.object(h,'portal_skipped',return_value=True), patch.object(h,'clock',return_value=1000):
+            h.tick(self.n,self.store,self.state,POLICY)
+        self.assertIn(('candidates',True),self.n.calls)
+
+    def test_gate_enables_checks_for_active_wifi_outside_home_group(self):
+        self.n.link['group']=None
+        with patch.object(h.subprocess,'run') as run:
+            h.gate(self.n)
+        self.assertEqual(run.call_args.args[0],['systemctl','--user','start',h.TIMER])
 
     def test_private_state_and_new_boot_forgets_old_session_journal(self):
         self.state.update(secret_free='metadata');self.store.save(self.state)
