@@ -1044,6 +1044,8 @@ install_resume
 HOME={str(home)!r}
 STATE={str(state)!r}
 {DEFAULT_OPERATOR}
+TARGET_UID={os.getuid()}
+TARGET_GID={os.getgid()}
 {definitions}
 has_step() {{ [[ $1 == payloads ]]; }}
 python3() {{ :; }}
@@ -1068,6 +1070,8 @@ install_resume
 HOME={str(home)!r}
 STATE={str(state)!r}
 {DEFAULT_OPERATOR}
+TARGET_UID={os.getuid()}
+TARGET_GID={os.getgid()}
 packages() {{ exit 99; }}
 has_step() {{ [[ $1 == payloads || $1 == handoff-ready ]]; }}
 python3() {{ :; }}
