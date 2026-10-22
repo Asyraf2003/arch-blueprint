@@ -14,8 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = ROOT / "desired/host/zenbook/wifi-smart"
 SRC_WIFI = ROOT / "desired/host/zenbook/bin/wifi"
 LIVE_WIFI = Path.home() / "bin/wifi"
-LATEST = Path.home() / ".local/state/arch-blueprint/wifi-smart/deploy/latest.json"
-ROLL = Path.home() / ".local/state/arch-blueprint/wifi-portal-rollout"
+STATE_HOME = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))
+LATEST = STATE_HOME / "arch-blueprint/wifi-smart/deploy/latest.json"
+ROLL = STATE_HOME / "arch-blueprint/wifi-portal-rollout"
 GATE = "blueprint-wifi-smart-gate.service"
 
 
