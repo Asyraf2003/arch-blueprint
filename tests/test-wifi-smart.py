@@ -92,6 +92,18 @@ class Smart(unittest.TestCase):
         self.state.clear();self.state['failed']={'new':950};self.assertIsNone(self.choose())
         self.state.clear();self.assertIsNone(self.choose(peers=[{**NEW,'signal':20}]))
 
+    def test_outage_can_consider_weak_saved_wifi_that_healthy_roaming_avoids(self):
+        weak={**NEW,'signal':25,'frequency':2412}
+        self.assertIsNone(self.choose(peers=[weak],healthy=True))
+        self.assertIsNone(self.choose(peers=[weak],healthy=False))
+        self.assertEqual(self.choose(peers=[weak],healthy=False,scan=1120000)['uuid'],'new')
+
+    def test_6ghz_candidate_can_be_considered_during_outage(self):
+        six={**NEW,'signal':65,'frequency':5975}
+        self.assertGreater(h.score(65,5975),-1000)
+        self.assertIsNone(self.choose(peers=[six],healthy=False))
+        self.assertEqual(self.choose(peers=[six],healthy=False,scan=1120000)['uuid'],'new')
+
     def test_only_current_network_never_probes_other_profile(self):
         self.assertIsNone(self.choose(peers=[OLD]));self.assertNotIn('candidate',self.state)
 
