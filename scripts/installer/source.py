@@ -36,6 +36,7 @@ def describe(root=ROOT):
         'vault_connected': not any(x in pending for x in ('iso-boot-resume', 'native-aur-local-packages', 'fresh-file-materialization', 'native-services', 'two-repository-vault-recovery')),
         'keyring_connected': not any(x in pending for x in ('iso-boot-resume', 'native-aur-local-packages', 'fresh-file-materialization', 'native-services', 'two-repository-vault-recovery', 'ssh-rclone-keyring-recovery', 'native-keyring-recovery')),
         'recovery_connected': not any(x in pending for x in ('iso-boot-resume', 'native-aur-local-packages', 'fresh-file-materialization', 'native-services', 'two-repository-vault-recovery', 'ssh-rclone-keyring-recovery', 'ssh-rclone-recovery')),
+        'auth_connected': 'native-face-auth' not in pending and 'camera' in data.get('assets_connected', []),
         'workstation_proven': False,
         'assets_connected': data.get('assets_connected', []),
     }
@@ -48,6 +49,11 @@ def main(args=None):
         if args == ['describe']:
             print(json.dumps(data, sort_keys=True))
             return 0
+        if args == ['require-auth']:
+            if not data['auth_connected']:
+                print('ARCH_INSTALL=FAIL: native auth not connected', file=sys.stderr)
+                return 2
+            return main(['require-asset', 'camera'])
         if len(args) == 2 and args[0] == 'require-asset':
             if args[1] not in data['assets_connected']:
                 print('ARCH_INSTALL=FAIL: asset owner not connected', file=sys.stderr)

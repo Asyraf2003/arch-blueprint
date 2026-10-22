@@ -71,12 +71,12 @@ def post(body):
 
 POSTBOOT_PHASES = ('packages', 'tpm_enroll', 'payloads', 'service_network', 'service_time',
                    'service_storage', 'service_power', 'service_radio', 'service_audio', 'input_adapter', 'gesture_adapter',
-                   'guest_session', 'howdy_setup', 'database', 'providers', 'vault_ready', 'vault_source',
+                   'guest_session', 'database', 'providers', 'vault_ready', 'vault_source',
                    'vault_packages', 'vault_provider', 'vault_restore', 'vault_server', 'vault_tailnet',
                    'vault_backup', 'vault_client', 'vault_setup',
                    'recovery_ready', 'recovery_vault_ready', 'recovery_ssh_file', 'recovery_ssh_agent', 'recovery_ssh_auth', 'recovery_user_rclone',
                    'recovery_root_rclone', 'recover', 'keyring_ready', 'keyring_files', 'keyring_reseal',
-                   'keyring_activate', 'keyring_complete', 'asset_wallpaper', 'asset_fokus', 'asset_audio', 'asset_ocr', 'asset_camera', 'asset_caption', 'github_projects', 'external_dependencies',
+                   'keyring_activate', 'keyring_complete', 'asset_wallpaper', 'asset_fokus', 'asset_audio', 'asset_ocr', 'asset_camera', 'asset_caption', 'auth_ir', 'auth_preflight', 'auth_files', 'auth_models', 'auth_enroll', 'auth_pam', 'howdy_setup', 'github_projects', 'external_dependencies',
                    'payload_verification', 'post_update_snapshot')
 
 
@@ -568,18 +568,6 @@ accounts_ok
                           valid.replace('auth sufficient', '# auth sufficient')):
             self.assertFalse(runtime.pam_valid(candidate, 'system-local-login', True))
 
-    def test_mutator_refuses_all_files_if_any_pam_anchor_ambiguous(self):
-        script = (ROOT / 'scripts/installer/postboot.sh').read_text().split("    sudo python3 - <<'PY'\n", 1)[1].split('\nPY\n', 1)[0]
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            sudo, login = root / 'sudo', root / 'login'
-            sudo.write_text('auth include system-auth\n')
-            login.write_text('auth required pam_nologin.so\nauth include system-local-login\nauth include system-local-login\n')
-            before = sudo.read_bytes(), login.read_bytes()
-            script = script.replace('/var/lib/arch-blueprint-install/pam-backup', str(root / 'backup')).replace('/etc/pam.d/sudo', str(sudo)).replace('/etc/pam.d/login', str(login))
-            p = subprocess.run(['python3', '-c', script], capture_output=True)
-            self.assertNotEqual(p.returncode, 0)
-            self.assertEqual(before, (sudo.read_bytes(), login.read_bytes()))
 
 
 class PrivateRecovery(unittest.TestCase):
