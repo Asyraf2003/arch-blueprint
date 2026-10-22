@@ -39,8 +39,9 @@ Historical evidence/docs do not override this checkpoint.
 - Correction sourceb2cdf234f1e77d22383c4c3194c326dc977ef215 passed exact
   CI39860416360/job120109376906 (Python/bash/ShellCheck) + GitGuardian.
   Private guide Issue40/PR41 source1a541df896202d2ea9c816a97ecd7a1eac769f6b
-  passed CI39860466693/job120109545434 + GitGuardian. Published commit link
-  1a541df8 supplies both the PC command and phone block; no raw input change.
+  passed CI39860466693/job120109545434 + GitGuardian and merged to private main
+  1bacca4622b8c0bb3e461ffbef2d7c3d448cf89f. Published commit1a541df8 supplies
+  both the PC command and phone block; no raw input or installer pin change.
 - A NEW owned runner is ACTIVE in unified exec14095, private proof directory
   recovery-android/poco-usb-pair.39xskmo8. Reached USB_BOOTSTRAP=READY, WAIT_PHONE;
   result.json now directly records owners (PID/start/argv) and bootstrap expiry
@@ -60,8 +61,7 @@ Historical evidence/docs do not override this checkpoint.
   PR164 or claim C/whole recovery GREEN merely for syntax/PC READY.
 - If interrupted: use new private result.json (including owners with PID/start/
   argv) to establish actual stage/liveness before resuming or closing its owned
-  runner. Never start duplicate ADB owners or remove shared mappings. No current
-  earlier session is active; the new14095 session above has its own proof and
+  runner. Never start duplicate ADB owners or remove shared mappings. The earlier session is closed; the new14095 session above has its own proof and
   explicit expiry. Private installer source pin remains f4feae37;
   real recovery D/consumer E/full VM and Android background proof stay pending.
 
