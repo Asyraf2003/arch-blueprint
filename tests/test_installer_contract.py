@@ -1044,7 +1044,10 @@ install_resume
 HOME={str(home)!r}
 STATE={str(state)!r}
 {DEFAULT_OPERATOR}
+TARGET_UID={os.getuid()}
+TARGET_GID={os.getgid()}
 {definitions}
+has_step() {{ [[ $1 == payloads ]]; }}
 python3() {{ :; }}
 pacman() {{ echo 'fixture 1.0'; }}
 sudo() {{
@@ -1057,7 +1060,9 @@ install_resume
             self.assertFalse((state / 'pending').exists())
             self.assertTrue((state / 'provisioned.done').is_file())
             self.assertTrue((state / 'first-session.pending').is_file())
-            self.assertIn('bash "$REPO/install" resume', (home / '.bash_profile').read_text())
+            self.assertEqual((home / '.bash_profile').read_bytes(),
+                             (ROOT / 'scripts/installer/first-login-profile.sh').read_bytes())
+            self.assertTrue((home / '.bash_profile.canonical').exists())
             # A crash before the provisioned marker is durable must finish staging,
             # without rerunning packages or touching storage.
             (state / 'provisioned.done').unlink()
@@ -1065,7 +1070,11 @@ install_resume
 HOME={str(home)!r}
 STATE={str(state)!r}
 {DEFAULT_OPERATOR}
+TARGET_UID={os.getuid()}
+TARGET_GID={os.getgid()}
 packages() {{ exit 99; }}
+has_step() {{ [[ $1 == payloads || $1 == handoff-ready ]]; }}
+python3() {{ :; }}
 sudo() {{ :; }}
 install_resume
 '''))
@@ -1078,6 +1087,8 @@ install_resume
             home = Path(td)
             state = home / '.local/state/arch-blueprint-install'
             state.mkdir(parents=True)
+            (home / 'projects/arch').mkdir(parents=True)
+            (home / 'projects/arch/arch-blueprint').symlink_to(ROOT, target_is_directory=True)
             p = shell(post(f'''
 HOME={str(home)!r}
 STATE={str(state)!r}
@@ -1091,8 +1102,27 @@ source "$HOME/.bash_profile"
 '''))
             self.assertEqual(p.returncode, 52, p.stderr)
             self.assertTrue((state / 'first-session.pending').exists())
-            self.assertIn('bash "$REPO/install" resume', (home / '.bash_profile').read_text())
+            self.assertEqual((home / '.bash_profile').read_bytes(),
+                             (ROOT / 'scripts/installer/first-login-profile.sh').read_bytes())
             self.assertEqual((home / '.bash_profile').stat().st_mode & 0o777, 0o644)
+
+    def test_handoff_preserves_an_unrecognized_existing_login_profile(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            state = home / '.local/state/arch-blueprint-install'
+            state.mkdir(parents=True)
+            profile = home / '.bash_profile'
+            profile.write_text('operator profile\n')
+            profile.chmod(0o644)
+            p = shell(post(f'''HOME={str(home)!r}
+STATE={str(state)!r}
+TARGET_UID={os.getuid()}
+TARGET_GID={os.getgid()}
+stage_first_session
+'''))
+            self.assertEqual(p.returncode, 1)
+            self.assertEqual(profile.read_text(), 'operator profile\n')
+            self.assertFalse((state / 'first-session.pending').exists())
 
     def test_graphical_handoff_releases_lock_for_nested_verifier(self):
         with tempfile.TemporaryDirectory() as td:
@@ -1134,6 +1164,10 @@ install_resume
             (state / 'first-session.pending').touch()
             (state / 'provisioned.done').touch()
             (home / '.bash_profile').write_text('temporary handoff\n')
+            (home / '.bash_profile').write_bytes((ROOT / 'scripts/installer/first-login-profile.sh').read_bytes())
+            (home / '.bash_profile').chmod(0o644)
+            (home / '.bash_profile.canonical').write_bytes((ROOT / 'desired/portable/bash/bash_profile').read_bytes())
+            (home / '.bash_profile.canonical').chmod(0o644)
             tools = home / 'test-tools'
             tools.mkdir()
             terminal = tools / 'alacritty'
@@ -1148,20 +1182,63 @@ source {str(ROOT / 'scripts/installer/first-session.sh')!r}
 HOME={str(home)!r}
 STATE={str(state)!r}
 PATH={str(tools)!r}:$PATH
+TARGET_UID={os.getuid()}
+TARGET_GID={os.getgid()}
 first_session_context() {{ :; }}
+handoff_failure_report() {{ echo REPORT_WELCOME; }}
 pgrep() {{ :; }}
+python3() {{
+  case "$2" in
+    verify)
+      if [[ ! -f "$STATE/final-receipt" ]]; then touch "$STATE/pending-receipt"; return 1; fi
+      echo verify >> "$STATE/payloads"; return 0 ;;
+    verify-pending) echo verify-pending >> "$STATE/payloads"; return 0 ;;
+    apply) echo apply >> "$STATE/payloads"; touch "$STATE/final-receipt"; return 0 ;;
+  esac
+  return 2
+}}
 first_session
 ''')
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertFalse((state / 'first-session.pending').exists())
             self.assertEqual((home / '.bash_profile').read_bytes(), (ROOT / 'desired/portable/bash/bash_profile').read_bytes())
+            self.assertFalse((home / '.bash_profile.canonical').exists())
+            self.assertEqual((state / 'payloads').read_text().splitlines(), ['verify-pending', 'apply', 'verify'])
             self.assertIn(str(ROOT / 'scripts/installer/verification-terminal.sh'), (home / 'terminal.args').read_text())
+
+    def test_first_session_receipt_failure_keeps_retry_bridge_and_pending_marker(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            state = home / '.local/state/arch-blueprint-install'
+            state.mkdir(parents=True)
+            (state / 'first-session.pending').touch()
+            (home / '.bash_profile').write_bytes((ROOT / 'scripts/installer/first-login-profile.sh').read_bytes())
+            (home / '.bash_profile').chmod(0o644)
+            (home / '.bash_profile.canonical').write_bytes((ROOT / 'desired/portable/bash/bash_profile').read_bytes())
+            (home / '.bash_profile.canonical').chmod(0o644)
+            p = shell(f'''
+source {str(ROOT / 'scripts/installer/first-session.sh')!r}
+HOME={str(home)!r}
+STATE={str(state)!r}
+TARGET_UID={os.getuid()}
+TARGET_GID={os.getgid()}
+first_session_context() {{ :; }}
+handoff_failure_report() {{ echo REPORT_WELCOME; }}
+python3() {{ return 1; }}
+first_session
+''')
+            self.assertEqual(p.returncode, 3)
+            self.assertTrue((state / 'first-session.pending').exists())
+            self.assertEqual((home / '.bash_profile').read_bytes(),
+                             (ROOT / 'scripts/installer/first-login-profile.sh').read_bytes())
+            self.assertTrue((home / '.bash_profile.canonical').exists())
 
     def test_first_session_rejects_wrong_context_before_profile_write(self):
         with tempfile.TemporaryDirectory() as td:
             p = shell(f'''
 source {str(ROOT / 'scripts/installer/first-session.sh')!r}
 HOME={td!r}
+handoff_failure_report() {{ echo REPORT_WELCOME; }}
 first_session
 ''')
             self.assertEqual(p.returncode, 2)

@@ -255,12 +255,13 @@ def prepared(repo, home, operator, root, pending):
     return result
 
 
-def materialize(mode, repo, operator, root=Path('/'), revision=None):
+def materialize(mode, repo, operator, root=Path('/'), revision=None, pending_override=None):
     """Root worker; root prefix/revision injection support isolated fixture proof."""
     operator = identity.validate(operator)
     root = root.absolute()
     home = root / Path(operator['home']).relative_to('/')
-    pending = (home / '.local/state/arch-blueprint-install/pending').is_file()
+    pending = ((home / '.local/state/arch-blueprint-install/pending').is_file()
+               if pending_override is None else pending_override)
     revision = revision or subprocess.check_output(
         ['git', '-c', 'safe.directory=' + str(repo), '-C', str(repo), 'rev-parse', 'HEAD'], text=True).strip()
     if len(revision) != 40 or any(c not in '0123456789abcdef' for c in revision):
@@ -341,22 +342,25 @@ def run(mode, repo=REPO, home=None, operator=None):
 
 if __name__ == '__main__':
     try:
-        if len(sys.argv) == 3 and sys.argv[1] == 'worker' and sys.argv[2] in ('apply', 'verify', 'rollback'):
+        if len(sys.argv) == 3 and sys.argv[1] == 'worker' and sys.argv[2] in ('apply', 'verify', 'verify-pending', 'rollback'):
             selected = identity.load()
             if os.geteuid() != 0 or int(os.environ.get('SUDO_UID', '-1')) != selected['uid']:
                 raise ValueError('Root worker requires selected operator sudo')
             lock = Path('/var/lib/arch-blueprint-install/payloads.lock')
             if not no_symlinks(lock):
                 raise ValueError('Lock path conflict')
-            with lock.open('r' if sys.argv[2] == 'verify' else 'a') as stream:
-                if sys.argv[2] != 'verify':
+            with lock.open('r' if sys.argv[2] in ('verify', 'verify-pending') else 'a') as stream:
+                if sys.argv[2] not in ('verify', 'verify-pending'):
                     os.fchmod(stream.fileno(), 0o600)
                 fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                materialize(sys.argv[2], REPO, selected)
-        elif len(sys.argv) == 2 and sys.argv[1] in ('apply', 'verify', 'rollback'):
+                if sys.argv[2] == 'verify-pending':
+                    materialize('verify', REPO, selected, pending_override=True)
+                else:
+                    materialize(sys.argv[2], REPO, selected)
+        elif len(sys.argv) == 2 and sys.argv[1] in ('apply', 'verify', 'verify-pending', 'rollback'):
             run(sys.argv[1])
         else:
-            sys.exit('Usage: payloads.py apply|verify|rollback')
+            sys.exit('Usage: payloads.py apply|verify|verify-pending|rollback')
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f'CANONICAL_PAYLOADS=FAIL ({type(error).__name__})', file=sys.stderr)
         sys.exit(1)

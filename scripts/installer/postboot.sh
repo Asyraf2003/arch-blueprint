@@ -302,18 +302,27 @@ github_projects() {
     done_step projects
 }
 stage_first_session() {
+    local profile=$HOME/.bash_profile bridge=$REPO/scripts/installer/first-login-profile.sh
+    local skeleton=/etc/skel/.bash_profile backup=$STATE/first-session-profile.before
+    if [[ -e $profile || -L $profile ]]; then
+        [[ -f $profile && ! -L $profile && $(stat -c '%u:%g:%a' "$profile") == "$TARGET_UID:$TARGET_GID:644" ]] ||
+            fail 'Existing login profile is not a regular selected-user 0644 file; preserved'
+        if ! cmp -s -- "$bridge" "$profile"; then
+            [[ -f $skeleton && ! -L $skeleton && $(pacman -Qqo -- "$skeleton") == bash &&
+               $(stat -c '%a' "$skeleton") == 644 ]] || fail 'Existing login profile differs from the exact native bash skeleton; preserved'
+            cmp -s -- "$skeleton" "$profile" || fail 'Existing login profile differs from the exact native bash skeleton; preserved'
+            if [[ -e $backup || -L $backup ]]; then
+                [[ -f $backup && ! -L $backup && $(stat -c '%u:%g:%a' "$backup") == "$TARGET_UID:$TARGET_GID:600" ]] || fail 'Existing first-session profile backup differs; preserved'
+                cmp -s -- "$backup" "$profile" || fail 'Existing first-session profile backup differs; preserved'
+            else
+                install -m 0600 -- "$profile" "$backup"
+            fi
+        fi
+    fi
     atomic_value "$STATE/first-session.pending" required
-    # This temporary profile survives a failed startx and is replaced by the exact
-    # canonical profile from the successfully started X client, before final proof.
-    cat > "$HOME/.bash_profile" <<'PROFILE'
-# One-time Blueprint verification after a normal authenticated TTY login.
-REPO=$HOME/projects/arch/arch-blueprint
-[[ -f $REPO/desired/portable/bash/bash_profile ]] && . "$REPO/desired/portable/bash/bash_profile"
-if [[ -z ${DISPLAY:-} && $(tty 2>/dev/null) == /dev/tty* && -f $HOME/.local/state/arch-blueprint-install/first-session.pending ]]; then
-    bash "$REPO/install" resume
-fi
-PROFILE
-    chmod 0644 "$HOME/.bash_profile"
+    # The bridge is itself a committed source file and supports retry from a
+    # normal authenticated TTY until the graphical payload receipt is finalized.
+    install -m 0644 "$REPO/scripts/installer/first-login-profile.sh" "$HOME/.bash_profile"
 }
 phase_dependencies() {
     case "$1" in
@@ -456,9 +465,16 @@ provisioning_failed() {
 finish_handoff() {
     CURRENT_PHASE=handoff
     CURRENT_CATEGORY=BOOT
+    has_step payloads || fail 'Canonical payload phase is not recorded for this source'
+    if [[ -f $STATE/pending ]]; then
+        python3 "$REPO/scripts/installer/payloads.py" verify
+    elif ! python3 "$REPO/scripts/installer/payloads.py" verify-pending >/dev/null 2>&1 && \
+         ! python3 "$REPO/scripts/installer/payloads.py" verify >/dev/null 2>&1; then
+        fail 'No committed payload receipt matches either side of the first-session handoff'
+    fi
     stage_first_session
     done_step provisioned
-    rm -f "$STATE/pending" "$HOME/.bash_profile.canonical"
+    rm -f "$STATE/pending"
     sudo bash -c 'printf "POSTBOOT\n" > /var/lib/arch-blueprint-install/phase'
     printf 'PROVISIONING=PASS; log in as %s after reboot. Openbox and verification will open automatically once.\n' "$TARGET_USERNAME"
     CURRENT_PHASE=reboot
@@ -487,7 +503,14 @@ install_resume() {
             # entire desktop lifetime (and is inherited by its processes).
             exec 9>&-
             trap - EXIT
-            startx /usr/bin/bash "$REPO/scripts/installer/first-session.sh"
+            local start_result
+            if startx /usr/bin/bash "$REPO/scripts/installer/first-session.sh"; then
+                :
+            else
+                start_result=$?
+                bash "$REPO/install" verify || :
+                return "$start_result"
+            fi
             return
         fi
         verify_report

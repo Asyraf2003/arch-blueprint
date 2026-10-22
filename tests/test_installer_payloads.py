@@ -52,7 +52,10 @@ class FreshFiles(unittest.TestCase):
 
     def call(self, mode, revision='a' * 40):
         with contextlib.redirect_stdout(io.StringIO()):
-            payloads.materialize(mode, self.repo, self.operator, self.root, revision)
+            if mode == 'verify-pending':
+                payloads.materialize('verify', self.repo, self.operator, self.root, revision, pending_override=True)
+            else:
+                payloads.materialize(mode, self.repo, self.operator, self.root, revision)
 
     def journal(self):
         return json.loads((self.state / 'journal.json').read_text())
@@ -180,6 +183,30 @@ class FreshFiles(unittest.TestCase):
         self.assertEqual((self.home / '.bashrc').read_bytes(), original)
         self.assertEqual(handoff.read_text(), 'private continue handoff\n')
         self.assertFalse((self.home / '.bash_profile.canonical').exists())
+
+    def test_payload_receipt_transitions_from_pending_profile_to_canonical_after_handoff(self):
+        self.pending_skeleton()
+        self.rows.append(['home', 'profile', '.bash_profile', '0644'])
+        self.write_map()
+        (self.repo / 'profile').write_text('canonical profile\n')
+        (self.home / '.bash_profile').write_text('temporary first-login handoff\n')
+        (self.home / '.bash_profile').chmod(0o644)
+        with patch.object(payloads.subprocess, 'check_output', return_value='bash\n'):
+            self.call('apply')
+        pending_receipt = json.loads((self.state / 'receipt.json').read_text())
+        self.assertTrue(pending_receipt['context']['pending'])
+        (self.home / '.local/state/arch-blueprint-install/pending').unlink()
+        self.call('verify-pending')
+        canonical = self.home / '.bash_profile.canonical'
+        self.assertEqual(canonical.read_text(), 'canonical profile\n')
+        (self.home / '.bash_profile').write_bytes(canonical.read_bytes())
+        (self.home / '.bash_profile').chmod(0o644)
+        canonical.unlink()
+        self.call('apply')
+        self.call('verify')
+        receipt = json.loads((self.state / 'receipt.json').read_text())
+        self.assertFalse(receipt['context']['pending'])
+        self.assertIn(str(self.home / '.bash_profile'), {item['path'] for item in receipt['files']})
 
     def test_failed_apply_restores_prior_receipt_and_owned_files(self):
         self.state.mkdir(parents=True)

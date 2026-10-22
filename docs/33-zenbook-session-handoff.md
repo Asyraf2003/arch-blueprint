@@ -2,7 +2,7 @@
 
 Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
-## Checkpoint operasional terbaru — job12 selesai, job13 sedang dipublikasikan
+## Checkpoint operasional terbaru — job12–13 selesai, job14 berikutnya
 
 - Job12 blueprint PR146 merged ke `fix/zenbook-caption-latency` pada merge
   `e28f2826999554924c75dc0ed6f9406a39903e44`; source head
@@ -15,12 +15,15 @@ Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
   pilihan kosong yang disengaja. Retry memperbarui clone credentials dengan
   fast-forward tanpa menimpa perubahan lokal. Pemulihan file sumber hanya boleh
   berasal dari `arch-credentials` atau `vault`.
-- Blueprint Issue147 dan private Issue28 melacak kerja ini. Fixture proyek,
-  fase, deskripsi sumber, dan pemeriksaan sintaks lokal lulus; PR/CI job13 masih
-  harus diselesaikan. Nilai pilihan proyek operator belum diisi dan tidak
-  ditebak. Jangan menguji provider, meminta login target, atau mengklaim GREEN
-  sebelum job14–15 dan penerimaan akhir siap.
-- Progress terhubung 12/15 (80%); ini kemajuan wiring saja, bukan kesiapan
+- Blueprint PR148 source `2a37b124d6778d368d4324252420abad760070f8` merged
+  sebagai `c6fc5777401bd99cd06c7c0241734c79d8984476`; exact CI run39724182865
+  lulus. Private guide PR29 merged `4b703a3b4ef5bc93ac94165f5f8c23e1df4595b5`,
+  source-pin PR31 merged `72cb1bc280fcb5b75be70c0c31609b476bd0178d`. Issues147,
+  28, dan30 menjadi riwayat pekerjaan; fixture proyek/fase/sumber/sintaks serta
+  14 test bridge privat lulus. Nilai pilihan proyek operator belum diisi dan
+  tidak ditebak. Jangan menguji provider atau meminta login target sebelum
+  job14–15 dan penerimaan akhir siap.
+- Progress terhubung 13/15 (sekitar87%); ini kemajuan wiring saja, bukan kesiapan
   workstation. Target acceptance masih NOT_PROVEN.
 
 ```text
@@ -120,7 +123,7 @@ camera PR143, caption PR144; semuanya merged dengan CI PASS. Fokus/audio menerim
 hanya exact canonical CLI staged dan menjaga drift/native rollback. Owner lain
 tidak diubah; accepted model/native proofs dipakai ulang. Private PR26 merged main,
 pin de42fcd; README dan command enam aset tersedia. Target acceptance ditunda.
-Sekarang12 auth,13 provider/proyek,14 startup,15 panduan+penerimaan tertunda.
+Sekarang14 startup,15 panduan+penerimaan tertunda.
 Pekerjaan14 mengikat handoff→canonical profile dan receipt payload; pekerjaan6
 belum membuktikan integrasi itu. Jangan deploy pada PC acuan.
 
