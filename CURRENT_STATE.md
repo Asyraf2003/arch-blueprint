@@ -1,7 +1,7 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-23
-Phase: ANDROID ↔ PC RECOVERY / D2 NATIVE OWNER FIXTURE
+Phase: ANDROID ↔ PC RECOVERY / D2 FIXTURE PUBLISHED / NEXT NATIVE SERVICE BARRIER
 Status: C NATIVE8/8 + D1 NATIVE14 + D2 FIXTURE5 PASS / PRODUCTION BARRIER NOT PROVEN
 
 This file is the single current operational handoff.
@@ -9,17 +9,19 @@ Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — D2 fixture; production native barrier remains
+### Active boundary — D2 fixture published; production native barrier remains
 
-- D2 focused fixture implementation: branch test/recovery-native-staging from
-  PR167 merge174029d3df2dd9ec790f8fc5118f7017c2681083 on the selected feature
-  stack. tests/native-recovery-staging.py adds only disposable integration proof;
+- D2 fixture publication COMPLETE: Issue168 CLOSED; PR169 source
+  0a217661c9c850d029b4c189244d7706e95577fc merged to the selected feature stack
+  as a0eb1764a2b968bf83ef4cc1de814b70315ad5a4. Final source passed fixture-syntax
+  CI39868571910/job120136930620 and GitGuardian120136913025. Earlier GitGuardian
+  failure was a commit SHA named CREDENTIALS_REV; renamed INPUTS_COMMIT in this
+  final source, not a credential rotation. tests/native-recovery-staging.py adds only disposable integration proof;
   production owner code/installer/runtime pin are unchanged. Contract and exact
   instrumentation: docs/39-recovery-native-staging-fixture.md.
-- Publication in progress: Blueprint Issue168; only this fixture/docs/syntax
-  slice targets fix/zenbook-caption-latency. Native integration is local proof;
-  no cross-repository reader credential or private input is installed into CI.
-- Local native fixture PASS5: the online Vault owner produces valid SQLite yet
+- Exact final source local native fixture PASS5; fixture SHA256
+  23db186b3daf80c1891936961ae34efe2218f9c2dd9b893ee8c97bbb559d238b.
+  The online Vault owner produces valid SQLite yet
   mismatched DB/attachment generations under a scheduled real write; waiting
   for a disposable writer's final consistent update + exit0 before capture
   gives a matching pair through native backup/restore, keyring export and D1
@@ -27,6 +29,11 @@ Historical evidence/docs do not override this checkpoint.
   Keyring change/add/remove BUSY rejection preserves prior export/staging;
   interrupted output rolls back; failed native-age publication preserves the
   previous Vault backup and removes temporary/partial files.
+- Metadata closure branch docs/recovery-native-staging-checkpoint starts from
+  PR169 mergea0eb1764; it changes only this checkpoint and docs33. Reuse the
+  accepted exact-source native/CI proof; no reason to repeat fixtures here.
+  The private sole guide/main829b0d65 and runtime pinf4feae37 remain unchanged:
+  this maintainer-only slice introduces no operator command or private input.
 - Owner code only is read through pinned Git objects: Vault ee0085d4fc906989e11876f6f092c3c8ed2e1e07,
   credentials4a644abed4e968f0a3f7faba4812fee82b82e461. API23October confirms
   Vault main now equals ee0085d4 (the older ahead1 remote-availability GAP below
@@ -39,6 +46,9 @@ Historical evidence/docs do not override this checkpoint.
   graceful stop/restart, native keyring item usability and real package readiness
   are NOT_PROVEN. Docker API returned permission denied; no service was stopped.
   CI fixture-syntax is syntax/CLI only; native PASS5 is the separate local proof.
+  No cross-repository reader credential/private input was installed into CI.
+  All fixture temporary trees were removed and the writer exited/waited; no
+  service, phone session, transfer or VM process belongs to this slice.
 - NEXT VALID STEP: implement/prove the bounded Vault native owner barrier on a
   disposable service/container, covering all writers through DB/non-DB capture
   and owned failure/restart recovery. Reuse the existing native backup/restore
