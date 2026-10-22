@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Group-only Wi-Fi handover. No model, speed test, secret access or resident loop."""
+"""One bounded Wi-Fi handover owner: healthy peer roaming and outage fallback."""
 import contextlib
 import fcntl
 import hashlib
@@ -134,8 +134,9 @@ class Native:
         a=self.device.get_active_connection();ap=self.device.get_active_access_point()
         if not a or not ap:return None
         group=self.groups().get(a.get_uuid())
-        if not group:return None
-        return dict(uuid=a.get_uuid(),active_path=a.get_path(),group=group[0],
+        # Any active saved infrastructure Wi-Fi may need outage recovery.
+        # Group-only signal optimization is still enforced in tick().
+        return dict(uuid=a.get_uuid(),active_path=a.get_path(),group=group[0] if group else None,
                     signal=ap.get_strength(),frequency=ap.get_frequency(),bssid=ap.get_bssid(),
                     device=self.device.get_iface())
 
@@ -156,14 +157,37 @@ class Native:
         now=self.current()
         return bool(now and all(now[k]==current[k] for k in ('uuid','active_path','group','device')))
 
-    def candidates(self,current):
-        now=clock();available={c.get_uuid() for c in self.device.get_available_connections()}
-        peers=self.groups();result=[]
+    def candidates(self,current,failover=False):
+        now=clock()
+        available={c.get_uuid() for c in self.device.get_available_connections()}
+        if failover:
+            # Only previously saved infrastructure profiles with autoconnect ON
+            # can be automatic fallback candidates. Never synthesize credentials.
+            profiles={}
+            by_ssid={}
+            for c in self.client.get_connections():
+                w=c.get_setting_wireless()
+                conn=c.get_setting_connection()
+                if not w or not conn or not conn.props.autoconnect:
+                    continue
+                if w.props.mode not in (None,'infrastructure') or not w.get_ssid():
+                    continue
+                ssid=bytes(w.get_ssid().get_data())
+                by_ssid[ssid]=by_ssid.get(ssid,0)+1
+                profiles[c.get_uuid()]=(c,ssid)
+            profiles={ident:c for ident,(c,ssid) in profiles.items()
+                      if by_ssid[ssid]==1}
+        else:
+            peers=self.groups()
+            profiles={ident:c for ident,(group,c) in peers.items()
+                      if group==current['group']}
+        result=[]
         for ap in self.device.get_access_points():
             seen=ap.get_last_seen()
-            if seen<0 or now-seen>self.policy['scan_max_age_seconds']:continue
-            for ident,(group,c) in peers.items():
-                if group==current['group'] and ident in available and ap.connection_valid(c):
+            if seen<0 or now-seen>self.policy['scan_max_age_seconds']:
+                continue
+            for ident,c in profiles.items():
+                if ident in available and ap.connection_valid(c):
                     result.append(dict(uuid=ident,path=ap.get_path(),signal=ap.get_strength(),
                                        frequency=ap.get_frequency(),bssid=ap.get_bssid()))
         return result
@@ -171,8 +195,11 @@ class Native:
     def healthy(self):return self.device.get_connectivity(socket.AF_INET)==self.NM.ConnectivityState.FULL
 
     def portal(self):
-        # Do not treat a captive portal as a broken Wi-Fi peer that may be replaced.
         return self.device.get_connectivity(socket.AF_INET)==self.NM.ConnectivityState.PORTAL
+
+    def refresh_connectivity(self):
+        self.wait(self.client,'check_connectivity_async')
+        self.pump()
 
     def identity(self,uuid):
         found=next((c for c in self.client.get_connections() if c.get_uuid()==uuid),None)
@@ -248,9 +275,38 @@ class Hotspot:
             self.module.start(self.native,self.store,self.state,lambda name,password:(name,password))
 
 
+def portal_skipped(current):
+    """A manually dismissed login unlocks only its exact active connection."""
+    root=Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))/'arch-blueprint/wifi-portal'
+    marker=root/'skip.json'
+    if marker.is_symlink() or not marker.is_file():
+        return False
+    try:
+        saved=json.loads(marker.read_text())
+    except (OSError,ValueError):
+        return False
+    return saved.get('key')==current['uuid']+'|'+current['active_path']
+
+
+def notify_no_internet(state,store,current):
+    key=current['uuid']+'|'+current['active_path']
+    if state.get('no_internet_notified')==key:
+        return
+    state['no_internet_notified']=key
+    store.save(state)
+    try:
+        subprocess.run(['dunstify','-u','normal','WiFi no internet',
+                        'Tidak ada WiFi tersimpan yang dapat digunakan sebagai cadangan.'],
+                       capture_output=True,timeout=3,check=False)
+    except (OSError,subprocess.TimeoutExpired):
+        pass
+
+
 def handover(native, store, state, current, target, now):
     if not native.same(current):raise Unavailable('connection changed before handover')
-    if native.portal():raise Unavailable('captive portal active; handover requires login or manual cancellation')
+    if native.portal() and not portal_skipped(current):
+        raise Unavailable('captive portal active; handover requires login or manual cancellation')
+    old_healthy=native.healthy()
     with native.hotspot() as hotspot:
         hotspot.preflight(target)
         journal=dict(phase='PREPARED',old_uuid=current['uuid'],old_bssid=current['bssid'],
@@ -267,7 +323,10 @@ def handover(native, store, state, current, target, now):
                 raise Unavailable('peer profile changed after hotspot pause')
             journal['phase']='ACTIVATING';store.save(state)
             native.activate(target['uuid'],target['bssid'])
-            if not native.internet(target['uuid']):raise Unavailable('candidate Internet not verified')
+            verified=native.internet(target['uuid'])
+            login_required=not verified and native.portal()
+            if not verified and (not login_required or old_healthy):
+                raise Unavailable('candidate Internet not verified')
             journal['phase']='RESUMING';store.save(state);hotspot.resume()
         except BaseException as error:
             journal['phase']='RECOVERING';store.save(state)
@@ -277,7 +336,10 @@ def handover(native, store, state, current, target, now):
             try:
                 if native.connection_uuid()!=journal['old_uuid']:
                     native.activate(journal['old_uuid'],journal['old_bssid'])
-                if not native.internet(journal['old_uuid']):raise Unavailable('previous connection Internet not restored')
+                # Restoring a previously offline Wi-Fi requires association and
+                # ownership, not a fabricated claim that its Internet came back.
+                if old_healthy and not native.internet(journal['old_uuid']):
+                    raise Unavailable('previous connection Internet not restored')
                 hotspot.resume()
             except BaseException as recovery:
                 journal['phase']='RECOVERY_FAILED';store.save(state)
@@ -287,7 +349,12 @@ def handover(native, store, state, current, target, now):
             print('WIFI_SMART=RESTORED; candidate failed, previous connection restored')
             return False
         journal['phase']='VERIFIED';state['last_switch']=clock();state.pop('candidate',None);store.save(state)
-        print('WIFI_SMART=SWITCHED; Internet verified; cooldown300s')
+        if login_required:
+            subprocess.run(['systemctl','--user','--no-block','start',
+                            'blueprint-wifi-portal.service'],check=False,timeout=10)
+            print('WIFI_SMART=SWITCHED_TO_PORTAL; login required')
+        else:
+            print('WIFI_SMART=SWITCHED; Internet verified; cooldown300s')
         return True
 
 
@@ -298,14 +365,22 @@ def tick(native,store,state,policy):
     journal=state.get('handover',{})
     if journal.get('phase') not in (None,'VERIFIED','RESTORED'):
         raise Unavailable('unfinished handover; automatic changes stopped for recovery')
-    if native.portal():
-        # A captive portal is not an Internet failure eligible for automatic handover.
-        # Do not apply the normal settle timeout to an unfinished login.
+    if native.portal() and not portal_skipped(current):
+        # No timeout can override the operator's unfinished login.
         if 'candidate' in state:
             state.pop('candidate')
             store.save(state)
         print('WIFI_SMART=PORTAL_LOCK')
         return
+    if not native.healthy() and not native.portal():
+        # One native refresh distinguishes stale "limited" from newly detected
+        # captive-portal state before making any destructive decision.
+        native.refresh_connectivity()
+        if not native.same(current):raise Unavailable('connection changed during connectivity check')
+        if native.portal() and not portal_skipped(current):
+            state.pop('candidate',None);store.save(state)
+            print('WIFI_SMART=PORTAL_LOCK')
+            return
     now=clock()
     if (state.get('observed_uuid'),state.get('observed_active_path'))!=(current['uuid'],current['active_path']):
         state['observed_uuid']=current['uuid'];state['observed_active_path']=current['active_path']
@@ -314,6 +389,9 @@ def tick(native,store,state,policy):
     if now<state.get('settle_until',0):print('WIFI_SMART=SETTLING');return
     if now-state.get('last_switch',-100000)<policy['switch_cooldown_seconds']:
         print('WIFI_SMART=COOLDOWN');return
+    healthy=native.healthy()
+    if healthy and current['group'] is None:
+        print('WIFI_SMART=NATIVE_ONLY_HEALTHY');return
     scan=native.freshness()
     if scan<0 or now-scan/1000>policy['scan_max_age_seconds']:
         if now-state.get('last_scan_request',-100000)<policy['scan_min_interval_seconds']:
@@ -321,18 +399,32 @@ def tick(native,store,state,policy):
         state['last_scan_request']=now;store.save(state);native.scan(current);scan=native.freshness()
     if clock()-scan/1000>policy['scan_max_age_seconds']:raise Unavailable('stale scan evidence')
     if not native.same(current):raise Unavailable('manual takeover during evaluation')
-    candidates=native.candidates(current)
+    candidates=native.candidates(current,failover=not healthy)
     for peer in candidates:
         if peer['uuid']==current['uuid'] and peer['bssid']==current['bssid']:current.update(peer)
-    best=choose(current,candidates,state,clock(),scan,policy,native.healthy());store.save(state)
-    if best is None:print('WIFI_SMART=KEEP; no stable better eligible peer');return
+    best=choose(current,candidates,state,clock(),scan,policy,healthy)
+    store.save(state)
+    if best is None:
+        if not healthy:
+            usable=[p for p in candidates if p['uuid']!=current['uuid'] and
+                    p['signal']>=policy['minimum_signal'] and
+                    score(p['signal'],p['frequency'])>-1000 and
+                    state.get('failed',{}).get(p['uuid'],-100000)+policy['failure_backoff_seconds']<=clock()]
+            if not usable:
+                notify_no_internet(state,store,current)
+                print('WIFI_SMART=NO_USABLE_BACKUP')
+                return
+        print('WIFI_SMART=KEEP; no stable better eligible peer')
+        return
     handover(native,store,state,current,best,clock())
 
 
 def gate(native):
+    # Timer also checks active non-group Wi-Fi for an Internet outage.
+    # Healthy non-group connections do no scans and never hand over.
     enabled=not (HERE/'disabled').exists() and native.current() is not None
     subprocess.run(['systemctl','--user','start' if enabled else 'stop',TIMER],check=True,timeout=10)
-    print('WIFI_SMART_TIMER='+('GROUP_ONLY' if enabled else 'OFF_NATIVE_ONLY'))
+    print('WIFI_SMART_TIMER='+('ACTIVE_WIFI' if enabled else 'OFF_NATIVE_ONLY'))
 
 
 def run(args):
