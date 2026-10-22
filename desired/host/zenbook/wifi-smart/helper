@@ -396,6 +396,8 @@ def tick(native,store,state,policy):
     if now-state.get('last_switch',-100000)<policy['switch_cooldown_seconds']:
         print('WIFI_SMART=COOLDOWN');return
     healthy=native.healthy()
+    if healthy and state.pop('no_internet_notified',None) is not None:
+        store.save(state)
     if healthy and current['group'] is None:
         print('WIFI_SMART=NATIVE_ONLY_HEALTHY');return
     scan=native.freshness()
