@@ -230,6 +230,43 @@ class Smart(unittest.TestCase):
             h.gate(self.n)
         self.assertEqual(run.call_args.args[0],['systemctl','--user','start',h.TIMER])
 
+    def test_backup_excludes_autoconnect_off_ap_profiles_and_ambiguous_ssids(self):
+        class Obj:
+            def __init__(self,**kw):self.__dict__.update(kw)
+        class Connection:
+            def __init__(self,uuid,ssid,autoconnect=True,mode='infrastructure'):
+                self.uuid=uuid;self.ssid=ssid;self.autoconnect=autoconnect;self.mode=mode
+            def get_uuid(self):return self.uuid
+            def get_setting_connection(self):return Obj(props=Obj(autoconnect=self.autoconnect))
+            def get_setting_wireless(self):
+                return Obj(props=Obj(mode=self.mode),
+                           get_ssid=lambda:Obj(get_data=lambda:self.ssid.encode()))
+        class AP:
+            def __init__(self,ssid):self.ssid=ssid
+            def get_last_seen(self):return 999
+            def connection_valid(self,c):return c.ssid==self.ssid
+            def get_path(self):return '/ap/'+self.ssid
+            def get_strength(self):return 80
+            def get_frequency(self):return 2412
+            def get_bssid(self):return '02:00:00:00:00:01'
+        connections=[
+            Connection('approved','Allowed'),
+            Connection('disabled','NeverAuto',autoconnect=False),
+            Connection('hotspot','PersonalAP',mode='ap'),
+            Connection('ambiguous1','Shared'),
+            Connection('ambiguous2','Shared')
+        ]
+        native=h.Native.__new__(h.Native)
+        native.policy=POLICY
+        native.client=Obj(get_connections=lambda:connections)
+        native.device=Obj(
+            get_available_connections=lambda:connections,
+            get_access_points=lambda:[AP(name) for name in
+                   ('Allowed','NeverAuto','PersonalAP','Shared')])
+        with patch.object(h,'clock',return_value=1000):
+            peers=native.candidates(OLD,failover=True)
+        self.assertEqual([c['uuid'] for c in peers],['approved'])
+
     def test_private_state_and_new_boot_forgets_old_session_journal(self):
         self.state.update(secret_free='metadata');self.store.save(self.state)
         self.assertEqual(self.store.path.stat().st_mode&0o777,0o600)
