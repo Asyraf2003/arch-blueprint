@@ -2,7 +2,7 @@
 # Manual C experiment only. The PC substitutes public test material, never secrets.
 set -euo pipefail
 umask 077
-for provider in sshd ssh-keygen age age-keygen sha256sum timeout; do
+for provider in sshd ssh-keygen age age-keygen sha256sum; do
     command -v "$provider" >/dev/null || exit 1
 done
 mkdir -p "$HOME/.cache"
@@ -52,8 +52,8 @@ if ! kill -0 "$server" 2>/dev/null; then
     cat "$work/sshd.log"
     exit 1
 fi
-printf '\nPHONE_FINGERPRINT='
-ssh-keygen -lf "$work/host.pub" -E sha256 | awk '{print $2}'
+read -r _bits fingerprint _comment < <(ssh-keygen -lf "$work/host.pub" -E sha256)
+printf '\nPHONE_FINGERPRINT=%s\n' "$fingerprint"
 printf 'PHONE_USER=%s\nPHONE_SESSION=OPEN\n' "$(id -un)"
 printf 'Biarkan Termux terbuka. Ctrl+C menutup sesi; batas otomatis 15 menit.\n'
 deadline=$((SECONDS + 900))
@@ -63,7 +63,8 @@ while ((SECONDS < deadline)) && kill -0 "$server" 2>/dev/null; do
     [[ ! -e "$work/transfer/STOP" ]] || break
     if [[ "$processed" == false && -f "$work/transfer/pc-origin.age" ]]; then
         if age -d -i "$work/age.key" -o "$work/pc-origin.txt" "$work/transfer/pc-origin.age"; then
-            sha256sum "$work/pc-origin.txt" | awk '{print $1}' > "$work/transfer/pc-origin.sha256"
+            hash=$(sha256sum "$work/pc-origin.txt")
+            printf '%s\n' "${hash%% *}" > "$work/transfer/pc-origin.sha256"
         else
             printf 'FAIL\n' > "$work/transfer/pc-origin.sha256"
         fi
