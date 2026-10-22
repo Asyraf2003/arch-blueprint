@@ -41,7 +41,8 @@ class Portal(unittest.TestCase):
         self.status_patch = patch.object(p, "wifi_status", side_effect=lambda: self.status_value)
         self.status_patch.start()
         self.addCleanup(self.status_patch.stop)
-        self.systemctl = patch.object(p.subprocess, "run")
+        self.systemctl = patch.object(p.subprocess, "run",
+                                      return_value=p.subprocess.CompletedProcess([],0))
         self.systemctl_mock = self.systemctl.start()
         self.addCleanup(self.systemctl.stop)
 
