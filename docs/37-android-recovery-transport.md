@@ -101,8 +101,11 @@ world-writable, sehingga fixture dipindah ke private home.
 | Ciphertext dipotong/diubah | age mengembalikan nonzero; output parsial tidak dianggap selesai |
 | Client diputus saat upload, lalu retry | Ada file `.part` tidak lengkap; salinan sebelumnya tetap utuh; retry lengkap dapat didekripsi |
 
-Seluruh6 kasus lokal PASS. CI khusus menjalankan provider distro runner dengan
-dummy yang sama; status exact head dicatat setelah selesai. Ini belum bukti
+Seluruh6 kasus lokal dan [CI39785749318](https://github.com/Asyraf2003/arch-blueprint/actions/runs/39785749318)
+job119848367770 PASS pada source `bd89e3edc9ffcf9db5c71c415856fd7495ffca0e`.
+[PR160](https://github.com/Asyraf2003/arch-blueprint/pull/160) merged sebagai
+`4ec1cfc33a957adf7ea6986ce57dae48efe76374`. CI memakai provider distro runner dan
+dummy yang sama. Ini belum bukti
 interoperabilitas binary Android, kecepatan HP/Wi-Fi, snapshot Vault, atau restore
 consumer. Tidak ada secret nyata diekspor maupun uji accepted lain diulang.
 

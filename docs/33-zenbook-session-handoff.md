@@ -6,7 +6,8 @@ Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
 - Operator meminta eksekusi; PR156 merged `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
   Source A/B merged melalui PR158 pada `f4feae37a45046d0c713346105220ee34e1db32f`.
-  Branch aktif `feat/android-recovery-transport`. Mapping lokal media/document/download
+  Branch checkpoint `docs/android-transport-proof-handoff`, dari merge PR160
+  `4ec1cfc33a957adf7ea6986ce57dae48efe76374`. Mapping lokal media/document/download
   sudah ditetapkan ke mypc/media/documents/downloads; ~/media dibuat sesuai
   instruksi. Upload home lama terbukti sedang berjalan lalu dihentikan melalui
   unit existing. Timer disabled/inactive, MainPID/ControlPID0, ControlGroup kosong.
@@ -41,7 +42,9 @@ Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
   jawaban. Jangan install ulang/ganti sumber app atau mengulang tes HP lama.
   Belum ada uji VM, ekspor/rotasi rahasia, pairing, upload atau aktivasi timer.
   Evaluasi dan batasnya di docs37 / Issue159;6 kasus native SSH/SFTP+age lokal
-  PASS dengan key/data dummy dan server loopback sementara. Ini membuktikan
+  dan exact CI39785749318/job119848367770 PASS pada source bd89e3e. PR160 merged
+  4ec1cfc, hanya provider experiment/docs; private pin tetap f4feae37. Key/data
+  dummy dan server loopback sementara membuktikan
   provider/penolakan peer/kerusakan/putus-retry, belum pairing pertama/transport
   HP nyata. Lokasi ciphertext darurat dibahas setelah alur dua perangkat.
 - Jobs1–15 di bawah adalah bukti wiring alur input repo yang lama. Tidak
@@ -85,7 +88,7 @@ Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
 ```text
 Lanjutkan /home/asyraf/projects/arch-blueprint-features,
-branch aktif feat/android-recovery-transport, repo Asyraf2003/arch-blueprint.
+branch checkpoint docs/android-transport-proof-handoff, repo Asyraf2003/arch-blueprint.
 Base/target feature stack tetap fix/zenbook-caption-latency.
 
 Baca AGENTS.md → PROJECT_DOCTRINE.md → checkpoint TERATAS CURRENT_STATE.md

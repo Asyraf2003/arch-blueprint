@@ -2,7 +2,7 @@
 
 Updated: 2026-10-22
 Phase: ANDROID ↔ PC RECOVERY / ANDROID STORAGE AND TRANSFER SELECTION
-Status: A-B SOURCE AND GUIDE MERGED / C ACTIVE / PHONE AND VM NOT PROVEN
+Status: A-B AND C NATIVE PROOF MERGED / PHONE PAIRING PENDING / VM NOT PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -13,8 +13,8 @@ Historical evidence/docs do not override this checkpoint.
 - Operator now explicitly approved the workflow and instructed execution. Planning
   PR156 was marked ready and merged as `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
   Drive implementation branch `fix/drive-personal-folders` has merged. Current
-  checkpoint branch is `feat/android-recovery-transport`, based on merge
-  `f4feae37a45046d0c713346105220ee34e1db32f`. Continue C, then the remaining ordered
+  checkpoint branch is `docs/android-transport-proof-handoff`, based on C native
+  proof merge `4ec1cfc33a957adf7ea6986ce57dae48efe76374`. Continue C, then the remaining ordered
   work; unresolved Android tooling is
   still not assumed selected. No new blanket approval requests for this workflow.
 - A metadata proof: local sources are `/home/asyraf/document` and
@@ -78,7 +78,16 @@ Historical evidence/docs do not override this checkpoint.
   private config/internal-sftp, no login shell or personal SSH config. StrictModes
   refused the first /tmp probe because of its writable ancestor; NSS-home temp0700
   fixes the fixture without weakening checks. No real secret or phone accessed.
-  CI for this new provider experiment is pending publication; do not repeat B.
+  C native proof published in PR160: source
+  `bd89e3edc9ffcf9db5c71c415856fd7495ffca0e`, exact CI39785749318 /
+  job119848367770 PASS; GitGuardian PASS, merged into the feature stack as
+  `4ec1cfc33a957adf7ea6986ce57dae48efe76374`. Issue159 remains open for actual
+  phone selection/pairing. This handoff follow-up changes only docs; reuse that
+  exact provider proof without rerunning it or B. No installer code changed,
+  so private main/pin deliberately remain cbdd77bf / f4feae37 from B.
+  Known accepted mirror metadata (native-accepted/summary/trace in the recorded
+  hp-ready-proof directory) does not supply Android version or Termux source;
+  do not reread it or run the mirror again for those facts.
   NEXT: phone-version/Termux-source answer → concrete first pairing and physical
   transport choice → Redmi dummy proof. C is not closed by the Linux experiment;
   D/E/F integration and final VM remain pending. Do not invent a pairing UX or
