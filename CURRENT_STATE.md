@@ -1,5 +1,14 @@
 # CURRENT_STATE — Personal Arch v2
 
+## WiFi Portal v1 completion slice — source staged, NOT YET LIVE (2026-10-22)
+
+- Operator proved first portal deployment: `WIFI_PORTAL_ROLLOUT=PASS`, WiFi Smart reenabled, 8-file managed bundle verified. Snapshot: `~/.local/state/arch-blueprint/wifi-portal-rollout/backup-rk1el1k_`; native bundle backup `~/.local/state/arch-blueprint/wifi-smart/deploy/backup.1f9w0b7c`. Do not overwrite this rollback evidence.
+- Operator proved a live `FULL` case: `nmcli networking connectivity check` was `full`, `wifi portal` printed the HTTP link, user service `Result=success`/`ExecMainStatus=0`, no unnecessary browser launch. No physical captive website/login proof yet.
+- New work on `feat/zenbook-wifi-portal-v1` after the first deployment: WiFi Smart handles non-group active WiFi with no Internet using only visible saved infrastructure profiles with `autoconnect=true`; retains group-only healthy roaming. Explicit `wifi portal skip` suppresses the same login event and enables bounded alternative-network selection, never changing WiFi directly. Candidate captive portals are accepted only when the old Internet was already down. Offline old links can be restored without falsely requiring `FULL`. Existing timer provides a wake safety net, Openbox startup hook provides login-session startup detection. Per-outage Dunst notice, existing hotspot lock and native ownership checks remain.
+- `pilot/wifi-portal-upgrade.py` is the planned 8-to-8 guarded upgrade with snapshot and scoped Openbox insertion; its new tests and fixture tests require operator proof BEFORE applying. Do not re-run the six-file first-install rollout on the installed eight-file system.
+- Only the original physical `FULL` portal-service proof and initial 29+4 source fixtures have been observed. The new failover, skip, boot/wake, browser-on-portal and rollback behavior are **not physically proven**. Keep experimental branch separate from GREEN until checked.
+
+
 ## Captive portal Wi-Fi work (2026-10-22) — EXPERIMENT ONLY
 
 - Operator approved an event-driven, CLI-first captive portal interface using NetworkManager, normal Brave tabs, Dunst fallback and a clickable CLI URL; do not touch ordinary browser tabs.
