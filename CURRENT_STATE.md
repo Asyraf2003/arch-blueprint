@@ -1,15 +1,52 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-23
-Phase: ANDROID ↔ PC RECOVERY / D1 PUBLISHED / NEXT D2 NATIVE OWNER STAGING
-Status: C NATIVE8/8 + D1 NATIVE14 PASS / REAL PACKAGE + WORKSTATION NOT PROVEN
+Phase: ANDROID ↔ PC RECOVERY / D2 NATIVE OWNER FIXTURE
+Status: C NATIVE8/8 + D1 NATIVE14 + D2 FIXTURE5 PASS / PRODUCTION BARRIER NOT PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — D1 published; D2 native staging is next
+### Active boundary — D2 fixture; production native barrier remains
+
+- D2 focused fixture implementation: branch test/recovery-native-staging from
+  PR167 merge174029d3df2dd9ec790f8fc5118f7017c2681083 on the selected feature
+  stack. tests/native-recovery-staging.py adds only disposable integration proof;
+  production owner code/installer/runtime pin are unchanged. Contract and exact
+  instrumentation: docs/39-recovery-native-staging-fixture.md.
+- Publication in progress: Blueprint Issue168; only this fixture/docs/syntax
+  slice targets fix/zenbook-caption-latency. Native integration is local proof;
+  no cross-repository reader credential or private input is installed into CI.
+- Local native fixture PASS5: the online Vault owner produces valid SQLite yet
+  mismatched DB/attachment generations under a scheduled real write; waiting
+  for a disposable writer's final consistent update + exit0 before capture
+  gives a matching pair through native backup/restore, keyring export and D1
+  create/inspect/promote, then independent fixture extraction + native restore.
+  Keyring change/add/remove BUSY rejection preserves prior export/staging;
+  interrupted output rolls back; failed native-age publication preserves the
+  previous Vault backup and removes temporary/partial files.
+- Owner code only is read through pinned Git objects: Vault ee0085d4fc906989e11876f6f092c3c8ed2e1e07,
+  credentials4a644abed4e968f0a3f7faba4812fee82b82e461. API23October confirms
+  Vault main now equals ee0085d4 (the older ahead1 remote-availability GAP below
+  is closed for this source revision). No backup contents were read. Source
+  SHA256: Vault backup d84cfa7e04f5f4e776a0727facf5f5de55b5ca1dcb96d0874934b7a7cc6f9c6f;
+  restore93eaeae68e999691723df78eeecce519a283fb9c8386a9aafcf516ea19e151c9;
+  keyring exporter da06906e2651985c295bb87418b8e165cf560c7cd41d8f40ca1a22d9b1f1d975.
+- Scope: two /run fixture path redirections; synthetic TTY/unlock provider and
+  native-header dummy keyring bytes. Production writer exclusion, Vaultwarden
+  graceful stop/restart, native keyring item usability and real package readiness
+  are NOT_PROVEN. Docker API returned permission denied; no service was stopped.
+  CI fixture-syntax is syntax/CLI only; native PASS5 is the separate local proof.
+- NEXT VALID STEP: implement/prove the bounded Vault native owner barrier on a
+  disposable service/container, covering all writers through DB/non-DB capture
+  and owned failure/restart recovery. Reuse the existing native backup/restore
+  and keyring consistency guards; do not treat fixture SIGTERM as production
+  service proof. D2 is not fully closed. Do not export real inputs, stop live
+  Vault, migrate keys or start VM. Production opening/receipt/transfer still
+  precede E → sole-guide F → blank-VM G with the phone as recovery source.
+  No operator device/account input is pending for this fixture slice.
 
 - D1 local native proof PASS14: tests/native-recovery-kit.py exercised native
   age/tar with generated keys/dummy data only. Two identities/binary roundtrip,
@@ -42,14 +79,8 @@ Historical evidence/docs do not override this checkpoint.
   after rename may select either complete validated generation. D1 format proof
   does not certify native owner outputs or workstation readiness. Contract:
   docs/38-recovery-package-envelope.md. Dedicated native-age CI added.
-- NEXT D2: prove consistent native owner staging/barrier with disposable Vault
-  fixtures first, preserving its existing backup/restore lifecycle and keyring
-  consistency guards. D1 supplies only the outer envelope, not a second capture
-  or SQL restore owner. Do not export real inputs, stop the live Vault, migrate
-  keys, activate upload/phone services or start VM merely because D1 is PASS.
-  Production opening keys/enrollment and receipt/transfer integration remain D
-  prerequisites for consumer E, sole-guide F and VM G. Reuse C/Drive/D1 proofs;
-  no operator input/phone session is currently pending.
+- D1 supplies only the outer envelope, not a second capture or SQL restore owner.
+  Reuse accepted C/Drive/D1 proofs; they were not rerun for this fixture slice.
 
 - Real POCO F6 native experiment PASS: unified session14095 exited0 with
   ANDROID_USB_INTEROPERABILITY=PASS, cases8/8. Private proof directory
@@ -101,9 +132,8 @@ Historical evidence/docs do not override this checkpoint.
   CI39862216951/job120115482225 and merged main76ff2531676cb19d3723161a7cb05db5299513c3.
   The sole README records accepted8/8 + cleanup and skips a second PC startup
   when the same READY session already exists. Do not reopen these tests.
-- Blueprint metadata closure branch docs/recovery-envelope-checkpoint starts
-  from published D1 merge6e00a748; publish this checkpoint to
-  fix/zenbook-caption-latency, then start the focused D2 branch from that stack.
+- Blueprint metadata closure PR167 is merged to fix/zenbook-caption-latency as
+  174029d3df2dd9ec790f8fc5118f7017c2681083; D2 starts from that exact stack.
   Private branch docs/recovery-envelope-status is clean at4a644ab; its main is
   published at829b0d65. Runtime pin intentionally remainsf4feae37 until integration.
 - D1 native owners reviewed READ-ONLY: Vault scripts/backup.sh stages non-DB
