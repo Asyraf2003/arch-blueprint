@@ -2,68 +2,65 @@
 
 Updated: 2026-10-23
 Phase: ANDROID ↔ PC RECOVERY / ANDROID STORAGE AND TRANSFER SELECTION
-Status: C OLD BOOTSTRAP FAIL CLASSIFIED / FRESH USB SESSION WAIT_PHONE / VM NOT PROVEN
+Status: C REAL POCO FOREGROUND DUMMY PASS / PROOF PUBLICATION / D PACKAGE NEXT
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — bootstrap failure and session lifecycle correction
+### Active boundary — POCO USB interoperability ACCEPTED; publish and advance
 
-- Operator reports FAIL and confirms USB_BOOTSTRAP=FAIL / curl cannot connect.
-  This attempt failed BEFORE the phone script ran. PHONE_PACKAGES=READY remains
-  accepted; do not reinstall Termux, repeat update/install/version checks or
-  change phone DNS/VPN. No fingerprint/peer enrollment or SFTP result exists.
-- Native proof at recovery-android/poco-usb-pair.lsiw0fws/result.json: resultFAIL,
-  error 'Phone session not available within 15 minutes', cases{}, forward and
-  reverse removedTRUE, owned servers stoppedTRUE. owner.json PID/start records
-  checked: runner846944, ADB846970 and HTTP846989 are GONE. Unified session56080
-  is EXPIRED, not active; do not resume it or request a phone fingerprint for it.
-- This is a workflow/guide defect: prior PC READY was followed by a delayed phone
-  command against an expired temporary URL. It is a failed operator-guide attempt,
-  not a missing phone package. Private main3a19b5b5 omitted a runnable PC-start
-  step. Correct the cause before asking for another phone attempt.
-- Private branch docs/usb-pairing-session-lifecycle starts from main3a19b5b5;
-  README now puts an explicit native foreground PC command FIRST for this
-  prepared reference-machine experiment. Only while its current terminal says
-  READY and before its displayed expiry does the phone block apply. Document
-  restart from PC when expired, and separate curl failure from PHONE_BOOTSTRAP
-  failure. This is still C dummy proof, not the fresh-machine installer.
-- Blueprint branch feat/poco-usb-pairing / PR164 remains OPEN into the feature
-  stack. Code92e6cd0 and doc head819b972 had passing exact syntax/ShellCheck
-  CI39827019944/job119992870974 and CI39827219870/job119993586815 respectively.
-  Current correction adds visible bootstrap expiry, phase=BOOTSTRAP_EXPIRED
-  reporting, and automatic private PID/start/argv ownership in result.json.
-  Validate new syntax/checks; do not rerun accepted Linux transport or Drive.
-- Correction sourceb2cdf234f1e77d22383c4c3194c326dc977ef215 passed exact
-  CI39860416360/job120109376906 (Python/bash/ShellCheck) + GitGuardian.
-  Private guide Issue40/PR41 source1a541df896202d2ea9c816a97ecd7a1eac769f6b
-  passed CI39860466693/job120109545434 + GitGuardian and merged to private main
-  1bacca4622b8c0bb3e461ffbef2d7c3d448cf89f. Published commit1a541df8 supplies
-  both the PC command and phone block; no raw input or installer pin change.
-- A NEW owned runner is ACTIVE in unified exec14095, private proof directory
-  recovery-android/poco-usb-pair.39xskmo8. Reached USB_BOOTSTRAP=READY, WAIT_PHONE;
-  result.json now directly records owners (PID/start/argv) and bootstrap expiry
-  2026-10-23T06:05:39+08:00. Use this actual proof to resume;56080 is dead.
-  Native read-only Android-shell HTTP over this reverse returned200 and exact
-  public start.sh bytes (usb-bootstrap-check.json). The initial stdin-EOF probe
-  was inconclusive; a bounded native remote pipe preserved the response and
-  established the path. It proves the Android shell route, not Termux execution
-  or SSH trust. No private app key/server/transfer has been established yet.
-- Async question now asks operator to use corrected README1a541df8 step2 while
-  this session is live, return actual PHONE_FINGERPRINT and keep Termux open.
-  It states the expiry and directs a later reader to start from PC step1.
-  The prior curl-failure question is answered; don't ask it again.
-- NEXT: wait for the requested phone bootstrap and actual PHONE_FINGERPRINT. Match operator's phone value at the runner prompt before
-  SFTP. Code does not self-trust keyscan. Native data/negative/interruption tests
-  and cleanup must pass before reporting Android interoperability. Do not merge
-  PR164 or claim C/whole recovery GREEN merely for syntax/PC READY.
-- If interrupted: use new private result.json (including owners with PID/start/
-  argv) to establish actual stage/liveness before resuming or closing its owned
-  runner. Never start duplicate ADB owners or remove shared mappings. The earlier session is closed; the new14095 session above has its own proof and
-  explicit expiry. Private installer source pin remains f4feae37;
-  real recovery D/consumer E/full VM and Android background proof stay pending.
+- Real POCO F6 native experiment PASS: unified session14095 exited0 with
+  ANDROID_USB_INTEROPERABILITY=PASS, cases8/8. Private proof directory
+  ~/.local/state/arch-blueprint/recovery-android/poco-usb-pair.39xskmo8/ contains
+  result.json, automatic owners and scoped byte artefacts. All cleanup flags TRUE:
+  phone_session_closed, owned_forward_removed, owned_reverse_removed,
+  owned_servers_stopped. Runner/ADB/HTTP are DONE, not active. Operator also
+  reports PHONE_SESSION=CLOSED. No phone or PC command/fingerprint is pending.
+- Identity proof came from the OPERATOR-SUPPLIED image ~/download/tes2.jpeg
+  (initial requested spelling te2.jpeg did not exist). It shows actual
+  PHONE_FINGERPRINT + PHONE_SESSION=OPEN. Its fingerprint matched the PC candidate;
+  the agent entered the value read from that phone image into the runner.
+  The candidate was not trusted as its own confirmation. Don't ask for the
+  fingerprint again or re-pair merely to repeat this accepted proof.
+- Native cases PASS: operator phone confirmation; phone age → PC decrypt/bytes;
+  PC age → phone decrypt/hash; unknown host refusal; changed host refusal;
+  unenrolled client refusal; truncated cipher refusal on phone; interrupted
+  SFTP client upload preserves prior complete copy then retry succeeds.
+  Interrupted partial size261,120 bytes; prior ciphertext byte-identical and
+  retry byte-identical to the complete generated ciphertext. Dummy material only.
+- Scope: actual USB + foreground Termux/OpenSSH/age interoperability. This selects
+  the native on-demand foreground provider for the next package slice. It does
+  NOT prove physical cable removal, Android background/biometrics/Keystore,
+  persistent production pairing, consistent real snapshots, installer consumers
+  or fresh workstation. Sole-guide independence without the agent is still
+  NOT_PROVEN. No real Vault input, secret migration/rotation or VM was exercised.
+- The operator's two PC commands refused Existing ADB owner because the FIRST
+  agent-owned session was still active; PID913555/start8932772 belonged to this
+  exact runner, not another application. The guard preserved it and made no
+  second session. Phone bootstrap succeeded using that session. Improve the
+  README to skip PC startup when the same preparation is already READY; do not
+  weaken ownership or adopt/kill an unknown global server.
+- Phone displayed nonfatal 'Unsupported option UsePAM' but native SSH and all
+  cases passed. The Android-only template drops that ignored directive; the
+  accepted Linux fixture keeps its PAM setting. PC error wording now points to
+  the active-session guide. These reporting/config-warning fixes do not justify
+  repeating accepted hardware or Linux/Drive tests. Parse/CI the changed source.
+- Tested runtime code was b2cdf234f1e77d22383c4c3194c326dc977ef215, exact
+  syntax/ShellCheck CI39860416360/job120109376906 PASS. Earlier failed bootstrap
+  proof lsiw0fws is historical EXPIRED (cases{}), all cleanup TRUE. Its lifecycle
+  fix is in private main1bacca4622b8c0bb3e461ffbef2d7c3d448cf89f via PR41,
+  source1a541df896202d2ea9c816a97ecd7a1eac769f6b,
+  CI39860466693/job120109545434 PASS. Don't reinterpret old failure as success;
+  don't repeat packages to repair an expired PC URL.
+- NEXT: publish this accepted proof and tiny warning/guide fixes in Blueprint
+  PR164 (feature stack target only) and a focused private main guide PR.
+  Preserve private runtime pinf4feae37 until installer integration needs new code.
+  Then D1: use existing native owner mapping to prepare/validate a dummy recovery
+  package with manifest/hash/revision and atomic last-success promotion. Read
+  existing Vault/keyring owners before implementation; no real migration/export
+  or new raw Git input before its consumer path is proven. Final VM waits for D/E/F.
 
 ### Latest steering — Drive A/B published; Android work C active
 

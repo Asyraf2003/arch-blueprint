@@ -24,7 +24,6 @@ AuthorizedKeysFile $work/authorized_keys
 AllowUsers $(id -un)
 PasswordAuthentication no
 KbdInteractiveAuthentication no
-UsePAM no
 StrictModes yes
 DisableForwarding yes
 PermitTTY no

@@ -172,6 +172,40 @@ dummy yang sama. Ini belum bukti
 interoperabilitas binary Android, kecepatan HP/Wi-Fi, snapshot Vault, atau restore
 consumer. Tidak ada secret nyata diekspor maupun uji accepted lain diulang.
 
+## Hasil POCO F6 nyata — foreground/dummy
+
+Sesi14095 pada23Oktober2026 menutup `ANDROID_USB_INTEROPERABILITY=PASS`, exit0.
+Tested runtime source `b2cdf234f1e77d22383c4c3194c326dc977ef215`; syntax/ShellCheck
+CI39860416360/job120109376906 PASS. Proof asli di lokasi privat yang dicatat
+CURRENT_STATE; tidak meng-commit key atau gambar HP. Operator memberi gambar
+HP tes2.jpeg; fingerprint dari gambar itu dibandingkan sebelum SFTP. Operator
+juga mengonfirmasi PHONE_SESSION=CLOSED sesudahnya.
+
+| Pemeriksaan HP nyata | Hasil |
+| --- | --- |
+| Fingerprint dari HP cocok sebelum enrollment | PASS |
+| age HP → decrypt PC, byte sama | PASS |
+| age PC → decrypt HP, hash sama | PASS |
+| Host belum dikenal ditolak | PASS |
+| Host berubah ditolak | PASS |
+| Client key tidak terdaftar ditolak | PASS |
+| Ciphertext terpotong ditolak native age HP | PASS |
+| Upload client diputus, salinan sebelumnya utuh, retry byte-identik | PASS; partial261,120bytes |
+
+Cleanup empat komponen TRUE: SSH HP ditutup, forward dihapus, reverse dihapus,
+HTTP/ADB milik runner dihentikan/wait. Tidak ada sesi aktif yang perlu diulang.
+Dua percobaan membuka runner kedua ditolak karena ADB milik sesi pertama masih
+aktif; itu menjaga owner, bukan kegagalan provider HP. Guide menegaskan satu
+terminal PC/sesi READY. Warning UsePAM pada build Termux tidak fatal; directive
+yang diabaikan itu dihapus hanya dari template Android tanpa mengulang proof
+hardware yang sudah diterima.
+
+Provider yang dipilih untuk D ialah private app storage Termux + native
+OpenSSH/SFTP + age, foreground dan on-demand melalui USB. Bukti ini tidak
+menguji cabut kabel fisik, proses Android background, Keystore/biometrik,
+pairing produksi persisten, snapshot Vault, consumer installer, atau uji guide
+mandiri/fresh target. Jangan melaporkan workstation GREEN dari hasil ini.
+
 ## Batas menuju paket dan installer
 
 Native transfer tidak menerbitkan snapshot sukses. Pekerjaan D harus memakai
@@ -195,7 +229,6 @@ Jangan menjanjikan satu ciphertext dapat dibuka dengan password Google atau
 backup code Google. Lokasi salinan ciphertext ketika kedua perangkat hilang
 tetap keputusan setelah jalur utama ditutup.
 
-NEXT: gunakan PHONE_PACKAGES=READY yang diterima; jalankan sesi USB manual
-terbatas dan tutup pairing/arah transfer serta
-uji dummy pada POCO F6 tanpa ekspor nyata. Sesudah C terpilih/teruji, sambungkan
-paket D lalu consumer E serta README F sebelum menjalankan VM G.
+NEXT: reuse C foreground/dummy PASS; jangan re-pair/ulang tanpa sebab baru.
+Siapkan dummy package D dari native owner mapping, lalu consumer E dan README F
+sebelum VM G. Migrasi/export nyata menunggu proof path pemulihannya.

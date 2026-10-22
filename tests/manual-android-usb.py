@@ -60,7 +60,7 @@ def main():
     for comm in Path('/proc').glob('[0-9]*/comm'):
         try:
             if comm.read_text().strip() == 'adb':
-                raise RuntimeError('Existing ADB owner: preserve it; no global reset')
+                raise RuntimeError('Existing ADB owner: preserve it; check the already-running PC session in the README before starting another runner; no global reset')
         except (FileNotFoundError, PermissionError, ProcessLookupError):
             pass
     serial = json.loads(args.metadata.read_text())['serial']

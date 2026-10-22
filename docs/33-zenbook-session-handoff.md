@@ -4,19 +4,17 @@ Diperbarui23Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
 ## Checkpoint terbaru — Drive A/B merged; pemilihan Android C aktif
 
-PHONE_PACKAGES=READY tetap diterima. Percobaan bootstrap kini FAIL: operator
-mengonfirmasi curl gagal terhubung, dan proof native menunjukkan sesi PC56080
-sudah expired, kasus transfer kosong, seluruh mapping/server miliknya ditutup.
-Bukan alasan mengganti paket/Termux/DNS. README privat sedang dikoreksi agar
-langkah PC foreground yang eksplisit selalu mendahului HP, dengan expiry yang
-terlihat dan restart dari PC saat habis. PR164 masih OPEN; belum pairing/transfer
-nyata. Ikuti checkpoint CURRENT_STATE untuk source, sesi baru dan next boundary;
-sesi lama/proof lsiw0fws tidak aktif lagi. Koreksi sourceb2cdf23 dan private guide
-1a541df8 lulus exact CI; sesi baru14095/proof39xskmo8 kini WAIT_PHONE, expiry
-06:05:39WITA. Pertanyaan async menautkan guide yang memulai dari PC dan menunggu
-fingerprint aktual HP. Bukti HTTP200/cocok bytes dari shell Android tersimpan;
-belum eksekusi Termux/SSH. Jangan menganggap READY lama atau keyscan sebagai
-identitas yang diterima. Periksa proof owner/stage baru untuk melanjutkan.
+PHONE_PACKAGES=READY dan uji foreground POCO USB sekarang diterima. Sesi14095
+selesai exit0:8/8 native cases PASS, empat cleanup flags TRUE, operator juga
+melaporkan PHONE_SESSION=CLOSED. Fingerprint diperoleh dari gambar HP yang
+operator berikan (tes2.jpeg), cocok sebelum SFTP; bukan self-trust keyscan.
+Proof privat recovery-android/poco-usb-pair.39xskmo8/result.json. Tidak ada sesi
+aktif atau input HP tertunda. Jangan memulai pairing/tes paket lagi untuk
+konfirmasi. Scope C adalah provider native foreground/dummy; package real,
+background, consumer dan VM belum terbukti. PR164 sedang menutup proof serta
+warning UsePAM ignored; panduan juga menegaskan memakai satu sesi PC yang sudah
+READY. NEXT D1 setelah publikasi: paket dummy + native owner mapping yang sudah
+ada, manifest/hash/revisi dan promosi last-success, tanpa ekspor rahasia nyata.
 
 - Operator meminta eksekusi; PR156 merged `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
   Source A/B merged melalui PR158 pada `f4feae37a45046d0c713346105220ee34e1db32f`.
