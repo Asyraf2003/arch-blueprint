@@ -236,6 +236,20 @@ class Smart(unittest.TestCase):
             h.tick(self.n,self.store,self.state,POLICY)
         self.assertIn(('candidates',True),self.n.calls)
 
+    def test_no_backup_notifies_only_once_until_internet_recovers(self):
+        self.n.good=False
+        self.n.peers=[copy.deepcopy(OLD)]
+        self.state.update(observed_uuid='old',observed_active_path='/old/1',settle_until=0)
+        with patch.object(h,'clock',return_value=1000), patch.object(h.subprocess,'run') as run:
+            h.tick(self.n,self.store,self.state,POLICY)
+            h.tick(self.n,self.store,self.state,POLICY)
+            self.assertEqual(run.call_count,1)
+            self.n.good=True
+            h.tick(self.n,self.store,self.state,POLICY)
+            self.n.good=False
+            h.tick(self.n,self.store,self.state,POLICY)
+            self.assertEqual(run.call_count,2)
+
     def test_gate_enables_checks_for_active_wifi_outside_home_group(self):
         self.n.link['group']=None
         with patch.object(h.subprocess,'run') as run:
