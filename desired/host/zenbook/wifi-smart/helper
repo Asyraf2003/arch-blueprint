@@ -170,6 +170,10 @@ class Native:
 
     def healthy(self):return self.device.get_connectivity(socket.AF_INET)==self.NM.ConnectivityState.FULL
 
+    def portal(self):
+        # Do not treat a captive portal as a broken Wi-Fi peer that may be replaced.
+        return self.device.get_connectivity(socket.AF_INET)==self.NM.ConnectivityState.PORTAL
+
     def identity(self,uuid):
         found=next((c for c in self.client.get_connections() if c.get_uuid()==uuid),None)
         if not found:raise Unavailable('saved profile disappeared')
@@ -246,6 +250,7 @@ class Hotspot:
 
 def handover(native, store, state, current, target, now):
     if not native.same(current):raise Unavailable('connection changed before handover')
+    if native.portal():raise Unavailable('captive portal active; handover requires login or manual cancellation')
     with native.hotspot() as hotspot:
         hotspot.preflight(target)
         journal=dict(phase='PREPARED',old_uuid=current['uuid'],old_bssid=current['bssid'],
@@ -293,6 +298,14 @@ def tick(native,store,state,policy):
     journal=state.get('handover',{})
     if journal.get('phase') not in (None,'VERIFIED','RESTORED'):
         raise Unavailable('unfinished handover; automatic changes stopped for recovery')
+    if native.portal():
+        # A captive portal is not an Internet failure eligible for automatic handover.
+        # Do not apply the normal settle timeout to an unfinished login.
+        if 'candidate' in state:
+            state.pop('candidate')
+            store.save(state)
+        print('WIFI_SMART=PORTAL_LOCK')
+        return
     now=clock()
     if (state.get('observed_uuid'),state.get('observed_active_path'))!=(current['uuid'],current['active_path']):
         state['observed_uuid']=current['uuid'];state['observed_active_path']=current['active_path']
