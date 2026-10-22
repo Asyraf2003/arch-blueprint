@@ -2,7 +2,7 @@
 
 Updated: 2026-10-22
 Phase: ANDROID ↔ PC RECOVERY / ANDROID STORAGE AND TRANSFER SELECTION
-Status: A-B AND C NATIVE PROOF MERGED / PHONE PAIRING PENDING / VM NOT PROVEN
+Status: C POCO USB METADATA PASS / TERMUX SETUP NEXT / SSH AND VM NOT PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -13,8 +13,8 @@ Historical evidence/docs do not override this checkpoint.
 - Operator now explicitly approved the workflow and instructed execution. Planning
   PR156 was marked ready and merged as `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
   Drive implementation branch `fix/drive-personal-folders` has merged. Current
-  checkpoint branch is `docs/poco-f6-usb-recovery`, from the accepted proof
-  checkpoint ec535312 (PR161 merged as 0bee0cc5). Continue C, then the remaining ordered
+  branch is `feat/poco-usb-recovery`, from the merged PR162 device-correction
+  checkpoint (previous source b7b6ae00). Continue C, then the remaining ordered
   work; unresolved Android tooling is
   still not assumed selected. No new blanket approval requests for this workflow.
 - A metadata proof: local sources are `/home/asyraf/document` and
@@ -68,18 +68,27 @@ Historical evidence/docs do not override this checkpoint.
   Initial USB candidate is an owned ADB forward to Termux OpenSSH, retaining
   SSH peer validation and private app storage. No network tethering, shared
   storage export or global ADB reset is needed merely to evaluate this route.
-  Read-only sysfs metadata at this checkpoint sees the onboard Shinetech camera
-  (3277:0055), no Android USB device. This proves only absence at probe time,
-  not a cable/permission fault. NEXT physical input: connect/unlock POCO F6 using
-  a data cable, enable USB debugging and accept the actual computer prompt.
-  After it appears, use a bounded private ADB owner to read model/Android and
-  Termux presence/install metadata before asking the operator to reproduce
-  information the PC can read. Source may still be unknown for sideloaded APKs.
-  Android version and existing Termux/source remain unknown; do not switch
+  After operator connected it, sysfs proves POCO F6 at6-1, VID2717/PIDff48,
+  with MTP06:01:01 and ADBff:42:01; /dev/bus/usb/006/005 accessible read/write
+  by the normal user. No existing ADB process or mirror runtime owner existed.
+  One bounded native ADB foreground server, private loopback endpoint, disabled
+  mDNS/emulator discovery and explicit USB selection read metadata successfully.
+  Result: model24069PC21G, deviceperidot, Android16/SDK36, active Android user0.
+  Package metadata for com.termux (including plugins) is empty for that user:
+  no Termux installation/source to preserve on the active profile. Do not ask
+  the operator to retranscribe these facts. Before installing, still guard
+  against a global package belonging to another profile and never use replace.
+  Private metadata/PID/source proof:
+  ~/.local/state/arch-blueprint/recovery-android/poco-metadata.ytm77ugr/metadata.json
+  contains the selected serial privately; do not commit it. The owned ADB server
+  terminated/waited in finally; no forward, phone app/files or secret export yet.
+  NEXT: prepare official F-Droid Termux APK and validate the fresh-install boundary;
+  then set up native OpenSSH/age in Termux. No blanket re-permission needed.
+  Do not switch
   app source/uninstall or request secrets. Leading candidate is official Termux
   private app storage + native OpenSSH + age, evaluated for ISO/bootstrap without
-  a desktop dependency. No phone pairing, app install, key generation, recovery
-  export or VM run has started. Candidate research is not C device acceptance.
+  a desktop dependency. Only the USB ADB metadata stage is proven; no SSH pairing,
+  app install, recovery-key generation/export or VM run yet. It is not C acceptance.
   Upstream storage/package evaluation and pairing/installer boundaries are now
   recorded in docs37 / Issue159. Native experiment
   tests/native-recovery-transport.py passed all6 cases locally with OpenSSH10.6p1
@@ -100,8 +109,8 @@ Historical evidence/docs do not override this checkpoint.
   Known accepted mirror metadata (native-accepted/summary/trace in the recorded
   hp-ready-proof directory) does not supply Android version or Termux source;
   do not reread it or run the mirror again for those facts.
-  NEXT after USB readiness: inspect POCO F6 metadata → concrete first SSH pairing
-  and USB-forward ownership → POCO dummy proof. C is not closed by the Linux experiment;
+  NEXT after Termux setup: concrete first SSH pairing and USB-forward ownership
+  → POCO dummy proof. C is not closed by metadata or the Linux experiment;
   D/E/F integration and final VM remain pending. Do not invent a pairing UX or
   claim biometric/Keystore recovery from Termux private app storage.
 
