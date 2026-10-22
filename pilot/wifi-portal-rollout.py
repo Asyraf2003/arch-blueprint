@@ -41,7 +41,7 @@ def old_wifi_source():
         raise RuntimeError("unexpected canonical Wi-Fi wrapper")
     a = new.index(token)
     b = new.index("    forget)\n", a)
-    return (new[:a] + new[b:]).replace("  wifi portal [open]\n", "")
+    return (new[:a] + new[b:]).replace("  wifi portal [open|skip]\n", "")
 
 
 def normalize_live(text):
