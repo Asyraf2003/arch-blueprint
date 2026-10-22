@@ -116,14 +116,28 @@ def event():
             if attempt < 2:
                 time.sleep(1)
 
+        skipped = statefile.with_name("skip.json")
+        if skipped.is_symlink():
+            raise RuntimeError("unsafe portal skip state")
         if current is None:
             statefile.unlink(missing_ok=True)
+            skipped.unlink(missing_ok=True)
             return
         if current["state"] == "full":
             statefile.unlink(missing_ok=True)
+            skipped.unlink(missing_ok=True)
             return
         if current["state"] != "portal":
             return
+        if skipped.exists():
+            try:
+                skip_key = json.loads(skipped.read_text()).get("key")
+            except (OSError, ValueError):
+                skip_key = None
+            if skip_key == current["key"]:
+                print("WIFI_PORTAL=MANUALLY_SKIPPED")
+                return
+            skipped.unlink(missing_ok=True)
         try:
             previous = json.loads(statefile.read_text()) if statefile.exists() else {}
         except (OSError, ValueError):
@@ -145,6 +159,38 @@ def event():
         print("WIFI_PORTAL=OPEN_REQUESTED")
 
 
+def skip():
+    """End the current captive login explicitly; do not disconnect Wi-Fi."""
+    statefile, lockfile = state_paths()
+    with lockfile.open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        refresh_connectivity()
+        current = wifi_status()
+        if current is None or current["state"] != "portal":
+            print("WIFI_PORTAL=NO_ACTIVE_LOGIN")
+            return
+        skipfile = statefile.with_name("skip.json")
+        if skipfile.is_symlink():
+            raise RuntimeError("unsafe portal skip state")
+        temp = skipfile.with_suffix(".tmp")
+        if temp.is_symlink():
+            raise RuntimeError("unsafe temporary portal skip state")
+        temp.write_text(json.dumps({"key": current["key"]}) + "\n")
+        temp.chmod(0o600)
+        temp.replace(skipfile)
+        statefile.unlink(missing_ok=True)
+        print("WIFI_PORTAL=MANUALLY_SKIPPED")
+    # Gate/tick remain the only components permitted to change Wi-Fi.
+    for unit in ("blueprint-wifi-smart-gate.service",
+                 "blueprint-wifi-smart.service"):
+        result = subprocess.run(["systemctl", "--user", "--no-block",
+                                 "start", unit], capture_output=True,
+                                text=True, timeout=10, check=False)
+        if result.returncode:
+            print("WIFI_PORTAL=FAILOVER_START_FAILED: " + unit,
+                  file=sys.stderr)
+
+
 def main(argv):
     if argv == ["link"]:
         portal_link()
@@ -153,10 +199,12 @@ def main(argv):
         if not launch_browser():
             notify_failure()
             raise RuntimeError("Brave launch failed; use the printed URL")
+    elif argv == ["skip"]:
+        skip()
     elif argv == ["event"]:
         event()
     else:
-        raise RuntimeError("usage: portal link | open | event")
+        raise RuntimeError("usage: portal link | open | skip | event")
 
 
 if __name__ == "__main__":
