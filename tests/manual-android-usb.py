@@ -6,6 +6,7 @@ SFTP starts only after the operator supplies the fingerprint from the phone.
 Run as a normal user in a terminal; --metadata selects the proven USB device.
 """
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -153,9 +154,16 @@ def main():
                         '-o', 'PasswordAuthentication=no', '-o', 'KbdInteractiveAuthentication=no',
                         '-o', 'ConnectTimeout=3', '-o', 'ConnectionAttempts=1']
         state.update(stage='WAIT_PHONE', forward=forward, reverse=8023)
+        state['owners'] = {'runner': hp['identity'](os.getpid()),
+                           'adb': hp['identity'](adb_server.pid),
+                           'http': hp['identity'](http_server.pid)}
+        expires_at = time.time() + 900
+        state['bootstrap_expires_at'] = datetime.fromtimestamp(expires_at, timezone.utc).isoformat()
         save()
         print(f'PROOF_DIRECTORY={root}', flush=True)
-        print('USB_BOOTSTRAP=READY; ikuti blok Pairing USB di README privat pada HP.', flush=True)
+        print('USB_BOOTSTRAP=READY; jalankan blok HP sekarang dan biarkan terminal PC ini terbuka.', flush=True)
+        print('USB_BOOTSTRAP_EXPIRES=' + datetime.fromtimestamp(expires_at).astimezone().isoformat(), flush=True)
+        print('Jika sesi berakhir, mulai lagi dari perintah PC di README; URL HP lama sudah tidak aktif.', flush=True)
         deadline = time.monotonic() + 900
         candidate = b''
         while time.monotonic() < deadline:
@@ -170,7 +178,8 @@ def main():
                 raise RuntimeError('Owned transport server exited')
             time.sleep(2)
         if not candidate:
-            raise RuntimeError('Phone session not available within 15 minutes')
+            state.update(stage='BOOTSTRAP_EXPIRED', failure_phase='PHONE_BOOTSTRAP')
+            raise RuntimeError('USB_BOOTSTRAP=EXPIRED: start a fresh PC session from the README before the phone block')
         (root / 'candidate_host').write_bytes(candidate)
         fingerprint = good(['ssh-keygen', '-lf', str(root / 'candidate_host'), '-E', 'sha256']).decode().split()[1]
         state.update(stage='WAIT_FINGERPRINT', candidate_fingerprint=fingerprint)

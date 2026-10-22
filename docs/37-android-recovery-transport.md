@@ -110,7 +110,13 @@ pakai known_hosts khusus dan `StrictHostKeyChecking=yes`; peer berubah/asing
 memerlukan pairing eksplisit, tidak otomatis dipercaya. Perilakunya dijelaskan
 oleh [manual OpenSSH](https://man.openbsd.org/ssh_config#StrictHostKeyChecking).
 
-Operator kini menjawab PHONE_PACKAGES=READY. Manual experiment
+Operator kini menjawab PHONE_PACKAGES=READY. Percobaan bootstrap pertama gagal
+sebelum script HP berjalan: curl tidak dapat terhubung dan PC session kedaluwarsa.
+Proof native membuktikan cases kosong serta semua owner/mapping ditutup. Perbaikan
+menempatkan perintah PC foreground yang runnable sebelum blok HP, menampilkan
+expiry dan menuntun restart dari PC saat sesi habis. Jangan mengulang paket atau
+menyebut provider SSH gagal dari kegagalan lifecycle ini.
+ Manual experiment
 `tests/manual-android-usb.py` + `tests/android-usb-peer.sh` menutup batas berikutnya:
 PC client → Termux SFTP server, hanya sementara dan dummy. Public bootstrap
 script/key/age recipient diantar lewat satu native ADB reverse ke HTTP loopback
