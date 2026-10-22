@@ -37,7 +37,7 @@ def hashbytes(value):
 def old_wifi_source():
     new = SRC_WIFI.read_text()
     token = "    portal)\n"
-    if new.count(token) != 1 or new.count("  wifi portal [open]\n") != 1:
+    if new.count(token) != 1 or new.count("  wifi portal [open|skip]\n") != 1:
         raise RuntimeError("unexpected canonical Wi-Fi wrapper")
     a = new.index(token)
     b = new.index("    forget)\n", a)
