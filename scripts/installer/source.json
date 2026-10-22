@@ -13,7 +13,6 @@
     "caption"
   ],
   "assembly_pending": [
-    "providers-and-projects",
     "session-startup-integration"
   ]
 }

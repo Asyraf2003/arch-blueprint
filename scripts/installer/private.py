@@ -67,12 +67,14 @@ def inputs(home):
     projects = config / 'projects.list'
     maps = config / 'private-recovery.tsv'
     names = []
-    for line in projects.read_text().splitlines():
+    project_lines = projects.read_text().splitlines()
+    complete = '# selection-complete: true' in project_lines
+    for line in project_lines:
         line = line.strip()
         if line and not line.startswith('#'):
             names.append(repository(line))
-    if not names or len(names) != len(set(names)):
-        raise ValueError('Explicit nonempty project list required, without duplicate entries')
+    if (not complete and not names) or len(names) != len(set(names)):
+        raise ValueError('Explicit complete project selection required, without duplicate entries')
     if len({n.split('/')[1].lower() for n in names}) != len(names):
         raise ValueError('Projects with colliding destination names require a canonical path decision')
     mappings = []
