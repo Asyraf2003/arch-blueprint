@@ -87,13 +87,15 @@ keberadaan remote legacy tidak membenarkan mengunggah tiga folder melalui crypt.
 - Pilihan proyek nyata masih belum diisi. Jangan menebak repo, .env, DB atau
   file privat. Tanyakan input hanya di batas consumer yang benar-benar perlu.
 - C mengevaluasi official Termux private app storage + OpenSSH + age untuk
-  bootstrap tanpa desktop. Redmi12 diketahui; versi Android dan Termux/sumber
-  existing belum diketahui dan sudah ditanyakan. Jangan mengganti sumber app
+  bootstrap tanpa desktop. Operator mengoreksi HP recovery menjadi POCO F6;
+  Redmi12 hanya proof mirror historis. USB ADB-forward → SSH menjadi kandidat
+  uji awal sesuai pertanyaan operator. Versi Android dan Termux/sumber existing
+  belum diketahui; baca metadata setelah HP tersambung/diizinkan. Jangan mengganti sumber app
   atau menghapus data Termux sebelum fakta ini jelas. Evaluasi/fixture bukan
   acceptance pada HP nyata.
 - Detail C dan6 kasus native dummy lokal/CI PASS (PR160, source bd89e3e, merge
   4ec1cfc) tercatat di [evaluasi transport](37-android-recovery-transport.md). Pairing pertama serta
-  pilihan jaringan/arah client-server menunggu fakta HP; D belum dimulai.
+  pilihan final/arah client-server menunggu fakta HP; D belum dimulai.
 - Belum terbukti/dipilih: penyimpanan terlindungi di Android, transfer Android–Linux,
   frekuensi/kriteria snapshot sukses, dan lokasi ciphertext darurat di luar
   kedua perangkat. Jangan otomatis menambahkan recovery kit ke tiga folder Drive.

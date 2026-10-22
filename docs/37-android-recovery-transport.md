@@ -7,7 +7,7 @@ Status aktual dan source/CI tetap di checkpoint teratas CURRENT_STATE.
 ## Kandidat yang memiliki bukti native
 
 Gunakan Termux pada Android, penyimpanan privat aplikasinya, OpenSSH/SFTP
-untuk transfer, dan age untuk ciphertext paket. Ini masih kandidat untuk Redmi12:
+untuk transfer, dan age untuk ciphertext paket. Ini masih kandidat untuk POCO F6:
 fixture native Linux sudah lulus; pemasangan, pairing dan proses Android belum
 dibuktikan. Tidak membuat aplikasi Android, protokol kripto atau installer kedua.
 
@@ -47,11 +47,32 @@ untuk transfer personal; acceptance-nya tidak menjadi bukti transfer recovery.
 [Upstream Termux](https://github.com/termux/termux-app#installation) membedakan
 sumber APK dan tanda tangannya; pergantian sumber dapat memerlukan uninstall.
 Karena itu fakta yang masih diperlukan hanya versi Android dan apakah Termux
-terpasang/beserta sumbernya. Model Redmi12 dan proof USB lama sudah diketahui.
+terpasang/beserta sumbernya. Operator mengoreksi HP recovery menjadi POCO F6;
+Redmi12 adalah perangkat mirror historis dan proof-nya tidak berlaku untuk POCO.
+Setelah USB diizinkan, baca Android dan keberadaan Termux dari metadata perangkat
+lebih dahulu; sumber APK sideload dapat tetap memerlukan keterangan operator.
 Jika belum ada Termux, F-Droid menjadi kandidat instalasi baru; jangan mengubah
 instalasi existing atau plugin sebelum keadaan HP jelas.
 
 ## Kontrak pairing yang harus ditutup pada HP
+
+Operator menanyakan koneksi USB. Kandidat uji awal: kabel data → ADB USB yang
+diizinkan operator → port-forward ke SSH Termux. ADB mendukung penerusan port
+host ke port perangkat menurut [manual Android](https://developer.android.com/tools/adb#forwardports).
+Ini usulan rute transport, belum bukti POCO. Gunakan satu endpoint/forward milik
+pekerjaan, pemilihan perangkat eksplisit dan cleanup hanya resource miliknya;
+jangan mengganggu server ADB shared atau memakai `adb kill-server` global.
+Forward tidak mengubah ADB menjadi pembaca private app data; SSH tetap berjalan
+sebagai pengguna Termux dan tetap memerlukan validasi peer/enrollment sendiri.
+
+Langkah fisik awal ialah menghubungkan kabel data, membuka kunci HP, mengaktifkan
+USB debugging di Developer options dan menerima prompt komputer yang benar.
+[Android](https://developer.android.com/tools/adb#Enabling) menjelaskan syarat itu;
+[Xiaomi](https://www.mi.com/global/support/faq/details/KA-168765/) menjelaskan
+cara memunculkan Developer options melalui OS/MIUI version. Label menu aktual
+tergantung versi HyperOS. Pada metadata sysfs checkpoint ini belum ada Android;
+tidak ada sesi ADB/perubahan HP yang dimulai. USB untuk uji ini tidak menambah
+pegangan darurat atau mengubah kebijakan tanpa media USB wajib.
 
 Transfer memakai identitas SSH per perangkat, terpisah dari pembuka data age.
 Mengganti perangkat menghasilkan identitas SSH baru; pembuka ciphertext lama
@@ -75,7 +96,7 @@ fisik tidak dianggap selesai hanya karena loopback lulus.
 Session transfer diaktifkan saat diperlukan dan ditutup setelah selesai/gagal.
 Jangan bergantung pada daemon Android yang hidup terus: upstream mencatat
 kemungkinan proses dihentikan Android. Layar/foreground, izin dan perilaku
-background Redmi harus diuji sebelum memberi status siap.
+background POCO harus diuji sebelum memberi status siap.
 
 ## Hasil eksperimen provider
 
@@ -133,5 +154,5 @@ backup code Google. Lokasi salinan ciphertext ketika kedua perangkat hilang
 tetap keputusan setelah jalur utama ditutup.
 
 NEXT: lengkapi fakta HP yang sudah ditanyakan, tutup pairing/arah transfer dan
-uji dummy pada Redmi12 tanpa ekspor nyata. Sesudah C terpilih/teruji, sambungkan
+uji dummy pada POCO F6 tanpa ekspor nyata. Sesudah C terpilih/teruji, sambungkan
 paket D lalu consumer E serta README F sebelum menjalankan VM G.

@@ -13,8 +13,8 @@ Historical evidence/docs do not override this checkpoint.
 - Operator now explicitly approved the workflow and instructed execution. Planning
   PR156 was marked ready and merged as `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
   Drive implementation branch `fix/drive-personal-folders` has merged. Current
-  checkpoint branch is `docs/android-transport-proof-handoff`, based on C native
-  proof merge `4ec1cfc33a957adf7ea6986ce57dae48efe76374`. Continue C, then the remaining ordered
+  checkpoint branch is `docs/poco-f6-usb-recovery`, from the accepted proof
+  checkpoint ec535312 (PR161 merged as 0bee0cc5). Continue C, then the remaining ordered
   work; unresolved Android tooling is
   still not assumed selected. No new blanket approval requests for this workflow.
 - A metadata proof: local sources are `/home/asyraf/document` and
@@ -61,9 +61,21 @@ Historical evidence/docs do not override this checkpoint.
   Existing private inputs remain untouched. Read-only ./start plan reports the
   original assembly CONNECTED and WORKSTATION=NOT_PROVEN. Upload/download/restore
   on the actual account and full target acceptance are still NOT_PROVEN.
-- C active GAP: existing accepted phone is Redmi12; reuse that proof and do not
-  repeat USB/scrcpy acceptance. Android version and existing Termux/source remain
-  unknown. An asynchronous question asks only those missing facts; do not switch
+- C latest device correction: the operator uses POCO F6 for recovery and asks
+  to connect by USB. Redmi12 is only the historical accepted mirror device; its
+  USB/control proof does not establish POCO F6 connectivity. Preserve that old
+  proof without repeating it, and collect new evidence only for this new device.
+  Initial USB candidate is an owned ADB forward to Termux OpenSSH, retaining
+  SSH peer validation and private app storage. No network tethering, shared
+  storage export or global ADB reset is needed merely to evaluate this route.
+  Read-only sysfs metadata at this checkpoint sees the onboard Shinetech camera
+  (3277:0055), no Android USB device. This proves only absence at probe time,
+  not a cable/permission fault. NEXT physical input: connect/unlock POCO F6 using
+  a data cable, enable USB debugging and accept the actual computer prompt.
+  After it appears, use a bounded private ADB owner to read model/Android and
+  Termux presence/install metadata before asking the operator to reproduce
+  information the PC can read. Source may still be unknown for sideloaded APKs.
+  Android version and existing Termux/source remain unknown; do not switch
   app source/uninstall or request secrets. Leading candidate is official Termux
   private app storage + native OpenSSH + age, evaluated for ISO/bootstrap without
   a desktop dependency. No phone pairing, app install, key generation, recovery
@@ -88,8 +100,8 @@ Historical evidence/docs do not override this checkpoint.
   Known accepted mirror metadata (native-accepted/summary/trace in the recorded
   hp-ready-proof directory) does not supply Android version or Termux source;
   do not reread it or run the mirror again for those facts.
-  NEXT: phone-version/Termux-source answer → concrete first pairing and physical
-  transport choice → Redmi dummy proof. C is not closed by the Linux experiment;
+  NEXT after USB readiness: inspect POCO F6 metadata → concrete first SSH pairing
+  and USB-forward ownership → POCO dummy proof. C is not closed by the Linux experiment;
   D/E/F integration and final VM remain pending. Do not invent a pairing UX or
   claim biometric/Keystore recovery from Termux private app storage.
 
