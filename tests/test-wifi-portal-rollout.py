@@ -29,8 +29,24 @@ class Contract(unittest.TestCase):
             'check_captive_portal() {\n    :\n}\n\ncmd="${1:-status}"', 1)
         live = live.replace('        ;;\n\n    forget)\n',
                             '        check_captive_portal\n        ;;\n\n'
-                            '    watch)\n        :\n        ;;\n\n    forget)\n', 1)
+                            '    watch)\n'
+                            '        portal_watch_check() {\n'
+                            '                check_captive_portal\n'
+                            '        }\n'
+                            '        portal_watch_check\n'
+                            '        ;;\n\n    forget)\n', 1)
         self.assertEqual(p.normalize_live(live), base)
+
+    def test_watch_nested_invocation_does_not_pass_as_connect_hook(self):
+        base = p.old_wifi_source()
+        live = base.replace(
+            'cmd="${1:-status}"',
+            'check_captive_portal() {\n    :\n}\n\ncmd="${1:-status}"', 1)
+        live = live.replace(
+            '    forget)\n',
+            '    watch)\n                check_captive_portal\n        ;;\n\n    forget)\n', 1)
+        with self.assertRaisesRegex(RuntimeError, 'portal call changed'):
+            p.normalize_live(live)
 
     def test_unrelated_change_not_normalized_away(self):
         base = p.old_wifi_source()
