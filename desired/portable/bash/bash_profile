@@ -8,3 +8,8 @@
 if [[ "$(tty 2>/dev/null)" == /dev/tty* ]]; then
     nmcli radio wifi on >/dev/null 2>&1 || true
 fi
+
+# Retry the first graphical handoff on the next authenticated TTY login.
+if [[ -z ${DISPLAY:-} && "$(tty 2>/dev/null)" == /dev/tty* && -f $HOME/.local/state/arch-blueprint-install/first-session.pending ]]; then
+    bash "$HOME/projects/arch/arch-blueprint/install" resume
+fi

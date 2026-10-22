@@ -2,7 +2,7 @@
 
 Updated: 2026-10-22
 Phase: FIRST FRESH RECONSTRUCTION / PROVIDER + PRIVATE PROJECT INTEGRATION
-Status: JOBS1–12 CONNECTED / JOB13 IMPLEMENTATION ACTIVE / OPERATOR ACCEPTANCE DEFERRED
+Status: JOBS1–13 CONNECTED / JOB14 ACTIVE / OPERATOR ACCEPTANCE DEFERRED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -12,7 +12,7 @@ Historical evidence/docs do not override this checkpoint.
 
 -22Oct operator: "belakangan ujinya, fokus pasang setelah sudah semua baru saya uji coba sekaligus". Defer operator Tailscale authorization and actual target/desktop acceptance until installation wiring through job15 is ready. Continue focused implementation and meaningful fixture checks; no further requests to execute acceptance tests now. Report each connected job, and distinguish implementation completion from native/final acceptance. Preserve accepted jobs1–7 evidence and reference workstation overlays. Do not claim GREEN from deferred tests.
 
-### Job12 connected; job13 active
+### Job12 and job13 connected; job14 active
 
 - Native IR/Howdy/PAM integration PR146 merged to the approved feature stack at
   `e28f2826999554924c75dc0ed6f9406a39903e44`; final source head
@@ -21,14 +21,20 @@ Historical evidence/docs do not override this checkpoint.
   and its exact revised-input CI passed. IR/config/model checks precede local
   enrollment and bounded PAM activation; password fallback remains. Physical
   face/password acceptance is deferred.
-- Job13 is in progress on `feat/reconstruction-providers` from job12 merge SHA.
+- Job13 started on `feat/reconstruction-providers` from job12 merge SHA.
   Provider installation/auth and editor restore are split into independent
   phases. Project names and private-file paths now compile only from the private
   `inputs/projects.json`; incomplete differs from an explicit empty selection.
   Sources are restricted to the two agreed private repositories. The target
   fast-forwards its clean credentials clone before consuming updated phone
-  input. Focused project/provider/phase/source fixtures and syntax passed; PR/CI
-  publication remains pending.
+  input. Focused project/provider/phase/source fixtures and syntax passed.
+- Job13 publication completed: blueprint PR148 source
+  `2a37b124d6778d368d4324252420abad760070f8` merged as
+  `c6fc5777401bd99cd06c7c0241734c79d8984476`; exact CI run39724182865 passed.
+  Private guide PR29 merged as `4b703a3b4ef5bc93ac94165f5f8c23e1df4595b5`;
+  source-pin PR31 merged as `72cb1bc280fcb5b75be70c0c31609b476bd0178d` and pins
+  that exact blueprint commit. Private source tests14 PASS; provider/project,
+  phase, source and language fixtures PASS. Both repositories are published.
 - Operator's real project selection is still unset (`selection_complete=false`);
   do not guess repositories or private file mappings. It will fail clearly at
   the consumer boundary and other phases continue until the private input is
@@ -706,7 +712,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Finish focused job13 publication and exact CI for independent provider phases and private project inputs, then continue to job14 startup integration and job15 sole-guide/final acceptance readiness. The actual selected project list and private mappings are intentionally not guessed while `inputs/projects.json` is incomplete. Do not run provider/operator target acceptance until all wiring is ready; do not merge unvalidated changes or mutate the reference workstation.
+Job14: integrate startup/session handoff with the published materialized payload and completion receipts, reusing accepted session hooks and avoiding any reference-workstation mutation. Then job15 reconciles the sole README and final acceptance readiness. Project selection remains unset and must come from private input. Do not run target/provider acceptance until job15 is ready.
 
 ## PROOF REQUIRED TO CLOSE PROJECT BASELINE
 
