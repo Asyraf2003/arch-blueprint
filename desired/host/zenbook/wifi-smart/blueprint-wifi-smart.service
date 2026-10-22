@@ -3,6 +3,9 @@ Description=Evaluate the approved Wi-Fi peer group once
 
 [Service]
 Type=oneshot
+# Re-check the portal after wake even if NM emitted no new dispatcher event.
+# This uses the existing 60-second user timer; no extra resident watcher.
+ExecStartPre=-/usr/bin/systemctl --user --no-block start blueprint-wifi-portal.service
 ExecStart=%h/bin/.wifi-smart/helper tick
 ExecStopPost=%h/bin/.wifi-smart/helper recover
 TimeoutStartSec=120
