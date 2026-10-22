@@ -1,18 +1,57 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-22
-Phase: FIRST FRESH RECONSTRUCTION / SOLE-GUIDE WORKFLOW CONNECTED
-Status: JOBS1–15 WIRING CONNECTED / OPERATOR ACCEPTANCE DEFERRED
+Phase: ANDROID ↔ PC RECOVERY / WORKFLOW DISCUSSION
+Status: LATEST POLICY RECORDED / IMPLEMENTATION AND VM NOT STARTED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
-### Latest execution steering — all wiring connected; operator acceptance deferred
+### Latest steering — Android/PC recovery and three-folder Drive; discussion only
 
--22Oct operator: "belakangan ujinya, fokus pasang setelah sudah semua baru saya uji coba sekaligus". All wiring through job15 is connected; do not begin operator Tailscale authorization or physical/new-target acceptance until the operator starts the combined test. The sole guide is the private README. Report wiring as complete but target acceptance as NOT_PROVEN; preserve accepted jobs1–7 evidence and reference workstation overlays. Do not claim GREEN from deferred tests.
+-22Oct latest operator decisions supersede the old private-repo-only secret
+  architecture. Primary focus is Android → PC and PC → Android recovery of
+  Vault/credentials/reconstruction inputs. Four emergency anchors are accepted:
+  main email, Google password, ten Google backup codes and one independent
+  recovery-package passphrase. No mandatory USB. The account's 2FA codes are
+  not assumed to decrypt the backup; Android storage/transfer and off-device
+  ciphertext location still need design decisions. Do not split into total-loss
+  implementation before the primary two-device flow is concrete.
+- Drive is only `mypc/media`, `mypc/documents`, `mypc/downloads`, original files
+  and folder structure, no archive/crypt for this path. Local deletions leave
+  remote copies. The rest is rebuilt from Blueprint/project sources or restored
+  from explicit private/application state; never assume DB/.env/uploads are in Git.
+- Rancangan and session-resume procedure are in
+  `docs/36-android-pc-recovery-workflow.md`. Only documentation changed this turn.
+  No installer execution, VM start, phone pairing/export, secret read/rotation,
+  live service/timer changes or Drive upload. User still requested discussion;
+  the next execution session starts only on their instruction.
+- Code FACT: canonical `desired/host/zenbook/libexec/arch-drive-sync` still copies
+  the entire selected home to `ArchBackupCrypt:home`; its unit describes encrypted
+  backup. `scripts/installer/recovery.py:rclone_binding` requires a crypt remote.
+  These conflict with the new Drive contract and need a focused correction.
+  Current live upload behavior and exact local/remote path casing are not proven
+  by this code inspection. Do not deploy/activate the old script as the new policy.
+- Existing transfer qrcp HTTP is a personal-file owner, not automatically an
+  approved secret-recovery transport. KVM/QEMU/UEFI/swtpm proof artifacts exist,
+  but no Android-assisted fresh reconstruction has been run. VM-specific SMBIOS
+  test identity does not prove Zenbook hardware. Private project choices remain unset.
+- Branch for this documentation is `docs/android-pc-recovery-workflow`, based on
+  `fix/zenbook-caption-latency@ce4e957885236a3ad52d2148bef8605c07d058ed`.
+  The old 15/15 is scoped wiring of the Git-repo-input workflow, not completion
+  of this new Android plan. All previously accepted proof remains reusable to
+  its original scope; full workstation acceptance remains NOT_PROVEN.
+- Continuation: checkpoint before long work and after each decision-bearing
+  result, not just near a guessed token limit. Record source/branch/diff,
+  completed/unfinished work, exact test/CI proof, and one next action. VM work
+  must record private disk/firmware/TPM/process/journal metadata without secrets.
+  On resume read AGENTS → doctrine → this top checkpoint → docs36, inspect
+  actual Git and recorded VM/process state, then continue the recorded owner
+  journal. Do not reset edits, format again, run installer on host or repeat
+  accepted tests merely because the model/session changed.
 
-### Jobs12–15 connected; target acceptance deferred
+### Previous jobs12–15 connected — historical repo-input workflow; acceptance deferred
 
 - Native IR/Howdy/PAM integration PR146 merged to the approved feature stack at
   `e28f2826999554924c75dc0ed6f9406a39903e44`; final source head
@@ -730,7 +769,12 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Wiring is complete through job15. The next valid action is the operator's combined acceptance using only the private `arch-credentials` README after completing its private inputs. Do not claim target GREEN until the new target passes the required boot, two-repo recovery, login, desktop, device and application checks. Project selection remains unset and must be entered by the operator in private input.
+Finish discussion/review of docs36. On the next explicit execution instruction,
+start A/B: verify exact Drive mapping/owner, then isolate the three-folder raw
+copy/no-remote-delete correction and its consumers. Do not activate real uploads,
+export real keys or start a VM as a side effect of planning. Subsequent Android
+storage/transfer and recovery integration precede the fresh-VM guide test.
+Preserve unset project choices and previously accepted scoped evidence.
 
 ## PROOF REQUIRED TO CLOSE PROJECT BASELINE
 

@@ -2,7 +2,30 @@
 
 Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
-## Checkpoint operasional terbaru — jobs12–15 tersambung; acceptance target ditunda
+## Checkpoint terbaru — rancangan Android ↔ PC; diskusi saja
+
+- Keputusan terbaru: Android/PC saling memulihkan Vault/kredensial/bahan
+  rekonstruksi. Empat pegangan: email utama, password Google, sepuluh backup
+  code Google, dan passphrase paket recovery terpisah. Tidak mewajibkan USB.
+- Drive hanya `mypc/media`, `mypc/documents`, `mypc/downloads`, file asli tanpa
+  arsip/crypt pada jalur ini; penghapusan lokal tetap menyimpan salinan Drive.
+  Canonical script masih menyalin seluruh home ke `ArchBackupCrypt:home`;
+  perilaku live belum diperiksa. Koreksi Drive menjadi pekerjaan terfokus pertama
+  setelah operator memulai eksekusi, bukan dijalankan saat diskusi ini.
+- Rancangan dan tata cara sebelum/sesudah pergantian sesi tersimpan di docs36.
+  Pada sesi pulih baca AGENTS → PROJECT_DOCTRINE → checkpoint teratas
+  CURRENT_STATE → docs36, lalu cocokkan branch/HEAD/diff dan metadata proses/VM.
+  Jangan mengulang proof accepted tanpa alasan baru, reset edit, atau format
+  target ulang. Catat checkpoint sebelum pekerjaan panjang dan tiap hasil penting.
+- Branch rancangan `docs/android-pc-recovery-workflow`, dari feature stack
+  `ce4e957885236a3ad52d2148bef8605c07d058ed`. Hanya dokumentasi berubah;
+  tidak ada uji VM, ekspor/rotasi rahasia, pairing, upload atau aktivasi timer.
+  Android storage/transport serta lokasi ciphertext darurat belum dipilih.
+- Jobs1–15 di bawah adalah bukti wiring alur input repo yang lama. Tidak
+  membuktikan kemampuan Android ↔ PC atau workstation GREEN. Dokumen lama yang
+  mewajibkan seluruh pembuka berada dalam dua repo dikalahkan keputusan terbaru.
+
+## Riwayat jobs12–15 — wiring input repo; acceptance target ditunda
 
 - Job12 blueprint PR146 merged ke `fix/zenbook-caption-latency` pada merge
   `e28f2826999554924c75dc0ed6f9406a39903e44`; source head
@@ -39,10 +62,13 @@ Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
 ```text
 Lanjutkan /home/asyraf/projects/arch-blueprint-features,
-branch fix/zenbook-caption-latency, repo Asyraf2003/arch-blueprint.
+branch rancangan docs/android-pc-recovery-workflow, repo Asyraf2003/arch-blueprint.
+Base/target feature stack tetap fix/zenbook-caption-latency.
 
-Baca AGENTS.md → PROJECT_DOCTRINE.md → checkpoint TERATAS CURRENT_STATE.md.
-Workflow docs/35-reconstruction-workflow-review.md SUDAH DIBACA DAN DISETUJUI.
+Baca AGENTS.md → PROJECT_DOCTRINE.md → checkpoint TERATAS CURRENT_STATE.md
+→ docs/36-android-pc-recovery-workflow.md.
+Docs35 pernah disetujui untuk alur lama. Keputusan terbaru docs36 sudah dicatat;
+pilihan alat masih dalam diskusi dan belum ada eksekusi alur Android ↔ PC.
 Jangan mengulang discovery/tes accepted hanya karena berganti sesi.
 
 TUJUAN FINAL
@@ -57,10 +83,16 @@ penyebab/panduannya dan buktikan alur yang diperbaiki pada target yang sesuai.
 KEPUTUSAN OPERATOR TERBARU
 - Arch/pacman/native lifecycle tetap fondasi. Nix/Gentoo adalah gagasan untuk
   rekonstruksi/switch/portability dan tuning terarah, bukan instalasi distro lain.
-- Seluruh bahan pemulihan di dua repo PRIVATE: Asyraf2003/arch-credentials dan
-  Asyraf2003/vault. Tidak ada kewajiban store/key/USB eksternal atau enkripsi baru.
-- Vaultwarden untuk kredensial harian; repo credentials untuk panduan tunggal,
-  input/token/bootstrap dan pembuka backup/akses vault/PC baru.
+- Android dan PC adalah sumber recovery utama satu sama lain. Empat pegangan
+  darurat: email utama, password Google, backup code Google dan passphrase kit.
+  Belum dipilih penyimpanan Android, transfer serta lokasi ciphertext darurat;
+  jangan menganggap Google Authenticator membuka backup atau mewajibkan USB.
+- Vaultwarden untuk kredensial harian; repo credentials untuk panduan tunggal
+  dan mapping. Target baru tidak memasukkan raw secret/pembuka paket ke Git.
+  Existing input privat tidak dihapus sebelum migrasi terfokus membuktikan recovery.
+- Drive hanya mypc/media, documents dan downloads, raw dan mempertahankan
+  salinan file yang dihapus lokal. Blueprint/proyek membangun source/config;
+  database, .env dan uploads tetap perlu mapping data penting yang eksplisit.
 - Notes SSH/rclone existing berada di Vaultwarden lokal yang dipulihkan, bukan
   Bitwarden cloud independen. Input otomatis bila native boundary memungkinkan;
   bila perlu input manual, petunjuk dan informasi tetap dari README privat.
@@ -93,11 +125,12 @@ turn penutupan pekerjaan5. Prioritaskan connector yang tersedia dan cukup, atau
 gunakan transport native yang sudah terbukti. Jangan meminta login/permission
 ulang atau mengekstrak token untuk audit tanpa sebab baru.
 
-PEKERJAAN BERIKUTNYA / ACCEPTANCE OPERATOR
-Wiring jobs1–15 telah tersambung. Operator akan menjalankan acceptance gabungan
-kemudian hanya dengan README privat. Jangan mulai tes target atau mengisi pilihan
-proyek atas nama operator. Jika hasil acceptance dibawa kembali, perbaiki fase
-terfokus; teruskan pekerjaan independen dan jangan menandai dependensi gagal PASS.
+PEKERJAAN BERIKUTNYA / REVIEW WORKFLOW ANDROID
+Diskusi docs36 dahulu; implementasi dimulai pada sesi berikut atas instruksi
+operator. Pekerjaan pertama A/B: verifikasi mapping Drive lalu koreksi owner dan
+consumer menjadi tiga-folder raw/no-delete melalui fixture terisolasi. Tidak
+langsung mengaktifkan upload atau menguji VM. Setelah integrasi HP siap, agen
+menguji VM kosong mengikuti README, dengan interaksi pemilik bila provider perlu.
 
 Pekerjaan1–10 tersambung. Bukti native accepted1–7 tetap dipakai ulang.
 Pekerjaan8: blueprint PR133 source48f7dc5/merge044891e, private PR20 source9ddbaf3/

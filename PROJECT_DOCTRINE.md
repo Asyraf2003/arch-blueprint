@@ -66,12 +66,29 @@ accepted workstation. Requiring another guide, AI directions, improvised command
 or trial-and-error fails that reconstruction attempt even if manual repair later
 works. Correct the cause/guide and prove the corrected path.
 
-The operator consciously selects two private recovery repositories: existing
-`Asyraf2003/vault` plus `Asyraf2003/arch-credentials`. All recovery material may be
-held inside them; no mandatory third store, external key/USB or extra encryption
-layer. Values belong in the private recovery repositories, never this blueprint.
-Use stored inputs automatically where the native boundary permits; necessary
-manual/provider input is prompted and explained in that same private guide.
+Latest recovery decisions (22 October 2026; implementation pending): Android
+and PC are the primary reciprocal recovery sources for Vault, credentials and
+reconstruction inputs. The operator retains four emergency anchors: main email,
+Google password, Google backup codes and a separate recovery-package passphrase.
+No mandatory USB is introduced. Code/intent and the sole guide remain in the
+selected repositories; new raw credentials and package-opening keys are not
+Git payload. Existing private inputs are not removed/rotated until a focused
+migration proves recovery. The encrypted package storage/transfer and off-device
+emergency copy remain explicit design choices; a Google login/Authenticator
+does not itself establish backup-decryption capability.
+
+Google Drive holds only the approved media, documents and downloads trees as
+original browsable files under `mypc`. Local deletion does not delete their
+Drive copies. It is not a home-directory backup or an implicit recovery-kit
+store. Other nonregenerable project/application state requires explicit owner
+mapping; a source repository alone does not establish its recovery.
+
+These decisions supersede the 21 October permission to hold all recovery
+material, including raw secrets, in the two private repositories. Reuse existing
+native backup/restore and lifecycle owners; design discussion does not authorize
+secret migration, upload or runtime activation. Use stored inputs automatically
+where the native boundary permits; necessary manual/provider input remains
+prompted and explained in the same private guide.
 Latest operator decisions override historical policy. Escalate an older fact
 only for a concrete critical consequence that remains undecided.
 
