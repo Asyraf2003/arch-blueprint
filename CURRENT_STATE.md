@@ -1,18 +1,18 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-22
-Phase: FIRST FRESH RECONSTRUCTION / PROVIDER + PRIVATE PROJECT INTEGRATION
-Status: JOBS1–13 CONNECTED / JOB14 ACTIVE / OPERATOR ACCEPTANCE DEFERRED
+Phase: FIRST FRESH RECONSTRUCTION / SOLE-GUIDE WORKFLOW CONNECTED
+Status: JOBS1–15 WIRING CONNECTED / OPERATOR ACCEPTANCE DEFERRED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
-### Latest execution steering — finish installation wiring before operator testing
+### Latest execution steering — all wiring connected; operator acceptance deferred
 
--22Oct operator: "belakangan ujinya, fokus pasang setelah sudah semua baru saya uji coba sekaligus". Defer operator Tailscale authorization and actual target/desktop acceptance until installation wiring through job15 is ready. Continue focused implementation and meaningful fixture checks; no further requests to execute acceptance tests now. Report each connected job, and distinguish implementation completion from native/final acceptance. Preserve accepted jobs1–7 evidence and reference workstation overlays. Do not claim GREEN from deferred tests.
+-22Oct operator: "belakangan ujinya, fokus pasang setelah sudah semua baru saya uji coba sekaligus". All wiring through job15 is connected; do not begin operator Tailscale authorization or physical/new-target acceptance until the operator starts the combined test. The sole guide is the private README. Report wiring as complete but target acceptance as NOT_PROVEN; preserve accepted jobs1–7 evidence and reference workstation overlays. Do not claim GREEN from deferred tests.
 
-### Job12 and job13 connected; job14 active
+### Jobs12–15 connected; target acceptance deferred
 
 - Native IR/Howdy/PAM integration PR146 merged to the approved feature stack at
   `e28f2826999554924c75dc0ed6f9406a39903e44`; final source head
@@ -40,6 +40,24 @@ Historical evidence/docs do not override this checkpoint.
   the consumer boundary and other phases continue until the private input is
   completed. No credentials or repository file contents were copied into this
   checkpoint.
+- Job14 startup/session handoff blueprint PR150 merged at
+  `35b1514f0bdad255bb49784bb9bceb4a12aceff4`; exact final source head
+  `d6211eccdfcd4e02f865d30d631e6ed366d9b3a7` passed installer CI run39725272435
+  (198 tests, ShellCheck and clean-tree). The first-session bridge keeps retry
+  state until the pinned canonical Bash profile and final payload receipt both
+  verify. Existing non-template profiles are preserved. Job14 assembly marker
+  closure PR152 merged as `cd07fb7513371d6f9d20456f4bc2869504af8f95`; CI
+  run39725500878 passed. Installer source fixtures still prove an unfinished
+  assembly cannot dispatch mutators.
+- Job15 private sole-guide PR33 merged as `c5857673831a68a0138d822159c282191d144245`;
+  it pins the exact Blueprint source above. Private CI run39725660816 passed
+  all58 input/source cases. `./start plan` reports every subsystem and six asset
+  owners CONNECTED, `ASSEMBLY=CONNECTED`, and `WORKSTATION=NOT_PROVEN`. The only
+  operator guide is the private README, updated from Ventoy/Arch through `./start
+  run`, manual prompts, first-session handoff, retries and Welcome outcomes.
+- Progress 15/15 (100%) refers to wiring only. The project selection remains
+  unset and was not guessed. No full target run, physical device acceptance,
+  new Vault login, face, audio, camera, caption or application proof is claimed.
 
 ### Job11 implementation connected — six owners; target acceptance deferred
 
@@ -712,7 +730,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Job14: integrate startup/session handoff with the published materialized payload and completion receipts, reusing accepted session hooks and avoiding any reference-workstation mutation. Then job15 reconciles the sole README and final acceptance readiness. Project selection remains unset and must come from private input. Do not run target/provider acceptance until job15 is ready.
+Wiring is complete through job15. The next valid action is the operator's combined acceptance using only the private `arch-credentials` README after completing its private inputs. Do not claim target GREEN until the new target passes the required boot, two-repo recovery, login, desktop, device and application checks. Project selection remains unset and must be entered by the operator in private input.
 
 ## PROOF REQUIRED TO CLOSE PROJECT BASELINE
 

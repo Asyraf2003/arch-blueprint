@@ -2,7 +2,7 @@
 
 Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
-## Checkpoint operasional terbaru — job12–13 selesai, job14 berikutnya
+## Checkpoint operasional terbaru — jobs12–15 tersambung; acceptance target ditunda
 
 - Job12 blueprint PR146 merged ke `fix/zenbook-caption-latency` pada merge
   `e28f2826999554924c75dc0ed6f9406a39903e44`; source head
@@ -23,8 +23,19 @@ Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
   14 test bridge privat lulus. Nilai pilihan proyek operator belum diisi dan
   tidak ditebak. Jangan menguji provider atau meminta login target sebelum
   job14–15 dan penerimaan akhir siap.
-- Progress terhubung 13/15 (sekitar87%); ini kemajuan wiring saja, bukan kesiapan
-  workstation. Target acceptance masih NOT_PROVEN.
+- Job14 startup/session handoff: blueprint PR150 source
+  `d6211eccdfcd4e02f865d30d631e6ed366d9b3a7` merged sebagai
+  `35b1514f0bdad255bb49784bb9bceb4a12aceff4`; exact installer CI run39725272435
+  PASS198, ShellCheck dan clean-tree. Closure assembly PR152 merged sebagai
+  `cd07fb7513371d6f9d20456f4bc2869504af8f95`; exact CI run39725500878 PASS.
+- Job15 private sole-guide PR33 merged `c5857673831a68a0138d822159c282191d144245`;
+  exact CI run39725660816 PASS58. Pin tersebut menghasilkan semua subsystem
+  CONNECTED, `ASSEMBLY=CONNECTED`, `WORKSTATION=NOT_PROVEN` saat `./start plan`.
+  README mengarahkan Ventoy → Arch → clone/input → `./start run` → Welcome,
+  termasuk input manual, retry dan interpretasi hasil parsial. Pilihan proyek
+  operator masih belum diisi dan tidak ditebak.
+- Progress wiring 15/15 (100%); target acceptance gabungan tetap ditunda sesuai
+  arahan operator. Jangan klaim GREEN sebelum target baru lulus kontrak wajib.
 
 ```text
 Lanjutkan /home/asyraf/projects/arch-blueprint-features,
@@ -82,11 +93,11 @@ turn penutupan pekerjaan5. Prioritaskan connector yang tersedia dan cukup, atau
 gunakan transport native yang sudah terbukti. Jangan meminta login/permission
 ulang atau mengekstrak token untuk audit tanpa sebab baru.
 
-PEKERJAAN BERIKUTNYA / TERUSKAN SAMPAI15
-Operator kini meminta lanjut berurutan sampai15. Kabarkan setiap pekerjaan selesai
-melalui commentary lalu teruskan pekerjaan berikutnya; tidak perlu turn/izin baru.
-Jika input/keputusan konkret belum ada, tanyakan pada consuming boundary dan
-teruskan pekerjaan independen. Jangan menandai dependensi gagal sebagai PASS.
+PEKERJAAN BERIKUTNYA / ACCEPTANCE OPERATOR
+Wiring jobs1–15 telah tersambung. Operator akan menjalankan acceptance gabungan
+kemudian hanya dengan README privat. Jangan mulai tes target atau mengisi pilihan
+proyek atas nama operator. Jika hasil acceptance dibawa kembali, perbaiki fase
+terfokus; teruskan pekerjaan independen dan jangan menandai dependensi gagal PASS.
 
 Pekerjaan1–10 tersambung. Bukti native accepted1–7 tetap dipakai ulang.
 Pekerjaan8: blueprint PR133 source48f7dc5/merge044891e, private PR20 source9ddbaf3/
