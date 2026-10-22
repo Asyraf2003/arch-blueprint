@@ -64,9 +64,9 @@ pergantian app sendiri belum menjadi bukti jaringan sehat.
 Operator mengonfirmasi aplikasi baru belum berisi data penting dan menyetujui
 pergantian ke F-Droid, lalu memasangnya sendiri. Metadata23Oktober membuktikan
 **0.118.3/code1002, installer org.fdroid.fdroid, user0 installed/launched**.
-User melaporkan dua perintah paket selesai; jangan uninstall/install atau
-mengulang paket untuk reconfirm. Pemeriksaan minimum berikut ialah native
-command/version di README privat PR37. APK host juga lengkap dari HTTPS dan
+Operator sudah menjawab pemeriksaan paket=READY; jangan uninstall/install atau
+mengulang paket untuk reconfirm. Batas berikut ialah sesi pairing USB yang
+dituntun README privat. APK host juga lengkap dari HTTPS dan
 hash cocok indeks, tetapi tidak dipakai; native Java menolak signature SHA1
 indeks tersebut, sehingga verifikasi signature tidak diklaim atau dilemahkan.
 
@@ -110,12 +110,30 @@ pakai known_hosts khusus dan `StrictHostKeyChecking=yes`; peer berubah/asing
 memerlukan pairing eksplisit, tidak otomatis dipercaya. Perilakunya dijelaskan
 oleh [manual OpenSSH](https://man.openbsd.org/ssh_config#StrictHostKeyChecking).
 
-Arah client/server serta cara memasukkan public key pertama masih terbuka.
-Pilih cara native yang tersedia pada HP nyata tanpa mengubah password/sshd
-existing secara diam-diam atau mewajibkan app/plugin tambahan yang belum perlu.
-Fixture memakai key yang sudah didaftarkan secara lokal; **belum membuktikan
-UX pairing pertama, QR, hotspot, USB atau discovery IP**. Pilihan transport
-fisik tidak dianggap selesai hanya karena loopback lulus.
+Operator kini menjawab PHONE_PACKAGES=READY. Percobaan bootstrap pertama gagal
+sebelum script HP berjalan: curl tidak dapat terhubung dan PC session kedaluwarsa.
+Proof native membuktikan cases kosong serta semua owner/mapping ditutup. Perbaikan
+menempatkan perintah PC foreground yang runnable sebelum blok HP, menampilkan
+expiry dan menuntun restart dari PC saat sesi habis. Jangan mengulang paket atau
+menyebut provider SSH gagal dari kegagalan lifecycle ini.
+ Manual experiment
+`tests/manual-android-usb.py` + `tests/android-usb-peer.sh` menutup batas berikutnya:
+PC client → Termux SFTP server, hanya sementara dan dummy. Public bootstrap
+script/key/age recipient diantar lewat satu native ADB reverse ke HTTP loopback
+PC; tidak ada private key, file personal atau secret pada HTTP root. SSH di HP
+memakai direktori/config/key khusus dan bind loopback, bukan mengubah owner SSH
+existing. PC forward baru memakai tcp:0. Kedua resource memakai no-rebind dan
+cleanup hanya resource miliknya menurut
+[manual ADB](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/docs/user/adb.1.md).
+
+Operator membaca fingerprint yang dibuat di HP dan memasukkannya di PC sebelum
+SFTP. Script tidak mempercayai keyscan sendiri. README privat menuntun satu blok
+bootstrap HP setelah PC siap. Phone session dibatasi15menit, PC30menit; peer
+STOP menutup child SSH miliknya. Ini menguji penyedia pada foreground HP nyata,
+belum owner paket atau daemon background. Tidak ada plugin/izin storage bersama,
+password baru, perubahan DNS/VPN, atau akses secret existing.
+Fixture Linux sebelumnya belum membuktikan pairing/USB ini; hasil actual baru
+harus dicatat terpisah setelah operator menjalankan bootstrap dan fingerprint.
 
 Session transfer diaktifkan saat diperlukan dan ditutup setelah selesai/gagal.
 Jangan bergantung pada daemon Android yang hidup terus: upstream mencatat
@@ -154,6 +172,40 @@ dummy yang sama. Ini belum bukti
 interoperabilitas binary Android, kecepatan HP/Wi-Fi, snapshot Vault, atau restore
 consumer. Tidak ada secret nyata diekspor maupun uji accepted lain diulang.
 
+## Hasil POCO F6 nyata — foreground/dummy
+
+Sesi14095 pada23Oktober2026 menutup `ANDROID_USB_INTEROPERABILITY=PASS`, exit0.
+Tested runtime source `b2cdf234f1e77d22383c4c3194c326dc977ef215`; syntax/ShellCheck
+CI39860416360/job120109376906 PASS. Proof asli di lokasi privat yang dicatat
+CURRENT_STATE; tidak meng-commit key atau gambar HP. Operator memberi gambar
+HP tes2.jpeg; fingerprint dari gambar itu dibandingkan sebelum SFTP. Operator
+juga mengonfirmasi PHONE_SESSION=CLOSED sesudahnya.
+
+| Pemeriksaan HP nyata | Hasil |
+| --- | --- |
+| Fingerprint dari HP cocok sebelum enrollment | PASS |
+| age HP → decrypt PC, byte sama | PASS |
+| age PC → decrypt HP, hash sama | PASS |
+| Host belum dikenal ditolak | PASS |
+| Host berubah ditolak | PASS |
+| Client key tidak terdaftar ditolak | PASS |
+| Ciphertext terpotong ditolak native age HP | PASS |
+| Upload client diputus, salinan sebelumnya utuh, retry byte-identik | PASS; partial261,120bytes |
+
+Cleanup empat komponen TRUE: SSH HP ditutup, forward dihapus, reverse dihapus,
+HTTP/ADB milik runner dihentikan/wait. Tidak ada sesi aktif yang perlu diulang.
+Dua percobaan membuka runner kedua ditolak karena ADB milik sesi pertama masih
+aktif; itu menjaga owner, bukan kegagalan provider HP. Guide menegaskan satu
+terminal PC/sesi READY. Warning UsePAM pada build Termux tidak fatal; directive
+yang diabaikan itu dihapus hanya dari template Android tanpa mengulang proof
+hardware yang sudah diterima.
+
+Provider yang dipilih untuk D ialah private app storage Termux + native
+OpenSSH/SFTP + age, foreground dan on-demand melalui USB. Bukti ini tidak
+menguji cabut kabel fisik, proses Android background, Keystore/biometrik,
+pairing produksi persisten, snapshot Vault, consumer installer, atau uji guide
+mandiri/fresh target. Jangan melaporkan workstation GREEN dari hasil ini.
+
 ## Batas menuju paket dan installer
 
 Native transfer tidak menerbitkan snapshot sukses. Pekerjaan D harus memakai
@@ -177,7 +229,6 @@ Jangan menjanjikan satu ciphertext dapat dibuka dengan password Google atau
 backup code Google. Lokasi salinan ciphertext ketika kedua perangkat hilang
 tetap keputusan setelah jalur utama ditutup.
 
-NEXT: periksa runtime OpenSSH/age tanpa mengulang pemasangan yang selesai,
-lalu tutup pairing/arah transfer dan
-uji dummy pada POCO F6 tanpa ekspor nyata. Sesudah C terpilih/teruji, sambungkan
-paket D lalu consumer E serta README F sebelum menjalankan VM G.
+NEXT: reuse C foreground/dummy PASS; jangan re-pair/ulang tanpa sebab baru.
+Siapkan dummy package D dari native owner mapping, lalu consumer E dan README F
+sebelum VM G. Migrasi/export nyata menunggu proof path pemulihannya.

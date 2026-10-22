@@ -1,0 +1,17 @@
+name: Android USB experiment syntax
+on:
+  pull_request:
+    paths:
+      - tests/manual-android-usb.py
+      - tests/android-usb-peer.sh
+      - .github/workflows/android-usb-syntax.yml
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse native experiment without accessing a phone
+        run: |
+          python3 -c "import ast,pathlib; ast.parse(pathlib.Path('tests/manual-android-usb.py').read_text())"
+          bash -n tests/android-usb-peer.sh
+          shellcheck -s bash tests/android-usb-peer.sh
