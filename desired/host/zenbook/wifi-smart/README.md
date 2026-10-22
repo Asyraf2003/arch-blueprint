@@ -83,3 +83,26 @@ Status: Python fixture tests and source syntax require independent operator
 proof on the experiment branch; no live deployment or captive-portal behavior
 has been validated yet. Full saved-profile failover, manual portal cancellation,
 and physical rollback/regression tests remain future slices.
+
+### Guarded live rollout, first slice
+
+Use `pilot/wifi-portal-rollout.py apply` from a **persistent experimental
+worktree** so the printed rollback command remains available after the apply.
+The pilot first checks the old six-file deployment receipt, compares all owned
+files by hash, verifies the handover worker is idle, and refuses unexpected
+local `~/bin/wifi` changes. It recognizes only the previously observed
+temporary captive-portal function and `watch` code as removable experiments.
+
+The rollout snapshots the old live wrapper and old six-file receipt; it then
+temporarily disables WiFi Smart checks, applies the eight-file native bundle,
+replaces the CLI wrapper with the new canonical script, verifies the bundle,
+and re-enables WiFi Smart. On a failed apply it attempts rollback and reports
+any recovery failure explicitly. The current WiFi connection and saved
+profiles are never intentionally disconnected or rewritten. A successful
+deployment prints the persistent snapshot path and a guarded rollback command.
+
+This first rollout deliberately **does not modify Openbox autostart**.
+Therefore, login handling for a WiFi connection that predates GUI startup
+remains unproven until the later startup integration slice. The CLI and
+dispatcher event path are available after successful rollout. Physical
+captive-portal testing is still required before declaring this GREEN.
