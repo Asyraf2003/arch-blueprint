@@ -4,6 +4,13 @@ Diperbarui23Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
 ## Checkpoint terbaru — Drive A/B merged; pemilihan Android C aktif
 
+Sambungan pertama kini disiapkan: PHONE_PACKAGES=READY diterima. Private guide
+PR39 merged ke main3a19b5b5; PR164 code92e6cd0 lulus syntax/ShellCheck CI39827019944.
+Runner USB aktif56080, proof recovery-android/poco-usb-pair.lsiw0fws; pertanyaan
+async menunggu bootstrap dan PHONE_FINGERPRINT aktual dari HP. Checkpoint teratas
+CURRENT_STATE memuat ownership/deadline/next step; jangan memulai runner kedua
+atau menganggap keyscan membuktikan peer. SSH/transfer nyata belum lulus.
+
 - Operator meminta eksekusi; PR156 merged `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
   Source A/B merged melalui PR158 pada `f4feae37a45046d0c713346105220ee34e1db32f`.
   Branch aktif `feat/poco-usb-pairing`, setelah PR163 checkpoint POCO merged.
