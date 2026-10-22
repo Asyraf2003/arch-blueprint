@@ -46,13 +46,18 @@ untuk transfer personal; acceptance-nya tidak menjadi bukti transfer recovery.
 
 [Upstream Termux](https://github.com/termux/termux-app#installation) membedakan
 sumber APK dan tanda tangannya; pergantian sumber dapat memerlukan uninstall.
-Karena itu fakta yang masih diperlukan hanya versi Android dan apakah Termux
-terpasang/beserta sumbernya. Operator mengoreksi HP recovery menjadi POCO F6;
-Redmi12 adalah perangkat mirror historis dan proof-nya tidak berlaku untuk POCO.
-Setelah USB diizinkan, baca Android dan keberadaan Termux dari metadata perangkat
-lebih dahulu; sumber APK sideload dapat tetap memerlukan keterangan operator.
-Jika belum ada Termux, F-Droid menjadi kandidat instalasi baru; jangan mengubah
-instalasi existing atau plugin sebelum keadaan HP jelas.
+Operator mengoreksi HP recovery menjadi POCO F6; Redmi12 hanya perangkat mirror
+historis. Sesudah USB diizinkan, ADB privat membaca model24069PC21G/peridot,
+Android16/SDK36, pengguna aktif0, tanpa paket Termux/plugin pada pengguna itu.
+Jangan meminta ulang versi/source Termux untuk fakta ini. Persiapan instalasi
+baru memilih stable0.118.3/versionCode1002 yang disarankan
+[API F-Droid](https://f-droid.org/api/v1/packages/com.termux). Query global
+`dumpsys package com.termux` juga membuktikan paket tidak ada; tidak ada app
+existing yang perlu diganti. Instalasi baru tidak menggunakan replace.
+Unduhan host mengalami TLS/transfer timeout dan belum menghasilkan APK valid.
+README privat PR37 memuat langkah browser HP → APK resmi → buka Termux → native
+pkg update/install. Operator diminta mengikuti bagian itu; keberhasilan pkg,
+SSH dan age di HP belum terbukti. Partial download belum dapat dipasang.
 
 ## Kontrak pairing yang harus ditutup pada HP
 
@@ -70,8 +75,10 @@ USB debugging di Developer options dan menerima prompt komputer yang benar.
 [Android](https://developer.android.com/tools/adb#Enabling) menjelaskan syarat itu;
 [Xiaomi](https://www.mi.com/global/support/faq/details/KA-168765/) menjelaskan
 cara memunculkan Developer options melalui OS/MIUI version. Label menu aktual
-tergantung versi HyperOS. Pada metadata sysfs checkpoint ini belum ada Android;
-tidak ada sesi ADB/perubahan HP yang dimulai. USB untuk uji ini tidak menambah
+tergantung versi HyperOS. Setelah operator menyambungkan HP, sysfs melihat
+2717:ff48 dengan ADBff:42:01 dan normal-user read/write. Satu ADB foreground privat
+dengan pemilihan USB eksplisit berhasil membaca metadata, lalu dihentikan/wait.
+Belum ada forward SSH atau perubahan app/file HP. USB untuk uji ini tidak menambah
 pegangan darurat atau mengubah kebijakan tanpa media USB wajib.
 
 Transfer memakai identitas SSH per perangkat, terpisah dari pembuka data age.
@@ -153,6 +160,6 @@ Jangan menjanjikan satu ciphertext dapat dibuka dengan password Google atau
 backup code Google. Lokasi salinan ciphertext ketika kedua perangkat hilang
 tetap keputusan setelah jalur utama ditutup.
 
-NEXT: lengkapi fakta HP yang sudah ditanyakan, tutup pairing/arah transfer dan
+NEXT: siapkan Termux pada batas fresh-install, tutup pairing/arah transfer dan
 uji dummy pada POCO F6 tanpa ekspor nyata. Sesudah C terpilih/teruji, sambungkan
 paket D lalu consumer E serta README F sebelum menjalankan VM G.

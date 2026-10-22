@@ -89,9 +89,12 @@ keberadaan remote legacy tidak membenarkan mengunggah tiga folder melalui crypt.
 - C mengevaluasi official Termux private app storage + OpenSSH + age untuk
   bootstrap tanpa desktop. Operator mengoreksi HP recovery menjadi POCO F6;
   Redmi12 hanya proof mirror historis. USB ADB-forward → SSH menjadi kandidat
-  uji awal sesuai pertanyaan operator. Versi Android dan Termux/sumber existing
-  belum diketahui; baca metadata setelah HP tersambung/diizinkan. Jangan mengganti sumber app
-  atau menghapus data Termux sebelum fakta ini jelas. Evaluasi/fixture bukan
+  uji awal sesuai pertanyaan operator. Metadata USB/ADB privat sekarang PASS:
+  Android16/SDK36/user0, Termux tidak terpasang pada pengguna aktif. APK baru
+  Global package registry juga tidak mempunyai Termux. F-Droid stable1002/0.118.3
+  dipilih untuk instalasi baru; download host timeout dan operator dituntun lewat
+  README privat PR37 untuk persiapan di HP, tanpa mengganti sumber/uninstall.
+  Evaluasi/fixture bukan
   acceptance pada HP nyata.
 - Detail C dan6 kasus native dummy lokal/CI PASS (PR160, source bd89e3e, merge
   4ec1cfc) tercatat di [evaluasi transport](37-android-recovery-transport.md). Pairing pertama serta

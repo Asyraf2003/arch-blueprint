@@ -75,15 +75,33 @@ Historical evidence/docs do not override this checkpoint.
   mDNS/emulator discovery and explicit USB selection read metadata successfully.
   Result: model24069PC21G, deviceperidot, Android16/SDK36, active Android user0.
   Package metadata for com.termux (including plugins) is empty for that user:
-  no Termux installation/source to preserve on the active profile. Do not ask
-  the operator to retranscribe these facts. Before installing, still guard
-  against a global package belonging to another profile and never use replace.
+  no Termux installation/source to preserve on the active profile. A subsequent
+  targeted global dumpsys package query returns 'Unable to find package:
+  com.termux', closing the other-profile/global-package guard as ABSENT too.
+  Do not ask the operator to retranscribe these facts or use install replace.
   Private metadata/PID/source proof:
   ~/.local/state/arch-blueprint/recovery-android/poco-metadata.ytm77ugr/metadata.json
   contains the selected serial privately; do not commit it. The owned ADB server
   terminated/waited in finally; no forward, phone app/files or secret export yet.
-  NEXT: prepare official F-Droid Termux APK and validate the fresh-install boundary;
-  then set up native OpenSSH/age in Termux. No blanket re-permission needed.
+  F-Droid website/API suggest stable0.118.3/code1002. Host Python HTTPS timed out
+  at TLS; curl IPv4 transferred bytes but exceeded45s and270s limits. Final owned
+  download result is FAIL, not a valid APK: cache
+  ~/.cache/arch-blueprint/recovery-android/termux-fdroid-1002 has a retained
+  76,677,120-byte com.termux_1002.apk.part; index download failed. No artifact
+  verification/installation occurred and the bounded download processes ended.
+  Do not install the partial file or restart this failed network work merely
+  because the session changes. Phone-browser download is the selected fallback.
+  Private sole-guide Issue36/PR37 source
+  e83a74e7b3dcbd16cc5f9a456d96472fa4f6c38c adds official APK, USB and pkg commands;
+  exact CI39796891538/job119886283537 is QUEUED, no runtime failure observed.
+  The guide revision is published but not merged while required CI is pending.
+  An asynchronous question links that exact private README and asks the operator
+  to install/open Termux and run its two package commands on the phone, then
+  report completion/error. No passwords or keys requested. Keep it pending;
+  do not run dependent phone package/pairing work before completion.
+  NEXT: required private-guide CI → publish main when green; operator completes
+  phone provider preparation → targeted metadata/SSH capability verification.
+  No blanket re-permission needed.
   Do not switch
   app source/uninstall or request secrets. Leading candidate is official Termux
   private app storage + native OpenSSH + age, evaluated for ISO/bootstrap without
