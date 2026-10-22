@@ -35,7 +35,7 @@ If chat history conflicts with current live evidence or the doctrine, stop and c
 
 26. Before sending any probe batch, delete every confirmatory or "nice to know" command whose result cannot change the next branch, risk class, proof requirement, or mutation decision. Extra confirmation is not free: it costs operator attention and is a workflow defect when the decision is already determined.
 
-27. Latest explicit operator decisions supersede historical docs/policy. Do not reopen a closed choice merely because old prose disagrees. Raise an old fact only when it establishes a concrete, unresolved critical consequence for the current work. The operator owns the single-guide/two-private-repository recovery policy; do not add an external store/key/USB or extra security ceremony.
+27. Latest explicit operator decisions supersede historical docs/policy. Do not reopen a closed choice merely because old prose disagrees. Raise an old fact only when it establishes a concrete, unresolved critical consequence for the current work. The operator owns recovery policy; use its latest definition in PROJECT_DOCTRINE.md and CURRENT_STATE.md. The Android/PC and four-anchor decisions supersede the earlier two-repository-only secret policy; do not add mandatory USB or unrelated security ceremony.
 
 ## Probe batching lock
 

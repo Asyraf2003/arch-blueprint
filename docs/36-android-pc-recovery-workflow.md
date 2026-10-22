@@ -1,0 +1,180 @@
+# Rancangan pemulihan Android ↔ PC
+
+Tanggal: 22 Oktober 2026.
+Status: diskusi/desain; implementasi dan uji VM belum dimulai.
+Branch rancangan: `docs/android-pc-recovery-workflow`, dari
+`fix/zenbook-caption-latency@ce4e957885236a3ad52d2148bef8605c07d058ed`.
+Status operasional tunggal tetap [CURRENT_STATE](../CURRENT_STATE.md).
+Riwayat diskusi: [Issue155](https://github.com/Asyraf2003/arch-blueprint/issues/155)
+dan [draftPR156](https://github.com/Asyraf2003/arch-blueprint/pull/156).
+PR dokumentasi belum merged; tidak mengaktifkan alur baru.
+
+## Keputusan operator yang sudah tetap
+
+- Arch/pacman serta owner native tetap menjadi fondasi. Gunakan installer dan
+  mapping existing; perluas bagian terkait, bukan membuat installer paralel.
+- Android dan PC menjadi sumber pemulihan satu sama lain untuk Vault,
+  kredensial dan bahan rekonstruksi. Pemulihan seluruh OS Android tidak termasuk
+  bukti rekonstruksi Arch.
+- Empat pegangan darurat: alamat email utama, password Google, sepuluh backup
+  code Google delapan digit, dan satu passphrase paket recovery yang berbeda
+  dari password Google. Nilainya tidak ditulis ke dokumen atau chat.
+- Google menjadi pintu akses akun darurat. Google Authenticator adalah pengelola
+  2FA; aplikasi itu belum dipilih sebagai penyimpan kunci pembuka backup.
+- Google Drive hanya menyimpan `mypc/media`, `mypc/documents`, dan
+  `mypc/downloads` sebagai file asli beserta struktur direktori, tanpa arsip
+  atau rclone crypt untuk tiga tujuan ini. Nama/path aktual perlu diverifikasi.
+- Penghapusan file lokal tidak menghapus salinan Drive. Upload tetap satu arah;
+  restore adalah operasi tersendiri. Ini tidak menjanjikan riwayat versi untuk
+  file yang isinya diganti pada path yang sama.
+- Blueprint mengendalikan lifecycle fitur yang ditambah/dikurangi, dengan
+  pembagian code/config, input privat, data mutable dan hasil regenerasi.
+- README privat tetap satu-satunya panduan operator. Bantuan tambahan,
+  improvisasi atau trial-and-error menggagalkan percobaan panduan terkait.
+- Fase gagal dicatat, dependennya BLOCKED, pekerjaan independen diteruskan,
+  dan Welcome melaporkan hasil parsial. Teks Welcome tidak membuktikan GREEN.
+- Sesi sekarang dokumentasi/desain saja. Tidak menjalankan installer, upload,
+  ekspor rahasia, pairing HP atau VM. Eksekusi dilakukan pada sesi berikutnya
+  setelah arahan operator untuk mulai; jangan menafsirkan rancangan ini sebagai
+  bukti fitur sudah dipasang.
+
+## Pembagian sumber
+
+| Kelompok | Sumber dan pemilik | Cara pemulihan |
+| --- | --- | --- |
+| Sistem, paket, konfigurasi, fitur/model | Blueprint pada revisi yang dipin; owner native existing | Bangun/install/materialize sesuai manifest dan dependensi |
+| Source proyek | Repo proyek yang dipilih secara eksplisit | Clone revisi/branch yang ditentukan |
+| Kredensial dan pembuka data lama | Paket recovery terenkripsi pada Android/PC | Buka melalui perangkat yang tersedia, lalu jalankan consumer native |
+| Database, uploads, .env dan state aplikasi penting | Mapping privat dan backup konsisten owner aplikasinya | Restore eksplisit; keberadaan repo source tidak membuktikan data ikut |
+| File personal | Tiga folder Drive yang telah ditentukan | Upload file asli; restore Drive → target terpilih tanpa menghapus salinan Drive |
+| Cache, sesi sementara dan identitas khusus perangkat | Provider/OS target | Regenerasi bila sesuai; data lama yang masih perlu dibuka mempertahankan pembukanya |
+
+Rahasia mentah dan pembuka paket tidak menjadi isi Git yang baru. Materi privat
+yang sudah terlanjur ada dalam repo dipertahankan sampai migrasi/recovery baru
+terbukti; penghapusan, rotasi dan penanganan history harus menjadi pekerjaan
+terfokus, bukan efek samping penulisan rancangan. Backup lama tidak dihapus.
+
+Paket yang harus dipulihkan untuk data lama meliputi Vault dan pembukanya,
+identity backup age, data/recovery keyring, input rclone yang relevan dan SSH
+sesuai pilihan. Disk baru dan material TPM dapat dibuat/disiapkan ulang secara
+native. Kunci crypt legacy dipertahankan bila masih ada data lama yang memerlukannya;
+keberadaan remote legacy tidak membenarkan mengunggah tiga folder melalui crypt.
+
+## Fakta dan celah yang sudah diketahui
+
+- Alur repo privat jobs1–15 pernah tersambung; Blueprint code pin di private
+  main adalah `cd07fb7513371d6f9d20456f4bc2869504af8f95`, private main
+  `c5857673831a68a0138d822159c282191d144245`. PASS198 installer dan PASS58
+  private adalah bukti scoped sebelumnya, bukan bukti transport/pemulihan Android.
+- Canonical `desired/host/zenbook/libexec/arch-drive-sync` saat ini masih memakai
+  `rclone copy "$target_home" ArchBackupCrypt:home`. Ini bertentangan dengan
+  kebijakan tiga folder raw. Kondisi upload live belum diperiksa pada diskusi ini.
+- `scripts/installer/recovery.py:rclone_binding` masih mengharuskan remote Drive
+  dan crypt. Consumer perlu disesuaikan dengan tujuan raw yang baru tanpa
+  menghapus remote/kunci yang mungkin masih membuka arsip legacy.
+- CLI transfer personal existing memakai qrcp HTTP. Jangan mengasumsikan ia
+  langsung memenuhi kontrak transfer bahan recovery; kaji enkripsi paket,
+  autentikasi peer dan ketersediaan provider sejak ISO/bootstrap.
+- KVM serta artefak QEMU/UEFI/swtpm dari uji lama ada. Itu belum membuktikan alur
+  baru. Catatan VM lama memuat identitas SMBIOS uji; jangan menganggapnya bukti
+  bahwa hardware Zenbook sungguhan tersedia di guest.
+- Pilihan proyek nyata masih belum diisi. Jangan menebak repo, .env, DB atau
+  file privat. Tanyakan input hanya di batas consumer yang benar-benar perlu.
+- Belum dipilih: penyimpanan terlindungi di Android, transfer Android–Linux,
+  frekuensi/kriteria snapshot sukses, dan lokasi ciphertext darurat di luar
+  kedua perangkat. Jangan otomatis menambahkan recovery kit ke tiga folder Drive.
+- Skenario kehilangan dua perangkat dibahas setelah HP ↔ PC utama jelas;
+  empat pegangan tidak cukup tanpa salinan ciphertext yang masih tersedia dan
+  pembuka yang memang dapat dipulihkan. Jangan menyatakan jalur darurat sudah lulus.
+
+## Urutan pekerjaan dan kriteria lulus
+
+Satu baris dikerjakan sampai batasnya tertutup sebelum mulai baris dependen.
+Keputusan prinsip di atas sudah diterima; pilihan alat yang belum diputuskan
+tetap diselesaikan lewat diskusi/evaluasi yang diperlukan.
+
+| Pekerjaan | Dependensi dan input | Kriteria lulus / batas |
+| --- | --- | --- |
+| A. Tegaskan mapping Drive dan sumber state | Baca owner/path lokal dan tujuan Drive tanpa mencetak token atau isi file; kebijakan tiga folder/no-delete sudah tetap | Mapping tepat tercatat; tidak menganggap seluruh home sebagai backup. Bedakan source proyek dan state penting |
+| B. Perbaiki owner Drive secara terisolasi | A; script/unit/recovery consumers existing | Hanya tiga sumber → tiga tujuan raw; data luar/symlink keluar tidak ikut; delete lokal tidak menghapus remote; kegagalan satu folder tidak menutupi hasil lain; fixture bermakna, CI dan recovery milik owner lulus sebelum aktivasi riil |
+| C. Pilih penyimpanan/transfer Android | Kebutuhan bootstrap dari ISO dan format paket yang jelas; model/versi Android bila diperlukan | Metode existing diuji untuk pasangan HP/PC yang benar, persetujuan peer, akses kunci dan kehilangan koneksi. Jangan membuat framework/aplikasi baru tanpa kebutuhan terbukti |
+| D. Sambungkan paket recovery ke Android/PC | C; snapshot konsisten owner Vault/keyring dan mapping input | Snapshot lengkap memiliki versi/hash/revisi; gagal/terputus tidak mengganti versi sukses terakhir; pembuka tetap dapat dipulihkan. Awali dummy, lalu input nyata melalui langkah lokal eksplisit |
+| E. Integrasikan consumer installer dan lifecycle fitur | B, D; profil fitur dan paket valid | Satu jalur installer; dependency/report jujur; kit tidak lengkap tidak dianggap siap; input lama dipertahankan sampai jalur baru terbukti. Integrasikan bertahap per owner |
+| F. Perbarui panduan tunggal dan siapkan uji VM | E; README, source pin, private input yang dinyatakan, matriks hardware | README cukup untuk fresh target dan retry; tidak ada langkah rahasia yang hanya ada dalam chat atau driver uji |
+| G. Uji VM dari kosong dengan Android nyata | F; disk/firmware/TPM guest terisolasi, source pin dan target test teridentifikasi | Ikuti panduan sampai boot, restore, desktop, reboot dan Welcome. Bandingkan artefak/fitur yang berlaku, bukan hanya exit0. Bantuan improvisasi menandai percobaan gagal; perbaiki sebab, buktikan ulang bagian terdampak |
+| H. Uji arah PC → Android pengganti dan operator | G untuk klaim dua arah; persetujuan target HP yang sesuai | Vault/kredensial/bahan recovery tersedia pada Android target. Jangan reset HP utama untuk tes. Tes panduan operator dari target bersih membuktikan kemandirian panduan |
+
+Pekerjaan pertama pada sesi implementasi adalah A → B pada batas Drive. Jangan
+mengaktifkan timer atau upload live hanya karena kandidat script telah ditulis.
+Perubahan owner, tests, panduan dan source pin mengikuti Issue/commit/PR serta
+CI yang berlaku; stack fitur unrelated tidak dipromosikan ke main.
+
+## Kontrak lifecycle fitur
+
+Perluas mapping/profil serta reconciler existing. Untuk setiap fitur, tetapkan
+paket/file/unit, prasyarat hardware/provider, input privat, state yang wajib
+diselamatkan, cara apply/verify, serta disable/recovery. Penambahan kebutuhan
+state harus terlihat pada pemeriksaan kelengkapan paket. Penghapusan fitur
+melepaskan resource yang dimilikinya melalui owner native, mempertahankan state
+personal, dan tidak memperluas/menghapus isi Drive. Perubahan live tidak otomatis
+dipromosikan menjadi konfigurasi canonical.
+
+## Bukti VM dan batas klaim
+
+- VM menjalankan Arch dan installer nyata, bukan hanya unit test. Host tetap
+  workstation sumber; target mutasi selalu guest/disk virtual yang teridentifikasi.
+- Driver uji boleh mengetik langkah README dan mengamati hasil. Bundle source,
+  credential injection atau konfigurasi tambahan di luar panduan merupakan
+  instrumentasi yang harus dinyatakan dan tidak membuktikan akses awal panduan.
+- Catat source SHA, input schema/snapshot ID tanpa nilai rahasia, langkah,
+  waktu, reboot, hasil, intervensi dan keterbatasan. Data rahasia/log mentah
+  tidak masuk commit publik.
+- Kesetaraan file personal memeriksa isi dan struktur nama yang berlaku.
+  Vault dipastikan berisi item lama; backup server sehat saja belum membuktikan
+  akun/item terpulihkan. Proyek memeriksa state yang dinyatakan, bukan clone saja.
+- Hardware kamera IR, audio fisik, firmware, radio dan tombol khusus memerlukan
+  bukti perangkat asli. VM mengklasifikasikan unavailable/not-applicable dengan
+  alasan; tidak memberi PASS palsu untuk owner hardware yang tidak tersedia.
+- Hasil VM baru adalah bukti software/pemulihan yang berlaku. Klaim penuh
+  workstation lintas hardware menunggu kontrak perangkat yang relevan.
+- Jangan ulangi tes accepted tanpa source/dependensi berubah, kegagalan baru,
+  atau kebutuhan integrasi yang dapat dijelaskan. Catat alasan pengulangan.
+
+## Kelanjutan ketika konteks atau sesi terputus
+
+Jangan mengandalkan perkiraan token tersisa. Sebelum pekerjaan panjang dan
+setelah setiap hasil yang mengubah keputusan, simpan checkpoint walau konteks
+masih cukup. Sesi dapat terputus tanpa kesempatan menulis catatan terakhir.
+
+Sebelum berhenti/beralih sesi:
+
+1. Perbarui checkpoint teratas CURRENT_STATE: fase, branch/source SHA, keputusan,
+   selesai/belum, bukti accepted beserta scope, kegagalan dan satu langkah berikutnya.
+2. Catat file yang berubah, commit/PR/CI head yang tepat, serta apakah masih
+   ada mutation/approval/input yang belum terpenuhi. Jangan menyisipkan secret.
+3. Untuk VM/proses panjang, simpan metadata di direktori proof privat: path
+   disk/firmware/TPM, identitas guest, PID/start identity, tahap journal installer,
+   lokasi log yang disanitasi dan command melanjutkan/menghentikan milik job itu.
+   Jangan menyimpan password/token dalam metadata. Jangan menulis marker PASS
+   sebelum pemeriksaan selesai.
+4. Simpan perubahan ke disk dan commit terfokus bila sudah konsisten. Pekerjaan
+   yang belum selesai ditandai belum selesai; jangan merge karena sesi hampir habis.
+
+Saat pulih:
+
+1. Baca AGENTS → PROJECT_DOCTRINE → checkpoint teratas CURRENT_STATE → dokumen ini.
+2. Periksa branch/HEAD/diff yang aktual, lalu cocokkan dengan checkpoint;
+   pertahankan perubahan yang belum committed, jangan reset otomatis.
+3. Jika ada VM/proses, verifikasi identitas proses dan lock/journal dari metadata
+   sebelum melanjutkan. Jangan menyalakan guest kedua pada disk yang sama atau
+   menjalankan installer target di host karena kehilangan konteks.
+4. Gunakan resume milik installer/owner pada revisi yang sesuai. Jangan format
+   ulang disk uji yang punya journal hanya karena sesi agen berganti.
+5. Lanjutkan satu langkah yang tercatat, memakai ulang bukti accepted yang
+   cakupannya masih cocok. Jika checkpoint tidak lengkap, baca status aktual
+   secukupnya; UNKNOWN tidak boleh diubah menjadi PASS atau izin mutasi.
+
+Catatan akhir sesi rancangan ini: hanya dokumentasi berubah. Tidak ada VM,
+transfer Android, ekspor key, upload Drive, perubahan timer atau rotasi secret
+yang dimulai. Langkah berikutnya adalah menyelesaikan review workflow; setelah
+operator memulai sesi eksekusi, lakukan pekerjaan A/B yang terfokus.

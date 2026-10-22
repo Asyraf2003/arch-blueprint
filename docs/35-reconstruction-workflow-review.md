@@ -1,5 +1,11 @@
 # Rancangan rekonstruksi Arch Frankenstein — untuk review
 
+Update22Oktober2026: rancangan ini merekam alur repo-input jobs1–15. Kebijakan
+rahasia dua-repo saja dan Drive/home di bawah bersifat historis setelah keputusan
+Android ↔ PC, empat pegangan darurat, dan Drive raw tiga folder/no-delete.
+Lihat checkpoint teratas CURRENT_STATE serta docs/36-android-pc-recovery-workflow.md
+untuk rancangan diskusi terbaru; implementasi Android belum dimulai.
+
 Tanggal analisis: 21 Oktober 2026. **DISETUJUI operator untuk eksekusi satu pekerjaan terfokus pada satu waktu.**
 Worktree: `/home/asyraf/projects/arch-blueprint-features`.
 Sumber analisis: `fix/zenbook-caption-latency`, HEAD awal `e2056bb`.
