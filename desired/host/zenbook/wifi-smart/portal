@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Short-lived captive-portal UI worker; never changes a network connection."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import time
+
+URL = "http://neverssl.com/"
+
+
+def portal_link():
+    print("LOGIN_URL=" + URL)
+    # OSC 8 hyperlink; ordinary URL above remains usable without OSC 8 support.
+    print("\x1b]8;;" + URL + "\x1b\\Open WiFi login\x1b]8;;\x1b\\")
+    print("If the terminal does not make it clickable, open the URL manually.")
+
+
+def wifi_status():
+    """Inspect the active Wi-Fi device, never the aggregate Ethernet/VPN state."""
+    import gi
+    gi.require_version("NM", "1.0")
+    from gi.repository import NM
+    client = NM.Client.new(None)
+    active = []
+    for device in client.get_devices():
+        if not isinstance(device, NM.DeviceWifi):
+            continue
+        if device.get_iface() == "bp-hotspot0":
+            continue
+        if device.get_state() != NM.DeviceState.ACTIVATED:
+            continue
+        connection = device.get_active_connection()
+        if not connection:
+            continue
+        active.append((connection.get_uuid(), connection.get_path(),
+                       device.get_connectivity(socket.AF_INET)))
+    if len(active) != 1:
+        return None
+    uuid, path, connectivity = active[0]
+    if connectivity == NM.ConnectivityState.PORTAL:
+        kind = "portal"
+    elif connectivity == NM.ConnectivityState.FULL:
+        kind = "full"
+    else:
+        kind = "unknown"
+    return {"key": uuid + "|" + path, "state": kind}
+
+
+def refresh_connectivity():
+    # Ask NetworkManager to refresh its own connectivity assessment; no custom HTTP probe.
+    subprocess.run(["nmcli", "networking", "connectivity", "check"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                   timeout=8, check=False)
+
+
+def launch_browser():
+    brave = shutil.which("brave")
+    runner = shutil.which("systemd-run")
+    if not brave or not runner:
+        return False
+    # A transient user service keeps Brave outside this short-lived worker's cgroup.
+    # Type=exec verifies successful exec, not actual page rendering/login success.
+    for attempt in (1, 2):
+        unit = f"blueprint-portal-browser-{os.getpid()}-{attempt}"
+        try:
+            result = subprocess.run(
+                [runner, "--user", "--quiet", "--collect", "--property=Type=exec",
+                 "--unit=" + unit, "--", brave, "--new-tab", URL],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=7, check=False)
+            if result.returncode == 0:
+                return True
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return False
+
+
+def notify_failure():
+    dunst = shutil.which("dunstify")
+    if dunst:
+        try:
+            subprocess.run([dunst, "-u", "critical", "WiFi login",
+                            "Brave gagal dibuka. Jalankan: wifi portal"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=3, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+
+def state_paths():
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+    root = runtime / "arch-blueprint" / "wifi-portal"
+    if any(p.is_symlink() for p in (root, *root.parents)):
+        raise RuntimeError("portal runtime path contains a symlink")
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
+        raise RuntimeError("portal runtime directory must be private")
+    return root / "state.json", root / "lock"
+
+
+def event():
+    statefile, lockfile = state_paths()
+    with lockfile.open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        current = None
+        for attempt in range(3):
+            refresh_connectivity()
+            current = wifi_status()
+            if current is None or current["state"] in ("portal", "full"):
+                break
+            if attempt < 2:
+                time.sleep(1)
+
+        if current is None:
+            statefile.unlink(missing_ok=True)
+            return
+        if current["state"] == "full":
+            statefile.unlink(missing_ok=True)
+            return
+        if current["state"] != "portal":
+            return
+        try:
+            previous = json.loads(statefile.read_text()) if statefile.exists() else {}
+        except (OSError, ValueError):
+            previous = {}
+        if previous.get("key") == current["key"]:
+            print("WIFI_PORTAL=ALREADY_OPENED")
+            return
+        if not os.environ.get("DISPLAY"):
+            print("WIFI_PORTAL=NO_GUI_SESSION")
+            return
+        if not launch_browser():
+            notify_failure()
+            print("WIFI_PORTAL=BROWSER_FAILED; run wifi portal")
+            return
+        temp = statefile.with_suffix(".tmp")
+        temp.write_text(json.dumps({"key": current["key"]}) + "\n")
+        temp.chmod(0o600)
+        temp.replace(statefile)
+        print("WIFI_PORTAL=OPEN_REQUESTED")
+
+
+def main(argv):
+    if argv == ["link"]:
+        portal_link()
+    elif argv == ["open"]:
+        portal_link()
+        if not launch_browser():
+            notify_failure()
+            raise RuntimeError("Brave launch failed; use the printed URL")
+    elif argv == ["event"]:
+        event()
+    else:
+        raise RuntimeError("usage: portal link | open | event")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired, ImportError) as exc:
+        print("WIFI_PORTAL_ERROR=" + str(exc), file=sys.stderr)
+        sys.exit(1)
