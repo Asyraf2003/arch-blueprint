@@ -242,7 +242,7 @@ codex_auth() {
     done_step codex_auth
 }
 claude_provider() {
-    say 'Install Claude Code using Anthropic’s official native installer'
+    say "Install Claude Code using Anthropic's official native installer"
     if ! command -v claude >/dev/null 2>&1; then
         curl -fsSL https://claude.ai/install.sh | bash
     fi
