@@ -1,0 +1,134 @@
+# Evaluasi transport recovery Android ↔ PC
+
+Pekerjaan C dari [workflow36](36-android-pc-recovery-workflow.md),
+[Issue159](https://github.com/Asyraf2003/arch-blueprint/issues/159).
+Status aktual dan source/CI tetap di checkpoint teratas CURRENT_STATE.
+
+## Kandidat yang memiliki bukti native
+
+Gunakan Termux pada Android, penyimpanan privat aplikasinya, OpenSSH/SFTP
+untuk transfer, dan age untuk ciphertext paket. Ini masih kandidat untuk Redmi12:
+fixture native Linux sudah lulus; pemasangan, pairing dan proses Android belum
+dibuktikan. Tidak membuat aplikasi Android, protokol kripto atau installer kedua.
+
+Alasannya berkaitan dengan bootstrap. SSH/SFTP berjalan dari terminal tanpa
+desktop; age sudah menjadi format backup Vault existing. Kedua paket tersedia
+di [recipe OpenSSH Termux](https://github.com/termux/termux-packages/blob/master/packages/openssh/build.sh)
+dan [recipe age Termux](https://github.com/termux/termux-packages/blob/master/packages/age/build.sh).
+Ketersediaan recipe bukan bukti paket terpasang/sehat pada HP operator. Di Arch,
+pacman tetap menyediakan provider yang belum ada; jangan mengasumsikan age
+sudah ada pada setiap ISO atau menyertakan binary download tersembunyi.
+
+KDE Connect memiliki CLI tetapi memakai D-Bus pada
+[source upstream](https://invent.kde.org/network/kdeconnect-kde/-/blob/master/cli/kdeconnect-cli.cpp).
+Preferensi SSH untuk bootstrap adalah penilaian biaya dependensi, bukan klaim
+bahwa KDE Connect mustahil dipakai tanpa desktop. Owner qrcp existing tetap
+untuk transfer personal; acceptance-nya tidak menjadi bukti transfer recovery.
+
+## Penyimpanan dan akses awal
+
+- Android: kandidat direktori khusus di dalam home Termux, mode0700; material
+  pembuka mode0600. Home default berada di private app data, bukan Downloads,
+  shared storage, atau direktori ekspor SAF. Lihat
+  [layout resmi Termux](https://github.com/termux/termux-packages/wiki/Termux-file-system-layout).
+  Ini mengandalkan isolasi aplikasi Android; belum merupakan integrasi Android
+  Keystore atau janji bahwa biometrik saja membuka paket.
+- PC: direktori recovery privat di luar checkout Git, dengan owner pengguna
+  yang dipilih. Path final mengikuti consumer existing pada pekerjaan D/E.
+  Snapshot sementara, log dan pembuka tidak menjadi isi repo baru.
+- Akses GitHub pertama sudah mempunyai jalur tersendiri di README privat:
+  device login `gh` melalui browser HP, lalu clone privat. Token di dalam kit
+  tidak boleh menjadi satu-satunya cara mengambil panduan atau kode pembuka kit.
+  Panduan menguji jalur device login ini sendiri pada target nanti.
+- Repo Blueprint/privat memuat code, metadata nonrahasia dan satu panduan
+  operator. Instruksi Android lengkap baru dipasang di README yang sama setelah
+  jalur aktual jelas; operator tidak perlu membaca dokumen teknis ini.
+
+[Upstream Termux](https://github.com/termux/termux-app#installation) membedakan
+sumber APK dan tanda tangannya; pergantian sumber dapat memerlukan uninstall.
+Karena itu fakta yang masih diperlukan hanya versi Android dan apakah Termux
+terpasang/beserta sumbernya. Model Redmi12 dan proof USB lama sudah diketahui.
+Jika belum ada Termux, F-Droid menjadi kandidat instalasi baru; jangan mengubah
+instalasi existing atau plugin sebelum keadaan HP jelas.
+
+## Kontrak pairing yang harus ditutup pada HP
+
+Transfer memakai identitas SSH per perangkat, terpisah dari pembuka data age.
+Mengganti perangkat menghasilkan identitas SSH baru; pembuka ciphertext lama
+tetap dipertahankan sampai re-encryption/restore terbukti. Tidak ada password
+baru yang wajib dihafal sebagai pegangan darurat kelima.
+
+Pairing pertama harus memberi dua persetujuan: pengguna memeriksa fingerprint
+host dari perangkat yang benar dan endpoint menerima public key perangkat
+pasangannya. `ssh-keyscan` saja tidak membuktikan identitas. Setelah enrollment,
+pakai known_hosts khusus dan `StrictHostKeyChecking=yes`; peer berubah/asing
+memerlukan pairing eksplisit, tidak otomatis dipercaya. Perilakunya dijelaskan
+oleh [manual OpenSSH](https://man.openbsd.org/ssh_config#StrictHostKeyChecking).
+
+Arah client/server serta cara memasukkan public key pertama masih terbuka.
+Pilih cara native yang tersedia pada HP nyata tanpa mengubah password/sshd
+existing secara diam-diam atau mewajibkan app/plugin tambahan yang belum perlu.
+Fixture memakai key yang sudah didaftarkan secara lokal; **belum membuktikan
+UX pairing pertama, QR, hotspot, USB atau discovery IP**. Pilihan transport
+fisik tidak dianggap selesai hanya karena loopback lulus.
+
+Session transfer diaktifkan saat diperlukan dan ditutup setelah selesai/gagal.
+Jangan bergantung pada daemon Android yang hidup terus: upstream mencatat
+kemungkinan proses dihentikan Android. Layar/foreground, izin dan perilaku
+background Redmi harus diuji sebelum memberi status siap.
+
+## Hasil eksperimen provider
+
+Jalankan sebagai pengguna biasa:
+
+```bash
+python3 -B tests/native-recovery-transport.py
+```
+
+Ini hanya petunjuk developer/CI. Ia memakai key dan data dummy baru pada satu
+direktori sementara0700 di NSS home pengguna, server127.0.0.1 pada port acak,
+konfigurasi SSH tersendiri dan internal-sftp tanpa login shell/forwarding.
+Tidak mengubah ~/.ssh, service SSH existing, aplikasi HP atau file personal.
+StrictModes dipertahankan; direktori /tmp sebelumnya ditolak karena ancestor
+world-writable, sehingga fixture dipindah ke private home.
+
+| Kasus native | Hasil lokal dan maknanya |
+| --- | --- |
+| SFTP put/get ciphertext lalu age decrypt | Byte ciphertext dan plaintext dummy tetap sama pada dua arah |
+| Pin host berbeda | Koneksi ditolak sebelum upload |
+| Host belum didaftarkan | Koneksi ditolak; known_hosts tidak diisi otomatis |
+| Client key belum didaftarkan | Tidak dapat mengunggah file |
+| Ciphertext dipotong/diubah | age mengembalikan nonzero; output parsial tidak dianggap selesai |
+| Client diputus saat upload, lalu retry | Ada file `.part` tidak lengkap; salinan sebelumnya tetap utuh; retry lengkap dapat didekripsi |
+
+Seluruh6 kasus lokal PASS. CI khusus menjalankan provider distro runner dengan
+dummy yang sama; status exact head dicatat setelah selesai. Ini belum bukti
+interoperabilitas binary Android, kecepatan HP/Wi-Fi, snapshot Vault, atau restore
+consumer. Tidak ada secret nyata diekspor maupun uji accepted lain diulang.
+
+## Batas menuju paket dan installer
+
+Native transfer tidak menerbitkan snapshot sukses. Pekerjaan D harus memakai
+staging dengan nama terpisah, menunggu status transfer dan **akhir dekripsi**,
+memeriksa manifest/hash/revisi serta kelengkapan owner, baru mempromosikan versi.
+[age](https://github.com/FiloSottile/age/blob/main/doc/age.1) dapat mengeluarkan
+prefix plaintext yang terautentikasi sebelum menemukan kerusakan pada bagian
+berikutnya. File output ada/nonkosong atau SFTP exit0 belum cukup. Jangan
+stream plaintext langsung ke installer atau mengganti versi sukses saat transfer
+belum tervalidasi.
+
+Snapshot mempertahankan source aplikasi, state mutable dan pembuka yang berbeda
+sesuai mapping workflow36. Backup Vault/keyring memakai mekanisme konsisten owner
+existing; tidak menyalin database live sembarangan atau seluruh home. D boleh
+mengarsipkan kit terenkripsi; tiga folder personal Drive tetap file raw terpisah.
+
+Recipient perangkat memungkinkan pemulihan antarperangkat. Pembuka darurat
+yang dilindungi passphrase independen tetap perlu desain/tes tersendiri; age
+tidak menggabungkan `--passphrase` dan daftar recipient dalam satu perintah.
+Jangan menjanjikan satu ciphertext dapat dibuka dengan password Google atau
+backup code Google. Lokasi salinan ciphertext ketika kedua perangkat hilang
+tetap keputusan setelah jalur utama ditutup.
+
+NEXT: lengkapi fakta HP yang sudah ditanyakan, tutup pairing/arah transfer dan
+uji dummy pada Redmi12 tanpa ekspor nyata. Sesudah C terpilih/teruji, sambungkan
+paket D lalu consumer E serta README F sebelum menjalankan VM G.

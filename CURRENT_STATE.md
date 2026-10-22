@@ -68,8 +68,21 @@ Historical evidence/docs do not override this checkpoint.
   private app storage + native OpenSSH + age, evaluated for ISO/bootstrap without
   a desktop dependency. No phone pairing, app install, key generation, recovery
   export or VM run has started. Candidate research is not C device acceptance.
-  NEXT: ground storage/transport in upstream behavior and test the bounded native
-  transfer contract with dummy input; real Redmi pairing waits for phone facts.
+  Upstream storage/package evaluation and pairing/installer boundaries are now
+  recorded in docs37 / Issue159. Native experiment
+  tests/native-recovery-transport.py passed all6 cases locally with OpenSSH10.6p1
+  and age1.3.2: two-way byte-preserving SFTP/age; changed/unknown host pin refused;
+  unenrolled key refused; corrupt/truncated cipher fails; interrupted upload
+  leaves only a partial candidate, keeps the previous copy and succeeds on retry.
+  It uses only generated dummy keys/data and a temporary loopback SSH server,
+  private config/internal-sftp, no login shell or personal SSH config. StrictModes
+  refused the first /tmp probe because of its writable ancestor; NSS-home temp0700
+  fixes the fixture without weakening checks. No real secret or phone accessed.
+  CI for this new provider experiment is pending publication; do not repeat B.
+  NEXT: phone-version/Termux-source answer → concrete first pairing and physical
+  transport choice → Redmi dummy proof. C is not closed by the Linux experiment;
+  D/E/F integration and final VM remain pending. Do not invent a pairing UX or
+  claim biometric/Keystore recovery from Termux private app storage.
 
 -22Oct latest operator decisions supersede the old private-repo-only secret
   architecture. Primary focus is Android → PC and PC → Android recovery of

@@ -1,0 +1,19 @@
+name: Native recovery transport experiment
+on:
+  pull_request:
+    paths: ['tests/native-recovery-transport.py', '.github/workflows/recovery-transport.yml']
+  push:
+    branches: [main]
+    paths: ['tests/native-recovery-transport.py', '.github/workflows/recovery-transport.yml']
+jobs:
+  native-loopback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native providers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends openssh-server openssh-client age
+          sudo install -d -m 0755 /run/sshd
+      - name: Disposable peers and dummy data only
+        run: python3 -B tests/native-recovery-transport.py

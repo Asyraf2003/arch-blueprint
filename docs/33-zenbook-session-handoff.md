@@ -40,8 +40,10 @@ Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
   versi Android dan apakah Termux terpasang/beserta sumbernya sedang menunggu
   jawaban. Jangan install ulang/ganti sumber app atau mengulang tes HP lama.
   Belum ada uji VM, ekspor/rotasi rahasia, pairing, upload atau aktivasi timer.
-  Pilihan transport belum terbukti pada HP nyata; lokasi ciphertext darurat
-  tetap dibahas setelah alur dua perangkat.
+  Evaluasi dan batasnya di docs37 / Issue159;6 kasus native SSH/SFTP+age lokal
+  PASS dengan key/data dummy dan server loopback sementara. Ini membuktikan
+  provider/penolakan peer/kerusakan/putus-retry, belum pairing pertama/transport
+  HP nyata. Lokasi ciphertext darurat dibahas setelah alur dua perangkat.
 - Jobs1–15 di bawah adalah bukti wiring alur input repo yang lama. Tidak
   membuktikan kemampuan Android ↔ PC atau workstation GREEN. Dokumen lama yang
   mewajibkan seluruh pembuka berada dalam dua repo dikalahkan keputusan terbaru.

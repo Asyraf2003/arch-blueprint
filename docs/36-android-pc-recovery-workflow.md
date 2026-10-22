@@ -91,6 +91,9 @@ keberadaan remote legacy tidak membenarkan mengunggah tiga folder melalui crypt.
   existing belum diketahui dan sudah ditanyakan. Jangan mengganti sumber app
   atau menghapus data Termux sebelum fakta ini jelas. Evaluasi/fixture bukan
   acceptance pada HP nyata.
+- Detail C dan6 kasus native dummy lokal PASS tercatat di
+  [evaluasi transport](37-android-recovery-transport.md). Pairing pertama serta
+  pilihan jaringan/arah client-server menunggu fakta HP; D belum dimulai.
 - Belum terbukti/dipilih: penyimpanan terlindungi di Android, transfer Android–Linux,
   frekuensi/kriteria snapshot sukses, dan lokasi ciphertext darurat di luar
   kedua perangkat. Jangan otomatis menambahkan recovery kit ke tiga folder Drive.
