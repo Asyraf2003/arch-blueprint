@@ -2,7 +2,22 @@
 
 Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
-## Checkpoint terbaru — rancangan Android ↔ PC; diskusi saja
+## Checkpoint terbaru — workflow disetujui; pekerjaan Drive A/B aktif
+
+- Operator meminta eksekusi; PR156 merged `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
+  Branch aktif `fix/drive-personal-folders`. Mapping lokal media/document/download
+  sudah ditetapkan ke mypc/media/documents/downloads; ~/media dibuat sesuai
+  instruksi. Upload home lama terbukti sedang berjalan lalu dihentikan melalui
+  unit existing. Timer disabled/inactive, MainPID/ControlPID0, ControlGroup kosong.
+  Implementasikan/uji owner pengganti sebelum aktivasi upload. Lihat CURRENT_STATE
+  untuk proof terkini; Android dan VM belum dimulai.
+
+- Source B lulus7 native-copy,12 recovery dan12 identity cases; publikasi CI/PR
+  menyusul. Owner host lama tetap ditahan oleh drop-in
+  ~/.config/systemd/user/drive-sync.service.d/90-blueprint-policy-hold.conf
+  dengan ready path yang masih tidak ada (lihat CURRENT_STATE). Jangan mengisi
+  marker untuk melewati hold selama helper lama masih terpasang. Kedua unit
+  inactive/dead; tidak ada cloud copy baru atau migrasi data.
 
 - Keputusan terbaru: Android/PC saling memulihkan Vault/kredensial/bahan
   rekonstruksi. Empat pegangan: email utama, password Google, sepuluh backup
@@ -62,7 +77,7 @@ Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
 ```text
 Lanjutkan /home/asyraf/projects/arch-blueprint-features,
-branch rancangan docs/android-pc-recovery-workflow, repo Asyraf2003/arch-blueprint.
+branch aktif fix/drive-personal-folders, repo Asyraf2003/arch-blueprint.
 Base/target feature stack tetap fix/zenbook-caption-latency.
 
 Baca AGENTS.md → PROJECT_DOCTRINE.md → checkpoint TERATAS CURRENT_STATE.md

@@ -1,14 +1,52 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-22
-Phase: ANDROID ↔ PC RECOVERY / WORKFLOW DISCUSSION
-Status: LATEST POLICY RECORDED / IMPLEMENTATION AND VM NOT STARTED
+Phase: ANDROID ↔ PC RECOVERY / DRIVE CONTRACT IMPLEMENTATION
+Status: WORKFLOW APPROVED / A-B ACTIVE / ANDROID AND VM NOT STARTED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
-### Latest steering — Android/PC recovery and three-folder Drive; discussion only
+### Latest steering — approved workflow; first focused Drive correction active
+
+- Operator now explicitly approved the workflow and instructed execution. Planning
+  PR156 was marked ready and merged as `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
+  Active implementation branch is `fix/drive-personal-folders` from that merge.
+  Continue A/B, then the remaining ordered work; unresolved Android tooling is
+  still not assumed selected. No new blanket approval requests for this workflow.
+- A metadata proof: local sources are `/home/asyraf/document` and
+  `/home/asyraf/download`. User explicitly said to create media if missing;
+  `/home/asyraf/media` was created mode0755 as asyraf:asyraf. The selected account's
+  source names remain media/document/download; destinations are
+  mypc/media, mypc/documents, mypc/downloads. Drive connector metadata confirms
+  an existing mypc with downloads and legacy docs; do not rename/delete docs
+  or unrelated folders. Missing target folders may be created by the future copy.
+- P1 actual live mismatch: drive-sync.timer was active/running and its service
+  activating/start with `/usr/bin/sudo -n /usr/local/libexec/arch-drive-sync`,
+  whose live script copies all `/home/asyraf` to ArchBackupCrypt:home. To enforce
+  the approved three-folder scope, stopped exactly those user units. Timer is
+  inactive/dead; service stopped with Result=signal (expected deliberate stop).
+  No local or remote file was deleted, no replacement uploader deployed, and no
+  new upload started. Preserve stopped state until the corrected owner is proven.
+- The PC session/work owner can start drive-sync.timer, so stopping alone is
+  insufficient during migration. Added one owned user drop-in:
+  `/home/asyraf/.config/systemd/user/drive-sync.service.d/90-blueprint-policy-hold.conf`,
+  mode0644, requiring the ABSENT path
+  `/home/asyraf/.local/state/arch-blueprint-install/drive-raw-owner.ready`.
+  Native daemon-reload/show confirms DropInPaths; the old helper cannot run via
+  its service while that condition is false. After recording the deliberate
+  signal stop, reset only its failed status: both units now inactive/dead,
+  MainPID0, empty ControlGroup, timer disabled. Do not create that ready marker;
+  remove only the owned drop-in after installing/verifying the corrected helper.
+- B candidate: fixed raw media/document/download → mypc/media/documents/downloads
+  copies with native no-delete semantics and per-folder continuation; nested
+  symlinks skipped, symlinked source refused, My Drive root explicitly selected.
+  ds prepares absent directories as the normal user. Recovery accepts plain
+  Drive without requiring crypt while retaining legacy sections/drift protection.
+  Seven native rclone-to-temporary-local-alias cases,12 recovery and12 identity
+  cases PASS; shell/Python syntax and diff check PASS. No native cloud copy,
+  host deployment or repeat of unrelated accepted tests. PR/CI publication next.
 
 -22Oct latest operator decisions supersede the old private-repo-only secret
   architecture. Primary focus is Android → PC and PC → Android recovery of
@@ -22,29 +60,28 @@ Historical evidence/docs do not override this checkpoint.
   and folder structure, no archive/crypt for this path. Local deletions leave
   remote copies. The rest is rebuilt from Blueprint/project sources or restored
   from explicit private/application state; never assume DB/.env/uploads are in Git.
-- Rancangan and session-resume procedure are in
-  `docs/36-android-pc-recovery-workflow.md`. Only documentation changed this turn.
-  No installer execution, VM start, phone pairing/export, secret read/rotation,
-  live service/timer changes or Drive upload. User still requested discussion;
-  the next execution session starts only on their instruction.
-- Code FACT: canonical `desired/host/zenbook/libexec/arch-drive-sync` still copies
+- Rancangan and session-resume procedure are in docs36. The discussion-only gate
+  was lifted by the latest execution instruction. Actual changes so far are the
+  explicit empty media directory creation and stopping the wrong-scope uploader;
+  no installer/VM, phone pairing/export, secret rotation or replacement upload.
+- Previous code FACT before B: canonical `desired/host/zenbook/libexec/arch-drive-sync` copied
   the entire selected home to `ArchBackupCrypt:home`; its unit describes encrypted
   backup. `scripts/installer/recovery.py:rclone_binding` requires a crypt remote.
-  These conflict with the new Drive contract and need a focused correction.
-  Current live upload behavior and exact local/remote path casing are not proven
-  by this code inspection. Do not deploy/activate the old script as the new policy.
+  Those conflicted with the new Drive contract; B's source candidate corrects them.
+  Live execution and exact selected source/destination mapping were established
+  by the A proof above. Do not deploy/activate the old script as the new policy.
 - Existing transfer qrcp HTTP is a personal-file owner, not automatically an
   approved secret-recovery transport. KVM/QEMU/UEFI/swtpm proof artifacts exist,
   but no Android-assisted fresh reconstruction has been run. VM-specific SMBIOS
   test identity does not prove Zenbook hardware. Private project choices remain unset.
-- Branch for this documentation is `docs/android-pc-recovery-workflow`, based on
+- Original documentation branch was `docs/android-pc-recovery-workflow`, based on
   `fix/zenbook-caption-latency@ce4e957885236a3ad52d2148bef8605c07d058ed`.
   The old 15/15 is scoped wiring of the Git-repo-input workflow, not completion
   of this new Android plan. All previously accepted proof remains reusable to
   its original scope; full workstation acceptance remains NOT_PROVEN.
 - Planning publication: Issue155 and draftPR156 in `Asyraf2003/arch-blueprint`;
   initial documentation commit `cb6132b8889241ac79240a3f6cb72a3a5c0035e5`.
-  PR remains draft, not merged. Documentation consistency and diff whitespace
+  PR156 is now approved/merged as noted above. Documentation consistency and diff whitespace
   checks passed; no runtime-code changes or repeat of previously accepted tests.
 - Continuation: checkpoint before long work and after each decision-bearing
   result, not just near a guessed token limit. Record source/branch/diff,
@@ -773,12 +810,13 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Finish discussion/review of docs36. On the next explicit execution instruction,
-start A/B: verify exact Drive mapping/owner, then isolate the three-folder raw
-copy/no-remote-delete correction and its consumers. Do not activate real uploads,
-export real keys or start a VM as a side effect of planning. Subsequent Android
-storage/transfer and recovery integration precede the fresh-VM guide test.
-Preserve unset project choices and previously accepted scoped evidence.
+Continue B on fix/drive-personal-folders: source/consumer and affected local
+checks passed; publish the exact CI/PR, then update the private guide/source pin
+to the reviewed merge. Source mapping is confirmed; media already exists by
+explicit operator request. Keep the old owner stopped and the owned policy hold
+in place; source tests do not authorize silently lifting it without migration.
+Subsequent Android storage/transfer and recovery integration precede the fresh-VM
+guide test. Preserve unset project choices and accepted scoped evidence.
 
 ## PROOF REQUIRED TO CLOSE PROJECT BASELINE
 

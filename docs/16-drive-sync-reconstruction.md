@@ -1,122 +1,94 @@
-# Drive Sync Reconstruction
+# Drive personal-file copy
 
-Status: GREEN/CLOSED for reconstruction-shell ownership.
+The operator's22October2026 policy replaces the earlier whole-home encrypted
+upload. The existing `ds`, systemd units and root helper remain the lifecycle
+owners. The current implementation/proof/deployment state is in CURRENT_STATE.
 
-## Scope
+## Data boundary
 
-This boundary owns the configuration shell required to reconstruct the existing encrypted Google Drive backup workflow on the Zenbook.
+| Selected user's local source | My Drive destination |
+| --- | --- |
+| `~/media` | `mypc/media` |
+| `~/document` | `mypc/documents` |
+| `~/download` | `mypc/downloads` |
 
-Canonical host-scoped payloads:
+Local names are the operator's existing document/download names; media was
+explicitly added when absent. The selected account/home comes from the public
+operator profile and NSS, not a hard-coded username. The three sources are
+fixed: the helper never copies the whole home, `.ssh`, projects or other siblings.
 
-- `desired/host/zenbook/systemd/user/drive-sync.service`
-  → `~/.config/systemd/user/drive-sync.service`
-  → owner `asyraf:asyraf`, mode `0644`;
-- `desired/host/zenbook/systemd/user/drive-sync.timer`
-  → `~/.config/systemd/user/drive-sync.timer`
-  → owner `asyraf:asyraf`, mode `0644`;
-- `desired/host/zenbook/libexec/arch-drive-sync`
-  → `/usr/local/libexec/arch-drive-sync`
-  → owner `root:root`, mode `0755`;
-- `desired/host/zenbook/sudoers/arch-drive-sync`
-  → `/etc/sudoers.d/arch-drive-sync`
-  → owner `root:root`, mode `0440`.
+Destinations contain original file contents and names, with empty directories
+preserved where supported. No archive, compression or crypt remote wraps these
+copies. `rclone copy` retains destination-only files after local deletion; a
+later same-path edit can update its remote copy. This is not an independent
+version-history guarantee. Legacy `mypc/docs`, other folders and old encrypted
+backups are left untouched. Symlinks are neither followed nor serialized.
 
-The canonical `ds` wrapper remains at `desired/host/zenbook/bin/ds` and controls the two user units.
+Upload is not restore. Drive → fresh-target restoration is a separate ordered
+recovery integration and must be proven before claiming personal data restored.
+Android/PC secret recovery also has its own encrypted package, outside these trees.
 
-## Reviewed Live Identities
+## Native owners and inputs
 
-Live bytes and modes were captured before promotion:
+- `desired/host/zenbook/bin/ds` → `~/.local/bin/ds` through the installer mapping;
+  the existing workstation may have its controller at another accepted CLI path.
+- `desired/host/zenbook/systemd/user/drive-sync.service` and `.timer` → selected
+  user's `~/.config/systemd/user/`, user-owned0644.
+- `desired/host/zenbook/libexec/arch-drive-sync` → `/usr/local/libexec/arch-drive-sync`,
+  root-owned0755.
+- `desired/host/zenbook/sudoers/arch-drive-sync` → root-owned0440 drop-in, rendered
+  for the selected user by the existing payload owner.
+- `/root/.config/rclone/rclone.conf` remains private provider state; its `ArchClone`
+  must be a plain `drive` remote in My Drive. The helper explicitly selects the
+  My Drive root, overriding a legacy `root_folder_id`. A shared-drive remote or
+  crypt/alias replacement is refused. The old crypt section may remain for old data.
 
-- `drive-sync.service`
-  - sha256 `f09bba4ffbd747b85ec75af23626e1a310afb9f67cb0b0d8a04e743fb6c956cc`
-  - mode `0644`;
-- `drive-sync.timer`
-  - sha256 `7247b6f30cf68d9392a400856c6a402eed38a037359817828e5b74e1064151b9`
-  - mode `0644`;
-- `/usr/local/libexec/arch-drive-sync`
-  - sha256 `d5c42c3cb8fd9a999bdab66d3b95e5b6572f88bff980e8da0dc9b5bd75df0d50`
-  - mode `0755`;
-- `/etc/sudoers.d/arch-drive-sync`
-  - sha256 `960311635b5dac4c7ed54c0578d27418ae183bdaca18708aef2288189cdf4526`
-  - mode `0440`.
+The installer restores user/root rclone files separately, permits native OAuth
+token refresh and still refuses other configuration drift, including any legacy
+crypt passwords. A crypt section is no longer required for raw Drive access.
+Credentials are not printed or copied into Blueprint.
 
-Static validation:
-- `bash -n /usr/local/libexec/arch-drive-sync`: PASS;
-- `visudo -cf /etc/sudoers.d/arch-drive-sync`: PASS;
-- systemd user unit verification completed without reported errors.
+## Execution and failures
 
-Because canonical promotion used the exact reviewed live bytes, no live rewrite is required merely to establish ownership. Reconstruction uses the native materialization procedure below.
+`ds on` and `ds now` prepare missing source directories as the invoking user,
+then use the existing native unit path. They do not replace existing files or
+symlinks and do not enable the timer across boots. `ds off` stops both units.
+Timer cadence remains unchanged:5seconds after activation, then1minute after a
+completed invocation, with5second accuracy.
 
-## Runtime Model
+The root helper accepts no arguments. It checks profile/NSS agreement and the
+plain-Drive provider boundary before copying. One flock covers all three trees;
+a concurrent invocation reports SKIPPED rather than claiming another copy passed.
 
-```text
-ds
-→ drive-sync.timer
-→ drive-sync.service
-→ sudo -n /usr/local/libexec/arch-drive-sync
-→ flock /run/lock/arch-drive-sync.lock
-→ rclone copy /home/asyraf ArchBackupCrypt:home
-→ private /root/.config/rclone/rclone.conf
-```
+Each folder reports PASS or FAIL. Missing/symlinked sources and provider failures
+do not cancel independent folder copies. The final counts and nonzero result
+identify partial failure. The lock/helper/units do not delete local or remote data.
+Provider success is scoped transfer evidence; final reconstruction also verifies
+the actual restored data and applications.
 
-Observed runtime evidence:
-- the service's root `sudo` process had a live rclone child;
-- rclone held the expected exclusive lock;
-- this proves execution reached the intended child path;
-- it does not by itself prove transfer throughput or completion.
+## Verification and migration
 
-The current bulk copy may take a long time. Completion of that transfer is explicitly non-blocking for blueprint/reconstruction-readiness work.
+`tests/test-drive-sync.py` exercises native rclone with a temporary local alias:
+raw bytes/structure, exclusion of home siblings and symlinks despite conflicting
+environment flags, deletion retention, legacy preservation, per-folder provider
+failure, source refusal, concurrent lock, redacted config rejection and user-only
+directory preparation. This never uploads to a real account or touches host units.
+The Drive workflow runs those native checks and ShellCheck. Installer identity
+and private recovery tests verify NSS binding and plain-Drive restoration.
 
-## Private Boundary
+Existing full-home shell proof is historical and does not certify this new policy.
+Before host activation, verify the exact previous files/owner state, retain owned
+backups and install only this owner's reviewed payloads. Reload units without
+silently enabling the timer. Do not delete/migrate old cloud data as part of apply.
 
-`/root/.config/rclone/rclone.conf` is private recovery state.
+On22October, the old uploader was observed running and stopped. A temporary user
+drop-in `90-blueprint-policy-hold.conf` holds that old service behind an absent
+ready path because the existing PC session hook can start the timer again.
+CURRENT_STATE records the exact hold/marker paths. Remove only that owned hold
+after the new helper is installed and verified; creating the marker while the
+old helper remains is not a valid migration. No new owner is activated merely
+because source tests pass. Reuse the prior state on bounded rollback, retaining
+the hold if rollback would restore the superseded full-home uploader.
 
-It must not be committed to this repository.
-
-The blueprint only records that reconstruction requires a valid private rclone configuration capable of resolving the `ArchBackupCrypt` remote before sync can run.
-
-Remote backup contents are data, not canonical configuration.
-
-## Reconstruction Procedure
-
-On a fresh accepted workstation:
-
-1. Restore accepted packages, including `rclone`, `sudo`, and systemd-native user-session support.
-2. Materialize the two canonical user unit files into `~/.config/systemd/user/` with owner `asyraf:asyraf`, mode `0644`.
-3. Materialize `arch-drive-sync` into `/usr/local/libexec/` as `root:root`, mode `0755`.
-4. Materialize the dedicated sudoers drop-in into `/etc/sudoers.d/arch-drive-sync` as `root:root`, mode `0440`.
-5. Validate:
-   - shell syntax;
-   - sudoers syntax;
-   - user unit syntax.
-6. Restore the private rclone configuration from its separately classified private recovery source.
-7. Run `systemctl --user daemon-reload`.
-8. Preserve current enablement policy: the timer is available but is not enabled by default.
-9. Start/stop/trigger through the accepted `ds` workflow when wanted.
-
-Do not silently enable the timer during reconstruction.
-
-## Proof Contract
-
-The reconstructed Drive Sync shell is GREEN when:
-
-- hashes of all four materialized payloads match canonical bytes;
-- owner/mode match the documented target metadata;
-- `bash -n` passes for the root script;
-- `visudo -cf` passes for the sudoers drop-in;
-- `systemd-analyze --user verify` passes for the two unit files;
-- `systemctl --user show` resolves both units from the intended user-unit paths;
-- `systemctl --user is-enabled drive-sync.timer` remains disabled unless the operator explicitly changes policy;
-- private rclone state is restored outside Git before an actual sync is expected to succeed.
-
-Bulk-data convergence is not part of this configuration proof.
-
-## Closure
-
-Drive Sync reconstruction-shell ownership is GREEN/CLOSED.
-
-Reopen only for:
-- contradictory live evidence;
-- an explicit sync-policy change;
-- a provider/remote redesign;
-- or later experiment/specialization work.
+Native semantics: [rclone copy](https://rclone.org/commands/rclone_copy/) and
+[local symlink handling](https://rclone.org/local/#symlinks).
