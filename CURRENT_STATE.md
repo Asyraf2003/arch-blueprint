@@ -1,5 +1,14 @@
 # CURRENT_STATE — Personal Arch v2
 
+## Captive portal Wi-Fi work (2026-10-22) — EXPERIMENT ONLY
+
+- Operator approved an event-driven, CLI-first captive portal interface using NetworkManager, normal Brave tabs, Dunst fallback and a clickable CLI URL; do not touch ordinary browser tabs.
+- While a Wi-Fi connection is in `PORTAL`, prevent Wi-Fi Smart handover. Do not impose a login timeout. After successful login, reevaluate with fresh evidence. Manual cancellation, cross-saved-profile failover and metered hotspot fallback are additional accepted requirements, not yet implemented.
+- Live proof: `nmcli networking connectivity check` returned `portal` on the boarding-school network and later `full`; simulated browser opening and Dunst worked. The existing Wi-Fi Smart dispatcher delegates `up|down|connectivity-change` to a user gate service. X11/Openbox user systemd environment has DISPLAY, XAUTHORITY and D-Bus.
+- Experiment branch `feat/zenbook-wifi-portal-v1` builds on `feat/zenbook-wifi-smartconnect`, retaining the group's prior behavior. Operator ran `tests/test-wifi-smart.py`: **18 tests, OK** after the PORTAL interlock change. This does not establish physical handover correctness.
+- New portal worker/service, dispatcher event hook, `wifi portal` CLI, Openbox session check and fixture tests are staged on the experiment branch; **tests for these additions and live behavior have not yet been proven**. Do not apply to the live machine before source tests, guarded drift comparison, and planned rollback. The live `~/bin/wifi` has a previously hand-edited portal handler and unused watcher command that differ from canonical; do not silently overwrite those differences.
+
+
 Updated: 2026-10-16
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS
 Status: WIFI SMARTCONNECT RUNTIME ACCEPTED / TASKFIRST AUTOMATIC GENERAL POLICY SELECTED / VRAM 1 GiB VERIFIED
