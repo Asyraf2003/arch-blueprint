@@ -1,19 +1,20 @@
 # Rancangan pemulihan Android ↔ PC
 
 Tanggal: 22 Oktober 2026.
-Status: workflow disetujui operator; pekerjaan A/B aktif, Android dan VM belum dimulai.
+Status: workflow disetujui; A/B source dan panduan merged, C aktif; pairing/VM belum dimulai.
 Branch rancangan: `docs/android-pc-recovery-workflow`, dari
 `fix/zenbook-caption-latency@ce4e957885236a3ad52d2148bef8605c07d058ed`.
 Status operasional tunggal tetap [CURRENT_STATE](../CURRENT_STATE.md).
 Riwayat diskusi: [Issue155](https://github.com/Asyraf2003/arch-blueprint/issues/155)
-dan [draftPR156](https://github.com/Asyraf2003/arch-blueprint/pull/156).
+dan [PR156](https://github.com/Asyraf2003/arch-blueprint/pull/156).
 PR156 merged `f5e84d232c921bc46d7b243b9b6554ab907b0c0e` setelah operator meminta
 eksekusi. Branch implementasi A/B: `fix/drive-personal-folders`.
 
 Pekerjaan A menetapkan sumber lokal media/document/download dan tujuan
 mypc/media/documents/downloads. ~/media dibuat sesuai instruksi; legacy mypc/docs
-dipertahankan. Source B dan tes lokal telah disiapkan; status PR/CI/migrasi
-selalu mengikuti checkpoint teratas CURRENT_STATE. Owner host lama ditahan
+dipertahankan. B merged melalui PR158 pada f4feae37; private PR35 merged ke main
+pada cbdd77bf dan memperbarui pin/panduan. Exact CI native/installer/privat PASS;
+status detail dan batas proof mengikuti checkpoint teratas CURRENT_STATE. Owner host lama ditahan
 melalui drop-in native sementara karena script-nya masih mengunggah home.
 
 ## Keputusan operator yang sudah tetap
@@ -69,17 +70,14 @@ keberadaan remote legacy tidak membenarkan mengunggah tiga folder melalui crypt.
 
 ## Fakta dan celah yang sudah diketahui
 
-- Alur repo privat jobs1–15 pernah tersambung; Blueprint code pin di private
-  main adalah `cd07fb7513371d6f9d20456f4bc2869504af8f95`, private main
+- Alur repo privat jobs1–15 pernah tersambung; pin sebelum pekerjaan B adalah
+  `cd07fb7513371d6f9d20456f4bc2869504af8f95`, private main waktu itu
   `c5857673831a68a0138d822159c282191d144245`. PASS198 installer dan PASS58
   private adalah bukti scoped sebelumnya, bukan bukti transport/pemulihan Android.
-- Canonical `desired/host/zenbook/libexec/arch-drive-sync` saat ini masih memakai
-  `rclone copy "$target_home" ArchBackupCrypt:home`. Ini bertentangan dengan
-  kebijakan tiga folder raw. Pada pekerjaan A, live script/unit yang sama
-  terbukti aktif lalu dihentikan; status/proof selanjutnya ada di CURRENT_STATE.
-- `scripts/installer/recovery.py:rclone_binding` masih mengharuskan remote Drive
-  dan crypt. Consumer perlu disesuaikan dengan tujuan raw yang baru tanpa
-  menghapus remote/kunci yang mungkin masih membuka arsip legacy.
+- Canonical `desired/host/zenbook/libexec/arch-drive-sync` pada PR158 sudah
+  memakai tiga sumber raw dan My Drive root; `rclone_binding` menerima plain
+  Drive sambil mempertahankan remote legacy/drift protection. Live script lama
+  yang mengunggah home masih terpasang, ditahan sampai migrasi owner terverifikasi.
 - CLI transfer personal existing memakai qrcp HTTP. Jangan mengasumsikan ia
   langsung memenuhi kontrak transfer bahan recovery; kaji enkripsi paket,
   autentikasi peer dan ketersediaan provider sejak ISO/bootstrap.
@@ -88,7 +86,15 @@ keberadaan remote legacy tidak membenarkan mengunggah tiga folder melalui crypt.
   bahwa hardware Zenbook sungguhan tersedia di guest.
 - Pilihan proyek nyata masih belum diisi. Jangan menebak repo, .env, DB atau
   file privat. Tanyakan input hanya di batas consumer yang benar-benar perlu.
-- Belum dipilih: penyimpanan terlindungi di Android, transfer Android–Linux,
+- C mengevaluasi official Termux private app storage + OpenSSH + age untuk
+  bootstrap tanpa desktop. Redmi12 diketahui; versi Android dan Termux/sumber
+  existing belum diketahui dan sudah ditanyakan. Jangan mengganti sumber app
+  atau menghapus data Termux sebelum fakta ini jelas. Evaluasi/fixture bukan
+  acceptance pada HP nyata.
+- Detail C dan6 kasus native dummy lokal PASS tercatat di
+  [evaluasi transport](37-android-recovery-transport.md). Pairing pertama serta
+  pilihan jaringan/arah client-server menunggu fakta HP; D belum dimulai.
+- Belum terbukti/dipilih: penyimpanan terlindungi di Android, transfer Android–Linux,
   frekuensi/kriteria snapshot sukses, dan lokasi ciphertext darurat di luar
   kedua perangkat. Jangan otomatis menambahkan recovery kit ke tiga folder Drive.
 - Skenario kehilangan dua perangkat dibahas setelah HP ↔ PC utama jelas;
