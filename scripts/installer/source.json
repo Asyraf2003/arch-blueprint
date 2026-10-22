@@ -12,7 +12,5 @@
     "camera",
     "caption"
   ],
-  "assembly_pending": [
-    "session-startup-integration"
-  ]
+  "assembly_pending": []
 }
