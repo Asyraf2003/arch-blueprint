@@ -2,7 +2,7 @@
 
 Updated: 2026-10-23
 Phase: ANDROID ↔ PC RECOVERY / ANDROID STORAGE AND TRANSFER SELECTION
-Status: C BOOTSTRAP FAIL (EXPIRED PC SESSION) / LIFECYCLE CORRECTION / VM NOT PROVEN
+Status: C OLD BOOTSTRAP FAIL CLASSIFIED / FRESH USB SESSION WAIT_PHONE / VM NOT PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -36,17 +36,33 @@ Historical evidence/docs do not override this checkpoint.
   Current correction adds visible bootstrap expiry, phase=BOOTSTRAP_EXPIRED
   reporting, and automatic private PID/start/argv ownership in result.json.
   Validate new syntax/checks; do not rerun accepted Linux transport or Drive.
-- NEXT: publish corrected sole guide; start ONE fresh bounded owned PC session
-  because expiry is proven, then request only the phone bootstrap and actual
-  PHONE_FINGERPRINT. Match operator's phone value at the runner prompt before
+- Correction sourceb2cdf234f1e77d22383c4c3194c326dc977ef215 passed exact
+  CI39860416360/job120109376906 (Python/bash/ShellCheck) + GitGuardian.
+  Private guide Issue40/PR41 source1a541df896202d2ea9c816a97ecd7a1eac769f6b
+  passed CI39860466693/job120109545434 + GitGuardian. Published commit link
+  1a541df8 supplies both the PC command and phone block; no raw input change.
+- A NEW owned runner is ACTIVE in unified exec14095, private proof directory
+  recovery-android/poco-usb-pair.39xskmo8. Reached USB_BOOTSTRAP=READY, WAIT_PHONE;
+  result.json now directly records owners (PID/start/argv) and bootstrap expiry
+  2026-10-23T06:05:39+08:00. Use this actual proof to resume;56080 is dead.
+  Native read-only Android-shell HTTP over this reverse returned200 and exact
+  public start.sh bytes (usb-bootstrap-check.json). The initial stdin-EOF probe
+  was inconclusive; a bounded native remote pipe preserved the response and
+  established the path. It proves the Android shell route, not Termux execution
+  or SSH trust. No private app key/server/transfer has been established yet.
+- Async question now asks operator to use corrected README1a541df8 step2 while
+  this session is live, return actual PHONE_FINGERPRINT and keep Termux open.
+  It states the expiry and directs a later reader to start from PC step1.
+  The prior curl-failure question is answered; don't ask it again.
+- NEXT: wait for the requested phone bootstrap and actual PHONE_FINGERPRINT. Match operator's phone value at the runner prompt before
   SFTP. Code does not self-trust keyscan. Native data/negative/interruption tests
   and cleanup must pass before reporting Android interoperability. Do not merge
   PR164 or claim C/whole recovery GREEN merely for syntax/PC READY.
 - If interrupted: use new private result.json (including owners with PID/start/
   argv) to establish actual stage/liveness before resuming or closing its owned
   runner. Never start duplicate ADB owners or remove shared mappings. No current
-  session is active at this checkpoint; append the exact new session/proof when
-  it is actually created. Private installer source pin remains f4feae37;
+  earlier session is active; the new14095 session above has its own proof and
+  explicit expiry. Private installer source pin remains f4feae37;
   real recovery D/consumer E/full VM and Android background proof stay pending.
 
 ### Latest steering — Drive A/B published; Android work C active

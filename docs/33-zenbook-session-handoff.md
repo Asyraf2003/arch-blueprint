@@ -11,8 +11,12 @@ Bukan alasan mengganti paket/Termux/DNS. README privat sedang dikoreksi agar
 langkah PC foreground yang eksplisit selalu mendahului HP, dengan expiry yang
 terlihat dan restart dari PC saat habis. PR164 masih OPEN; belum pairing/transfer
 nyata. Ikuti checkpoint CURRENT_STATE untuk source, sesi baru dan next boundary;
-sesi lama/proof lsiw0fws tidak aktif lagi. Jangan menganggap pesan READY lama
-sebagai liveness atau keyscan sebagai identitas yang diterima.
+sesi lama/proof lsiw0fws tidak aktif lagi. Koreksi sourceb2cdf23 dan private guide
+1a541df8 lulus exact CI; sesi baru14095/proof39xskmo8 kini WAIT_PHONE, expiry
+06:05:39WITA. Pertanyaan async menautkan guide yang memulai dari PC dan menunggu
+fingerprint aktual HP. Bukti HTTP200/cocok bytes dari shell Android tersimpan;
+belum eksekusi Termux/SSH. Jangan menganggap READY lama atau keyscan sebagai
+identitas yang diterima. Periksa proof owner/stage baru untuk melanjutkan.
 
 - Operator meminta eksekusi; PR156 merged `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
   Source A/B merged melalui PR158 pada `f4feae37a45046d0c713346105220ee34e1db32f`.
