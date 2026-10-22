@@ -31,6 +31,9 @@ def score(signal, frequency):
     if 4900 <= frequency < 5900:
         return min(signal, 75)+25 if signal >= 55 else signal-10
     if 2400 <= frequency < 2500: return min(signal, 75)
+    if 5925 <= frequency <= 7125:
+        # Only a ranking heuristic; the saved profile and AP still must be valid.
+        return min(signal,75)+20 if signal>=55 else signal-10
     return -1000
 
 
@@ -38,8 +41,11 @@ def choose(current, candidates, state, now, scan, policy, healthy=True):
     """Pure selection. Evidence must advance through distinct fresh scans."""
     if now-state.get('last_switch', -100000) < policy['switch_cooldown_seconds']:
         return None
+    # Recovery considers weak-but-visible saved alternatives. Healthy roaming
+    # retains the original conservative minimum signal.
+    floor=policy['minimum_signal'] if healthy else 20
     ranked = [a for a in candidates if a['uuid'] != current['uuid'] and
-              a['signal'] >= policy['minimum_signal'] and
+              a['signal'] >= floor and
               state.get('failed', {}).get(a['uuid'], -100000)+policy['failure_backoff_seconds'] <= now and
               score(a['signal'], a['frequency']) > -1000]
     best = max(ranked, key=lambda a: (score(a['signal'], a['frequency']), a['uuid']), default=None)
@@ -407,7 +413,7 @@ def tick(native,store,state,policy):
     if best is None:
         if not healthy:
             usable=[p for p in candidates if p['uuid']!=current['uuid'] and
-                    p['signal']>=policy['minimum_signal'] and
+                    p['signal']>=20 and
                     score(p['signal'],p['frequency'])>-1000 and
                     state.get('failed',{}).get(p['uuid'],-100000)+policy['failure_backoff_seconds']<=clock()]
             if not usable:
