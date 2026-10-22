@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+import sys
+sys.dont_write_bytecode = True
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
