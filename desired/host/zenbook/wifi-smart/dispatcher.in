@@ -3,6 +3,9 @@ set -euo pipefail
 case ${2:-} in
     up|down|connectivity-change)
         [[ -S /run/user/@UID@/bus ]] || exit 0
-        /usr/bin/systemctl --user --machine=@USER@@.host --no-block start blueprint-wifi-smart-gate.service
+        # The handover gate and portal UI have separate responsibilities.
+        # Portal events must still be delivered if the smart gate is unavailable.
+        /usr/bin/systemctl --user --machine=@USER@@.host --no-block start blueprint-wifi-smart-gate.service || true
+        /usr/bin/systemctl --user --machine=@USER@@.host --no-block start blueprint-wifi-portal.service
         ;;
 esac
