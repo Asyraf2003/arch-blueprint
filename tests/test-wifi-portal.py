@@ -41,6 +41,9 @@ class Portal(unittest.TestCase):
         self.status_patch = patch.object(p, "wifi_status", side_effect=lambda: self.status_value)
         self.status_patch.start()
         self.addCleanup(self.status_patch.stop)
+        self.systemctl = patch.object(p.subprocess, "run")
+        self.systemctl_mock = self.systemctl.start()
+        self.addCleanup(self.systemctl.stop)
 
     def test_portal_opens_only_once_per_active_connection(self):
         p.event()
@@ -89,6 +92,35 @@ class Portal(unittest.TestCase):
         self.launch_mock.assert_not_called()
         p.event()
         self.launch_mock.assert_called_once()
+
+    def test_manual_skip_locks_out_repeated_browser_open_for_same_wifi(self):
+        p.skip()
+        self.launch_mock.assert_not_called()
+        statefile, _ = p.state_paths()
+        skipped = statefile.with_name("skip.json")
+        self.assertEqual(json.loads(skipped.read_text())["key"], "a|/active/1")
+        self.assertEqual(skipped.stat().st_mode & 0o777, 0o600)
+        p.event()
+        self.launch_mock.assert_not_called()
+
+    def test_skip_released_after_login_succeeds(self):
+        p.skip()
+        self.status_value = {"key": "a|/active/1", "state": "full"}
+        p.event()
+        self.status_value = {"key": "a|/active/1", "state": "portal"}
+        p.event()
+        self.launch_mock.assert_called_once()
+
+    def test_skip_does_not_disarm_new_wifi_portal(self):
+        p.skip()
+        self.status_value = {"key": "b|/active/2", "state": "portal"}
+        p.event()
+        self.launch_mock.assert_called_once()
+
+    def test_skip_not_allowed_on_full_internet(self):
+        self.status_value = {"key": "a|/active/1", "state": "full"}
+        p.skip()
+        self.assertFalse(p.state_paths()[0].with_name("skip.json").exists())
 
     def test_link_is_printed_without_network_checks(self):
         out = io.StringIO()
