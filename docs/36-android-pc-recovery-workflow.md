@@ -97,7 +97,8 @@ keberadaan remote legacy tidak membenarkan mengunggah tiga folder melalui crypt.
   Operator kini memasangnya sendiri: metadata23Oktober membuktikan F-Droid
   code1002 terpasang/launched. User melaporkan dua perintah paket selesai;
   jangan ulang install. README privat PR37 memuat pemeriksaan command/version
-  saja untuk tahap yang selesai; pairing menunggu readiness HP.
+  saja untuk tahap yang selesai; operator kini menjawab READY. Pairing USB
+  foreground/dummy melalui runner manual berikutnya, dijelaskan dalam docs37.
   DNS/VPN belum diubah. Host APK lengkap tetapi tidak dipakai memasang HP.
   Detail proof/artefak/CI dan next boundary ada di CURRENT_STATE. Fixture bukan
   acceptance pada HP nyata.

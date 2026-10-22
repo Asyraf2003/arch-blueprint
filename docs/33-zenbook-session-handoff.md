@@ -6,7 +6,7 @@ Diperbarui23Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
 - Operator meminta eksekusi; PR156 merged `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
   Source A/B merged melalui PR158 pada `f4feae37a45046d0c713346105220ee34e1db32f`.
-  Branch aktif `feat/poco-usb-recovery`, setelah PR162 perangkat POCO merged.
+  Branch aktif `feat/poco-usb-pairing`, setelah PR163 checkpoint POCO merged.
   Mapping lokal media/document/download
   sudah ditetapkan ke mypc/media/documents/downloads; ~/media dibuat sesuai
   instruksi. Upload home lama terbukti sedang berjalan lalu dihentikan melalui
@@ -56,7 +56,8 @@ Diperbarui23Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
   Private PR37 source7134aa8 PASS CI39823504654/job119980607441; guide menyediakan
   shortcut capability-only, merged ke private main8324aca1639e9a028b99fc423317352bcfcc5812.
   Pertanyaan async menautkan guide exact itu; tunggu hasil pemeriksaan minimum.
-  Minta hasil pemeriksaan minimum → pairing jika READY. Reuse proof;
+  Operator sudah menjawab pemeriksaan=READY. Siapkan runner USB/guide pairing
+  dan minta hanya bootstrap/fingerprint HP. Reuse proof;
   pemasangan aplikasi belum merupakan C acceptance.
   Belum ada uji VM, ekspor/rotasi rahasia, pairing, upload atau aktivasi timer.
   Evaluasi dan batasnya di docs37 / Issue159;6 kasus native SSH/SFTP+age lokal
@@ -106,13 +107,14 @@ Diperbarui23Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
 ```text
 Lanjutkan /home/asyraf/projects/arch-blueprint-features,
-branch aktif feat/poco-usb-recovery, repo Asyraf2003/arch-blueprint.
+branch aktif feat/poco-usb-pairing, repo Asyraf2003/arch-blueprint.
 Base/target feature stack tetap fix/zenbook-caption-latency.
 
 Baca AGENTS.md → PROJECT_DOCTRINE.md → checkpoint TERATAS CURRENT_STATE.md
 → docs/36-android-pc-recovery-workflow.md.
 Docs35 pernah disetujui untuk alur lama. Eksekusi workflow docs36 sudah disetujui;
-C aktif dengan F-Droid terpasang dan pemeriksaan provider HP menunggu hasil.
+C aktif dengan F-Droid terpasang dan PHONE_PACKAGES=READY diterima.
+Batas berikut ialah bootstrap sesi USB dan fingerprint HP; jangan ulang paket.
 Pairing/transfer nyata belum terbukti. Gunakan checkpoint teratas untuk boundary.
 Jangan mengulang discovery/tes accepted hanya karena berganti sesi.
 

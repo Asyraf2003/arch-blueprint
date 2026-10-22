@@ -2,7 +2,7 @@
 
 Updated: 2026-10-23
 Phase: ANDROID ↔ PC RECOVERY / ANDROID STORAGE AND TRANSFER SELECTION
-Status: C F-DROID APP PASS / PACKAGE CHECK PENDING / SSH AND VM NOT PROVEN
+Status: C PHONE_PACKAGES READY / FIRST USB PAIRING PREPARATION / VM NOT PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -13,8 +13,8 @@ Historical evidence/docs do not override this checkpoint.
 - Operator now explicitly approved the workflow and instructed execution. Planning
   PR156 was marked ready and merged as `f5e84d232c921bc46d7b243b9b6554ab907b0c0e`.
   Drive implementation branch `fix/drive-personal-folders` has merged. Current
-  branch is `feat/poco-usb-recovery`, from the merged PR162 device-correction
-  checkpoint (previous source b7b6ae00). Continue C, then the remaining ordered
+  branch is `feat/poco-usb-pairing`, from merged PR163 b56bcc66e1426f72706cee08957c5d99ffc2ba3a
+  (previous source9eddb5a). Continue C, then the remaining ordered
   work; unresolved Android tooling is
   still not assumed selected. No new blanket approval requests for this workflow.
 - A metadata proof: local sources are `/home/asyraf/document` and
@@ -95,11 +95,10 @@ Historical evidence/docs do not override this checkpoint.
   and launched on user0. Private termux-after-operator-prep.json records proof;
   owned ADB ended/waited. DO NOT uninstall/reinstall again or repeat completed
   update/install just to reconfirm. No agent app mutation or network change.
-  Phone package runtime capability remains a GAP: Android metadata cannot read
-  private installed Termux binaries (app is not debuggable). Minimum next input
-  is the native command/version check in the sole private README; no new keys,
-  passwords or content export. If READY, proceed to first SSH pairing; if FAIL,
-  classify that actual error before changing source/network or retrying.
+  Operator has now explicitly answered 'ready' for the native package check in
+  README: PHONE_PACKAGES=READY accepted. Do not ask/repeat update/install/version
+  checks. It establishes provider availability, not SSH pairing or recovery.
+  New C slice prepares first native USB/SFTP pairing and real-phone dummy proof.
 - C download recovery: explicit source-switch authorization justified one bounded
   resume of the old failed host download. Both HTTPS files completed successfully:
   com.termux_1002.apk113,880,067 bytes SHA256
@@ -120,11 +119,11 @@ Historical evidence/docs do not override this checkpoint.
   installer change). Local private branch is docs/poco-termux-preparation7134aa8,
   clean, not automatically reset to main. Previous3a2a7dd source CI39800244103/
   job119898554537 is historical; do not manually rerun accepted tests.
-  An asynchronous question links exact private README8324aca1, requesting ONLY
-  the already-installed native command/version check and READY/error result.
-  Keep that actual missing input pending; do not request device metadata again.
-  NEXT: PHONE_PACKAGES=READY → first SSH pairing + owned USB-forward proof;
-  FAIL → classify that specific error. No blind package retry/source change.
+  That asynchronous package question is now ANSWERED=READY. Private branch for
+  the next guide slice is docs/poco-usb-pairing, based on main8324aca1.
+  NEXT: publish/check concrete pairing guide + manual experiment, start owned
+  PC session, then request only the phone bootstrap/fingerprint. No blind
+  package retry/source change or repeated device metadata needed.
   No global phone DNS/VPN change, real recovery/export or VM. The failed Play
   prep is not retroactively counted as a successful sole-guide attempt.
   Upstream storage/package evaluation and pairing/installer boundaries are now
@@ -151,6 +150,27 @@ Historical evidence/docs do not override this checkpoint.
   → POCO dummy proof. C is not closed by metadata or the Linux experiment;
   D/E/F integration and final VM remain pending. Do not invent a pairing UX or
   claim biometric/Keystore recovery from Termux private app storage.
+
+- C first-pairing implementation under review: tests/manual-android-usb.py and
+  tests/android-usb-peer.sh are a BOUNDED MANUAL DUMMY EXPERIMENT, not an installer
+  or production recovery owner. Reuse existing native hp process/socket ownership.
+  Explicit proven device selected by private metadata; private ADB server uses
+  --one-device, disabled discovery. Native loopback HTTP exposes only generated
+  public bootstrap code/key/age recipient via one no-rebind USB reverse8023.
+  This avoids new shared-storage permission, plugins, SSH password or external
+  network/DNS changes. Native Termux SSH binds127.0.0.1:48222 with a dedicated
+  generated host/client pair, config and private temporary directory. Defaults
+  and personal ~/.ssh are not changed. SFTP waits for the actual PHONE_FINGERPRINT
+  from the phone, never self-trusts ssh-keyscan. Phone session expires at15min;
+  PC experiment at30min; cleanup targets owned resources only.
+  Proposed real-phone cases: native age each direction + bytes/hash, unknown/
+  changed host and unenrolled client refusal, truncated-cipher refusal on phone,
+  interrupted SFTP client upload retains previous copy and retry. This does not
+  prove physical cable removal, Android background survival, snapshot consistency
+  or fresh reconstruction. No accepted native Linux/Drive tests rerun.
+  Local Python/bash parse PASS; local ShellCheck unavailable (no package installed
+  just for lint). Dedicated CI syntax/ShellCheck checks new files without phone
+  access. No native phone server/key/transfer has been started yet in this slice.
 
 -22Oct latest operator decisions supersede the old private-repo-only secret
   architecture. Primary focus is Android → PC and PC → Android recovery of
