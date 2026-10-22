@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-22
-Phase: FIRST FRESH RECONSTRUCTION / NATIVE FACE AUTH INTEGRATION
-Status: JOBS1–11 CONNECTED / JOB12 ACTIVE / OPERATOR ACCEPTANCE DEFERRED
+Phase: FIRST FRESH RECONSTRUCTION / PROVIDER + PRIVATE PROJECT INTEGRATION
+Status: JOBS1–12 CONNECTED / JOB13 IMPLEMENTATION ACTIVE / OPERATOR ACCEPTANCE DEFERRED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -11,6 +11,29 @@ Historical evidence/docs do not override this checkpoint.
 ### Latest execution steering — finish installation wiring before operator testing
 
 -22Oct operator: "belakangan ujinya, fokus pasang setelah sudah semua baru saya uji coba sekaligus". Defer operator Tailscale authorization and actual target/desktop acceptance until installation wiring through job15 is ready. Continue focused implementation and meaningful fixture checks; no further requests to execute acceptance tests now. Report each connected job, and distinguish implementation completion from native/final acceptance. Preserve accepted jobs1–7 evidence and reference workstation overlays. Do not claim GREEN from deferred tests.
+
+### Job12 connected; job13 active
+
+- Native IR/Howdy/PAM integration PR146 merged to the approved feature stack at
+  `e28f2826999554924c75dc0ed6f9406a39903e44`; final source head
+  `c4c30e861699acc840ea0514156cb3c0f5b2c6b5` passed its required CI. Private
+  README/input PR27 merged to main at `0acc3838fc7246bdcf99de34cde5b76a56d612e1`
+  and its exact revised-input CI passed. IR/config/model checks precede local
+  enrollment and bounded PAM activation; password fallback remains. Physical
+  face/password acceptance is deferred.
+- Job13 is in progress on `feat/reconstruction-providers` from job12 merge SHA.
+  Provider installation/auth and editor restore are split into independent
+  phases. Project names and private-file paths now compile only from the private
+  `inputs/projects.json`; incomplete differs from an explicit empty selection.
+  Sources are restricted to the two agreed private repositories. The target
+  fast-forwards its clean credentials clone before consuming updated phone
+  input. Focused project/provider/phase/source fixtures and syntax passed; PR/CI
+  publication remains pending.
+- Operator's real project selection is still unset (`selection_complete=false`);
+  do not guess repositories or private file mappings. It will fail clearly at
+  the consumer boundary and other phases continue until the private input is
+  completed. No credentials or repository file contents were copied into this
+  checkpoint.
 
 ### Job11 implementation connected — six owners; target acceptance deferred
 
@@ -21,7 +44,7 @@ Historical evidence/docs do not override this checkpoint.
 - Camera PR143 source5de2de846832d4698104a49bf6f1932793357bd0 merged6f1cd86. Exact CI39668359357/job119459299030 PASS182. It delegates models, exact RGB/IR nodes, kernel/module, idle guard and ACL/rule recovery to the unchanged native owner.
 - Caption PR144 sourcede42fcdad9515acd8cef84488f90a61eeed4031d merged7ab2acc. Exact installer CI39668581430/job119460074440 PASS. Unchanged native owner checks model size/SHA, metadata/licenses, idle state and provider CLI; no model cache/runtime replay. Physical quality/latency acceptance remains pending.
 - Private Issue25/PR26 sourced3edc4343216d096a73351eea31dcf40d6976d0b merged main; pin full de42fcd. Exact CI39668704928/job119460496151 PASS, including two new bounded capability tests. All six commands check their own capability, not merely another owner's availability. Sole README contains their sources, retry and native recovery/limits. Logs ci-blueprint-job11d/11e/11f and ci-private-job11 in job8 cache. Tracking blueprint140 remains open for deferred target acceptance.
-- NEXT job12 only: native Howdy config/browser-auth plus semantic sudo/login PAM insertion after matching IR and local face enrollment. Existing old howdy_setup enrolls before config/IR validation and lacks config deployment/recovery; replace that bounded boundary, not the PAM stack. Provider dlib model data is another native prerequisite; inspect its declared package path and use provider lifecycle, not old biometric blobs. Actual operator tests remain deferred; code/fixture work does not deploy to reference PC.
+- Historical NEXT job12 is complete at the checkpoint above; target face/password acceptance remains deferred.
 
 ### Job10 implementation connected — publication complete; native acceptance deferred
 
@@ -683,7 +706,7 @@ Fresh-reconstruction housekeeping closure on 2026-10-07:
 
 ## NEXT VALID STEP
 
-Finish commit/push/draftPR115 publication and inspect checks on exact source head; then one physical shortcut trial when operator ready, e.g. Copilot+W twice, before separate desired Super+Copilot observation. Do not activate PC mode/camera/mic/captions or force monitor attachment on operator's behalf. All selected bindings/helpme are installed; no mapping-policy question, physical probe script or alternate chord is pending. A failure should be narrowed to the actual key/runtime boundary, using new proofs rather than repeating old accepted work/media tests. Bluetooth controller and preserved helpme/AppFlowy overlays are P2 separate owners, not permission to expand scope. Caption video quality/OEM refinement remain pending after shortcut acceptance; overall clean reconstruction still unproven. No merge/reboot/full-host replay.
+Finish focused job13 publication and exact CI for independent provider phases and private project inputs, then continue to job14 startup integration and job15 sole-guide/final acceptance readiness. The actual selected project list and private mappings are intentionally not guessed while `inputs/projects.json` is incomplete. Do not run provider/operator target acceptance until all wiring is ready; do not merge unvalidated changes or mutate the reference workstation.
 
 ## PROOF REQUIRED TO CLOSE PROJECT BASELINE
 

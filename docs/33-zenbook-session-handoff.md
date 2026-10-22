@@ -2,6 +2,27 @@
 
 Diperbarui22Oktober2026. Status operasional utama tetap CURRENT_STATE.md.
 
+## Checkpoint operasional terbaru — job12 selesai, job13 sedang dipublikasikan
+
+- Job12 blueprint PR146 merged ke `fix/zenbook-caption-latency` pada merge
+  `e28f2826999554924c75dc0ed6f9406a39903e44`; source head
+  `c4c30e861699acc840ea0514156cb3c0f5b2c6b5` dan CI final lulus. Private PR27
+  merged ke `main` pada `0acc3838fc7246bdcf99de34cde5b76a56d612e1`; exact CI juga
+  lulus. Face/password fisik tetap ditunda sampai instalasi lengkap.
+- Job13 mengurai Node/NVM, Codex install/sign-in, Claude install/sign-in,
+  Neovim/Mason dan proyek menjadi fase independen. Source/proyek berasal dari
+  dua repo privat; `inputs/projects.json` membedakan pilihan belum selesai dari
+  pilihan kosong yang disengaja. Retry memperbarui clone credentials dengan
+  fast-forward tanpa menimpa perubahan lokal. Pemulihan file sumber hanya boleh
+  berasal dari `arch-credentials` atau `vault`.
+- Blueprint Issue147 dan private Issue28 melacak kerja ini. Fixture proyek,
+  fase, deskripsi sumber, dan pemeriksaan sintaks lokal lulus; PR/CI job13 masih
+  harus diselesaikan. Nilai pilihan proyek operator belum diisi dan tidak
+  ditebak. Jangan menguji provider, meminta login target, atau mengklaim GREEN
+  sebelum job14–15 dan penerimaan akhir siap.
+- Progress terhubung 12/15 (80%); ini kemajuan wiring saja, bukan kesiapan
+  workstation. Target acceptance masih NOT_PROVEN.
+
 ```text
 Lanjutkan /home/asyraf/projects/arch-blueprint-features,
 branch fix/zenbook-caption-latency, repo Asyraf2003/arch-blueprint.

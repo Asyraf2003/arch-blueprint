@@ -37,6 +37,8 @@ class SourceContract(unittest.TestCase):
         self.assertTrue(data['files_connected'])
         self.assertNotIn('fresh-file-materialization', data['assembly_pending'])
         self.assertTrue(data['services_connected'])
+        self.assertTrue(data['providers_connected'])
+        self.assertTrue(data['projects_connected'])
         self.assertTrue(data['vault_connected'])
         self.assertNotIn('two-repository-vault-recovery', data['assembly_pending'])
         self.assertNotIn('native-services', data['assembly_pending'])

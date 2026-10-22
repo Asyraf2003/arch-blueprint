@@ -42,14 +42,14 @@ install_resume
             self.assertEqual(phases[name]['status'], 'PASS')
         self.assertEqual(phases['howdy_setup']['status'], 'BLOCKED')
         self.assertNotIn('howdy_setup', called)
-        for name in ('input_adapter', 'gesture_adapter', 'providers', 'recovery_ready', 'github_projects', 'external_dependencies', 'payload_verification'):
+        for name in ('input_adapter', 'gesture_adapter', 'provider_network', 'node_provider', 'codex_provider', 'claude_provider', 'editor_providers', 'recovery_ready', 'github_projects', 'external_dependencies', 'payload_verification'):
             self.assertNotIn(name, called)
             self.assertEqual(phases[name]['status'], 'BLOCKED')
             self.assertIn('payloads', phases[name]['reason'])
 
     def test_input_failure_does_not_block_gestures_or_other_independent_owners(self):
         phases, called, _ = self.run_failure('input_adapter')
-        for name in ('gesture_adapter', 'providers', 'vault_setup', 'recover', 'github_projects', 'payload_verification'):
+        for name in ('gesture_adapter', 'node_provider', 'codex_provider', 'codex_auth', 'claude_provider', 'claude_auth', 'editor_providers', 'vault_setup', 'recover', 'github_projects', 'payload_verification'):
             self.assertIn(name, called)
             self.assertEqual(phases[name]['status'], 'PASS')
 
@@ -62,12 +62,12 @@ install_resume
         self.assertEqual(phases['github_projects']['status'], 'PASS')
 
     def test_strict_worker_never_marks_or_runs_tail_after_internal_failure(self):
-        _, _, result = self.run_failure('providers', code=1,
-                                       body='false; echo FALSE_PHASE_TAIL; done_step providers;')
+        _, _, result = self.run_failure('node_provider', code=1,
+                                       body='false; echo FALSE_PHASE_TAIL; done_step node_provider;')
         self.assertNotIn('FALSE_PHASE_TAIL', result.stdout)
 
     def test_explicit_fail_is_local_and_never_prints_command_or_secret(self):
-        phases, called, result = self.run_failure('providers', code=1,
+        phases, called, result = self.run_failure('node_provider', code=1,
                                                 body="local password=PHASE_SECRET_SENTINEL; fail 'Provider unavailable'; echo FALSE_TAIL;")
         self.assertIn('vault_setup', called)
         self.assertNotIn('PHASE_SECRET_SENTINEL', result.stdout + result.stderr + json.dumps(phases))

@@ -37,6 +37,8 @@ def describe(root=ROOT):
         'keyring_connected': not any(x in pending for x in ('iso-boot-resume', 'native-aur-local-packages', 'fresh-file-materialization', 'native-services', 'two-repository-vault-recovery', 'ssh-rclone-keyring-recovery', 'native-keyring-recovery')),
         'recovery_connected': not any(x in pending for x in ('iso-boot-resume', 'native-aur-local-packages', 'fresh-file-materialization', 'native-services', 'two-repository-vault-recovery', 'ssh-rclone-keyring-recovery', 'ssh-rclone-recovery')),
         'auth_connected': 'native-face-auth' not in pending and 'camera' in data.get('assets_connected', []),
+        'providers_connected': 'providers-and-projects' not in pending,
+        'projects_connected': 'providers-and-projects' not in pending,
         'workstation_proven': False,
         'assets_connected': data.get('assets_connected', []),
     }

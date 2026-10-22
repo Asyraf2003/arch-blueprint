@@ -71,7 +71,8 @@ def post(body):
 
 POSTBOOT_PHASES = ('packages', 'tpm_enroll', 'payloads', 'service_network', 'service_time',
                    'service_storage', 'service_power', 'service_radio', 'service_audio', 'input_adapter', 'gesture_adapter',
-                   'guest_session', 'database', 'providers', 'vault_ready', 'vault_source',
+                   'guest_session', 'database', 'provider_network', 'node_provider', 'codex_provider', 'codex_auth',
+                   'claude_provider', 'claude_auth', 'editor_providers', 'vault_ready', 'vault_source',
                    'vault_packages', 'vault_provider', 'vault_restore', 'vault_server', 'vault_tailnet',
                    'vault_backup', 'vault_client', 'vault_setup',
                    'recovery_ready', 'recovery_vault_ready', 'recovery_ssh_file', 'recovery_ssh_agent', 'recovery_ssh_auth', 'recovery_user_rclone',
@@ -611,6 +612,19 @@ class PrivateRecovery(unittest.TestCase):
                 maps.write_text(content)
                 with self.assertRaises(ValueError):
                     private.inputs(home)
+
+    def test_complete_empty_project_selection_is_supported_explicitly(self):
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            config = home / '.config/arch-blueprint'
+            config.mkdir(parents=True)
+            (config / 'projects.list').write_text('# selection-complete: true\n')
+            (config / 'private-recovery.tsv').write_text('# no private files selected\n')
+            names, mappings, _ = private.inputs(home)
+            self.assertEqual((names, mappings), ([], []))
+            private.run('none', home)
+            private.run('verify-projects', home)
+            private.run('verify', home)
 
     def test_errors_do_not_echo_provider_secret_body(self):
         result = subprocess.CompletedProcess([], 1, b'PLAINTEXT_SECRET', b'PLAINTEXT_SECRET')

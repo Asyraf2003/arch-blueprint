@@ -207,10 +207,8 @@ database() {
     bash "$REPO/scripts/setup-local-dev-db.sh" verify
     done_step database
 }
-providers() {
-    require_network
+node_provider() {
     say 'Restore NVM and the accepted Node default'
-    if has_step providers && provider_runtime; then return 0; fi
     if [[ ! -d $HOME/.nvm/.git ]]; then
         git clone https://github.com/nvm-sh/nvm.git "$HOME/.nvm"
 
@@ -224,58 +222,73 @@ providers() {
     set -u
     nvm install 24.20.0
     nvm alias default 24.20.0
-    say 'Install Codex CLI through the documented official source'
+    done_step node_provider
+}
+codex_provider() {
+    say 'Install Codex CLI using the official standalone installer'
     if ! command -v codex >/dev/null 2>&1; then
-        npm install -g @openai/codex
+        curl -fsSL https://chatgpt.com/codex/install.sh | sh
     fi
     command -v codex >/dev/null || fail 'Official Codex installer did not expose codex'
+    done_step codex_provider
+}
+codex_auth() {
+    command -v codex >/dev/null || fail 'Codex CLI installation did not complete'
     if ! codex login status >/dev/null 2>&1; then
-        say 'Authenticate Codex (browser/device flow; never paste a token into Git)'
+        say 'Sign in to Codex using the private guide; complete the displayed device flow locally'
         codex login --device-auth
     fi
+    codex login status >/dev/null 2>&1 || fail 'Codex sign-in is not complete; rerun resume after signing in'
+    done_step codex_auth
+}
+claude_provider() {
+    say "Install Claude Code using Anthropic's official native installer"
+    if ! command -v claude >/dev/null 2>&1; then
+        curl -fsSL https://claude.ai/install.sh | bash
+    fi
+    command -v claude >/dev/null || fail 'Official Claude Code installer did not expose claude'
+    done_step claude_provider
+}
+claude_auth() {
+    command -v claude >/dev/null || fail 'Claude Code installation did not complete'
+    if ! claude auth status --json >/dev/null 2>&1; then
+        say 'Sign in to Claude Code using the private guide; complete the browser flow locally'
+        claude auth login
+    fi
+    claude auth status --json >/dev/null 2>&1 || fail 'Claude sign-in is not complete; rerun resume after signing in'
+    done_step claude_auth
+}
+editor_providers() {
     say 'Restore Neovim lock and generated editor providers'
     nvim --headless '+Lazy! restore' "+luafile $REPO/scripts/installer/editor.lua"
     cmp -s "$REPO/desired/portable/nvim/lazy-lock.json" "$HOME/.config/nvim/lazy-lock.json" || fail 'Editor provider restore changed canonical lock'
-    done_step providers
+    done_step editor_providers
 }
+provider_network() { require_network; }
 github_projects() {
-    require_network
     if ! gh auth status -h github.com >/dev/null 2>&1; then
         gh auth login --hostname github.com --git-protocol https --web
     fi
     gh auth setup-git
-    local list=$HOME/.config/arch-blueprint/projects.list entry
-    if [[ ! -f $list ]]; then
-        printf '# One explicit owner/repository per line\n' > "$list"
-    fi
-    if ! grep -qvE '^[[:space:]]*(#|$)' "$list"; then
-        say 'Enter required project repositories; the list remains resumable'
-        while :; do
-            read -r -p 'Project owner/repo (blank to finish): ' entry
-            [[ -n $entry ]] || break
-            printf '%s\n' "$entry" >> "$list"
-        done
-    fi
-    local maps=$HOME/.config/arch-blueprint/private-recovery.tsv answer source path dest
-    [[ -f $maps ]] || printf '# owner/repo<TAB>source/path<TAB>projects/target/.env\n' > "$maps"
+    local credentials=$HOME/projects/arch-credentials
+    [[ -d $credentials/.git && -f $credentials/inputs/projects.json ]] || fail 'Private project input repo or inputs/projects.json is missing'
+    local credential_origin
+    credential_origin=$(git -C "$credentials" remote get-url origin)
+    case "$credential_origin" in
+        https://github.com/Asyraf2003/arch-credentials|https://github.com/Asyraf2003/arch-credentials.git|git@github.com:Asyraf2003/arch-credentials|git@github.com:Asyraf2003/arch-credentials.git) ;;
+        *) fail 'Private project input origin mismatch' ;;
+    esac
+    [[ -z $(git -C "$credentials" status --porcelain) ]] || fail 'Private project input checkout has local changes; preserve them and push through the private guide'
+    git -c credential.helper= -c 'credential.helper=!gh auth git-credential' -C "$credentials" \
+        fetch https://github.com/Asyraf2003/arch-credentials.git main:refs/remotes/origin/main
+    git -C "$credentials" merge --ff-only origin/main
+    python3 "$REPO/scripts/installer/project_inputs.py" "$credentials/inputs/projects.json" "$HOME/.config/arch-blueprint"
     python3 "$REPO/scripts/installer/private.py" projects
-    if ! grep -qvE '^[[:space:]]*(#|$)' "$maps" && ! python3 "$REPO/scripts/installer/private.py" verify >/dev/null 2>&1; then
-        read -r -p 'Type NONE if no private environment files are needed, or MAP to enter sources: ' answer
-        case "$answer" in
-            NONE) python3 "$REPO/scripts/installer/private.py" none ;;
-            MAP)
-                while :; do
-                    read -r -p 'Private source owner/repo (blank to finish): ' source
-                    [[ -n $source ]] || break
-                    read -r -p 'Committed source path: ' path
-                    read -r -p 'Destination projects/name/path (must be Git-ignored): ' dest
-                    printf '%s\t%s\t%s\n' "$source" "$path" "$dest" >> "$maps"
-                done
-                ;;
-            *) fail 'Private recovery input pending; resume when the explicit source is available' ;;
-        esac
+    if grep -qvE '^[[:space:]]*(#|$)' "$HOME/.config/arch-blueprint/private-recovery.tsv"; then
+        python3 "$REPO/scripts/installer/private.py" apply
+    else
+        python3 "$REPO/scripts/installer/private.py" none
     fi
-    python3 "$REPO/scripts/installer/private.py" apply
     local maintenance=$HOME/projects/arch-blueprint-main
     if [[ ! -e $maintenance ]]; then
         git -C "$REPO" fetch origin main
@@ -329,7 +342,11 @@ phase_dependencies() {
         vault_tailnet|vault_backup) echo vault_server ;;
         vault_client) echo 'vault_provider vault_tailnet' ;;
         vault_setup) echo 'vault_backup vault_client' ;;
-        input_adapter|gesture_adapter|providers|github_projects|external_dependencies) echo 'packages payloads' ;;
+        input_adapter|gesture_adapter|provider_network|external_dependencies) echo 'packages payloads' ;;
+        github_projects) echo 'packages payloads provider_network' ;;
+        node_provider|codex_provider|claude_provider|editor_providers) echo 'packages payloads provider_network' ;;
+        codex_auth) echo 'provider_network codex_provider' ;;
+        claude_auth) echo 'provider_network claude_provider' ;;
         recovery_ready)
             if [[ ${ARCH_BLUEPRINT_RECOVERY:-0} != 1 ]]; then echo payloads; fi
             ;;
@@ -369,7 +386,7 @@ phase_dependencies() {
 }
 phase_category() {
     case "$1" in
-        packages|package_*|files_packages_ready|providers|database|post_update_snapshot) echo PACKAGES ;;
+        packages|package_*|files_packages_ready|provider_network|node_provider|codex_provider|codex_auth|claude_provider|claude_auth|editor_providers|database|post_update_snapshot) echo PACKAGES ;;
         tpm_enroll|howdy_setup|auth_*|recover|recovery_*|keyring_*) echo SECURITY ;;
         payloads|external_dependencies|payload_verification) echo OPENBOX ;;
         services_ready|service_*) echo FEATURES ;;
@@ -486,7 +503,7 @@ install_resume() {
     trap 'provisioning_failed 130' INT
     trap 'provisioning_failed 143' TERM
     for phase in packages tpm_enroll payloads service_network service_time service_storage service_power service_radio service_audio input_adapter gesture_adapter \
-        guest_session database providers vault_ready vault_source vault_packages \
+        guest_session database provider_network node_provider codex_provider codex_auth claude_provider claude_auth editor_providers vault_ready vault_source vault_packages \
         vault_provider vault_restore vault_server vault_tailnet vault_backup vault_client vault_setup \
         recovery_ready recovery_vault_ready recovery_ssh_file recovery_ssh_agent recovery_ssh_auth recovery_user_rclone recovery_root_rclone recover \
         keyring_ready keyring_files keyring_reseal keyring_activate keyring_complete \
@@ -624,7 +641,9 @@ source_clean() {
 graphical_session() { [[ -n ${DISPLAY:-} ]] && pgrep -u "$USER" -x openbox >/dev/null; }
 provider_runtime() {
     [[ -f $HOME/.nvm/nvm.sh ]] || return 1
-    bash -c 'set +u; source "$HOME/.nvm/nvm.sh"; nvm use default >/dev/null && [[ $(node --version) == v24.20.0 ]] && codex --version >/dev/null && codex login status >/dev/null' || return 1
+    bash -c 'set +u; source "$HOME/.nvm/nvm.sh"; nvm use default >/dev/null && [[ $(node --version) == v24.20.0 ]]' || return 1
+    command -v codex >/dev/null && codex --version >/dev/null && codex login status >/dev/null 2>&1 || return 1
+    command -v claude >/dev/null && claude --version >/dev/null && claude auth status --json >/dev/null 2>&1 || return 1
     python3 "$REPO/scripts/installer/runtime.py" editor "$REPO" || return 1
 }
 acceptance_current() {
