@@ -1,15 +1,48 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-23
-Phase: ANDROID ↔ PC RECOVERY / D2 NATIVE SERVICE BARRIER PUBLISHED
-Status: VAULT NATIVE7 + OWNER31 PASS / REAL PACKAGE + WORKSTATION NOT PROVEN
+Phase: ANDROID ↔ PC RECOVERY / D2 OWNER STAGING ASSEMBLY
+Status: ASSEMBLY IMPLEMENTATION / REAL PACKAGE + WORKSTATION NOT PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — native barrier closed; owner staging integration next
+### Active boundary — owner staging assembly implementation
+
+- Current branch feat/recovery-owner-assembly starts from published PR171
+  merge5a26f10eaacb94a27087b9c7cd18a166dfebafd6. Focus: explicitly selected
+  Vault/keyring owner outputs → private stable copy → native receipt/manifest
+  validation → existing D1 candidate. Independent expected owner hashes bind
+  selection, and Vault code hashes bind to context revision's Git objects.
+  No live capture/export, native service activation, keys or VM involved.
+- Local implementation proof PASS12 native assembly cases plus affected6
+  keyring cases; Python AST and diff checks PASS. Initial blanket .git-marker
+  guard refused sandbox placeholders; native Git discriminator proved /tmp/.git
+  is not a real repo, so the guard now asks Git for actual worktree/git-dir
+  membership and still refuses real source/output Git trees. Tests cover both.
+- One new actual-owner seam PASS using pinned Git code objects only: Vault
+  0b5adbc90189b74892208cbf51557caa285d8720 and inputs4a644abed4e968f0a3f7faba4812fee82b82e461.
+  Actual native snapshot emitter/backup + keyring exporter → assembly → D1
+  create/inspect/promote → native Vault restore and dummy DB/attachment/unlock
+  bytes checked. Providers are synthetic stopped-Docker inventory and keyring
+  unlock/TTY only; no service mutation, private input or real item was read.
+  Runner tests/native-owner-assembly-integration.py SHA256
+  6352e3b71464eaf42e232b50627ea92052c7c741e348303a7896b921b9728e89.
+- Publication IN PROGRESS, Blueprint Issue172. Dedicated native-assembly CI
+  tests public synthetic receipts/native age; private-code runner is syntax/CLI
+  only there. No cross-repository read credential/private code is added to CI.
+  New recovery_staging.py supports only
+  Vault/keyring and refuses other required owners. This is not full kit
+  completeness. Keyring's existing reader gets an explicit-folder entrypoint
+  without changing its import behavior. Regression is justified for that seam.
+- NEXT VALID STEP: meaningful dummy assembly/failure proof plus affected keyring
+  tests/CI, publish focused PR and record exact source. Reuse accepted native
+  barrier/C/Drive/D1 fixtures; add integration proof only for the new seam.
+  No operator device/account input is pending.
+
+### Accepted boundary — Vault native service barrier
 
 - Progress convention accepted by operator23October: A/B/C complete =3/8 major
   recovery stages (37.5%); D is partial, then E installer → F sole guide → G

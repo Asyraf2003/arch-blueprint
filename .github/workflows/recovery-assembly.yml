@@ -1,0 +1,22 @@
+name: Native recovery owner assembly
+on:
+  pull_request:
+    paths: ['scripts/installer/recovery_staging.py', 'scripts/installer/recovery_kit.py', 'scripts/installer/keyring.py', 'tests/native-recovery-assembly.py', 'tests/native-owner-assembly-integration.py', '.github/workflows/recovery-assembly.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/installer/recovery_staging.py', 'scripts/installer/recovery_kit.py', 'scripts/installer/keyring.py', 'tests/native-recovery-assembly.py', 'tests/native-owner-assembly-integration.py', '.github/workflows/recovery-assembly.yml']
+jobs:
+  native-assembly:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native age provider
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age
+      - name: Dummy owner receipts and envelope integration
+        run: python3 -B tests/native-recovery-assembly.py
+      - name: Private-code seam runner syntax only
+        run: |
+          python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("tests/native-owner-assembly-integration.py").read_text())'
+          python3 -B tests/native-owner-assembly-integration.py --help
+      - name: Working tree remains clean
+        run: test -z "$(git status --porcelain)"
