@@ -30,7 +30,8 @@ layanan disposable dijelaskan di docs40. Gunakan proof accepted/pin owner dari
 checkpoint. Proof disposable tidak menggantikan enrollment writer produksi,
 capture nyata, keyring/item nyata atau integrasi paket sebelum consumer.
 Sambungan selected-owner ke D1 dan output keyring di luar Git ada di docs41;
-dukungan dua owner itu belum mencakup semua input kit rekonstruksi.
+kontrak tiga input owner tambahan ada di docs43. Dukungan format lima owner
+belum membuktikan kelengkapan input nyata atau kesiapan kit rekonstruksi.
 
 ## Prompt sesi berikut
 

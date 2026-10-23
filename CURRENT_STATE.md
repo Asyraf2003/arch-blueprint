@@ -1,15 +1,53 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-23
-Phase: ANDROID ↔ PC RECOVERY / D2 VAULT + KEYRING STAGING INTEGRATED
-Status: ASSEMBLY12 + PRIVATE64 PASS / FULL KIT + WORKSTATION NOT PROVEN
+Phase: ANDROID ↔ PC RECOVERY / D2 REMAINING INPUT OWNERS
+Status: INPUT-OWNER PROOF PASS / PUBLICATION PENDING / FULL KIT NOT PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — selected Vault/keyring staging published; remaining owners next
+### Active boundary — remaining input owners, dummy staging first
+
+- Branch feat/recovery-input-owners starts from published PR177 merge
+  7a450fed050a5e41a3679ff3be6e15eb098fb0de. Focus: finite validators/receipts for
+  explicitly staged credentials/recovery/projects, reuse native private check,
+  recovery mapping and project compiler, then existing private-copy assembly.
+  No live source scan/export or target consumer is introduced.
+- Staged input receipts bind selected credentials
+  revision and exact files. Native private check reads only caller-staged input
+  under selected code objects; native provider/body output is withheld. Project
+  selection_complete remains mandatory and no live DB snapshot is inferred.
+- Local new input-owner10 PASS with actual private checker Git objects pinned
+  07ac146ff9a81440b09b132e017754aace682494; same10 PASS with the explicit public
+  CI checker stub. Native age/SSH/Git/tar and D1 all-five-owner roundtrip run on
+  dummy inputs only. Affected assembly12 PASS: dispatch now imports this new
+  dependency, so that regression has decision value. No accepted Docker7,
+  transport8, envelope14 or unrelated Drive suite repeated. Strengthened
+  manifest revision/independent-selection assertions also PASS with the actual
+  checker; only this new input suite repeated for that changed test source.
+  Contract: docs43; CI will report public stub and local private proof separately.
+- Operator repository choice CLOSED: "cek aja yg punya repo" under ~/projects;
+  recover all actual repositories, deduplicating worktrees. Read-only metadata
+  inventory found26 checkouts/16 identities,15 with HEAD; one repository has no
+  commit and is not clone-ready. No input values/provider state were read.
+  Private evidence under ~/.local/state/arch-blueprint/recovery-input-owners/:
+  repository-metadata.json and projects-selection-draft.json (0600). Draft lists
+  the15 committed identities but deliberately keeps selection_complete=false:
+  non-Git data/consistency mapping remains GAP, not implicitly empty. Do not
+  silently omit the uncommitted repository or publish the private inventory.
+- Tracking Issue178; NEXT: exact CI and focused PR publication. Keep raw data/key output
+  outside Git, preserve accepted native/phone proofs. After closure derive
+  minimal real mutable-state mapping/enrollment from the private inventory.
+  No phone, real export or VM is pending; no operator side quest is pending.
+- PR179 initially failed GitGuardian on a literal dummy username/password pair
+  in the new fixture (sourcefb3d162). No real input was involved. Generate
+  disposable values per case instead; corrected source/proof/CI pending. Keep
+  the failed result explicit and do not bypass the scanner or rotate real keys.
+
+### Accepted boundary — Vault/keyring native staging
 
 - Progress: A/B/C complete =3/8 major recovery stages (37.5%); D remains partial.
   Completed D subwork: D1 envelope, native owner fixtures/barrier, selected
@@ -57,7 +95,7 @@ Historical evidence/docs do not override this checkpoint.
   Dedicated native-assembly CI
   tests public synthetic receipts/native age; private-code runner is syntax/CLI
   only there. No cross-repository read credential/private code is added to CI.
-  New recovery_staging.py supports only
+  At that accepted source, recovery_staging.py supports only
   Vault/keyring and refuses other required owners. This is not full kit
   completeness. Keyring's existing reader gets an explicit-folder entrypoint
   without changing its import behavior. Regression is justified for that seam.

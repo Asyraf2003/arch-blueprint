@@ -196,9 +196,9 @@ class Assembly(unittest.TestCase):
         with self.assertRaisesRegex(kit.KitError, 'ARTIFACT_PATH_INVALID'):
             self.create()
 
-    def test_unsupported_required_owner_and_missing_selection_refuse(self):
+    def test_unstaged_required_owner_and_missing_selection_refuse(self):
         self.ctx['required_owners'].append('credentials')
-        with self.assertRaisesRegex(kit.KitError, 'OWNER_ADAPTER_NOT_INTEGRATED'):
+        with self.assertRaisesRegex(kit.KitError, 'OWNER_EXPECTATION_INVALID'):
             self.create()
         self.ctx['required_owners'].remove('credentials')
         del self.expected['keyring']
@@ -286,7 +286,7 @@ class Assembly(unittest.TestCase):
                 '--staging', str(self.stage), '--context', str(context), '--expected-owners', str(expected),
                 '--vault-source', str(self.repo), '--recipient', self.recipients[0], '--output', str(self.candidate)]
         output = native(args).decode()
-        self.assertIn('selected Vault/keyring only', output)
+        self.assertIn('selected owners only', output)
         self.assertNotIn('DUMMY_', output)
         self.assertNotIn('/dummy/data', output)
         kit.inspect(self.candidate, self.keys[0], self.ctx)

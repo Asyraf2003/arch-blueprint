@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Validate explicitly selected native owner outputs before D1 packaging.
 
-No capture, key access, restore, promotion, transfer or installer activation.
-Only Vault/keyring are integrated here; other required owners fail closed.
+No capture, restore, promotion, transfer or installer activation.
+The selected native credentials checker reads its staged inner age identity.
+Only explicitly selected owners are read; readiness of live items remains separate.
 """
 import argparse
 import hashlib
@@ -17,8 +18,9 @@ import tempfile
 
 import keyring
 import recovery_kit as kit
+import staged_inputs
 
-SUPPORTED = {'vault', 'keyring'}
+SUPPORTED = {'vault', 'keyring'} | staged_inputs.OWNERS
 VAULT_CODE = {'scripts/backup.sh', 'scripts/snapshot.py', 'docker-compose.yml'}
 
 
@@ -109,7 +111,7 @@ def keyring_output(folder, expected_hash):
     kit.require(actual == wanted, 'KEYRING_OUTPUT_LAYOUT_INVALID')
 
 
-def validate(staging, ctx, expected, vault_source=None):
+def validate(staging, ctx, expected, vault_source=None, credentials_source=None):
     ctx = kit.context(ctx)
     selected = set(ctx['required_owners'])
     kit.require(selected <= SUPPORTED, 'OWNER_ADAPTER_NOT_INTEGRATED')
@@ -121,10 +123,12 @@ def validate(staging, ctx, expected, vault_source=None):
         vault_output(staging / 'vault', expected['vault'], vault_source, ctx['revisions']['vault'])
     if 'keyring' in selected:
         keyring_output(staging / 'keyring', expected['keyring'])
+    for owner in sorted(selected & staged_inputs.OWNERS):
+        staged_inputs.validate(owner, staging / owner, ctx, expected[owner], credentials_source)
     return ctx
 
 
-def create(staging, ctx, expected, recipients, candidate, vault_source=None):
+def create(staging, ctx, expected, recipients, candidate, vault_source=None, credentials_source=None):
     staging, candidate = outside_git(staging), outside_git(candidate)
     kit.require(staging.is_dir(), 'STAGING_MISSING')
     kit.require(not candidate.exists(), 'CANDIDATE_EXISTS')
@@ -155,7 +159,7 @@ def create(staging, ctx, expected, recipients, candidate, vault_source=None):
                 kit.require(kit.sha(target) == hashes[name], 'OWNER_STAGING_CHANGED')
         kit.require(kit.inventory(staging) == before and
                     all(kit.sha(staging / name) == checksum for name, checksum in hashes.items()), 'OWNER_STAGING_CHANGED')
-        validate(copied, ctx, expected, vault_source)
+        validate(copied, ctx, expected, vault_source, credentials_source)
         return kit.create(copied, ctx, recipients, candidate)
 
 
@@ -165,13 +169,15 @@ def main():
     parser.add_argument('--context', required=True, type=Path)
     parser.add_argument('--expected-owners', required=True, type=Path)
     parser.add_argument('--vault-source', type=Path)
+    parser.add_argument('--credentials-source', type=Path)
     parser.add_argument('--recipient', action='append', required=True)
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
     try:
         create(args.staging, kit.decode(kit.safe(args.context).read_bytes()),
-               kit.decode(kit.safe(args.expected_owners).read_bytes()), args.recipient, args.output, args.vault_source)
-        print('NATIVE_OWNER_CANDIDATE=CREATED (selected Vault/keyring only; full recovery readiness separate)')
+               kit.decode(kit.safe(args.expected_owners).read_bytes()), args.recipient, args.output,
+               args.vault_source, args.credentials_source)
+        print('NATIVE_OWNER_CANDIDATE=CREATED (selected owners only; full recovery readiness separate)')
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         tag = str(error) if isinstance(error, kit.KitError) else type(error).__name__
         print('RECOVERY_STAGING=FAIL (' + tag + ')', file=sys.stderr)
