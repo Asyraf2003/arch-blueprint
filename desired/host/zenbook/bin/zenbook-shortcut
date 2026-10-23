@@ -122,38 +122,50 @@ class Keys:
 
 
 def copilot(path):
+    # BEGIN arch-blueprint Copilot repeated press
+    # Keep watching while physical Super is held. One Copilot press/release
+    # is one candidate PC toggle. A Copilot+letter action marks selected=True
+    # and cancels only that candidate, not the whole watcher.
     with (path/'copilot.lock').open('a') as lock:
-        try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError: return
-        token=secrets.token_hex(16)
-        pending(path,lambda data: data.update(token=token,time=time.monotonic(),selected=False,pc=False))
         keys=Keys()
+        token=None
+        saw_copilot=False
         try:
-            # Start at Super press; Openbox enters the physical Copilot
-            # keychain itself, so even a fast Copilot+letter stays native.
-            seen=False
-            end=time.monotonic()+3
-            while time.monotonic()<end:
-                if pending(path,lambda data: data.get('token')!=token or data.get('selected')): return
+            while True:
                 down=keys.down()
-                seen=seen or 201 in down
-                if seen and 201 not in down and 50 not in down:
-                    if down & {133,134}:
-                        time.sleep(.015)  # Let one Copilot HID release report finish.
-                        down=keys.down()
-                        if down & {133,134} and not down & {50,201}:
-                            def request(data):
-                                if data.get('token')!=token or data.get('selected'): return False
-                                data['pc']=True; return True
-                            if pending(path,request):
-                                # W+F23 commits only inside the current keychain.
-                                # At root it is a no-op, so a consumed letter can
-                                # never turn into a late PC-mode activation.
-                                keys.press(201)
+                held_super=bool(down & {133,134})
+                copilot_down=201 in down
+                if not held_super and not copilot_down:
                     return
-                if not down & {133,134,201}: return
+                if copilot_down and not saw_copilot:
+                    saw_copilot=True
+                    token=secrets.token_hex(16)
+                    pending(path,lambda data: data.update(token=token,time=time.monotonic(),selected=False,pc=False))
+                elif saw_copilot and not copilot_down and 50 not in down:
+                    # The OEM Copilot sends Shift+Super+F23. Wait until its
+                    # synthetic Shift release is stable before deciding.
+                    time.sleep(.015)
+                    down=keys.down()
+                    if down & {133,134} and not down & {50,201}:
+                        def request(data):
+                            if data.get('token')!=token or data.get('selected'):
+                                return False
+                            data['pc']=True
+                            return True
+                        if pending(path,request):
+                            # Detached child allows subsequent Copilot taps
+                            # while the previous PC transition is in progress.
+                            # pc owns the exclusive mode lock, serializing them.
+                            subprocess.Popen([sys.executable,str(Path(__file__).resolve()),'_pc_event'],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, start_new_session=True)
+                    saw_copilot=False
                 time.sleep(.005)
-        finally: keys.close()
+        finally:
+            keys.close()
+    # END arch-blueprint Copilot repeated press
 
 
 def flag(command):
@@ -242,14 +254,23 @@ def toggle(domain):
 
 
 def run(args):
-    if len(args)!=1 or args[0] not in {*LABELS,'_super'}:
-        raise Unavailable('kontrol shortcut tidak dikenal; lihat helpme.')
-    domain=args[0]
     if pwd.getpwuid(os.getuid()).pw_name == 'guest':
         policy=json.loads(Path('/etc/arch-blueprint/guest-features.json').read_text())
-        if domain not in policy['shared_shortcut_domains']:
+        if len(args)!=1 or args[0] not in policy['shared_shortcut_domains']:
             raise Unavailable('kontrol pribadi tidak tersedia pada akun guest.')
-    path=root()
+    if args==['_pc_event']:
+        # Independent of the per-keychain pending token, which can be reset
+        # on a new tap before this subprocess reaches the dispatcher.
+        output=call(BIN/'pc','_toggle',limit=180)
+        values=re.findall(r'^PC_SHORTCUT_MODE=(ai|off)\s*$',output,re.M)
+        if len(values)!=1:
+            raise Unavailable('mode PC belum terverifikasi; periksa pc.')
+        message='PC '+('AI' if values[0]=='ai' else 'non-AI')
+        print(message); notify(message)
+        return 0
+    if len(args)!=1 or args[0] not in {*LABELS,'_super'}:
+        raise Unavailable('kontrol shortcut tidak dikenal; lihat helpme.')
+    path=root(); domain=args[0]
     if domain=='_super': copilot(path); return 0
     def select(data):
         allowed=domain!='pc' or data.get('pc') and not data.get('selected')

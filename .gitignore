@@ -19,5 +19,7 @@ core/**/etc-snapshots/**/wireguard/
 **/.swp
 **/.swo
 **/.DS_Store
+
+# Python bytecode caches are never blueprint sources
 **/__pycache__/
 **/*.pyc

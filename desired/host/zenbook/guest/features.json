@@ -18,6 +18,8 @@
     "vpn": "Operator network administration"
   },
   "private_scripts": {
+    "pc": "Owner aggregate and privileged AI services",
+    "copilot-mode-watch": "Owner PC mode keyboard watcher",
     "ds": "Personal Drive",
     "update-pc": "Repository and system maintenance",
     "maria": "Host service administration",

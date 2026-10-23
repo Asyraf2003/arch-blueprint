@@ -48,6 +48,20 @@ class BaselineTests(unittest.TestCase):
                 self.assertNotIn('zenbook-shortcut ' + domain + '<', rc)
             self.assertIn('W-S-x', rc)
 
+    def test_guest_dispatcher_rejects_private_internal_events(self):
+        source = manage.HOST / 'bin/zenbook-shortcut'
+        # The canonical executable intentionally has no .py suffix.
+        from importlib.machinery import SourceFileLoader
+        module = types.ModuleType('shortcut_contract')
+        module.__file__ = str(source)
+        with patch.object(sys, 'dont_write_bytecode', True):
+            SourceFileLoader('shortcut_contract', str(source)).exec_module(module)
+        policy = json.dumps(manage.features())
+        with patch.object(module.pwd, 'getpwuid', return_value=types.SimpleNamespace(pw_name='guest')), patch.object(Path, 'read_text', return_value=policy), patch.object(module, 'call', side_effect=AssertionError('private provider invoked')):
+            for args in (['_pc_event'], ['pc'], ['sync'], ['server']):
+                with self.assertRaisesRegex(module.Unavailable, 'pribadi'):
+                    module.run(args)
+
     def test_unknown_or_private_shortcut_is_removed_recursively(self):
         policy = manage.features()
         text = '''<openbox_config xmlns="http://openbox.org/3.4/rc"><keyboard>

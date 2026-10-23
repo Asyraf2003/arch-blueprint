@@ -1,0 +1,411 @@
+#!/usr/bin/env python3
+"""Native critical-device bypass. No DSP import, daemon, model or OS reset."""
+import fcntl,hashlib,json,os,re,select,signal,stat,subprocess,sys,tempfile,time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+BIN=Path.home()/'bin'
+CONFIG=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint'
+MODE=CONFIG/'pc-mode'
+STATE=Path(os.environ.get('XDG_STATE_HOME',str(Path.home()/'.local/state')))/'arch-blueprint/pc'
+RUNTIME=Path(os.environ.get('XDG_RUNTIME_DIR','/nonexistent'))/'arch-blueprint'
+RULE=Path('/etc/udev/rules.d/71-zenbook-camera-ai.rules')
+ASSETS=BIN/'.pc'
+DEV=Path('/dev')
+VIDEO=Path('/sys/class/video4linux')
+BOOT=Path('/proc/sys/kernel/random/boot_id')
+RULE_HASHES={'ai': '1ebc9647701e90a664202383c1c7a1d7cf3bca043c464217ead2b2c7d0071eb0', 'default': '9020d0c2108f4f96733eb0c53224a48ef62576b338330f962bd3ba2e92d4ae6a'}
+RGB='pci-0000:63:00.4-usb-0:1:1.0'
+IR='pci-0000:63:00.4-usb-0:1:1.2'
+FILTERS=('blueprint_mic_ai','blueprint_mic_ai_capture','blueprint_speaker_ai','blueprint_speaker_ai_output')
+
+class Unavailable(Exception):pass
+
+def safe(path):
+    if any(p.is_symlink() for p in (path,*path.parents)):raise Unavailable('symlink ditolak: '+str(path))
+    if path.exists() and path.stat().st_uid!=os.getuid():raise Unavailable('pemilik tidak cocok: '+str(path))
+
+def read(path,default=None):
+    safe(path)
+    return json.loads(path.read_text()) if path.exists() else default
+
+def atomic(path,data):
+    safe(path);path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+    fd,tmp=tempfile.mkstemp(prefix='.'+path.name+'.',dir=path.parent)
+    try:
+        os.fchmod(fd,0o600)
+        with os.fdopen(fd,'w') as stream:stream.write(data)
+        os.replace(tmp,path)
+    finally:Path(tmp).unlink(missing_ok=True)
+
+def boot_defaults():
+    """Set operator startup preferences once per boot, never on a query/toggle."""
+    receipt=STATE/'startup-boot';safe(receipt)
+    boot=BOOT.read_text().strip()
+    if receipt.exists() and receipt.read_text().strip()==boot:return
+    errors=[]
+    for label,args in [('kecerahan',('light','50')),('volume',('vol','50'))]:
+        try:
+            call(BIN/args[0],args[1])
+            if label=='kecerahan':
+                actual=int(call('brightnessctl','-d','amdgpu_bl1','get'))
+                maximum=int(call('brightnessctl','-d','amdgpu_bl1','max'))
+                if maximum<=0 or abs(actual-maximum/2)>1:raise Unavailable('readback bukan 50%.')
+            elif not re.fullmatch(r'Volume: 0\.50(?: \[MUTED\])?',call('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')):
+                raise Unavailable('readback bukan 50%.')
+        except Exception as exc:errors.append(label+': '+str(exc))
+    if errors:raise Unavailable('startup 50/50 belum lengkap; '+'; '.join(errors))
+    atomic(receipt,boot+'\n')
+    print('STARTUP=layar 50%, volume 50%; sekali per boot, mute dipertahankan')
+
+def mode():
+    safe(MODE)
+    value=MODE.read_text().strip() if MODE.exists() else 'ai'
+    if value not in ('ai','off','default'):raise Unavailable('pc-mode rusak; pc ai off untuk pemulihan.')
+    return 'off' if value=='default' else value
+
+def call(*args,timeout=8):
+    r=subprocess.run([str(x) for x in args],capture_output=True,text=True,timeout=timeout)
+    if r.returncode:raise Unavailable((r.stderr or r.stdout or 'provider gagal: '+str(args[0])).strip()[:350])
+    return r.stdout.strip()
+
+def unit_state(unit,user=False):
+    args=['systemctl',*(['--user'] if user else []),'show',unit,'--property=ActiveState,UnitFileState']
+    return dict(line.split('=',1) for line in call(*args).splitlines() if '=' in line)
+
+def automatic_unit(unit,enabled):
+    # Disable the automatic owner only; manual service invocation remains valid.
+    call('sudo','-n','systemctl','enable' if enabled else 'disable','--now',unit,timeout=30)
+    current=unit_state(unit)
+    if current.get('ActiveState')!=('active' if enabled else 'inactive') or current.get('UnitFileState')!=('enabled' if enabled else 'disabled'):
+        raise Unavailable('status unit belum sesuai: '+unit)
+
+def smart_wifi(enabled):
+    flag=BIN/'.wifi-smart/disabled';safe(flag)
+    if enabled:
+        flag.unlink(missing_ok=True)
+        call('systemctl','--user','enable','blueprint-wifi-smart-gate.service')
+        call('systemctl','--user','start','blueprint-wifi-smart-gate.service',timeout=20)
+        if unit_state('blueprint-wifi-smart-gate.service',True).get('UnitFileState')!='enabled':
+            raise Unavailable('gate Smart Wi-Fi belum enabled.')
+        return
+    # The existing helper checks this flag even when NM explicitly starts its
+    # gate. Write it before stopping timers; never kill an ongoing handover.
+    atomic(flag,'pc ai off\n')
+    call('systemctl','--user','stop','blueprint-wifi-smart.timer','blueprint-wifi-smart-gate.service',timeout=20)
+    end=time.monotonic()+20
+    while unit_state('blueprint-wifi-smart.service',True).get('ActiveState') in ('active','activating','deactivating'):
+        if time.monotonic()>=end:raise Unavailable('evaluasi Smart Wi-Fi masih berjalan; timer OFF, ulangi setelah selesai.')
+        time.sleep(.2)
+    if unit_state('blueprint-wifi-smart.service',True).get('ActiveState')!='inactive':
+        raise Unavailable('evaluasi Smart Wi-Fi tidak berhenti normal; review status provider.')
+    call('systemctl','--user','disable','blueprint-wifi-smart-gate.service')
+    if unit_state('blueprint-wifi-smart.timer',True).get('ActiveState')!='inactive' or unit_state('blueprint-wifi-smart-gate.service',True).get('UnitFileState')!='disabled':
+        raise Unavailable('Smart Wi-Fi belum sepenuhnya OFF.')
+
+def sync_mode(enabled):
+    if enabled:
+        call('systemctl','--user','start','drive-sync.timer')
+    else:
+        call('systemctl','--user','stop','drive-sync.timer','drive-sync.service',timeout=35)
+        if unit_state('drive-sync.service',True).get('ActiveState')=='failed':
+            call('systemctl','--user','reset-failed','drive-sync.service')
+    if unit_state('drive-sync.timer',True).get('ActiveState')!=('active' if enabled else 'inactive'):
+        raise Unavailable('timer Drive Sync belum sesuai.')
+    if not enabled and unit_state('drive-sync.service',True).get('ActiveState')!='inactive':
+        raise Unavailable('pekerjaan Drive Sync belum berhenti.')
+
+def work_mode(enabled):
+    errors=[]
+    actions=[('wallpaper',lambda:call(BIN/'wp','on' if enabled else 'off')),
+             ('Night Light',lambda:call(BIN/'malam','auto' if enabled else 'off')),
+             ('idle',lambda:call(BIN/'bat','.3' if enabled else '.1','..30' if enabled else '..10')),
+             ('Drive Sync',lambda:sync_mode(enabled)),
+             ('Smart Wi-Fi',lambda:smart_wifi(enabled)),
+             ('TaskFirst',lambda:automatic_unit('blueprint-taskfirst.service',enabled)),
+             ('backup otomatis',lambda:automatic_unit('vaultwarden-backup.timer',enabled))]
+    for label,action in actions:
+        try:action()
+        except Exception as exc:errors.append(label+': '+str(exc))
+    if errors:raise Unavailable('mode kerja belum lengkap; '+'; '.join(errors))
+    print('MODE_HARIAN=ON | wp ON, malam AUTO, sync/Smart Wi-Fi/TaskFirst/backup otomatis ON; idle 3/30 menit' if enabled else
+          'MODE_KERJA=ON | wp/malam/sync/Smart Wi-Fi/TaskFirst/backup otomatis OFF; idle 1/10 menit')
+
+def pulse(kind):return json.loads(call('pactl','-f','json','list',kind))
+
+def physical(kind):
+    candidates=[n for n in pulse(kind+'s') if n['properties'].get('device.api') in ('alsa','bluez5') and not n['name'].endswith('.monitor')]
+    current=call('pactl','get-default-'+kind)
+    chosen=next((n for n in candidates if n['name']==current),None)
+    if chosen:return chosen
+    if not candidates:raise Unavailable('perangkat fisik '+kind+' tidak tersedia.')
+    # Prefer an active native device; with no active device use the laptop ALSA.
+    return sorted(candidates,key=lambda n:(n.get('state')!='RUNNING',n['properties'].get('device.api')!='alsa',n['name']))[0]
+
+def native_audio(kind):
+    target=physical(kind);name=target['name']
+    call('pactl','set-default-'+kind,name)
+    streams='source-outputs' if kind=='source' else 'sink-inputs'
+    command='move-source-output' if kind=='source' else 'move-sink-input'
+    devices={n['index']:n['name'] for n in pulse(kind+'s')}
+    for stream in pulse(streams):
+        if devices.get(stream.get(kind),'') in FILTERS:
+            call('pactl',command,str(stream['index']),name)
+    if call('pactl','get-default-'+kind)!=name:raise Unavailable('default '+kind+' readback tidak cocok.')
+    actual=next(n for n in pulse(kind+'s') if n['name']==name)
+    if actual['mute']!=target['mute'] or actual['volume']!=target['volume']:raise Unavailable('gain/mute fisik berubah; periksa kontrol native.')
+    return name+(' | MUTED (mic/vol unmute bila diinginkan)' if actual['mute'] else ' | UNMUTED')
+
+def process(pid):
+    try:
+        p=Path('/proc')/str(pid);fields=(p/'stat').read_text().rsplit(')',1)[1].split()
+        if p.stat().st_uid!=os.getuid() or fields[0]=='Z':return None
+        return fields[19],(p/'cmdline').read_bytes().decode().rstrip('\0').split('\0')
+    except (OSError,ValueError,UnicodeError):return None
+
+def owned(info):
+    if not info:return False
+    argv=info[1]
+    scripts={'ai':('--speaker-worker',),'kbd':('_watch',),'zenbook-camera':('_watch','_capture'),'zenbook-captions':('_worker',)}
+    if len(argv)>2 and any(argv[1]==str(BIN/name) and argv[2] in actions for name,actions in scripts.items()):return True
+    return bool(len(argv)==3 and Path(argv[0]).name=='pipewire' and argv[1]=='-c' and argv[2] in [str(RUNTIME/name/'filter.conf') for name in ('ai-mic','ai-speaker')])
+
+def stop_native():
+    # Independent of feature code/model health; exact user/script/args/start +pidfd.
+    for p in Path('/proc').iterdir():
+        if not p.name.isdecimal():continue
+        pid=int(p.name);before=process(pid)
+        if not owned(before):continue
+        try:fd=os.pidfd_open(pid)
+        except ProcessLookupError:continue
+        try:
+            if process(pid)!=before:raise Unavailable('identitas worker berubah; tidak menebak PID.')
+            signal.pidfd_send_signal(fd,signal.SIGTERM)
+            if not select.select([fd],[],[],2)[0]:
+                if process(pid)!=before:raise Unavailable('identitas worker berubah saat stop.')
+                signal.pidfd_send_signal(fd,signal.SIGKILL)
+                if not select.select([fd],[],[],2)[0]:raise Unavailable('worker tidak berhenti.')
+        finally:os.close(fd)
+    if any(owned(process(int(p.name))) for p in Path('/proc').iterdir() if p.name.isdecimal()):raise Unavailable('worker eksperimen masih aktif.')
+
+def nodes():
+    result=[]
+    for p in Path('/sys/class/video4linux').glob('video*'):
+        props=dict(line.split('=',1) for line in call('udevadm','info','--query=property','--path='+str(p)).splitlines() if '=' in line)
+        if props.get('ID_VENDOR_ID')=='3277' and props.get('ID_MODEL_ID')=='0055' and props.get('ID_PATH') in (RGB,IR):
+            device=Path('/dev')/p.name;result.append(dict(path=str(device),sysfs=str(p),route=props['ID_PATH'],rdev=device.stat().st_rdev,index=(p/'index').read_text().strip()))
+    for route in (RGB,IR):
+        if sum(n['route']==route and n['index']=='0' for n in result)!=1:raise Unavailable('RGB/IR onboard tidak unik; tidak mengubah perangkat lain.')
+    return result
+
+def camera_record():
+    path=STATE.parent/'ai-camera/node.json';record=read(path,{})
+    if not record:return path,{},None
+    if not isinstance(record,dict) or record.get('uid')!=os.getuid() or record.get('script')!=str(BIN/'zenbook-camera'):
+        raise Unavailable('camera receipt bukan milik controller ini.')
+    if record.get('boot')!=BOOT.read_text().strip():return path,{},None
+    name=record.get('name','')
+    if not re.fullmatch('video[0-9]+',name):raise Unavailable('nama camera recovery salah.')
+    node=DEV/name
+    if node.exists():
+        if node.is_symlink() or not node.is_char_device() or node.stat().st_rdev!=record.get('rdev') or (VIDEO/name/'name').read_text().strip()!='Camera AI':
+            raise Unavailable('node kamera berubah; tidak menghapus device lain.')
+    return path,record,node
+
+def camera_holders(node):
+    result=[];device=node.stat().st_rdev
+    for p in Path('/proc').iterdir():
+        if not p.name.isdecimal():continue
+        try:
+            if p.stat().st_uid!=os.getuid():continue
+            for fd in (p/'fd').iterdir():
+                try:
+                    info=fd.stat()
+                    if stat.S_ISCHR(info.st_mode) and info.st_rdev==device:
+                        name=(p/'comm').read_text().strip()
+                        result.append(re.sub(r'[^\w .+-]','?',name)[:60]+' (PID '+p.name+')');break
+                except OSError:continue
+        except OSError:continue
+    return ', '.join(result)
+
+def camera_notice(node):
+    users=camera_holders(node)
+    return ('Camera AI '+str(node)+(' masih dibuka '+users if users else ' belum dilepas')+
+            '; nonaktifkan sumber Camera AI/tutup aplikasi pemakainya, lalu ulangi pc ai off.')
+
+def cleanup_camera():
+    path,record,node=camera_record()
+    if not record:return
+    info=process(record.get('pid',-1))
+    if info and info[0]==record.get('start'):raise Unavailable('owner kamera masih hidup.')
+    if node.exists():
+        call('sudo','-n','v4l2loopback-ctl','query',node)
+        try:call('sudo','-n','v4l2loopback-ctl','delete',node)
+        except Unavailable as exc:raise Unavailable(camera_notice(node)+' Detail: '+str(exc)) from exc
+        if node.exists():raise Unavailable(camera_notice(node))
+    if read(path,{})!=record:raise Unavailable('receipt kamera berubah saat recovery.')
+    path.unlink()
+
+def camera_rule(selected):
+    variants={name:ASSETS/('camera-'+name+'.rules') for name in ('ai','default')}
+    for name,p in variants.items():
+        safe(p)
+        if hashlib.sha256(p.read_bytes()).hexdigest()!=RULE_HASHES[name]:raise Unavailable('asset rule kamera tidak cocok.')
+    if RULE.is_symlink() or RULE.read_bytes() not in [p.read_bytes() for p in variants.values()]:raise Unavailable('rule kamera drift; tidak menimpanya.')
+    items=nodes();source=variants[selected]
+    # Only RGB access changes; original root-only IR/Howdy rule is retained.
+    candidate=str(RULE)+'.pc-'+str(os.getpid())
+    if Path(candidate).exists() or Path(candidate).is_symlink():raise Unavailable('candidate rule sudah ada.')
+    call('sudo','-n','install','-o','root','-g','root','-m','0644',source,candidate)
+    call('sudo','-n','mv','-fT',candidate,RULE)
+    call('sudo','-n','udevadm','control','--reload')
+    rgb=[n for n in items if n['route']==RGB]
+    for n in rgb:
+        call('sudo','-n','setfacl','-b','--',n['path'])
+        call('sudo','-n','udevadm','trigger','--action=change',n['sysfs'])
+    call('sudo','-n','udevadm','settle','--timeout=5')
+    if RULE.read_bytes()!=source.read_bytes():raise Unavailable('rule readback salah.')
+    for n in items:
+        accessible=os.access(n['path'],os.R_OK|os.W_OK)
+        expected=selected=='default' and n['route']==RGB
+        if accessible!=expected:raise Unavailable('akses kamera belum cocok: '+n['path'])
+    return 'RGB native; IR/Howdy tetap' if selected=='default' else 'RGB melalui broker AI; IR/Howdy tetap'
+
+def verify_default():
+    issues=[]
+    for kind in ('source','sink'):
+        try:
+            name=call('pactl','get-default-'+kind)
+            if physical(kind)['name']!=name:raise Unavailable('default bukan perangkat fisik.')
+            if any(n['name'] in FILTERS for n in pulse(kind+'s')):raise Unavailable('node DSP masih ada.')
+        except Exception as exc:issues.append(kind+': '+str(exc))
+    if any(owned(process(int(p.name))) for p in Path('/proc').iterdir() if p.name.isdecimal()):issues.append('worker eksperimen masih hidup')
+    try:
+        items=json.loads(call('pw-dump'))
+        if any(n.get('info',{}).get('props',{}).get('node.name') in (*FILTERS,'blueprint_live_captions') for n in items):
+            issues.append('node pemrosesan/capture eksperimen masih ada; recovery belum lengkap')
+    except Exception as exc:issues.append('graf audio: '+str(exc))
+    try:
+        if RULE.read_bytes()!=(ASSETS/'camera-default.rules').read_bytes():raise Unavailable('rule bukan default')
+        for n in nodes():
+            if os.access(n['path'],os.R_OK|os.W_OK)!=(n['route']==RGB):raise Unavailable('akses RGB/IR berbeda')
+    except Exception as exc:issues.append('kamera: '+str(exc))
+    try:
+        _,_,recorded=camera_record()
+        pending={recorded} if recorded and recorded.exists() else set()
+        # An absent/old receipt cannot certify an unexplained Camera AI node.
+        for p in VIDEO.glob('video*'):
+            if (p/'name').read_text().strip()=='Camera AI':pending.add(DEV/p.name)
+        if pending:raise Unavailable('; '.join(camera_notice(p) for p in sorted(pending)))
+    except Exception as exc:issues.append('camera-node: '+str(exc))
+    if issues:raise Unavailable('; '.join(issues))
+
+def feature_status(item):
+    label,control,prefix,args=item
+    try:
+        output=call(BIN/args[0],*args[1:],timeout=3)
+        value=next((line[len(prefix):] for line in output.splitlines() if line.startswith(prefix)),'')
+        if not value:raise Unavailable('jawaban provider tidak memiliki status yang dikenali.')
+        if prefix=='KBD=':
+            level=re.search(r'\blevel=([0-3])\b',value)
+            if not level:raise Unavailable('level lampu keyboard tidak terbaca.')
+            state=value.split()[0]
+            state='MANUAL' if state in ('OFF','MANUAL') else state
+            value=state+' | lampu='+('OFF' if level[1]=='0' else 'ON')+' | '+value.partition(' ')[2]
+        return label+' : '+control+value,False
+    except (OSError,Unavailable,subprocess.TimeoutExpired) as exc:
+        return label+' : UNAVAILABLE — '+str(exc).replace('\n',' ')[:350],True
+
+def show_status():
+    selected=mode();gaps=[]
+    print('PC_MODE='+selected)
+    # An OFF policy permits deliberate individual ON commands. Only an
+    # interrupted/legacy recovery marker claims to enforce a complete bypass.
+    if selected=='off' and MODE.exists() and MODE.read_text().strip()=='default':
+        try:verify_default();print('BYPASS=VERIFIED')
+        except Exception as exc:
+            print('BYPASS=INCOMPLETE');print('Pemulihan : UNAVAILABLE — '+str(exc));gaps.append(str(exc))
+    print('Status saat ini; tidak menyalakan fitur atau merekam kamera/mikrofon.')
+    for label,kind in [('Mic sistem','source'),('Speaker sistem','sink')]:
+        try:
+            name=call('pactl','get-default-'+kind,timeout=3)
+            target=next(n for n in pulse(kind+'s') if n['name']==name)
+            route='NATIVE' if target.get('properties',{}).get('device.api') in ('alsa','bluez5') else 'VIRTUAL'
+            print(label+' : '+route+' | '+('MUTED' if target['mute'] else 'UNMUTED')+' | '+name)
+        except (OSError,Unavailable,subprocess.TimeoutExpired,ValueError,StopIteration,KeyError) as exc:
+            print(label+' : UNAVAILABLE — '+str(exc));gaps.append(label)
+    features=[('Lampu keyboard','','KBD=',('kbd',)),('Mic AI','MANUAL | ','AI_MIC=',('ai','mic')),
+              ('Speaker AI','MANUAL | ','AI_SPEAKER=',('ai','speaker')),('Speaker OEM','BAWAAN KEDUA MODE | ','AUDIO=',('audio',)),
+              ('Kamera AI','MANUAL | ' if selected=='off' else 'OTOMATIS SAAT DIPAKAI | ','AI_CAMERA=',('ai','kamera')),
+              ('Bingkai kamera','MANUAL | ','AI_FRAMING=',('ai','bingkai')),('Kontak mata','MANUAL | ','AI_EYE=',('ai','mata')),
+              ('Teks audio','MANUAL | ','AI_CAPTIONS=',('ai','teks'))]
+    with ThreadPoolExecutor(max_workers=len(features)) as pool:
+        for line,failed in pool.map(feature_status,features):
+            print(line)
+            if failed:gaps.append(line)
+    print('Awal mode AI : keyboard AUTO; Camera AI sesuai pemakai (blur ON); efek AI manual OFF; tuning OEM ON.')
+    if selected=='off':print('Otomatis kritikal OFF; fitur individual tetap boleh dinyalakan manual.')
+    print('SUPER + Copilot : berganti mode harian AI / mode kerja non-AI\nMode kerja : otomatisasi tambahan OFF, idle 1/10 menit, tuning OEM tetap ON\nMode harian : otomatisasi normal ON, idle 3/30 menit, efek AI manual OFF\nMode tersimpan melewati startx/reboot; tanpa marker bawaan AI.\nBackup manual tetap tersedia; Wi-Fi/native audio/gesture/SSH/Tailscale/Vaultwarden tetap.\nFitur lainnya : pc-health --features')
+    if gaps:raise Unavailable('status belum lengkap; lihat rincian di atas.')
+
+def default_mode(announce=True):
+    atomic(MODE,'default\n') # fail closed before quiescing any experiment
+    errors=[]
+    for args in (('ai','teks','off'),('ai','mic','off'),('ai','speaker','off'),('kbd','off'),('zenbook-camera','stop')):
+        try:call(BIN/args[0],*args[1:],timeout=9)
+        except (OSError,Unavailable,subprocess.TimeoutExpired):pass # independent native path below verifies outcome
+    for label,action in [('worker',stop_native),('camera-node',cleanup_camera),('mic',lambda:native_audio('source')),('speaker',lambda:native_audio('sink')),('kamera',lambda:camera_rule('default'))]:
+        try:
+            result=action()
+            if announce:print(label.upper()+'='+str(result or 'STOPPED'))
+        except Exception as exc:errors.append(label+': '+str(exc))
+    # OEM tuning is native baseline intent in both modes, not an AI effect.
+    try:call(BIN/'audio','on',timeout=9)
+    except Exception as exc:errors.append('tuning OEM: '+str(exc))
+    try:verify_default()
+    except Exception as exc:errors.append(str(exc))
+    if errors:raise Unavailable('AI OFF dipilih; pemulihan belum lengkap: '+'; '.join(errors))
+    atomic(MODE,'off\n')
+    if announce:
+        print('PC_MODE=off | VERIFIED; mic/speaker native, kamera RGB native, keyboard F4 manual; tuning OEM ON')
+
+def ai_mode():
+    mode() # reject an invalid policy before enabling anything
+    # The same fresh start for explicit pc ai and the startx hook. Retire any
+    # earlier manual effects before starting only the existing automatic owners.
+    default_mode(announce=False)
+    try:
+        camera_rule('ai')
+        atomic(MODE,'ai\n')
+        call(BIN/'kbd','on',timeout=10);call(BIN/'zenbook-camera','start',timeout=10)
+    except (Exception,KeyboardInterrupt) as exc:
+        try:default_mode(announce=False)
+        except (Exception,KeyboardInterrupt) as recovery:
+            raise Unavailable('awal eksperimen gagal: '+str(exc)+'; pemulihan DEFAULT belum lengkap: '+str(recovery)) from exc
+        raise Unavailable('awal eksperimen gagal: '+str(exc)+'; kembali ke pc ai off (VERIFIED).') from exc
+    print('PC_MODE=ai | awal sesi eksperimen; keyboard AUTO, Camera AI otomatis saat dipakai (blur ON)')
+    print('MANUAL=OFF | AI mic/speaker, teks, bingkai, mata; tuning OEM ON di kedua mode')
+
+def run(args):
+    if args not in ([],['ai','off'],['ai'],['_session'],['_toggle']):raise Unavailable('gunakan pc untuk status; SUPER + Copilot untuk mode.')
+    if not args:
+        show_status();return
+    safe(STATE);STATE.mkdir(parents=True,exist_ok=True,mode=0o700)
+    lock=STATE/'lock';safe(lock)
+    with lock.open('a') as stream:
+        fcntl.flock(stream,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        toggle_off=args==['_toggle'] and (mode()=='ai' or MODE.exists() and MODE.read_text().strip()=='default')
+        action=default_mode if args==['ai','off'] or args==['_session'] and mode()=='off' or toggle_off else ai_mode
+        errors=[]
+        # Work preferences follow the final selected mode after critical
+        # fallback. A broken independent owner must not skip the other owners.
+        startups=[action,lambda:work_mode(mode()=='ai')]
+        if args==['_session']:startups.append(boot_defaults)
+        for startup in startups:
+            try:startup()
+            except Exception as exc:errors.append(str(exc))
+        if errors:raise Unavailable('; '.join(errors))
+        if args==['_toggle']:print('PC_SHORTCUT_MODE='+mode())
+
+if __name__=='__main__':
+    try:run(sys.argv[1:])
+    except (Exception,KeyboardInterrupt) as exc:print('UNAVAILABLE: '+str(exc),file=sys.stderr);sys.exit(1)
