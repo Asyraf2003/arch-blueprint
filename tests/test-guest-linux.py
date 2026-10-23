@@ -8,6 +8,7 @@ The privileged path binds synthetic account databases, never changes host accoun
 import ctypes as C
 import ctypes.util
 import json
+import importlib.util
 import os
 from pathlib import Path
 import secrets
@@ -53,6 +54,10 @@ class LinuxTests(unittest.TestCase):
         (self.baseline / 'clean').write_text('baseline')
         original_run = session.run
         def native_run(*args, **kwargs):
+            if not full_uid_mapping() and args[0].endswith('/mount'):
+                # Unprivileged tmpfs mounts cannot use noswap. Production and
+                # privileged CI retain it; this fixture only tests data lifetime.
+                args = tuple(value.replace(',noswap,', ',') for value in args)
             command = args[0]
             if command.startswith('/usr/bin/') and not Path(command).exists():
                 command = shutil.which(Path(command).name) or command
@@ -66,7 +71,8 @@ class LinuxTests(unittest.TestCase):
                         patch.object(session, 'BASELINE', self.baseline), patch.object(session, 'run', side_effect=backend),
                         patch.object(session, 'guest_processes', return_value=[]),
                         patch.object(session, 'trusted', side_effect=self.trusted_fixture),
-                        patch.object(session, 'firewall_ready'), patch.object(session, 'private_sockets')]
+                        patch.object(session, 'firewall_ready'), patch.object(session, 'private_sockets'),
+                        patch.object(session, 'temporary_roots', return_value=['/tmp', '/var/tmp', '/dev/shm'])]
         for item in self.patches:
             item.start()
             self.addCleanup(item.stop)
@@ -316,6 +322,14 @@ session.main()
             result = subprocess.run([sys.executable, '-c', body, str(endpoint)], user=uid, group=uid,
                                     extra_groups=[], capture_output=True)
             self.assertEqual(result.returncode == 0, permitted)
+
+    def test_private_bluetooth_bus_denies_persistent_mutations(self):
+        if not full_uid_mapping():
+            self.skipTest('second UID requires privileged isolated CI')
+        spec = importlib.util.spec_from_file_location('host_proof', REPO / 'tests/verify-guest-host.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.verify_bluetooth_policy(REPO / 'desired/host/zenbook/guest/80-arch-guest-bluetooth.conf', username='nobody')
 
 
 def full_uid_mapping():

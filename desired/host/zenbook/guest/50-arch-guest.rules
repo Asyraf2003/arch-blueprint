@@ -1,6 +1,8 @@
 // Local guest may use ordinary network/hardware controls, never admin auth.
 polkit.addRule(function(action, subject) {
     if (subject.user !== "guest") return;
+    if (subject.local && subject.active && action.id === "org.archblueprint.guest.bluetooth")
+        return polkit.Result.YES;
     var ordinary = [
         "org.freedesktop.NetworkManager.enable-disable-wifi",
         "org.freedesktop.NetworkManager.wifi.scan",

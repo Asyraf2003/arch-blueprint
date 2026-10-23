@@ -1,8 +1,8 @@
 # Ephemeral guest — Arch/Openbox
 
-Guest memakai paket aplikasi sistem yang sama. HOME, browser, download, cache dan konfigurasi runtime terpisah dari `asyraf`. Source baseline berasal dari repository; tidak mengambil HOME, credential, private user service atau symlink konfigurasi operator.
+Akun `guest` sudah diprovision pada host, dengan password pilihan pemilik melalui input tersembunyi. Aplikasi memakai instalasi sistem yang sama. HOME, browser, cache, Downloads dan konfigurasi runtime guest terpisah dari operator dan dibuang sebelum sesi berikutnya diterima. Tidak ada password plaintext, token, SSH key atau profil login operator dalam source/baseline.
 
-## Entry point
+## Apply, verify, reset dan rollback
 
 ```sh
 bash scripts/setup-guest.sh apply
@@ -11,57 +11,59 @@ bash scripts/setup-guest.sh reset
 bash scripts/setup-guest.sh rollback
 ```
 
-Apply pertama meminta password pilihan pemilik melalui prompt tersembunyi. Replay mempertahankan password aktif. Root/bootstrap dapat memakai `python3 desired/host/zenbook/guest/manage.py apply --password-stdin` melalui FD private; jangan menaruh nilai password dalam command/history. Password tidak masuk source, argv, baseline atau journal. Guest tidak boleh merotasi password akun permanennya; root tetap dapat memakai native password tools.
+Apply adalah entry point tunggal. Prasyarat paket: `python nftables acl pam systemd util-linux networkmanager openbox xorg-xinit polkit bluez-utils dbus`, aplikasi desktop baseline yang sudah terpasang, serta akses root melalui sudo. Paket yang hilang dilaporkan tanpa menjalankan upgrade diam-diam; bila perlu gunakan transaksi penuh `pacman -Syu --needed`. Tidak ada instalasi aplikasi kedua untuk guest.
 
-Prasyarat: Arch, root melalui sudo, paket `python nftables acl pam systemd util-linux networkmanager openbox xorg-xinit`, dan paket aplikasi desktop yang sudah dipakai operator. Wrapper melaporkan paket yang hilang, tanpa upgrade sistem otomatis. Jika diperlukan, pasang melalui transaksi penuh `pacman -Syu --needed` terlebih dahulu. Tidak ada instalasi aplikasi kedua untuk guest.
+Provisioning pertama dan apply setelah rollback meminta password pilihan pemilik melalui prompt tersembunyi. Replay mempertahankan password aktif. Bootstrap root dapat memakai `python3 desired/host/zenbook/guest/manage.py apply --password-stdin` dengan FD private; nilainya tidak menjadi argv, log, file canonical, baseline atau journal. Guest tidak boleh mengganti password akun permanennya; root tetap dapat merotasinya melalui provider native.
 
-Login guest dilakukan pada TTY lokal. Profile menjalankan `exec startx`, sehingga keluar Openbox juga logout TTY. Gunakan `Super+Shift+X` atau menu Guest → Logout. SSH dan su/runuser ke guest ditolak oleh account gate; tidak ada sudo atau supplementary group guest.
+Login dari TTY lokal menjalankan `exec startx`; keluar Openbox juga logout TTY. Gunakan `Super+Shift+X` atau menu Guest → Logout. Account gate hanya menerima `login` lokal dan `systemd-user`, bukan SSH/su/runuser. Guest tidak mendapat supplementary group, sudo, SSH/GitHub agent, Drive timer, private provider atau administrasi service.
 
-Setelah provisioning pertama, host `reconcile.sh apply/verify` dan `update-pc` meregenerasi/memeriksa guest yang sudah enabled. Apply menolak guest aktif. Provisioning pertama tetap eksplisit karena membutuhkan password eksternal. Installer yang masih ada di branch terpisah tidak digabung atau diubah; command di atas adalah entry point yang dapat dipanggil assembly installer.
+Apply menolak guest aktif. Setelah provisioning pertama, host `reconcile.sh apply/verify` dan `update-pc` merekonsiliasi guest yang enabled. Entry point installer yang masih berada di branch terpisah tidak dipindah; assembly installer dapat memanggil command apply di atas setelah paket tersedia.
 
-## Lifecycle dan failure recovery
+Rollback menolak guest aktif, membersihkan runtime guest, mengunci akun dan mengganti shell ke nologin sebelum mengembalikan PAM serta menghapus policy/unit/helper/firewall/baseline guest. UID tetap disimpan terkunci untuk mencegah reuse. Backup/journal root 0600 berada di `/var/lib/arch-blueprint/guest/`, tanpa shadow/password. Edit manual pada file managed menyebabkan penolakan, bukan ditimpa. Rollback dapat diulang dan apply dapat dipakai kembali. Helper startup desktop umum tetap tersedia karena dimiliki boundary shared dan dipakai operator, bukan oleh akun guest.
 
-Disk `/home/guest` kosong, root-owned mode `000`. PAM menyiapkan tmpfs **sebelum** `session include system-local-login`, sehingga user manager systemd dan aplikasi D-Bus melihat HOME yang sama. Native PAM guard melewati helper sepenuhnya untuk akun selain guest; helper guest yang hilang tidak menutup login operator. Native auth, Howdy dan nologin anchor dipertahankan.
+## Lifecycle dan gagal aman
 
-Helper root `/usr/local/libexec/arch-guest-session` memakai flock `/run/arch-guest` dan lease PID/start-time login. Satu sesi guest diperbolehkan. Sebelum login baru diterima, helper memeriksa logind, firewall dan ACL socket, menghentikan hanya user manager guest yang tidak lagi memiliki sesi aktif, serta membersihkan orphan dengan PID fd dan UID check. Tidak ada global kill, restart logind, atau forced/lazy unmount.
+Disk `/home/guest` kosong, root-owned mode `000`. PAM menyiapkan HOME **sebelum** `session include system-local-login`, sehingga user manager dan aplikasi D-Bus melihat tmpfs yang sama. `pam_succeed_if` melewati hook untuk akun lain; helper guest yang hilang tidak menutup login operator. Native auth, Howdy, nologin dan password anchor tetap dipertahankan. Helper privileged menjalankan Python isolated (`-I`).
 
-HOME lama di-unmount normal. Tmpfs baru memakai `nosuid,nodev`, batas 50% RAM dan 256k inode. Baseline root-owned disalin sebelum kepemilikan HOME diserahkan kepada guest. Kegagalan seed → unmount dan disk HOME tetap tertutup. Logind tidak dapat diperiksa, mount asing, proses yang belum mati, file tak dikenal pada disk HOME, atau symlink/pemilik baseline yang salah → login/reset ditolak. Tidak menghapus data ketika sesi guest aktif.
+Helper root `/usr/local/libexec/arch-guest-session` memakai flock `/run/arch-guest` serta lease PID/start-time login. Login paralel ditolak. Sebelum menerima login baru, helper memeriksa logind, nft dan ACL; menghentikan hanya manager guest yang sudah tidak memiliki borrower session; lalu membersihkan orphan melalui PID fd dan UID check. Manager-class logind bukan sesi borrower. Tidak ada global kill atau restart logind.
 
-Close hanya berwenang atas lease login yang cocok. Jika logind masih menyatakan sesi aktif ketika close hook dipanggil, cleanup ditunda; login berikutnya harus menyelesaikannya sebelum diterima. File milik guest pada `/tmp`, `/var/tmp`, `/dev/shm`, dan profil NetworkManager yang eksklusif `user:guest` juga dibersihkan. File dan profil operator tidak dipilih.
+Normal unmount diikuti tmpfs baru dengan `nosuid,nodev,noswap`, batas 50% RAM dan 256k inode. Baseline root-owned disalin sebelum HOME diserahkan ke guest. Seed gagal → unmount dan disk HOME tetap tertutup. Logind yang tidak dapat diperiksa, mount asing, proses yang belum mati, disk HOME tak dikenal atau baseline tidak terpercaya → penolakan. PAM/user-manager guest membatasi core dump ke nol agar memori credential tidak disimpan di luar HOME.
 
-Reboot/power loss tidak bergantung pada script shutdown: tmpfs tidak menjadi disk HOME pada boot berikutnya. Tidak ada lingering guest. Semantik ini mengikuti [tmpfs](https://man.archlinux.org/man/tmpfs.5.en) dan [pam_exec](https://man.archlinux.org/man/pam_exec.8.en). Namespace HOME khusus PAM saja tidak digunakan karena user manager systemd berada di luar namespace login tersebut.
+Close hanya berwenang atas lease login yang cocok. Jika PAM/login masih memegang HOME atau native session masih menutup, cleanup ditunda sambil menyelesaikan teardown PAM; login berikutnya wajib menyelesaikan reset secara sinkron. Tidak ada penghapusan HOME sesi guest yang masih aktif dan tidak ada forced/lazy unmount. Reset juga membersihkan file UID guest pada `/tmp`, `/var/tmp`, `/dev/shm`, native mail/lock spools, dan profil NetworkManager yang eksklusif `user:guest`. Profil/file operator tidak dipilih.
 
-## Shared/private dan isolasi
+Reboot/power loss tidak bergantung pada script shutdown: tmpfs tidak dapat menjadi disk HOME lama pada boot berikutnya dan tidak memakai swap. Tidak ada lingering guest. Semantik mengikuti [tmpfs](https://man.archlinux.org/man/tmpfs.5.en) dan [pam_exec](https://man.archlinux.org/man/pam_exec.8.en). Namespace HOME per PAM saja tidak digunakan karena user manager systemd berada di luar namespace login tersebut.
 
-`desired/host/zenbook/guest/features.json` mengklasifikasikan script, file dan command. Semua script canonical harus diberi klasifikasi; script baru tanpa klasifikasi membuat build gagal. Tambahkan fitur SHARED sekali pada source canonical dan manifest; baseline dibuat otomatis, bukan source kedua yang diedit manual.
+## Shared/private dan layanan
 
-Generator memakai `openbox/rc.xml` canonical dan membuang Execute keybind yang tidak diizinkan, termasuk nested keychain dan private dispatcher domain. Window/workspace controls, launcher aplikasi, screenshot, audio/brightness OSD, wallpaper, emoji, Touchégg, Alacritty dan Dunst memakai source umum. Menu guest tidak membaca menu personal. `secure-launch` memilih identitas UID nyata; jalur biometrik operator dan flag Brave Vulkan tetap dipertahankan. Path runtime memakai HOME masing-masing.
+`guest/features.json` mengklasifikasikan script, file dan command. Script canonical baru tanpa klasifikasi membuat build gagal. Tambah source dan deklarasi SHARED sekali; baseline dihasilkan otomatis. `openbox/autostart-shared` adalah satu source startup umum untuk kedua profil, dipublikasikan sebagai `/usr/local/libexec/arch-blueprint-openbox-shared` oleh deployment native. Wrapper masing-masing hanya menambahkan lifecycle/private policy miliknya. Tidak ada dua salinan common startup yang dipelihara manual.
 
-Drive, vault/backup, GitHub/SSH, administrasi database, maintenance repository dan aggregate PC/AI operator tidak diberikan. HOME operator harus tetap miliknya dengan mode `0700`; apply menolak invariant yang berbeda. Tidak ada penyalinan NVM, token, browser profile atau private service.
+Generator memakai `openbox/rc.xml` canonical, membuang private Execute keybind termasuk nested keychain, dan mempertahankan workspace/window controls. Terminal, browser, launcher umum, screenshot, audio/brightness OSD, wallpaper, emoji, Touchégg, Alacritty dan Dunst memakai source umum. `secure-launch` memilih UID nyata; operator tetap mendapat biometric gating dan Brave Vulkan. Path command memakai HOME masing-masing. Tidak ada copy/symlink seluruh HOME, bin atau config operator.
 
-Tabel nft khusus `inet arch_guest` menolak traffic UID guest ke alamat lokal host, termasuk localhost dan IP LAN host, IPv4/IPv6. Internet/layanan remote tetap dapat digunakan. Tabel firewall lain tidak di-flush. Direktori Unix socket MariaDB/PostgreSQL/PHP-FPM memiliki ACL deny khusus guest; apply langsung tanpa restart service, dan unit ExecStartPre memulihkannya pada start berikutnya. Polkit guest menolak administrasi/pembacaan secret sistem dan mengizinkan kontrol sesi/hardware biasa serta koneksi Wi-Fi miliknya. Aturan mengikuti [nft](https://man.archlinux.org/man/nft.8.en) dan [JSON schema](https://man.archlinux.org/man/libnftables-json.5.en).
+Drive, vault/backup, GitHub/SSH, administrasi database, maintenance repository serta aggregate PC/AI operator tidak masuk guest. HOME operator harus tetap miliknya dengan 0700. Tabel nft khusus `inet arch_guest` menolak UID guest menuju alamat lokal host, IPv4/IPv6, termasuk localhost dan IP LAN host. Internet/layanan remote tetap tersedia. Tabel lain tidak di-flush. Direktori Unix socket database mendapat ACL deny khusus guest, diterapkan tanpa restart dan dipulihkan oleh service ExecStartPre. Sintaks mengikuti [nft](https://man.archlinux.org/man/nft.8.en) dan [JSON schema](https://man.archlinux.org/man/libnftables-json.5.en).
 
-## Rollback
+**Keputusan pemilik:** guest tidak boleh pair/trust/remove Bluetooth. System-bus policy juga menolak agent registration, property writes dan direct connect yang dapat memulai pairing. Kontrol sementara menggunakan action Polkit khusus dan helper pkexec dengan argumen terbatas: on/off atau connect/disconnect ke device yang sudah paired. Hanya guest lokal aktif yang mendapat action tersebut. Tidak ada grant sudo atau systemd manage-units; operator memakai jalur semula. Pairing/credential Bluetooth operator tetap utuh.
 
-Rollback menolak guest aktif, membersihkan runtime guest, lalu mengunci akun dan mengganti shell ke nologin **sebelum** mengembalikan PAM asli dan menghapus helper/policy/unit/firewall/baseline. Akun/UID disimpan terkunci untuk menghindari UID reuse. Backup/journal root mode `0600` di `/var/lib/arch-blueprint/guest/` tidak berisi shadow/password. Edit manual pada file managed menyebabkan rollback berhenti, bukan ditimpa. Rollback dapat diulang; apply sesudahnya membuka shell dan meminta password melalui jalur eksternal.
+## Proof otomatis dan host
 
-## Proof dan keterbatasan
+`python3 tests/test-guest.py`: 34 kontrak, termasuk baseline, private filtering, PAM, complete apply/reapply/verify/rollback/reapply, secret input, active-session refusal, delayed/busy close, crash recovery, PID reuse, sudo denial, Bluetooth helper validation dan Polkit scope.
 
-`python3 tests/test-guest.py`: deterministic baseline, private filtering, PAM anchors, provisioning penuh berulang, external password, journal tanpa secret, rollback/reapply, reservation/login paralel, active-session refusal, delayed close, orphan, crash/partial seed dan provider failure.
+`sudo unshare --mount --net --pid --fork --mount-proc python3 tests/test-guest-linux.py --inside`: 8 tes kernel/native PAM/nft/Unix ACL/private D-Bus pada fixture disposable. Account database/mount/network fixture terisolasi; sistem tidak dimatikan untuk simulasi power loss. Enam suite operator menambahkan 59 regresi: total **101 tests**. CI juga memeriksa ShellCheck, Bash syntax, unit systemd dan pilot candidates. [PR #180](https://github.com/Asyraf2003/arch-blueprint/pull/180) memuat hasil check revisi final; run 39926887356 adalah proof historis revisi 95-test sebelum host fixes.
 
-`python3 tests/test-guest-linux.py`: actual tmpfs mount/unmount, recovery dan simulasi power loss dengan keluar namespace tanpa close hook. CI privileged memakai mount/PID/network namespace disposable untuk native PAM password/session, UID guest terpisah, file/browser-state fixture, penolakan baca operator, login ulang, bypass PAM operator ketika helper hilang, serta nft kernel dengan server localhost. Logind/systemd dimodelkan karena fixture tidak mem-boot systemd; ini bukan bukti desktop/hardware Arch fisik.
+Proof pada host dapat diulang dengan:
 
-Sandbox lokal memblokir sudo, host systemd bus, nft netlink dan pemetaan UID kedua. Akun guest/password/PAM host belum diaktifkan. Status CI/final ada di CURRENT_STATE. Jangan menganggap unit/mock PASS sebagai login fisik atau hardware GREEN.
+```sh
+sudo python3 tests/verify-guest-host.py --xvfb /path/to/Xvfb
+```
 
-Proof host setelah apply: login guest pada TTY kosong, buka browser, buat file Downloads, logout Openbox, login ulang dan pastikan data/profil hilang. Periksa session/profile `asyraf` tetap normal. Reboot proof dilakukan pada jadwal reboot biasa; simulasi namespace cukup untuk power loss tanpa mematikan perangkat paksa. Tes tidak me-reboot, logout operator atau mengubah paket host.
+Password memakai prompt tersembunyi. Harness membuat transient service root untuk memakai PAM `login` dan manager guest nyata, lalu menjalankan Openbox/Brave/aplikasi yang sudah ada pada display virtual terpisah. Ia tidak mengganti VT atau menghentikan operator. Dua sesi berturut-turut menguji profile browser, Downloads, perubahan config dan mail spool; semuanya hilang ketika sesi kedua mulai. Reset aktif ditolak; noswap/core=0, wallpaper, shortcut terminal/file manager dan secure launcher diperiksa. D-Bus policy diuji pada bus private tanpa mengubah radio/perangkat fisik. Tanpa `--xvfb`, browser memakai mode headless.
 
-Batas nyata: HOME memakai RAM dan dapat memakai swap bila kemudian diaktifkan; HOME lama tetap tidak digunakan setelah boot. Ekspor sengaja ke USB/cloud di luar lifecycle HOME. Perangkat Wi-Fi/Bluetooth merupakan resource host bersama; pairing Bluetooth tersimpan oleh daemon sistem, bukan profil HOME. NumberPad custom/AI saat ini memerlukan grup input/i2c/uinput atau sudo operator dan belum diberikan kepada guest dengan privilege tambahan; touchpad dan hardware umum memakai jalur seat/provider native. NumberPad guest dan semua interaksi hardware fisik tetap belum terverifikasi.
+Host menggunakan temporary Xvfb dari paket resmi Arch `xorg-server-xvfb` 21.1.25-2, cocok dengan Xorg terpasang; signature diperiksa memakai `pacman-key --verify` sebelum ekstraksi. Paket aplikasi/desktop host tidak diinstal ulang. Untuk mengulang proof GUI, gunakan Xvfb yang sudah terpasang atau unduh paket melalui URL `pacman -Sp --print-format '%l' xorg-server-xvfb`, periksa `.sig` dengan keyring Arch, lalu ekstrak executable sementara. Ini test fixture, bukan desired aplikasi kedua.
 
-## Bukti delivery
+Hasil/screenshot berada di `/var/lib/arch-blueprint/guest/host-proof/`; report tidak berisi password. Host apply berulang, rollback dua kali, reapply, PAM account operator, UID firewall dan Unix ACL lulus. Hash lima file konfigurasi live operator tetap sama dan sesi seat0/browser operator tetap berjalan. [Issue #174](https://github.com/Asyraf2003/arch-blueprint/issues/174) menyimpan sisa acceptance fisik.
 
-[CI 39926177883](https://github.com/Asyraf2003/arch-blueprint/actions/runs/39926177883) pada head fungsional `b3e1d7d` lulus seluruh 95 tests: 29 kontrak guest, 7 integrasi kernel/PAM/nft/Unix ACL, dan 59 regresi operator. ShellCheck, Bash syntax, validasi unit systemd dan pilot candidate juga PASS. Ini tetap terpisah dari aktivasi/proof desktop fisik. [Issue #174](https://github.com/Asyraf2003/arch-blueprint/issues/174) melacak acceptance host; perubahan dikirim melalui [PR #180](https://github.com/Asyraf2003/arch-blueprint/pull/180).
+Batas bukti: login PAM dan desktop virtual host sudah terbukti; perpindahan VT guest, hardware aktif (audio/brightness/radio), dan normal reboot belum dipaksakan. Bluetooth class/controller tidak diekspos saat kebijakan radio OFF yang sudah ada berlaku. NumberPad custom/AI yang memerlukan privilege operator tidak diberikan dengan grup/sudo tambahan. Ekspor sengaja ke USB/cloud berada di luar lifecycle HOME. Snapshot proof berisi data uji, bukan sesi akun pihak ketiga. Tidak ada force shutdown, reboot, reset profil atau logout operator yang dilakukan.
 
-File yang dibuat/diubah pada changeset ini:
+## File dibuat/diubah
 
 ```text
 .github/workflows/guest.yml
@@ -78,14 +80,20 @@ desired/host/zenbook/bin/zenbook-shortcut
 desired/host/zenbook/desktop/rofi/emoji-grid.rasi
 desired/host/zenbook/guest/50-arch-guest.rules
 desired/host/zenbook/guest/70-arch-guest-uaccess.rules
+desired/host/zenbook/guest/80-arch-guest-bluetooth.conf
+desired/host/zenbook/guest/99-arch-guest.conf
 desired/host/zenbook/guest/arch-guest-firewall.service
 desired/host/zenbook/guest/autostart
 desired/host/zenbook/guest/bash_profile
 desired/host/zenbook/guest/bashrc
+desired/host/zenbook/guest/bluetooth-device
 desired/host/zenbook/guest/features.json
 desired/host/zenbook/guest/manage.py
+desired/host/zenbook/guest/org.archblueprint.guest.bluetooth.policy
 desired/host/zenbook/guest/session.py
 desired/host/zenbook/guest/xinitrc
+desired/host/zenbook/openbox/autostart
+desired/host/zenbook/openbox/autostart-shared
 desired/host/zenbook/openbox/rc.xml
 desired/host/zenbook/reconcile.sh
 desired/host/zenbook/wallpaper/black.ppm
@@ -97,4 +105,5 @@ scripts/setup-guest.sh
 tests/test-guest-linux.py
 tests/test-guest.py
 tests/test-zenbook-kbd-osd-watcher.py
+tests/verify-guest-host.py
 ```

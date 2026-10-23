@@ -6,7 +6,7 @@ case ${1:-} in
     apply|verify|rollback)
         [[ $# == 1 ]] || exit 64
         if [[ $1 == apply ]]; then
-            for package in python nftables acl pam systemd util-linux networkmanager openbox xorg-xinit; do
+            for package in python nftables acl pam systemd util-linux networkmanager openbox xorg-xinit polkit bluez-utils dbus; do
                 pacman -Q "$package" >/dev/null || {
                     echo "ERROR: missing system package: $package (install with pacman -Syu --needed)" >&2
                     exit 1

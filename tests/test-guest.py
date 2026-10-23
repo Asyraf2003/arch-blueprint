@@ -124,6 +124,16 @@ class BaselineTests(unittest.TestCase):
             session.signal_guest(os.getpid(), os.getuid(), session.signal.SIGTERM)
             send.assert_called_once()
 
+    def test_logind_user_manager_does_not_block_next_login_cleanup(self):
+        def command(*args):
+            if args[1] == 'list-sessions':
+                return '4 12345 guest - 123 manager - no -\n'
+            return 'online' if args[-2] == 'State' else 'manager'
+        with patch.object(session, 'run', side_effect=command):
+            self.assertFalse(session.active_sessions(12345))
+        with patch.object(session, 'run', side_effect=lambda *a: command(*a).replace('manager', 'user')):
+            self.assertTrue(session.active_sessions(12345))
+
     def test_privileged_runtime_ignores_python_environment_injection(self):
         self.assertEqual((HERE / 'session.py').read_text().splitlines()[0], '#!/usr/bin/python3 -I')
         with tempfile.TemporaryDirectory() as temp:
@@ -166,6 +176,7 @@ class LifecycleTests(unittest.TestCase):
                         patch.object(session, 'BASELINE', self.baseline), patch.object(session, 'trusted'),
                         patch.object(session, 'firewall_ready'), patch.object(session, 'clear_guest_connections'),
                         patch.object(session, 'private_sockets'),
+                        patch.object(session.syslog, 'syslog'),
                         patch.object(session, 'active_sessions', return_value=False),
                         patch.object(session, 'guest_processes', return_value=[]),
                         patch.object(session, 'mounted', side_effect=lambda: self.is_mounted),
@@ -238,6 +249,20 @@ class LifecycleTests(unittest.TestCase):
         self.life.open(os.getpid())
         self.assertEqual((self.home / 'clean').read_text(), 'baseline')
 
+    def test_busy_mount_close_finishes_pam_and_next_open_retries_cleanup(self):
+        self.life.open(os.getpid())
+        native = self.run_command
+        def busy(*args, **kw):
+            if args[0].endswith('/umount'):
+                raise RuntimeError('target is busy')
+            return native(*args, **kw)
+        with patch.object(session, 'run', side_effect=busy):
+            self.life.close(os.getpid())
+        self.assertEqual(self.life.state()['phase'], 'closed')
+        self.assertTrue(self.is_mounted)
+        self.life.open(os.getpid())
+        self.assertEqual((self.home / 'clean').read_text(), 'baseline')
+
     def test_crashed_login_and_interrupted_seed_recover_before_new_home(self):
         for phase in ('open', 'initializing'):
             self.life.save(dict(phase=phase, pid=987654321, owner='dead-owner'))
@@ -295,7 +320,7 @@ class ProvisioningTests(unittest.TestCase):
             root = Path(temp)
             def path(*parts):
                 result = Path(*parts)
-                if str(result).startswith(('/etc/', '/var/lib/', '/usr/local/')):
+                if str(result).startswith(('/etc/', '/var/lib/', '/usr/local/', '/usr/share/polkit-1/')):
                     return root / result.relative_to('/')
                 return result
             for name, text in [('system-auth', 'account required pam_unix.so\npassword required pam_unix.so\n'),
@@ -338,6 +363,7 @@ class ProvisioningTests(unittest.TestCase):
                 native_chmod(target, 0o700 if target == home and mode == 0 else mode, **kw)
             patches = [patch.object(manage, 'Path', side_effect=path), patch.object(manage, 'STATE', root / 'state'),
                        patch.object(manage, 'HELPER', path('/usr/local/libexec/arch-guest-session')),
+                       patch.object(manage, 'SHARED_STARTUP', path('/usr/local/libexec/arch-blueprint-openbox-shared')),
                        patch.object(session, 'HOME', home), patch.object(session, 'BASELINE', baseline),
                        patch.object(session, 'RUNTIME', runtime), patch.object(session, 'run', side_effect=command),
                        patch.object(session, 'trusted'), patch.object(session, 'mounted', return_value=False),
@@ -347,7 +373,7 @@ class ProvisioningTests(unittest.TestCase):
                        patch.object(manage, 'operator_private'), patch.object(pwd, 'getpwnam', side_effect=lookup),
                        patch.object(manage.grp, 'getgrgid', return_value=types.SimpleNamespace(gr_name='guest')),
                        patch.object(os, 'getgrouplist', return_value=[12345]), patch.object(Path, 'chmod', chmod),
-                       patch.object(manage.subprocess, 'run', return_value=types.SimpleNamespace(returncode=1)),
+                       patch.object(manage.subprocess, 'run', return_value=types.SimpleNamespace(returncode=0, stdout='User guest is not allowed to run sudo on fixture.\n', stderr='')),
                        patch.object(sys.stdin, 'readline', return_value='dummy-external-fixture\n')]
             for item in patches:
                 item.start()
@@ -355,7 +381,7 @@ class ProvisioningTests(unittest.TestCase):
                 manage.apply(password_stdin=True)
                 manage.apply()
                 manage.verify()
-                with patch.object(manage.subprocess, 'run', return_value=types.SimpleNamespace(returncode=0)), self.assertRaisesRegex(RuntimeError, 'root commands'):
+                with patch.object(manage.subprocess, 'run', return_value=types.SimpleNamespace(returncode=0,stdout='(root) NOPASSWD: /usr/bin/systemctl',stderr='')), self.assertRaisesRegex(RuntimeError, 'sudo authority'):
                     manage.verify()
                 self.assertEqual(sum(c[0].endswith('/useradd') for c in calls), 1)
                 self.assertEqual(sum(c[0].endswith('/chpasswd') for c in calls), 1)
@@ -432,6 +458,66 @@ class ProvisioningTests(unittest.TestCase):
         with patch.object(session, 'run', side_effect=run):
             session.clear_guest_connections()
         self.assertEqual([c[-1] for c in calls if 'delete' in c], ['guest-profile'])
+
+
+class BluetoothTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.log = self.root / 'calls'
+        self.env = {**os.environ, 'PATH': str(self.root) + ':/usr/bin', 'BT_TEST_LOG': str(self.log)}
+        (self.root / 'id').write_text('#!/bin/sh\nprintf "%s\\n" "${BT_TEST_USER:-guest}"\n')
+        for name in ('pkexec', 'sudo', 'rfkill', 'bluetoothctl'):
+            (self.root / name).write_text('#!/bin/sh\nprintf "%s" "${0##*/}" >> "$BT_TEST_LOG"\nprintf " <%s>" "$@" >> "$BT_TEST_LOG"\nprintf "\\n" >> "$BT_TEST_LOG"\n'
+                                          'if [ "$1" = info ]; then printf "Paired: %s\\n" "${BT_TEST_PAIRED:-yes}"; fi\n')
+        for path in self.root.iterdir():
+            path.chmod(0o755)
+
+    def test_guest_cli_blocks_pairing_and_uses_only_fixed_broker(self):
+        script = manage.HOST / 'bin/bt'
+        for action in ('pair', 'trust', 'untrust', 'remove'):
+            result = subprocess.run(['bash', str(script), action, '00:11:22:33:44:55'], env=self.env, capture_output=True)
+            self.assertEqual(result.returncode, 77)
+            self.assertFalse(self.log.exists())
+        for args in [('on',), ('off',), ('connect', '00:11:22:33:44:55'), ('disconnect', '00:11:22:33:44:55')]:
+            result = subprocess.run(['bash', str(script), *args], env=self.env, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.log.read_text()
+        self.assertNotIn('sudo ', calls)
+        self.assertIn('pkexec </usr/local/libexec/arch-guest-bluetooth-device> <on>', calls)
+        self.assertIn('<connect> <00:11:22:33:44:55>', calls)
+
+    def test_broker_validates_arguments_and_refuses_unpaired_device(self):
+        helper = self.root / 'helper'
+        helper.write_text((HERE / 'bluetooth-device').read_text().replace('/usr/bin/bluetoothctl', str(self.root / 'bluetoothctl')))
+        for args in [(), ('pair', '00:11:22:33:44:55'), ('on', 'extra'), ('connect', '--help'), ('connect', '00:11:22:33:44:55;id')]:
+            result = subprocess.run(['bash', str(helper), *args], env=self.env, capture_output=True)
+            self.assertEqual(result.returncode, 64)
+            self.assertFalse(self.log.exists())
+        result = subprocess.run(['bash', str(helper), 'connect', '00:11:22:33:44:55'],
+                                env={**self.env, 'BT_TEST_PAIRED': 'no'}, capture_output=True)
+        self.assertEqual(result.returncode, 77)
+        self.assertNotIn('<connect>', self.log.read_text())
+        result = subprocess.run(['bash', str(helper), 'connect', '00:11:22:33:44:55'], env=self.env, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('<connect> <00:11:22:33:44:55>', self.log.read_text())
+
+    def test_polkit_grants_only_active_local_guest_hardware_action(self):
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('Node is required to evaluate the polkit JavaScript fixture')
+        code = '''const fs=require('fs'),vm=require('vm'),assert=require('assert');let rule;
+const polkit={Result:{YES:'yes',NO:'no'},addRule:r=>rule=r};
+vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),{polkit});
+const action={id:'org.archblueprint.guest.bluetooth'};
+assert.equal(rule(action,{user:'guest',local:true,active:true}),'yes');
+for(const subject of [{user:'guest',local:true,active:false},{user:'guest',local:false,active:true}])assert.equal(rule(action,subject),'no');
+assert.equal(rule(action,{user:'asyraf',local:true,active:true}),undefined);
+for(const id of ['org.freedesktop.systemd1.manage-units','org.freedesktop.NetworkManager.settings.modify.system'])assert.equal(rule({id},{user:'guest',local:true,active:true}),'no');
+'''
+        result = subprocess.run([node, '-e', code, str(HERE / '50-arch-guest.rules')], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == '__main__':

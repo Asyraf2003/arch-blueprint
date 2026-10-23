@@ -1,10 +1,6 @@
 #!/bin/sh
-dbus-update-activation-environment --systemd DISPLAY XAUTHORITY XDG_SESSION_TYPE
+/usr/local/libexec/arch-blueprint-openbox-shared
 systemctl --user start pipewire.socket pipewire-pulse.socket wireplumber.service
-dunst &
-thunar --daemon &
-touchegg --client >"$HOME/.cache/touchegg.log" 2>&1 &
-"$HOME/bin/zenbook-kbd-osd-watch" >"$HOME/.cache/kbd-osd.log" 2>&1 &
 "$HOME/bin/wp" on >"$HOME/.cache/wallpaper.log" 2>&1 &
 xset s off
 xset +dpms

@@ -12,6 +12,7 @@ import signal
 import stat
 import subprocess
 import sys
+import syslog
 import time
 
 HOME = Path('/home/guest')
@@ -20,8 +21,13 @@ RUNTIME = Path('/run/arch-guest')
 
 
 def run(*args, **kwargs):
-    return subprocess.run(args, check=True, text=True, capture_output=True,
-                          env={'PATH': '/usr/bin', 'LC_ALL': 'C'}, **kwargs).stdout
+    try:
+        return subprocess.run(args, check=True, text=True, capture_output=True,
+                              env={'PATH': '/usr/bin', 'LC_ALL': 'C'}, **kwargs).stdout
+    except subprocess.CalledProcessError as error:
+        # Provider diagnostics are needed for native rolling-release failures;
+        # never include input (which can be a password) in the error message.
+        raise RuntimeError(f'{Path(args[0]).name}: {(error.stderr or "provider failed").strip()}') from error
 
 
 def trusted(path):
@@ -49,7 +55,11 @@ def active_sessions(uid):
         if len(fields) >= 3 and fields[1] == str(uid):
             state = run('/usr/bin/loginctl', 'show-session', fields[0], '-p', 'State', '--value').strip()
             if state != 'closing':
-                return True
+                kind = run('/usr/bin/loginctl', 'show-session', fields[0], '-p', 'Class', '--value').strip()
+                # logind also lists user@.service itself. It is the manager we
+                # must stop after the last borrower session, not an active login.
+                if kind not in ('manager', 'manager-early'):
+                    return True
     return False
 
 
@@ -154,6 +164,22 @@ def clear_guest_connections():
             run('/usr/bin/nmcli', 'connection', 'delete', 'uuid', uuid)
 
 
+def temporary_roots():
+    # Arch's native mail spool can be world-writable even when useradd does not
+    # create a mailbox. Include common writable host spools without following an
+    # administrator's unexpected symlink into an unrelated data tree.
+    allowed = {'/tmp', '/var/tmp', '/dev/shm', '/run/lock', '/var/spool/mail', '/var/mail'}
+    roots = set()
+    for name in allowed:
+        path = Path(name)
+        if path.is_dir():
+            resolved = path.resolve()
+            if str(resolved) not in allowed or resolved.stat().st_uid != 0:
+                raise RuntimeError(f'unexpected temporary/spool directory: {name}')
+            roots.add(str(resolved))
+    return sorted(roots)
+
+
 class Lifecycle:
     def __init__(self, uid, gid):
         self.uid, self.gid = uid, gid
@@ -200,7 +226,7 @@ class Lifecycle:
         HOME.chmod(0o000)
         # Include guest-owned files outside HOME, including persistent /var/tmp.
         # -P/-xdev/-delete never follows guest symlinks into another user's tree.
-        run('/usr/bin/find', '-P', '/tmp', '/var/tmp', '/dev/shm', '-xdev',
+        run('/usr/bin/find', '-P', *temporary_roots(), '-xdev',
             '-depth', '-uid', str(self.uid), '-delete')
         clear_guest_connections()
         self.marker.unlink(missing_ok=True)
@@ -223,7 +249,7 @@ class Lifecycle:
             # Keep root inaccessible until seed completion. A partial seed must
             # never become a usable persistent or half-initialized HOME.
             run('/usr/bin/mount', '-t', 'tmpfs', '-o',
-                'nosuid,nodev,mode=0700,size=50%,nr_inodes=256k', 'arch-guest', str(HOME))
+                'nosuid,nodev,noswap,mode=0700,size=50%,nr_inodes=256k', 'arch-guest', str(HOME))
             if not mounted():
                 raise RuntimeError('tmpfs did not mount')
             shutil.copytree(BASELINE, HOME, dirs_exist_ok=True)
@@ -246,8 +272,14 @@ class Lifecycle:
         if state.get('owner') != process_token(pid) or state.get('pid') != pid:
             return  # An unrelated failed/parallel login cannot reset this HOME.
         self.save(dict(phase='closed', pid=pid, owner=state['owner']))
-        if not active_sessions(self.uid):
-            self.reset()
+        try:
+            if not active_sessions(self.uid):
+                self.reset()
+        except Exception as error:
+            # login/PAM can still hold a cwd or file descriptor in HOME until
+            # pam_close_session returns. Finish native PAM teardown; the closed
+            # lease forces synchronous cleanup before any subsequent admission.
+            syslog.syslog(syslog.LOG_INFO, f'arch-guest: close cleanup deferred: {error}')
         # pam_systemd/logind may still be closing the session. The next open
         # retries cleanup synchronously before allowing any guest process.
 
@@ -301,4 +333,5 @@ if __name__ == '__main__':
         main()
     except Exception as error:
         print(f'GUEST_ERROR: {error}', file=sys.stderr)
+        syslog.syslog(syslog.LOG_ERR, f'arch-guest: {error}')
         sys.exit(1)

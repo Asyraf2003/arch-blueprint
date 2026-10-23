@@ -27,6 +27,7 @@ REPO = HERE.parents[3]
 HOST = HERE.parent
 STATE = Path('/var/lib/arch-blueprint/guest')
 HELPER = Path('/usr/local/libexec/arch-guest-session')
+SHARED_STARTUP = Path('/usr/local/libexec/arch-blueprint-openbox-shared')
 NS = '{http://openbox.org/3.4/rc}'
 ET.register_namespace('', NS[1:-1])
 ACCOUNT_GATE = ('account [success=1 default=ignore] pam_succeed_if.so quiet user != guest\n'
@@ -231,7 +232,7 @@ def ensure_account(deployment):
     except KeyError:
         deployment.data['account_managed'] = True
         deployment.save()
-        session.run('/usr/bin/useradd', '-M', '-U', '-K', 'CREATE_MAIL_SPOOL=no',
+        session.run('/usr/bin/useradd', '-M', '-U',
                     '-d', '/home/guest', '-s', '/bin/bash', 'guest')
         user = pwd.getpwnam('guest')
     if not deployment.data.get('account_managed'):
@@ -260,6 +261,11 @@ add rule inet arch_guest output meta skuid {uid} fib daddr type local reject
         Path('/etc/polkit-1/rules.d/00-arch-guest.rules'): ((HERE / '50-arch-guest.rules').read_bytes(), 0o644),
         Path('/etc/udev/rules.d/70-arch-guest-uaccess.rules'): ((HERE / '70-arch-guest-uaccess.rules').read_bytes(), 0o644),
         Path('/etc/ssh/sshd_config.d/40-arch-guest.conf'): (b'DenyUsers guest\n', 0o644),
+        Path('/etc/dbus-1/system.d/80-arch-guest-bluetooth.conf'): ((HERE / '80-arch-guest-bluetooth.conf').read_bytes(), 0o644),
+        Path('/usr/local/libexec/arch-guest-bluetooth-device'): ((HERE / 'bluetooth-device').read_bytes(), 0o755),
+        Path('/usr/share/polkit-1/actions/org.archblueprint.guest.bluetooth.policy'): ((HERE / 'org.archblueprint.guest.bluetooth.policy').read_bytes(), 0o644),
+        Path('/etc/security/limits.d/99-arch-guest.conf'): ((HERE / '99-arch-guest.conf').read_bytes(), 0o644),
+        Path(f'/etc/systemd/system/user@{uid}.service.d/50-arch-guest.conf'): (b'[Service]\nLimitCORE=0\n', 0o644),
     }
     result.update({path: (text.encode(), 0o644) for path, text in pam.items()})
     for service, directory in features()['private_socket_directories'].items():
@@ -276,6 +282,19 @@ def operator_private():
         raise RuntimeError('operator HOME must remain operator-owned mode 0700')
 
 
+def verify_no_sudo():
+    session.run('/usr/bin/visudo', '-c')
+    result = subprocess.run(['/usr/bin/sudo', '-n', '-l', '-U', 'guest'],
+                            text=True, capture_output=True, check=False,
+                            env={'PATH': '/usr/bin', 'LC_ALL': 'C'})
+    # Native sudo can return 0 when root successfully lists an empty privilege
+    # set. Require its explicit denial; exit status alone is not proof either way.
+    denial = (result.stdout + result.stderr).strip()
+    if result.returncode not in (0, 1) or not re.fullmatch(
+            r'User guest is not allowed to run sudo on [^\n]+\.', denial):
+        raise RuntimeError('guest sudo authority is allowed or could not be proven absent')
+
+
 def apply(password_stdin=False):
     operator_private()
     policy = features()
@@ -288,6 +307,7 @@ def apply(password_stdin=False):
         build_baseline(built)
         deployment = Deployment()
         user = ensure_account(deployment)
+        verify_no_sudo()
         lifecycle = session.Lifecycle(user.pw_uid, user.pw_gid)
         if lifecycle.busy() or session.guest_processes(user.pw_uid):
             raise RuntimeError('guest active; apply refused')
@@ -309,6 +329,9 @@ def apply(password_stdin=False):
             password = None
         if password is not None and (not password or any(c in password for c in ':\r\n\x00')):
             raise ValueError('invalid password input')
+        # Shared desktop ownership is independent of the guest account. Keep
+        # this common artifact on guest rollback so operator startup stays valid.
+        atomic_file(SHARED_STARTUP, (HOST / 'openbox/autostart-shared').read_bytes(), 0o755)
         for path, (data, mode) in file_payloads(user.pw_uid, pam).items():
             deployment.install(path, data, mode)
         # Atomic baseline selection. No live guest HOME is modified by apply.
@@ -329,6 +352,7 @@ def apply(password_stdin=False):
         candidate.rename(session.BASELINE)
         session.run('/usr/bin/loginctl', 'disable-linger', 'guest')
         session.run('/usr/bin/systemctl', 'daemon-reload')
+        session.run('/usr/bin/busctl', '--system', 'call', 'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'ReloadConfig')
         session.run('/usr/bin/systemctl', 'enable', '--now', 'arch-guest-firewall.service')
         # enable --now does not rerun an active oneshot after a UID/config edit.
         session.run('/usr/bin/nft', '-f', '/etc/arch-blueprint/guest.nft')
@@ -348,6 +372,9 @@ def apply(password_stdin=False):
 
 def verify():
     operator_private()
+    session.trusted(SHARED_STARTUP)
+    if SHARED_STARTUP.read_bytes() != (HOST / 'openbox/autostart-shared').read_bytes() or stat.S_IMODE(SHARED_STARTUP.stat().st_mode) != 0o755:
+        raise RuntimeError('shared desktop startup differs')
     user = pwd.getpwnam('guest')
     account_matches(user)
     if session.run('/usr/bin/passwd', '-S', 'guest').split()[1] != 'P':
@@ -369,11 +396,7 @@ def verify():
     # Reject every allowed sudo command, including narrow service/admin rules.
     # First validate policy so a parser/permission error is not mistaken for a
     # successful proof that this account has no sudo authority.
-    session.run('/usr/bin/visudo', '-c')
-    result = subprocess.run(['/usr/bin/sudo', '-n', '-l', '-U', 'guest'],
-                            text=True, capture_output=True, check=False)
-    if result.returncode == 0:
-        raise RuntimeError('guest can run root commands through existing sudo policy')
+    verify_no_sudo()
     with tempfile.TemporaryDirectory(prefix='arch-guest-verify-') as temp:
         candidate = Path(temp) / 'home'
         build_baseline(candidate)
@@ -429,6 +452,7 @@ def rollback():
             session.trusted(path)
             shutil.rmtree(path)
     session.run('/usr/bin/systemctl', 'daemon-reload')
+    session.run('/usr/bin/busctl', '--system', 'call', 'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'ReloadConfig')
     deployment.data['rolled_back'] = True
     deployment.save()
     print('GUEST_ROLLBACK=PASS account retained locked to avoid UID reuse')

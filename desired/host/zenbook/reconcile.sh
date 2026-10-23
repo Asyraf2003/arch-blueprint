@@ -26,6 +26,7 @@ require_component() {
 }
 
 apply() {
+    sudo install -Dm0755 "$SCRIPT_DIR/openbox/autostart-shared" /usr/local/libexec/arch-blueprint-openbox-shared
     require_component "$INPUT_RECONCILE"
     require_component "$SSH_RECONCILE"
     require_component "$GESTURE_RECONCILE"
@@ -47,6 +48,7 @@ apply() {
 }
 
 verify() {
+    cmp -s "$SCRIPT_DIR/openbox/autostart-shared" /usr/local/libexec/arch-blueprint-openbox-shared || fail 'shared desktop startup differs'
     require_component "$INPUT_RECONCILE"
     require_component "$SSH_RECONCILE"
     require_component "$GESTURE_RECONCILE"

@@ -1,0 +1,14 @@
+#!/bin/sh
+# One common startup source, executed as the current desktop user.
+dbus-update-activation-environment --systemd DISPLAY XAUTHORITY XDG_SESSION_TYPE
+if command -v touchegg >/dev/null 2>&1 && ! pgrep -u "$USER" -f '^touchegg --client$' >/dev/null; then
+    mkdir -p -- "${XDG_CACHE_HOME:-$HOME/.cache}"
+    touchegg --client >"${XDG_CACHE_HOME:-$HOME/.cache}/touchegg-client.log" 2>&1 &
+fi
+if command -v dunst >/dev/null 2>&1 && ! pgrep -u "$USER" -x dunst >/dev/null; then
+    nohup dunst >/dev/null 2>&1 &
+fi
+if [ -x "$HOME/bin/zenbook-kbd-osd-watch" ]; then
+    "$HOME/bin/zenbook-kbd-osd-watch" >/dev/null 2>&1 &
+fi
+thunar --daemon &
