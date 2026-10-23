@@ -1,34 +1,46 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-23
-Phase: ANDROID ↔ PC RECOVERY / D2 REMAINING INPUT OWNERS
-Status: INPUT-OWNER PROOF PASS / PUBLICATION PENDING / FULL KIT NOT PROVEN
+Phase: ANDROID ↔ PC RECOVERY / D2 PRODUCTION INPUT MAPPING
+Status: INPUT-OWNER ASSEMBLY GREEN / PRODUCTION KIT NOT PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — remaining input owners, dummy staging first
+### Current boundary — production project-state mapping, no export yet
 
-- Branch feat/recovery-input-owners starts from published PR177 merge
-  7a450fed050a5e41a3679ff3be6e15eb098fb0de. Focus: finite validators/receipts for
-  explicitly staged credentials/recovery/projects, reuse native private check,
-  recovery mapping and project compiler, then existing private-copy assembly.
-  No live source scan/export or target consumer is introduced.
-- Staged input receipts bind selected credentials
-  revision and exact files. Native private check reads only caller-staged input
-  under selected code objects; native provider/body output is withheld. Project
-  selection_complete remains mandatory and no live DB snapshot is inferred.
-- Local new input-owner10 PASS with actual private checker Git objects pinned
-  07ac146ff9a81440b09b132e017754aace682494; same10 PASS with the explicit public
-  CI checker stub. Native age/SSH/Git/tar and D1 all-five-owner roundtrip run on
-  dummy inputs only. Affected assembly12 PASS: dispatch now imports this new
-  dependency, so that regression has decision value. No accepted Docker7,
-  transport8, envelope14 or unrelated Drive suite repeated. Strengthened
-  manifest revision/independent-selection assertions also PASS with the actual
-  checker; only this new input suite repeated for that changed test source.
-  Contract: docs43; CI will report public stub and local private proof separately.
+- Progress: A/B/C complete =3/8 major recovery stages (37.5%). D is partial:
+  envelope, Vault/keyring native barrier/staging and all-five-owner assembly
+  accepted. Remaining D: complete actual input selection/enrollment, recoverable
+  outer opening material, production snapshots and phone receipts/transfer.
+  Then E installer consumer → F sole private guide → G blank VM from phone → H
+  reverse recovery. Main PC must not be formatted; phone must not be reset.
+- Blueprint Issue178/PR179 CLOSED: final source
+  0fafa1fb07efc1deaba28c07902d652b9f18585a merged to fix/zenbook-caption-latency
+  as49dc8f5536c0bb74f2745278c6a4a7a1e7aff48b. Exact native-inputs10
+  CI39924902087/job120318773153, affected native-assembly12
+  CI39924902142/job120318773055, installer safety
+  CI39924902121/job120318773148 and GitGuardian120318754564 all PASS.
+  Initial sourcefb3d162 failed GitGuardian on literal dummy credentials in the
+  test; final fixture generates disposable values per case. No real secret was
+  involved, no scanner bypass or actual key rotation. Failed attempt is not PASS.
+- scripts/installer/staged_inputs.py seals already prepared credentials/recovery/
+  projects outside Git and publishes an exclusive exact-file/revision receipt.
+  Assembly supports all five declared owners without reducing required_owners.
+  Native selected-code private check, recovery mapping/SSH/rclone format and
+  project compiler retain ownership. Contract docs43 complements docs41.
+  Missing inputs, incomplete project choice, changed files, wrong revisions or
+  independent expected hashes fail. No live source capture/provider/target apply.
+- Local new10 cases PASS against actual private checker Git objects pinned
+  07ac146ff9a81440b09b132e017754aace682494, including generated dummy values in
+  final fixture. Public CI explicitly uses a checker stub: do not claim native
+  private validation there. Native age/SSH/Git/tar and all-five-owner D1 roundtrip
+  run with disposable data. Affected assembly12 local PASS; new dependency
+  justified regression. Only the changed new suite repeated for strengthened
+  assertions/dummy generation. Accepted Docker7/phone8/envelope14/Drive proofs
+  were reused. Full inputs/items/account usability/workstation remain NOT_PROVEN.
 - Operator repository choice CLOSED: "cek aja yg punya repo" under ~/projects;
   recover all actual repositories, deduplicating worktrees. Read-only metadata
   inventory found26 checkouts/16 identities,15 with HEAD; one repository has no
@@ -38,14 +50,19 @@ Historical evidence/docs do not override this checkpoint.
   the15 committed identities but deliberately keeps selection_complete=false:
   non-Git data/consistency mapping remains GAP, not implicitly empty. Do not
   silently omit the uncommitted repository or publish the private inventory.
-- Tracking Issue178; NEXT: exact CI and focused PR publication. Keep raw data/key output
-  outside Git, preserve accepted native/phone proofs. After closure derive
-  minimal real mutable-state mapping/enrollment from the private inventory.
-  No phone, real export or VM is pending; no operator side quest is pending.
-- PR179 initially failed GitGuardian on a literal dummy username/password pair
-  in the new fixture (sourcefb3d162). No real input was involved. Generate
-  disposable values per case instead; corrected source/proof/CI pending. Keep
-  the failed result explicit and do not bypass the scanner or rotate real keys.
+- Current closure branch docs/recovery-input-owners-published starts at the
+  PR179 merge and records exact publication proof only; no runtime changes or
+  accepted-suite reruns. Native fixture temp trees/keys removed; no phone,
+  service, transfer or VM process belongs to this slice. Existing private inputs
+  remain untouched; private README runtime pinf4feae37 is unchanged. Temporary
+  GitHub auth configuration must be removed at metadata closure.
+- NEXT VALID STEP: use the private inventory for minimum read-only mapping of
+  non-Git state and the no-commit repository GAP for the selected projects.
+  Inspect only decision-bearing metadata/native ownership, never print secrets;
+  no real export until consistency/selection is explicit. Reuse available repo
+  evidence before asking any bounded asynchronous operator side quest. No
+  operator device/account action is pending now. Preserve Issue → commit/push
+  → PR → exact GREEN → merge; Blueprint targets selected stack, private main.
 
 ### Accepted boundary — Vault/keyring native staging
 
