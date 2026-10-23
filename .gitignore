@@ -22,3 +22,4 @@ core/**/etc-snapshots/**/wireguard/
 
 # Python bytecode caches are never blueprint sources
 **/__pycache__/
+**/*.pyc

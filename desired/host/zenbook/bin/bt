@@ -3,13 +3,39 @@ set -euo pipefail
 
 cmd="${1:-status}"
 arg="${2:-}"
+guest=false
+[[ $(id -un) != guest ]] || guest=true
+if "$guest"; then
+    case "$cmd" in
+        pair|trust|untrust|remove)
+            echo 'Guest Bluetooth: pair/trust/remove are disabled; stored pairs remain owned by the system.' >&2
+            exit 77
+            ;;
+    esac
+fi
+
+power() {
+    if "$guest"; then
+        pkexec /usr/local/libexec/arch-guest-bluetooth-device "$1"
+    else
+        bluetoothctl power "$1"
+    fi
+}
+
+radio_block() {
+    if "$guest"; then
+        rfkill "$1" bluetooth
+    else
+        sudo rfkill "$1" bluetooth
+    fi
+}
 
 case "$cmd" in
     on)
-        sudo rfkill unblock bluetooth
+        radio_block unblock
 
         for _ in {1..20}; do
-            if bluetoothctl power on >/dev/null 2>&1; then
+            if power on >/dev/null 2>&1; then
                 echo "BLUETOOTH=ON"
                 exit 0
             fi
@@ -21,8 +47,8 @@ case "$cmd" in
         ;;
 
     off)
-        bluetoothctl power off || true
-        sudo rfkill block bluetooth
+        power off || true
+        radio_block block
         ;;
 
     status)
@@ -43,11 +69,19 @@ case "$cmd" in
 
     connect)
         [[ -n "$arg" ]] || { echo "Usage: bt connect <MAC>"; exit 1; }
+        if "$guest"; then
+            [[ $arg =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]] || exit 64
+            exec pkexec /usr/local/libexec/arch-guest-bluetooth-device connect "$arg"
+        fi
         bluetoothctl connect "$arg"
         ;;
 
     disconnect)
         [[ -n "$arg" ]] || { echo "Usage: bt disconnect <MAC>"; exit 1; }
+        if "$guest"; then
+            [[ $arg =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]] || exit 64
+            exec pkexec /usr/local/libexec/arch-guest-bluetooth-device disconnect "$arg"
+        fi
         bluetoothctl disconnect "$arg"
         ;;
 

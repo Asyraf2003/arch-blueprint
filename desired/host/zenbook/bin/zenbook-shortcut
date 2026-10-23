@@ -5,6 +5,7 @@ import fcntl
 import hashlib
 import json
 import os
+import pwd
 from pathlib import Path
 import re
 import secrets
@@ -253,6 +254,10 @@ def toggle(domain):
 
 
 def run(args):
+    if pwd.getpwuid(os.getuid()).pw_name == 'guest':
+        policy=json.loads(Path('/etc/arch-blueprint/guest-features.json').read_text())
+        if len(args)!=1 or args[0] not in policy['shared_shortcut_domains']:
+            raise Unavailable('kontrol pribadi tidak tersedia pada akun guest.')
     if args==['_pc_event']:
         # Independent of the per-keychain pending token, which can be reset
         # on a new tap before this subprocess reaches the dispatcher.

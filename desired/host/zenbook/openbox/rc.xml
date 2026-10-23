@@ -192,6 +192,66 @@
 <keyboard>
   <chainQuitKey>C-g</chainQuitKey>
 
+  <!-- Fn Lock exposes either F7 or the display-logo keysym. -->
+  <keybind key="F7 XF86Display">
+    <action name="Execute"><command>~/bin/layar next</command></action>
+  </keybind>
+
+  <!-- Observe Super for one bounded gesture; letters remain native keychains. -->
+  <keybind key="Super_L W-Super_L Super_R W-Super_R">
+    <action name="Execute"><command>~/bin/zenbook-shortcut _super</command></action>
+  </keybind>
+  <keybind key="W-S-0xc9">
+    <keybind key="c W-S-c W-c S-c">
+      <action name="Execute"><command>~/bin/zenbook-shortcut kamera</command></action>
+    </keybind>
+    <keybind key="a W-S-a W-a S-a">
+      <action name="Execute"><command>~/bin/zenbook-shortcut audio</command></action>
+    </keybind>
+    <keybind key="t W-S-t W-t S-t">
+      <action name="Execute"><command>~/bin/zenbook-shortcut teks</command></action>
+    </keybind>
+    <keybind key="w W-S-w W-w S-w">
+      <action name="Execute"><command>~/bin/zenbook-shortcut wallpaper</command></action>
+    </keybind>
+    <keybind key="b W-S-b W-b S-b">
+      <action name="Execute"><command>~/bin/zenbook-shortcut bluetooth</command></action>
+    </keybind>
+    <keybind key="r W-S-r W-r S-r">
+      <action name="Execute"><command>~/bin/zenbook-shortcut baca</command></action>
+    </keybind>
+    <keybind key="g W-S-g W-g S-g">
+      <action name="Execute"><command>~/bin/zenbook-shortcut sync</command></action>
+    </keybind>
+    <keybind key="h W-S-h W-h S-h">
+      <action name="Execute"><command>~/bin/zenbook-shortcut hp</command></action>
+    </keybind>
+    <keybind key="j W-S-j W-j S-j">
+      <action name="Execute"><command>~/bin/zenbook-shortcut hotspot</command></action>
+    </keybind>
+    <keybind key="m W-S-m W-m S-m">
+      <action name="Execute"><command>~/bin/zenbook-shortcut malam</command></action>
+    </keybind>
+    <keybind key="s W-S-s W-s S-s">
+      <action name="Execute"><command>~/bin/zenbook-shortcut server</command></action>
+    </keybind>
+    <keybind key="k W-S-k W-k S-k">
+      <action name="Execute"><command>~/bin/zenbook-shortcut kbd</command></action>
+    </keybind>
+    <keybind key="f W-S-f W-f S-f">
+      <action name="Execute"><command>~/bin/zenbook-shortcut fokus</command></action>
+    </keybind>
+    <keybind key="v W-S-v W-v S-v">
+      <action name="Execute"><command>~/bin/zenbook-shortcut vpn</command></action>
+    </keybind>
+    <!-- Commit only if physical Super remains after Copilot releases. -->
+    <keybind key="W-0xc9">
+      <action name="Execute"><command>~/bin/zenbook-shortcut pc</command></action>
+    </keybind>
+  </keybind>
+  <!-- A commit arriving after a letter completed is deliberately harmless. -->
+  <keybind key="W-0xc9"><action name="BreakChroot"/></keybind>
+
   <!-- Keybindings for desktop switching -->
   <keybind key="C-A-Left">
     <action name="GoToDesktop"><to>left</to><wrap>no</wrap></action>
@@ -260,48 +320,53 @@
 
   <!-- Phase 1: Zenbook input / Fn-Fx -->
 
-  <!-- F8 emoji key: Zenbook emits Super+Period -->
+  <!-- Emoji: firmware Super+Period and direct F8; use the canonical searchable emoji grid. -->
+  <keybind key="F8">
+    <action name="Execute">
+      <command>rofimoji --selector rofi --prompt Emoji --max-recent 0 --hidden-descriptions --action clipboard --clipboarder xclip --selector-args='-theme ~/.config/rofi/emoji-grid.rasi -kb-row-left Left -kb-row-right Right -kb-move-char-back Control+b -kb-move-char-forward Control+f'</command>
+    </action>
+  </keybind>
   <keybind key="W-period">
     <action name="Execute">
-      <command>rofimoji --selector rofi --max-recent 0 --hidden-descriptions --action clipboard --clipboarder xclip --selector-args='-theme /home/asyraf/.config/rofi/emoji-grid.rasi'</command>
+      <command>rofimoji --selector rofi --prompt Emoji --max-recent 0 --hidden-descriptions --action clipboard --clipboarder xclip --selector-args='-theme ~/.config/rofi/emoji-grid.rasi -kb-row-left Left -kb-row-right Right -kb-move-char-back Control+b -kb-move-char-forward Control+f'</command>
     </action>
   </keybind>
 
   <!-- Audio -->
   <keybind key="F21">
     <action name="Execute">
-      <command>/home/asyraf/bin/zenbook-osd volume toggle</command>
+      <command>~/bin/zenbook-osd volume toggle</command>
     </action>
   </keybind>
 
   <keybind key="XF86AudioMute">
     <action name="Execute">
-      <command>/home/asyraf/bin/zenbook-osd volume toggle</command>
+      <command>~/bin/zenbook-osd volume toggle</command>
     </action>
   </keybind>
 
   <keybind key="XF86AudioLowerVolume">
     <action name="Execute">
-      <command>/home/asyraf/bin/zenbook-osd volume down</command>
+      <command>~/bin/zenbook-osd volume down</command>
     </action>
   </keybind>
 
   <keybind key="XF86AudioRaiseVolume">
     <action name="Execute">
-      <command>/home/asyraf/bin/zenbook-osd volume up</command>
+      <command>~/bin/zenbook-osd volume up</command>
     </action>
   </keybind>
 
   <!-- Brightness -->
   <keybind key="XF86MonBrightnessDown">
     <action name="Execute">
-      <command>/home/asyraf/bin/zenbook-osd screen down</command>
+      <command>~/bin/zenbook-osd screen down</command>
     </action>
   </keybind>
 
   <keybind key="XF86MonBrightnessUp">
     <action name="Execute">
-      <command>/home/asyraf/bin/zenbook-osd screen up</command>
+      <command>~/bin/zenbook-osd screen up</command>
     </action>
   </keybind>
 
@@ -309,12 +374,12 @@
   <!-- Zenbook keyboard backlight; actual Fn event exposure must be checked on hardware. -->
   <keybind key="XF86KbdBrightnessUp">
     <action name="Execute">
-      <command>/home/asyraf/bin/zenbook-osd keyboard up</command>
+      <command>~/bin/zenbook-osd keyboard up</command>
     </action>
   </keybind>
   <keybind key="XF86KbdBrightnessDown">
     <action name="Execute">
-      <command>/home/asyraf/bin/zenbook-osd keyboard down</command>
+      <command>~/bin/zenbook-osd keyboard down</command>
     </action>
   </keybind>
 
@@ -326,11 +391,11 @@
   </keybind>
 
   <keybind key="W-b">
-    <action name="Execute"><command>/home/asyraf/.local/bin/secure-launch brave</command></action>
+    <action name="Execute"><command>~/.local/bin/secure-launch brave</command></action>
   </keybind>
 
   <keybind key="W-c">
-    <action name="Execute"><command>/home/asyraf/.local/bin/secure-launch chromium</command></action>
+    <action name="Execute"><command>~/.local/bin/secure-launch chromium</command></action>
   </keybind>
 
   <keybind key="W-f">
@@ -341,16 +406,22 @@
     <action name="Execute"><command>obs</command></action>
   </keybind>
 
+  <keybind key="W-a">
+    <action name="Execute">
+      <command>~/.local/bin/AppFlowy.AppImage</command>
+    </action>
+  </keybind>
+
   <keybind key="W-s">
     <action name="Execute"><command>spotify-launcher</command></action>
   </keybind>
 
   <keybind key="W-t">
-    <action name="Execute"><command>/home/asyraf/.local/bin/secure-launch telegram</command></action>
+    <action name="Execute"><command>~/.local/bin/secure-launch telegram</command></action>
   </keybind>
 
   <keybind key="W-w">
-    <action name="Execute"><command>/home/asyraf/.local/bin/secure-launch whatsapp</command></action>
+    <action name="Execute"><command>~/.local/bin/secure-launch whatsapp</command></action>
   </keybind>
 
   <!-- Classic window control -->
@@ -439,7 +510,7 @@
   <!-- Media -->
   <keybind key="XF86AudioMicMute">
     <action name="Execute">
-      <command>/home/asyraf/bin/zenbook-osd mic toggle</command>
+      <command>~/bin/zenbook-osd mic toggle</command>
     </action>
   </keybind>
   <keybind key="XF86AudioNext">
@@ -495,61 +566,61 @@
   </keybind>
   <keybind key="Print">
     <action name="Execute">
-      <command>/home/asyraf/bin/ss full</command>
+      <command>~/bin/ss full</command>
     </action>
   </keybind>
   <keybind key="A-Print">
     <action name="Execute">
-      <command>/home/asyraf/bin/ss window</command>
+      <command>~/bin/ss window</command>
     </action>
   </keybind>
   <keybind key="S-Print">
     <action name="Execute">
-      <command>/home/asyraf/bin/ss region</command>
+      <command>~/bin/ss region</command>
     </action>
   </keybind>
   <!-- UM3406GA Copilot: direct independent Mod3 letter bindings. -->
   <keybind key="W-S-Mod3-c">
-    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut kamera</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut kamera</command></action>
   </keybind>
   <keybind key="W-S-Mod3-a">
-    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut audio</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut audio</command></action>
   </keybind>
   <keybind key="W-S-Mod3-t">
-    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut teks</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut teks</command></action>
   </keybind>
   <keybind key="W-S-Mod3-w">
-    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut wallpaper</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut wallpaper</command></action>
   </keybind>
   <keybind key="W-S-Mod3-b">
-    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut bluetooth</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut bluetooth</command></action>
   </keybind>
   <keybind key="W-S-Mod3-r">
-    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut baca</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut baca</command></action>
   </keybind>
   <keybind key="W-S-Mod3-g">
-    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut sync</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut sync</command></action>
   </keybind>
   <keybind key="W-S-Mod3-h">
-    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut hp</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut hp</command></action>
   </keybind>
   <keybind key="W-S-Mod3-j">
-    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut hotspot</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut hotspot</command></action>
   </keybind>
   <keybind key="W-S-Mod3-m">
-    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut malam</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut malam</command></action>
   </keybind>
   <keybind key="W-S-Mod3-s">
-    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut server</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut server</command></action>
   </keybind>
   <keybind key="W-S-Mod3-k">
-    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut kbd</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut kbd</command></action>
   </keybind>
   <keybind key="W-S-Mod3-f">
-    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut fokus</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut fokus</command></action>
   </keybind>
   <keybind key="W-S-Mod3-v">
-    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut vpn</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut vpn</command></action>
   </keybind>
 </keyboard>
 

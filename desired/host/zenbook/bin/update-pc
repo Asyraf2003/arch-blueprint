@@ -535,6 +535,12 @@ echo '=== OPENBOX GESTURE RECONCILE ==='
 bash "$REPO/desired/host/zenbook/gesture/reconcile.sh" apply
 bash "$REPO/desired/host/zenbook/gesture/reconcile.sh" verify
 
+if [[ -e /etc/arch-blueprint/guest-features.json ]]; then
+    CURRENT_STEP="guest-reconcile"
+    sudo /usr/bin/python3 "$REPO/desired/host/zenbook/guest/manage.py" apply
+fi
+sudo install -Dm0755 "$REPO/desired/host/zenbook/openbox/autostart-shared" /usr/local/libexec/arch-blueprint-openbox-shared
+
 CURRENT_STEP="orphan-report"
 echo
 echo '=== ORPHAN REPORT ==='

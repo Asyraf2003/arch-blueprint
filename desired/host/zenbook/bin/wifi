@@ -50,6 +50,17 @@ case "$cmd" in
         ssid="$2"
         password="${3:-}"
 
+        if [[ $(id -un) == guest ]]; then
+            # Own-only NetworkManager profiles are removed by the guest reset
+            # lifecycle; system/operator profiles cannot be edited by guest.
+            if [[ -n "$password" ]]; then
+                nmcli device wifi connect "$ssid" password "$password" private yes
+            else
+                nmcli --ask device wifi connect "$ssid" private yes
+            fi
+            exit $?
+        fi
+
         if [[ -n "$password" ]]; then
             nmcli device wifi connect "$ssid" password "$password"
         else

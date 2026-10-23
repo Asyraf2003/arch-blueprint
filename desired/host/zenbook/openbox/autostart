@@ -3,24 +3,7 @@ dbus-update-activation-environment --systemd --all
 systemctl --user reset-failed "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 || true
 systemctl --user restart "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 &
 # END arch-blueprint Zenbook NumberPad lifecycle
-# BEGIN arch-blueprint Touchégg client lifecycle
-if command -v touchegg >/dev/null 2>&1 && ! pgrep -u "$USER" -f '^touchegg --client$' >/dev/null; then
-  mkdir -p -- "${XDG_CACHE_HOME:-$HOME/.cache}"
-  touchegg --client >"${XDG_CACHE_HOME:-$HOME/.cache}/touchegg-client.log" 2>&1 &
-fi
-# END arch-blueprint Touchégg client lifecycle
-# BEGIN arch-blueprint minimal OSD
-if command -v dunst >/dev/null 2>&1 && ! pgrep -u "$USER" -x dunst >/dev/null; then
-  nohup dunst >/dev/null 2>&1 &
-fi
-# END arch-blueprint minimal OSD
-# BEGIN arch-blueprint firmware keyboard-backlight OSD watcher
-# Firmware handles Fn backlight changes without sending XF86 keys to X11.
-# flock inside the watcher prevents duplicate background processes.
-if [ -x "$HOME/bin/zenbook-kbd-osd-watch" ]; then
-  "$HOME/bin/zenbook-kbd-osd-watch" >/dev/null 2>&1 &
-fi
-# END arch-blueprint firmware keyboard-backlight OSD watcher
+/usr/local/libexec/arch-blueprint-openbox-shared
 
 # Battery/power idle policy: xset handles OLED display-off; bat handles idle suspend.
 "$HOME/bin/bat" idle-daemon >/tmp/arch-blueprint-bat-idle.log 2>&1 &
@@ -42,25 +25,14 @@ fi
 #
 #xfce-mcs-manager &
 
-# Thunar removable-media integration
-thunar --daemon &
-
 # Wallpaper
-feh --no-fehbg --bg-fill '/home/asyraf/downloads/Telegram Desktop/Pure OLED Black.png' &
+feh --no-fehbg --bg-fill "$HOME/downloads/Telegram Desktop/Pure OLED Black.png" &
 
 # BEGIN arch-blueprint Copilot persistent X11 startup
-# UM3406GA Copilot is Shift+Super+F23. Initialize Mod3 before reloading Openbox.
-(
-  if command -v xmodmap >/dev/null 2>&1 && command -v openbox >/dev/null 2>&1; then
-    if ! xmodmap -pm | grep -Fq 'F23 (0xc9)'; then
-      xmodmap -e 'add mod3 = F23' || exit 1
-    fi
-    openbox --reconfigure
-    if [ -x "$HOME/bin/copilot-mode-watch" ]; then
-      copilot_log="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/copilot-super-mode-pilot.log"
-      mkdir -p -- "$(dirname -- "$copilot_log")"
-      "$HOME/bin/copilot-mode-watch" >>"$copilot_log" 2>&1 &
-    fi
-  fi
-) &
+# Mod3 is initialized by the common startup before this owner-only watcher.
+if [ -x "$HOME/bin/copilot-mode-watch" ]; then
+  copilot_log="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/copilot-super-mode-pilot.log"
+  mkdir -p -- "$(dirname -- "$copilot_log")"
+  "$HOME/bin/copilot-mode-watch" >>"$copilot_log" 2>&1 &
+fi
 # END arch-blueprint Copilot persistent X11 startup

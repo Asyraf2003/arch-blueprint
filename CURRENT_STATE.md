@@ -1,12 +1,32 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-17
+Updated: 2026-10-24
 Phase: FIRST FRESH RECONSTRUCTION
-Status: BASELINE HOUSEKEEPING CLOSED / HARDWARE CAPABILITY PHASE ACTIVE
+Status: GUEST ACTIVE / PAM + ISOLATED DESKTOP VERIFIED / PHYSICAL SEAT AND NORMAL REBOOT PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
+
+## Ephemeral guest — issue #174 / PR #180 (2026-10-24)
+
+AUTHORITY: operator authorized implementation, host apply, safe tests, issue/PR and promotion to main. The later unrestricted access context enabled privileged host work; earlier sandbox-only limits no longer describe current capability. Operator explicitly selected **block guest pair/trust/remove** to avoid persistent Bluetooth credentials while preserving existing operator pairs.
+
+FACT: guest is provisioned as UID 1001 / GID 1002, `/home/guest`, `/bin/bash`, with only its private primary group and the owner-selected password entered through hidden input. No plaintext password is canonical. Native sudo explicitly reports no guest authority. Inactive HOME is empty, root-owned mode 000; active HOME is guest-owned tmpfs with nosuid/nodev/noswap. Guest PAM/user-manager core limits are zero, and lingering is disabled. The operator HOME remains 0700. Actual session architecture remains TTY → startx → Openbox; there is no display manager.
+
+IMPLEMENTED: PAM prepares HOME before systemd user startup; flock/PID lease serializes guest logins. New login synchronously cleans only an ended guest session, its processes, temporary files and own-only NetworkManager profiles. Logind manager-class sessions do not count as borrower logins. A root login process may retain a HOME descriptor during close; cleanup then defers until the next open, while native PAM teardown completes. Failed initialization never exposes a writable disk HOME. Shared scripts/settings/shortcuts/assets come from canonical classification; private bindings and credential integrations are omitted. Common Openbox startup has one source installed independently of the guest lifecycle, so guest rollback retains the operator's shared helper. No operator HOME configuration was materialized.
+
+ISOLATION: dedicated nft output policy rejects guest traffic to local host addresses; private database socket directories have guest-deny ACLs with service-start replay. Polkit denies general administrative actions. BlueZ policy denies pairing, trust/property writes, device removal, agent registration and direct connection methods; the active local guest can request only on/off or connect/disconnect to an already-paired device through a fixed, argument-checked pkexec helper. There is no guest sudo or systemd manage-units grant. Reset also covers native mail and lock spools. Containerd/Docker data roots were verified inaccessible to guest through existing 0700/0710 root ownership.
+
+PROOF ON HOST: setup apply, repeated apply, verify, rollback twice, and reapply PASS. Root transient services exercised the actual `login` PAM stack and guest user manager in two consecutive sessions without switching physical VT. Openbox, wallpaper, Super+Return terminal, Super+F file manager, secure-launch and the existing Brave binary ran in a separate Xvfb display. Guest-created Downloads, mail-spool state, browser profile and runtime settings were discarded between sessions. Guest cannot read `/home/asyraf`; reset while active was refused. noswap and core=0 were verified. Root listener / guest rejection and private Unix-socket ACL tests passed. Bluetooth method denials and retained read access were exercised against the deployed policy on a private D-Bus, without powering the physical radio. Proof and screenshots: `/var/lib/arch-blueprint/guest/host-proof/`. The temporary Xvfb binary matched installed Xorg 21.1.25-2 and its official Arch package signature verified; no second desktop/application installation was made.
+
+OPERATOR REGRESSION: five live configuration hashes (`rc.xml`, Openbox autostart, `.xinitrc`, `.bashrc`, `.bash_profile`) remain identical. Native `pamtester login asyraf acct_mgmt` PASS before/after rollback. The existing asyraf seat0 session and browser remained running. A guest-UID libX11 connection to the operator display :0 without authority was rejected; the operator X11 server remains cookie protected. Original checkout/other worktrees, preexisting untracked paths and concurrent edits were not overwritten. Work remains isolated in `/home/asyraf/projects/arch-blueprint-guest` on `feat/ephemeral-guest`, with native remote tracking restored after network access became available.
+
+AUTOMATED PROOF: 35 guest contracts + 8 native Linux/PAM/nft/Unix-ACL/private-D-Bus tests + 59 operator regressions = **102 tests PASS locally**, with the current PR workflow required before merge. Earlier [CI run 39926887356](https://github.com/Asyraf2003/arch-blueprint/actions/runs/39926887356) passed the pre-host 95-test revision; it is historical proof, not the current release check. Host proof closed real native gaps: Shadow does not accept CREATE_MAIL_SPOOL as a login.defs override; sudo can return success while listing an explicitly denied account; PAM close can retain a busy mount. The current code handles all three. The firmware-LED fixture uses atomic values/readiness instead of timing-dependent truncation. Concurrent main changes through 91928a5 were integrated without altering their owner PC/Copilot behavior: the two newly canonical private providers are classified, Mod3 initialization is shared, the dispatcher guest gate also rejects internal PC events, and update-pc retains the Git-failure/package-update and backup-discovery fixes. Ubuntu CI requires dbus-tests for dbus-test-tool; dbus-bin alone does not provide it.
+
+DELIVERY: [PR #180](https://github.com/Asyraf2003/arch-blueprint/pull/180) owns integration, exact revision and release checks; promotion requires its current checks to pass. The remote PR/merge history is the delivery receipt. The source worktree and other main/feature checkouts are left in place, without forcing a checkout over concurrent work.
+
+GAP / NEXT: retain [issue #174](https://github.com/Asyraf2003/arch-blueprint/issues/174) for physical-seat acceptance. Physical guest VT/keyboard/audio/brightness and an ordinary reboot were not forced while the owner session was active; power loss is covered by kernel namespace simulation. Bluetooth controller/class is currently absent while the existing radio-off policy is in effect, so physical pairing-device/radio behavior is not claimed. Privileged NumberPad/AI integrations are not granted to guest. No forced shutdown or reboot occurred.
 
 ## Brave fullscreen mitigation (2026-10-17) — REPO COMMITTED / LIVE PROOF PENDING
 
