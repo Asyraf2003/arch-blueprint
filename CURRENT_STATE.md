@@ -1,15 +1,63 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-23
-Phase: ANDROID ↔ PC RECOVERY / D2 PRODUCTION INPUT MAPPING
-Status: INPUT-OWNER ASSEMBLY GREEN / PRODUCTION KIT NOT PROVEN
+Phase: ANDROID ↔ PC RECOVERY / D2 CLONE-ONLY PROJECT SELECTION
+Status: PROJECT SCOPE CLOSED / CLONE GUARD PROOF PASS / PUBLICATION PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Current boundary — production project-state mapping, no export yet
+### Current boundary — projects clone only; no local data recovery
+
+- Progress remains3/8 closed major stages (37.5%). D is partial; then installer
+  E, sole guide F, blank VM G from phone and reverse recovery H. Preserve main
+  PC/phone and accepted GREEN. This focused slice is project source selection
+  and its native clone guard, not database/backup implementation.
+- Latest operator decision23October CLOSED project recovery scope: "fokus lo
+  cukup hanya clone nya saja"; local databases are dummy and real data lives in
+  deployment. Clone all16 repository identities under ~/projects, deduplicating
+  worktrees. No project DB/.env/uploads/local uncommitted-state recovery is
+  required. Their original files remain untouched. Do not reopen that mapping,
+  request host service metadata, require DB/object-storage capture, or treat
+  deployed application data as a workstation prerequisite. Vault/credentials
+  and the three Drive trees retain their separate accepted recovery scopes.
+- All earlier host DB metadata side quests are CLOSED_NOT_REQUIRED, including
+  the question answered only for the finance browser app. Earlier read-only
+  metadata did not reveal a data loss problem; operator policy resolves the
+  intent boundary. Do not carry its superseded GAP into subsequent work.
+- Private source9328485 (Issue48; PR/CI pending) selects all16 identities in
+  inputs/projects.json with selection_complete=true and private_files=[] each.
+  Sole README now says clone only and asks for no project-data input. Runtime
+  Blueprint pinf4feae37 is unchanged until overall consumer integration.
+  Private proof directory ~/.local/state/arch-blueprint/recovery-input-owners/
+  contains the corresponding complete clone-only draft and project-state-plan;
+  neither is a snapshot/readiness receipt. Earlier scan files are historical,
+  not requirements. Detailed repository identities stay private.
+- One selected repository is genuinely empty: no local HEAD/files; GitHub API
+  confirms pull permission, size0 and no main branch. A native empty clone is
+  legitimate. Existing private.py required HEAD and would fail that selection.
+  Require a native Git worktree instead, keeping clean tracked-file/origin and
+  symlink guards. Do not fabricate a first commit or mutate the source repo.
+- Local affected proof PASS14: nine project/input/native-Git cases including
+  four new empty-clone/retry/wrong-origin/dirty/symlink/placeholder boundaries,
+  plus five PrivateRecovery cases. Actual selected-input compilation/staging
+  proof and exact installer/private CI still pending before publication closes.
+  Regression is justified by this changed clone identity consumer, not by the
+  canceled DB mapping. No accepted Docker/phone/envelope/owner suite repeated.
+- Tracking Blueprint Issue182; branch feat/clone-only-projects from PR181
+  merge9f078c5147d0d2f31f492155709f57a47b5d9c40. The earlier unpushed mapping
+  commit is superseded in this same focused branch; only publish final scope.
+  No DB query/export/stop, object download, local source reset, phone or VM
+  mutation occurred. No operator device/account input is pending now.
+- NEXT VALID STEP: close exact private/main and Blueprint/feature-stack PR/CI
+  publication, then resume remaining D production opening/enrollment/snapshot/
+  receipt/transfer prerequisites with native owners. Project local-data work
+  is not a prerequisite. Cloning16 actual repos and workstation reconstruction
+  still require later target proof; selected intent or CI does not claim them.
+
+### Accepted boundary — explicit input-owner assembly
 
 - Progress: A/B/C complete =3/8 major recovery stages (37.5%). D is partial:
   envelope, Vault/keyring native barrier/staging and all-five-owner assembly
@@ -41,28 +89,19 @@ Historical evidence/docs do not override this checkpoint.
   justified regression. Only the changed new suite repeated for strengthened
   assertions/dummy generation. Accepted Docker7/phone8/envelope14/Drive proofs
   were reused. Full inputs/items/account usability/workstation remain NOT_PROVEN.
-- Operator repository choice CLOSED: "cek aja yg punya repo" under ~/projects;
-  recover all actual repositories, deduplicating worktrees. Read-only metadata
-  inventory found26 checkouts/16 identities,15 with HEAD; one repository has no
-  commit and is not clone-ready. No input values/provider state were read.
-  Private evidence under ~/.local/state/arch-blueprint/recovery-input-owners/:
-  repository-metadata.json and projects-selection-draft.json (0600). Draft lists
-  the15 committed identities but deliberately keeps selection_complete=false:
-  non-Git data/consistency mapping remains GAP, not implicitly empty. Do not
-  silently omit the uncommitted repository or publish the private inventory.
-- Current closure branch docs/recovery-input-owners-published starts at the
-  PR179 merge and records exact publication proof only; no runtime changes or
-  accepted-suite reruns. Native fixture temp trees/keys removed; no phone,
+- At that prior boundary the repository rule was known but the draft still
+  lacked a complete state choice. The latest clone-only decision above closes
+  that gap; do not reuse the older incomplete-draft/local-data gate. Metadata
+  inventory remains26 checkouts/16 identities, deduplicated to16 project clones.
+- Closure PR181 merged as9f078c5147d0d2f31f492155709f57a47b5d9c40; its metadata
+  source2c2aa345 passed GitGuardian120320225940. No runtime changes or accepted
+  suites repeated. Native fixture temp trees/keys removed; no phone,
   service, transfer or VM process belongs to this slice. Existing private inputs
   remain untouched; private README runtime pinf4feae37 is unchanged. Temporary
-  GitHub auth configuration must be removed at metadata closure.
-- NEXT VALID STEP: use the private inventory for minimum read-only mapping of
-  non-Git state and the no-commit repository GAP for the selected projects.
-  Inspect only decision-bearing metadata/native ownership, never print secrets;
-  no real export until consistency/selection is explicit. Reuse available repo
-  evidence before asking any bounded asynchronous operator side quest. No
-  operator device/account action is pending now. Preserve Issue → commit/push
-  → PR → exact GREEN → merge; Blueprint targets selected stack, private main.
+  GitHub auth configuration was removed. Exact publication/cleanup metadata is
+  recorded privately in publication.json. Remaining project mapping is above.
+  Preserve Issue → commit/push → PR → exact GREEN → merge; Blueprint targets
+  selected stack, private main.
 
 ### Accepted boundary — Vault/keyring native staging
 

@@ -44,7 +44,10 @@ def identity(path, name):
     safe(path)
     if not (path / '.git').exists():
         return False
-    command('git', '-C', str(path), 'rev-parse', '--verify', 'HEAD')
+    # A native clone of an empty selected repository has no HEAD yet.
+    # Validate the actual worktree/origin without inventing a first commit.
+    if command('git', '-C', str(path), 'rev-parse', '--is-inside-work-tree').strip() != b'true':
+        return False
     if command('git', '-C', str(path), 'status', '--porcelain', '--untracked-files=no').strip():
         return False
     remote = command('git', '-C', str(path), 'remote', 'get-url', 'origin').decode().strip()
