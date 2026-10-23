@@ -281,6 +281,11 @@ Current architecture invariants remain:
 
 ## Output discipline
 
+Operator progress preference (23 October 2026): include a progress percentage
+with its explicit denominator, completed work, current work, and what remains
+in progress updates and closure. Count closed workflow stages when using the
+A–H recovery plan; do not invent an effort/time percentage for partial stages.
+
 For technical work, prefer:
 - FACT
 - CONFLICT

@@ -1,15 +1,66 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-23
-Phase: ANDROID ↔ PC RECOVERY / D2 FIXTURE PUBLISHED / NEXT NATIVE SERVICE BARRIER
-Status: C NATIVE8/8 + D1 NATIVE14 + D2 FIXTURE5 PASS / PRODUCTION BARRIER NOT PROVEN
+Phase: ANDROID ↔ PC RECOVERY / D2 NATIVE SERVICE BARRIER PUBLISHED
+Status: VAULT NATIVE7 + OWNER31 PASS / REAL PACKAGE + WORKSTATION NOT PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — D2 fixture published; production native barrier remains
+### Active boundary — native barrier closed; owner staging integration next
+
+- Progress convention accepted by operator23October: A/B/C complete =3/8 major
+  recovery stages (37.5%); D is partial, then E installer → F sole guide → G
+  blank VM using the phone → H reverse recovery. Percent counts closed stages,
+  not effort or remaining time. Report completed/current/remaining work.
+- Native owner publication COMPLETE: Vault Issue4/PR5 CLOSED; source
+  0b5adbc90189b74892208cbf51557caa285d8720 merged to Vault main as
+  8560570dae33c5e568dc669032edc057fe09db8d. Code worktree is isolated in
+  /home/asyraf/projects/vault-snapshot-barrier, branch feat/consistent-native-snapshot,
+  from previous Vault main ee0085d4. Opt-in scripts/snapshot.py wraps existing native
+  backup.sh; output/runtime/lock overrides preserve its existing defaults.
+  No timer/bootstrap/installer/phone wiring, real export or live stop occurred.
+- Local proof: new barrier12 unit/fault cases PASS, AST/Bash/diff checks PASS.
+  Initial sourcef6709cc passed owner29/ShellCheck/GitGuardian CI39871250959;
+  native CI39871250996 had4PASS/3FAIL at the inventory guard. Minimum local
+  native discriminator proved readonly SQLite bootstraps an empty WAL on a
+  closed WAL-mode DB. Final source permits empty WAL/SHM only; nonempty frames,
+  DB and other files remain guarded, with two new local cases. Final owner31/
+  ShellCheck CI39871447033/job120146592960 and native7 exact-source
+  CI39871446983/job120146592479 PASS, plus GitGuardian120146584925. Native cases:
+  pinned Vaultwarden stop/capture/health-checked restart/native restore with
+  dummy DB/attachment digest pair; age failure retains previous complete output;
+  actual SIGKILL refusal; lost real start reply; already-stopped preservation;
+  overlapping mount refusal; adapter SIGKILL while its native child retains
+  the data lock, then explicit recovery. Hosted disposable containers only;
+  local Docker remains inaccessible. No failed attempt is called PASS.
+- The adapter requires explicit sole-writer enrollment, full container ID,
+  pinned image/Compose/data binding, no overlapping writable Docker mount and
+  graceful exited0 before capture; checks stopped lifecycle/data/source drift,
+  inherits the data lock into children, and health-checks owned restart before
+  its staging receipt. Host writers/root/reboot/real items remain outside proof.
+  Failure preserves prior generations; interruption requires journal recovery.
+- Current Blueprint closure branch docs/vault-snapshot-barrier starts from
+  PR170 merge70d637ff2e07f00e7a9efb22bf8e8374ccb74cfb and publishes this proof,
+  docs40 and operator progress preference. No runtime code changes here. Reuse
+  exact owner CI for metadata closure. Existing source workspace/untracked
+  encrypted backup remain untouched. Native fixture containers/temp trees were
+  removed by test cleanup; hosted clean-tree check PASS. No live/phone/VM process
+  belongs to this slice; temporary local GitHub credential config removed at close.
+- NEXT VALID STEP: integrate explicit owner staging into the D package using
+  the published Vault snapshot receipt and keyring consistency/manifest guards,
+  first with dummy data; validate owner completeness/context before invoking D1.
+  Keep backup/restore ownership native and output outside Git. Reuse accepted
+  C/Drive/D1/D2 fixture/service proofs unless integration changes a dependency.
+  Production enrollment/input selection, package opening recovery and device
+  receipts/transfer still precede E → F → G. The private sole guide/main829b0d65
+  and runtime pinf4feae37 are unchanged; this maintainer-only slice adds no
+  operator command. Do not export real inputs, stop live Vault or start the VM.
+  No device/account action is currently pending.
+
+### Accepted prior boundary — D2 owner fixture
 
 - D2 fixture publication COMPLETE: Issue168 CLOSED; PR169 source
   0a217661c9c850d029b4c189244d7706e95577fc merged to the selected feature stack
@@ -29,9 +80,8 @@ Historical evidence/docs do not override this checkpoint.
   Keyring change/add/remove BUSY rejection preserves prior export/staging;
   interrupted output rolls back; failed native-age publication preserves the
   previous Vault backup and removes temporary/partial files.
-- Metadata closure branch docs/recovery-native-staging-checkpoint starts from
-  PR169 mergea0eb1764; it changes only this checkpoint and docs33. Reuse the
-  accepted exact-source native/CI proof; no reason to repeat fixtures here.
+- Metadata closure PR170 merged to the feature stack as70d637ff; it changed only
+  the checkpoint and docs33. Reuse the accepted exact-source native/CI proof.
   The private sole guide/main829b0d65 and runtime pinf4feae37 remain unchanged:
   this maintainer-only slice introduces no operator command or private input.
 - Owner code only is read through pinned Git objects: Vault ee0085d4fc906989e11876f6f092c3c8ed2e1e07,
@@ -49,14 +99,9 @@ Historical evidence/docs do not override this checkpoint.
   No cross-repository reader credential/private input was installed into CI.
   All fixture temporary trees were removed and the writer exited/waited; no
   service, phone session, transfer or VM process belongs to this slice.
-- NEXT VALID STEP: implement/prove the bounded Vault native owner barrier on a
-  disposable service/container, covering all writers through DB/non-DB capture
-  and owned failure/restart recovery. Reuse the existing native backup/restore
-  and keyring consistency guards; do not treat fixture SIGTERM as production
-  service proof. D2 is not fully closed. Do not export real inputs, stop live
-  Vault, migrate keys or start VM. Production opening/receipt/transfer still
-  precede E → sole-guide F → blank-VM G with the phone as recovery source.
-  No operator device/account input is pending for this fixture slice.
+- This earlier process-fixture boundary is superseded for the native service
+  barrier by accepted PR5 above. It still does not establish real keyring items
+  or production staging. D2 and D as a whole are not fully closed.
 
 - D1 local native proof PASS14: tests/native-recovery-kit.py exercised native
   age/tar with generated keys/dummy data only. Two identities/binary roundtrip,
