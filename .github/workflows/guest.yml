@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y shellcheck nftables iproute2
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck nftables iproute2 acl
       - name: Guest contracts and operator regressions
         run: |
           python3 tests/test-guest.py
@@ -30,5 +30,7 @@ jobs:
           bash -n desired/host/zenbook/bin/bt
           bash -n pilot/local-workflow-scripts.sh
           shellcheck scripts/setup-guest.sh desired/host/zenbook/bin/bt desired/host/zenbook/bin/wp
-          systemd-analyze verify desired/host/zenbook/guest/arch-guest-firewall.service
+          unit_dir=$(mktemp -d)
+          sed "s|/usr/bin/nft|$(command -v nft)|" desired/host/zenbook/guest/arch-guest-firewall.service > "$unit_dir/arch-guest-firewall.service"
+          systemd-analyze verify "$unit_dir/arch-guest-firewall.service"
           git diff --check

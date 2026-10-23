@@ -51,7 +51,13 @@ class LinuxTests(unittest.TestCase):
         for path in (self.home, self.runtime, self.baseline):
             path.mkdir(mode=0o700)
         (self.baseline / 'clean').write_text('baseline')
-        self.native_run = session.run
+        original_run = session.run
+        def native_run(*args, **kwargs):
+            command = args[0]
+            if command.startswith('/usr/bin/') and not Path(command).exists():
+                command = shutil.which(Path(command).name) or command
+            return original_run(command, *args[1:], **kwargs)
+        self.native_run = native_run
         def backend(*args, **kwargs):
             if args[0] in ('/usr/bin/systemctl', '/usr/bin/loginctl', '/usr/bin/find', '/usr/bin/nmcli'):
                 return ''  # Host services/temp dirs are never operated on.
@@ -184,6 +190,8 @@ class LinuxTests(unittest.TestCase):
         private = self.root / 'operator-private'
         private.mkdir(mode=0o700)
         (private / 'secret').write_text('operator sentinel')
+        os.chown(private, 1000, 1000)
+        os.chown(private / 'secret', 1000, 1000)
         helper = self.root / 'pam-helper.py'
         # Native PAM executes the real lifecycle; only external service calls are
         # replaced because the fixture has no systemd daemon or host profile DB.
@@ -262,6 +270,9 @@ session.main()
                 self.assertFalse(session.mounted())
                 self.assertEqual(self.home.stat().st_mode & 0o777, 0)
                 self.assertEqual((private / 'secret').read_text(), 'operator sentinel')
+                operator_read = subprocess.run([sys.executable, '-c', 'from pathlib import Path;import sys;assert Path(sys.argv[1]).read_text()=="operator sentinel"', str(private / 'secret')],
+                                               user=1000, group=1000, extra_groups=[], capture_output=True)
+                self.assertEqual(operator_read.returncode, 0)
             finally:
                 pam.pam_end(handle, 0)
         # Operator login bypasses both guest hooks even if the guest helper is
@@ -280,6 +291,27 @@ session.main()
             self.assertEqual(pam.pam_close_session(handle, 0), 0)
         finally:
             pam.pam_end(handle, 0)
+
+    def test_private_unix_socket_acl_denies_guest_and_preserves_operator(self):
+        if not full_uid_mapping():
+            self.skipTest('second UID requires privileged isolated CI')
+        if not shutil.which('setfacl'):
+            self.skipTest('acl tools unavailable')
+        self.root.chmod(0o755)
+        directory = self.root / 'admin-socket'
+        directory.mkdir(mode=0o755)
+        endpoint = directory / 'server.sock'
+        server = socket.socket(socket.AF_UNIX)
+        self.addCleanup(server.close)
+        server.bind(str(endpoint))
+        endpoint.chmod(0o777)
+        server.listen(4)
+        self.native_run('/usr/bin/setfacl', '-m', 'u:12345:---', '--', str(directory))
+        body = 'import socket,sys;s=socket.socket(socket.AF_UNIX);s.settimeout(1);s.connect(sys.argv[1])'
+        for uid, permitted in ((12345, False), (1000, True)):
+            result = subprocess.run([sys.executable, '-c', body, str(endpoint)], user=uid, group=uid,
+                                    extra_groups=[], capture_output=True)
+            self.assertEqual(result.returncode == 0, permitted)
 
 
 def full_uid_mapping():
