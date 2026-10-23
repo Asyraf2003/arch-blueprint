@@ -41,7 +41,7 @@ for dir in "$XDG_RUNTIME_DIR" "$XDG_RUNTIME_DIR/arch-blueprint" "$state_root"; d
     [[ ! -e "$dir" || ( -d "$dir" && $(stat -c '%u' -- "$dir") == "$UID" ) ]] || unavailable 'pemilik runtime tidak cocok'
 done
 umask 077
-mkdir -p -m 700 -- "$state_root"
+mkdir -p -- "$state_root"
 [[ ! -L "$state_root/lock" && ! -L "$state_root/last.tsv" && ! -L "$state_root/choice.tsv" ]] || unavailable 'state runtime berupa symlink'
 exec 9>"$state_root/lock"
 flock -x 9

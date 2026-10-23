@@ -366,8 +366,11 @@ def verify():
             raise RuntimeError(f'installed payload differs: {path}')
     session.firewall_ready(user.pw_uid)
     session.verify_runtime(user.pw_uid)
-    # A broad sudo rule elsewhere must not silently grant this account root.
-    result = subprocess.run(['/usr/bin/sudo', '-n', '-l', '-U', 'guest', '/usr/bin/true'],
+    # Reject every allowed sudo command, including narrow service/admin rules.
+    # First validate policy so a parser/permission error is not mistaken for a
+    # successful proof that this account has no sudo authority.
+    session.run('/usr/bin/visudo', '-c')
+    result = subprocess.run(['/usr/bin/sudo', '-n', '-l', '-U', 'guest'],
                             text=True, capture_output=True, check=False)
     if result.returncode == 0:
         raise RuntimeError('guest can run root commands through existing sudo policy')

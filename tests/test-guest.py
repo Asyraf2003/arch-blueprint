@@ -345,6 +345,8 @@ class ProvisioningTests(unittest.TestCase):
                 manage.apply(password_stdin=True)
                 manage.apply()
                 manage.verify()
+                with patch.object(manage.subprocess, 'run', return_value=types.SimpleNamespace(returncode=0)), self.assertRaisesRegex(RuntimeError, 'root commands'):
+                    manage.verify()
                 self.assertEqual(sum(c[0].endswith('/useradd') for c in calls), 1)
                 self.assertEqual(sum(c[0].endswith('/chpasswd') for c in calls), 1)
                 self.assertEqual(sentinel.read_text(), 'permanent operator data')
