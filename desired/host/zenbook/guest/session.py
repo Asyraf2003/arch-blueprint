@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """Root-only PAM lifecycle. No shutdown cleanup dependency; no disk HOME fallback."""
 import contextlib
 import fcntl

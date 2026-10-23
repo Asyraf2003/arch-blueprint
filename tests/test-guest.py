@@ -124,6 +124,16 @@ class BaselineTests(unittest.TestCase):
             session.signal_guest(os.getpid(), os.getuid(), session.signal.SIGTERM)
             send.assert_called_once()
 
+    def test_privileged_runtime_ignores_python_environment_injection(self):
+        self.assertEqual((HERE / 'session.py').read_text().splitlines()[0], '#!/usr/bin/python3 -I')
+        with tempfile.TemporaryDirectory() as temp:
+            marker = Path(temp) / 'injected'
+            (Path(temp) / 'sitecustomize.py').write_text(f'from pathlib import Path;Path({str(marker)!r}).touch()\n')
+            env = {**os.environ, 'PYTHONPATH': temp, 'PAM_USER': 'asyraf'}
+            result = subprocess.run([str(HERE / 'session.py')], env=env, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(marker.exists())
+
     def test_firewall_checks_numeric_uid_base_chain_and_both_fib_encodings(self):
         for flags, route in (('daddr', 'local'), (['daddr'], 'local'), (['daddr'], 2)):
             data = {'nftables': [

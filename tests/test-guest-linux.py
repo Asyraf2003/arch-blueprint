@@ -225,7 +225,7 @@ session.main()
         pamdir = self.root / 'pam.d'
         pamdir.mkdir()
         (pamdir / 'login').write_text('auth required pam_unix.so\naccount required pam_unix.so\n'
-                                    f'session requisite pam_exec.so {sys.executable} {helper}\n')
+                                    f'session requisite pam_exec.so {sys.executable} -I {helper}\n')
         class Message(C.Structure):
             _fields_ = [('style', C.c_int), ('msg', C.c_char_p)]
         class Response(C.Structure):
