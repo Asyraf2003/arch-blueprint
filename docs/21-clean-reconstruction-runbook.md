@@ -164,12 +164,16 @@ Reconstruct:
 
 Native package-provided development tools remain pacman-owned.
 
-### Gate 6b — Local MariaDB and phpMyAdmin web administration
+### Gate 6b — Portable local MariaDB and phpMyAdmin
 
-For the approved **single-user localhost-only** Zenbook development profile, follow `docs/25-local-db-web-reconstruction-2026-10-12.md` after installing native packages. Apply `sudo python3 desired/host/zenbook/dev-db/reconcile.py apply`, then run its read-only `verify` mode.
+Hardware-independent for the operator's compatible personal Arch machines. Use the **explicit** package + configuration entry point after establishing pacman/network/sudo:
 
-This restores the missing Nginx PHP-FPM routing, bounds both port 80 and 3306 to `127.0.0.1`, and preserves the operator-chosen passwordless `root@localhost` cookie login for phpMyAdmin. It fails closed if a different web-server topology or existing nonempty MariaDB root credential is encountered. Do not consider this gate GREEN solely because files are in Git; live `LOCAL_DEV_DB_WEB=PASS` and browser proof are required.
+```bash
+bash scripts/setup-local-dev-db.sh apply
+bash scripts/setup-local-dev-db.sh verify
+```
 
+See `docs/26-portable-local-dev-db.md` for the cross-PC policy and `docs/25-local-db-web-reconstruction-2026-10-12.md` for original Zenbook proof. This step configures localhost-only services with the operator's explicitly chosen blank-password MariaDB root. It fails closed on unknown vhosts/credentials and does **not** run automatically on arbitrary PCs or at boot.
 ### Gate 7 — Howdy/PAM
 
 Follow:

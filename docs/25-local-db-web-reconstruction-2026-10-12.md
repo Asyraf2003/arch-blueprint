@@ -1,6 +1,6 @@
-# Local-only MariaDB + phpMyAdmin reconstruction (Zenbook)
+# Zenbook localhost MariaDB + phpMyAdmin proof (2026-10-12)
 
-Status: canonical replay recipe committed; **live application of this recipe still requires proof**.
+Status: **live apply and runtime verification PASS on 2026-10-12**; post-adoption browser login recheck not yet reported.
 
 ## GOAL
 
@@ -18,7 +18,7 @@ Rebuild the operator-approved localhost development stack without repeating the 
 ## DECISION / ownership
 
 - Native packages own binaries and package updates; systemd owns services.
-- Canonical, inspectable host intent is `desired/host/zenbook/dev-db/`.
+- Originally Zenbook-scoped intent was subsequently promoted to `desired/portable/dev-db/` for compatible Arch machines; the old host command remains as a compatibility wrapper.
 - `reconcile.py` owns the bounded configuration changes; phpMyAdmin's package-owned application tree is **not** copied to Git.
 - MariaDB data at `/var/lib/mysql` remains generated/dev state, as decided in `docs/17-local-database-data.md`.
 - This local-only profile intentionally permits unauthenticated root login to MariaDB from processes on the same workstation. Never bind either service to a public/LAN interface with this policy; do not reuse on shared/production hosts.
@@ -26,11 +26,13 @@ Rebuild the operator-approved localhost development stack without repeating the 
 ## Fresh setup (after native package installation)
 
 ```bash
-cd ~/projects/arch/arch-blueprint
+cd /path/to/arch-blueprint
 python3 -m unittest discover -s tests -p 'test_local_dev_db_web.py' -v
-sudo python3 desired/host/zenbook/dev-db/reconcile.py apply
-sudo python3 desired/host/zenbook/dev-db/reconcile.py verify
+bash scripts/setup-local-dev-db.sh apply
+bash scripts/setup-local-dev-db.sh verify
 ```
+
+For current portable setup, use `docs/26-portable-local-dev-db.md`. The original Zenbook apply proof below is historical, not independent proof on another PC.
 
 The apply operation:
 1. Fails closed on unexpected Nginx vhosts/listeners, unrecognized phpMyAdmin routing, an existing non-empty MariaDB root password, or ambiguous PHP config.
@@ -53,4 +55,4 @@ If apply fails, do not rerun blindly. Inspect the error and backup paths; revert
 
 ## GAP
 
-The 2026-10-12 live manual outcome is GREEN, but the new repository-managed reconciler has not yet been applied and verified on the workstation. Do not mark the canonical replay implementation CLOSED until the live apply/verify proof exists.
+The operator pulled the canonical implementation, ran 8/8 local unit tests successfully, and executed `sudo python3 desired/host/zenbook/dev-db/reconcile.py apply` from `~/projects/arch-blueprint-main`. Its output included `LOCAL_DEV_DB_WEB=PASS`, and `apply` invoked the full runtime `verify` internally. The managed Nginx snippet was installed and the old `nginx.conf` backed up to `/etc/nginx/nginx.conf.bak-blueprint-20261012172655`. **Live managed-runtime reconstruction is GREEN**. The operator previously proved browser login before this managed replacement; a browser login recheck after replacement has not yet been reported.

@@ -56,4 +56,6 @@ This data-retention classification remains CLOSED. A separate runtime setup gap 
 
 The operator explicitly chose MariaDB `root@localhost` with no password for **localhost-only development**. Live evidence proved passwordless TCP login, MariaDB bound to `127.0.0.1:3306`, Nginx bound to `127.0.0.1:80`, PHP-FPM Unix socket `/run/php-fpm/php-fpm.sock`, and phpMyAdmin cookie login with `AllowNoPassword=true`.
 
-Canonical runtime reconstruction now lives in `desired/host/zenbook/dev-db/` and is specified in `docs/25-local-db-web-reconstruction-2026-10-12.md`. It is independent of database content backups and does not change the canonical `maria` service-control helper. The repository implementation has non-root transformation tests, but live execution of the new reconciler is still PENDING proof.
+Canonical hardware-independent runtime reconstruction now lives in `desired/portable/dev-db/` and is specified in `docs/25-local-db-web-reconstruction-2026-10-12.md`. It is independent of database content backups and does not change the canonical `maria` service-control helper. The repository implementation has non-root transformation tests, but live execution of the new reconciler is still PENDING proof.
+
+Cross-PC runtime reconstruction uses `scripts/setup-local-dev-db.sh` and `docs/26-portable-local-dev-db.md`. This does **not** change the closed classification of local database contents as regenerable seed/migration state.

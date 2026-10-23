@@ -1,0 +1,10 @@
+# Portable personal Arch localhost development stack.
+curl
+iproute2
+mariadb
+nginx
+php
+php-fpm
+php-gd
+phpmyadmin
+python

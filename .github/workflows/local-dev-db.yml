@@ -1,0 +1,30 @@
+name: Portable Local Database Stack
+
+on:
+  pull_request:
+    paths:
+      - "desired/portable/dev-db/**"
+      - "desired/host/zenbook/dev-db/**"
+      - "scripts/setup-local-dev-db.sh"
+      - "tests/test_local_dev_db_web.py"
+      - ".github/workflows/local-dev-db.yml"
+  push:
+    branches: [main]
+    paths:
+      - "desired/portable/dev-db/**"
+      - "desired/host/zenbook/dev-db/**"
+      - "scripts/setup-local-dev-db.sh"
+      - "tests/test_local_dev_db_web.py"
+      - ".github/workflows/local-dev-db.yml"
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bash syntax
+        run: bash -n scripts/setup-local-dev-db.sh
+      - name: Python syntax
+        run: python3 -m py_compile desired/portable/dev-db/reconcile.py desired/host/zenbook/dev-db/reconcile.py
+      - name: Regressions
+        run: python3 tests/test_local_dev_db_web.py
