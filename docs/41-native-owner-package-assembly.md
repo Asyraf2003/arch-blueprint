@@ -91,6 +91,14 @@ and wrapped unlock bytes are checked. Provider substitutions are explicit:
 already-stopped dummy Docker inventory and synthetic keyring unlock/TTY.
 No Docker mutation, real service, TPM, Secret Service items or phone participates.
 
+The current runner pins the external keyring stage adapter: its output is
+created directly in the disposable assembly tree, while a separately supplied
+generated identity stays at source. No `inputs/` tree is created in its private
+source root. The stage adapter returns the manifest hash used as the independent
+owner selection. The keyring adapter's local/native contract also proves Git,
+symlink and existing-output refusal, BUSY preservation and interrupted-output
+cleanup. It exposes no production export CLI yet; legacy inputs remain intact.
+
 The local seam does not rerun the accepted seven-case Docker barrier suite or
 the previous five-case process/BUSY fixture. Reuse their exact-source proof.
 Native public CI PASS and private-code local PASS are separate records in
