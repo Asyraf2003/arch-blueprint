@@ -145,7 +145,11 @@ class LinuxTests(unittest.TestCase):
         rulefile.write_bytes(rules)
         self.native_run('/usr/bin/nft', '-f', str(rulefile))
         self.native_run('/usr/bin/nft', '-f', str(rulefile))  # Real atomic replay.
-        session.firewall_ready_original(uid)
+        try:
+            session.firewall_ready_original(uid)
+        except RuntimeError as error:
+            generated = self.native_run('/usr/bin/nft', '-n', '-j', 'list', 'chain', 'inet', 'arch_guest', 'output')
+            raise AssertionError('generated fixture rule schema: ' + generated) from error
         # A real root namespace can exercise a second UID; rootless mappings
         # cannot. The numeric rule/schema check still runs wherever supported.
         if not full_uid_mapping():

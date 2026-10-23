@@ -125,12 +125,12 @@ class BaselineTests(unittest.TestCase):
             send.assert_called_once()
 
     def test_firewall_checks_numeric_uid_base_chain_and_both_fib_encodings(self):
-        for flags in ('daddr', ['daddr']):
+        for flags, route in (('daddr', 'local'), (['daddr'], 'local'), (['daddr'], 2)):
             data = {'nftables': [
                 {'chain': {'type': 'filter', 'hook': 'output'}},
                 {'rule': {'expr': [
                     {'match': {'op': '==', 'left': {'meta': {'key': 'skuid'}}, 'right': 12345}},
-                    {'match': {'op': '==', 'left': {'fib': {'result': 'type', 'flags': flags}}, 'right': 'local'}},
+                    {'match': {'op': '==', 'left': {'fib': {'result': 'type', 'flags': flags}}, 'right': route}},
                     {'reject': {'type': 'icmpx'}}]}}]}
             with patch.object(session, 'run', return_value=json.dumps(data)):
                 session.firewall_ready(12345)

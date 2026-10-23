@@ -113,11 +113,14 @@ def firewall_ready(uid):
             fib = expression.get('match', {}).get('left', {}).get('fib')
             if fib and isinstance(fib.get('flags'), str):
                 fib['flags'] = [fib['flags']]
+            # nft -n can serialize the Linux RTN_LOCAL enum numerically.
+            if fib and expression['match'].get('right') == 2:
+                expression['match']['right'] = 'local'
     expected = [
         {'match': {'op': '==', 'left': {'meta': {'key': 'skuid'}}, 'right': uid}},
         {'match': {'op': '==', 'left': {'fib': {'result': 'type', 'flags': ['daddr']}}, 'right': 'local'}}]
-    if len(rules) != 1 or rules[0].get('expr', [])[:2] != expected or not any(
-            'reject' in expr for expr in rules[0].get('expr', [])):
+    if len(rules) != 1 or len(rules[0].get('expr', [])) != 3 or rules[0]['expr'][:2] != expected or (
+            set(rules[0]['expr'][2]) != {'reject'}):
         raise RuntimeError('guest local-service firewall absent or changed')
 
 
