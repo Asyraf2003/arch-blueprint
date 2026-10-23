@@ -508,6 +508,49 @@
       <command>/home/asyraf/bin/ss region</command>
     </action>
   </keybind>
+  <!-- UM3406GA Copilot: direct independent Mod3 letter bindings. -->
+  <keybind key="W-S-Mod3-c">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut kamera</command></action>
+  </keybind>
+  <keybind key="W-S-Mod3-a">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut audio</command></action>
+  </keybind>
+  <keybind key="W-S-Mod3-t">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut teks</command></action>
+  </keybind>
+  <keybind key="W-S-Mod3-w">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut wallpaper</command></action>
+  </keybind>
+  <keybind key="W-S-Mod3-b">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut bluetooth</command></action>
+  </keybind>
+  <keybind key="W-S-Mod3-r">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut baca</command></action>
+  </keybind>
+  <keybind key="W-S-Mod3-g">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut sync</command></action>
+  </keybind>
+  <keybind key="W-S-Mod3-h">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut hp</command></action>
+  </keybind>
+  <keybind key="W-S-Mod3-j">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut hotspot</command></action>
+  </keybind>
+  <keybind key="W-S-Mod3-m">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut malam</command></action>
+  </keybind>
+  <keybind key="W-S-Mod3-s">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut server</command></action>
+  </keybind>
+  <keybind key="W-S-Mod3-k">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut kbd</command></action>
+  </keybind>
+  <keybind key="W-S-Mod3-f">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut fokus</command></action>
+  </keybind>
+  <keybind key="W-S-Mod3-v">
+    <action name="Execute"><command>/home/asyraf/bin/zenbook-shortcut vpn</command></action>
+  </keybind>
 </keyboard>
 
 <mouse>

@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""One-shot Openbox controls; actual key assignments remain in rc.xml."""
+import ctypes as C
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+BIN = Path(__file__).resolve().parent
+LABELS = dict(kamera='Kamera AI', audio='Audio AI', teks='Teks audio',
+              wallpaper='Wallpaper', bluetooth='Bluetooth', baca='Baca',
+              hp='HP USB', hotspot='Hotspot', server='Server web', malam='Night Light',
+              kbd='Keyboard AUTO', fokus='Fokus', sync='Drive Sync', vpn='VPN', pc='Mode PC')
+GROUPS = {
+    'kamera': [('ai', 'kamera'), ('ai', 'bingkai'), ('ai', 'mata')],
+    'audio': [('ai', 'mic'), ('ai', 'speaker')],
+    **{name: [(command,)] for name, command in [('teks','ai'), ('wallpaper','wp'),
+       ('bluetooth','bt'), ('baca','baca'), ('hp','hp'), ('hotspot','hotspot'),
+       ('server','maria'), ('malam','malam'), ('kbd','kbd'), ('fokus','fokus'), ('sync','ds')]},
+}
+GROUPS['teks'] = [('ai', 'teks')]
+PREFIXES = {('ai','kamera'):'AI_CAMERA', ('ai','bingkai'):'AI_FRAMING', ('ai','mata'):'AI_EYE',
+            ('ai','mic'):'AI_MIC', ('ai','speaker'):'AI_SPEAKER', ('ai','teks'):'AI_CAPTIONS',
+            ('baca',):'BACA', ('hp',):'HP', ('hotspot',):'HOTSPOT', ('fokus',):'FOKUS',
+            ('kbd',):'KBD', ('malam',):'MALAM'}
+
+
+class Unavailable(Exception): pass
+
+
+def call(*args, query=False, limit=None):
+    process = subprocess.Popen([str(x) for x in args], stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                               start_new_session=True, env={**os.environ, 'LC_ALL':'C'})
+    try:
+        out,err=process.communicate(timeout=limit if limit is not None else 12 if query else None)
+    except subprocess.TimeoutExpired as original:
+        # Kill only this invocation's fresh process group, including query
+        # children such as bluetoothctl; never leave a hidden query listener.
+        try: os.killpg(process.pid,signal.SIGTERM)
+        except ProcessLookupError: pass
+        try: process.communicate(timeout=1)
+        except subprocess.TimeoutExpired:
+            try: os.killpg(process.pid,signal.SIGKILL)
+            except ProcessLookupError: pass
+            process.communicate()
+        raise Unavailable('provider melewati batas waktu: '+Path(args[0]).name) from original
+    if process.returncode: raise Unavailable((err or out or 'provider gagal').strip()[:500])
+    return out.strip()
+
+
+def notify(message):
+    try:
+        subprocess.run(['notify-send','-a','zenbook-shortcut','-t','2200',
+                        '-h','string:x-dunst-stack-tag:zenbook-feature', message],
+                       capture_output=True, timeout=2, check=False)
+    except (OSError, subprocess.SubprocessError): pass
+
+
+def safe(path):
+    if any(p.is_symlink() for p in (path,*path.parents)) or path.exists() and path.stat().st_uid != os.getuid():
+        raise Unavailable('pemilik/symlink runtime tidak cocok.')
+
+
+def root():
+    runtime = os.environ.get('XDG_RUNTIME_DIR',''); display = os.environ.get('DISPLAY','')
+    if not runtime.startswith('/') or not re.fullmatch(r':\d+(?:\.\d+)?',display):
+        raise Unavailable('perlu sesi X11 lokal dan runtime user.')
+    path = Path(runtime)/'arch-blueprint'/('shortcuts-'+hashlib.sha256(display.encode()).hexdigest()[:12])
+    safe(path); path.mkdir(parents=True,exist_ok=True,mode=0o700)
+    for name in ('action.lock','copilot.lock','state.lock','pending.json'): safe(path/name)
+    return path
+
+
+def pending(path, operation):
+    with (path/'state.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        target = path/'pending.json'
+        data = json.loads(target.read_text()) if target.exists() else {}
+        if data and time.monotonic()-data['time'] > 4: data = {}
+        result = operation(data)
+        if data:
+            fd,tmp = tempfile.mkstemp(prefix='.pending.',dir=path)
+            try:
+                os.fchmod(fd,0o600)
+                with os.fdopen(fd,'w') as stream: json.dump(data,stream)
+                os.replace(tmp,target)
+            finally: Path(tmp).unlink(missing_ok=True)
+        return result
+
+
+class Keys:
+    """Bounded modifier query and existing Copilot keycode; never remaps XKB."""
+    def __init__(self):
+        self.x = C.CDLL('libX11.so.6'); self.xt = C.CDLL('libXtst.so.6')
+        self.x.XOpenDisplay.argtypes=[C.c_char_p]; self.x.XOpenDisplay.restype=C.c_void_p
+        self.x.XQueryKeymap.argtypes=[C.c_void_p,C.c_void_p]
+        self.x.XSync.argtypes=[C.c_void_p,C.c_int]; self.x.XCloseDisplay.argtypes=[C.c_void_p]
+        self.xt.XTestFakeKeyEvent.argtypes=[C.c_void_p,C.c_uint,C.c_int,C.c_ulong]
+        self.display=self.x.XOpenDisplay(None)
+        if not self.display: raise Unavailable('X11 tidak dapat dihubungi.')
+
+    def down(self):
+        data=(C.c_ubyte*32)(); self.x.XQueryKeymap(self.display,data)
+        return {key for key in (50,133,134,201) if data[key//8] & (1 << (key%8))}
+
+    def press(self,key):
+        self.xt.XTestFakeKeyEvent(self.display,key,1,0)
+        self.xt.XTestFakeKeyEvent(self.display,key,0,0)
+        self.x.XSync(self.display,False)
+
+    def close(self): self.x.XCloseDisplay(self.display)
+
+
+def copilot(path):
+    # BEGIN arch-blueprint Copilot repeated press
+    # Keep watching while physical Super is held. One Copilot press/release
+    # is one candidate PC toggle. A Copilot+letter action marks selected=True
+    # and cancels only that candidate, not the whole watcher.
+    with (path/'copilot.lock').open('a') as lock:
+        try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError: return
+        keys=Keys()
+        token=None
+        saw_copilot=False
+        try:
+            while True:
+                down=keys.down()
+                held_super=bool(down & {133,134})
+                copilot_down=201 in down
+                if not held_super and not copilot_down:
+                    return
+                if copilot_down and not saw_copilot:
+                    saw_copilot=True
+                    token=secrets.token_hex(16)
+                    pending(path,lambda data: data.update(token=token,time=time.monotonic(),selected=False,pc=False))
+                elif saw_copilot and not copilot_down and 50 not in down:
+                    # The OEM Copilot sends Shift+Super+F23. Wait until its
+                    # synthetic Shift release is stable before deciding.
+                    time.sleep(.015)
+                    down=keys.down()
+                    if down & {133,134} and not down & {50,201}:
+                        def request(data):
+                            if data.get('token')!=token or data.get('selected'):
+                                return False
+                            data['pc']=True
+                            return True
+                        if pending(path,request):
+                            # Detached child allows subsequent Copilot taps
+                            # while the previous PC transition is in progress.
+                            # pc owns the exclusive mode lock, serializing them.
+                            subprocess.Popen([sys.executable,str(Path(__file__).resolve()),'_pc_event'],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, start_new_session=True)
+                    saw_copilot=False
+                time.sleep(.005)
+        finally:
+            keys.close()
+    # END arch-blueprint Copilot repeated press
+
+
+def flag(command):
+    text=call(BIN/command[0],*command[1:],query=True)
+    values=re.findall(r'^'+PREFIXES[command]+r'=(ON|OFF|AUTO)(?=$|[ /(;])',text,re.M)
+    if len(values)!=1 or values[0]=='AUTO' and command not in (('kbd',),('malam',)):
+        raise Unavailable('status provider tidak dikenali: '+' '.join(command))
+    return values[0] in ('ON','AUTO')
+
+
+def wallpaper():
+    display=os.environ.get('DISPLAY',''); base=Path(os.environ['XDG_RUNTIME_DIR'])
+    receipt=base/'arch-blueprint/wp/last.tsv'; safe(receipt)
+    if not receipt.exists() or receipt.stat().st_mode & 0o777 != 0o600:
+        raise Unavailable('state wallpaper sesi ini belum tersedia.')
+    fields=receipt.read_text().strip().split('\t')
+    if len(fields)!=5 or fields[0]!='1' or fields[1] not in ('ON','OFF') or fields[2]!=display:
+        raise Unavailable('state wallpaper tidak cocok dengan sesi.')
+    number=re.fullmatch(r':(\d+)(?:\.\d+)?',display)[1]
+    pid=Path('/tmp/.X'+number+'-lock').read_text().strip()
+    if not pid.isdigit(): raise Unavailable('identitas X11 tidak tersedia.')
+    status=Path('/proc/'+pid+'/stat').read_text().rsplit(')',1)[1].split()
+    server=Path('/proc/sys/kernel/random/boot_id').read_text().strip()+':'+pid+':'+status[19]
+    props=call('xprop','-root','_XROOTPMAP_ID','ESETROOT_PMAP_ID',query=True)
+    ids=re.findall(r'^(?:_XROOTPMAP_ID|ESETROOT_PMAP_ID)\(PIXMAP\): pixmap id # (0x[0-9a-fA-F]+)$',props,re.M)
+    if status[0]=='Z' or fields[3]!=server or ids!=[fields[4],fields[4]]:
+        raise Unavailable('pixmap wallpaper berubah di luar kontrol wp.')
+    return fields[1]=='ON'
+
+
+def units(names,user=False):
+    states=[]
+    for name in names:
+        state=call('systemctl',*(['--user'] if user else []),'show',name,'--property=ActiveState','--value',query=True)
+        if state not in ('active','inactive'): raise Unavailable('unit belum siap: '+name+' / '+state)
+        states.append(state=='active')
+    return any(states)
+
+
+def bluetooth():
+    # A software-blocked radio may disappear from bluetoothctl's default controller.
+    blocks=json.loads(call('rfkill','--json','--output','TYPE,SOFT,HARD',query=True))
+    rows=[r for r in blocks.get('rfkilldevices',[]) if r.get('type')=='bluetooth']
+    if len(rows)==1 and rows[0].get('soft')=='blocked': return False
+    text=call(BIN/'bt','status',query=True)
+    values=re.findall(r'^\s*Powered:\s*(yes|no)\s*$',text,re.M)
+    if len(values)!=1: raise Unavailable('status controller Bluetooth belum tersedia.')
+    return values[0]=='yes'
+
+
+def states(domain):
+    if domain=='wallpaper': return [wallpaper()]
+    if domain=='bluetooth': return [bluetooth()]
+    if domain=='server': return [units(('mariadb.service','php-fpm.service','nginx.service'))]
+    if domain=='sync': return [units(('drive-sync.timer','drive-sync.service'),True)]
+    return [flag(command) for command in GROUPS[domain]]
+
+
+def toggle(domain):
+    if domain=='wallpaper':
+        # wp cycle owns the same flock as explicit PC wp on/off, so they cannot race.
+        result=call(BIN/'wp','cycle')
+        matches=re.findall(r'^WALLPAPER=(ON|OFF|NAKAL)\s*$',result,re.M)
+        if len(matches)!=1:
+            raise Unavailable('hasil cycle wallpaper tidak terverifikasi')
+        label={'NAKAL':'Nakal','ON':'Default','OFF':'Hitam'}[matches[0]]
+        message='Wallpaper '+label
+        print(message); notify(message)
+        return
+    target=not any(states(domain))
+    action='on' if target else 'off'; errors=[]
+    for command in GROUPS[domain]:
+        try:
+            if domain=='hotspot' and target:
+                # Existing ON needs a terminal for saved/new credentials. Its
+                # own lock and readback remain authoritative; no secret argv.
+                call('alacritty','-e',BIN/'hotspot','on')
+            else: call(BIN/command[0],*command[1:],action,limit=15 if domain=='bluetooth' else None)
+        except (Unavailable,OSError,subprocess.SubprocessError) as exc: errors.append(str(exc))
+        if errors and target: break
+    if errors: raise Unavailable('; '.join(errors))
+    after=states(domain)
+    if after != [target]*len(after): raise Unavailable('status gabungan belum sesuai; periksa pc-health --features.')
+    message=LABELS[domain]+(' ON' if target else ' OFF')
+    print(message); notify(message)
+
+
+def run(args):
+    if args==['_pc_event']:
+        # Independent of the per-keychain pending token, which can be reset
+        # on a new tap before this subprocess reaches the dispatcher.
+        output=call(BIN/'pc','_toggle',limit=180)
+        values=re.findall(r'^PC_SHORTCUT_MODE=(ai|off)\s*$',output,re.M)
+        if len(values)!=1:
+            raise Unavailable('mode PC belum terverifikasi; periksa pc.')
+        message='PC '+('AI' if values[0]=='ai' else 'non-AI')
+        print(message); notify(message)
+        return 0
+    if len(args)!=1 or args[0] not in {*LABELS,'_super'}:
+        raise Unavailable('kontrol shortcut tidak dikenal; lihat helpme.')
+    path=root(); domain=args[0]
+    if domain=='_super': copilot(path); return 0
+    def select(data):
+        allowed=domain!='pc' or data.get('pc') and not data.get('selected')
+        if allowed and data: data['selected']=True
+        return allowed
+    if not pending(path,select): return 0
+    with (path/'action.lock').open('a') as lock:
+        try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            notify('Kontrol sebelumnya masih berjalan'); return 0
+        if domain=='vpn': raise Unavailable('VPN belum dikonfigurasi; shortcut V disiapkan. Tailscale tetap.')
+        if domain=='pc':
+            text=call(BIN/'pc','_toggle')
+            values=re.findall(r'^PC_SHORTCUT_MODE=(ai|off)\s*$',text,re.M)
+            if len(values)!=1:
+                raise Unavailable('mode PC belum terverifikasi; periksa pc.')
+            message='PC '+('AI' if values[0]=='ai' else 'non-AI'); print(message); notify(message)
+        else: toggle(domain)
+    return 0
+
+
+if __name__=='__main__':
+    try: sys.exit(run(sys.argv[1:]))
+    except (Unavailable,OSError,ValueError,KeyError,IndexError,subprocess.SubprocessError) as exc:
+        message='UNAVAILABLE: '+str(exc)
+        print(message,file=sys.stderr); notify(message); sys.exit(1)

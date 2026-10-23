@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""X11 key-state watcher for genuine Super+Copilot on ASUS UM3406GA.
+
+Copilot alone produces Shift+Super+F23. Physical Super held before that
+is distinguished by onset time. Rapid genuine chord falls back to checking
+for physical Super after the Copilot firmware releases Shift+F23.
+"""
+import ctypes as C
+import fcntl
+import os
+from pathlib import Path
+import queue
+import re
+import subprocess
+import threading
+import time
+
+F23=201
+SUPERS={133,134}
+MODIFIERS={50,62,133,134,201}
+BIN=Path.home()/'bin'
+RUNTIME=Path(os.environ.get('XDG_RUNTIME_DIR','/run/user/'+str(os.getuid()))) / 'arch-blueprint'
+JOBS=queue.Queue(maxsize=8)
+
+def report(message):
+    print(message,flush=True)
+
+def notify(message):
+    try:
+        subprocess.run(['notify-send','-a','PC mode','-t','2000',message],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL,timeout=3,check=False)
+    except Exception:
+        pass
+
+def executor():
+    while True:
+        JOBS.get()
+        try:
+            result=subprocess.run([str(BIN/'pc'),'_toggle'],capture_output=True,
+                                  text=True,stdin=subprocess.DEVNULL,timeout=180)
+            output=(result.stdout or '')+'\n'+(result.stderr or '')
+            modes=re.findall(r'^PC_SHORTCUT_MODE=(ai|off)\s*$',output,re.M)
+            if result.returncode==0 and len(modes)==1:
+                status='PC '+('AI' if modes[0]=='ai' else 'non-AI')
+                report('TOGGLE=PASS '+status)
+                notify(status)
+            else:
+                report('TOGGLE=FAIL exit='+str(result.returncode)+' '+
+                       ' '.join(output.split())[-350:])
+                notify('PC gagal berganti; periksa log Copilot')
+        except Exception as exc:
+            report('TOGGLE=ERROR '+str(exc))
+            notify('PC gagal berganti; periksa log Copilot')
+        finally:
+            JOBS.task_done()
+
+class XKeys:
+    def __init__(self):
+        self.lib=C.CDLL('libX11.so.6')
+        self.lib.XOpenDisplay.argtypes=[C.c_char_p]
+        self.lib.XOpenDisplay.restype=C.c_void_p
+        self.lib.XQueryKeymap.argtypes=[C.c_void_p,C.c_void_p]
+        self.lib.XQueryKeymap.restype=C.c_int
+        self.lib.XCloseDisplay.argtypes=[C.c_void_p]
+        self.lib.XCloseDisplay.restype=C.c_int
+        self.handle=self.lib.XOpenDisplay(None)
+        if not self.handle:raise RuntimeError('X11 display tidak ada')
+
+    def down(self):
+        bits=(C.c_ubyte*32)()
+        self.lib.XQueryKeymap(self.handle,bits)
+        return {key for key in range(8,256) if bits[key//8]&(1<<(key%8))}
+
+    def close(self):
+        self.lib.XCloseDisplay(self.handle)
+
+def queue_toggle(reason):
+    try:
+        JOBS.put_nowait(1)
+        report('COPILOT_MODE=QUEUED '+reason)
+    except queue.Full:
+        report('COPILOT_MODE=BUSY (queue penuh)')
+        notify('Peralihan PC sebelumnya masih berjalan')
+
+def loop():
+    if not os.environ.get('DISPLAY','').startswith(':'):
+        raise RuntimeError('hanya sesi X11 lokal')
+    if RUNTIME.is_symlink():raise RuntimeError('runtime symlink')
+    RUNTIME.mkdir(mode=0o700,parents=True,exist_ok=True)
+    lock=RUNTIME/'copilot-mode-watch.lock'
+    if lock.is_symlink():raise RuntimeError('lock symlink')
+    with lock.open('a') as fp:
+        try:fcntl.flock(fp,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            report('WATCHER=ALREADY_RUNNING')
+            return
+        keys=XKeys()
+        prior=keys.down()
+        super_active=bool(prior & SUPERS)
+        super_since=time.monotonic()-1 if super_active else None
+        # If Shift was already held before Super began, this is likely
+        # part of the Copilot firmware chord rather than physical Super.
+        shift_first=bool(prior & {50,62})
+        chord=F23 in prior
+        tainted=False
+        fired=False
+        fallback_at=None
+        report('WATCHER=READY pid='+str(os.getpid()))
+        threading.Thread(target=executor,daemon=True).start()
+        try:
+            while True:
+                now=time.monotonic()
+                down=keys.down()
+                super_down=bool(down & SUPERS)
+                f23_down=F23 in down
+                if super_down and not super_active:
+                    super_since=now
+                    shift_first=bool(down & {50,62})
+                if not super_down:super_since=None
+                if f23_down and not chord:
+                    chord=True
+                    tainted=bool(down-MODIFIERS)
+                    fallback_at=None
+                    # A genuine prior Super predates the firmware's synthetic
+                    # Super+Shift+F23. Don't fire for a plain Copilot+letter.
+                    fired=bool(super_since is not None and not shift_first and now-super_since>=0.05)
+                    if fired:queue_toggle('Super already held at F23 press')
+                elif chord and f23_down:
+                    if down-MODIFIERS:tainted=True
+                elif chord and not f23_down:
+                    chord=False
+                    if not fired and not tainted:
+                        fallback_at=now+0.03
+                if fallback_at is not None and now>=fallback_at:
+                    if super_down and not (down & {50,62,201}):
+                        queue_toggle('Super remains after F23 release')
+                    fallback_at=None
+                super_active=super_down
+                time.sleep(.008)
+        finally:
+            keys.close()
+
+if __name__=='__main__':
+    try:loop()
+    except Exception as exc:
+        report('WATCHER=FAIL '+str(exc))
+        raise SystemExit(1)

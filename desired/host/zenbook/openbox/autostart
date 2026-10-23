@@ -47,3 +47,20 @@ thunar --daemon &
 
 # Wallpaper
 feh --no-fehbg --bg-fill '/home/asyraf/downloads/Telegram Desktop/Pure OLED Black.png' &
+
+# BEGIN arch-blueprint Copilot persistent X11 startup
+# UM3406GA Copilot is Shift+Super+F23. Initialize Mod3 before reloading Openbox.
+(
+  if command -v xmodmap >/dev/null 2>&1 && command -v openbox >/dev/null 2>&1; then
+    if ! xmodmap -pm | grep -Fq 'F23 (0xc9)'; then
+      xmodmap -e 'add mod3 = F23' || exit 1
+    fi
+    openbox --reconfigure
+    if [ -x "$HOME/bin/copilot-mode-watch" ]; then
+      copilot_log="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/copilot-super-mode-pilot.log"
+      mkdir -p -- "$(dirname -- "$copilot_log")"
+      "$HOME/bin/copilot-mode-watch" >>"$copilot_log" 2>&1 &
+    fi
+  fi
+) &
+# END arch-blueprint Copilot persistent X11 startup
