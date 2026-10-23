@@ -286,6 +286,12 @@ with its explicit denominator, completed work, current work, and what remains
 in progress updates and closure. Count closed workflow stages when using the
 A–H recovery plan; do not invent an effort/time percentage for partial stages.
 
+Operator assistance preference (23 October 2026): when a device/account action
+or genuine intent decision needs the operator, present one bounded "side quest"
+with the exact action and the non-secret result to report. Use asynchronous
+input when available and continue independent work while awaiting the result.
+Do not assume or operate an application shortcut from a casual UI reference.
+
 For technical work, prefer:
 - FACT
 - CONFLICT

@@ -2,9 +2,10 @@
 
 Maintainer contract. The private credentials README remains the sole operator
 guide. This slice introduces no operator export instruction or runtime pin.
-`recovery_staging.py` validates selected Vault/keyring outputs and hands a private
-copy to the existing D1 envelope producer. It does not capture, access opening
-keys, restore, promote, transfer or activate any service.
+`recovery_staging.py` validates selected owner outputs and hands a private
+copy to the existing D1 envelope producer. It does not capture, restore,
+promote, transfer or activate any service. The credentials checker reads the
+explicitly staged inner Vault age identity; the outer package opener is separate.
 
 ## Inputs and selection
 
@@ -29,11 +30,12 @@ signatures or evidence of item usability. Their trusted selection belongs to
 the caller/owner integration; using a received receipt as its own independent
 approval is invalid. This interface contains no auto-discovery or latest choice.
 
-Only `vault` and `keyring` are integrated. Other required owners fail with
-`OWNER_ADAPTER_NOT_INTEGRATED`. Missing owners, extra owners and missing/extra
-expectations fail. A selected two-owner package is not a full workstation kit;
-do not reduce real owner requirements to make it pass. Credentials/recovery/
-projects selection and adapters still have to be integrated explicitly.
+All five declared owners are supported: `vault`, `keyring`, `credentials`,
+`recovery` and `projects`. Missing owners, extra owners and missing/extra
+expectations fail. Do not reduce real owner requirements to make a fixture pass.
+The remaining three input contracts and their native-check limits are in
+[staged input owners](43-staged-recovery-inputs.md). All-owner format validation
+alone does not establish production completeness or a working workstation.
 
 ## Native guards and immutable copy
 
@@ -75,7 +77,7 @@ native provenance or authenticate arbitrary owner receipts.
 `tests/native-recovery-assembly.py` has12 native age/tar assembly/failure cases:
 two-device roundtrip; selected receipt/hash and revision binding; malformed
 Vault context/resume/layout; keyring hash/file/layout defects; duplicate JSON
-and path escape; unsupported/missing owners; Git/privacy/type/output guards;
+and path escape; missing owner expectations; Git/privacy/type/output guards;
 concurrent copy change; stable validated copy after later source changes;
 failure preserving the previous promoted package then retry; and bounded CLI
 output. Its Vault receipts and code repository are deliberately synthetic.
@@ -104,7 +106,7 @@ the previous five-case process/BUSY fixture. Reuse their exact-source proof.
 Native public CI PASS and private-code local PASS are separate records in
 CURRENT_STATE. No private reader credential/code/input is added to public CI.
 
-Next integration must preserve the native owner receipts/guards and select all
-remaining required inputs, with output outside Git. Production enrollment,
+Further integration must preserve native owner receipts/guards and explicitly
+select every real required input, with output outside Git. Production enrollment,
 opening-key recovery and phone receipts/transfer remain prerequisites for the
 installer consumer, sole guide and the blank-VM reconstruction.

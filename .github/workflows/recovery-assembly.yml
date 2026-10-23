@@ -1,10 +1,10 @@
 name: Native recovery owner assembly
 on:
   pull_request:
-    paths: ['scripts/installer/recovery_staging.py', 'scripts/installer/recovery_kit.py', 'scripts/installer/keyring.py', 'tests/native-recovery-assembly.py', 'tests/native-owner-assembly-integration.py', '.github/workflows/recovery-assembly.yml']
+    paths: ['scripts/installer/recovery_staging.py', 'scripts/installer/staged_inputs.py', 'scripts/installer/recovery_kit.py', 'scripts/installer/keyring.py', 'tests/native-recovery-assembly.py', 'tests/native-owner-assembly-integration.py', '.github/workflows/recovery-assembly.yml']
   push:
     branches: [main]
-    paths: ['scripts/installer/recovery_staging.py', 'scripts/installer/recovery_kit.py', 'scripts/installer/keyring.py', 'tests/native-recovery-assembly.py', 'tests/native-owner-assembly-integration.py', '.github/workflows/recovery-assembly.yml']
+    paths: ['scripts/installer/recovery_staging.py', 'scripts/installer/staged_inputs.py', 'scripts/installer/recovery_kit.py', 'scripts/installer/keyring.py', 'tests/native-recovery-assembly.py', 'tests/native-owner-assembly-integration.py', '.github/workflows/recovery-assembly.yml']
 jobs:
   native-assembly:
     runs-on: ubuntu-latest
