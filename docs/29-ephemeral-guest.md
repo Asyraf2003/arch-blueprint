@@ -56,3 +56,44 @@ Sandbox lokal memblokir sudo, host systemd bus, nft netlink dan pemetaan UID ked
 Proof host setelah apply: login guest pada TTY kosong, buka browser, buat file Downloads, logout Openbox, login ulang dan pastikan data/profil hilang. Periksa session/profile `asyraf` tetap normal. Reboot proof dilakukan pada jadwal reboot biasa; simulasi namespace cukup untuk power loss tanpa mematikan perangkat paksa. Tes tidak me-reboot, logout operator atau mengubah paket host.
 
 Batas nyata: HOME memakai RAM dan dapat memakai swap bila kemudian diaktifkan; HOME lama tetap tidak digunakan setelah boot. Ekspor sengaja ke USB/cloud di luar lifecycle HOME. Perangkat Wi-Fi/Bluetooth merupakan resource host bersama; pairing Bluetooth tersimpan oleh daemon sistem, bukan profil HOME. NumberPad custom/AI saat ini memerlukan grup input/i2c/uinput atau sudo operator dan belum diberikan kepada guest dengan privilege tambahan; touchpad dan hardware umum memakai jalur seat/provider native. NumberPad guest dan semua interaksi hardware fisik tetap belum terverifikasi.
+
+## Bukti delivery
+
+[CI 39926177883](https://github.com/Asyraf2003/arch-blueprint/actions/runs/39926177883) pada head fungsional `b3e1d7d` lulus seluruh 95 tests: 29 kontrak guest, 7 integrasi kernel/PAM/nft/Unix ACL, dan 59 regresi operator. ShellCheck, Bash syntax, validasi unit systemd dan pilot candidate juga PASS. Ini tetap terpisah dari aktivasi/proof desktop fisik. [Issue #174](https://github.com/Asyraf2003/arch-blueprint/issues/174) melacak acceptance host; perubahan dikirim melalui [PR #180](https://github.com/Asyraf2003/arch-blueprint/pull/180).
+
+File yang dibuat/diubah pada changeset ini:
+
+```text
+.github/workflows/guest.yml
+.gitignore
+CURRENT_STATE.md
+README.md
+desired/host/zenbook/bash/bashrc
+desired/host/zenbook/bin/bt
+desired/host/zenbook/bin/secure-launch
+desired/host/zenbook/bin/update-pc
+desired/host/zenbook/bin/wifi
+desired/host/zenbook/bin/wp
+desired/host/zenbook/bin/zenbook-shortcut
+desired/host/zenbook/desktop/rofi/emoji-grid.rasi
+desired/host/zenbook/guest/50-arch-guest.rules
+desired/host/zenbook/guest/70-arch-guest-uaccess.rules
+desired/host/zenbook/guest/arch-guest-firewall.service
+desired/host/zenbook/guest/autostart
+desired/host/zenbook/guest/bash_profile
+desired/host/zenbook/guest/bashrc
+desired/host/zenbook/guest/features.json
+desired/host/zenbook/guest/manage.py
+desired/host/zenbook/guest/session.py
+desired/host/zenbook/guest/xinitrc
+desired/host/zenbook/openbox/rc.xml
+desired/host/zenbook/reconcile.sh
+desired/host/zenbook/wallpaper/black.ppm
+desired/host/zenbook/wallpaper/mountain.jpg
+desired/host/zenbook/wallpaper/nakal.png
+docs/29-ephemeral-guest.md
+pilot/local-workflow-scripts.sh
+scripts/setup-guest.sh
+tests/test-guest-linux.py
+tests/test-guest.py
+```
