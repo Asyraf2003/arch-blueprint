@@ -55,6 +55,9 @@ validate_payload() {
         '#!'*bash*|'#!'*'/sh'*)
             bash -n -- "$path"
             ;;
+        '#!'*python*)
+            python3 -c 'import ast,sys;from pathlib import Path;ast.parse(Path(sys.argv[1]).read_text())' "$path"
+            ;;
         *)
             :
             ;;
@@ -335,7 +338,7 @@ apply_candidate() {
             printf 'ERROR: staged candidate mismatch for %s\n' "$name" >&2
             exit 34
         }
-        bash -n -- "$staged"
+        validate_payload "$staged"
     done
 
     [[ "sha256:$(batch_identity "$CANONICAL_DIR")" == "$expected_canonical" ]] || {
@@ -369,7 +372,7 @@ apply_candidate() {
         mode=$(stat -c '%a' -- "$TARGET_DIR/$name")
         if [[ "$(sha "$TARGET_DIR/$name")" != "$(sha "$CANONICAL_DIR/$name")" ]] \
             || [[ $mode != "$DESIRED_MODE" ]] \
-            || ! bash -n -- "$TARGET_DIR/$name"; then
+            || ! validate_payload "$TARGET_DIR/$name"; then
             printf 'ERROR: post-apply proof failed at %s; attempting batch rollback\n' "$name" >&2
             if restore_all "$rollback_dir"; then
                 rm -rf -- "$rollback_dir"

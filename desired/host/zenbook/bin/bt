@@ -4,9 +4,17 @@ set -euo pipefail
 cmd="${1:-status}"
 arg="${2:-}"
 
+radio_block() {
+    if [[ $(id -un) == guest ]]; then
+        rfkill "$1" bluetooth
+    else
+        sudo rfkill "$1" bluetooth
+    fi
+}
+
 case "$cmd" in
     on)
-        sudo rfkill unblock bluetooth
+        radio_block unblock
 
         for _ in {1..20}; do
             if bluetoothctl power on >/dev/null 2>&1; then
@@ -22,7 +30,7 @@ case "$cmd" in
 
     off)
         bluetoothctl power off || true
-        sudo rfkill block bluetooth
+        radio_block block
         ;;
 
     status)

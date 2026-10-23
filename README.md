@@ -2,6 +2,8 @@
 
 Canonical project doctrine, desired-state, evidence, and bounded deployment repository.
 
+Ephemeral guest desktop: `bash scripts/setup-guest.sh apply`. Password memakai input private; lihat [arsitektur, tests, verify dan rollback](docs/29-ephemeral-guest.md). Aktivasi/proof host dibedakan dari status implementasi repository pada CURRENT_STATE.
+
 ## Start here
 
 1. [PROJECT_DOCTRINE.md](PROJECT_DOCTRINE.md) — canonical goal, system philosophy, workflow, evidence authority, and collaboration rules.

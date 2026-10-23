@@ -1,0 +1,34 @@
+name: Ephemeral guest
+on:
+  pull_request:
+  push:
+    branches: [main, feat/ephemeral-guest]
+permissions:
+  contents: read
+jobs:
+  guest-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck nftables iproute2
+      - name: Guest contracts and operator regressions
+        run: |
+          python3 tests/test-guest.py
+          python3 tests/test-zenbook-cli.py
+          python3 tests/test-zenbook-osd.py
+          python3 tests/test-zenbook-kbd-osd-watcher.py
+          python3 tests/test-chatgpt-desktop-excluded.py
+          python3 tests/test-update-pc-worktree.py
+          python3 tests/test_local_dev_db_web.py
+          bash pilot/local-workflow-scripts.sh validate
+      - name: Real tmpfs, PAM password login, UID permissions, reboot simulation and nft
+        run: sudo unshare --mount --net --pid --fork --mount-proc python3 tests/test-guest-linux.py --inside
+      - name: Changed shell and service validation
+        run: |
+          bash -n scripts/setup-guest.sh
+          bash -n desired/host/zenbook/bin/secure-launch
+          bash -n desired/host/zenbook/bin/bt
+          bash -n pilot/local-workflow-scripts.sh
+          shellcheck scripts/setup-guest.sh desired/host/zenbook/bin/bt desired/host/zenbook/bin/wp
+          systemd-analyze verify desired/host/zenbook/guest/arch-guest-firewall.service
+          git diff --check

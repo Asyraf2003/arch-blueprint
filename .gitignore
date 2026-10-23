@@ -19,3 +19,5 @@ core/**/etc-snapshots/**/wireguard/
 **/.swp
 **/.swo
 **/.DS_Store
+**/__pycache__/
+**/*.pyc

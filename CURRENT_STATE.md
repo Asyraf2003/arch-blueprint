@@ -1,12 +1,24 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-17
+Updated: 2026-10-23
 Phase: FIRST FRESH RECONSTRUCTION
-Status: BASELINE HOUSEKEEPING CLOSED / HARDWARE CAPABILITY PHASE ACTIVE
+Status: EPHEMERAL GUEST IMPLEMENTED / LOCAL SAFE PROOF PASS / HOST ACTIVATION PENDING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
+
+## Ephemeral guest (2026-10-23) — issue #174
+
+Operator authorized end-to-end guest implementation, safe tests, issue/PR and integration to main. This supersedes earlier bounded-slice mutation restrictions only for this guest task. Existing reconstruction/hardware GREEN evidence below is retained.
+
+FACT: canonical checkout initially selected old installer branch b317316; remote main independently checked at 599dc8e. Work is isolated in `feat/ephemeral-guest` at `/home/asyraf/projects/arch-blueprint-guest`; original branch and its three preexisting untracked paths are preserved. Guest account absent; `/home/asyraf` is operator-owned 0700. Actual session entry is local TTY → startx → Openbox, with no display manager. Sandbox has no_new_privileges, root files mapped read-only, no host systemd bus or sudo elevation. No guest account/PAM/system change was applied to the host and no operator session was stopped.
+
+IMPLEMENTED: idempotent account/password provisioning with external secret input, root-sealed disk HOME, fresh tmpfs before guest PAM/systemd startup, single-session lease+flock, safe reset/recovery, baseline generation from shared/private manifest, private keybind removal, real-UID launcher dispatch, home-relative paths, nft local-host isolation, private Unix socket ACLs, polkit restrictions, own-only Wi-Fi cleanup, apply/verify/rollback, enabled-only hooks in existing host reconcile/update-pc. No operator HOME/profile/credential deployment. See `docs/29-ephemeral-guest.md` for architecture and limitations.
+
+PROOF: 25 isolated guest contracts PASS including complete apply/reapply/verify/rollback/reapply with dummy password and operator sentinel. Four actual kernel tmpfs/namespace tests PASS locally: logout/relogin data discard, mode-000 disk fallback, seed failure recovery, and namespace-exit power-loss simulation. Native nft and PAM/two-UID checks require privileged isolated CI and are skipped locally due sandbox restrictions. Existing CLI (21), OSD (6), keyboard watcher (4), desktop retirement (6), Git-worktree (5), and database (17) regressions are included in CI; local CLI's preexisting hardcoded HOME/unguarded optional-provider failures were fixed within multi-user path scope. Local Python syntax and git whitespace checks PASS. ShellCheck/host systemd verification are delegated to CI because local executable/network/IPC access is unavailable.
+
+GAP: host guest login/password, actual logind/user-manager ordering, GUI browser reset, hardware, and normal reboot proof remain pending privileged host apply. NumberPad/privileged operator AI are not granted through new groups or sudo. Bluetooth pairing is host daemon state outside ephemeral HOME. NEXT VALID STEP: require PR CI success before merging to main; then privileged host apply and controlled TTY/GUI proof. Do not transfer simulated/CI proof to physical-host GREEN.
 
 ## Brave fullscreen mitigation (2026-10-17) — REPO COMMITTED / LIVE PROOF PENDING
 

@@ -6,6 +6,15 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 INPUT_RECONCILE="$SCRIPT_DIR/input/reconcile.sh"
 SSH_RECONCILE="$SCRIPT_DIR/ssh-agent/reconcile.sh"
 GESTURE_RECONCILE="$SCRIPT_DIR/gesture/reconcile.sh"
+GUEST_RECONCILE="$SCRIPT_DIR/guest/manage.py"
+
+guest_if_enabled() {
+    # First provisioning is explicit, because it needs external password input.
+    # Later applies regenerate the baseline directly from canonical shared state.
+    if [[ -e /etc/arch-blueprint/guest-features.json ]]; then
+        sudo /usr/bin/python3 "$GUEST_RECONCILE" "$1"
+    fi
+}
 
 fail() {
     printf 'ERROR: %s\n' "$*" >&2
@@ -31,6 +40,7 @@ apply() {
     echo
     echo '=== OPENBOX GESTURES ==='
     bash "$GESTURE_RECONCILE" apply
+    guest_if_enabled apply
 
     echo
     echo 'ZENBOOK_HOST_RECONCILE=PASS'
@@ -51,6 +61,7 @@ verify() {
     echo
     echo '=== OPENBOX GESTURES VERIFY ==='
     bash "$GESTURE_RECONCILE" verify
+    guest_if_enabled verify
 
     echo
     echo 'ZENBOOK_HOST_VERIFY=PASS'

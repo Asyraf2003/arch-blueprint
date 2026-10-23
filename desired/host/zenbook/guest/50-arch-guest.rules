@@ -1,0 +1,15 @@
+// Local guest may use ordinary network/hardware controls, never admin auth.
+polkit.addRule(function(action, subject) {
+    if (subject.user !== "guest") return;
+    var ordinary = [
+        "org.freedesktop.NetworkManager.enable-disable-wifi",
+        "org.freedesktop.NetworkManager.wifi.scan",
+        "org.freedesktop.NetworkManager.network-control",
+        "org.freedesktop.NetworkManager.settings.modify.own",
+        "org.freedesktop.login1.power-off", "org.freedesktop.login1.reboot",
+        "org.freedesktop.login1.suspend"
+    ];
+    if (subject.local && subject.active && ordinary.indexOf(action.id) >= 0)
+        return polkit.Result.YES;
+    return polkit.Result.NO;
+});

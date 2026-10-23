@@ -1,0 +1,44 @@
+{
+  "shared_scripts": ["ss", "vol", "mic", "light", "bt", "wifi", "wp", "zenbook-osd", "zenbook-kbd-osd-watch", "zenbook-shortcut", "secure-launch"],
+  "shared_commands": ["alacritty", "thunar", "obs", "spotify-launcher", "rofi", "rofimoji", "wpctl", "brightnessctl", "playerctl", "systemctl"],
+  "shared_shortcut_domains": ["_super", "wallpaper", "bluetooth"],
+  "private_shortcut_domains": {
+    "sync": "Personal Drive and backup",
+    "server": "Host administrative services",
+    "pc": "Operator aggregate including private services",
+    "hotspot": "Host firewall administration",
+    "kamera": "Operator privileged AI pipeline",
+    "audio": "Operator privileged AI pipeline",
+    "teks": "Operator AI services",
+    "kbd": "Operator privileged LED automation",
+    "fokus": "Operator external shader provider",
+    "baca": "Operator external shader provider",
+    "hp": "Operator external shader provider",
+    "malam": "Operator external provider",
+    "vpn": "Operator network administration"
+  },
+  "private_scripts": {
+    "ds": "Personal Drive",
+    "update-pc": "Repository and system maintenance",
+    "maria": "Host service administration",
+    "sai": "Operator AI workflow",
+    "pc-health": "Operator diagnostics and service inventory",
+    "laptop-hardware-snapshot": "Operator system inventory",
+    "bat": "Privileged host charge/profile writes",
+    "helpme": "Operator private command documentation"
+  },
+  "private_socket_directories": {
+    "mariadb.service": "/run/mysqld",
+    "postgresql.service": "/run/postgresql",
+    "php-fpm.service": "/run/php-fpm"
+  },
+  "shared_files": {
+    "desired/portable/alacritty/alacritty.toml": ".config/alacritty/alacritty.toml",
+    "desired/host/zenbook/gesture/touchegg.conf": ".config/touchegg/touchegg.conf",
+    "desired/host/zenbook/desktop/rofi/emoji-grid.rasi": ".config/rofi/emoji-grid.rasi",
+    "desired/host/zenbook/dunst/dunstrc": ".config/dunst/dunstrc",
+    "desired/host/zenbook/wallpaper/mountain.jpg": "bin/.wp/mountain.jpg",
+    "desired/host/zenbook/wallpaper/black.ppm": "bin/.wp/black.ppm",
+    "desired/host/zenbook/wallpaper/nakal.png": "bin/.wp/nakal.png"
+  }
+}
