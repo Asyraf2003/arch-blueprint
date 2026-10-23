@@ -27,7 +27,7 @@ import recovery_staging as assembly
 import recovery_kit as kit
 
 VAULT_COMMIT = '0b5adbc90189b74892208cbf51557caa285d8720'
-INPUTS_COMMIT = '4a644abed4e968f0a3f7faba4812fee82b82e461'
+INPUTS_COMMIT = '07ac146ff9a81440b09b132e017754aace682494'
 
 
 def native(args):
@@ -95,8 +95,7 @@ def run(vault_source, inputs_source):
         sink = load('seam_private_sink', 'import os,tempfile\nfrom pathlib import Path\n'
                     'class InputError(Exception): pass\n' + ast.get_source_segment(start, node), root / 'sink.py')
         private = root / 'dummy-private'
-        (private / 'inputs/vault').mkdir(parents=True)
-        shutil.copyfile(identity, private / 'inputs/vault/identity.txt')
+        private.mkdir(mode=0o700)
         home = root / 'dummy-home'
         path = home / '.local/share/keyrings/login.keyring'
         path.parent.mkdir(parents=True)
@@ -106,9 +105,10 @@ def run(vault_source, inputs_source):
             return b'b' * 64 if args[0] == 'sudo' else original(args, data)
         with patch.object(exporter.sys.stdin, 'isatty', return_value=True), \
                 patch.object(exporter, 'native', side_effect=unlock), redirect_stdout(io.StringIO()):
-            exporter.export(private, sink.private_write, home)
-        shutil.copytree(private / 'inputs/keyring', stage / 'keyring')
+            selected = exporter.stage(private, sink.private_write, stage / 'keyring', identity=identity, home=home)
+        assert not (private / 'inputs').exists()
         expected = {'vault': kit.sha(stage / 'vault/snapshot.json'), 'keyring': kit.sha(stage / 'keyring/manifest.json')}
+        assert expected['keyring'] == selected['manifest_sha256']
         context = {'revisions': {'blueprint': native(['git', '-C', str(ROOT), 'rev-parse', 'HEAD']).decode().strip(),
                                  'vault': VAULT_COMMIT, 'credentials': INPUTS_COMMIT},
                    'features': ['vault', 'keyring'], 'required_owners': ['vault', 'keyring']}

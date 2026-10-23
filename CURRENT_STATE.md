@@ -1,46 +1,70 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-23
-Phase: ANDROID ↔ PC RECOVERY / D2 OWNER STAGING ASSEMBLY
-Status: ASSEMBLY IMPLEMENTATION / REAL PACKAGE + WORKSTATION NOT PROVEN
+Phase: ANDROID ↔ PC RECOVERY / D2 VAULT + KEYRING STAGING INTEGRATED
+Status: ASSEMBLY12 + PRIVATE64 PASS / FULL KIT + WORKSTATION NOT PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — owner staging assembly implementation
+### Active boundary — selected Vault/keyring staging published; remaining owners next
 
-- Current branch feat/recovery-owner-assembly starts from published PR171
-  merge5a26f10eaacb94a27087b9c7cd18a166dfebafd6. Focus: explicitly selected
-  Vault/keyring owner outputs → private stable copy → native receipt/manifest
-  validation → existing D1 candidate. Independent expected owner hashes bind
-  selection, and Vault code hashes bind to context revision's Git objects.
-  No live capture/export, native service activation, keys or VM involved.
+- Progress: A/B/C complete =3/8 major recovery stages (37.5%); D remains partial.
+  Completed D subwork: D1 envelope, native owner fixtures/barrier, selected
+  Vault/keyring assembly, external keyring output. Remaining D: other required
+  owners/selection, production enrollment/opening/receipts/transfer, then E/F/G/H.
+- Blueprint Issue172/PR173 COMPLETE: source5eb548060827111f0799132eef9ede285eb993aa
+  merged to fix/zenbook-caption-latency asdeb20239e7c72a1d6baf290c62cfc2873b315563.
+  Native-assembly12 CI39885882347/job120193820583 and installer safety
+  CI39885882192/job120193820186 PASS, plus GitGuardian120193816027. Explicit
+  Vault/keyring outputs → private stable copy → receipt/manifest validation →
+  existing D1 candidate. Independent hashes bind selection; Vault code hashes
+  bind context revision's Git objects. Contract: docs41. No live export/activation.
 - Local implementation proof PASS12 native assembly cases plus affected6
   keyring cases; Python AST and diff checks PASS. Initial blanket .git-marker
   guard refused sandbox placeholders; native Git discriminator proved /tmp/.git
   is not a real repo, so the guard now asks Git for actual worktree/git-dir
   membership and still refuses real source/output Git trees. Tests cover both.
-- One new actual-owner seam PASS using pinned Git code objects only: Vault
-  0b5adbc90189b74892208cbf51557caa285d8720 and inputs4a644abed4e968f0a3f7faba4812fee82b82e461.
+- Private Issue46/PR47 COMPLETE: source07ac146ff9a81440b09b132e017754aace682494
+  passed input-contract64 CI39886115048/job120194566504 plus GitGuardian120194564642,
+  merged main056cea247c661c0a5ee0eaf623884a37a740a7cf. Internal keyring stage()
+  reserves new0700 output outside Git, reuses native BUSY/rollback guards, keeps
+  an explicitly selected opening identity at source, refuses existing outputs
+  and cleans only its reserved directory on failure. No new operator CLI or real
+  export. Local affected10 PASS; sole README status updated, runtime pinf4feae37
+  unchanged. Worktree /home/asyraf/projects/arch-credentials-staging is clean at
+  published07ac146; original private checkout/old inputs preserved.
+- New actual-owner seam PASS using pinned Git code objects only: Vault
+  0b5adbc90189b74892208cbf51557caa285d8720 and inputs07ac146ff9a81440b09b132e017754aace682494.
   Actual native snapshot emitter/backup + keyring exporter → assembly → D1
   create/inspect/promote → native Vault restore and dummy DB/attachment/unlock
   bytes checked. Providers are synthetic stopped-Docker inventory and keyring
   unlock/TTY only; no service mutation, private input or real item was read.
+  The updated runner uses external stage() directly, separately reads the
+  generated identity and verifies no private inputs tree was created. This new
+  source dependency justified repeating only the new seam, not accepted suites.
   Runner tests/native-owner-assembly-integration.py SHA256
-  6352e3b71464eaf42e232b50627ea92052c7c741e348303a7896b921b9728e89.
-- Publication IN PROGRESS, Blueprint Issue172. Dedicated native-assembly CI
+  365562ee3463f961072afbc8ca7257ff6e7b7d0235a067aa454ed7dadd2476ee.
+- Blueprint integration/closure branch docs/recovery-owner-assembly-checkpoint
+  starts from PR173 mergedeb20239; publishes the updated seam pin and checkpoint.
+  Dedicated native-assembly CI
   tests public synthetic receipts/native age; private-code runner is syntax/CLI
   only there. No cross-repository read credential/private code is added to CI.
   New recovery_staging.py supports only
   Vault/keyring and refuses other required owners. This is not full kit
   completeness. Keyring's existing reader gets an explicit-folder entrypoint
   without changing its import behavior. Regression is justified for that seam.
-- NEXT VALID STEP: meaningful dummy assembly/failure proof plus affected keyring
-  tests/CI, publish focused PR and record exact source. Reuse accepted native
-  barrier/C/Drive/D1 fixtures; add integration proof only for the new seam.
-  No operator device/account input is pending.
+- NEXT VALID STEP: remaining credentials/recovery/projects owner staging and
+  completeness mapping using existing input/native consumer contracts, first
+  with dummy explicit selections. Do not silently reduce required owners or
+  treat an unset project choice as intentionally empty. Keep new output outside
+  Git and native lifecycle ownership. Production opening/enrollment/receipts/
+  transfer still precede E → sole guide F → blank VM G from phone → reverse H.
+  No real export, phone session or VM was started; all fixture temp trees/keys
+  removed. No operator device/account action currently pending. Respect
+  Issue → commit/push → PR → exact GREEN → merge; private main, Blueprint stack.
 
 ### Accepted boundary — Vault native service barrier
 
@@ -75,23 +99,11 @@ Historical evidence/docs do not override this checkpoint.
   inherits the data lock into children, and health-checks owned restart before
   its staging receipt. Host writers/root/reboot/real items remain outside proof.
   Failure preserves prior generations; interruption requires journal recovery.
-- Current Blueprint closure branch docs/vault-snapshot-barrier starts from
-  PR170 merge70d637ff2e07f00e7a9efb22bf8e8374ccb74cfb and publishes this proof,
-  docs40 and operator progress preference. No runtime code changes here. Reuse
-  exact owner CI for metadata closure. Existing source workspace/untracked
-  encrypted backup remain untouched. Native fixture containers/temp trees were
-  removed by test cleanup; hosted clean-tree check PASS. No live/phone/VM process
-  belongs to this slice; temporary local GitHub credential config removed at close.
-- NEXT VALID STEP: integrate explicit owner staging into the D package using
-  the published Vault snapshot receipt and keyring consistency/manifest guards,
-  first with dummy data; validate owner completeness/context before invoking D1.
-  Keep backup/restore ownership native and output outside Git. Reuse accepted
-  C/Drive/D1/D2 fixture/service proofs unless integration changes a dependency.
-  Production enrollment/input selection, package opening recovery and device
-  receipts/transfer still precede E → F → G. The private sole guide/main829b0d65
-  and runtime pinf4feae37 are unchanged; this maintainer-only slice adds no
-  operator command. Do not export real inputs, stop live Vault or start the VM.
-  No device/account action is currently pending.
+- Blueprint proof checkpoint PR171 published as5a26f10e; docs40 and progress
+  preference are canonical. Existing source workspace/untracked encrypted backup
+  remain untouched. Hosted native fixture cleanup/clean-tree PASS; no live,
+  phone or VM process belongs to that slice. The subsequent owner assembly
+  boundary is closed above; retain this exact-source native proof.
 
 ### Accepted prior boundary — D2 owner fixture
 

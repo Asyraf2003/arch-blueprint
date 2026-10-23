@@ -29,6 +29,8 @@ Fixture integrasi D2 dijelaskan di docs39; barrier native owner Vault dan proof
 layanan disposable dijelaskan di docs40. Gunakan proof accepted/pin owner dari
 checkpoint. Proof disposable tidak menggantikan enrollment writer produksi,
 capture nyata, keyring/item nyata atau integrasi paket sebelum consumer.
+Sambungan selected-owner ke D1 dan output keyring di luar Git ada di docs41;
+dukungan dua owner itu belum mencakup semua input kit rekonstruksi.
 
 ## Prompt sesi berikut
 
