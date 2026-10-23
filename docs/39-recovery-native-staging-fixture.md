@@ -84,9 +84,10 @@ exclusive service/container ownership, stop/restart recovery, or exclusion of
 other production writers. Docker API access was unavailable in the execution
 sandbox. No live Vault or keyring is accessed or stopped by the fixture.
 
-The next dependent boundary is a bounded native Vault owner adapter that proves
-the full writer barrier on a disposable service/container, including failure
-and restart ownership, before any real capture is authorized. Keep the native
-backup/restore lifecycle and keyring guards. D1 remains an envelope only; D2
-fixture PASS does not certify production staging, opening-key recovery, device
-receipts/transfer, consumer E, sole-guide F or the blank-VM G reconstruction.
+The dependent native service barrier has a separate contract and disposable
+proof in [docs40](40-vault-native-snapshot-barrier.md); it does not widen this
+earlier process fixture's claims. Keep the native backup/restore lifecycle and
+keyring guards. D1 remains an envelope only; D2 fixture PASS does not certify
+production staging, opening-key recovery, device receipts/transfer, consumer E,
+sole-guide F or the blank-VM G reconstruction. Follow CURRENT_STATE for the next
+integration boundary and exact-source accepted evidence.

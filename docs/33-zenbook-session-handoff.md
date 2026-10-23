@@ -25,9 +25,10 @@ aktivasi native, deployment host dan target VM tetap mengikuti boundary/proof
 masing-masing. Alur Drive lama yang mengunggah home tetap ditahan; jangan membuat
 ready marker untuk menyalakannya.
 
-Fixture integrasi D2 dijelaskan di docs39: gunakan proof accepted dan pin owner
-dari checkpoint. SIGTERM writer disposable bukan proof stop/restart Vaultwarden
-produksi. Lanjutkan barrier owner native sebelum capture nyata atau consumer.
+Fixture integrasi D2 dijelaskan di docs39; barrier native owner Vault dan proof
+layanan disposable dijelaskan di docs40. Gunakan proof accepted/pin owner dari
+checkpoint. Proof disposable tidak menggantikan enrollment writer produksi,
+capture nyata, keyring/item nyata atau integrasi paket sebelum consumer.
 
 ## Prompt sesi berikut
 
