@@ -96,4 +96,5 @@ pilot/local-workflow-scripts.sh
 scripts/setup-guest.sh
 tests/test-guest-linux.py
 tests/test-guest.py
+tests/test-zenbook-kbd-osd-watcher.py
 ```
