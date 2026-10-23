@@ -47,8 +47,13 @@ Historical evidence/docs do not override this checkpoint.
   source dependency justified repeating only the new seam, not accepted suites.
   Runner tests/native-owner-assembly-integration.py SHA256
   365562ee3463f961072afbc8ca7257ff6e7b7d0235a067aa454ed7dadd2476ee.
-- Blueprint integration/closure branch docs/recovery-owner-assembly-checkpoint
-  starts from PR173 mergedeb20239; publishes the updated seam pin and checkpoint.
+- Blueprint Issue175/PR176 COMPLETE: source8e2fa540951759db489078bb1303de776c0a2d0d
+  passed native-assembly12/syntax CI39886352377/job120195319956 plus
+  GitGuardian120195320886, merged to the feature stack as
+  ec50d4839ec0b29ec9226266a42d0124d99636d3. This is the updated external-stage
+  source dependency proof. Final metadata closure branch
+  docs/external-staging-published starts from that merge; no runtime code changes
+  or accepted-suite reruns are needed for this metadata-only close.
   Dedicated native-assembly CI
   tests public synthetic receipts/native age; private-code runner is syntax/CLI
   only there. No cross-repository read credential/private code is added to CI.
@@ -65,6 +70,7 @@ Historical evidence/docs do not override this checkpoint.
   No real export, phone session or VM was started; all fixture temp trees/keys
   removed. No operator device/account action currently pending. Respect
   Issue → commit/push → PR → exact GREEN → merge; private main, Blueprint stack.
+  Local temporary GitHub credential configuration removed at slice close.
 
 ### Accepted boundary — Vault native service barrier
 
