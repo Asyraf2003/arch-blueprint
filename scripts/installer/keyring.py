@@ -15,7 +15,11 @@ MAGIC = b'GnomeKeyring\n\r\x00\n'
 
 
 def inputs(private):
-    folder = private / 'inputs/keyring'
+    return staged(private / 'inputs/keyring')
+
+
+def staged(folder):
+    """Validate the native export at an explicit folder without applying it."""
     manifest = folder / 'manifest.json'
     vault.safe(manifest)
     data = json.loads(manifest.read_text())
