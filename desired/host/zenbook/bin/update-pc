@@ -343,6 +343,11 @@ set +e
         [[ -e "$live" ]] || continue
         name=${live##*/}
 
+        # Backups/editor leftovers are not runnable operator scripts.
+        case "$name" in
+            *.bak|*.bak.*|*~|*.swp|*.swo) continue ;;
+        esac
+
         in_list "$name" "${BIN_EXCLUDED_LIVE[@]}" && continue
         in_list "$name" "${BIN_SPECIAL_TARGETS[@]}" && continue
 
