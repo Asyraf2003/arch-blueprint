@@ -32,6 +32,9 @@ capture nyata, keyring/item nyata atau integrasi paket sebelum consumer.
 Sambungan selected-owner ke D1 dan output keyring di luar Git ada di docs41;
 kontrak tiga input owner tambahan ada di docs43. Dukungan format lima owner
 belum membuktikan kelengkapan input nyata atau kesiapan kit rekonstruksi.
+Kontrak pembuka luar native age terenkripsi ada di docs44; bundle pembukanya
+harus tersedia sebelum dan di luar kit. Status enrollment/proof mengikuti
+checkpoint, bukan asumsi dari tersambungnya kabel USB.
 
 ## Prompt sesi berikut
 

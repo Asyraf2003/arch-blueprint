@@ -292,6 +292,12 @@ with the exact action and the non-secret result to report. Use asynchronous
 input when available and continue independent work while awaiting the result.
 Do not assume or operate an application shortcut from a casual UI reference.
 
+Operator authorizes routine cross-hardware work over the connected PC/phone
+USB link within the recovery workflow. Do not ask again for that authorization.
+Preserve the explicit no-format-main-PC/no-reset-phone exclusions. Distinguish
+executor sandbox/device/account limitations from missing user permission;
+request a bounded local action only when that limitation actually requires it.
+
 For technical work, prefer:
 - FACT
 - CONFLICT
