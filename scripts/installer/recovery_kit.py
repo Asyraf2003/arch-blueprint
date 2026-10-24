@@ -46,6 +46,31 @@ def sha(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def publish_exclusive(source, destination):
+    """Exclusive private publication; Android Python may omit hard links."""
+    link = getattr(os, 'link', None)
+    if link is not None:
+        return link(source, destination)
+    reserved = None
+    try:
+        with destination.open('xb') as target:
+            os.fchmod(target.fileno(), 0o600)
+            reserved = os.fstat(target.fileno())
+            with source.open('rb') as stream:
+                shutil.copyfileobj(stream, target)
+            target.flush()
+            os.fsync(target.fileno())
+    except BaseException:
+        if reserved is not None:
+            try:
+                now = destination.lstat()
+                if (now.st_dev, now.st_ino) == (reserved.st_dev, reserved.st_ino):
+                    destination.unlink()
+            except FileNotFoundError:
+                pass
+        raise
+
+
 def unique(pairs):
     result = {}
     for key, value in pairs:
@@ -189,7 +214,7 @@ def create(staging, ctx, recipients, candidate):
         with encrypted.open('rb') as stream:
             os.fsync(stream.fileno())
         # Exclusive native publication: preserve an existing candidate, including a race.
-        os.link(encrypted, candidate)
+        publish_exclusive(encrypted, candidate)
         sync_directory(candidate.parent)
     return value
 
@@ -287,7 +312,7 @@ def promote(candidate, identity, store, expected):
                 require(sha(copied) == proof['archive_sha256'], 'CANDIDATE_CHANGED')
                 with copied.open('rb') as stream:
                     os.fsync(stream.fileno())
-                os.link(copied, archive)
+                publish_exclusive(copied, archive)
             sync_directory(store)
         receipt = {'schema': 1, 'kit_id': identifier, 'archive': filename,
                    'archive_sha256': proof['archive_sha256']}

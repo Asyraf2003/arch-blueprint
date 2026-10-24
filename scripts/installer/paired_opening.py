@@ -97,7 +97,7 @@ def publish(source, destination, expected_manifest):
             for name in ('identity.txt', 'recipient.txt', 'manifest.json'):
                 with (copied / name).open('rb') as stream:
                     os.fsync(stream.fileno())
-                os.link(copied / name, destination / name)
+                kit.publish_exclusive(copied / name, destination / name)
             kit.sync_directory(destination)
             kit.sync_directory(destination.parent)
             inspect(destination, expected_manifest)

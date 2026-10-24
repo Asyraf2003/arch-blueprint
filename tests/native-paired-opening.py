@@ -175,6 +175,19 @@ class PairedOpening(unittest.TestCase):
                 paired.publish(self.folder, target, self.expected)
         self.assertEqual((target / 'keep').read_bytes(), b'other owner data')
 
+    def test_native_publication_without_hard_links_keeps_private_files_and_refuses_existing(self):
+        target = self.case / 'android-copy'
+        with patch.object(paired.os, 'link', None):
+            paired.publish(self.folder, target, self.expected)
+            paired.verify(target, self.expected)
+            existing = self.case / 'existing-candidate'
+            existing.write_bytes(b'previous')
+            with self.assertRaises(FileExistsError):
+                kit.publish_exclusive(self.folder / 'identity.txt', existing)
+            self.assertEqual(existing.read_bytes(), b'previous')
+        for name in paired.FILES:
+            self.assertEqual((target / name).stat().st_mode & 0o077, 0)
+
 
 if __name__ == '__main__':
     result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(PairedOpening))
