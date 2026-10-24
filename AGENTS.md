@@ -291,6 +291,10 @@ or genuine intent decision needs the operator, present one bounded "side quest"
 with the exact action and the non-secret result to report. Use asynchronous
 input when available and continue independent work while awaiting the result.
 Do not assume or operate an application shortcut from a casual UI reference.
+Operator copy preference (24 October 2026): place executable shell commands in
+an ordinary commentary fenced code block immediately before a side quest. The
+async question UI is not conveniently selectable; keep its text to the action
+and non-secret result instead of embedding the command there.
 
 Operator authorizes routine cross-hardware work over the connected PC/phone
 USB link within the recovery workflow. Do not ask again for that authorization.
