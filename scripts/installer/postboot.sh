@@ -633,7 +633,8 @@ accounts_ok() {
     sudo -n true || return 1
     id -nG "$TARGET_USERNAME" | grep -Eq '(^| )wheel( |$)' || return 1
     for account in root "$TARGET_USERNAME" guest; do
-        [[ $(sudo passwd -S "$account" | awk '{print $2}') == P ]] || return 1
+        expected=$(sudo python3 "$REPO/scripts/installer/bootstrap.py" expected-password-status /var/lib/arch-blueprint-install/credentials "$account") || return 1
+        [[ $(sudo passwd -S "$account" | awk '{print $2}') == "$expected" ]] || return 1
     done
     [[ $(stat -c '%u:%g:%a' "$HOME") == "$TARGET_UID:$TARGET_GID:700" ]]
 }

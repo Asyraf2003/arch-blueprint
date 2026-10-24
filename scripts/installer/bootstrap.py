@@ -47,6 +47,17 @@ def inputs(folder):
         value = values.get(key)
         if not isinstance(value, str) or not value or any(c in value for c in '\x00\r\n'):
             raise ValueError('missing or invalid native input')
+    mode = values.get('password_format', 'plaintext')
+    if mode not in ('plaintext', 'shadow'):
+        raise ValueError('password input format')
+    if mode == 'shadow':
+        import re
+        for key in ('root_password', 'user_password', 'guest_password'):
+            value = values[key]
+            locked = key == 'root_password' and re.fullmatch(r'[!*]+', value)
+            hashed = re.fullmatch(r'!?\$(?:y|[56]|2[abxy])\$[A-Za-z0-9./$=,+-]{10,4096}', value)
+            if not (locked or hashed) or key != 'root_password' and value.startswith('!'):
+                raise ValueError('native password hash format')
     return profile, values
 
 
@@ -158,17 +169,38 @@ def luks(folder, action, device):
     native(argv, input=values['luks_passphrase'].encode())
 
 
-def passwords(folder):
+def passwords(folder, root=Path('/')):
     profile, values = inputs(folder)
     if profile != identity.load():
         raise ValueError('account input conflict')
     failed = False
+    options = [] if root == Path('/') else ['--root', str(root)]
+    shadow = values.get('password_format') == 'shadow'
     for user, key in (('root', 'root_password'), (profile['username'], 'user_password'), ('guest', 'guest_password')):
         try:
-            # Preserve native successful password state on interrupted resume.
-            if native(['passwd', '-S', user]).split()[1] != b'P':
-                native(['chpasswd'], input=(user + ':' + values[key] + '\n').encode())
-            if native(['passwd', '-S', user]).split()[1] != b'P':
+            status = native(['passwd', *options, '-S', user]).split()[1]
+            wanted = values[key]
+            if shadow:
+                if root == Path('/'):
+                    rows = native(['getent', 'shadow', user]).decode().splitlines()
+                else:
+                    rows = [line for line in (root / 'etc/shadow').read_text().splitlines()
+                            if line.split(':', 1)[0] == user]
+                if len(rows) != 1 or rows[0].split(':')[0] != user:
+                    raise ValueError('native shadow selection')
+                actual = rows[0].split(':')[1]
+                locked = wanted.startswith(('!', '*'))
+                if actual != wanted and not (locked and status == b'L'):
+                    if status == b'P':
+                        raise ValueError('existing account password differs; preserved')
+                    native(['chpasswd', *options, '--encrypted'], input=(user + ':' + wanted + '\n').encode())
+                expected = b'L' if locked else b'P'
+            else:
+                # Preserve native successful password state on interrupted resume.
+                if status != b'P':
+                    native(['chpasswd', *options], input=(user + ':' + wanted + '\n').encode())
+                expected = b'P'
+            if native(['passwd', *options, '-S', user]).split()[1] != expected:
                 raise ValueError('password state')
             print('PASSWORD_ACCOUNT=' + user + ' STATUS=PASS')
         except (OSError, ValueError, IndexError):
@@ -176,6 +208,14 @@ def passwords(folder):
             failed = True
     if failed:
         raise ValueError('account password incomplete')
+
+
+def expected_password_status(folder, account):
+    profile, values = inputs(folder)
+    keys = {'root': 'root_password', profile['username']: 'user_password', 'guest': 'guest_password'}
+    if account not in keys:
+        raise ValueError('unselected account')
+    return 'L' if values.get('password_format') == 'shadow' and values[keys[account]].startswith(('!', '*')) else 'P'
 
 
 def enroll(folder, device):
@@ -200,6 +240,8 @@ def main(args):
             handoff(Path(args[1]))
         elif len(args) == 2 and args[0] == 'passwords':
             passwords(Path(args[1]))
+        elif len(args) == 3 and args[0] == 'expected-password-status':
+            print(expected_password_status(Path(args[1]), args[2]))
         elif len(args) == 3 and args[0] in ('format', 'open'):
             luks(Path(args[1]), args[0], args[2])
         elif len(args) == 3 and args[0] == 'enroll':
