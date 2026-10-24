@@ -51,6 +51,24 @@ def sftp_quote(path):
     return '"' + str(path).replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
+def termux_processes(text, uid):
+    """Toybox numeric UID and task name; never collect command arguments."""
+    result = []
+    for line in text.splitlines()[1:]:
+        row = line.split()
+        if len(row) == 4 and row[0] == str(uid) and row[1].isdigit() and row[2].isdigit():
+            result.append({'pid': row[1], 'parent': row[2], 'name': row[3]})
+    return result
+
+
+def termux_foreground(text):
+    # Android's focus belongs to DisplayContent, not the windows-only dump.
+    focus = re.findall(r'^\s*mCurrentFocus=(.*)$', text, re.M)
+    return len(focus) == 1 and re.fullmatch(
+        r'Window\{[0-9a-f]+ u0 com\.termux/(?:com\.termux\.app\.TermuxActivity|\.app\.TermuxActivity)\}',
+        focus[0].strip()) is not None
+
+
 def public_code(destination):
     revision = good(['git', '-C', str(REPO), 'rev-parse', 'HEAD']).decode().strip()
     names = good(['git', '-C', str(REPO), 'ls-tree', '-r', '--name-only', revision,
@@ -165,17 +183,16 @@ def main():
         kit.require(result.returncode == 0, 'PAIRED_SFTP_FAILED')
 
     def phone_shells():
-        text = adb('shell', 'ps', '-A', '-o', 'USER,PID,PPID,NAME').decode()
-        result = set()
-        for line in text.splitlines()[1:]:
-            row = line.split()
-            if len(row) == 4 and row[0] == account and row[3].rsplit('/', 1)[-1].lstrip('-') in ('bash', 'zsh', 'fish', 'sh'):
-                result.add(row[1])
-        return result
+        text = adb('shell', 'ps', '-A', '-o', 'UID,PID,PPID,CMD').decode()
+        rows = termux_processes(text, termux_uid)
+        state['terminal_processes'] = rows
+        return {p['pid'] for p in rows if p['name'].lstrip('-') in ('bash', 'zsh', 'fish', 'sh')}
 
     def foreground_termux():
-        text = adb('shell', 'dumpsys', 'window', 'windows').decode()
-        return any('mCurrentFocus=' in line and 'com.termux/' in line for line in text.splitlines())
+        text = adb('shell', 'dumpsys', 'window', 'displays').decode()
+        state['terminal_focus'] = [line.strip() for line in text.splitlines() if 'mCurrentFocus=' in line]
+        state['termux_foreground'] = termux_foreground(text)
+        return state['termux_foreground']
 
     try:
         client = kit.safe(paired_path.parent / 'transport/client_ed25519')
@@ -209,7 +226,8 @@ def main():
         packages = adb('shell', 'cmd', 'package', 'list', 'packages', '-U', '--user', '0', 'com.termux')
         match = re.search(rb'^package:com\.termux uid:(\d+)\s*$', packages, re.M)
         kit.require(match is not None and 10000 <= int(match[1]) < 100000, 'TERMUX_USER0_UNAVAILABLE')
-        account = 'u0_a' + str(int(match[1]) - 10000)
+        termux_uid = int(match[1])
+        account = 'u0_a' + str(termux_uid - 10000)
         http_port = free_port()
         http_server = hp['child']([sys.executable, '-m', 'http.server', str(http_port), '--bind',
                                    '127.0.0.1', '--directory', str(public)], env)
@@ -227,8 +245,12 @@ def main():
         save()
         print('PHONE_JOB_DIRECTORY=' + str(root), flush=True)
         before = phone_shells()
+        state['terminal_shells_before'] = sorted(before)
         adb('shell', 'am', 'start', '--user', '0', '-n', 'com.termux/.app.TermuxActivity')
-        time.sleep(.6)
+        deadline = time.monotonic() + 8
+        while not foreground_termux():
+            kit.require(time.monotonic() < deadline, 'TERMUX_FOREGROUND_REQUIRED')
+            time.sleep(.3)
         if not phone_shells() - before:
             # Verified Termux0.118.3 native Ctrl+Alt+C creates a new session.
             adb('shell', 'input', 'keycombination', 'KEYCODE_CTRL_LEFT', 'KEYCODE_ALT_LEFT', 'KEYCODE_C')
@@ -237,6 +259,7 @@ def main():
             kit.require(time.monotonic() < deadline, 'NEW_TERMUX_TERMINAL_REQUIRED')
             time.sleep(.3)
         kit.require(len(phone_shells() - before) == 1, 'AMBIGUOUS_NEW_PHONE_TERMINAL')
+        state['terminal_shells_new'] = sorted(phone_shells() - before)
         command = 'curl -fsS --max-time 20 http://127.0.0.1:8023/start.sh | bash'
         adb('shell', 'input', 'text', shlex.quote(command.replace(' ', '%s')))
         adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
@@ -339,6 +362,14 @@ def main():
     except BaseException as error:
         state.update(result='FAIL', error=(str(error) if isinstance(error, kit.KitError)
                                           else type(error).__name__).replace(serial, '<selected-device>'))
+        if state['stage'] in ('START_PHONE', 'WAIT_PHONE_SSH') and adb_server is not None and adb_server.poll() is None:
+            try:
+                phone_shells()
+                foreground_termux()
+                emergency.private_write(root / 'phone-failure.png', adb('exec-out', 'screencap', '-p'))
+                state['phone_failure_display'] = str(root / 'phone-failure.png')
+            except (OSError, ValueError, subprocess.SubprocessError):
+                state['phone_failure_diagnostic'] = 'UNAVAILABLE'
         raise
     finally:
         if authenticated:

@@ -1,10 +1,10 @@
 name: Automatic paired recovery opening
 on:
   pull_request:
-    paths: ['scripts/installer/paired_opening.py', 'scripts/installer/recovery_phone.py', 'scripts/installer/phone_recovery_peer.py', 'scripts/installer/phone-recovery-bootstrap.sh', 'scripts/installer/recovery_opening.py', 'scripts/installer/recovery_kit.py', 'tests/native-paired-opening.py', 'tests/native-paired-phone.py', 'tests/native-recovery-opening.py', '.github/workflows/paired-recovery.yml']
+    paths: ['scripts/installer/paired_opening.py', 'scripts/installer/recovery_phone.py', 'scripts/installer/phone_recovery_peer.py', 'scripts/installer/phone-recovery-bootstrap.sh', 'scripts/installer/recovery_opening.py', 'scripts/installer/recovery_kit.py', 'tests/native-paired-opening.py', 'tests/native-paired-phone.py', 'tests/phone-terminal-guard.py', 'tests/native-recovery-opening.py', '.github/workflows/paired-recovery.yml']
   push:
     branches: [main]
-    paths: ['scripts/installer/paired_opening.py', 'scripts/installer/recovery_phone.py', 'scripts/installer/phone_recovery_peer.py', 'scripts/installer/phone-recovery-bootstrap.sh', 'scripts/installer/recovery_opening.py', 'scripts/installer/recovery_kit.py', 'tests/native-paired-opening.py', 'tests/native-paired-phone.py', 'tests/native-recovery-opening.py', '.github/workflows/paired-recovery.yml']
+    paths: ['scripts/installer/paired_opening.py', 'scripts/installer/recovery_phone.py', 'scripts/installer/phone_recovery_peer.py', 'scripts/installer/phone-recovery-bootstrap.sh', 'scripts/installer/recovery_opening.py', 'scripts/installer/recovery_kit.py', 'tests/native-paired-opening.py', 'tests/native-paired-phone.py', 'tests/phone-terminal-guard.py', 'tests/native-recovery-opening.py', '.github/workflows/paired-recovery.yml']
 jobs:
   native-paired-opening:
     runs-on: ubuntu-latest
@@ -14,6 +14,8 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age
       - name: Routine no-input and emergency opening composition
         run: python3 -B tests/native-paired-opening.py
+      - name: Android terminal focus and numeric UID guard
+        run: python3 -B tests/phone-terminal-guard.py
       - name: Working tree remains clean
         run: test -z "$(git status --porcelain)"
   native-paired-peer:
