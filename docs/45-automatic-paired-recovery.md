@@ -44,6 +44,12 @@ and uses a fresh terminal session. Before typing the public bootstrap command,
 require exactly one newly observed Termux shell and Termux foreground focus.
 The supported create-session shortcut is from the installed version's
 [Termux0.118.3 source](https://github.com/termux/termux-app/blob/v0.118.3/app/src/main/java/com/termux/app/terminal/TermuxTerminalViewClient.java#L205).
+Android [DisplayContent owns mCurrentFocus](https://github.com/aosp-mirror/platform_frameworks_base/blob/master/services/core/java/com/android/server/wm/DisplayContent.java);
+the guard reads `dumpsys window displays`, waits before injecting the shortcut,
+and accepts only one user0 Termux terminal focus. Numeric UID and task names
+from [native Toybox ps](https://github.com/landley/toybox/blob/master/toys/posix/ps.c)
+bind observed shells without recording command arguments. Failures preserve
+selected process/focus metadata and a private display for the next discriminator.
 No unknown existing shell receives the command. Native Android input/USB/unlock
 restrictions remain explicit real-device capabilities, not inferred from docs.
 
