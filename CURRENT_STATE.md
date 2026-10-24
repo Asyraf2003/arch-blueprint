@@ -1,15 +1,49 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-23
-Phase: ANDROID ↔ PC RECOVERY / D2 REMAINING PRODUCTION OWNERS
-Status: CLONE-ONLY PROJECTS GREEN / PRODUCTION KIT NOT PROVEN
+Updated: 2026-10-24
+Phase: ANDROID ↔ PC RECOVERY / D2 OUTER OPENING CAPSULE
+Status: NATIVE OPENING ADAPTER IN PROGRESS / PRODUCTION KIT NOT PROVEN
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Current boundary — clone-only projects GREEN; remaining D production work
+### Active boundary — native encrypted opening identity
+
+- Progress remains3/8 major stages (37.5%); D is partial. Tracking Blueprint
+  Issue186 and private guide Issue50. Code and guide are prepared; exact CI
+  and publication remain pending.
+
+- Operator grants standing USB PC/phone execution authorization and reports
+  the phone stays connected; no repeated routine permission gate. Main PC
+  format/phone reset remain excluded. Existing C hardware/provider proof stays
+  accepted; no eight-case USB/pairing/package rerun is needed for this slice.
+- Branch feat/recovery-opening-capsule from checkpoint PR184 merge
+  42c5f69161ad7a403d03dd442d2990314baa1d92. Focus: native age passphrase-encrypted
+  OUTER identity, independent of Vault's inner key, kept outside its own kit/Git.
+  Native age accepts an encrypted identity directly for -i, so existing D1 can
+  retain ownership of package validation/promotion. No parallel crypto format.
+- Actual executor access discriminator: ADB daemon startup fails with USB bus
+  open/socket-listener Operation not permitted; private Unix and loopback TCP
+  sockets also fail EPERM. User authorization is present; this is an executor
+  capability limit. Do not ask to reconnect/reinstall packages as a remedy.
+  Private proof: ~/.local/state/arch-blueprint/recovery-production/
+  usb-connection.json and executor-access.json. Native age1.3.2 is available;
+  plaintext identity/passphrase values must never enter Git/chat/logs.
+- NEXT: publish the bounded native adapter, new encrypted-identity/D1 seam
+  and sole-guide local entry after exact GREEN before any real enrollment. Passphrase entry, if
+  needed, happens at a native local prompt, not through chat. Continue
+  independent code/proof while hardware execution is unavailable here.
+- Local implementation proof PASS9 on native age1.3.2: encrypted identity through
+  unchanged D1 promotion, copied-bundle opening/public recipient, wrong phrase,
+  selection/hash changes, output/Git/link/privacy guards, no-TTY refusal,
+  native confirmation/unlock failures, replaced-inode cleanup and in-flight
+  change refusal. New key bytes use memory/stdin pipes, no plaintext key file.
+  No real passphrase/device enrollment occurred. Dedicated CI/publication and
+  the private sole-guide entry remain pending. Contract docs44.
+
+### Accepted boundary — clone-only projects GREEN
 
 - Progress remains3/8 closed major stages (37.5%). D is partial: envelope,
   native owner barriers/staging, all-five-owner validation and actual clone-only
@@ -59,9 +93,9 @@ Historical evidence/docs do not override this checkpoint.
   clone-only-proof.json and publication records. Files0600; repository identities
   remain private. Do not reuse obsolete incomplete-draft/local-data assumptions.
 - Closure branch docs/clone-only-projects-published starts at PR183 merge and
-  changes this checkpoint only. Reuse exact accepted source proof; no tests
-  repeat for metadata. Native temp trees removed, both checkouts clean before
-  closure. Remove temporary GitHub auth configuration at publication close.
+  was published through PR184 as42c5f69161ad7a403d03dd442d2990314baa1d92.
+  Native temp trees removed; checkouts were clean and temporary auth removed.
+  Exact closure is recorded privately in clone-only-publication.json.
 - NEXT VALID STEP: continue the smallest remaining D opening/native-owner
   enrollment/snapshot/phone-publication prerequisite before consumer E. Project
   source choice is complete and adds no database backup work. No operator

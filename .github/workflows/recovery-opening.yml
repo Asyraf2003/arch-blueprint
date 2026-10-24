@@ -1,0 +1,18 @@
+name: Native recovery opening identity
+on:
+  pull_request:
+    paths: ['scripts/installer/recovery_opening.py', 'scripts/installer/recovery_kit.py', 'scripts/installer/recovery_staging.py', 'scripts/installer/staged_inputs.py', 'tests/native-recovery-opening.py', '.github/workflows/recovery-opening.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/installer/recovery_opening.py', 'scripts/installer/recovery_kit.py', 'scripts/installer/recovery_staging.py', 'scripts/installer/staged_inputs.py', 'tests/native-recovery-opening.py', '.github/workflows/recovery-opening.yml']
+jobs:
+  native-opening:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native age and Git providers
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age git
+      - name: Dummy encrypted identity, native prompts and D1 seam
+        run: python3 -B tests/native-recovery-opening.py
+      - name: Working tree remains clean
+        run: test -z "$(git status --porcelain)"
