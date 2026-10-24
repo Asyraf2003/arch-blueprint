@@ -345,13 +345,16 @@ def main():
         good(['age', '--recipient', value['recipient'], '--output', str(root / 'challenge.age'), str(root / 'challenge')])
         emergency.private_write(root / 'OPENING_CHECK', (session + '\n').encode())
         checked('put ' + sftp_quote(root / 'challenge.age') + ' challenge.age.part\n'
-                'rename challenge.age.part challenge.age\nput ' + sftp_quote(root / 'OPENING_CHECK') + ' OPENING_CHECK\n')
+                'rename challenge.age.part challenge.age\nput ' + sftp_quote(root / 'OPENING_CHECK') + ' OPENING_CHECK.part\n'
+                'rename OPENING_CHECK.part OPENING_CHECK\n')
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             result = transfer('get result.json ' + sftp_quote(root / 'phone-result.json') + '\n')
             if result.returncode == 0:
                 break
             time.sleep(.3)
+        kit.require(result.returncode == 0 and (root / 'phone-result.json').is_file(),
+                    'PHONE_NATIVE_OPENING_NOT_PROVEN')
         proof = kit.decode((root / 'phone-result.json').read_bytes())
         kit.require(proof == {**peer, 'status': 'PAIRED_PHONE_READY', 'requires_input': False,
                               'recipient': value['recipient'], 'challenge_sha256': hashlib.sha256(challenge).hexdigest()},
@@ -362,12 +365,13 @@ def main():
     except BaseException as error:
         state.update(result='FAIL', error=(str(error) if isinstance(error, kit.KitError)
                                           else type(error).__name__).replace(serial, '<selected-device>'))
-        if state['stage'] in ('START_PHONE', 'WAIT_PHONE_SSH') and adb_server is not None and adb_server.poll() is None:
+        if state['stage'] in ('START_PHONE', 'WAIT_PHONE_SSH', 'TRANSFER') and adb_server is not None and adb_server.poll() is None:
             try:
                 phone_shells()
                 foreground_termux()
-                emergency.private_write(root / 'phone-failure.png', adb('exec-out', 'screencap', '-p'))
-                state['phone_failure_display'] = str(root / 'phone-failure.png')
+                if state['termux_foreground']:
+                    emergency.private_write(root / 'phone-failure.png', adb('exec-out', 'screencap', '-p'))
+                    state['phone_failure_display'] = str(root / 'phone-failure.png')
             except (OSError, ValueError, subprocess.SubprocessError):
                 state['phone_failure_diagnostic'] = 'UNAVAILABLE'
         raise
@@ -375,7 +379,7 @@ def main():
         if authenticated:
             try:
                 emergency.private_write(root / 'STOP', (session + '\n').encode())
-                stopped = transfer('put ' + sftp_quote(root / 'STOP') + ' STOP\n', timeout=6)
+                stopped = transfer('put ' + sftp_quote(root / 'STOP') + ' STOP.part\nrename STOP.part STOP\n', timeout=6)
                 time.sleep(.8)
                 scan = run(['ssh-keyscan', '-T', '1', '-t', 'ed25519', '-p', str(forward), '127.0.0.1'], timeout=3)
                 state['phone_session_closed'] = stopped.returncode == 0 and not scan.stdout.strip() and adb('get-state').strip() == b'device'

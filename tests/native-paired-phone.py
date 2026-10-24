@@ -140,7 +140,7 @@ class NativePairedPhone(unittest.TestCase):
         encrypted=plain.with_suffix('.age')
         native(['age','--recipient',value['recipient'],'--output',str(encrypted),str(plain)])
         marker=self.case/('check-'+peer['session']);marker.write_text(peer['session']+'\n')
-        self.checked(peer,'put '+sftp_quote(encrypted)+' challenge.age\nput '+sftp_quote(marker)+' OPENING_CHECK\n')
+        self.checked(peer,'put '+sftp_quote(encrypted)+' challenge.age\nput '+sftp_quote(marker)+' OPENING_CHECK.part\nrename OPENING_CHECK.part OPENING_CHECK\n')
         result=self.case/('result-'+peer['session'])
         deadline=time.monotonic()+8
         while time.monotonic()<deadline:
@@ -155,7 +155,7 @@ class NativePairedPhone(unittest.TestCase):
 
     def stop(self,peer):
         marker=self.case/('stop-'+peer['session']);marker.write_text(peer['session']+'\n')
-        self.checked(peer,'put '+sftp_quote(marker)+' STOP\n')
+        self.checked(peer,'put '+sftp_quote(marker)+' STOP.part\nrename STOP.part STOP\n')
         stdout,stderr=peer['process'].communicate(timeout=6)
         self.assertEqual(peer['process'].returncode,0,'native peer failed; output withheld')
         self.assertIn(b'PHONE_SESSION=CLOSED',stdout)
@@ -188,13 +188,22 @@ class NativePairedPhone(unittest.TestCase):
     def test_changed_key_in_transfer_is_rejected_without_publishing_receiver(self):
         peer=self.start();self.push(peer,corrupt=True)
         marker=self.case/'bad-check';marker.write_text(peer['session']+'\n')
-        self.checked(peer,'put '+sftp_quote(marker)+' OPENING_CHECK\n')
+        self.checked(peer,'put '+sftp_quote(marker)+' OPENING_CHECK.part\nrename OPENING_CHECK.part OPENING_CHECK\n')
         stdout,stderr=peer['process'].communicate(timeout=7)
         self.assertNotEqual(peer['process'].returncode,0)
         self.assertIn(b'PAIRED_OPENING_HASH_MISMATCH',stderr)
         self.assertNotIn(b'AGE-SECRET-KEY-',stdout+stderr)
         self.assertFalse((self.phone/'device-v1').exists())
         self.assertFalse(list(self.phone.glob('.phone-session-*')))
+
+    def test_incomplete_marker_is_not_observed_before_atomic_publish(self):
+        peer=self.start();self.push(peer)
+        incomplete=self.case/'incomplete-marker';incomplete.write_bytes(b'')
+        self.checked(peer,'put '+sftp_quote(incomplete)+' OPENING_CHECK.part\n')
+        time.sleep(.4)
+        self.assertIsNone(peer['process'].poll(),'partial marker killed the receiver')
+        self.assertFalse((self.phone/'device-v1').exists())
+        self.challenge(peer);self.stop(peer)
 
 
 if __name__=='__main__':
