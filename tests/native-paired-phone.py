@@ -61,6 +61,15 @@ class NativePairedPhone(unittest.TestCase):
         cls.emergency_hash = kit.sha(cls.emergency / 'manifest.json')
         cls.pair = cls.root / 'paired'
         cls.pair_hash = paired.enroll(cls.pair, cls.emergency, cls.emergency_hash)
+        cls.kit_context = {'revisions': {'blueprint':'1'*40,'credentials':'2'*40,'vault':'3'*40},
+                           'features':['drive','keyring','projects','vault'], 'required_owners':sorted(kit.OWNERS)}
+        staging=cls.root/'kit-staging';staging.mkdir(mode=0o700)
+        for owner in kit.OWNERS:
+            (staging/owner).mkdir(mode=0o700);(staging/owner/'dummy.bin').write_bytes(b'DUMMY_NATIVE_KIT_'+owner.encode())
+        selected=paired.inspect(cls.pair,cls.pair_hash)
+        cls.candidate=cls.root/'kit.age'
+        kit.create(staging,cls.kit_context,[selected['recipient'],selected['emergency_recipient']],cls.candidate)
+        cls.kit_hash=kit.sha(cls.candidate)
         cls.clients = []
         for name in ('first-client', 'new-pc-client', 'wrong-host'):
             path = cls.root / name
@@ -159,6 +168,43 @@ class NativePairedPhone(unittest.TestCase):
         stdout,stderr=peer['process'].communicate(timeout=6)
         self.assertEqual(peer['process'].returncode,0,'native peer failed; output withheld')
         self.assertIn(b'PHONE_SESSION=CLOSED',stdout)
+        self.assertNotIn(b'AGE-SECRET-KEY-',stdout+stderr)
+
+    def publish_kit(self,peer,context=None):
+        request=self.case/('kit-check-'+peer['session'])
+        request.write_bytes(kit.encoded({'schema':1,'session':peer['session'],'sha256':self.kit_hash,
+                                        'context':context or self.kit_context}))
+        self.checked(peer,'put '+sftp_quote(self.candidate)+' kit.age.part\nrename kit.age.part kit.age\n'
+                     'put '+sftp_quote(request)+' KIT_CHECK.part\nrename KIT_CHECK.part KIT_CHECK\n')
+
+    def kit_result(self,peer):
+        path=self.case/('kit-result-'+peer['session']);deadline=time.monotonic()+8
+        while time.monotonic()<deadline:
+            if self.transfer(peer,'get kit-result.json '+sftp_quote(path)+'\n').returncode==0:
+                return kit.decode(path.read_bytes())
+            if peer['process'].poll() is not None:break
+            time.sleep(.2)
+        self.fail('native kit result not ready: '+failure_tag(peer['process']))
+
+    def test_complete_kit_push_then_fresh_pc_pull_opens_without_input(self):
+        first=self.start();self.push(first);self.challenge(first);self.publish_kit(first)
+        result=self.kit_result(first);self.assertEqual(result['archive_sha256'],self.kit_hash)
+        self.assertFalse(result['requires_input']);self.stop(first)
+        second=self.start('pull',client=1)
+        pulled=self.case/'fresh-pc-kit.age';self.checked(second,'get kit.age '+sftp_quote(pulled)+'\n')
+        self.assertEqual(kit.sha(pulled),self.kit_hash)
+        proof=kit.inspect(pulled,self.pair/'identity.txt',self.kit_context)
+        self.assertEqual(set(proof['manifest']['context']['required_owners']),kit.OWNERS)
+        self.challenge(second);self.stop(second)
+
+    def test_wrong_kit_context_keeps_previous_native_current(self):
+        first=self.start();self.push(first);self.challenge(first);self.publish_kit(first);self.kit_result(first);self.stop(first)
+        previous=kit.current(self.phone/'kit-v1')
+        second=self.start();self.push(second);self.challenge(second)
+        wrong={**self.kit_context,'features':['changed-selection']};self.publish_kit(second,wrong)
+        stdout,stderr=second['process'].communicate(timeout=8)
+        self.assertNotEqual(second['process'].returncode,0)
+        self.assertEqual(kit.current(self.phone/'kit-v1'),previous)
         self.assertNotIn(b'AGE-SECRET-KEY-',stdout+stderr)
 
     def test_push_then_new_pc_pull_opens_without_phrase_and_preserves_phone_pin(self):

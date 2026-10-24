@@ -124,7 +124,19 @@ def main():
     paired_hash, emergency_hash = profile['paired_manifest_sha256'], profile['emergency_manifest_sha256']
     kit.require(all(isinstance(v, str) and re.fullmatch('[0-9a-f]{64}', v)
                     for v in (paired_hash, emergency_hash)), 'PHONE_PROFILE_HASH_INVALID')
-    mode = 'push' if paired_path.exists() else 'pull'
+    kit_selection = profile.get('kit')
+    if kit_selection is not None:
+        kit.require(isinstance(kit_selection, dict) and set(kit_selection) == {'context', 'sha256', 'store'},
+                    'PHONE_KIT_PROFILE_INVALID')
+        kit_context = kit.context(kit_selection['context'])
+        kit.require(re.fullmatch('[0-9a-f]{64}', kit_selection['sha256']), 'PHONE_KIT_PROFILE_INVALID')
+        kit_store = paired.outside_git(Path(kit_selection['store']).expanduser())
+        current_kit = kit.current(kit_store)
+        local_kit = (kit_store / current_kit['archive'] if current_kit is not None
+                     and current_kit['archive_sha256'] == kit_selection['sha256'] else None)
+        mode = 'push' if paired_path.exists() and local_kit is not None else 'pull'
+    else:
+        mode = 'push' if paired_path.exists() else 'pull'
     if mode == 'push':
         value = paired.verify(paired_path, paired_hash)
         fallback = emergency.inspect(emergency_path, emergency_hash)
@@ -260,7 +272,11 @@ def main():
             time.sleep(.3)
         kit.require(len(phone_shells() - before) == 1, 'AMBIGUOUS_NEW_PHONE_TERMINAL')
         state['terminal_shells_new'] = sorted(phone_shells() - before)
-        command = 'curl -fsS --max-time 20 http://127.0.0.1:8023/start.sh | bash'
+        # Replace only this proven fresh shell. Termux removes successful
+        # sessions natively; repeated recovery must not exhaust its eight tabs.
+        command = 'exec bash -o pipefail -c ' + shlex.quote(
+            'curl -fsS --max-time 20 http://127.0.0.1:8023/start.sh | bash')
+        good(['bash', '-n', '-c', command])
         adb('shell', 'input', 'text', shlex.quote(command.replace(' ', '%s')))
         adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
         state['stage'] = 'WAIT_PHONE_SSH'
@@ -359,13 +375,43 @@ def main():
         kit.require(proof == {**peer, 'status': 'PAIRED_PHONE_READY', 'requires_input': False,
                               'recipient': value['recipient'], 'challenge_sha256': hashlib.sha256(challenge).hexdigest()},
                     'PHONE_NATIVE_OPENING_NOT_PROVEN')
+        if kit_selection is not None:
+            state['stage'] = 'KIT_TRANSFER'
+            save()
+            if mode == 'push':
+                kit.require(kit.sha(local_kit) == kit_selection['sha256'], 'PC_KIT_SELECTION_MISMATCH')
+                checked('put ' + sftp_quote(local_kit) + ' kit.age.part\nrename kit.age.part kit.age\n')
+            else:
+                local_kit = root / 'received-kit.age'
+                checked('get kit.age ' + sftp_quote(local_kit) + '\n')
+                local_kit.chmod(0o600)
+                kit.require(kit.sha(local_kit) == kit_selection['sha256'], 'PC_KIT_SELECTION_MISMATCH')
+                kit.promote(local_kit, paired_path / 'identity.txt', kit_store, kit_context)
+            request = {'schema': 1, 'session': session, 'sha256': kit_selection['sha256'], 'context': kit_context}
+            emergency.private_write(root / 'KIT_CHECK', kit.encoded(request))
+            checked('put ' + sftp_quote(root / 'KIT_CHECK') + ' KIT_CHECK.part\nrename KIT_CHECK.part KIT_CHECK\n')
+            deadline = time.monotonic() + 90
+            while time.monotonic() < deadline:
+                result = transfer('get kit-result.json ' + sftp_quote(root / 'kit-result.json') + '\n')
+                if result.returncode == 0:
+                    break
+                time.sleep(.3)
+            kit.require(result.returncode == 0, 'PHONE_KIT_PROMOTION_NOT_PROVEN')
+            report = kit.decode((root / 'kit-result.json').read_bytes())
+            kit.require({k: report.get(k) for k in peer} == peer and report.get('status') == 'PHONE_KIT_PROMOTED'
+                        and report.get('requires_input') is False and report.get('context') == kit_context
+                        and report.get('archive_sha256') == kit_selection['sha256']
+                        and report.get('receipt', {}).get('archive_sha256') == kit_selection['sha256'],
+                        'PHONE_KIT_RESULT_MISMATCH')
+            state.update(pc_kit='PASS', phone_kit='PASS', kit_result=report)
+            print('PC_PHONE_RECOVERY_KIT=PASS (selected complete envelope; native no-input opening)', flush=True)
         state.update(result='PASS', stage='DONE', phone_opening='PASS', pc_opening='PASS',
                      phone_host_key=host_public, phone_result=proof)
         print('PAIRED_PC_PHONE_OPENING=PASS (automatic; no phrase input)', flush=True)
     except BaseException as error:
         state.update(result='FAIL', error=(str(error) if isinstance(error, kit.KitError)
                                           else type(error).__name__).replace(serial, '<selected-device>'))
-        if state['stage'] in ('START_PHONE', 'WAIT_PHONE_SSH', 'TRANSFER') and adb_server is not None and adb_server.poll() is None:
+        if state['stage'] in ('START_PHONE', 'WAIT_PHONE_SSH', 'TRANSFER', 'KIT_TRANSFER') and adb_server is not None and adb_server.poll() is None:
             try:
                 phone_shells()
                 foreground_termux()
@@ -383,6 +429,11 @@ def main():
                 time.sleep(.8)
                 scan = run(['ssh-keyscan', '-T', '1', '-t', 'ed25519', '-p', str(forward), '127.0.0.1'], timeout=3)
                 state['phone_session_closed'] = stopped.returncode == 0 and not scan.stdout.strip() and adb('get-state').strip() == b'device'
+                deadline = time.monotonic() + 3
+                fresh = set(state.get('terminal_shells_new', []))
+                while fresh & phone_shells() and time.monotonic() < deadline:
+                    time.sleep(.1)
+                state['owned_terminal_closed'] = bool(fresh) and not (fresh & phone_shells())
             except (OSError, ValueError, subprocess.SubprocessError):
                 state['phone_session_closed'] = False
         if forward is not None:
@@ -409,6 +460,8 @@ def main():
         if state['result'] == 'PASS' and not all(state.get(n) for n in
                 ('phone_session_closed', 'owned_forward_removed', 'owned_reverse_removed')):
             state.update(result='PARTIAL', error='OWNED_CLEANUP_NOT_PROVEN')
+        if state['result'] == 'PASS' and not state.get('owned_terminal_closed'):
+            state.update(result='PARTIAL', error='OWNED_TERMINAL_CLEANUP_NOT_PROVEN')
         # A recovered routine key belongs only in its final private sink.
         for name in ('received-paired', 'received-emergency'):
             folder = root / name
