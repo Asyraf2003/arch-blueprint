@@ -1,15 +1,94 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-24
-Phase: ANDROID ↔ PC RECOVERY / D2 NATIVE ANDROID INPUT
-Status: LOCAL CONTINUATION / PC KEY ENROLLED / PHONE INPUT DISCRIMINATOR PENDING
+Updated: 2026-10-25
+Phase: ANDROID ↔ PC RECOVERY / E INSTALLER CONSUMER
+Status: D COMPLETE ON REAL PC/PHONE / E NEXT / ACTIONS HOLD
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — local continuation; native Phone input discriminator
+### Active boundary — D complete on real devices; E consumer next
+
+- Progress4/8 major A–H stages closed (50%). A/B/C/D complete within their
+  recovery/software scope; E installer consumer is next, then F sole guide,
+  G empty VM using the Phone and H reverse. No main-PC format/Phone reset.
+- Actions quota hold continues: local tests/commits; no new Actions-triggering
+  push/merge, budget/account/workflow/visibility change or self-hosted runner.
+  Existing issue/PR/push authority remains; preserve exact local-versus-hosted
+  proof claims. Feature stack base fix/zenbook-caption-latency, not unrelated main.
+- Current local Blueprint branch feat/native-account-recovery, HEAD5b830eb
+  (full SHA available from native Git). Commits dbd9e3a atomic Phone markers,
+  52dba5a native publication without hard links, a95d85f native login hash
+  consumer and 5b830eb complete-kit push/pull/native terminal cleanup. Local
+  SFTP6, paired-opening11, envelope14, native chpasswd3 and bootstrap15 PASS.
+  The envelope/paired suites were repeated because publication source changed;
+  SFTP because real Android exposed partial nonce publication and new kit routes.
+  Accepted C8/native Vault7 were not repeated. No hosted-CI claim for these heads.
+- Private credentials branch feat/native-account-recovery, local source
+  60501e6d35a297d7fdaebfeaa7aeb5aeb026cf47. Input-contract70 PASS (six new native
+  account cases). Operator choice CLOSED: follow existing PC login by native
+  hashes, no new target password entry. Root locked state is preserved; operator
+  and guest crypt hashes exported by native NSS into private external staging.
+  New target disk opening material generated and stored only in the encrypted
+  recovery input. No source account/password/disk change. Legacy plaintext mode
+  remains supported; foreign target passwords are preserved and reported.
+- Real keyring and Root/user rclone/selected SSH captures COMPLETE and validated.
+  Clone-only projects16 complete. Five private owner trees/selected receipts under
+  recovery-production/native-staging.anbyau8e/owners; no raw new Git payload.
+  Credentials exported/checked with selected private code60501e6, not old blanks.
+- Vault local source26aeeea2f7720549138910fb6b49beb6957c9f13 on branch
+  fix/existing-native-image-binding: actual container :latest is bound through
+  its immutable native image ID/RepoDigests to the exact declared pin. No image
+  update, tag move or container recreation. Owner/unit36 + two new native Docker
+  alias/capture/restore cases PASS. Real v1 capture failed DATA_CHANGED and
+  recovered health without receipt. V2 kept the same guard, captured consistently
+  and resumed the same container with native health PASS. No guard relaxed; v1's
+  exact transient cause remains unproven. Native source ~/projects/vault returned
+  to published main8560570 so routine backup code/publication is preserved.
+- Real dual-recipient all-five-owner kit CREATED, owner-validated and native
+  age/D1 promoted on both PC and POCO. Private authoritative proof
+  recovery-production/production-kit-v1.json: context revisions Blueprint
+  a95d85f (full SHA in JSON), credentials60501e6, vault26aeeea. Expected owner
+  receipt file and context JSON are private siblings. PC store
+  ~/.local/share/arch-blueprint/recovery/kit-v1, independently selected ciphertext
+  hash and immutable receipt. Opening keys remain separate/outside the kit/Git.
+- Actual POCO packet job phone-pair.k4r2rnfc PASS at source5b830eb. Both normal
+  key challenge and complete-kit native opening/promotion PASS without phrase.
+  Phone SSH session closed, own fresh terminal closed, forward/reverse removed,
+  ADB/HTTP stopped: all TRUE. No active transport process belongs to this slice.
+  Real item/service restore and workstation remain NOT_PROVEN until G/H.
+- Production fixes/proof: user enabled native Android security input; executor
+  unrestricted socket/sudo now available, so agent operates PC/Phone directly.
+  Missing Python/Git installed once by native Termux. First independent display
+  pin transcription confused l/1 and was refused before key transfer; corrected
+  actual display verified, authenticated old nonce STOP closed only that session.
+  Persistent verified Phone host public key now in private phone-profile.json.
+  Subsequent push needs no manual fingerprint. Real nonce race fixed by atomic
+  .part→rename markers. Real Termux lacks os.link; exclusive0600 copy preserves
+  previous/current state and inode-owned cleanup. Successful fresh terminal exec
+  exits natively, avoiding Termux's eight-session limit. No old accepted tests
+  repeated as production enrollment.
+- Canonical private input selection inputs/android-pair.json PREPARED/uncommitted
+  in arch-credentials-staging: only serial/public host key, opening manifest hashes,
+  portable paths, kit context/ciphertext hash. No raw key/hash-password/token in
+  this Git file. Keep runtime pinf4feae37 until E/F integrated; sole README still
+  correctly withholds new installer/VM readiness and must be rewritten for F.
+- NEXT E: use the existing ./start→install flow, prefer the selected Phone kit,
+  and materialize validated native inputs outside Git. Keep code/intent clones
+  separate, preserve cold-resume snapshots and origin/revision validation, pass
+  the packaged Vault archive to its existing native owner and other owner inputs
+  to existing consumers. Carry opening material privately to the installed PC,
+  independently of its kit. No parallel installer/framework, raw new Git secret,
+  source data rotation or ad hoc unrecorded guide dependency.
+- E/F publication needed for real GitHub clones: local code refs currently are not
+  all on origin. Before any remote write, inspect exact workflow triggers; hold
+  all billable Actions. Feature-branch-only pushes may be possible without an
+  Actions trigger; no PR/main operation that starts CI while quota is exhausted.
+  Do not claim a bare VM GitHub reconstruction from injected local source.
+
+### Previous checkpoint — local continuation; native Phone input discriminator
 
 - Goal3/8 major A–H stages closed (37.5%); D remains partial. Normal goal is
   clone → connect → automatic stored-key recovery; passphrase capsule is emergency.
