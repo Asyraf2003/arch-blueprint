@@ -1,15 +1,58 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-24
-Phase: ANDROID ↔ PC RECOVERY / D2 OUTER OPENING CAPSULE
-Status: OPENING ADAPTER/PC ENROLLMENT GREEN / PHONE OPENING PENDING
+Phase: ANDROID ↔ PC RECOVERY / D2 AUTOMATIC PAIRED OPENING
+Status: ROUTINE-KEY ADAPTER IN PROGRESS / EMERGENCY PC CAPSULE PRESERVED
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — outer opener enrolled on PC; phone opening next
+### Active boundary — automatic paired recovery; passphrase reserved for emergency
+
+- Latest operator24October: normal goal is clone → connect PC/HP → automatic
+  native recovery with stored enrolled keys; avoid recurring typed input and
+  continue through stage8/H without asking to schedule each completed slice.
+  Progress still3/8 major stages (37.5%); D is partial. Standing USB authority
+  and no-main-PC-format/no-phone-reset exclusions remain unchanged.
+- Tracking Issue189. Branch feat/paired-recovery-opening from PR188 merge
+  89757df28ae3e88ed1a4e319b81de6801eee5cc5. Add a dedicated routine paired age
+  identity in private local/device storage outside Git, separate from the
+  already enrolled passphrase capsule. Normal kit encryption selects both its
+  routine recipient and the independent emergency recipient. Native age stays
+  crypto owner; no passphrase entry is needed for ordinary local opening.
+- Preserve the real PC emergency capsule and its selected receipt below. Do
+  not ask to enroll/unlock it again for routine work. Hash matching alone is not
+  decryption; key material is kept private locally and paired transport must be
+  authenticated. No new raw identity or passphrase becomes a Git payload.
+- NEXT: implement/prove the routine-key enrollment/copy/automatic D1 seam,
+  then connect native foreground Android transport and continue D/E/F/G/H.
+  Existing executor ADB/socket EPERM is a technical host/device execution limit,
+  not a permission gap; do not repeat failed socket probes without changed
+  evidence. Ask a bounded local hardware action only when genuinely required.
+- Local new paired-key proof PASS10: no-TTY opening, dual routine/emergency D1
+  routes, stable selected copy/idempotence, no rotation, hashes/native key-public
+  binding, privacy/Git/links and copy/publication failure preservation. Accepted
+  opening/USB/owner suites were not repeated. New real-SFTP peer3 are prepared
+  for hosted CI because this executor cannot create sockets. Native Phone job
+  is prepared with owned ADB/SFTP/HTTP, one-time display attestation and ordinary
+  no-input push/pull. Actual Android job remains NOT_PROVEN. Contract docs45.
+- PR190 first source977ed3b: native paired-opening9, installer and GitGuardian
+  passed; native peer3 failed before sshd readiness. Minimum discriminator found
+  native ssh-keygen -y retains user@host comments, rejected by the initial client
+  key expression. Canonicalize to SSH type/blob before authorization/bootstrap;
+  new native comment/metacharacter regression PASS. Re-run the changed source
+  CI before any real Phone job; do not count the failed peer run as acceptance.
+- Corrected sourceb3323a5 passed native-opening10/installer/GitGuardian;
+  SFTP refusal cases passed but the positive push did not publish a result.
+  SFTP mkdir inherits the server umask; native internal-sftp now explicitly
+  selects0077 for private receiver directories. Peer fixtures assert received
+  permissions and the corruption error, plus retain safe native failure tags,
+  so an early privacy failure cannot masquerade as the changed-key proof.
+  Changed peer/config source awaits fresh CI; no actual Phone job has run.
+
+### Accepted boundary — emergency outer opener enrolled on PC
 
 - Progress remains3/8 major stages (37.5%); D is partial. Code/native proof and
   sole-guide preparation for the outer opener are closed; real enrollment,

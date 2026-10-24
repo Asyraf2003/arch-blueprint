@@ -89,6 +89,16 @@ native backup/restore and lifecycle owners; design discussion does not authorize
 secret migration, upload or runtime activation. Use stored inputs automatically
 where the native boundary permits; necessary manual/provider input remains
 prompted and explained in the same private guide.
+24 October operator interaction policy: the ordinary paired PC/Android path
+should be clone → connect → automatic native recovery using previously enrolled
+keys. Keep routine opening material in private local/device storage outside Git
+and transfer it only through the authenticated paired channel. The independent
+passphrase capsule is the emergency route, not a recurring normal-path prompt.
+Hashes bind the selected bytes; native keys perform decryption. Enroll/pin the
+pair once, preserve its material, and ask only a native device/account action
+that cannot actually be automated. Continue the ordered A–H goal through stage8;
+closing a code/metadata slice alone is not an end-of-goal scheduling gate.
+
 Latest operator decisions override historical policy. Escalate an older fact
 only for a concrete critical consequence that remains undecided.
 
