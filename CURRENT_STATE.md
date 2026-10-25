@@ -2,14 +2,71 @@
 
 Updated: 2026-10-25
 Phase: ANDROID ↔ PC RECOVERY / E INSTALLER CONSUMER
-Status: D COMPLETE ON REAL PC/PHONE / E NEXT / ACTIONS HOLD
+Status: E DATA CONSUMER PROVEN / FIRST-BOOT INPUT HANDOFF ACTIVE / ACTIONS HOLD
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — D complete on real devices; E consumer next
+### Active boundary — E native consumer wired; first-boot input access next
+
+- Progress4/8 stages closed (50%). D real PC/Phone remains CLOSED. E now has
+  native five-owner input/plan proof, but first-boot access for the generated
+  target disk key must be covered before E/F closure. Final PCR7 TPM enrollment
+  still follows the first real encrypted boot; routine paired-kit opening is
+  already automatic. Do not confuse those two boundaries or weaken native boot
+  policy just to avoid the first prompt. Main-PC format/primary-Phone reset stay
+  excluded. Continue E/F then the actual empty VM G and reverse Android H.
+- Blueprint branch feat/paired-kit-installer-consumer: local3dfa245ed777c52a7594aa3592ca3dfff7fcf49f
+  integrates outside-Git native input views, exact staging/cold resume/relocation,
+  separate opening handoff and existing feature consumers. c876d9de50328ed9fba7822fe9cce06288ef5aee
+  also requires the separate emergency capsule before readiness and recovers a
+  partial client with routine key/kit present but capsule absent. docs46.
+- Local proof PASS: native consumer7; installer207 (including three new archive
+  source cases); envelope14 repeated because inspect/materialization source
+  changed. Initial broad regression exposed an old sudo fixture missing the new
+  native expected-password-status provider; fixed fixture now checks both locked
+  and password-enabled Root, plus actual-status mismatch. No source account,
+  service, disk or target apply in this proof. Accepted C8/native Vault7 reused.
+- Private locald650b94326d7942c3758db6ee61cc6792de7677f on
+  feat/native-account-recovery commits public pairing/kit selection metadata,
+  the same ./start adapter and local runtime pin c876d9d. Private75 PASS (new
+  adapter5). Current uncommitted start/test additions expose an explicit boot-key
+  display ONLY on /dev/tty, require a native TTY before Phone/secret access and
+  never print the value to stdout/logs. Two new synthetic guard/display cases
+  PASS; full private suite/pin/sole-guide update remain to finish. Raw new inputs
+  and opening keys stay outside Git; legacy payload/history retained.
+- Vault consumer9d829447b01a393ad712b61fe7ee03bf865b7c9f on
+  feat/paired-archive-consumer in ~/projects/vault-paired-consumer. Two native
+  archive bridge cases added, recovery15 PASS. Packaged cipher is held in the
+  native owner's private state, outside Git; exact source/hash is retained on
+  retry. Actual ~/projects/vault remains published main8560570 with old backups.
+- Real packet materialized/owner-validated privately; ./start plan reports all
+  CONNECTED including paired recovery, check reports INPUTS=COMPLETE, workstation
+  remains NOT_PROVEN. Authoritative private installer-consumer-proof.json under
+  recovery-production selects the input view and producer/consumer revisions.
+  Runtime cache for this DEVELOPER integration was cloned from local committed
+  objects: this is explicitly NOT a GitHub/fresh-VM reconstruction claim.
+- Actual new Phone job phone-pair.oeu_8mls at c876d9d PASS: start with a separate
+  private client sink containing the enrolled routine key/kit but no emergency
+  capsule. Authenticated pull recovers the capsule, both native key/kit checks
+  PASS; own terminal/session/mappings/servers cleanup all TRUE. Extra client key
+  copy removed after proof. partial-client-proof.json retained. This new partial
+  recovery route justified one real job; no accepted dummy/provider suite rerun.
+- No job/VM belongs to this active slice. All commits/pins LOCAL ONLY. Actions
+  hold unchanged; no new hosted CI, remote write, billing/workflow/visibility
+  changes or unrelated main promotion. Workflow inspection confirms feature-only
+  pushes (outside feat/one-command-clean-installer) do not match repository push
+  triggers; PR/main triggers still need a quota-safe publication decision.
+- NEXT: finish the native first-boot key access in the sole guide, preserving
+  existing TPM boot policy; no new password choice or phrase enrollment. Finish
+  F guide/pins/publication availability, then create a new isolated disk/firmware/
+  TPM VM with actual Phone source. Reuse cached QEMU/swtpm userspace tools under
+  ~/.cache/arch-blueprint-installer-vm.lt5rNR9Z/tools/usr; they are not on PATH.
+  Historical VM disk/journals remain untouched and are not current acceptance.
+
+### Previous checkpoint — D complete on real devices; E consumer next
 
 - Progress4/8 major A–H stages closed (50%). A/B/C/D complete within their
   recovery/software scope; E installer consumer is next, then F sole guide,
