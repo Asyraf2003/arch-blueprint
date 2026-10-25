@@ -174,9 +174,11 @@ def main():
                             # request, independently of the incoming archive.
                             receipt = kit.promote(inbox / 'kit.age', root / 'device-v1/identity.txt',
                                                   root / 'kit-v1', expected)
+                            from phone_boot_key import publish as publish_boot_reader
+                            boot_reader = publish_boot_reader(root, expected, receipt)
                             result = {**base, 'status': 'PHONE_KIT_PROMOTED', 'requires_input': False,
                                       'archive_sha256': request['sha256'], 'context': expected,
-                                      'receipt': receipt}
+                                      'receipt': receipt, 'boot_key_reader_available': boot_reader}
                             emergency.private_write(inbox / 'kit-result.part', kit.encoded(result))
                             os.rename(inbox / 'kit-result.part', inbox / 'kit-result.json')
                             print('PHONE_RECOVERY_KIT=PASS (native opening and immutable promotion)', flush=True)

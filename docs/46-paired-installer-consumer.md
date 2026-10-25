@@ -35,18 +35,29 @@ python3 -B tests/native-recovery-consumer.py
 python3 -B -m unittest discover -s tests -p 'test_installer*.py'
 ```
 
-The new native seam has six cases, using synthetic owner code/data with real
+The new native seam has eight cases, using synthetic owner code/data with real
 age/Git, private materialization, corruption/selection rejection, drift refusal,
 relocation and interrupted/cold staging. Its inherited accepted owner cases are
 not repeated. Vault archive adaptation adds three source cases and two private
 native-owner bridge cases. The private start adapter adds five focused cases.
+The private bootstrap has two additional native-TTY display guards (seven new
+adapter cases total). The Phone receives a versioned public reader plus the
+authenticated caller's independent kit selection. Its explicit `boot-key.py`
+opens the native age packet and displays ONLY the target disk opening input on
+the owner's /dev/tty. Captured/non-TTY invocation refuses before reading the kit;
+changed reader code or kit selection refuses. No key is placed in public code,
+HTTP, Git, stdout, or provider diagnostics. A synthetic real-PTY case covers
+display, no-input opening, code-drift refusal and scratch cleanup.
+
 Installer regression fixtures now provide native expected password status and
 cover both password-enabled and locked Root, including mismatching actual state.
 
 This is a maintainer contract. The sole operator guide remains the private
 credentials README. `CONNECTED` is wiring proof, never a workstation certificate.
 First-boot LUKS input and final TPM enrollment remain distinct from automatic
-paired-kit opening. Any change to that native boot boundary needs explicit
-implementation/proof before the new generated disk input can be called a fully
-automatic boot path. Main PC disk/accounts and the primary Phone are not test
+paired-kit opening. The sole guide must cover obtaining the already generated
+disk input locally (private `./start boot-key`, or the Phone's offline reader)
+and entering it on the native first-boot prompt. No new password is chosen.
+This preserves the existing postboot PCR7 TPM enrollment; it does not claim
+automatic first disk boot. Main PC disk/accounts and the primary Phone are not test
 targets for installer mutation. Hosted Actions remain held per the quota policy.

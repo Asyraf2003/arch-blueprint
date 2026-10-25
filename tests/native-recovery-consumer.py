@@ -17,6 +17,7 @@ import bootstrap
 import paired_opening as paired
 import recovery_consumer as consumer
 import recovery_kit as kit
+import phone_boot_key
 
 
 def fixture(name):
@@ -171,6 +172,30 @@ class Consumer(owners.InputOwners):
         self.assertTrue((target / 'var/lib/arch-blueprint-install/credentials/recovery-view.json').is_file())
         bootstrap.stage(target, view, ROOT)
         self.assertTrue((target / 'var/lib/arch-blueprint-install/recovery-openings/device-v1/manifest.json').is_file())
+
+    def test_phone_local_boot_reader_is_pinned_and_never_displays_without_tty(self):
+        phone = self.root / 'phone'; phone.mkdir(mode=0o700)
+        paired.publish(self.pair, phone / 'device-v1', self.pair_hash)
+        receipt = kit.promote(self.candidate, self.pair / 'identity.txt', phone / 'kit-v1', self.ctx)
+        self.assertTrue(phone_boot_key.publish(phone, self.ctx, receipt))
+        native(['git', 'init', '-q', str(self.root / 'unrelated-git')])
+        command = [sys.executable, '-B', str(phone / 'boot-key.py')]
+        result = subprocess.run(command, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn(self.credentials['identity']['luks_passphrase'].encode(), result.stdout + result.stderr)
+        opening = fixture('native-recovery-opening')
+        code, transcript, _ = opening.tty([phone / 'boot-key.py'], [])
+        self.assertEqual(code, 0, 'Native local display failed; transcript withheld')
+        self.assertIn(self.credentials['identity']['luks_passphrase'].encode(), transcript)
+        self.assertEqual(list(phone.glob('.boot-input-*')), [])
+        selection = kit.decode((phone / 'phone-kit-selection.json').read_bytes())
+        reader = phone / 'kit-reader' / selection['reader_sha256'] / 'recovery_kit.py'
+        reader.write_text('DUMMY_LOCAL_DRIFT')
+        code, transcript, _ = opening.tty([phone / 'boot-key.py'], [])
+        self.assertNotEqual(code, 0)
+        self.assertNotIn(self.credentials['identity']['luks_passphrase'].encode(), transcript)
+        with self.assertRaisesRegex(kit.KitError, 'PHONE_BOOT_READER_CONFLICT'):
+            phone_boot_key.publish(phone, self.ctx, receipt)
 
 
 if __name__ == '__main__':
