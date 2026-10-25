@@ -500,8 +500,9 @@ install_resume
 
 class PayloadAndSecurity(unittest.TestCase):
     def test_accounts_proof_reads_root_only_sudoers_through_sudo(self):
-        for failure in ('', 'metadata', 'content'):
-            with self.subTest(failure=failure):
+        for root_status, failure in ((status, failure) for status in ('P', 'L')
+                                     for failure in ('', 'metadata', 'content', 'password')):
+            with self.subTest(root_status=root_status, failure=failure):
                 p = shell(post(DEFAULT_OPERATOR + '''
 getent() { echo 'asyraf:x:1000:1000::/home/asyraf:/bin/bash'; }
 id() { echo 'asyraf wheel'; }
@@ -513,12 +514,23 @@ sudo() {
     cat) [[ ${FAILURE:-} != content ]] || return 80; echo 'asyraf ALL=(ALL:ALL) NOPASSWD: ALL' ;;
     visudo) return 0 ;;
     -n) return 0 ;;
-    passwd) echo "$3 P" ;;
+    python3)
+      [[ $2 == "$REPO/scripts/installer/bootstrap.py" && $3 == expected-password-status ]] || return 83
+      if [[ $5 == root ]]; then echo "$ROOT_STATUS"; else echo P; fi ;;
+    passwd)
+      local status=P
+      if [[ $3 == root ]]; then
+        status=$ROOT_STATUS
+        if [[ ${FAILURE:-} == password ]]; then
+          if [[ $status == P ]]; then status=L; else status=P; fi
+        fi
+      fi
+      echo "$3 $status" ;;
     *) return 82 ;;
   esac
 }
 accounts_ok
-'''), env={'FAILURE': failure})
+'''), env={'FAILURE': failure, 'ROOT_STATUS': root_status})
                 self.assertEqual(p.returncode, 0 if not failure else 1, p.stderr)
 
     def test_all_bin_and_special_targets_map_canonically(self):

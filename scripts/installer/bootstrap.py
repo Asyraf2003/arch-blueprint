@@ -78,6 +78,9 @@ def input_files(folder):
 def validate(folder, repo=REPO):
     inputs(folder)
     safe(folder)
+    if (folder / 'recovery-view.json').is_file():
+        import recovery_consumer
+        return recovery_consumer.validate_view(folder, repo)['private_revision']
     if not (folder / '.git').is_dir() or (folder / '.git').is_symlink():
         raise ValueError('private checkout required')
     if git(folder, 'remote', 'get-url', 'origin') != PRIVATE_URL:
@@ -99,6 +102,9 @@ def validate(folder, repo=REPO):
 def snapshot(source, destination, repo=REPO):
     revision = validate(source, repo)
     safe(destination)
+    if (source / 'recovery-view.json').is_file():
+        import recovery_consumer
+        return recovery_consumer.copy_view(source, destination, destination.parent / 'credentials-code', repo)
     if destination.exists():
         if (validate(destination, repo) != revision
                 or input_files(destination) != input_files(source)):
@@ -131,8 +137,15 @@ def stage(target, folder, repo=REPO):
         # Cold resume keeps the original input snapshot, even if the phone guide
         # or a freshly cloned private checkout has since changed.
         validate(destination, repo)
+        if (destination / 'recovery-view.json').is_file():
+            import recovery_consumer
+            recovery_consumer.stage_openings(destination, target / 'var/lib/arch-blueprint-install/recovery-openings', repo)
         return destination
-    return snapshot(folder, destination, repo)
+    result = snapshot(folder, destination, repo)
+    if (folder / 'recovery-view.json').is_file():
+        import recovery_consumer
+        recovery_consumer.stage_openings(folder, target / 'var/lib/arch-blueprint-install/recovery-openings', repo)
+    return result
 
 
 def handoff(folder, repo=REPO):
@@ -140,8 +153,19 @@ def handoff(folder, repo=REPO):
     if profile != identity.load():
         raise ValueError('recorded target identity differs')
     home = Path(profile['home'])
-    private = snapshot(folder, home / 'projects/arch-credentials', repo)
-    cache = private / 'checkouts/arch-blueprint' / git(repo, 'rev-parse', 'HEAD')
+    view = (folder / 'recovery-view.json').is_file()
+    if view:
+        import recovery_consumer
+        destination = home / '.local/state/arch-blueprint/recovery-inputs/installed/credentials'
+        code = home / 'projects/arch-credentials'
+        recovery_consumer.user_parents(home, destination, profile['uid'], profile['gid'])
+        private = recovery_consumer.copy_view(folder, destination, code, repo)
+        recovery_consumer.deliver_openings(folder, Path('/var/lib/arch-blueprint-install/recovery-openings'),
+                                            home, profile['uid'], profile['gid'], repo)
+    else:
+        private = snapshot(folder, home / 'projects/arch-credentials', repo)
+        code = private
+    cache = code / 'checkouts/arch-blueprint' / git(repo, 'rev-parse', 'HEAD')
     safe(cache)
     if not cache.exists():
         cache.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -155,6 +179,10 @@ def handoff(folder, repo=REPO):
     for path in (private, *private.rglob('*')):
         safe(path)
         os.chown(path, profile['uid'], profile['gid'])
+    if view:
+        for path in (code, *code.rglob('*')):
+            safe(path)
+            os.chown(path, profile['uid'], profile['gid'])
     return private
 
 

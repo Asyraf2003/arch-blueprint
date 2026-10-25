@@ -1,4 +1,5 @@
 """Native Git source/ciphertext fixtures and strict phase continuation."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -93,6 +94,59 @@ class SourceAndData(unittest.TestCase):
         with self.assertRaises(ValueError):
             vault.prepare(self.private, self.home)
         self.assertEqual(extra.read_text(), 'preserve')
+
+    def packaged(self):
+        relative = 'recovery-kit/owners/vault/vaultwarden-20261025T010203-123.tar.gz.age'
+        archive = self.private / relative
+        archive.parent.mkdir(parents=True)
+        archive.write_bytes(b'DUMMY_SELECTED_PHONE_SNAPSHOT')
+        mapping = json.loads((self.private / 'recovery-map.json').read_text())
+        mapping['vault'].update(archive=archive.name, archive_source=relative,
+                                archive_sha256=hashlib.sha256(archive.read_bytes()).hexdigest())
+        (self.private / 'recovery-map.json').write_text(json.dumps(mapping))
+        return archive
+
+    def test_packaged_archive_stays_outside_git_and_does_not_fetch_backup_branch(self):
+        packaged = self.packaged()
+        native = vault.git
+        def git(repo, *args, **kwargs):
+            self.assertNotIn('+refs/heads/main:refs/remotes/origin/main', args)
+            return native(repo, *args, **kwargs)
+        with patch.object(vault, 'git', side_effect=git):
+            repo = vault.prepare(self.private, self.home)
+        state = self.home / '.local/state/vaultwarden-recovery'
+        receipt = json.loads((state / 'source.json').read_text())
+        saved = Path(receipt['archive_path'])
+        self.assertFalse(saved.is_relative_to(repo))
+        self.assertEqual(saved.read_bytes(), packaged.read_bytes())
+        self.assertFalse((repo / 'backups' / packaged.name).exists())
+        self.assertIsNone(receipt['data_revision'])
+
+    def test_packaged_restore_retry_uses_its_owned_ciphertext_after_input_changes(self):
+        packaged = self.packaged()
+        repo = vault.prepare(self.private, self.home)
+        state = self.home / '.local/state/vaultwarden-recovery'
+        source = json.loads((state / 'source.json').read_text())
+        (state / 'restore.json').write_text(json.dumps({'context': {
+            'archive': source['archive_path'], 'archive_sha256': source['archive_sha256']}}))
+        packaged.unlink()
+        self.assertEqual(vault.prepare(self.private, self.home), repo)
+        saved = Path(source['archive_path']); saved.write_bytes(b'DUMMY_DRIFT')
+        with self.assertRaises(ValueError):
+            vault.prepare(self.private, self.home)
+        self.assertEqual(saved.read_bytes(), b'DUMMY_DRIFT')
+
+    def test_packaged_selection_rejects_hash_drift_and_path_escape(self):
+        packaged = self.packaged()
+        packaged.write_bytes(b'DUMMY_DRIFT')
+        with self.assertRaises(ValueError):
+            vault.prepare(self.private, self.home)
+        self.assertFalse((self.home / '.local/state/vaultwarden-recovery/source.json').exists())
+        path = self.private / 'recovery-map.json'
+        data = json.loads(path.read_text()); data['vault']['archive_source'] = '../' + packaged.name
+        path.write_text(json.dumps(data))
+        with self.assertRaises(ValueError):
+            vault.prepare(self.private, self.home)
 
 
 class Continuation(unittest.TestCase):

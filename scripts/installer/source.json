@@ -4,6 +4,7 @@
   "origin_commit": "a8af92635c3c57e261dd5fd5c9152163294b7f2c",
   "entrypoint": "install",
   "failure_policy": "continue-independent-and-summarize",
+  "paired_recovery_connected": true,
   "assets_connected": [
     "wallpaper",
     "fokus",

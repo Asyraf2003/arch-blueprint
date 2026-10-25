@@ -46,6 +46,18 @@ def sha(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def private_directories(path):
+    """mkdir -p with 0700 for every newly created parent, regardless of umask."""
+    path = safe(path)
+    missing = []
+    while not path.exists():
+        missing.append(path)
+        path = path.parent
+    require(path.is_dir(), 'PATH_CONFLICT')
+    for directory in reversed(missing):
+        directory.mkdir(mode=0o700)
+
+
 def publish_exclusive(source, destination):
     """Exclusive private publication; Android Python may omit hard links."""
     link = getattr(os, 'link', None)
@@ -219,7 +231,7 @@ def create(staging, ctx, recipients, candidate):
     return value
 
 
-def inspect(candidate, identity, expected):
+def inspect(candidate, identity, expected, *, _materialize=None):
     candidate, identity = safe(candidate), safe(identity)
     expected = context(expected)
     with tempfile.TemporaryDirectory(prefix='.kit-inspect-') as folder:
@@ -249,7 +261,50 @@ def inspect(candidate, identity, expected):
                 with source.extractfile(member) as stream:
                     file_digest = hashlib.file_digest(stream, 'sha256').hexdigest()
                 require(file_digest == record['sha256'], 'ARTIFACT_HASH_MISMATCH')
+            if _materialize is not None:
+                # The final age status and complete tar/context/hash validation
+                # above gate every write. Never call tar.extract/extractall.
+                for name, record in value['files'].items():
+                    destination = safe(_materialize / name)
+                    private_directories(destination.parent)
+                    with destination.open('xb') as target, source.extractfile('payload/' + name) as stream:
+                        os.fchmod(target.fileno(), 0o600)
+                        shutil.copyfileobj(stream, target)
+                        target.flush()
+                        os.fsync(target.fileno())
+                    require(sha(destination) == record['sha256'], 'ARTIFACT_HASH_MISMATCH')
         return {'manifest': value, 'archive_sha256': digest}
+
+
+def materialize(candidate, identity, expected, destination, expected_archive):
+    """Selected verified owner files, privately outside Git; never overwrite."""
+    from recovery_staging import outside_git
+    destination = outside_git(destination)
+    require(not destination.exists(), 'MATERIALIZED_OUTPUT_EXISTS')
+    require(isinstance(expected_archive, str) and re.fullmatch('[0-9a-f]{64}', expected_archive),
+            'ARCHIVE_EXPECTATION_REQUIRED')
+    private_directories(destination.parent)
+    with tempfile.TemporaryDirectory(prefix='.kit-materialize-', dir=destination.parent) as temporary:
+        files = Path(temporary) / 'owners'
+        files.mkdir(mode=0o700)
+        proof = inspect(candidate, identity, expected, _materialize=files)
+        require(proof['archive_sha256'] == expected_archive, 'ARCHIVE_SELECTION_MISMATCH')
+        destination.mkdir(mode=0o700)
+        reserved = destination.stat()
+        try:
+            for name, record in proof['manifest']['files'].items():
+                target = safe(destination / name)
+                private_directories(target.parent)
+                publish_exclusive(files / name, target)
+                require(sha(target) == record['sha256'], 'MATERIALIZED_INPUT_CHANGED')
+            sync_directory(destination)
+        except BaseException:
+            if destination.exists() and not destination.is_symlink():
+                now = destination.stat()
+                if (now.st_dev, now.st_ino) == (reserved.st_dev, reserved.st_ino):
+                    shutil.rmtree(destination)
+            raise
+    return proof
 
 
 def sync_directory(path):
