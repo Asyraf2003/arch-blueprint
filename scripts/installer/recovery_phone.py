@@ -134,9 +134,9 @@ def main():
         current_kit = kit.current(kit_store)
         local_kit = (kit_store / current_kit['archive'] if current_kit is not None
                      and current_kit['archive_sha256'] == kit_selection['sha256'] else None)
-        mode = 'push' if paired_path.exists() and local_kit is not None else 'pull'
+        mode = 'push' if paired_path.exists() and emergency_path.exists() and local_kit is not None else 'pull'
     else:
-        mode = 'push' if paired_path.exists() else 'pull'
+        mode = 'push' if paired_path.exists() and emergency_path.exists() else 'pull'
     if mode == 'push':
         value = paired.verify(paired_path, paired_hash)
         fallback = emergency.inspect(emergency_path, emergency_hash)

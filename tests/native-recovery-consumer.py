@@ -134,6 +134,12 @@ class Consumer(owners.InputOwners):
             kit.materialize(self.candidate, self.pair / 'identity.txt', self.ctx, output, kit.sha(self.candidate))
         self.assertEqual((output / 'credentials/inputs/credentials.json').stat().st_ino, before)
 
+    def test_missing_emergency_capsule_refuses_local_plan_before_materialization(self):
+        shutil.rmtree(self.emergency)
+        with self.assertRaisesRegex(kit.KitError, 'RECOVERY_PHONE_REQUIRED'):
+            self.prepare()
+        self.assertFalse(self.base.exists())
+
     def test_cold_stage_and_relocation_keep_snapshot_and_separate_openers(self):
         view = self.prepare()
         target = self.root / 'target'

@@ -160,8 +160,10 @@ def prepare(code, repo=ROOT, *, fetch_phone=True, base=None, vault_source=None):
     kit.require(mapping['installer']['revision'] == runtime, 'RECOVERY_RUNTIME_PIN_MISMATCH')
     store = paired.outside_git(Path(profile['kit']['store']).expanduser())
     pair = paired.outside_git(Path(profile['paired']).expanduser())
+    fallback = paired.outside_git(Path(profile['emergency']).expanduser())
     receipt = kit.current(store)
-    if not pair.exists() or receipt is None or receipt['archive_sha256'] != profile['kit']['sha256']:
+    if (not pair.exists() or not fallback.exists() or receipt is None
+            or receipt['archive_sha256'] != profile['kit']['sha256']):
         kit.require(fetch_phone, 'RECOVERY_PHONE_REQUIRED')
         result = subprocess.run([sys.executable, '-B', str(repo / 'scripts/installer/recovery_phone.py'),
                                  '--profile', str(code / PROFILE)], capture_output=True)
@@ -171,6 +173,7 @@ def prepare(code, repo=ROOT, *, fetch_phone=True, base=None, vault_source=None):
     kit.require(receipt is not None and receipt['archive_sha256'] == profile['kit']['sha256'],
                 'RECOVERY_KIT_NOT_AVAILABLE')
     paired.verify(pair, profile['paired_manifest_sha256'])
+    emergency.inspect(fallback, profile['emergency_manifest_sha256'])
     base = paired.outside_git(base or Path.home() / '.local/state/arch-blueprint/recovery-inputs')
     generation = base / (receipt['archive_sha256'] + '-' + revision[:12] + '-' + runtime[:12])
     kit.private_directories(generation)
