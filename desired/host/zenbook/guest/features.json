@@ -27,7 +27,17 @@
     "pc-health": "Operator diagnostics and service inventory",
     "laptop-hardware-snapshot": "Operator system inventory",
     "bat": "Privileged host charge/profile writes",
-    "helpme": "Operator private command documentation"
+    "helpme": "Operator private command documentation",
+    "hotspot": "Owner Wi-Fi AP and firewall administration",
+    "ai": "Owner feature; private provider and hardware state",
+    "audio": "Owner feature; private provider and hardware state",
+    "baca": "Owner feature; private provider and hardware state",
+    "epp": "Owner feature; private provider and hardware state",
+    "fokus": "Owner feature; private provider and hardware state",
+    "kbd": "Owner feature; private provider and hardware state",
+    "malam": "Owner feature; private provider and hardware state",
+    "vram": "Owner feature; private provider and hardware state",
+    "zenbook-camera": "Owner feature; private provider and hardware state"
   },
   "private_socket_directories": {
     "mariadb.service": "/run/mysqld",
