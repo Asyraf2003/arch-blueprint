@@ -152,12 +152,35 @@ Historical evidence/docs do not override this checkpoint.
   PASS, TARGET_BOOT BLOCKED. Native report /run/blueprint-report.qp0RGLp0/
   installation-report.txt; private image native-target-pass-iso-cleanup-busy.png.
   The existing journal/installed target stays intact. No reboot/first boot yet.
-- NEXT VALID STEP: read-only native causal probes for cryptroot holders, mounts/
-  namespaces, swaps and scoped owning process before any targeted cleanup. Do not
-  assume the observer caused it or kill broad services. Keep target journal and
-  existing source18d3a27/guide6828935; never reformat or hotpatch. Then documented
-  resume/firmware boot when the proven owner can safely release it. Continue G
-  through boot/final TPM/reboot/restore/desktop. H/backup discussion is DEFERRED.
+- Deferred future operator intent27October: a public ArchBlueprint edition
+  with automatic installation and encrypted recovery data opened by the paired
+  Phone. Start that design only AFTER the current reconstruction test completes;
+  storage/publication/key details remain undecided. This does not authorize new
+  public payloads, key migration or widening the active G cleanup/boot work.
+- Cleanup causal boundary CLOSED by read-only guest proof: dm cryptroot253:0
+  open1, no sysfs holders, direct owning FD/root/cwd or swaps. Five ISO service
+  mount namespaces retain /mnt (systemd-nsresou/dbus-broker/iwd/polkitd/ModemManager).
+  Exact PID/ns/mount metadata in private native-cryptroot-busy-proof.json. Do not
+  stop those services or force-remove mapping. Native cryptsetup --deferred keeps
+  references valid until the last user closes; upstream manual and local2.8.8 help
+  verified. Final configured cleanup can defer the OWNED mapping and reboot.
+- Canonical fix9fd7887 + test sourcef53e240 published one file/commit/push to
+  draft201: identity-guarded final close falls back to deferred only after
+  successful unmount; tests7 PASS including normal close, foreign/missing owner,
+  unmount/deferred failure and reboot gating. Bash/ShellCheck PASS. Private README
+  e22 added legacy CONFIGURED recovery, then review caught unsafe AND-list context
+  check/mount-inventory error propagation before ANY native use. Corrected guide
+  a9ba6cf + eight actual-Markdown guard tests PASS,19 Bash blocks parse. The guide
+  intentionally keeps runtime pin18d3a27 and tells existing targets to retain their
+  journal code; no target hotpatch/pin replacement. Focused Issue207 tracks cleanup
+  (exact native CLI result in private publication record if number differs).
+- NEXT VALID STEP: let the SAME guest fetch the corrected published sole recovery
+  README via native GitHub WITHOUT switching original journal code6828935/runtime18.
+  Execute exactly its guarded CONFIGURED-target recovery block, selecting existing
+  /dev/vda1 ESP and /dev/vda2 LUKS only. Observe native deferred close + firmware
+  reboot, then Secure Boot/first auto-unlock/final TPM/reboot/restore/desktop.
+  Keep the initial ISO_CLEANUP failure explicit. H and public-edition/backup design
+  remain operator-DEFERRED. No operator action is currently pending.
 
 ### Previous checkpoint — published E/F; G native GitHub access
 
