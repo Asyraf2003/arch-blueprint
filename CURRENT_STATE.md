@@ -135,11 +135,18 @@ Historical evidence/docs do not override this checkpoint.
 - Native package/chroot progression: pacstrap completed; mkinitcpio/ukify
   generated Linux and Linux LTS UKIs successfully and sbctl signed both. Target
   paired_boot enroll returned successfully before native firmware ENROLL prompt;
-  selected token/recovery-slot/UKI metadata proof is being read on separate TTY2.
+  exact selected token/recovery-slot/UKI metadata proof now PASS on TTY2.
   Exact image native-two-ukis-firmware-enroll-prompt.png. No first boot yet.
   Latest27October steering explicitly defers H/backup discussion; continue G only.
-- NEXT VALID STEP: retain native signed-PCR11 token and two-UKI proof, then
-  confirm ENROLL on the SAME guest and follow firmware/Secure Boot restart; record every
+- Native preboot policy/UKI proof PASS: sole exact signed-PCR11/SHA256 token0,
+  recovery slot0 remains. Both actual target UKIs .pcrpkey MATCH and .pcrsig
+  contains signedPCR11. Image hashes and actual package versions retained in
+  private VM native-preboot-policy-uki-proof.json: systemd/ukify262.1-1,
+  mkinitcpio42.2-1, sbctl0.18-2, linux7.2.11.arch1-1, linux-lts6.18.58-1.
+  Journal BOOTSTRAPPED, actual staged Git runtime18d3a27. Proof observer reads
+  metadata/public key only; raw sealed token and owner inputs withheld.
+- NEXT VALID STEP: confirm ENROLL on the SAME guest and follow firmware/
+  Secure Boot restart; record every
   new durable phase. Follow the exact candidate README firmware/boot flow.
   On failure use journal resume; never reformat or hotpatch. Prove automatic
   signed-PCR11 first boot, SecureBoot, final PCR7/recovery-slot preservation,
