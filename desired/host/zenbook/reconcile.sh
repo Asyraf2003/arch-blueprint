@@ -10,6 +10,7 @@ GUEST_RECONCILE="$SCRIPT_DIR/guest/manage.py"
 WIFI_SMART_RECONCILE="$SCRIPT_DIR/wifi-smart/reconcile.py"
 FOKUS_RECONCILE="$SCRIPT_DIR/fokus/reconcile.py"
 AUDIO_RECONCILE="$SCRIPT_DIR/audio/reconcile.py"
+OLED_RECONCILE="$SCRIPT_DIR/../../../pilot/oled-shift.py"
 
 guest_if_enabled() {
     # First provisioning is explicit, because it needs external password input.
@@ -36,6 +37,7 @@ apply() {
     require_component "$WIFI_SMART_RECONCILE"
     require_component "$FOKUS_RECONCILE"
     require_component "$AUDIO_RECONCILE"
+    require_component "$OLED_RECONCILE"
 
     echo '=== ZENBOOK INPUT ==='
     bash "$INPUT_RECONCILE" apply
@@ -57,6 +59,10 @@ apply() {
     python3 "$AUDIO_RECONCILE" apply
 
     echo
+    echo '=== OLED PANEL PROTECTION ==='
+    python3 "$OLED_RECONCILE" reconstruct
+
+    echo
     echo '=== SMART WI-FI V2 ==='
     python3 "$WIFI_SMART_RECONCILE" reconstruct
     guest_if_enabled apply
@@ -73,6 +79,7 @@ verify() {
     require_component "$WIFI_SMART_RECONCILE"
     require_component "$FOKUS_RECONCILE"
     require_component "$AUDIO_RECONCILE"
+    require_component "$OLED_RECONCILE"
 
     echo '=== ZENBOOK INPUT VERIFY ==='
     bash "$INPUT_RECONCILE" verify
@@ -92,6 +99,10 @@ verify() {
     echo
     echo '=== OEM SPEAKER TUNING FILES VERIFY ==='
     python3 "$AUDIO_RECONCILE" verify
+
+    echo
+    echo '=== OLED PANEL PROTECTION VERIFY ==='
+    python3 "$OLED_RECONCILE" verify
 
     echo
     echo '=== SMART WI-FI V2 VERIFY ==='
