@@ -1,68 +1,74 @@
 # CURRENT_STATE — Personal Arch v2
 
-## OLED Pixel Shift — native API and 60s worker PASS; visual acceptance pending (2026-10-26)
+## OLED Pixel Shift — permanent in both PC modes; native PASS (2026-10-26)
 
-- CURRENT SCOPE: actual pixel shifting, not a new idle/display-off UI. Operator
-  selected a whole-eDP-1 pilot, radius±1px, interval60s, initially OFF through
-  native testing. User will review visual results. Worktree
-  ~/projects/arch-blueprint-oled, branch feat/zenbook-oled-care. Other worktrees,
-  recovery state and existing bat/pc/Openbox owners remain outside this slice.
-- PROGRESS:4/5 stages closed (80%); the testing stage now has native API/worker
-  proof, with physical/visual operator acceptance still pending. Source audit,
-  design, code/install and report/publication are closed within their scope.
-- SOURCE FACT: the exact captured ASUS1.0.21.0 executable hash017ecf78...09efb60
-  proves static200s timing through GetPrivateProfileIntW/member+0x250 and ×1000
-  SetTimer/WaitForMultipleObjects calls. Wallpaper/icon initial radii1px and
-  FSE nine-position ±1px table recovered. INI checksum difference is exactly
-  LF versus captured CRLF. Original OEM bytes were not executed/redistributed.
-  Whole-output Linux translation and operator-selected60s are explicit adapters,
-  not claims of identical ASUS targeting, firmware behavior or burn-in benefit.
-- ACCESS GAP CLOSED: current permissions are danger-full-access; live xset q
-  and systemctl --user is-system-running now work. Prior executor policy denied
-  these operations and escalation; that historical rejection is superseded by
-  the changed runtime plus actual native results. Operator FULL ACCESS consent
-  was already closed. No global Codex config, policy bypass or renewed consent
-  was needed. Native gh/Git transport now works too.
-- NATIVE API PASS: actual pilot/oled-shift.py native started19:35:16 WITA,
-  26October. All9 RandR offsets read back, framebuffer1920x1200 preserved,
-  original identity transform restored. native-run.json test_exit0/api_pass=true,
-  native-probe.json restored=true. Private evidence directory:
-  ~/.local/state/arch-blueprint/oled-shift/.
-- NATIVE WORKER PASS: guarded transient unit
-  blueprint-oled-cadence-probe-d7b7454b.service ran the real helper run path with
-  RuntimeMaxSec75s/ExecStopPost recovery, started19:39:21 WITA. First(1,0) sample
-  observed60.546s after service launch; nearest filter, identical panel/frame.
-  native-cadence.json pass=true/restored=true/lease_absent=true. Observation is
-  polling evidence, not a millisecond-precision hardware timing measurement.
-  Test stopped the transient service after the first step; production unit
-  was not started. Read-only unit verification for both canonical units PASS.
-- SOURCE IDENTITY: installed helper SHA256
-  5456572d0afb5a776464f4c976529e182faaf9a633bb8ccf000482f835a859cc.
-  No runtime source change since102 local tests and the original4/4 file verify;
-  do not rerun broad regression for this documentation/proof-only update.
-- CURRENT LIVE STATE: production and probe units both inactive; native test lease
-  absent and neutral transform restored. No enable/autostart, package change,
-  power-idle write, wallpaper/gamma/CTM change, whole-bin receipt refresh or other
-  live apply. Original power-idle observed10/30min remains operator-owned.
-  Canonical helpme was documented; the differing live helpme was not replaced.
-- LOCAL PROOF REUSED: OLED29, binary evidence5, bat10, guest37, CLI21 =102 PASS;
-  syntax/AST/JSON/whitespace PASS. These fixture tests retain their scope. Actual
-  API/driver/worker evidence above supersedes the previous executor-only gap;
-  physical_pixels_verified=false and burn_in_benefit_measured=false stay honest.
+- LATEST INTENT: operator explicitly requires OLED protection permanent in the
+  Arch Blueprint repository/main AND the actual PC, regardless of PC AI/default
+  mode, then repeats continue and per-file commit/main push/PR/issue delivery.
+  This supersedes the earlier initially-OFF pilot/visual-review activation gate.
+  Radius±1px and60second cadence stay selected. Visual/panel aging measurements
+  remain unclaimed; they are not a new permission gate against this activation.
+- SCOPE: ~/projects/arch-blueprint-oled, feat/zenbook-oled-care. Existing
+  bat/pc power-idle, mode selection, network, audio, camera and other recovery
+  worktrees preserved. No reboot, forced logout or live mode switch performed.
+- PROGRESS:4/5 stages closed (80%) while final publication is pending; source
+  audit/design, permanent implementation/install and native proof are complete.
+  Report and per-file main promotion are the final stage; retain final SHA/ledger.
+- SOURCE FACT: pinned ASUS1.0.21.0 binary proves200s default/captured timing,
+  wallpaper/icon initial1px radii and9-position±1px FSE table. This is static
+  OEM evidence; whole-output RandR/nearest60s is the explicit Linux adapter.
+  No OEM executable executed/copied, no firmware or anti-burn-in benefit claimed.
+- PERMANENT IMPLEMENTATION: canonical Openbox startup has one separate OLED
+  block after dbus X11 environment import, outside PC AI/default controller.
+  Native lifecycle is systemd --user blueprint-oled-shift.service, Type=exec,
+  ExecStopPost owned-transform recovery, Restart=on-abnormal. Manual oled off
+  stops only this session; next startx resumes the normal permanent intent.
+  Startup _session preserves an already-valid worker, replaces stale X-server
+  workers, and automatically runs the bounded9-position probe only if saved
+  source/panel proof is missing/stale. Session logout/replacement and DPMS-Off
+  are handled without waking a display or clobbering another transform.
+- RECONSTRUCTION: host reconcile apply delegates to pilot/oled-shift.py
+  reconstruct; verify delegates to its read-only four-file+startup proof. A
+  pre-display reconstruction installs persistent startup, then starts at the
+  next Openbox session. xorg-xrandr is now explicit in native.txt. Installation
+  adds only the OLED block to existing live Openbox; old unrelated bytes, mode
+  and line order match the pre-apply backup after removing that exact block.
+- ACTUAL PC PASS: four assets/startup installed and verified; first startup
+  automatically re-probed changed source, then production became ACTIVE.
+  Native helper SHA25697b3a795d1de88013c7c8e751b22c282757af310101a4afc2df9f3a1c2502eca.
+  Native-permanent proof: initial PID2255582; repeated _session and reconstruct
+  retain PID; real(1,0) offset/frame1920x1200 observed. Controlled SIGKILL causes
+  ExecStopPost to restore neutral, NRestarts0→1 and new PID2257087 ready. Exact
+  installed Openbox block then re-executed without restarting that worker.
+  This native proof is at ~/.local/state/arch-blueprint/oled-shift/native-permanent.json;
+  native-probe.json is the automatic new-source9-position/restore proof.
+- MODE INDEPENDENCE: actual pc.owned(pc.process(OLED_PID)) is false. Both PC
+  default_mode/ai_mode plus work_mode paths pass isolated provider tests without
+  any OLED control call; the host PC mode was not switched for testing. OLED
+  starts directly from its own Openbox block regardless of the pc mode marker.
+- PROOF: OLED44 + guest37 + CLI21 freshly PASS; binary5 and bat10 unchanged
+  accepted results reused =117 applicable tests. Syntax/AST/JSON/whitespace,
+  native systemd validation and4/4 files+Openbox block PASS. An unloaded-unit
+  reset-failed rejection found on first startup was fixed and regression-tested;
+  no successful activation was claimed until actual lease/readback proved it.
+- RECOVERY: before-permanent backup path is retained in
+  /tmp/blueprint-oled-analysis/permanent-backup-path.txt, under the private OLED
+  state directory. Asset drift and changed/duplicate startup blocks are refused;
+  failed copy/receipt restores prior files/startup. Identity/foreign-transform
+  checks remain strict. Other worktree content and global receipts untouched.
 - PUBLICATION: Issue203 https://github.com/Asyraf2003/arch-blueprint/issues/203,
-  draft PR204 https://github.com/Asyraf2003/arch-blueprint/pull/204. Prior head
-  654d2529abd83c92a0cc4b019d7e4a6acbc05a2e:15 files/15 single-file commits and
-  separate ref updates verified, remote Git objects match local, Actions runs0.
-  This follow-up updates only docs33, the feature matrix and this checkpoint;
-  each gets its own [skip ci] commit and native Git push. Final refs/publication
-  checks are retained in /tmp/blueprint-oled-analysis/native-publication.json.
-  Keep PR draft, issue open, main unmerged and pilot OFF for visual review.
-- NEXT: operator reviews screen/edge/pointer comfort; only actual acceptance can
-  close that remaining branch. No broad inventory or repeat permission request.
-  Do not silently enable permanent/startup behavior. Any new source/panel/mode
-  needs the existing native-proof gate again. Extended resume/reboot and measured
-  burn-in effectiveness remain separate, unclaimed scopes. See docs/33 and the
-  component README for reconstruction and the prepared controls.
+  PR204 https://github.com/Asyraf2003/arch-blueprint/pull/204. Original18 commits
+  end1263013; the permanent implementation adds one commit per changed file,
+  each pushed separately to the feature branch, then every commit advanced to
+  main separately. No multi-file merge commit/squash or forced push. All source
+  and publication subjects use [skip ci], local tests only. Final verification
+  ledger is /tmp/blueprint-oled-analysis/permanent-publication.json; proof ledger
+  permanent-proof-ledger.json preserves117 tests and actual native results.
+- NEXT: finish exact per-file main publication and PR/issue closure, then leave
+  the production worker ACTIVE and startup persistent. Do not force reboot or
+  reopen consent. Actual next-boot/resume and subjective edge/pointer comfort
+  remain observation limits; no claim of physical compensation or wear metric.
+  Docs33 and the component README explain install/control/recovery semantics.
 
 ## Main integration — all requested source features (2026-10-26)
 
