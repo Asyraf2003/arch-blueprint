@@ -1,0 +1,16 @@
+name: Native Hotspot Controls
+on:
+  pull_request:
+    paths: ["desired/host/zenbook/bin/hotspot", "tests/test-hotspot.py", "tests/native-hotspot-profile.py", "tests/native-hotspot-forward.py", ".github/workflows/hotspot.yml"]
+  push:
+    branches: [main]
+    paths: ["desired/host/zenbook/bin/hotspot", "tests/test-hotspot.py", "tests/native-hotspot-profile.py", "tests/native-hotspot-forward.py", ".github/workflows/hotspot.yml"]
+jobs:
+  ownership-and-recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/test-hotspot.py
+      - run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-nm-1.0
+      - run: /usr/bin/python3 tests/native-hotspot-profile.py
+      - run: sudo unshare --net /usr/bin/python3 tests/native-hotspot-forward.py
