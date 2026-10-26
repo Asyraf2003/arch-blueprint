@@ -95,6 +95,27 @@ SCREENSHOT
     Pilih area screenshot.
 
 INPUT / MEDIA
+  F1
+    Mute / unmute speaker melalui shortcut yang sudah ada.
+
+  F2 / F3
+    Turunkan / naikkan volume melalui shortcut yang sudah ada.
+
+  F4
+    Ganti level lampu keyboard melalui firmware; OSD menampilkan × / 1 / 2 / 3.
+
+  Gunakan Fn bersama tombol tersebut bila mode Fn keyboard mengharuskannya.
+
+  NumberPad — sudut permukaan touchpad
+    Sudut kanan: tahan sekitar 1 detik untuk menampilkan NumberPad.
+    Sudut kiri: ketuk untuk berganti terang biasa / maksimum.
+    Sudut kanan saat aktif: ketuk untuk mematikan NumberPad.
+
+  Gestur touchpad (Touchégg existing)
+    3 jari bawah / atas: tampilkan desktop / kembalikan window.
+    3 jari kiri / kanan: pindah aplikasi (seperti Alt-Tab).
+    4 jari kiri / kanan: desktop berikutnya / sebelumnya.
+
   F8 / SUPER + Period
     Buka emoji picker.
 
@@ -259,4 +280,144 @@ NOTES
   - Desktop aktif: 4.
   - Steam dan Android/Waydroid tidak termasuk baseline reconstruction saat ini.
   - ChatGPT Desktop dikeluarkan dari baseline karena gangguan GUI; gunakan ChatGPT Web + Codex CLI.
+
+WALLPAPER
+  wp on
+    Tampilkan gambar gunung utuh tanpa crop; ruang sisa hitam.
+
+  wp off
+    Background hitam untuk sesi ini. Tidak mematikan monitor atau aplikasi.
+
+  Setiap startx otomatis menjalankan wp on.
+  wp tanpa argumen menampilkan petunjuk. Media ada di ~/bin/.wp/.
+
+BATTERY / POWER IDLE — DEFAULT BOOT
+  bat 1 | bat 2 | bat 3
+    Profile quiet / balanced / performance.
+
+  bat 40..100
+    Atur batas pengisian baterai; desk/mobile/full tetap 60/80/100.
+
+  bat .N | bat N.
+    Layar mati setelah N menit idle.
+
+  bat ..N | bat N..
+    Suspend setelah N menit idle.
+
+  Default boot: limit 100%, balanced, layar mati 3 menit, suspend 30 menit.
+  Bat pertama atau startx setelah boot menginisialisasi default tersebut sekali.
+  Perubahan bat bertahan selama boot yang sama, termasuk memulai ulang Openbox.
+  Contoh: bat 80 1 .5 ..40; kembali default: bat 100 2 .3 ..30.
+
+CPU EPP
+  epp 1
+    Hemat: power.
+
+  epp 2
+    Seimbang: balance_performance.
+
+  epp 3
+    Performa: performance.
+
+  epp tanpa argumen menampilkan nilai CPU saat ini dan pilihan.
+  Berlaku runtime; pilihan tidak disimpan untuk boot berikutnya.
+  EPP terpisah dari profile bat dan tidak mengubah governor CPU.
+
+NIGHT LIGHT / EYE CARE
+  malam on
+    Warna hangat manual (4500 K).
+
+  malam off
+    Hentikan efek dan jadwal; pulihkan warna awal.
+
+  malam auto
+    Hangat otomatis pukul 19.00–05.00 waktu lokal; normal di luar jam itu.
+
+  malam tanpa argumen menampilkan mode dan pilihan.
+  Setiap startx memulai mode auto. On/off berlaku sampai command/sesi berikutnya.
+  Brightness tetap dikontrol light; ini bukan HDR, gamut clamp, atau OLED refresh.
+
+AI MICROPHONE
+  ai mic on
+    RNNoise di CPU; Mic AI menjadi input default dan capture aktif ikut berpindah.
+
+  ai mic off
+    Pulihkan pilihan input sebelumnya dan hentikan filter.
+
+  ai / ai mic
+    Tampilkan keadaan dan pilihan. Kamera/speaker AI belum diimplementasikan.
+
+  mic tetap mengatur volume/mute input default yang sedang aktif.
+  Gain mic fisik tidak dinaikkan; Mic AI memakai volume virtual sendiri.
+  OBS: pilih perangkat Default. Untuk A/B, matikan noise suppression OBS.
+  AI tidak otomatis ON setelah boot. Jika recovery membisukan mic, gunakan mic unmute.
+
+KEYBOARD AUTO
+  kbd on
+    Aktifkan otomatis: gelap (<=10 lux) level 3, terang (>=30 lux) mati.
+
+  kbd off
+    Hentikan otomatis; level lampu saat ini tetap.
+
+  F4 tetap mengubah level lampu sekaligus menghentikan auto untuk sesi ini.
+  Setiap startx mengaktifkan auto lagi; kbd on juga bisa mengaktifkannya kembali.
+  kbd tanpa argumen menampilkan mode, level, cahaya dan petunjuk.
+  Memakai sensor ALS bawaan, tidak membuka kamera. Di antara ambang, level tetap.
+
+TARGET MODE
+  fokus on
+    Jendela aktif tetap normal; area lain di layar utama diredupkan 55%.
+
+  fokus off
+    Lepas efek; tampilan kembali normal.
+
+  Klik tetap masuk ke aplikasi di bawahnya. Fullscreen aktif tidak diredupkan.
+  fokus tanpa argumen menampilkan keadaan dan petunjuk. Default OFF, tanpa autostart.
+
+OEM SPEAKER TUNING
+  audio on
+    Aktifkan tuning speaker dari XML Dolby unit UM3406GA.
+
+  audio off
+    Lepas tuning; gunakan jalur suara Linux asli.
+
+  audio tanpa argumen menampilkan ACTIVE/BYPASS dan petunjuk.
+  Headset kabel/BT/HDMI tidak memakai koreksi speaker laptop.
+  vol dan F1/F2/F3 tetap mengatur volume/mute. Tidak autostart.
+  Ini port tuning ke DSP Linux, bukan renderer Dolby Atmos Windows.
+
+KEYBOARD TYPING TIMEOUT
+  Saat kbd on, lampu mati setelah 30 detik tidak mengetik.
+  Mengetik lagi mengembalikan level sesuai cahaya; mouse tidak mengulang timer.
+  F4 tetap menghentikan auto dan memilih level manual.
+  kbd off tetap mempertahankan level saat itu. Tidak ada CLI timeout tambahan.
+
+E-READING
+  baca on
+    Konten layar laptop menjadi hitam-putih melalui matriks warna native.
+
+  baca off
+    Pulihkan matriks warna sebelumnya.
+
+  baca tanpa argumen menampilkan keadaan dan petunjuk. Tidak autostart.
+  light tetap mengatur kecerahan; efek hangat malam tetap berlaku.
+  Tidak mengubah compositor/fokus, ICC, atau layar eksternal.
+
+HOTSPOT
+  hotspot on
+    Bagikan koneksi internet; tanya nama/password, Enter mempertahankan nilai.
+
+  hotspot off
+    Matikan hotspot saja; kredensial tetap tersimpan.
+
+  hotspot tanpa argumen menampilkan keadaan dan petunjuk. Tidak autostart.
+  Wi-Fi utama tetap terhubung; adaptor yang sama harus memakai kanal yang sama.
+  Untuk uji HP, matikan data seluler agar internet benar-benar melalui hotspot.
+
+WI-FI SMARTCONNECT
+  Otomatis memilih antara Wifi deket dan Wifi jauh berdasarkan band/sinyal/internet.
+  Jaringan lain tetap memakai NetworkManager biasa, tanpa pemeriksaan tambahan.
+  Perpindahan menunggu bukti stabil dan cooldown 5 menit; bukan tes kecepatan.
+  Tidak ada CLI baru: wifi status, wifi list dan wifi connect tetap berlaku.
+  Berpindah Wi-Fi bisa memutus panggilan sesaat; hotspot harus mendukung kanal baru.
 HELP
