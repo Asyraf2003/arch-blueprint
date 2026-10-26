@@ -7,13 +7,14 @@ probe=blueprint-oled-shift-probe.service
 
 usage() {
     cat <<'USAGE'
-OLED PIXEL SHIFT — PILOT, eDP-1, ±1 piksel / 60 detik
+OLED PIXEL SHIFT — eDP-1, ±1 piksel / 60 detik
   oled status   status API/panel; tidak mengubah pengaturan
   oled test     uji sembilan posisi sekitar 9 detik; otomatis pulih ke awal
-  oled on       aktifkan untuk sesi ini setelah uji native lulus
-  oled off      hentikan worker/uji dan pulihkan posisi awal
+  oled on       aktifkan kembali untuk sesi ini setelah uji native lulus
+  oled off      hentikan sementara dan pulihkan posisi awal
 
-Awalnya OFF, tanpa autostart. Layar eksternal/transform khusus belum didukung.
+Otomatis setiap startx, terpisah dari pc ai/default. OFF manual hanya sesi ini.
+Layar eksternal/transform khusus belum didukung.
 Uji API tidak mengukur kesehatan panel atau membuktikan pencegahan burn-in.
 USAGE
 }
@@ -21,7 +22,7 @@ USAGE
 [[ $# -le 1 ]] || { usage >&2; exit 2; }
 case ${1:-status} in
     help|--help|-h) usage; exit 0 ;;
-    status|test|on|off) ;;
+    status|test|on|off|_session) ;;
     *) usage >&2; exit 2 ;;
 esac
 [[ -x "$helper" && ! -L "$helper" ]] || {
@@ -36,6 +37,35 @@ case ${1:-status} in
         systemctl --user stop "$unit" "$probe"
         "$helper" recover
         echo 'OLED_SHIFT=OFF'
+        ;;
+    _session)
+        [[ -n ${DISPLAY:-} ]] || { echo 'UNAVAILABLE: perlu sesi Xorg.' >&2; exit 1; }
+        export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
+        systemctl --user import-environment DISPLAY XAUTHORITY
+        systemctl --user daemon-reload
+        if systemctl --user is-active --quiet "$unit" && "$helper" active-session; then
+            exit 0
+        fi
+        # A new X server must not inherit a surviving worker from the old one.
+        systemctl --user stop "$unit" "$probe"
+        "$helper" recover
+        # First install may not have loaded either unit yet.
+        systemctl --user reset-failed "$unit" "$probe" >/dev/null 2>&1 || true
+        if ! "$helper" ready >/dev/null 2>&1; then
+            systemctl --user start "$probe"
+            "$helper" ready
+        fi
+        systemctl --user start "$unit"
+        # Type=exec confirms execve; the lease confirms actual initialization.
+        for _ in {1..40}; do
+            if systemctl --user is-active --quiet "$unit" && "$helper" active-session >/dev/null 2>&1; then
+                echo 'OLED_SHIFT=ACTIVE; STARTUP=OPENBOX; PC_MODES=INDEPENDENT'
+                exit 0
+            fi
+            sleep .1
+        done
+        echo 'UNAVAILABLE: worker OLED belum siap; lihat jurnal unit.' >&2
+        exit 1
         ;;
     on|test)
         if systemctl --user is-active --quiet "$unit"; then
