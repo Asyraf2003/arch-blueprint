@@ -136,6 +136,8 @@ Materialize the accepted desired payloads:
 
 Use the existing bounded pilot/materialization contracts where applicable. Do not turn them into a generalized config manager during reconstruction.
 
+Wallpaper materialization: after the native packages and CLI/session payloads are present, run `bash desired/host/zenbook/wallpaper/reconcile.sh apply` and its `verify` command. This supplies the canonical `wp` CLI, all three artworks (mountain, black and Nakal), owner startup and accepted help text without depending on Downloads. Existing main `wp cycle` and session-bound pixmap receipts remain supported. The host's PC mode remains the owner of aggregate on/off choices; test visual changes deliberately in Openbox. See `docs/32-zenbook-feature-checklist.md` for the earlier feature acceptance. Existing startup must match a reviewed baseline/current candidate; unknown drift is refused. Guarded rollback preserves both current six-asset and earlier five-asset snapshots.
+
 For the maintenance workflow, materialize `desired/host/zenbook/bin/update-pc` to `~/bin/update-pc` using its bounded pilot and preserve the accepted policy from `docs/13-local-workflow-scripts.md`: `~/bin` is the managed operator-script directory boundary, new/modified scripts require explicit interactive review before promotion, historical exclusions remain excluded, orphan handling is report-only, and pacman cache retention is 0/0. The historical `clean-system` and `update` wrappers are not required reconstruction payloads.
 
 For the UM3406GA daily battery/power boundary, canonical `bat` owns the proven native charge-threshold/platform-profile controls plus the accepted Openbox/X11 idle policy: display DPMS off after 3 minutes and idle suspend request after 10 minutes. The policy uses `xorg-xset` and `xprintidle`; Openbox autostart launches `bat idle-daemon`. Do not add a full desktop power manager merely to reproduce this bounded behavior.
@@ -147,6 +149,8 @@ bash desired/host/zenbook/input/reconcile.sh apply
 ```
 
 This exact-host reconciler owns touchpad tap-to-click persistence, pinned ASUS NumberPad userspace state, groups/udev/modules, the custom accepted NumberPad UX, and the X11/Openbox service lifecycle. If it reports `SESSION_RELOGIN_REQUIRED=1`, perform a full logout/login before runtime proof. Then enter X/Openbox and run `bash desired/host/zenbook/input/reconcile.sh verify`. See `docs/23-zenbook-input-reconstruction-2026-10-07.md`.
+
+For the complete accepted host composition, use `bash desired/host/zenbook/reconcile.sh apply` after the canonical CLI batch and native packages are materialized. This includes Smart Wi-Fi V2: fresh reconstruction installs its eight managed assets and enables the login gate automatically; later applies verify the bundle while preserving an explicit manual/recovery hold. The CLI batch supplies the existing `hotspot` coordinator as an owner-only dependency. `dnsmasq`, `iw` and `python-gobject` are listed in the native manifest. NetworkManager retains connection authority; the optimizer starts at user login and native Wi-Fi events, and captive login is launched in the owner desktop session. Follow with `bash desired/host/zenbook/reconcile.sh verify`. See `desired/host/zenbook/wifi-smart/README.md` and `pilot/wifi-smart-v2-report.md` for policy, native proof and physical acceptance limits. Existing guest shared startup and private Wi-Fi profiles remain unchanged.
 
 ### Gate 5b — Retired ChatGPT Desktop (explicit exclusion)
 
