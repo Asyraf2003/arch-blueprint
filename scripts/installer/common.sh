@@ -51,6 +51,8 @@ load_operator() {
 }
 
 software_vm() {
-    [[ $(cat /sys/class/dmi/id/product_name 2>/dev/null) == ArchBlueprint-Recovery-SoftwareVM ]] &&
-        [[ $(systemd-detect-virt --vm 2>/dev/null) == qemu ]]
+    [[ $(cat /sys/class/dmi/id/product_name 2>/dev/null) == ArchBlueprint-Recovery-SoftwareVM ]] || return 1
+    local provider
+    provider=$(systemd-detect-virt --vm 2>/dev/null) || return 1
+    [[ $provider == qemu || $provider == kvm ]]
 }

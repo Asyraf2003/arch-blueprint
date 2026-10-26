@@ -12,18 +12,53 @@ from test_installer_contract import ROOT, external, payloads, post, shell
 
 
 class SoftwareVM(unittest.TestCase):
-    def test_only_the_explicit_qemu_identity_selects_the_software_fixture(self):
-        for model, provider, expected in (
-                ('ArchBlueprint-Recovery-SoftwareVM', 'qemu', 0),
-                ('ArchBlueprint-Recovery-SoftwareVM', 'none', 1),
-                ('UM3406GA', 'qemu', 1), ('QEMU Standard PC', 'qemu', 1)):
+    def test_only_explicit_qemu_or_kvm_identity_selects_the_software_fixture(self):
+        for model, provider, status, expected in (
+                ('ArchBlueprint-Recovery-SoftwareVM', 'qemu', 0, 0),
+                ('ArchBlueprint-Recovery-SoftwareVM', 'kvm', 0, 0),
+                ('ArchBlueprint-Recovery-SoftwareVM', 'qemu', 1, 1),
+                ('ArchBlueprint-Recovery-SoftwareVM', 'kvm', 1, 1),
+                ('ArchBlueprint-Recovery-SoftwareVM', 'none', 1, 1),
+                ('ArchBlueprint-Recovery-SoftwareVM', 'vmware', 0, 1),
+                ('UM3406GA', 'kvm', 0, 1), ('QEMU Standard PC', 'qemu', 0, 1)):
             with self.subTest(model=model, provider=provider):
                 body = f'''source {str(ROOT / 'scripts/installer/common.sh')!r}
 cat() {{ printf '%s' {model!r}; }}
-systemd-detect-virt() {{ printf '%s' {provider!r}; }}
+systemd-detect-virt() {{ printf '%s' {provider!r}; return {status}; }}
 software_vm
 '''
                 self.assertEqual(shell(body).returncode, expected)
+
+    def test_ssh_qemu_and_kvm_gates_still_require_native_tpm(self):
+        text = (ROOT / 'desired/host/zenbook/ssh-agent/reconcile.sh').read_text()
+        function = 'preflight() {' + text.split('preflight() {', 1)[1].split('\ncredential_works()', 1)[0]
+        with tempfile.TemporaryDirectory(prefix='ssh-model-fixture-') as temporary:
+            key = Path(temporary) / 'dummy-key'; key.write_bytes(b'DUMMY'); key.chmod(0o600)
+            observed = Path(temporary) / 'tpm-called'
+            for model, virtual, status, accepted in (
+                    ('ArchBlueprint-Recovery-SoftwareVM', 'qemu', 0, True),
+                    ('ArchBlueprint-Recovery-SoftwareVM', 'kvm', 0, True),
+                    ('ArchBlueprint-Recovery-SoftwareVM', 'kvm', 1, False),
+                    ('ArchBlueprint-Recovery-SoftwareVM', 'none', 1, False),
+                    ('ArchBlueprint-Recovery-SoftwareVM', 'vmware', 0, False),
+                    ('QEMU Standard PC', 'qemu', 0, False), ('UM3406GA', 'none', 1, True)):
+                observed.unlink(missing_ok=True)
+                body = f'''set -Eeuo pipefail
+MODEL_SUFFIX=UM3406GA
+SSH_KEY={str(key)!r}
+fail() {{ printf '%s\\n' "$*" >&2; exit 41; }}
+require_cmd() {{ :; }}
+cat() {{ printf '%s' {model!r}; }}
+systemd-detect-virt() {{ printf '%s' {virtual!r}; return {status}; }}
+systemd-analyze() {{ touch {str(observed)!r}; return 31; }}
+{function}
+preflight
+'''
+                with self.subTest(model=model, virtual=virtual, status=status):
+                    result = shell(body)
+                    self.assertEqual(result.returncode, 41)
+                    self.assertEqual(observed.exists(), accepted)
+                    self.assertIn('TPM2 support unavailable' if accepted else 'refusing non-', result.stderr)
 
     def test_physical_phases_skip_but_software_failure_is_still_reported(self):
         with tempfile.TemporaryDirectory() as temporary:

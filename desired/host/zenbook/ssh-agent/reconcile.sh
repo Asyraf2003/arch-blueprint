@@ -25,10 +25,14 @@ require_cmd() {
 }
 
 preflight() {
-    local product
+    local product provider
     product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
     if [[ "$product" != *"$MODEL_SUFFIX"* ]]; then
-        [[ $product == ArchBlueprint-Recovery-SoftwareVM && $(systemd-detect-virt --vm) == qemu ]] ||
+        [[ $product == ArchBlueprint-Recovery-SoftwareVM ]] ||
+            fail "refusing non-$MODEL_SUFFIX host: ${product:-UNKNOWN}"
+        provider=$(systemd-detect-virt --vm) ||
+            fail "refusing non-$MODEL_SUFFIX host: ${product:-UNKNOWN}"
+        [[ $provider == qemu || $provider == kvm ]] ||
             fail "refusing non-$MODEL_SUFFIX host: ${product:-UNKNOWN}"
     fi
 
