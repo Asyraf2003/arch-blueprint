@@ -1,5 +1,81 @@
 # CURRENT_STATE — Personal Arch v2
 
+## OLED Pixel Shift — reviewed/published pilot; native executor gap (2026-10-26)
+
+- CURRENT SCOPE: operator corrects the request to actual pixel shifting, not a
+  new idle/display-off UI. Existing `bat`/`pc` policy and live Openbox startup
+  are preserved. Worktree `~/projects/arch-blueprint-oled`, branch
+  `feat/zenbook-oled-care`, base main `faf4278`; other recovery/Wi-Fi worktrees
+  remain outside this slice. Progress4/5 stages (80%): source audit, design,
+  code/install, report/publication closed in scope; native testing is unproved.
+- SOURCE FACT: read the separate `Asyraf2003/pc` raw UM3406GA OLED capture and
+  verified exact ASUS1.0.21.0 executable hash017ecf78...09efb60. A pinned PE
+  inspector follows `ShiftInterval` through GetPrivateProfileIntW/member+0x250
+  and the ×1000 SetTimer/WaitForMultipleObjects paths: captured/default200s.
+  Wallpaper/icon initial radius1px and FSE nine-position ±1px table recovered.
+  Local INI checksum mismatch is exactly LF versus original CRLF, independently
+  reproduced. No OEM executable executed, changed, copied or redistributed.
+- BOUNDARY: these are static-binary facts, not Windows runtime traces or proof
+  of panel/firmware compensation. ASUS desktop/window targets differ from a
+  whole-output translation. Old "interval unit unknown" mapping is superseded
+  by this specific instruction/import proof; the prior requirement to avoid an
+  unmeasured clone remains satisfied by explicit adapter/proof distinctions.
+- OPERATOR DECISION: pilot the entire eDP-1 output, initially OFF until native
+  testing completes; choose60s instead of ASUS200s, retain radius±1px. No claim
+  that60s is more effective. No startup/boot enablement selected. Local tests,
+  one changed file per commit AND separate push, plus issue/PR publication are
+  explicitly requested; use [skip ci] and preserve Actions/account settings.
+- IMPLEMENTATION: integer RandR/nearest, fixed framebuffer, source+panel proof
+  gate before production, singleton lease and systemd ExecStopPost recovery.
+  Refuses active external outputs/scaling/panning/rotation/foreign transforms;
+  skips DPMS-Off and sleep catch-up. Recovers only an owned transform; changed
+  identities or foreign changes retain a diagnostic lease rather than overwrite.
+  `oled` is classified owner-only in the guest manifest.
+- LOCAL INSTALL FACT: `python3 -B pilot/oled-shift.py install` installed four
+  files; `verify`4/4 PASS. CLI/helper and production/probe user units only. No
+  service start/enable, autostart change, package install, power-idle change,
+  whole-bin materialization/receipt refresh or unrelated live apply. Canonical
+  helpme now describes the pilot; the differing live helpme was not replaced.
+- LOCAL PROOF: OLED29 + binary-evidence5 + bat regression10 + guest37 + CLI21
+  PASS (102 tests). Includes long-cycle, CLI gates and native-failure report.
+  `systemd-analyze --user verify` cannot complete in the executor: SO_PASSCRED /
+  SO_PASSRIGHTS socket operations are denied. This is not a unit/native PASS.
+- NATIVE GAP: executor `/proc/1/comm=codex`, `xset q` cannot open host :0.
+  Host sockets exist, but `systemctl --user is-system-running` returns
+  Operation not permitted. Operator explicitly authorizes FULL ACCESS and asks
+  the agent to test directly; consent is CLOSED, not a missing permission.
+  The actual prepared runner was requested through require_escalated and the
+  executor rejected it automatically because sandbox_approval=false. No runner
+  process executed and no native-run.json exists. Tool/plugin discovery exposed
+  no usable connected host terminal/desktop path. Do not repeat approval requests
+  or describe this capability restriction as absent operator authorization.
+  A bounded native runner is prepared at
+  `python3 /home/asyraf/projects/arch-blueprint-oled/pilot/oled-shift.py native`
+  for Openbox. Runner saves `~/.local/state/arch-blueprint/oled-shift/native-run.json`
+  including only probe-unit journal on failure. It does not activate production.
+  A native executor or an actual host invocation is needed. Review API
+  readback/restore and operator visual feedback before claiming
+  native acceptance. No physical shift, edge/pointer, resume/reboot or anti-burn-in
+  effectiveness is yet accepted.
+- PUBLICATION FACT: Issue203 https://github.com/Asyraf2003/arch-blueprint/issues/203
+  and draft PR204 https://github.com/Asyraf2003/arch-blueprint/pull/204 created
+  through authenticated native curl CLI (native gh cannot connect here). Fourteen
+  source-file commits and separate ref updates already verified against local
+  native Git blob/tree/commit hashes. Source head25f4b36eca92eba3ec58d97627cd29cfb6656917;
+  this CURRENT_STATE is the15th separate file/commit/ref update. Its final remote
+  verification is retained in `/tmp/blueprint-oled-analysis/publication-ledger.json`
+  and `publication-final.json`; plan and local102-test proof are in that private
+  task directory. All subjects carry [skip ci]. No main promotion, source-copy
+  apply, unrelated worktree change or Actions/account configuration change.
+  Ephemeral authorization config is removed after final publication verification.
+- NEXT: execute the already-authorized bounded native runner when host access is
+  actually available, preserve its native-run evidence, and resolve any observed
+  driver failure within the adapter boundary. Keep PR204 draft and production
+  OFF until native readback/restore and visual acceptance are real. No more broad
+  hardware discovery, new idle UI, repeated consent request or blanket regression
+  is needed. See docs/33 and component README for the reviewable report and
+  reconstruction steps; preserve all prior GREEN and recovery worktree state.
+
 ## Main integration — all requested source features (2026-10-26)
 
 - AUTHORIZATION: operator explicitly requests push to main, confirms ALL other features from source branch `7373627` are included, and requires one changed file per commit. This supersedes earlier no-merge restrictions. Keep other worktree files and live runtime unchanged; use local publication and `[skip ci]` because Actions minutes are exhausted.
