@@ -17,6 +17,7 @@ composer
 cryptsetup
 ddrescue
 dmidecode
+dnsmasq
 docker
 docker-compose
 dosfstools
@@ -40,6 +41,7 @@ htop
 i2c-tools
 ibus
 imagemagick
+iw
 jdk21-openjdk
 kotlin
 less
@@ -48,6 +50,7 @@ libnotify
 libwebp-utils
 linux
 linux-firmware
+linux-headers
 linux-lts
 linux-lts-headers
 lsp-plugins-lv2
@@ -72,16 +75,19 @@ php-fpm
 php-gd
 php-sqlite
 phpmyadmin
+picom
 pipewire-alsa
 pipewire-libcamera
 pipewire-pulse
 playerctl
 postgresql
+python-gobject
 python-opencv
 python-pipx
 python-systemd
 python-virtualenv
 rclone
+redshift
 ripgrep
 rofi
 rofimoji
@@ -106,6 +112,8 @@ ttf-nerd-fonts-symbols
 tumbler
 upower
 uv
+v4l2loopback-dkms
+v4l2loopback-utils
 vulkan-radeon
 webkit2gtk-4.1
 wireplumber
