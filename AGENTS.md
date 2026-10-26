@@ -296,6 +296,12 @@ an ordinary commentary fenced code block immediately before a side quest. The
 async question UI is not conveniently selectable; keep its text to the action
 and non-secret result instead of embedding the command there.
 
+Operator publication preference (26 October 2026): commit subsequent meaningful
+changes one file per commit and push progress through focused Issues/PRs.
+Preserve existing published history. Main promotion remains reviewable through
+PRs after the relevant proof; do not treat progress visibility as passing an
+unverified native test or promoting unrelated feature-stack contents.
+
 Operator authorizes routine cross-hardware work over the connected PC/phone
 USB link within the recovery workflow. Do not ask again for that authorization.
 Preserve the explicit no-format-main-PC/no-reset-phone exclusions. Distinguish
