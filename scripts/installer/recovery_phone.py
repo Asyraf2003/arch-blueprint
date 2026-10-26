@@ -128,7 +128,7 @@ def main():
     if kit_selection is not None:
         kit.require(isinstance(kit_selection, dict) and set(kit_selection) == {'context', 'sha256', 'store'},
                     'PHONE_KIT_PROFILE_INVALID')
-        kit_context = kit.context(kit_selection['context'])
+        kit_context = kit.profile_context(kit_selection['context'])
         kit.require(re.fullmatch('[0-9a-f]{64}', kit_selection['sha256']), 'PHONE_KIT_PROFILE_INVALID')
         kit_store = paired.outside_git(Path(kit_selection['store']).expanduser())
         current_kit = kit.current(kit_store)

@@ -95,7 +95,7 @@ def selected(code):
     profile = kit.decode(git(code, 'show', revision + ':' + PROFILE))
     selection = profile.get('kit')
     kit.require(profile.get('schema') == 1 and isinstance(selection, dict), 'RECOVERY_PROFILE_REQUIRED')
-    context = kit.context(selection['context'])
+    context = kit.profile_context(selection['context'])
     kit.require(set(context['required_owners']) == kit.OWNERS and
                 isinstance(selection.get('sha256'), str) and re.fullmatch('[0-9a-f]{64}', selection['sha256']),
                 'COMPLETE_RECOVERY_SELECTION_REQUIRED')

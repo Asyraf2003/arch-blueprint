@@ -117,6 +117,25 @@ def context(value):
             'required_owners': sorted(owners)}
 
 
+def profile_context(value):
+    """Explicit Git provenance in policy; preserve the existing envelope context."""
+    require(isinstance(value, dict), 'CONTEXT_INVALID')
+    revisions = value.get('revisions')
+    if isinstance(revisions, list):
+        roles = {'Asyraf2003/' + ('vault' if role == 'vault' else 'arch-' + role): role
+                 for role in REPOSITORIES}
+        selected = {}
+        for record in revisions:
+            require(isinstance(record, dict) and set(record) == {'repository', 'commit'}
+                    and isinstance(record['repository'], str) and record['repository'] in roles,
+                    'GIT_PROVENANCE_INVALID')
+            role = roles[record['repository']]
+            require(role not in selected, 'GIT_PROVENANCE_DUPLICATE')
+            selected[role] = record['commit']
+        value = {**value, 'revisions': selected}
+    return context(value)
+
+
 def artifact_name(name):
     require(isinstance(name, str) and not any(c in name for c in '\x00\r\n\\'), 'ARTIFACT_PATH_INVALID')
     path = PurePosixPath(name)
