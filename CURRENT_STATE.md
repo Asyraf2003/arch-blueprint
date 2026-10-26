@@ -31,7 +31,9 @@ Historical evidence/docs do not override this checkpoint.
   allowlisted error forwarding; phone-terminal-guard5 PASS. New paired_boot.py
   and target.sh/postboot.sh integration are DRAFT, not native VM acceptance:
   signed-PCR11 first boot followed by Secure-Boot-verified PCR7 enrollment.
-  Keep this unmerged/unpinned until focused tests plus actual VM boot prove it.
+  Keep PRs draft and the published main runtime pin unchanged until focused
+  tests plus actual VM boot prove it. After isolated tests, a documented draft
+  guide/candidate pin may be published for the native VM proof before merging.
   Never execute its mutating config/enroll/finish on the source PC.
 - Private worktree ~/projects/arch-credentials-staging, branch feat/paired-prepare,
   saved sourceea8ac6f (full SHA in native Git/private publication manifest).
@@ -83,12 +85,15 @@ Historical evidence/docs do not override this checkpoint.
   PRs stay draft/unmerged; do not merge unfinished code to end a session.
   session-handoff-publication.json records final native-CLI commit/push/PR refs.
 - NEXT VALID STEP: read the two private handoffs, verify owned VM identity and
-  current Git diff, finish/review/test paired_boot in isolation, then update the
-  sole private guide/pin and publish the focused verified implementation. Native
-  guest git pull before starting any install journal/format, then follow README
-  through actual first boot/recovery/desktop/reboot. H follows G using a separate
-  Android target; never reset the primary Phone. Keep the accepted test ledger
-  continuous and persist each newly observed native result before proceeding.
+  current Git diff, finish/review/test paired_boot in isolation. Publish matching
+  candidate README/pin through the draft PRs for native testing; record exact
+  guide/source revisions. Guest obtains candidate code through native GitHub,
+  before any install journal/format, and follows that README. Prove automatic
+  first boot/final TPM/reboot before merging or advancing the main guide pin.
+  Complete G recovery/desktop/Welcome and H on a separate Android target; never
+  reset the primary Phone. Keep the accepted test ledger continuous and persist
+  each newly observed native result before proceeding. Draft-candidate proof
+  and final published-guide acceptance remain explicitly identified.
 
 ### Previous checkpoint — published E/F; G native GitHub access
 

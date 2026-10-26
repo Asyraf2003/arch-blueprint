@@ -92,7 +92,8 @@ KEPUTUSAN YANG SUDAH TETAP
 - Publikasi manual dari terminal lokal memakai git/gh; kuota Actions habis.
   Gunakan [skip ci] pada head DAN merge subject. Tes lokal tetap berjalan;
   jangan ubah billing/workflow atau mengklaim hosted CI. Draft belum terbukti
-  tidak dimerge/dipin karena sesi berganti.
+  tidak dimerge/dipin pada main karena sesi berganti; kandidat pengujian mengikuti
+  aturan continuity47 dan dicatat terpisah.
 - Gunakan keputusan proyek terbaru dari checkpoint: operator memilih clone saja
   untuk proyek yang dipilih; database/.env/uploads lokal dummy. Jangan membuka
   kembali side quest inventaris DB yang sudah ditutup operator.

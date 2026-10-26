@@ -83,12 +83,16 @@ budget dan jangan mengklaim hosted CI. App checks tetap dihormati.
 
 Blueprint mengikuti feature stack yang ditentukan checkpoint; private/Vault
 ke main melalui PR terfokus. Draft yang belum memiliki proof tetap draft,
-tidak dipin oleh README/runtime dan tidak dimerge demi menutup sesi.
+tidak mengubah pin main dan tidak dimerge demi menutup sesi. Setelah tes isolasi,
+README/pin kandidat boleh dipublikasikan pada draft privat untuk proof native;
+catat revisi kandidat dan batas klaim, lalu merge hanya sesudah proof relevan.
 
 Draft signed-PCR first boot harus dibuktikan sebelum menjalankan installer
 guest: config idempotent/drift refusal, token/policy target binding, jalur
 legacy, native UKI sections, enroll tanpa rahasia di argv/log, first boot tanpa
 input kunci, Secure Boot aktif, final TPM enrollment dan reboot berikutnya.
 Perintah mutator draft tidak boleh dijalankan pada source PC. Jangan hotpatch
-guest; setelah publikasi terverifikasi, guest memperbarui clone GitHub sebelum
-memulai journal/format, lalu mengikuti README privat yang sudah diperbaiki.
+guest; setelah tes isolasi, publikasikan source dan panduan/pin kandidat yang
+cocok lewat draft PR. Guest memperoleh kandidat lewat GitHub sebelum memulai
+journal/format, lalu mengikuti README kandidat. Native boot/reboot membuktikan
+kelayakan merge; penerimaan panduan terbit tetap diberi source/revisi yang tepat.
