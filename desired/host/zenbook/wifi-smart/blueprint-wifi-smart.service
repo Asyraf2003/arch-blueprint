@@ -1,0 +1,15 @@
+[Unit]
+Description=Evaluate trusted saved Wi-Fi once
+
+[Service]
+Type=oneshot
+# Re-check the portal after wake even if NM emitted no new dispatcher event.
+# This uses the existing 60-second user timer; no extra resident watcher.
+ExecStartPre=-/usr/bin/systemctl --user --no-block start blueprint-wifi-portal.service
+ExecStart=%h/bin/.wifi-smart/helper tick
+ExecStopPost=%h/bin/.wifi-smart/helper recover
+# Leave bounded time for native activation, validation and rollback. Stop-post
+# recovery runs locally even when the terminal/cloud connection is unavailable.
+TimeoutStartSec=240
+TimeoutStopSec=150
+UMask=0077
