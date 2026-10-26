@@ -1,0 +1,10 @@
+[Unit]
+Description=Opt-in eDP-1 pixel shift every 60 seconds
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/libexec/arch-blueprint/oled-shift run
+ExecStopPost=%h/.local/libexec/arch-blueprint/oled-shift recover
+TimeoutStopSec=20
+Restart=no
