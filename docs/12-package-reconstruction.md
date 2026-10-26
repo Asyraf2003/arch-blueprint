@@ -137,6 +137,7 @@ These packages are explicit now and plausibly serve the repository scope of rest
 - `traceroute`
 - `xorg-xev`
 - `xorg-xinput`
+- `xorg-xrandr` — explicit runtime dependency for permanent OLED pixel-shift translation/readback
 - `xorg-xset` — minimal X11 DPMS/display-idle control for the accepted OLED power policy
 - `xprintidle` — minimal X11 idle-time primitive used by canonical `bat` suspend policy
 
