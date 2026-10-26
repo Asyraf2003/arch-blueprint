@@ -85,6 +85,13 @@ Untuk merekam exit, parse command dan marker dalam baris shell yang sama
 Marker yang tidak muncul bukan izin mengasumsikan status atau mengulang proof
 yang hasilnya masih dapat dibaca dari state native.
 
+Observasi journal saat installer aktif boleh memakai TTY guest terpisah dan
+serial emulasi existing untuk mengirim hanya field metadata yang diizinkan;
+jangan kirim input owner atau rahasia. Tutup socket QMP **beserta makefile-nya**
+sebelum memanggil helper kontrol lain: makefile yang masih terbuka menahan
+koneksi monitor tunggal. Jika helper observasi macet, cocokkan identitasnya dan
+hentikan helper itu saja, bukan QEMU, swtpm atau installer yang masih berjalan.
+
 ## Batas publikasi dan draft boot
 
 Gunakan native git/gh lokal untuk Issue, push, PR dan merge yang sudah layak.
