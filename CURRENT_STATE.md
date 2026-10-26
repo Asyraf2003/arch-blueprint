@@ -2,7 +2,7 @@
 
 Updated: 2026-10-26
 Phase: ANDROID ↔ PC RECOVERY / G EMPTY VM + PHONE
-Status: 6/8 CLOSED / KVM NATIVE PREFLIGHT PASS / OWNED VM FORMATTING
+Status: 6/8 CLOSED / NATIVE PACSTRAP ACTIVE / SAME FORMATTED VM
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -103,8 +103,9 @@ Historical evidence/docs do not override this checkpoint.
   hardware NOT_APPLICABLE. Native package availability preflight PASS/count146.
   Guest listed /dev/vda100G virtio as the sole disk; exact disk/erase prompt
   observed and confirmed under existing empty-VM reconstruction authorization.
-  **FORMAT HAS STARTED:** GPT write and ESP mkfs.fat completed, native LUKS2
-  creation active with kit input, no key display. metadata target_format_started
+  **FORMAT HAS STARTED:** GPT/ESP/LUKS2/ext4 passed into native pacstrap,
+  841 packages, download3043.75MiB/install9033.64MiB. Download ACTIVE through
+  current native ISO mirror; no host package cache injection or mirror hotpatch. metadata target_format_started
   TRUE; current same qcow2/NVRAM/TPM preserved. Never run fresh erase again.
   Private proof candidate-kvm-exact-erase-prompt.png and GPT/ESP/LUKS-start image.
 - Latest operator publication steering: subsequent meaningful changes one file
@@ -112,8 +113,23 @@ Historical evidence/docs do not override this checkpoint.
   focused PRs. Preference persisted in AGENTS one-file commit2b4f518. Keep tested
   runtime18d3a27/guide6828935 pinned throughout this journal attempt; no whole
   unrelated stack promotion or claiming native boot before proof.
-- NEXT VALID STEP: observe native LUKS/root creation, journal identity/source
-  staging and pacstrap/chroot on this SAME /dev/vda100G guest; record every
+- Durable native journal observed read-only on guest TTY2: ROOT_READY,
+  revision18d3a27 and credentials-revision6828935 exact; /mnt cryptroot ext4,
+  /mnt/boot /dev/vda1 vfat. Private input view exists mode0700. Exact UUIDs
+  in private VM native-journal-metadata.json; no raw owner input read. Source
+  checkout is copied AFTER successful pacstrap by canonical code; it is not
+  staged yet. Metadata observation used the existing emulated serial only.
+- Observer infrastructure correction: a helper kept its QMP makefile open while
+  waiting for a second screenshot connection. Only its identity-matched screenshot
+  helper was terminated; parent closed monitor, QEMU/swtpm/installer untouched.
+  Subsequent TTY1 observation shows download1233.2/3043.75MiB (40%), still active.
+- Separate ONE-FILE MAIN promotion CLOSED: Issue205/PR206, AGENTS.md only six
+  lines. Sourced0f1a7b8018a3c10723cf63dc1b6a0acf59ac432, normal merge
+  79eeb745f4bc3cd27323c8278cb6f8db0e3773d9, Issue CLOSED, PR MERGED.
+  Whitespace/single-file diff reviewed, GitGuardian SUCCESS, source/merge Actions0;
+  both subjects [skip ci]. No runtime apply or feature-stack promotion. Proof
+  one-file-main-publication.json; separate worktree arch-blueprint-publication.
+- NEXT VALID STEP: observe native pacstrap/chroot on this SAME guest; record every
   new durable phase. Follow the exact candidate README firmware/boot flow.
   On failure use journal resume; never reformat or hotpatch. Prove automatic
   signed-PCR11 first boot, SecureBoot, final PCR7/recovery-slot preservation,
