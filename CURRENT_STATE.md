@@ -18,7 +18,7 @@ Historical evidence/docs do not override this checkpoint.
 - Latest operator intent stays clone → connect paired PC/HP → automatic native
   recovery/activation without routine generated disk-key/hash/passphrase entry.
   Operator explicitly repeats FULL PC/Phone control authorization in this session;
-  no routine permission question or operator CLI action is pending. No primary-PC
+  no routine permission question is pending. No primary-PC
   format or primary-Phone reset. Private README is the sole operator guide.
 - Initial published handoff refs matched: Blueprint b77f8ac and private1f870ef,
   both worktrees CLEAN. Continued existing feat/paired-first-boot and
@@ -65,7 +65,17 @@ Historical evidence/docs do not override this checkpoint.
   owned qmp.sock was rejected PermissionError/errno1 before QMP negotiation.
   Host identity/status and native guest control therefore remain unobservable.
   Earlier host-terminal status request was answered by explicit full-control
-  authorization; no result was supplied and no manual action is pending.
+  authorization without a CLI result. Operator subsequently confirms Full access
+  was active from the start and offers bounded external execution assistance.
+  Keep Machine View/VM open and HP connected. One native-PC step is prepared at
+  private production-state **publish-candidate-from-pc.py**: it checks owned
+  QEMU/swtpm identity/status, verifies the tested local candidates, then uses native
+  git/gh to publish/update existing draft PR201/63 and record Actions/app checks.
+  No guest/device/disk mutation or merge. Two synthetic ordering/failure cases
+  PASS; helper NOT_EXECUTED natively yet. Operator action is now pending: run
+  that one helper in the PC terminal. It writes native-pc-candidate-result.json
+  automatically; read that result before choosing the next branch. Do not ask
+  the operator to re-enable Full access or repeat accepted pairing/tests.
 - Same canonical Phone serial still matches physical USBbus6/port1 in read-only
   sysfs. Guest owns that Phone passthrough; DO NOT start host ADB/recovery_phone,
   reinstall Termux, re-pair or ask for fingerprint/emergency phrase. The earlier
@@ -94,8 +104,10 @@ Historical evidence/docs do not override this checkpoint.
   private publication manifest. No new hosted-CI result is claimed. Keep [skip ci]
   on source AND merge subjects; no workflow/billing changes or unrelated Blueprint
   main promotion. Blueprint target fix/zenbook-caption-latency, private/Vault main.
-- NEXT VALID STEP: restore an executor with native host PID/QMP/device and git/gh
-  connectivity; operator control authorization is ALREADY given. Reuse local
+- NEXT VALID STEP: read the pending native-PC helper result. Native owned VM
+  identity/status and draft publication are independent; the helper never restarts
+  an unmatched VM. Native guest control still requires an executor with host
+  PID/QMP/device access; operator authorization is ALREADY given. Reuse local
   tested candidate/proof without blanket rerun. Verify the SAME owned VM identity,
   publish Blueprint candidate then matching private candidate through existing
   draft PRs, record exact remote refs/Actions/app checks, and let the existing guest
