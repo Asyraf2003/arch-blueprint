@@ -250,7 +250,15 @@ continue_iso() {
     sync
     umount -R "$TARGET_ROOT"
     ISO_OWNS_ROOT=0
-    cryptsetup close cryptroot
+    [[ ${ISO_OWNS_CRYPT:-0} == 1 && -n ${ISO_ROOT_ID:-} &&
+       $(lsblk -dnro MAJ:MIN /dev/mapper/cryptroot) == "$ISO_ROOT_ID" ]] ||
+        fail 'Refusing final close of an unowned or replaced encrypted root'
+    if ! cryptsetup close cryptroot; then
+        # ISO services can inherit /mnt in private mount namespaces. Keep their
+        # references valid until shutdown; do not kill services or force removal.
+        cryptsetup close --deferred cryptroot
+        printf 'ISO_CRYPT_CLOSE=DEFERRED_UNTIL_SHUTDOWN\n'
+    fi
     ISO_OWNS_CRYPT=0
     iso_complete CLEANUP
     iso_summary 0
