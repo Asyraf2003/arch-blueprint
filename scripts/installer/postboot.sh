@@ -71,11 +71,11 @@ tpm_enroll() {
     device=$(sudo cryptsetup status cryptroot | awk '/^[[:space:]]*device:/ {print $2; exit}')
     [[ -b $device ]] || fail 'Cannot identify the active encrypted root partition'
     [[ $(sudo blkid -s TYPE -o value "$device") == crypto_LUKS ]] || fail 'Refusing non-LUKS TPM enrollment'
-    printf 'The existing LUKS passphrase remains available in your private recovery repository.\n'
+    printf 'The existing LUKS opening input remains available in your private recovery snapshot.\n'
     local ok
     read -r -p 'Type TPM to enroll the current encrypted root for automatic unlock: ' ok
     [[ $ok == TPM ]] || fail 'TPM enrollment was not authorized'
-    sudo python3 "$REPO/scripts/installer/bootstrap.py" enroll "$HOME/projects/arch-credentials" "$device"
+    sudo python3 "$REPO/scripts/installer/bootstrap.py" enroll "${ARCH_BLUEPRINT_CREDENTIALS_DIR:-$HOME/projects/arch-credentials}" "$device"
     sudo cryptsetup luksDump "$device" | grep -q systemd-tpm2 || fail 'TPM token missing after enrollment'
     cat /proc/sys/kernel/random/boot_id > "$STATE/tpm-enrollment-boot-id"
     done_step tpm
@@ -270,7 +270,10 @@ github_projects() {
         gh auth login --hostname github.com --git-protocol https --web
     fi
     gh auth setup-git
-    local credentials=$HOME/projects/arch-credentials
+    local credentials=${ARCH_BLUEPRINT_CREDENTIALS_DIR:-$HOME/projects/arch-credentials}
+    if [[ -f $credentials/recovery-view.json ]]; then
+        python3 "$REPO/scripts/installer/recovery_consumer.py" --verify-view "$credentials"
+    else
     [[ -d $credentials/.git && -f $credentials/inputs/projects.json ]] || fail 'Private project input repo or inputs/projects.json is missing'
     local credential_origin
     credential_origin=$(git -C "$credentials" remote get-url origin)
@@ -282,6 +285,7 @@ github_projects() {
     git -c credential.helper= -c 'credential.helper=!gh auth git-credential' -C "$credentials" \
         fetch https://github.com/Asyraf2003/arch-credentials.git main:refs/remotes/origin/main
     git -C "$credentials" merge --ff-only origin/main
+    fi
     python3 "$REPO/scripts/installer/project_inputs.py" "$credentials/inputs/projects.json" "$HOME/.config/arch-blueprint"
     python3 "$REPO/scripts/installer/private.py" projects
     if grep -qvE '^[[:space:]]*(#|$)' "$HOME/.config/arch-blueprint/private-recovery.tsv"; then
@@ -633,7 +637,8 @@ accounts_ok() {
     sudo -n true || return 1
     id -nG "$TARGET_USERNAME" | grep -Eq '(^| )wheel( |$)' || return 1
     for account in root "$TARGET_USERNAME" guest; do
-        [[ $(sudo passwd -S "$account" | awk '{print $2}') == P ]] || return 1
+        expected=$(sudo python3 "$REPO/scripts/installer/bootstrap.py" expected-password-status /var/lib/arch-blueprint-install/credentials "$account") || return 1
+        [[ $(sudo passwd -S "$account" | awk '{print $2}') == "$expected" ]] || return 1
     done
     [[ $(stat -c '%u:%g:%a' "$HOME") == "$TARGET_UID:$TARGET_GID:700" ]]
 }

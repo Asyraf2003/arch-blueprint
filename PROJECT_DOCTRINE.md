@@ -98,6 +98,12 @@ Hashes bind the selected bytes; native keys perform decryption. Enroll/pin the
 pair once, preserve its material, and ask only a native device/account action
 that cannot actually be automated. Continue the ordered A–H goal through stage8;
 closing a code/metadata slice alone is not an end-of-goal scheduling gate.
+24 October Actions quota steering: the operator reports the included2,000
+minutes exhausted and selects local continuation while costs are unclear. Keep
+working and committing locally; hold pushes/merges that trigger new hosted CI.
+Do not change billing, budgets, visibility or workflow/account settings implicitly.
+Preserve accepted GREEN evidence and distinguish local proof from hosted proof;
+this does not authorize unrelated feature-stack promotion to main.
 
 Latest operator decisions override historical policy. Escalate an older fact
 only for a concrete critical consequence that remains undecided.

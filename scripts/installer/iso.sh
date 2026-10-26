@@ -199,6 +199,8 @@ check_operator_input() {
     [[ -n ${ARCH_BLUEPRINT_CREDENTIALS_DIR:-} ]] || fail 'Start from the private credentials guide; target identity input is required before disk changes'
     python3 "$REPO/scripts/installer/identity.py" check-private "$ARCH_BLUEPRINT_CREDENTIALS_DIR" >/dev/null
     python3 "$REPO/scripts/installer/bootstrap.py" check "$ARCH_BLUEPRINT_CREDENTIALS_DIR"
+    ISO_CREDENTIALS_REVISION=$(python3 "$REPO/scripts/installer/bootstrap.py" revision "$ARCH_BLUEPRINT_CREDENTIALS_DIR")
+    [[ $ISO_CREDENTIALS_REVISION =~ ^[a-f0-9]{40}$ ]] || fail 'Invalid private source revision; no disk changed'
 }
 continue_iso() {
     local current
@@ -286,8 +288,7 @@ install_live() {
     write_identity luks-partuuid "$identity"
     identity=$(git -C "$REPO" rev-parse HEAD)
     write_identity revision "$identity"
-    identity=$(git -C "$ARCH_BLUEPRINT_CREDENTIALS_DIR" rev-parse HEAD)
-    write_identity credentials-revision "$identity"
+    write_identity credentials-revision "$ISO_CREDENTIALS_REVISION"
     phase LUKS_STARTED
     info 'Create LUKS2 using the passphrase stored in the private repository'
     python3 "$REPO/scripts/installer/bootstrap.py" format "$ARCH_BLUEPRINT_CREDENTIALS_DIR" "$LUKS"

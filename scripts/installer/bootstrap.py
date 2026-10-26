@@ -47,6 +47,17 @@ def inputs(folder):
         value = values.get(key)
         if not isinstance(value, str) or not value or any(c in value for c in '\x00\r\n'):
             raise ValueError('missing or invalid native input')
+    mode = values.get('password_format', 'plaintext')
+    if mode not in ('plaintext', 'shadow'):
+        raise ValueError('password input format')
+    if mode == 'shadow':
+        import re
+        for key in ('root_password', 'user_password', 'guest_password'):
+            value = values[key]
+            locked = key == 'root_password' and re.fullmatch(r'[!*]+', value)
+            hashed = re.fullmatch(r'!?\$(?:y|[56]|2[abxy])\$[A-Za-z0-9./$=,+-]{10,4096}', value)
+            if not (locked or hashed) or key != 'root_password' and value.startswith('!'):
+                raise ValueError('native password hash format')
     return profile, values
 
 
@@ -67,6 +78,9 @@ def input_files(folder):
 def validate(folder, repo=REPO):
     inputs(folder)
     safe(folder)
+    if (folder / 'recovery-view.json').is_file():
+        import recovery_consumer
+        return recovery_consumer.validate_view(folder, repo)['private_revision']
     if not (folder / '.git').is_dir() or (folder / '.git').is_symlink():
         raise ValueError('private checkout required')
     if git(folder, 'remote', 'get-url', 'origin') != PRIVATE_URL:
@@ -88,6 +102,9 @@ def validate(folder, repo=REPO):
 def snapshot(source, destination, repo=REPO):
     revision = validate(source, repo)
     safe(destination)
+    if (source / 'recovery-view.json').is_file():
+        import recovery_consumer
+        return recovery_consumer.copy_view(source, destination, destination.parent / 'credentials-code', repo)
     if destination.exists():
         if (validate(destination, repo) != revision
                 or input_files(destination) != input_files(source)):
@@ -120,8 +137,15 @@ def stage(target, folder, repo=REPO):
         # Cold resume keeps the original input snapshot, even if the phone guide
         # or a freshly cloned private checkout has since changed.
         validate(destination, repo)
+        if (destination / 'recovery-view.json').is_file():
+            import recovery_consumer
+            recovery_consumer.stage_openings(destination, target / 'var/lib/arch-blueprint-install/recovery-openings', repo)
         return destination
-    return snapshot(folder, destination, repo)
+    result = snapshot(folder, destination, repo)
+    if (folder / 'recovery-view.json').is_file():
+        import recovery_consumer
+        recovery_consumer.stage_openings(folder, target / 'var/lib/arch-blueprint-install/recovery-openings', repo)
+    return result
 
 
 def handoff(folder, repo=REPO):
@@ -129,14 +153,29 @@ def handoff(folder, repo=REPO):
     if profile != identity.load():
         raise ValueError('recorded target identity differs')
     home = Path(profile['home'])
-    private = snapshot(folder, home / 'projects/arch-credentials', repo)
-    cache = private / 'checkouts/arch-blueprint' / git(repo, 'rev-parse', 'HEAD')
+    view = (folder / 'recovery-view.json').is_file()
+    if view:
+        import recovery_consumer
+        destination = home / '.local/state/arch-blueprint/recovery-inputs/installed/credentials'
+        code = home / 'projects/arch-credentials'
+        recovery_consumer.user_parents(home, destination, profile['uid'], profile['gid'])
+        private = recovery_consumer.copy_view(folder, destination, code, repo)
+        recovery_consumer.deliver_openings(folder, Path('/var/lib/arch-blueprint-install/recovery-openings'),
+                                            home, profile['uid'], profile['gid'], repo)
+    else:
+        private = snapshot(folder, home / 'projects/arch-credentials', repo)
+        code = private
+    cache = code / 'checkouts/arch-blueprint' / git(repo, 'rev-parse', 'HEAD')
     safe(cache)
     if not cache.exists():
         cache.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        native(['git', 'clone', '--no-local', '--no-checkout', '--', str(repo), str(cache)])
-        git(cache, 'remote', 'set-url', 'origin', BLUEPRINT_URL)
-        git(cache, 'checkout', '--detach', git(repo, 'rev-parse', 'HEAD'))
+        with tempfile.TemporaryDirectory(prefix='.runtime-handoff-', dir=cache.parent) as temporary:
+            copied = Path(temporary) / 'runtime'
+            native(['git', 'clone', '--no-local', '--no-checkout', '--', str(repo), str(copied)])
+            git(copied, 'remote', 'set-url', 'origin', BLUEPRINT_URL)
+            git(copied, 'checkout', '--detach', git(repo, 'rev-parse', 'HEAD'))
+            import recovery_consumer
+            recovery_consumer.publish_directory(copied, cache)
     if (git(cache, 'remote', 'get-url', 'origin') != BLUEPRINT_URL
             or git(cache, 'rev-parse', 'HEAD') != git(repo, 'rev-parse', 'HEAD')
             or git(cache, 'status', '--porcelain')):
@@ -144,6 +183,10 @@ def handoff(folder, repo=REPO):
     for path in (private, *private.rglob('*')):
         safe(path)
         os.chown(path, profile['uid'], profile['gid'])
+    if view:
+        for path in (code, *code.rglob('*')):
+            safe(path)
+            os.chown(path, profile['uid'], profile['gid'])
     return private
 
 
@@ -158,17 +201,38 @@ def luks(folder, action, device):
     native(argv, input=values['luks_passphrase'].encode())
 
 
-def passwords(folder):
+def passwords(folder, root=Path('/')):
     profile, values = inputs(folder)
     if profile != identity.load():
         raise ValueError('account input conflict')
     failed = False
+    options = [] if root == Path('/') else ['--root', str(root)]
+    shadow = values.get('password_format') == 'shadow'
     for user, key in (('root', 'root_password'), (profile['username'], 'user_password'), ('guest', 'guest_password')):
         try:
-            # Preserve native successful password state on interrupted resume.
-            if native(['passwd', '-S', user]).split()[1] != b'P':
-                native(['chpasswd'], input=(user + ':' + values[key] + '\n').encode())
-            if native(['passwd', '-S', user]).split()[1] != b'P':
+            status = native(['passwd', *options, '-S', user]).split()[1]
+            wanted = values[key]
+            if shadow:
+                if root == Path('/'):
+                    rows = native(['getent', 'shadow', user]).decode().splitlines()
+                else:
+                    rows = [line for line in (root / 'etc/shadow').read_text().splitlines()
+                            if line.split(':', 1)[0] == user]
+                if len(rows) != 1 or rows[0].split(':')[0] != user:
+                    raise ValueError('native shadow selection')
+                actual = rows[0].split(':')[1]
+                locked = wanted.startswith(('!', '*'))
+                if actual != wanted and not (locked and status == b'L'):
+                    if status == b'P':
+                        raise ValueError('existing account password differs; preserved')
+                    native(['chpasswd', *options, '--encrypted'], input=(user + ':' + wanted + '\n').encode())
+                expected = b'L' if locked else b'P'
+            else:
+                # Preserve native successful password state on interrupted resume.
+                if status != b'P':
+                    native(['chpasswd', *options], input=(user + ':' + wanted + '\n').encode())
+                expected = b'P'
+            if native(['passwd', *options, '-S', user]).split()[1] != expected:
                 raise ValueError('password state')
             print('PASSWORD_ACCOUNT=' + user + ' STATUS=PASS')
         except (OSError, ValueError, IndexError):
@@ -176,6 +240,14 @@ def passwords(folder):
             failed = True
     if failed:
         raise ValueError('account password incomplete')
+
+
+def expected_password_status(folder, account):
+    profile, values = inputs(folder)
+    keys = {'root': 'root_password', profile['username']: 'user_password', 'guest': 'guest_password'}
+    if account not in keys:
+        raise ValueError('unselected account')
+    return 'L' if values.get('password_format') == 'shadow' and values[keys[account]].startswith(('!', '*')) else 'P'
 
 
 def enroll(folder, device):
@@ -194,12 +266,16 @@ def main(args):
     try:
         if len(args) == 2 and args[0] == 'check':
             validate(Path(args[1]))
+        elif len(args) == 2 and args[0] == 'revision':
+            print(validate(Path(args[1])))
         elif len(args) == 3 and args[0] == 'stage':
             stage(Path(args[1]), Path(args[2]))
         elif len(args) == 2 and args[0] == 'handoff':
             handoff(Path(args[1]))
         elif len(args) == 2 and args[0] == 'passwords':
             passwords(Path(args[1]))
+        elif len(args) == 3 and args[0] == 'expected-password-status':
+            print(expected_password_status(Path(args[1]), args[2]))
         elif len(args) == 3 and args[0] in ('format', 'open'):
             luks(Path(args[1]), args[0], args[2])
         elif len(args) == 3 and args[0] == 'enroll':

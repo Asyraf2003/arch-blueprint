@@ -39,6 +39,7 @@ def describe(root=ROOT):
         'auth_connected': 'native-face-auth' not in pending and 'camera' in data.get('assets_connected', []),
         'providers_connected': 'providers-and-projects' not in pending,
         'projects_connected': 'providers-and-projects' not in pending,
+        'paired_recovery_connected': data.get('paired_recovery_connected') is True,
         'workstation_proven': False,
         'assets_connected': data.get('assets_connected', []),
     }

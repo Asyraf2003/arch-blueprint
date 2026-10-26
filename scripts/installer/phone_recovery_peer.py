@@ -59,9 +59,12 @@ def main():
     parser.add_argument('--emergency-sha256', required=True)
     parser.add_argument('--session', required=True)
     parser.add_argument('--mode', choices=('push', 'pull'), required=True)
+    parser.add_argument('--kit-sha256', default='')
     parser.add_argument('--port', type=int, default=48222)
     parser.add_argument('--ttl', type=int, default=900)
     args = parser.parse_args()
+    kit.require(not args.kit_sha256 or re.fullmatch('[0-9a-f]{64}', args.kit_sha256),
+                'PHONE_KIT_SELECTOR_INVALID')
     def interrupted(_signum, _frame):
         raise InterruptedError('PHONE_SESSION_INTERRUPTED')
     signal.signal(signal.SIGINT, interrupted)
@@ -115,6 +118,17 @@ def main():
                             and selected['emergency_recipient'] == fallback['recipient'], 'PHONE_EMERGENCY_BINDING_MISMATCH')
                 shutil.copytree(root / 'device-v1', inbox / 'paired')
                 shutil.copytree(root / 'opening-v1', inbox / 'emergency')
+                selected_kit = kit.current(root / 'kit-v1')
+                selected_archive = root / 'kit-v1' / selected_kit['archive'] if selected_kit is not None else None
+                if args.kit_sha256:
+                    retained = [p for p in (root / 'kit-v1').glob('kit-*.age')
+                                if re.fullmatch('kit-[0-9a-f]{32}\\.age', p.name)
+                                and p.is_file() and kit.sha(kit.safe(p)) == args.kit_sha256]
+                    kit.require(len(retained) == 1, 'PHONE_SELECTED_KIT_MISSING')
+                    selected_archive = retained[0]
+                if selected_archive is not None:
+                    shutil.copyfile(selected_archive, inbox / 'kit.age')
+                    (inbox / 'kit.age').chmod(0o600)
             emergency.private_write(inbox / 'peer-ready.json', kit.encoded(base))
             with (work / 'sshd.log').open('wb') as logfile:
                 child = subprocess.Popen(['timeout', '--kill-after=3', str(args.ttl), sshd,
@@ -128,6 +142,7 @@ def main():
                                                    content=(public+'\n').encode()).decode().split()[1]
                     print('PHONE_FINGERPRINT='+fingerprint+'\nPHONE_SESSION='+args.session+'\nPHONE_PAIRING=READY', flush=True)
                     done = False
+                    kit_done = False
                     deadline = time.monotonic() + args.ttl
                     while time.monotonic() < deadline and child.poll() is None:
                         if (inbox / 'STOP').exists():
@@ -154,6 +169,40 @@ def main():
                             os.rename(inbox / 'result.part', inbox / 'result.json')
                             print('PAIRED_PHONE_OPENING=PASS (automatic; no phrase entry)', flush=True)
                             done = True
+                        if done and not kit_done and (inbox / 'KIT_CHECK').is_file():
+                            request = kit.decode(kit.safe(inbox / 'KIT_CHECK').read_bytes())
+                            kit.require(isinstance(request, dict) and set(request) ==
+                                        {'schema', 'session', 'sha256', 'context'} and
+                                        request['schema'] == 1 and request['session'] == args.session,
+                                        'PHONE_KIT_REQUEST_INVALID')
+                            expected = kit.context(request['context'])
+                            kit.require(isinstance(request['sha256'], str) and
+                                        re.fullmatch('[0-9a-f]{64}', request['sha256']) and
+                                        kit.sha(kit.safe(inbox / 'kit.age')) == request['sha256'],
+                                        'PHONE_KIT_SELECTION_MISMATCH')
+                            kit.require(not args.kit_sha256 or request['sha256'] == args.kit_sha256,
+                                        'PHONE_KIT_SELECTION_MISMATCH')
+                            # Selection comes from the authenticated caller's
+                            # request, independently of the incoming archive.
+                            if args.mode == 'push':
+                                receipt = kit.promote(inbox / 'kit.age', root / 'device-v1/identity.txt',
+                                                      root / 'kit-v1', expected)
+                            else:
+                                proof = kit.inspect(inbox / 'kit.age', root / 'device-v1/identity.txt', expected)
+                                archive = 'kit-' + proof['manifest']['kit_id'] + '.age'
+                                kit.require(kit.sha(kit.safe(root / 'kit-v1' / archive)) == request['sha256'],
+                                            'PHONE_SELECTED_KIT_MISSING')
+                                receipt = {'schema': 1, 'kit_id': proof['manifest']['kit_id'], 'archive': archive,
+                                           'archive_sha256': proof['archive_sha256']}
+                            from phone_boot_key import publish as publish_boot_reader
+                            boot_reader = publish_boot_reader(root, expected, receipt)
+                            result = {**base, 'status': 'PHONE_KIT_PROMOTED' if args.mode == 'push' else 'PHONE_KIT_VERIFIED', 'requires_input': False,
+                                      'archive_sha256': request['sha256'], 'context': expected,
+                                      'receipt': receipt, 'boot_key_reader_available': boot_reader}
+                            emergency.private_write(inbox / 'kit-result.part', kit.encoded(result))
+                            os.rename(inbox / 'kit-result.part', inbox / 'kit-result.json')
+                            print('PHONE_RECOVERY_KIT=PASS (native opening and immutable promotion)', flush=True)
+                            kit_done = True
                         time.sleep(.2)
                 finally:
                     if child.poll() is None:

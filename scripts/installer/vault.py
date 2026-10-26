@@ -103,8 +103,34 @@ def prepare(private, home):
         # an activated database for a newer snapshot just because main advanced.
         archive = Path(json.loads(receipt.read_text())['context']['archive'])
         safe(archive)
-        if archive.parent != repo / 'backups' or not archive.is_file():
+        source = json.loads((state / 'source.json').read_text())
+        external = source.get('archive_path')
+        permitted = archive == Path(external) if external else archive.parent == repo / 'backups'
+        if (not permitted or not archive.is_file()
+                or hashlib.sha256(archive.read_bytes()).hexdigest() != source['archive_sha256']):
             raise ValueError('Original restore archive is missing; data preserved')
+        return repo
+    if selected.get('archive_source'):
+        relative = Path(selected['archive_source'])
+        chosen, expected = selected.get('archive'), selected.get('archive_sha256')
+        if (relative.is_absolute() or any(p in ('.', '..') for p in relative.parts)
+                or not chosen or not ARCHIVE.fullmatch(chosen) or relative.name != chosen
+                or not isinstance(expected, str) or not re.fullmatch('[0-9a-f]{64}', expected)):
+            raise ValueError('Packaged Vault archive selection invalid')
+        archive = private / relative
+        safe(archive)
+        blob = archive.read_bytes()
+        if hashlib.sha256(blob).hexdigest() != expected:
+            raise ValueError('Packaged Vault archive differs; preserved')
+        target = state / 'archives' / expected / chosen
+        safe(target)
+        if target.exists() and target.read_bytes() != blob:
+            raise ValueError('Existing packaged Vault archive differs; preserved')
+        if not target.exists():
+            atomic(target, blob)
+        atomic(state / 'source.json', (json.dumps({'schema': 1, 'code_revision': selected['revision'],
+               'data_revision': None, 'archive': chosen, 'archive_sha256': expected,
+               'archive_path': str(target)}) + '\n').encode())
         return repo
     git(repo, 'fetch', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main', env=env)
     data_revision = git(repo, 'rev-parse', 'refs/remotes/origin/main', env=env).decode().strip()

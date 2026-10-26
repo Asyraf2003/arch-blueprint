@@ -11,7 +11,7 @@ foundation_accounts() {
     guest_account_ok
 }
 foundation_private() {
-    python3 "$REPO/scripts/installer/bootstrap.py" check "$HOME/projects/arch-credentials"
+    python3 "$REPO/scripts/installer/bootstrap.py" check "${ARCH_BLUEPRINT_CREDENTIALS_DIR:-$HOME/projects/arch-credentials}"
 }
 foundation_resume() {
     # shellcheck disable=SC2034 # Dynamically scoped into postboot's run_phase.

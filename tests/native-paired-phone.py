@@ -61,6 +61,15 @@ class NativePairedPhone(unittest.TestCase):
         cls.emergency_hash = kit.sha(cls.emergency / 'manifest.json')
         cls.pair = cls.root / 'paired'
         cls.pair_hash = paired.enroll(cls.pair, cls.emergency, cls.emergency_hash)
+        cls.kit_context = {'revisions': {'blueprint':'1'*40,'credentials':'2'*40,'vault':'3'*40},
+                           'features':['drive','keyring','projects','vault'], 'required_owners':sorted(kit.OWNERS)}
+        staging=cls.root/'kit-staging';staging.mkdir(mode=0o700)
+        for owner in kit.OWNERS:
+            (staging/owner).mkdir(mode=0o700);(staging/owner/'dummy.bin').write_bytes(b'DUMMY_NATIVE_KIT_'+owner.encode())
+        selected=paired.inspect(cls.pair,cls.pair_hash)
+        cls.candidate=cls.root/'kit.age'
+        kit.create(staging,cls.kit_context,[selected['recipient'],selected['emergency_recipient']],cls.candidate)
+        cls.kit_hash=kit.sha(cls.candidate)
         cls.clients = []
         for name in ('first-client', 'new-pc-client', 'wrong-host'):
             path = cls.root / name
@@ -73,7 +82,7 @@ class NativePairedPhone(unittest.TestCase):
         self.case = Path(temporary.name)
         self.phone = self.case / 'phone'
 
-    def start(self, mode='push', client=0, ttl=20):
+    def start(self, mode='push', client=0, ttl=20, kit_hash=''):
         with socket.socket() as probe:
             probe.bind(('127.0.0.1', 0));port = probe.getsockname()[1]
         session = uuid.uuid4().hex
@@ -81,7 +90,8 @@ class NativePairedPhone(unittest.TestCase):
         process = subprocess.Popen([sys.executable, '-B', str(ROOT / 'scripts/installer/phone_recovery_peer.py'),
                     '--root', str(self.phone), '--client-public-key', client_public,
                     '--paired-sha256', self.pair_hash, '--emergency-sha256', self.emergency_hash,
-                    '--session', session, '--mode', mode, '--port', str(port), '--ttl', str(ttl)],
+                    '--session', session, '--mode', mode, '--port', str(port), '--ttl', str(ttl),
+                    '--kit-sha256', kit_hash],
                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         def cleanup():
             if process.poll() is None:
@@ -140,7 +150,7 @@ class NativePairedPhone(unittest.TestCase):
         encrypted=plain.with_suffix('.age')
         native(['age','--recipient',value['recipient'],'--output',str(encrypted),str(plain)])
         marker=self.case/('check-'+peer['session']);marker.write_text(peer['session']+'\n')
-        self.checked(peer,'put '+sftp_quote(encrypted)+' challenge.age\nput '+sftp_quote(marker)+' OPENING_CHECK\n')
+        self.checked(peer,'put '+sftp_quote(encrypted)+' challenge.age\nput '+sftp_quote(marker)+' OPENING_CHECK.part\nrename OPENING_CHECK.part OPENING_CHECK\n')
         result=self.case/('result-'+peer['session'])
         deadline=time.monotonic()+8
         while time.monotonic()<deadline:
@@ -155,10 +165,72 @@ class NativePairedPhone(unittest.TestCase):
 
     def stop(self,peer):
         marker=self.case/('stop-'+peer['session']);marker.write_text(peer['session']+'\n')
-        self.checked(peer,'put '+sftp_quote(marker)+' STOP\n')
+        self.checked(peer,'put '+sftp_quote(marker)+' STOP.part\nrename STOP.part STOP\n')
         stdout,stderr=peer['process'].communicate(timeout=6)
         self.assertEqual(peer['process'].returncode,0,'native peer failed; output withheld')
         self.assertIn(b'PHONE_SESSION=CLOSED',stdout)
+        self.assertNotIn(b'AGE-SECRET-KEY-',stdout+stderr)
+
+    def publish_kit(self,peer,context=None):
+        request=self.case/('kit-check-'+peer['session'])
+        request.write_bytes(kit.encoded({'schema':1,'session':peer['session'],'sha256':self.kit_hash,
+                                        'context':context or self.kit_context}))
+        self.checked(peer,'put '+sftp_quote(self.candidate)+' kit.age.part\nrename kit.age.part kit.age\n'
+                     'put '+sftp_quote(request)+' KIT_CHECK.part\nrename KIT_CHECK.part KIT_CHECK\n')
+
+    def kit_result(self,peer):
+        path=self.case/('kit-result-'+peer['session']);deadline=time.monotonic()+8
+        while time.monotonic()<deadline:
+            if self.transfer(peer,'get kit-result.json '+sftp_quote(path)+'\n').returncode==0:
+                return kit.decode(path.read_bytes())
+            if peer['process'].poll() is not None:break
+            time.sleep(.2)
+        self.fail('native kit result not ready: '+failure_tag(peer['process']))
+
+    def test_complete_kit_push_then_fresh_pc_pull_opens_without_input(self):
+        first=self.start();self.push(first);self.challenge(first);self.publish_kit(first)
+        result=self.kit_result(first);self.assertEqual(result['archive_sha256'],self.kit_hash)
+        self.assertFalse(result['requires_input']);self.stop(first)
+        second=self.start('pull',client=1)
+        pulled=self.case/'fresh-pc-kit.age';self.checked(second,'get kit.age '+sftp_quote(pulled)+'\n')
+        self.assertEqual(kit.sha(pulled),self.kit_hash)
+        proof=kit.inspect(pulled,self.pair/'identity.txt',self.kit_context)
+        self.assertEqual(set(proof['manifest']['context']['required_owners']),kit.OWNERS)
+        self.challenge(second);self.publish_kit(second)
+        verified=self.kit_result(second);self.assertEqual(verified['status'],'PHONE_KIT_VERIFIED')
+        self.stop(second)
+
+    def test_pinned_retained_kit_pull_preserves_newer_phone_current(self):
+        first=self.start();self.push(first);self.challenge(first);self.publish_kit(first);self.kit_result(first);self.stop(first)
+        selected=kit.current(self.phone/'kit-v1')
+        staging=self.case/'later-staging'
+        for owner in kit.OWNERS:
+            path=staging/owner/'dummy';path.parent.mkdir(parents=True,mode=0o700)
+            path.write_bytes(b'DUMMY_LATER_GENERATION')
+        later=self.case/'later.age'
+        recipient=paired.inspect(self.pair,self.pair_hash)['recipient']
+        kit.create(staging,self.kit_context,[recipient],later)
+        kit.promote(later,self.phone/'device-v1/identity.txt',self.phone/'kit-v1',self.kit_context)
+        latest=(self.phone/'kit-v1/latest.json').read_bytes()
+        self.assertNotEqual(kit.current(self.phone/'kit-v1')['archive_sha256'],self.kit_hash)
+        peer=self.start('pull',client=1,kit_hash=self.kit_hash)
+        pulled=self.case/'retained.age';self.checked(peer,'get kit.age '+sftp_quote(pulled)+'\n')
+        self.assertEqual(kit.sha(pulled),self.kit_hash)
+        self.challenge(peer);self.publish_kit(peer)
+        result=self.kit_result(peer)
+        self.assertEqual(result['status'],'PHONE_KIT_VERIFIED')
+        self.assertEqual(result['receipt'],selected)
+        self.stop(peer)
+        self.assertEqual((self.phone/'kit-v1/latest.json').read_bytes(),latest)
+
+    def test_wrong_kit_context_keeps_previous_native_current(self):
+        first=self.start();self.push(first);self.challenge(first);self.publish_kit(first);self.kit_result(first);self.stop(first)
+        previous=kit.current(self.phone/'kit-v1')
+        second=self.start();self.push(second);self.challenge(second)
+        wrong={**self.kit_context,'features':['changed-selection']};self.publish_kit(second,wrong)
+        stdout,stderr=second['process'].communicate(timeout=8)
+        self.assertNotEqual(second['process'].returncode,0)
+        self.assertEqual(kit.current(self.phone/'kit-v1'),previous)
         self.assertNotIn(b'AGE-SECRET-KEY-',stdout+stderr)
 
     def test_push_then_new_pc_pull_opens_without_phrase_and_preserves_phone_pin(self):
@@ -188,13 +260,22 @@ class NativePairedPhone(unittest.TestCase):
     def test_changed_key_in_transfer_is_rejected_without_publishing_receiver(self):
         peer=self.start();self.push(peer,corrupt=True)
         marker=self.case/'bad-check';marker.write_text(peer['session']+'\n')
-        self.checked(peer,'put '+sftp_quote(marker)+' OPENING_CHECK\n')
+        self.checked(peer,'put '+sftp_quote(marker)+' OPENING_CHECK.part\nrename OPENING_CHECK.part OPENING_CHECK\n')
         stdout,stderr=peer['process'].communicate(timeout=7)
         self.assertNotEqual(peer['process'].returncode,0)
         self.assertIn(b'PAIRED_OPENING_HASH_MISMATCH',stderr)
         self.assertNotIn(b'AGE-SECRET-KEY-',stdout+stderr)
         self.assertFalse((self.phone/'device-v1').exists())
         self.assertFalse(list(self.phone.glob('.phone-session-*')))
+
+    def test_incomplete_marker_is_not_observed_before_atomic_publish(self):
+        peer=self.start();self.push(peer)
+        incomplete=self.case/'incomplete-marker';incomplete.write_bytes(b'')
+        self.checked(peer,'put '+sftp_quote(incomplete)+' OPENING_CHECK.part\n')
+        time.sleep(.4)
+        self.assertIsNone(peer['process'].poll(),'partial marker killed the receiver')
+        self.assertFalse((self.phone/'device-v1').exists())
+        self.challenge(peer);self.stop(peer)
 
 
 if __name__=='__main__':

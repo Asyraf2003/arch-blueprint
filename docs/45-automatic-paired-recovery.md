@@ -79,15 +79,30 @@ Keystore, lost-both-devices emergency location or full workstation claim is adde
 
 ## Proof boundary
 
-New ten-case native routine-key proof covers unattended opening plus emergency
+New eleven-case native routine-key proof covers unattended opening plus emergency
 fallback of the same D1 kit, key/public binding, hashes/privacy/Git/links, stable
 private copy/idempotence, no rotation and failure/replacement preservation.
 Native SSH public comments are canonicalized to type/blob before authorization
 or bootstrap interpolation, including user@host and shell metacharacters.
-Three new isolated Linux SFTP cases cover push then a fresh-PC pull with a new
+Six isolated Linux SFTP cases cover push then a fresh-PC pull with a new
 client key, stable host pin/no phrase; wrong host pin refusal; changed inbound
 key refusal. Linux StrictModes uses a private ancestor in the NSS home and PAM;
 Termux omits unsupported PAM. Dedicated CI supplies the native SSH provider.
+
+Real Android additionally required atomic marker publication: the caller writes
+OPENING_CHECK/STOP/KIT_CHECK to a private temporary name then renames it, so an
+empty in-flight file cannot be mistaken for a complete session nonce. Termux
+Python omits hard links; exclusive0600 copies with inode-owned failure cleanup
+provide its native publication path. The selected real Phone proved automatic
+routine opening after these guards, independently of the Linux fixtures.
+
+The same authenticated foreground session optionally transfers a complete kit.
+Caller-selected context/hash travel separately from its ciphertext and are bound
+to the current session. Phone native age/D1 validation and immutable promotion
+must finish before KIT_READY. A fresh PC can pull the selected ciphertext and
+promote it with the restored routine key. Wrong context preserves the previous
+Phone current. The proven fresh shell is replaced with the foreground bootstrap;
+Termux natively removes its successful session, avoiding accumulation of tabs.
 
 These are new seams, not a repetition of accepted C's8 real-Phone cases or D1's
 14 cases. Actual Android UI injection, provider installation and automatic
