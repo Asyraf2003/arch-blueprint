@@ -36,6 +36,7 @@
     "fokus": "Owner feature; private provider and hardware state",
     "kbd": "Owner feature; private provider and hardware state",
     "malam": "Owner feature; private provider and hardware state",
+    "oled": "Owner-only eDP-1 pixel-shift pilot and native display control",
     "vram": "Owner feature; private provider and hardware state",
     "zenbook-camera": "Owner feature; private provider and hardware state"
   },
