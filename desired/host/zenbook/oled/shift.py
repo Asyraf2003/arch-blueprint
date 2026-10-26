@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Opt-in eDP-1 pixel-shift pilot. RandR translation; no power/idle writes."""
+"""Permanent Openbox eDP-1 pixel shift. RandR translation; no power/idle writes."""
 import contextlib
 import fcntl
 import hashlib
@@ -210,7 +210,14 @@ def recover():
     if not path.exists():
         return 'NO_LEASE'
     lease = read_json(path)
-    if lease.get('session') != session():
+    try:
+        current_session = session()
+    except (OSError, Unavailable):
+        if not server_alive(lease.get('session', '')):
+            path.unlink()
+            return 'OLD_SERVER_GONE_NO_DISPLAY_WRITE'
+        raise
+    if lease.get('session') != current_session:
         if not server_alive(lease.get('session', '')):
             path.unlink()
             return 'OLD_SERVER_GONE_NO_DISPLAY_WRITE'
@@ -265,6 +272,20 @@ def require_proof(view):
         raise Unavailable('jalankan oled test untuk source dan konfigurasi panel ini terlebih dahulu.')
 
 
+def active_session():
+    lease = read_json(lease_path())
+    view = snapshot()
+    require_proof(view)
+    offset = tuple(lease['allowed_offsets'][-1])
+    if (lease.get('session') != session() or lease.get('source_sha256') != source_hash()
+            or lease.get('panel') != identity(view) or lease.get('frame') != view['frame']
+            or view['active'] != [OUTPUT]
+            or tuple(view['panel']['matrix']) != matrix(offset)
+            or view['panel']['filter'] != ('' if offset == (0, 0) else 'nearest')):
+        raise Unavailable('worker bukan pemilik sesi/panel/transform ini.')
+    print('OLED_SESSION=ACTIVE')
+
+
 def execute(probe=False):
     stopped = threading.Event()
     for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
@@ -274,15 +295,15 @@ def execute(probe=False):
             recover()
         view = snapshot()
         baseline(view)
-        if not screen_on():
-            raise Unavailable('layar harus menyala untuk memulai uji/worker.')
+        if probe and not screen_on():
+            raise Unavailable('layar harus menyala untuk memulai uji.')
         if not probe:
             require_proof(view)
         else:
             # Invalidate an old PASS before any new probe, including a failed one.
             atomic_json(proof_path(), dict(api_pass=False, source_sha256=source_hash()))
         lease = dict(schema=1, session=session(), panel=identity(view), frame=view['frame'],
-                     interval_seconds=INTERVAL, allowed_offsets=[[0, 0]])
+                     source_sha256=source_hash(), interval_seconds=INTERVAL, allowed_offsets=[[0, 0]])
         atomic_json(lease_path(), lease)
         completed = []
         try:
@@ -299,6 +320,8 @@ def execute(probe=False):
                 index = 0
                 last = time.clock_gettime(time.CLOCK_BOOTTIME)
                 while not stopped.wait(INTERVAL):
+                    if session() != lease['session']:
+                        raise Unavailable('server X11 berubah; menunggu startup sesi baru.')
                     now = time.clock_gettime(time.CLOCK_BOOTTIME)
                     elapsed, last = now - last, now
                     # Do not wake an idle display or replay missed shifts after sleep.
@@ -306,6 +329,7 @@ def execute(probe=False):
                         continue
                     index = 0 if elapsed > INTERVAL * 1.5 else (index + 1) % len(POSITIONS)
                     shift(lease, POSITIONS[index])
+                    print(f'OLED_OFFSET={POSITIONS[index][0]},{POSITIONS[index][1]}', flush=True)
         finally:
             recover()
         if probe:
@@ -317,7 +341,12 @@ def execute(probe=False):
 
 
 def status():
-    result = dict(interval_seconds=INTERVAL, radius_px=1, startup='OFF_BY_DEFAULT',
+    config = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
+    autostart = config / 'openbox/autostart'
+    installed = autostart.is_file() and '# BEGIN arch-blueprint OLED pixel shift\n' in autostart.read_text()
+    result = dict(interval_seconds=INTERVAL, radius_px=1,
+                  startup='OPENBOX_EVERY_SESSION' if installed else 'NOT_INSTALLED',
+                  pc_modes='INDEPENDENT',
                   panel_health='UNMEASURED', native_api='UNVERIFIED')
     try:
         result['display'] = snapshot()
@@ -341,6 +370,8 @@ def main(args):
         execute(probe=True)
     elif args == ['run']:
         execute()
+    elif args == ['active-session']:
+        active_session()
     elif args == ['recover']:
         with lock():
             print('OLED_RECOVERY=' + recover())
