@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Install/verify the four opt-in OLED pilot files without starting a service."""
+import argparse
+import ast
+import hashlib
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import tempfile
+import time
+
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def assets():
+    home = Path.home()
+    config = Path(os.environ.get('XDG_CONFIG_HOME') or home / '.config')
+    return [
+        (REPO / 'desired/host/zenbook/bin/oled', home / 'bin/oled', 0o755),
+        (REPO / 'desired/host/zenbook/oled/shift.py',
+         home / '.local/libexec/arch-blueprint/oled-shift', 0o755),
+        *[(REPO / 'desired/host/zenbook/oled' / name,
+           config / 'systemd/user' / name, 0o644)
+          for name in ('blueprint-oled-shift.service', 'blueprint-oled-shift-probe.service')],
+    ]
+
+
+def receipt_path():
+    state = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state')
+    return state / 'arch-blueprint/oled-shift/install.json'
+
+
+def guard(path):
+    for item in (path, *path.parents):
+        if item.is_symlink():
+            raise ValueError(f'refusing symlink: {item}')
+    if path.exists() and (not path.is_file() or path.stat().st_uid != os.getuid()):
+        raise ValueError(f'not a regular file owned by current user: {path}')
+
+
+def fingerprint(path):
+    guard(path)
+    if not path.exists():
+        return None
+    return dict(sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                mode=stat.S_IMODE(path.stat().st_mode))
+
+
+def manifest():
+    return {str(target): fingerprint(source) | {'mode': mode}
+            for source, target, mode in assets()}
+
+
+def atomic(path, data, mode):
+    guard(path)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, name = tempfile.mkstemp(prefix='.' + path.name, dir=path.parent)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(data)
+        os.chmod(name, mode)
+        os.replace(name, path)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def load_receipt():
+    path = receipt_path()
+    guard(path)
+    if not path.exists():
+        return None
+    receipt = json.loads(path.read_text())
+    if receipt.get('schema') != 1 or set(receipt.get('files', {})) != set(manifest()):
+        raise ValueError('installation receipt has unexpected paths/schema')
+    return receipt['files']
+
+
+def verify():
+    expected = manifest()
+    receipt = load_receipt()
+    if receipt != expected:
+        raise ValueError('receipt does not match this canonical source')
+    for path, wanted in expected.items():
+        if fingerprint(Path(path)) != wanted:
+            raise ValueError(f'installed file differs: {path}')
+    return expected
+
+
+def install():
+    cli, helper, *_ = assets()
+    subprocess.run(['bash', '-n', str(cli[0])], check=True)
+    ast.parse(helper[0].read_text())
+    expected = manifest()
+    receipt = load_receipt()
+    original = {}
+    for _, target, _ in assets():
+        actual = fingerprint(target)
+        if actual is not None and actual != (receipt or expected)[str(target)]:
+            raise ValueError(f'preserving unowned/modified file: {target}')
+        original[target] = (target.read_bytes(), actual['mode']) if actual else None
+    # A live/crashed lease needs its native recovery helper, not replacement.
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    if runtime and any((Path(runtime) / 'arch-blueprint').glob('oled-shift-*/lease.json')):
+        raise ValueError('run oled off in the native session before changing pilot files')
+    receipt_file = receipt_path()
+    previous_receipt = receipt_file.read_bytes() if receipt_file.exists() else None
+    try:
+        for source, target, mode in assets():
+            if fingerprint(target) != expected[str(target)]:
+                atomic(target, source.read_bytes(), mode)
+        data = (json.dumps(dict(schema=1, files=expected), indent=2) + '\n').encode()
+        atomic(receipt_file, data, 0o600)
+        verify()
+    except BaseException:
+        for target, old in original.items():
+            if old is None:
+                target.unlink(missing_ok=True)
+            else:
+                atomic(target, *old)
+        if previous_receipt is None:
+            receipt_file.unlink(missing_ok=True)
+        else:
+            atomic(receipt_file, previous_receipt, 0o600)
+        raise
+    print('OLED_INSTALL=PASS\nFILES=4\nSERVICES_NOT_STARTED=YES\nAUTOSTART=OFF')
+
+
+def native():
+    verify()
+    cli = assets()[0][1]
+    started = int(time.time())
+    result = subprocess.run([str(cli), 'test'], capture_output=True, text=True, timeout=65)
+    observed = subprocess.run([str(cli), 'status'], capture_output=True, text=True, timeout=12)
+    report = dict(schema=1, started_epoch=started, test_exit=result.returncode,
+                  stdout=result.stdout, stderr=result.stderr,
+                  status=json.loads(observed.stdout) if observed.returncode == 0 else None,
+                  production_worker_started=False)
+    report['api_pass'] = (result.returncode == 0 and report['status'] is not None
+                          and report['status'].get('native_api') == 'PASS_FOR_THIS_SOURCE_AND_PANEL')
+    if not report['api_pass']:
+        journal = subprocess.run(['journalctl', '--user', '--unit=blueprint-oled-shift-probe.service',
+                                  f'--since=@{started}', '--no-pager', '-o', 'cat', '-n', '40'],
+                                 capture_output=True, text=True, timeout=8)
+        report['probe_journal'] = journal.stdout
+    path = receipt_path().parent / 'native-run.json'
+    atomic(path, (json.dumps(report, indent=2) + '\n').encode(), 0o600)
+    print('OLED_NATIVE_API=' + ('PASS' if report['api_pass'] else 'FAIL'))
+    print('REPORT=' + str(path))
+    print('PRODUCTION_ACTIVATION=NOT_REQUESTED')
+    if not report['api_pass']:
+        raise ValueError('native probe belum lulus; lihat native-run.json, pilot tetap OFF')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=('install', 'verify', 'native'))
+    args = parser.parse_args()
+    try:
+        if args.action == 'install':
+            install()
+        elif args.action == 'verify':
+            verify()
+            print('OLED_FILES=PASS (4/4; runtime acceptance is separate)')
+        else:
+            native()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        parser.exit(1, f'UNAVAILABLE: {error}\n')
+
+
+if __name__ == '__main__':
+    main()
