@@ -118,12 +118,30 @@ Hasil lokal pada 26 Oktober 2026: **102 tes PASS**:
 | `tests/test-zenbook-cli.py` |21| Regresi CLI/helpme, mode executable dan input controls |
 
 AST/JSON/Bash syntax dan whitespace PASS. Pemasangan lokal4/4 berkas
-terverifikasi, tanpa enable/autostart. Validasi unit melalui
-`systemd-analyze --user verify` terhalang pembatasan socket SO_PASSCRED /
-SO_PASSRIGHTS executor; tidak dilaporkan sebagai PASS. Uji display asli belum
-berjalan: akses X11/user bus ditolak, dan permintaan eksekusi host dengan izin
-tambahan ditolak otomatis oleh kebijakan executor, meski operator memberi
-izin penuh. Tidak ada hasil native yang direkayasa atau worker yang diaktifkan.
+terverifikasi, tanpa enable/autostart. Pembatasan executor yang sebelumnya
+menolak X11/user bus telah berubah menjadi akses penuh pada26Oktober.
+`systemd-analyze --user verify` untuk kedua unit sekarang **PASS**.
+
+**Uji host asli PASS**, dengan helper SHA-256
+`5456572d0afb5a776464f4c976529e182faaf9a633bb8ccf000482f835a859cc`:
+
+- Probe sembilan posisi membaca balik seluruh offset RandR, mempertahankan
+  framebuffer1920×1200, lalu memulihkan matriks identitas dan menghapus lease.
+  Bukti: `~/.local/state/arch-blueprint/oled-shift/native-run.json` dan
+  `native-probe.json`, mulai26Oktober19:35:16 WITA.
+- Jalur worker asli diuji dalam unit sementara dengan batas waktu75detik dan
+  ExecStopPost recovery. Translasi pertama `(1,0)` terbaca pada**60,546detik**
+  sejak runner memulai service (observasi polling, bukan interval presisi
+  milidetik). Filter `nearest` dan framebuffer1920×1200 cocok; setelah stop,
+  transform awal pulih dan lease tidak tersisa. Bukti `native-cadence.json`,
+  mulai19:39:21 WITA, `pass=true` dan `restored=true`.
+- Unit production dan probe kembali `inactive`. Tidak ada enable/autostart,
+  aktivasi production menetap atau penerimaan visual otomatis.
+
+Ini membuktikan API/driver menerima translasi dan worker mengikuti pilihan
+60detik pada konfigurasi host ini. Pemeriksaan fisik/visual oleh operator,
+kenyamanan tepi/pointer, lifecycle resume/reboot dan manfaat burn-in tetap
+belum diterima; `physical_pixels_verified` tetap `false`.
 
 Status uji host terbaru dipertahankan dalam `CURRENT_STATE.md`.
 Log fixture yang mencetak `OLED_NATIVE_API=PASS` adalah
