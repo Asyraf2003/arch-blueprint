@@ -7,6 +7,9 @@ INPUT_RECONCILE="$SCRIPT_DIR/input/reconcile.sh"
 SSH_RECONCILE="$SCRIPT_DIR/ssh-agent/reconcile.sh"
 GESTURE_RECONCILE="$SCRIPT_DIR/gesture/reconcile.sh"
 GUEST_RECONCILE="$SCRIPT_DIR/guest/manage.py"
+WIFI_SMART_RECONCILE="$SCRIPT_DIR/wifi-smart/reconcile.py"
+FOKUS_RECONCILE="$SCRIPT_DIR/fokus/reconcile.py"
+AUDIO_RECONCILE="$SCRIPT_DIR/audio/reconcile.py"
 
 guest_if_enabled() {
     # First provisioning is explicit, because it needs external password input.
@@ -30,6 +33,9 @@ apply() {
     require_component "$INPUT_RECONCILE"
     require_component "$SSH_RECONCILE"
     require_component "$GESTURE_RECONCILE"
+    require_component "$WIFI_SMART_RECONCILE"
+    require_component "$FOKUS_RECONCILE"
+    require_component "$AUDIO_RECONCILE"
 
     echo '=== ZENBOOK INPUT ==='
     bash "$INPUT_RECONCILE" apply
@@ -41,6 +47,18 @@ apply() {
     echo
     echo '=== OPENBOX GESTURES ==='
     bash "$GESTURE_RECONCILE" apply
+
+    echo
+    echo '=== TARGET MODE FILES ==='
+    python3 "$FOKUS_RECONCILE" apply
+
+    echo
+    echo '=== OEM SPEAKER TUNING FILES ==='
+    python3 "$AUDIO_RECONCILE" apply
+
+    echo
+    echo '=== SMART WI-FI V2 ==='
+    python3 "$WIFI_SMART_RECONCILE" reconstruct
     guest_if_enabled apply
 
     echo
@@ -52,6 +70,9 @@ verify() {
     require_component "$INPUT_RECONCILE"
     require_component "$SSH_RECONCILE"
     require_component "$GESTURE_RECONCILE"
+    require_component "$WIFI_SMART_RECONCILE"
+    require_component "$FOKUS_RECONCILE"
+    require_component "$AUDIO_RECONCILE"
 
     echo '=== ZENBOOK INPUT VERIFY ==='
     bash "$INPUT_RECONCILE" verify
@@ -63,6 +84,18 @@ verify() {
     echo
     echo '=== OPENBOX GESTURES VERIFY ==='
     bash "$GESTURE_RECONCILE" verify
+
+    echo
+    echo '=== TARGET MODE FILES VERIFY ==='
+    python3 "$FOKUS_RECONCILE" verify
+
+    echo
+    echo '=== OEM SPEAKER TUNING FILES VERIFY ==='
+    python3 "$AUDIO_RECONCILE" verify
+
+    echo
+    echo '=== SMART WI-FI V2 VERIFY ==='
+    python3 "$WIFI_SMART_RECONCILE" verify
     guest_if_enabled verify
 
     echo
