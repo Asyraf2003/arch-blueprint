@@ -309,7 +309,7 @@ BATTERY / POWER IDLE — DEFAULT BOOT
   Perubahan bat bertahan selama boot yang sama, termasuk memulai ulang Openbox.
   Contoh: bat 80 1 .5 ..40; kembali default: bat 100 2 .3 ..30.
 
-OLED PIXEL SHIFT — PILOT
+OLED PIXEL SHIFT — PERMANEN
   oled status
     Status uji API, panel dan translasi; radius ±1 piksel, interval 60 detik.
 
@@ -319,7 +319,8 @@ OLED PIXEL SHIFT — PILOT
   oled on | oled off
     Aktifkan untuk sesi ini setelah uji lulus / hentikan dan pulihkan.
 
-  Awalnya OFF tanpa autostart. eDP-1 saja, satu layar aktif, tanpa scaling/panning.
+  Otomatis setiap startx, tetap aktif di pc ai/default; off manual hanya sesi ini.
+  eDP-1 saja, satu layar aktif, tanpa scaling/panning.
   Adaptasi seluruh output; ASUS asli menggeser wallpaper/ikon dan window terpilih.
   Uji API belum membuktikan kesehatan panel atau pengurangan burn-in.
 
