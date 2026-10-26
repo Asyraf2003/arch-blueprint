@@ -152,6 +152,15 @@ This exact-host reconciler owns touchpad tap-to-click persistence, pinned ASUS N
 
 For the complete accepted host composition, use `bash desired/host/zenbook/reconcile.sh apply` after the canonical CLI batch and native packages are materialized. This includes Smart Wi-Fi V2: fresh reconstruction installs its eight managed assets and enables the login gate automatically; later applies verify the bundle while preserving an explicit manual/recovery hold. The CLI batch supplies the existing `hotspot` coordinator as an owner-only dependency. `dnsmasq`, `iw` and `python-gobject` are listed in the native manifest. NetworkManager retains connection authority; the optimizer starts at user login and native Wi-Fi events, and captive login is launched in the owner desktop session. Follow with `bash desired/host/zenbook/reconcile.sh verify`. See `desired/host/zenbook/wifi-smart/README.md` and `pilot/wifi-smart-v2-report.md` for policy, native proof and physical acceptance limits. Existing guest shared startup and private Wi-Fi profiles remain unchanged.
 
+The opt-in OLED Pixel Shift pilot is a separate, initially OFF bundle. From the
+checkout, `python3 pilot/oled-shift.py install` materializes its owner CLI,
+helper and two user units without starting/enabling them. A new target must run
+`python3 pilot/oled-shift.py native` from its own Openbox terminal before
+`oled on` is accepted. The pilot uses ±1px translation every60seconds, preserves
+the existing `bat`/`pc` idle owners, and is not yet part of the accepted host
+reconciler. See `docs/33-asus-oled-pixel-shift.md` and
+`desired/host/zenbook/oled/README.md` for source evidence, restore and limits.
+
 ### Gate 5b — Retired ChatGPT Desktop (explicit exclusion)
 
 ChatGPT Desktop is **not** a Zenbook reconstruction package after the 2026-10-10 display incident. Do not install AUR `chatgpt-desktop` or vendor `chatgpt-bin`, and do not bootstrap the vendor repository. Keep ChatGPT Web and Codex CLI. Historical evidence: `docs/29-chatgpt-official-arch.md`.
