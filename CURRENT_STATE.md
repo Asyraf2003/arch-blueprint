@@ -1,15 +1,76 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-25
+Updated: 2026-10-26
 Phase: ANDROID ↔ PC RECOVERY / E INSTALLER CONSUMER
-Status: E DATA CONSUMER PROVEN / FIRST-BOOT INPUT HANDOFF ACTIVE / ACTIONS HOLD
+Status: E VERIFIED / LOCAL-CLI PUBLICATION ACTIVE / F VM PREPARATION / ACTIONS HOLD
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — E native consumer wired; first-boot input access next
+### Active boundary — E verified; quota-safe local publication, then F VM preparation
+
+- Progress4/8 closed (50%) while E publication is pending. E code/native input
+  integration is now verified; close E after focused repository publication.
+  F sole guide rewritten but VM fixture/hardware scope still needs completion,
+  then G actual empty VM/Phone and H reverse Android. No main-PC format/reset HP.
+- Operator26October reiterates push, issue and PR from the local terminal, with
+  tests local because Actions quota is exhausted. Native CLI only for publication;
+  [skip ci] is verified against official GitHub skip-workflow documentation and
+  existing push/pull_request triggers. No workflow/account/billing setting change,
+  hosted CI claim, admin bypass or unrelated Blueprint-main promotion.
+- Blueprint runtime74c1d4fc53ccdc3a14d529df0709747fea560737, branch
+  feat/paired-kit-installer-consumer. After read-only review, fixed three P1s:
+  complete opening staging and file delivery publish atomically under hard exit;
+  ISO gets private revision from the validated non-Git view before disk writes;
+  retained pinned packetA pulls without changing newer Phone currentB. Runtime
+  handoff clones publish atomically. The disk-key reader can select retainedA
+  independently of currentB. No physical boot/TPM policy weakened. docs46.
+- Latest local proof: consumer12 PASS (hard-exit partial-copy/stage, empty foreign
+  destination, non-Git ISO preflight, retained reader); native SFTP7 PASS; installer
+  regression207 PASS; all installer Bash syntax/AST/ShellCheck PASS. SFTP and
+  installer rerun because peer/journal/handoff source changed; accepted C8,
+  native Vault7, native account3 and unchanged paired-opening11 reused. Envelope14
+  was rerun once for the earlier inspect/materialization extension and passed.
+- ShellCheck0.11.0 runs from an isolated upstream release under private proof
+  state, not a host package install. Native pacman download failed first on its
+  sandbox user's access to the private cache, then stale mirror404; no package
+  upgraded or database refreshed. Upstream executable/URL/hash recorded privately.
+- Private feat/native-account-recovery: latestlocalffe68a1 (full SHA native Git),
+  runtime pin74c1d4f, Vault pin9d829447b01a393ad712b61fe7ee03bf865b7c9f.
+  Private contract77 PASS. Sole README replaces old raw-secret input/commit flow,
+  preserves existing private network notes without printing/auditing values,
+  covers clone/Phone/native boot-key/provider/retry/restore/Welcome. Seventeen
+  Bash blocks syntax checked. VM prep explicitly pending; not a target claim.
+- Native real kit through latest private ./start plan/check PASS again at pin74c:
+  all owners/assembly/paired CONNECTED, INPUTS=COMPLETE, WORKSTATION=NOT_PROVEN.
+  This developer cache is cloned from local committed objects and remains NOT
+  a GitHub-clone/fresh-VM acceptance claim. Original producer revisions remain
+  snapshot provenance; new consumer/guide revisions are recorded separately.
+- Actual Phone reader publication job phone-pair.ysogebis at8e0c8d1 PASS, reader
+  available and all five cleanup flags TRUE. Explicit actual-secret display was
+  not invoked. phone-boot-reader-proof.json retains this native proof. Earlier
+  actual partial-client job oeu_8mls also PASS; duplicate client copy removed.
+- Vault consumer source9d82944 plus current metadata173e218, worktree
+  ~/projects/vault-paired-consumer. Recovery15 PASS. Producer26aeeea/native owner
+  proof reused. ~/projects/vault remains original published main8560570 with
+  three untracked encrypted backups preserved; no active-service/data apply.
+- F/G preparation concrete gaps from review: ISO requires model UM3406GA;
+  SSH/keyring use an endswith suffix, so the old UM3406GA-VM-TEST fixture fails
+  those consumers. A software fixture must identify itself explicitly and keep
+  hardware unavailable, without claiming physical PASS. Cached native QEMU11.1.2
+  currently exposes display=none only and lacks usb-host; required UI/USB modules
+  must be provided in isolated tools before actual Phone passthrough/user login.
+  KVM accessible, cached swtpm0.10.2 works. Prefer4GiB/2vCPU for host headroom.
+  Historical VM disks/NVRAM/TPM/journals remain untouched; no new VM launched.
+- NEXT: finish focused local issue/push/PR/merge under no-Actions annotations,
+  preserving producer Git history (merge, not squash). Blueprint targets
+  fix/zenbook-caption-latency; private/Vault target main. Then finish the bounded
+  software-VM fixture/guide and execute G. Only actual device/account actions
+  need a side quest. No manual action is currently pending for the operator.
+
+### Previous checkpoint — E native consumer wired; first-boot input access next
 
 - Progress4/8 stages closed (50%). D real PC/Phone remains CLOSED. E now has
   native five-owner input/plan proof, but first-boot access for the generated
