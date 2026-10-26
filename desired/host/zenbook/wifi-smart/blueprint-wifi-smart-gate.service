@@ -1,5 +1,5 @@
 [Unit]
-Description=Gate extra Wi-Fi evaluation to the approved peer group
+Description=Gate bounded evaluation to active saved Wi-Fi
 
 [Service]
 Type=oneshot

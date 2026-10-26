@@ -85,7 +85,8 @@ def apply():
         safe(path)
         if path.exists() and (not known or known['after'].get(str(path))!=sha(path.read_bytes())):
             raise RuntimeError('existing file/drift not owned: '+str(path))
-    ast.parse((HERE/'helper').read_text())
+    for name in ('helper','portal'):ast.parse((HERE/name).read_text())
+    json.loads((HERE/'policy.json').read_text())
     backup=Path(tempfile.mkdtemp(prefix='backup.',dir=STATE));before=[]
     for index,(path,data,mode) in enumerate(files):
         record=dict(path=str(path),file=str(index),mode=path.stat().st_mode&0o777 if path.exists() else None)

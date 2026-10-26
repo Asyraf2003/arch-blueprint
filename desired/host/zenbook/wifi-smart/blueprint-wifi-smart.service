@@ -1,5 +1,5 @@
 [Unit]
-Description=Evaluate the approved Wi-Fi peer group once
+Description=Evaluate trusted saved Wi-Fi once
 
 [Service]
 Type=oneshot

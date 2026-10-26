@@ -1,5 +1,5 @@
 [Unit]
-Description=Bounded checks only while the approved Wi-Fi peer group is active
+Description=Adaptive Wi-Fi checks while a saved Wi-Fi connection is active
 
 [Timer]
 OnActiveSec=60

@@ -13,6 +13,7 @@ sys.dont_write_bytecode=True
 ROOT=Path(__file__).resolve().parents[1]
 loader=importlib.machinery.SourceFileLoader('deploy',str(ROOT/'desired/host/zenbook/wifi-smart/reconcile.py'))
 spec=importlib.util.spec_from_loader(loader.name,loader);d=importlib.util.module_from_spec(spec);loader.exec_module(d)
+canonical_payloads=d.payloads
 
 
 class Deployment(unittest.TestCase):
@@ -70,6 +71,35 @@ class Deployment(unittest.TestCase):
             apply.assert_not_called();enable.assert_not_called()
         self.files[1][0].write_bytes(b'foreign')
         with self.assertRaises(RuntimeError):d.reconstruct()
+
+    def test_v2_keeps_existing_eight_file_deployment_boundary(self):
+        files=canonical_payloads()
+        self.assertEqual(len(files),8)
+        self.assertEqual({path.name for path,_,_ in files},{
+            'helper','portal','policy.json','blueprint-wifi-smart.service',
+            'blueprint-wifi-smart.timer','blueprint-wifi-smart-gate.service',
+            'blueprint-wifi-portal.service','80-blueprint-wifi-smart'})
+
+    def test_receipted_version_upgrade_can_restore_exact_previous_bytes(self):
+        d.apply()
+        new=[(path,data+b'-v2',mode) for path,data,mode in self.files]
+        with patch.object(d,'payloads',return_value=new):
+            d.apply();receipt=json.loads((d.STATE/'latest.json').read_text())
+            d.verify()
+            d.rollback(receipt['backup'])
+        for path,data,_ in self.files:self.assertEqual(path.read_bytes(),data)
+
+    def test_bad_portal_source_or_policy_is_rejected_before_payload_writes(self):
+        source=self.root/'source';source.mkdir()
+        for name,text in (('helper','pass'),('portal','broken syntax !'),('policy.json','{}')):
+            (source/name).write_text(text)
+        with patch.object(d,'HERE',source),patch.object(d,'write') as write:
+            with self.assertRaises(SyntaxError):d.apply()
+            write.assert_not_called()
+            (source/'portal').write_text('pass')
+            (source/'policy.json').write_text('invalid json')
+            with self.assertRaises(ValueError):d.apply()
+            write.assert_not_called()
 
 
 if __name__=='__main__':unittest.main()

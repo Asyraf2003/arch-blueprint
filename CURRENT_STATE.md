@@ -1,6 +1,22 @@
 # CURRENT_STATE — Personal Arch v2
 
-## WiFi Portal v1 completion slice — source staged, NOT YET LIVE (2026-10-22)
+## Smart Wi-Fi V2 — source implemented, no live rollout (2026-10-26)
+
+- GOAL / PHASE: operator-requested performance-first, trust-gated adaptive Wi-Fi increment on `feat/zenbook-smart-wifi-v2`. Source implementation and offline validation are complete. The broader reconstruction goal and accepted live baseline remain in force.
+- FACT / DECISIONS: policy V2 permits eligible saved infrastructure/autoconnect profiles across SSIDs, including healthy selection. Trust precedes ranking: native AP/profile security compatibility, RSN/SAE or CA/domain-validated TLS enterprise authentication; open/OWE requires explicit SSID+BSSID approval. WPA1-only/WEP and ambiguous compatible profiles are excluded. No live NM profile/security setting was changed.
+- FACT: ranking combines separately labelled Internet download/upload history or conservative link estimates, normalized radio quality/frequency, signal stability and connection reliability. Internet samples are explicit operator imports (`helper record-throughput DOWN UP`), bounded/expired and isolated by UUID/BSSID/security/profile hash; no automatic speedtest or interface-counter claim of WAN speed. A measured healthy network is not displaced by an unmeasured PHY promise.
+- FACT: dispatcher gate triggers bounded evaluation; stable healthy evaluation backs off to 300s, degraded checks to 60s, with existing freshness/scan budgets. Portal episodes journal one automatic browser attempt before launch, retain deduplication through unknown states, revalidate on reconnect/transition/expiry, and end on FULL. Explicit manual retry and activation-scoped skip remain. Portal locks discard stale evaluation/validation/confirmation before login recovery. Failed NM checks do not refresh the FULL cache.
+- PRESERVED: manual/radio ownership, settling, two fresh confirmations, 300s cooldown, original profile-wide 900s failure backoff, bounded rollback and hotspot coordination. V1 policy behavior, V1 backoff state and portal-marker rollback compatibility have fixtures. The reconciler still owns exactly eight files; guarded rollout/upgrade scripts and live CLI/Openbox sources were not changed.
+- FACT / OWNERSHIP HARDENING: regression fixtures demonstrated that UUID-only recovery could accept a manual reactivation of the same saved profile. Saved-profile activation now uses libnm's returned ActiveConnection path, journals it before waiting for association/IP, and shares a 25-second request/completion budget. Target/restore activation, BSSID/security and profile identity are rechecked after Internet validation and hotspot restoration. Manual same-UUID reactivation, edited/missing profiles and unknown target activation ownership refuse blind recovery. No live activation was performed.
+- PROOF: **145 offline tests PASS**: Wi-Fi policy/recovery 29, V2 56, portal 26, deployment 10, rollout 4, upgrade 5, hotspot 15. Python/JSON/Bash syntax and `git diff --check` PASS. Installed libnm API surface, including saved-profile activation/ActiveConnection APIs, checked without constructing an NM client; this is not runtime network proof. CI now includes all Wi-Fi fixture suites.
+- GAP / RISKS: no physical V2 handover, captive website/login/expiry, failed-candidate restoration, hotspot-ON, sleep/resume or next-boot proof. No automatic endpoint-aware WAN measurement; link estimates remain heuristics. Connectivity retains the existing per-device IPv4 NM contract and depends on native checker configuration. Review trust pins/blocklist and saved metered hotspots before rollout; healthy selection can choose an eligible saved hotspot.
+- LATEST AUTHORIZATION: operator subsequently requested commit/push plus PR and issue publication through local CLI because the GitHub connector is limited. This supersedes only the original no-push restriction. Live changes, deployment, merge and changes to other worktrees remain prohibited. Local `gh` requests failed to connect; a diagnostic authenticated curl subprocess reported DNS resolution failure, so the CLI auth-status "invalid token" message does not yet establish an invalid credential. No credential was printed or added to Git.
+- NEXT VALID STEP: finish local publication and record its actual result. Before any separately authorized guarded live trial, review eligible saved-profile/trust policy and existing eight-file deployment drift/recovery artifacts. Existing rollout snapshots below remain recovery evidence and were not touched.
+
+The sections below retain prior live baseline and rollout evidence; their dated
+source-status statements are historical context, not the V2 implementation status.
+
+## Prior WiFi Portal v1 completion checkpoint (2026-10-22)
 
 - Operator proved first portal deployment: `WIFI_PORTAL_ROLLOUT=PASS`, WiFi Smart reenabled, 8-file managed bundle verified. Snapshot: `~/.local/state/arch-blueprint/wifi-portal-rollout/backup-rk1el1k_`; native bundle backup `~/.local/state/arch-blueprint/wifi-smart/deploy/backup.1f9w0b7c`. Do not overwrite this rollback evidence.
 - Operator proved a live `FULL` case: `nmcli networking connectivity check` was `full`, `wifi portal` printed the HTTP link, user service `Result=success`/`ExecMainStatus=0`, no unnecessary browser launch. No physical captive website/login proof yet.
@@ -9,7 +25,7 @@
 - Only the original physical `FULL` portal-service proof and initial 29+4 source fixtures have been observed. The new failover, skip, boot/wake, browser-on-portal and rollback behavior are **not physically proven**. Keep experimental branch separate from GREEN until checked.
 
 
-## Captive portal Wi-Fi work (2026-10-22) — EXPERIMENT ONLY
+## Prior captive portal Wi-Fi checkpoint (2026-10-22)
 
 - Operator approved an event-driven, CLI-first captive portal interface using NetworkManager, normal Brave tabs, Dunst fallback and a clickable CLI URL; do not touch ordinary browser tabs.
 - While a Wi-Fi connection is in `PORTAL`, prevent Wi-Fi Smart handover. Do not impose a login timeout. After successful login, reevaluate with fresh evidence. Manual cancellation, cross-saved-profile failover and metered hotspot fallback are additional accepted requirements, not yet implemented.
@@ -17,6 +33,8 @@
 - Experiment branch `feat/zenbook-wifi-portal-v1` builds on `feat/zenbook-wifi-smartconnect`, retaining the group's prior behavior. Operator ran `tests/test-wifi-smart.py`: **18 tests, OK** after the PORTAL interlock change. This does not establish physical handover correctness.
 - New portal worker/service, dispatcher event hook, `wifi portal` CLI, Openbox session check and fixture tests are staged on the experiment branch; **tests for these additions and live behavior have not yet been proven**. Do not apply to the live machine before source tests, guarded drift comparison, and planned rollback. The live `~/bin/wifi` has a previously hand-edited portal handler and unused watcher command that differ from canonical; do not silently overwrite those differences.
 
+
+## Historical baseline checkpoint (2026-10-16)
 
 Updated: 2026-10-16
 Phase: FIRST FRESH RECONSTRUCTION / OPERATOR-TESTED FEATURE ITERATIONS

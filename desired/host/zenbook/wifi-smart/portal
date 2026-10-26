@@ -53,9 +53,11 @@ def wifi_status():
 
 def refresh_connectivity():
     # Ask NetworkManager to refresh its own connectivity assessment; no custom HTTP probe.
-    subprocess.run(["nmcli", "networking", "connectivity", "check"],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                   timeout=8, check=False)
+    result = subprocess.run(["nmcli", "networking", "connectivity", "check"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            timeout=8, check=False)
+    if result.returncode:
+        raise RuntimeError("NetworkManager connectivity validation failed")
 
 
 def launch_browser():
@@ -65,18 +67,17 @@ def launch_browser():
         return False
     # A transient user service keeps Brave outside this short-lived worker's cgroup.
     # Type=exec verifies successful exec, not actual page rendering/login success.
-    for attempt in (1, 2):
-        unit = f"blueprint-portal-browser-{os.getpid()}-{attempt}"
-        try:
-            result = subprocess.run(
-                [runner, "--user", "--quiet", "--collect", "--property=Type=exec",
-                 "--unit=" + unit, "--", brave, "--new-tab", URL],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                timeout=7, check=False)
-            if result.returncode == 0:
-                return True
-        except (OSError, subprocess.TimeoutExpired):
-            pass
+    # A timed-out launch might already have opened a tab: never retry blindly.
+    unit = f"blueprint-portal-browser-{os.getpid()}"
+    try:
+        result = subprocess.run(
+            [runner, "--user", "--quiet", "--collect", "--property=Type=exec",
+             "--unit=" + unit, "--", brave, "--new-tab", URL],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=7, check=False)
+        return result.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        pass
     return False
 
 
@@ -100,34 +101,82 @@ def state_paths():
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     if root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
         raise RuntimeError("portal runtime directory must be private")
+    for name in ("state.json", "state.tmp", "lock", "skip.json", "skip.tmp"):
+        if (root / name).is_symlink():
+            raise RuntimeError("unsafe portal state")
     return root / "state.json", root / "lock"
+
+
+def read_state(path):
+    try:
+        data = json.loads(path.read_text()) if path.exists() else {}
+        if isinstance(data, dict) and "validated_key" in data:
+            data["key"] = data.pop("validated_key")
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(path, data):
+    temp = path.with_suffix(".tmp")
+    if temp.is_symlink():
+        raise RuntimeError("unsafe temporary portal state")
+    if data.get("state") and not data.get("attempted") and "key" in data:
+        # V1 interprets any `key` as a successful open. Cache validation under
+        # another field until an attempt, keeping a source rollback compatible.
+        data = dict(data)
+        data["validated_key"] = data.pop("key")
+    temp.write_text(json.dumps(data) + "\n")
+    temp.chmod(0o600)
+    temp.replace(path)
+
+
+def clock():
+    return time.clock_gettime(time.CLOCK_BOOTTIME)
 
 
 def event():
     statefile, lockfile = state_paths()
     with lockfile.open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        current = None
-        for attempt in range(3):
-            refresh_connectivity()
-            current = wifi_status()
-            if current is None or current["state"] in ("portal", "full"):
-                break
-            if attempt < 2:
-                time.sleep(1)
-
+        previous = read_state(statefile)
+        current = wifi_status()
+        now = clock()
+        policy = json.loads(Path(__file__).with_name("policy.json").read_text())
+        interval = (policy.get("evaluation", {}).get("connectivity_ttl_seconds", 300)
+                    if current and current["state"] == "full" else 60)
+        changed = current and any(previous.get(k) != current[k] for k in ("key", "state"))
+        due = changed or not 0 <= now - previous.get("checked", -100000) < interval
+        if current and due:
+            for attempt in range(3):
+                refresh_connectivity()
+                current = wifi_status()
+                if current is None or current["state"] in ("portal", "full"):
+                    break
+                if attempt < 2:
+                    time.sleep(1)
         skipped = statefile.with_name("skip.json")
-        if skipped.is_symlink():
-            raise RuntimeError("unsafe portal skip state")
         if current is None:
             statefile.unlink(missing_ok=True)
             skipped.unlink(missing_ok=True)
             return
+        if previous.get("key") != current["key"]:
+            previous = {}
+        elif "state" not in previous:
+            previous = dict(previous, attempted=True)
+        # Retain the attempted marker across transient unknown/limited states.
+        # A verified FULL transition ends the episode, even on the same activation.
+        saved = dict(previous, key=current["key"], state=current["state"],
+                     checked=now if due else previous.get("checked", now))
         if current["state"] == "full":
-            statefile.unlink(missing_ok=True)
+            save_state(statefile, {"key": current["key"], "state": "full", "checked": now if due else saved["checked"]})
             skipped.unlink(missing_ok=True)
             return
+        # Old activation skip markers cannot authorize failover on a new one.
+        if skipped.exists() and read_state(skipped).get("key") != current["key"]:
+            skipped.unlink()
         if current["state"] != "portal":
+            save_state(statefile, saved)
             return
         if skipped.exists():
             try:
@@ -135,28 +184,42 @@ def event():
             except (OSError, ValueError):
                 skip_key = None
             if skip_key == current["key"]:
+                save_state(statefile, saved)
                 print("WIFI_PORTAL=MANUALLY_SKIPPED")
                 return
             skipped.unlink(missing_ok=True)
-        try:
-            previous = json.loads(statefile.read_text()) if statefile.exists() else {}
-        except (OSError, ValueError):
-            previous = {}
-        if previous.get("key") == current["key"]:
+        # Also honor the legacy successful-open marker when upgrading in place.
+        if previous.get("attempted"):
+            save_state(statefile, dict(saved, attempted=True))
             print("WIFI_PORTAL=ALREADY_OPENED")
             return
         if not os.environ.get("DISPLAY"):
+            save_state(statefile, saved)
             print("WIFI_PORTAL=NO_GUI_SESSION")
             return
+        # Journal before launching: worker death/duplicate events cannot open
+        # multiple automatic tabs. An explicit `wifi portal open` can retry.
+        save_state(statefile, dict(saved, attempted=True))
         if not launch_browser():
             notify_failure()
             print("WIFI_PORTAL=BROWSER_FAILED; run wifi portal")
             return
-        temp = statefile.with_suffix(".tmp")
-        temp.write_text(json.dumps({"key": current["key"]}) + "\n")
-        temp.chmod(0o600)
-        temp.replace(statefile)
         print("WIFI_PORTAL=OPEN_REQUESTED")
+
+
+def open_login():
+    portal_link()
+    statefile, lockfile = state_paths()
+    with lockfile.open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        refresh_connectivity()
+        current = wifi_status()
+        if current and current["state"] == "portal":
+            statefile.with_name("skip.json").unlink(missing_ok=True)
+            save_state(statefile, dict(current, checked=clock(), attempted=True))
+        if not launch_browser():
+            notify_failure()
+            raise RuntimeError("Brave launch failed; use the printed URL")
 
 
 def skip():
@@ -195,10 +258,7 @@ def main(argv):
     if argv == ["link"]:
         portal_link()
     elif argv == ["open"]:
-        portal_link()
-        if not launch_browser():
-            notify_failure()
-            raise RuntimeError("Brave launch failed; use the printed URL")
+        open_login()
     elif argv == ["skip"]:
         skip()
     elif argv == ["event"]:

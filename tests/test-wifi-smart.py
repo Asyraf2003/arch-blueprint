@@ -17,8 +17,10 @@ ROOT=Path(__file__).resolve().parents[1]
 loader=importlib.machinery.SourceFileLoader('smart',str(ROOT/'desired/host/zenbook/wifi-smart/helper'))
 spec=importlib.util.spec_from_loader(loader.name,loader);h=importlib.util.module_from_spec(spec);loader.exec_module(h)
 POLICY=json.loads((ROOT/'desired/host/zenbook/wifi-smart/policy.json').read_text())
-OLD=dict(uuid='old',active_path='/old/1',signal=75,frequency=2412,bssid='02:00:00:00:00:01',device='wlan0',group='home')
-NEW=dict(uuid='new',path='/ap/2',signal=70,frequency=5805,bssid='02:00:00:00:00:02')
+OLD=dict(uuid='old',active_path='/old/1',signal=75,frequency=2412,bssid='02:00:00:00:00:01',device='wlan0',group='home',
+         trusted=True,security='wpa-psk|1|0|256',profile_hash='old-hash')
+NEW=dict(uuid='new',path='/ap/2',signal=70,frequency=5805,bssid='02:00:00:00:00:02',
+         trusted=True,security='wpa-psk|1|0|256',profile_hash='new-hash')
 
 
 class HS:
@@ -34,6 +36,7 @@ class HS:
 
 class Native:
     def __init__(self):
+        self.policy=POLICY
         self.link=copy.deepcopy(OLD);self.peers=[copy.deepcopy(OLD),copy.deepcopy(NEW)]
         self.hs=HS();self.calls=[];self.fail=None;self.scan_time=1000000;self.good=True;self.portal_active=False;self.portal_on_new=False
     def current(self):return copy.deepcopy(self.link)
@@ -47,10 +50,13 @@ class Native:
     def portal(self):return self.portal_active or (self.portal_on_new and self.connection_uuid()=='new')
     def refresh_connectivity(self):self.calls.append('refresh_connectivity')
     def identity(self,uuid):return uuid+'-hash'
+    def target_valid(self,target):return target.get('trusted',False)
     def connection_uuid(self):return self.link['uuid'] if self.link else None
-    def activate(self,uuid,bssid=None):
+    def activate(self,uuid,bssid=None,started=None):
         self.calls.append(('activate',uuid))
         self.link=copy.deepcopy(OLD if uuid=='old' else {**OLD,**NEW,'active_path':'/new/2'})
+        if uuid=='old':self.link['active_path']='/old/restored'
+        if started:started(self.link['active_path'])
         if self.fail=='partial' and uuid=='new':raise h.Unavailable('partial activation')
         if self.fail=='foreign' and uuid=='new':self.link['uuid']='manual';raise h.Unavailable('manual choice')
     def internet(self,uuid):
@@ -67,6 +73,7 @@ class Smart(unittest.TestCase):
         env=patch.dict(os.environ,{'XDG_STATE_HOME':temp.name,'XDG_RUNTIME_DIR':temp.name})
         env.start();self.addCleanup(env.stop)
         self.store=h.Store();self.state=self.store.load();self.n=Native()
+        self.state['validation']=dict(key=h.evidence_key(OLD)+'|'+OLD['active_path'],at=1000,status='full')
 
     def choose(self,current=OLD,peers=None,now=1000,scan=1000000,healthy=True):
         return h.choose(current,peers or [NEW],self.state,now,scan,POLICY,healthy)
@@ -193,12 +200,13 @@ class Smart(unittest.TestCase):
             h.gate(self.n)
         self.assertEqual(run.call_args.args[0],['systemctl','--user','stop',h.TIMER])
 
-    def test_healthy_non_group_wifi_never_scans_or_handover(self):
+    def test_healthy_non_group_wifi_can_confirm_saved_alternative(self):
         self.n.link['group']=None
         self.state.update(observed_uuid='old',observed_active_path='/old/1',settle_until=0)
         with patch.object(h,'clock',return_value=1000):
             h.tick(self.n,self.store,self.state,POLICY)
-        self.assertEqual(self.n.calls,[])
+        self.assertIn(('candidates',False),self.n.calls)
+        self.assertNotIn(('activate','new'),self.n.calls)
 
     def test_offline_non_group_wifi_uses_all_saved_candidate_mode(self):
         self.n.link['group']=None;self.n.good=False
@@ -255,7 +263,8 @@ class Smart(unittest.TestCase):
         self.n.link['group']=None
         with patch.object(h.subprocess,'run') as run:
             h.gate(self.n)
-        self.assertEqual(run.call_args.args[0],['systemctl','--user','start',h.TIMER])
+        self.assertEqual(run.call_args_list[0].args[0],['systemctl','--user','start',h.TIMER])
+        self.assertEqual(run.call_args_list[1].args[0],['systemctl','--user','--no-block','start','blueprint-wifi-smart.service'])
 
     def test_backup_excludes_autoconnect_off_ap_profiles_and_ambiguous_ssids(self):
         class Obj:
@@ -264,6 +273,7 @@ class Smart(unittest.TestCase):
             def __init__(self,uuid,ssid,autoconnect=True,mode='infrastructure'):
                 self.uuid=uuid;self.ssid=ssid;self.autoconnect=autoconnect;self.mode=mode
             def get_uuid(self):return self.uuid
+            def get_setting_wireless_security(self):return Obj(get_key_mgmt=lambda:'wpa-psk',get_num_protos=lambda:0)
             def get_setting_connection(self):return Obj(props=Obj(autoconnect=self.autoconnect))
             def get_setting_wireless(self):
                 return Obj(props=Obj(mode=self.mode),
@@ -276,6 +286,10 @@ class Smart(unittest.TestCase):
             def get_strength(self):return 80
             def get_frequency(self):return 2412
             def get_bssid(self):return '02:00:00:00:00:01'
+            def get_flags(self):return 1
+            def get_wpa_flags(self):return 0
+            def get_rsn_flags(self):return 256
+            def get_max_bitrate(self):return 144000
         connections=[
             Connection('approved','Allowed'),
             Connection('disabled','NeverAuto',autoconnect=False),
@@ -285,6 +299,7 @@ class Smart(unittest.TestCase):
         ]
         native=h.Native.__new__(h.Native)
         native.policy=POLICY
+        native.identity=lambda ident:ident+'-hash'
         native.client=Obj(get_connections=lambda:connections)
         native.device=Obj(
             get_available_connections=lambda:connections,

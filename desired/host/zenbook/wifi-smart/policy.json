@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "groups": {
     "home": [
       "Wifi deket",
@@ -13,5 +13,22 @@
   "switch_cooldown_seconds": 300,
   "failure_backoff_seconds": 900,
   "minimum_signal": 35,
-  "advantage": 15
+  "advantage": 15,
+  "trust": {
+    "blocked_ssids": [],
+    "open_bssids": []
+  },
+  "performance": {
+    "download_weight": 0.65,
+    "minimum_gain_ratio": 0.20,
+    "minimum_gain_mbps": 3,
+    "history_max_age_seconds": 604800,
+    "max_history_entries": 128
+  },
+  "evaluation": {
+    "healthy_interval_seconds": 300,
+    "degraded_interval_seconds": 60,
+    "signal_change": 10,
+    "connectivity_ttl_seconds": 300
+  }
 }
