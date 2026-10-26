@@ -208,8 +208,13 @@ def prepare(code, repo=ROOT, *, fetch_phone=True, base=None, vault_source=None):
         kit.require(fetch_phone, 'RECOVERY_PHONE_REQUIRED')
         result = subprocess.run([sys.executable, '-B', str(repo / 'scripts/installer/recovery_phone.py'),
                                  '--profile', str(code / PROFILE)], capture_output=True)
-        kit.require(result.returncode == 0 and b'PHONE_JOB_RESULT=PASS\n' in result.stdout,
-                    'RECOVERY_PHONE_FAILED')
+        if result.returncode or b'PHONE_JOB_RESULT=PASS\n' not in result.stdout:
+            for tag in ('PHONE_USB_AUTHORIZATION_REQUIRED', 'SELECTED_USB_DEVICE_UNAVAILABLE',
+                        'TERMUX_FOREGROUND_REQUIRED', 'TERMUX_USER0_UNAVAILABLE', 'PHONE_HOST_CHANGED',
+                        'PHONE_SELECTED_KIT_MISSING', 'PHONE_ACTIVE_USER_MISMATCH'):
+                if ('RECOVERY_PHONE=FAIL (' + tag + ')').encode() in result.stderr:
+                    raise kit.KitError(tag)
+            raise kit.KitError('RECOVERY_PHONE_FAILED')
         receipt = kit.current(store)
     kit.require(receipt is not None and receipt['archive_sha256'] == profile['kit']['sha256'],
                 'RECOVERY_KIT_NOT_AVAILABLE')
@@ -394,6 +399,11 @@ if __name__ == '__main__':
             print('RECOVERY_INPUTS=VERIFIED')
         else:
             print('RECOVERY_INPUTS=' + str(prepare(args.code, fetch_phone=not args.local_only)))
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-        print('RECOVERY_INPUTS=FAILED (selected kit/code required; values withheld)', file=sys.stderr)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        # Fixed protocol tags only; native/provider diagnostic bodies stay private.
+        allowed = {'PHONE_USB_AUTHORIZATION_REQUIRED', 'SELECTED_USB_DEVICE_UNAVAILABLE',
+                   'TERMUX_FOREGROUND_REQUIRED', 'TERMUX_USER0_UNAVAILABLE', 'PHONE_HOST_CHANGED',
+                   'PHONE_SELECTED_KIT_MISSING', 'PHONE_ACTIVE_USER_MISMATCH', 'RECOVERY_PHONE_REQUIRED'}
+        tag = str(error) if isinstance(error, kit.KitError) and str(error) in allowed else 'FAILED'
+        print('RECOVERY_INPUTS=' + tag + ' (values withheld)', file=sys.stderr)
         raise SystemExit(1)

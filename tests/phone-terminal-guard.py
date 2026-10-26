@@ -5,7 +5,8 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/installer'))
-from recovery_phone import termux_foreground, termux_processes
+from recovery_phone import termux_foreground, termux_processes, usb_readiness
+from recovery_kit import KitError
 
 
 class PhoneTerminalGuard(unittest.TestCase):
@@ -30,6 +31,15 @@ class PhoneTerminalGuard(unittest.TestCase):
 
     def test_malformed_rows_and_command_arguments_are_not_shell_evidence(self):
         self.assertEqual(termux_processes('UID PID PPID CMD\n10201 3 2 bash private-argument\n10201 nope 2 bash\n10201 3 nope bash\n',10201),[])
+
+    def test_usb_authorization_selects_only_the_requested_device_without_provider_bodies(self):
+        usb_readiness(b'List of devices attached\nselected device\nother unauthorized\n', 'selected')
+        for text, tag in ((b'selected unauthorized\n', 'PHONE_USB_AUTHORIZATION_REQUIRED'),
+                          (b'other device\n', 'SELECTED_USB_DEVICE_UNAVAILABLE'),
+                          (b'selected offline\n', 'SELECTED_USB_DEVICE_UNAVAILABLE'),
+                          (b'selected device\nselected device\n', 'SELECTED_USB_DEVICE_AMBIGUOUS')):
+            with self.subTest(tag=tag), self.assertRaisesRegex(KitError, '^'+tag+'$'):
+                usb_readiness(text, 'selected')
 
 
 if __name__=='__main__':unittest.main(verbosity=2)

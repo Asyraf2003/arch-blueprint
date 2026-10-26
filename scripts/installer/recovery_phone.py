@@ -81,6 +81,15 @@ def public_code(destination):
     return revision, kit.sha(destination)
 
 
+def usb_readiness(output, serial):
+    states = [line.split()[1] for line in output.decode().splitlines()
+              if len(line.split()) >= 2 and line.split()[0] == serial]
+    kit.require(len(states) <= 1, 'SELECTED_USB_DEVICE_AMBIGUOUS')
+    state = states[0] if states else 'absent'
+    kit.require(state != 'unauthorized', 'PHONE_USB_AUTHORIZATION_REQUIRED')
+    kit.require(state == 'device', 'SELECTED_USB_DEVICE_UNAVAILABLE')
+
+
 def source_owner_metadata(profile):
     """Read only the already selected Vault/input owners, never provider env."""
     result = {}
@@ -234,6 +243,26 @@ def main():
         while not hp['owned_port'](adb_server.pid, adb_port):
             kit.require(adb_server.poll() is None and time.monotonic() < deadline, 'OWNED_ADB_UNAVAILABLE')
             time.sleep(.1)
+        usb_deadline = time.monotonic() + 120
+        announced = False
+        while True:
+            try:
+                usb_readiness(good(['adb', 'devices'], env=env), serial)
+                break
+            except kit.KitError as error:
+                if str(error) not in ('PHONE_USB_AUTHORIZATION_REQUIRED', 'SELECTED_USB_DEVICE_UNAVAILABLE'):
+                    raise
+                kit.require(time.monotonic() < usb_deadline, str(error))
+                if not announced:
+                    # A nested consumer captures provider output; this bounded
+                    # native-device instruction must still reach its owner now.
+                    try:
+                        with open('/dev/tty', 'w') as terminal:
+                            terminal.write('PHONE_ACTION: hubungkan HP ke target/VM, buka kunci dan izinkan USB debugging komputer ini; menunggu120detik.\n')
+                    except OSError:
+                        pass
+                    announced = True
+                time.sleep(.5)
         kit.require(adb('get-state').strip() == b'device', 'SELECTED_USB_DEVICE_UNAVAILABLE')
         kit.require(adb('shell', 'am', 'get-current-user').strip() == b'0', 'PHONE_ACTIVE_USER_MISMATCH')
         packages = adb('shell', 'cmd', 'package', 'list', 'packages', '-U', '--user', '0', 'com.termux')
