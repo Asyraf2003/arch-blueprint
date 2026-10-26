@@ -71,11 +71,16 @@ tpm_enroll() {
     device=$(sudo cryptsetup status cryptroot | awk '/^[[:space:]]*device:/ {print $2; exit}')
     [[ -b $device ]] || fail 'Cannot identify the active encrypted root partition'
     [[ $(sudo blkid -s TYPE -o value "$device") == crypto_LUKS ]] || fail 'Refusing non-LUKS TPM enrollment'
-    printf 'The existing LUKS opening input remains available in your private recovery snapshot.\n'
-    local ok
-    read -r -p 'Type TPM to enroll the current encrypted root for automatic unlock: ' ok
-    [[ $ok == TPM ]] || fail 'TPM enrollment was not authorized'
-    sudo python3 "$REPO/scripts/installer/bootstrap.py" enroll "${ARCH_BLUEPRINT_CREDENTIALS_DIR:-$HOME/projects/arch-credentials}" "$device"
+    local credentials=${ARCH_BLUEPRINT_CREDENTIALS_DIR:-$HOME/projects/arch-credentials}
+    if [[ -f $credentials/recovery-view.json ]]; then
+        sudo python3 "$REPO/scripts/installer/paired_boot.py" finish "$credentials" "$device"
+    else
+        printf 'The existing LUKS opening input remains available in your private recovery snapshot.\n'
+        local ok
+        read -r -p 'Type TPM to enroll the current encrypted root for automatic unlock: ' ok
+        [[ $ok == TPM ]] || fail 'TPM enrollment was not authorized'
+        sudo python3 "$REPO/scripts/installer/bootstrap.py" enroll "$credentials" "$device"
+    fi
     sudo cryptsetup luksDump "$device" | grep -q systemd-tpm2 || fail 'TPM token missing after enrollment'
     cat /proc/sys/kernel/random/boot_id > "$STATE/tpm-enrollment-boot-id"
     done_step tpm

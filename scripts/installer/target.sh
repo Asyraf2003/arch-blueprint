@@ -61,10 +61,12 @@ PRESET
 done
 say 'Generate/sign UKIs with native sbctl and mkinitcpio lifecycle'
 if [[ ! -e /var/lib/sbctl/keys/db/db.key ]]; then sbctl create-keys; fi
+python3 "$SOURCE/scripts/installer/paired_boot.py" config "$ROOT_STATE/credentials"
 mkinitcpio -P
 [[ -s /boot/EFI/Linux/arch-linux.efi && -s /boot/EFI/Linux/arch-linux-lts.efi ]] || exit 4
 sbctl sign -s /boot/EFI/Linux/arch-linux.efi
 sbctl sign -s /boot/EFI/Linux/arch-linux-lts.efi
+python3 "$SOURCE/scripts/installer/paired_boot.py" enroll "$ROOT_STATE/credentials" "$LUKS"
 if [[ ! -f $ROOT_STATE/secureboot-enrolled ]]; then
     [[ $(efi_flag SetupMode) == 1 ]] || { echo 'Firmware left Setup Mode without an enrollment checkpoint; inspect keys before resume' >&2; exit 5; }
     python3 "$SOURCE/scripts/installer/runtime.py" firmware-defaults || {
