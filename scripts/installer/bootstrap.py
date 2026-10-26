@@ -169,9 +169,13 @@ def handoff(folder, repo=REPO):
     safe(cache)
     if not cache.exists():
         cache.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        native(['git', 'clone', '--no-local', '--no-checkout', '--', str(repo), str(cache)])
-        git(cache, 'remote', 'set-url', 'origin', BLUEPRINT_URL)
-        git(cache, 'checkout', '--detach', git(repo, 'rev-parse', 'HEAD'))
+        with tempfile.TemporaryDirectory(prefix='.runtime-handoff-', dir=cache.parent) as temporary:
+            copied = Path(temporary) / 'runtime'
+            native(['git', 'clone', '--no-local', '--no-checkout', '--', str(repo), str(copied)])
+            git(copied, 'remote', 'set-url', 'origin', BLUEPRINT_URL)
+            git(copied, 'checkout', '--detach', git(repo, 'rev-parse', 'HEAD'))
+            import recovery_consumer
+            recovery_consumer.publish_directory(copied, cache)
     if (git(cache, 'remote', 'get-url', 'origin') != BLUEPRINT_URL
             or git(cache, 'rev-parse', 'HEAD') != git(repo, 'rev-parse', 'HEAD')
             or git(cache, 'status', '--porcelain')):
@@ -262,6 +266,8 @@ def main(args):
     try:
         if len(args) == 2 and args[0] == 'check':
             validate(Path(args[1]))
+        elif len(args) == 2 and args[0] == 'revision':
+            print(validate(Path(args[1])))
         elif len(args) == 3 and args[0] == 'stage':
             stage(Path(args[1]), Path(args[2]))
         elif len(args) == 2 and args[0] == 'handoff':

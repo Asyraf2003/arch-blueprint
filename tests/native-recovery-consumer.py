@@ -173,6 +173,75 @@ class Consumer(owners.InputOwners):
         bootstrap.stage(target, view, ROOT)
         self.assertTrue((target / 'var/lib/arch-blueprint-install/recovery-openings/device-v1/manifest.json').is_file())
 
+    def test_power_loss_during_opening_stage_leaves_no_partial_final_directory(self):
+        view = self.prepare()
+        destination = self.root / 'new-openings'
+        driver = '''import os,sys
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+import recovery_consumer as c
+native=c.paired.publish
+def interrupted(*args,**kwargs):
+    native(*args,**kwargs)
+    os._exit(77)
+c.paired.publish=interrupted
+c.stage_openings(Path(sys.argv[2]),Path(sys.argv[3]),Path(sys.argv[4]))
+'''
+        result = subprocess.run([sys.executable, '-B', '-c', driver, str(ROOT / 'scripts/installer'),
+                                 str(view), str(destination), str(ROOT)], capture_output=True)
+        self.assertEqual(result.returncode, 77)
+        self.assertFalse(destination.exists())
+        consumer.stage_openings(view, destination, ROOT)
+        self.assertEqual(kit.current(destination / 'kit-v1')['archive_sha256'], self.profile['kit']['sha256'])
+
+    def test_power_loss_during_delivery_cannot_publish_partial_key_bytes(self):
+        view = self.prepare()
+        staged = self.root / 'staged'; consumer.stage_openings(view, staged, ROOT)
+        home = self.root / 'home'; home.mkdir()
+        driver = '''import os,sys
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+import recovery_consumer as c
+def interrupted(incoming,outgoing,*args):
+    outgoing.write(incoming.read(8));outgoing.flush();os.fsync(outgoing.fileno())
+    os._exit(77)
+c.shutil.copyfileobj=interrupted
+c.deliver_openings(Path(sys.argv[2]),Path(sys.argv[3]),Path(sys.argv[4]),os.getuid(),os.getgid(),Path(sys.argv[5]))
+'''
+        result = subprocess.run([sys.executable, '-B', '-c', driver, str(ROOT / 'scripts/installer'),
+                                 str(view), str(staged), str(home), str(ROOT)], capture_output=True)
+        self.assertEqual(result.returncode, 77)
+        target = home / '.local/share/arch-blueprint/recovery'
+        self.assertEqual(list((target / 'device-v1').iterdir()), [])
+        consumer.deliver_openings(view, staged, home, os.getuid(), os.getgid(), ROOT)
+        paired.verify(target / 'device-v1', self.pair_hash)
+        self.assertEqual(kit.current(target / 'kit-v1')['archive_sha256'], self.profile['kit']['sha256'])
+
+    def test_atomic_directory_publish_preserves_an_existing_empty_destination(self):
+        source, destination = self.root / 'source', self.root / 'foreign-empty'
+        source.mkdir();destination.mkdir()
+        (source / 'data').write_bytes(b'DUMMY_COPY')
+        with self.assertRaises(FileExistsError):
+            consumer.publish_directory(source, destination)
+        self.assertEqual(list(destination.iterdir()), [])
+        self.assertEqual((source / 'data').read_bytes(), b'DUMMY_COPY')
+
+    def test_iso_preflight_gets_private_revision_from_non_git_input_view(self):
+        view = self.prepare()
+        expected = consumer.validate_view(view, ROOT)['private_revision']
+        body = '''set -Eeuo pipefail
+REPO=$1
+source "$REPO/scripts/installer/common.sh"
+source "$REPO/scripts/installer/iso.sh"
+ARCH_BLUEPRINT_CREDENTIALS_DIR=$2
+fail() { echo PREFLIGHT_REFUSED >&2; exit 81; }
+check_operator_input
+[[ $ISO_CREDENTIALS_REVISION == "$3" ]]
+'''
+        result = subprocess.run(['bash', '-c', body, 'fixture', str(ROOT), str(view), expected], capture_output=True)
+        self.assertEqual(result.returncode, 0, 'Non-Git private preflight failed; values withheld')
+        self.assertEqual(result.stdout, b'')
+
     def test_phone_local_boot_reader_is_pinned_and_never_displays_without_tty(self):
         phone = self.root / 'phone'; phone.mkdir(mode=0o700)
         paired.publish(self.pair, phone / 'device-v1', self.pair_hash)
@@ -183,10 +252,16 @@ class Consumer(owners.InputOwners):
         result = subprocess.run(command, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn(self.credentials['identity']['luks_passphrase'].encode(), result.stdout + result.stderr)
+        later = self.root / 'later.age'
+        kit.create(self.stage, self.ctx, self.recipients, later)
+        kit.promote(later, self.pair / 'identity.txt', phone / 'kit-v1', self.ctx)
+        latest = (phone / 'kit-v1/latest.json').read_bytes()
+        self.assertNotEqual(kit.current(phone / 'kit-v1'), receipt)
         opening = fixture('native-recovery-opening')
         code, transcript, _ = opening.tty([phone / 'boot-key.py'], [])
         self.assertEqual(code, 0, 'Native local display failed; transcript withheld')
         self.assertIn(self.credentials['identity']['luks_passphrase'].encode(), transcript)
+        self.assertEqual((phone / 'kit-v1/latest.json').read_bytes(), latest)
         self.assertEqual(list(phone.glob('.boot-input-*')), [])
         selection = kit.decode((phone / 'phone-kit-selection.json').read_bytes())
         reader = phone / 'kit-reader' / selection['reader_sha256'] / 'recovery_kit.py'

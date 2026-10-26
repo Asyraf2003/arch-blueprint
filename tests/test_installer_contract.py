@@ -56,7 +56,7 @@ python3() {{
 }}
 # The account-profile boundary has dedicated default/alternative identity fixtures.
 stage_operator() {{ :; }}
-check_operator_input() {{ :; }}
+check_operator_input() {{ ISO_CREDENTIALS_REVISION=$(git -C "$REPO" rev-parse HEAD); }}
 stage_private() {{ :; }}
 iso_start_summary() {{ :; }}
 fail() {{ echo "REFUSED: $*" >&2; exit 41; }}

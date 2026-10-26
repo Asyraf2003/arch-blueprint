@@ -82,7 +82,7 @@ class NativePairedPhone(unittest.TestCase):
         self.case = Path(temporary.name)
         self.phone = self.case / 'phone'
 
-    def start(self, mode='push', client=0, ttl=20):
+    def start(self, mode='push', client=0, ttl=20, kit_hash=''):
         with socket.socket() as probe:
             probe.bind(('127.0.0.1', 0));port = probe.getsockname()[1]
         session = uuid.uuid4().hex
@@ -90,7 +90,8 @@ class NativePairedPhone(unittest.TestCase):
         process = subprocess.Popen([sys.executable, '-B', str(ROOT / 'scripts/installer/phone_recovery_peer.py'),
                     '--root', str(self.phone), '--client-public-key', client_public,
                     '--paired-sha256', self.pair_hash, '--emergency-sha256', self.emergency_hash,
-                    '--session', session, '--mode', mode, '--port', str(port), '--ttl', str(ttl)],
+                    '--session', session, '--mode', mode, '--port', str(port), '--ttl', str(ttl),
+                    '--kit-sha256', kit_hash],
                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         def cleanup():
             if process.poll() is None:
@@ -195,7 +196,32 @@ class NativePairedPhone(unittest.TestCase):
         self.assertEqual(kit.sha(pulled),self.kit_hash)
         proof=kit.inspect(pulled,self.pair/'identity.txt',self.kit_context)
         self.assertEqual(set(proof['manifest']['context']['required_owners']),kit.OWNERS)
-        self.challenge(second);self.stop(second)
+        self.challenge(second);self.publish_kit(second)
+        verified=self.kit_result(second);self.assertEqual(verified['status'],'PHONE_KIT_VERIFIED')
+        self.stop(second)
+
+    def test_pinned_retained_kit_pull_preserves_newer_phone_current(self):
+        first=self.start();self.push(first);self.challenge(first);self.publish_kit(first);self.kit_result(first);self.stop(first)
+        selected=kit.current(self.phone/'kit-v1')
+        staging=self.case/'later-staging'
+        for owner in kit.OWNERS:
+            path=staging/owner/'dummy';path.parent.mkdir(parents=True,mode=0o700)
+            path.write_bytes(b'DUMMY_LATER_GENERATION')
+        later=self.case/'later.age'
+        recipient=paired.inspect(self.pair,self.pair_hash)['recipient']
+        kit.create(staging,self.kit_context,[recipient],later)
+        kit.promote(later,self.phone/'device-v1/identity.txt',self.phone/'kit-v1',self.kit_context)
+        latest=(self.phone/'kit-v1/latest.json').read_bytes()
+        self.assertNotEqual(kit.current(self.phone/'kit-v1')['archive_sha256'],self.kit_hash)
+        peer=self.start('pull',client=1,kit_hash=self.kit_hash)
+        pulled=self.case/'retained.age';self.checked(peer,'get kit.age '+sftp_quote(pulled)+'\n')
+        self.assertEqual(kit.sha(pulled),self.kit_hash)
+        self.challenge(peer);self.publish_kit(peer)
+        result=self.kit_result(peer)
+        self.assertEqual(result['status'],'PHONE_KIT_VERIFIED')
+        self.assertEqual(result['receipt'],selected)
+        self.stop(peer)
+        self.assertEqual((self.phone/'kit-v1/latest.json').read_bytes(),latest)
 
     def test_wrong_kit_context_keeps_previous_native_current(self):
         first=self.start();self.push(first);self.challenge(first);self.publish_kit(first);self.kit_result(first);self.stop(first)

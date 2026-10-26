@@ -75,9 +75,11 @@ def show(root, selection):
                 'PHONE_ROOT_NOT_PRIVATE')
     context = kit.context(selection['context'])
     kit.require(set(context['required_owners']) == kit.OWNERS, 'COMPLETE_RECOVERY_SELECTION_REQUIRED')
-    receipt = kit.current(root / 'kit-v1')
-    kit.require(receipt is not None and all(receipt[k] == selection[k] for k in receipt),
-                'PHONE_BOOT_SELECTION_MISMATCH')
+    kit.current(root / 'kit-v1')  # Preserve the independent latest pointer/drift guard.
+    receipt = {k: selection[k] for k in ('schema', 'kit_id', 'archive', 'archive_sha256')}
+    kit.require(receipt['schema'] == 1 and isinstance(receipt['kit_id'], str)
+                and len(receipt['kit_id']) == 32 and all(c in '0123456789abcdef' for c in receipt['kit_id'])
+                and receipt['archive'] == 'kit-' + receipt['kit_id'] + '.age', 'PHONE_BOOT_SELECTION_MISMATCH')
     with tempfile.TemporaryDirectory(prefix='.boot-input-', dir=root) as temporary:
         proof = kit.inspect(root / 'kit-v1' / receipt['archive'], root / 'device-v1/identity.txt',
                             context, _materialize=Path(temporary))

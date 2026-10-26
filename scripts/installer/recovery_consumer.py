@@ -5,6 +5,7 @@ Code stays in a pinned private Git checkout; newly recovered input stays in a
 separate private tree. Native feature owners still perform every target apply.
 """
 import argparse
+import ctypes
 import os
 from pathlib import Path
 import re
@@ -25,6 +26,46 @@ VAULT_URL = 'https://github.com/Asyraf2003/vault.git'
 ROOT = Path(__file__).resolve().parents[2]
 CONTROLLED = ('inputs/credentials.json', 'inputs/vault/identity.txt', 'inputs/recovery.json',
               'inputs/recovery/', 'inputs/projects.json', 'inputs/keyring/')
+
+
+def publish_directory(source, destination):
+    """Arch-native atomic publication, including refusal of an empty foreign dir."""
+    directories = [source]
+    for path in sorted(source.rglob('*')):
+        kit.safe(path)
+        if path.is_dir():
+            directories.append(path)
+        else:
+            with path.open('rb') as stream:
+                os.fsync(stream.fileno())
+    for path in reversed(directories):
+        kit.sync_directory(path)
+    libc = ctypes.CDLL(None, use_errno=True)
+    rename = libc.renameat2
+    rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+    rename.restype = ctypes.c_int
+    if rename(-100, os.fsencode(source), -100, os.fsencode(destination), 1):
+        code = ctypes.get_errno()
+        raise OSError(code, 'Exclusive recovery publication failed')
+    kit.sync_directory(destination.parent)
+
+
+def copy_exclusive(source, destination):
+    """Publish a fully flushed file; a power loss cannot expose half its bytes."""
+    kit.private_directories(destination.parent)
+    # A killed writer must not leave scratch names inside an exact-layout
+    # device/opening bundle, where a retry would correctly reject extra files.
+    fd, name = tempfile.mkstemp(prefix='.recovery-copy-', dir=destination.parent.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(fd, 'wb') as stream, kit.safe(source).open('rb') as incoming:
+            os.fchmod(stream.fileno(), 0o600)
+            shutil.copyfileobj(incoming, stream)
+            stream.flush(); os.fsync(stream.fileno())
+        kit.publish_exclusive(temporary, kit.safe(destination))
+        kit.sync_directory(destination.parent)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def git(root, *args, token=''):
@@ -115,7 +156,7 @@ def clone_code(source, destination, revision):
         git(copied, 'checkout', '--detach', revision)
         copied.chmod(0o700)
         kit.require(not destination.exists(), 'RECOVERY_CODE_COPY_CONFLICT')
-        copied.rename(destination)
+        publish_directory(copied, destination)
 
 
 def vault_code(context, token, base):
@@ -219,7 +260,7 @@ def prepare(code, repo=ROOT, *, fetch_phone=True, base=None, vault_source=None):
                   'code_relative': os.path.relpath(copied_code, destination), 'files': files(view)}
         private_write(view / MARKER, kit.encoded(marker))
         kit.require(not destination.exists(), 'RECOVERY_VIEW_EXISTS')
-        view.rename(destination)
+        publish_directory(view, destination)
     validate_view(destination, repo)
     return destination
 
@@ -245,7 +286,7 @@ def copy_view(source, destination, code_destination, repo=ROOT):
         marker = {**marker, 'code_relative': os.path.relpath(code_destination, destination)}
         private_write(view / MARKER, kit.encoded(marker))
         kit.require(not destination.exists(), 'RECOVERY_INPUT_SNAPSHOT_CONFLICT')
-        view.rename(destination)
+        publish_directory(view, destination)
     validate_view(destination, repo)
     return destination
 
@@ -266,24 +307,20 @@ def stage_openings(view, destination, repo=ROOT):
         kit.require(kit.sha(archive) == marker['archive_sha256'], 'STAGED_OPENING_KIT_MISMATCH')
         return destination
     destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    destination.mkdir(mode=0o700)
-    reserved = destination.stat()
-    try:
+    with tempfile.TemporaryDirectory(prefix='.opening-stage-', dir=destination.parent) as temporary:
+        staged = Path(temporary) / 'openings'
+        staged.mkdir(mode=0o700)
         source = paired.outside_git(Path(profile['paired']).expanduser())
-        paired.publish(source, destination / 'device-v1', profile['paired_manifest_sha256'])
+        paired.publish(source, staged / 'device-v1', profile['paired_manifest_sha256'])
         from phone_recovery_peer import capsule_copy
-        capsule_copy(Path(profile['emergency']).expanduser(), destination / 'opening-v1',
+        capsule_copy(Path(profile['emergency']).expanduser(), staged / 'opening-v1',
                      profile['emergency_manifest_sha256'])
         store = paired.outside_git(Path(profile['kit']['store']).expanduser())
         archive = kit.safe(store / marker['archive'])
         kit.require(kit.sha(archive) == marker['archive_sha256'], 'STAGED_OPENING_KIT_MISMATCH')
-        kit.promote(archive, source / 'identity.txt', destination / 'kit-v1', marker['context'])
-    except BaseException:
-        if destination.exists() and not destination.is_symlink():
-            now = destination.stat()
-            if (now.st_dev, now.st_ino) == (reserved.st_dev, reserved.st_ino):
-                shutil.rmtree(destination)
-        raise
+        kit.promote(archive, source / 'identity.txt', staged / 'kit-v1', marker['context'])
+        kit.sync_directory(staged)
+        publish_directory(staged, destination)
     return destination
 
 
@@ -301,12 +338,12 @@ def deliver_openings(view, staged, home, uid, gid, repo=ROOT):
         folder.mkdir(mode=0o700, exist_ok=True)
         kit.require(folder.stat().st_mode & 0o077 == 0, 'TARGET_OPENING_NOT_PRIVATE')
         kit.require({p.name for p in folder.iterdir()} <= names, 'TARGET_OPENING_CONFLICT')
-        for filename in names:
+        for filename in sorted(names, key=lambda name: name == 'manifest.json'):
             source, target = kit.safe(staged / name / filename), kit.safe(folder / filename)
             if target.exists():
                 kit.require(kit.sha(target) == kit.sha(source), 'TARGET_OPENING_CONFLICT')
             else:
-                private_write(target, source.read_bytes())
+                copy_exclusive(source, target)
             kit.require(target.stat().st_mode & 0o077 == 0, 'TARGET_OPENING_NOT_PRIVATE')
             os.chown(target, uid, gid)
         os.chown(folder, uid, gid)
@@ -321,9 +358,9 @@ def deliver_openings(view, staged, home, uid, gid, repo=ROOT):
     if archive.exists():
         kit.require(kit.sha(archive) == marker['archive_sha256'], 'TARGET_KIT_CONFLICT')
     else:
-        private_write(archive, (source_store / marker['archive']).read_bytes())
+        copy_exclusive(source_store / marker['archive'], archive)
     if not (target_store / 'latest.json').exists():
-        private_write(target_store / 'latest.json', (source_store / 'latest.json').read_bytes())
+        copy_exclusive(source_store / 'latest.json', target_store / 'latest.json')
     kit.current(target_store)
     for path in (destination, target_store, archive, target_store / 'latest.json'):
         kit.require(path.stat().st_mode & 0o077 == 0, 'TARGET_OPENING_NOT_PRIVATE')

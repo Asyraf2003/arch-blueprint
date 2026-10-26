@@ -28,4 +28,4 @@ python "$work/code/scripts/installer/phone_recovery_peer.py" \
     --root "$HOME/.local/share/arch-blueprint/recovery" \
     --client-public-key '@@CLIENT_PUBLIC_KEY@@' \
     --paired-sha256 '@@PAIRED_SHA256@@' --emergency-sha256 '@@EMERGENCY_SHA256@@' \
-    --session '@@SESSION@@' --mode '@@MODE@@'
+    --session '@@SESSION@@' --mode '@@MODE@@' --kit-sha256 '@@KIT_SHA256@@'

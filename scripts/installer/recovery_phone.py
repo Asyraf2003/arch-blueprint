@@ -222,6 +222,7 @@ def main():
                        revision + ':scripts/installer/phone-recovery-bootstrap.sh']).decode()
         for name, replacement in {'CODE_SHA256': code_hash, 'CLIENT_PUBLIC_KEY': client_public,
                                   'PAIRED_SHA256': paired_hash, 'EMERGENCY_SHA256': emergency_hash,
+                                  'KIT_SHA256': kit_selection['sha256'] if kit_selection is not None else '',
                                   'SESSION': session, 'MODE': mode}.items():
             script = script.replace('@@' + name + '@@', replacement)
         kit.require('@@' not in script, 'PHONE_BOOTSTRAP_UNRESOLVED')
@@ -398,7 +399,8 @@ def main():
                 time.sleep(.3)
             kit.require(result.returncode == 0, 'PHONE_KIT_PROMOTION_NOT_PROVEN')
             report = kit.decode((root / 'kit-result.json').read_bytes())
-            kit.require({k: report.get(k) for k in peer} == peer and report.get('status') == 'PHONE_KIT_PROMOTED'
+            expected_status = 'PHONE_KIT_PROMOTED' if mode == 'push' else 'PHONE_KIT_VERIFIED'
+            kit.require({k: report.get(k) for k in peer} == peer and report.get('status') == expected_status
                         and report.get('requires_input') is False and report.get('context') == kit_context
                         and report.get('archive_sha256') == kit_selection['sha256']
                         and report.get('receipt', {}).get('archive_sha256') == kit_selection['sha256'],

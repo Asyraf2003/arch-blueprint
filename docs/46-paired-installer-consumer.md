@@ -35,11 +35,23 @@ python3 -B tests/native-recovery-consumer.py
 python3 -B -m unittest discover -s tests -p 'test_installer*.py'
 ```
 
-The new native seam has eight cases, using synthetic owner code/data with real
+The new native seam has twelve cases, using synthetic owner code/data with real
 age/Git, private materialization, corruption/selection rejection, drift refusal,
 relocation and interrupted/cold staging. Its inherited accepted owner cases are
 not repeated. Vault archive adaptation adds three source cases and two private
 native-owner bridge cases. The private start adapter adds five focused cases.
+Hard-exit fixtures cover power loss during opening staging and a partial key
+copy: complete trees publish through native exclusive rename, files publish only
+after flush/fsync, and fixed-layout bundles never acquire partial scratch names.
+The private Git revision is resolved during ISO input preflight from the validated
+view, before disk writes; the data tree is never queried as a Git checkout.
+Runtime handoff likewise publishes a complete committed clone atomically.
+
+The native SFTP suite has seven cases. Its new cold-resume case retains packetA,
+advances Phone current to packetB, and fetches/validates pinnedA without changing
+Phone current. The expected hash is separately passed by the authorized client;
+pull verifies retained data, while push owns promotion. The Phone disk-key reader
+can use this selected retained packet independently of the latest kit pointer.
 The private bootstrap has two additional native-TTY display guards (seven new
 adapter cases total). The Phone receives a versioned public reader plus the
 authenticated caller's independent kit selection. Its explicit `boot-key.py`
