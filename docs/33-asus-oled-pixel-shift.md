@@ -77,6 +77,8 @@ dan kompensasi panel tetap belum dibuktikan.
 
 Operator memilih pilot **seluruh output eDP-1**, awalnya **OFF sampai uji
 native selesai**, kemudian meminta interval **60 detik**, radius tetap ±1 px.
+Setelah native PASS, operator menetapkan fitur **permanen pada PC dan repo**
+di semua mode AI/default. Keputusan terbaru ini menggantikan batas pilot OFF.
 Ini adaptasi Linux yang cakupannya lebih luas daripada helper desktop ASUS.
 60 detik adalah kebijakan operator, bukan angka OEM atau efektivitas terukur.
 
@@ -103,15 +105,19 @@ yang belum selesai; ini tidak boleh dilaporkan sebagai pemulihan berhasil.
 
 ## Pemasangan dan pengujian
 
-Lihat [petunjuk pilot](../desired/host/zenbook/oled/README.md). Installer
-memasang empat berkas user tanpa sudo, tanpa menjalankan unit, tanpa autostart
-dan tanpa mengubah receipt seluruh direktori `~/bin`.
+Lihat [petunjuk pemasangan](../desired/host/zenbook/oled/README.md). Installer
+memasang empat berkas user dan blok startup Openbox yang terpisah dari mode PC,
+tanpa sudo dan tanpa mengubah receipt seluruh direktori `~/bin`. Jalur
+rekonstruksi host memasang startup dan mengaktifkan worker bila X11 tersedia;
+tanpa display, startup dijalankan saat startx berikutnya. Uji native otomatis
+hanya diperlukan jika saved proof source/panel tidak cocok.
 
-Hasil lokal pada 26 Oktober 2026: **102 tes PASS**:
+Hasil lokal pada 26 Oktober 2026: **117 tes PASS**, termasuk15 proof unchanged
+yang digunakan ulang (binary5 dan bat10):
 
 | Suite | Tes | Cakupan |
 |---|---:|---|
-| `tests/test-oled-shift.py` |29| Translasi/restore, gagal parsial/interupsi/crash,20langkah tanpa akumulasi,60s/resume/DPMS-Off, gate source/panel, CLI, deploy/reapply/drift/rollback, laporan gagal |
+| `tests/test-oled-shift.py` |44| Translasi/restore,44 kontrak termasuk startup permanen, cold start/changed proof, kedua mode PC, ulang startup/reconstruct, X logout/replacement, drift/rollback dan unloaded units |
 | `tests/test-asus-oled-evidence.py` |5| Binary asli/import/instruksi, penolakan binary berubah, INI tidak dieksekusi, checksum CRLF, capture tetap |
 | `tests/test-bat-boot-defaults.py` |10| Regresi kebijakan power/idle existing |
 | `tests/test-guest.py` |37| Guest tetap terisolasi dan OLED owner-only |
@@ -136,7 +142,18 @@ menolak X11/user bus telah berubah menjadi akses penuh pada26Oktober.
   transform awal pulih dan lease tidak tersisa. Bukti `native-cadence.json`,
   mulai19:39:21 WITA, `pass=true` dan `restored=true`.
 - Unit production dan probe kembali `inactive`. Tidak ada enable/autostart,
-  aktivasi production menetap atau penerimaan visual otomatis.
+  aktivasi production menetap atau penerimaan visual otomatis pada fase pilot.
+
+**Penerapan permanen berikutnya PASS:** helper terbaru diuji ulang otomatis
+oleh startup; service production sekarang berjalan terus di luar mode PC.
+`native-permanent.json` membuktikan startup/reconstruct berulang menjaga PID,
+perubahan Openbox hanya blok OLED, pergeseran nyata±1px, dan SIGKILL worker
+diikuti pemulihan netral serta restart otomatis dengan PID baru. Blok startup
+yang persis terpasang juga dieksekusi ulang tanpa duplikasi. `pc.owned` tidak
+menganggap worker OLED sebagai worker AI; kedua jalur mode diuji terisolasi
+tanpa mengganti mode host/jaringan. Sistem ditinggalkan ACTIVE dan startup
+persisten. Reboot/startx penuh tidak dipaksa; persistensi config/startup dan
+jalan entrypoint sudah terbukti, observasi reboot/resume tetap terpisah.
 
 Ini membuktikan API/driver menerima translasi dan worker mengikuti pilihan
 60detik pada konfigurasi host ini. Pemeriksaan fisik/visual oleh operator,
