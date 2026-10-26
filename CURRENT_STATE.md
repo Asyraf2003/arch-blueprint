@@ -1,8 +1,8 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-26
+Updated: 2026-10-27
 Phase: ANDROID ↔ PC RECOVERY / G EMPTY VM + PHONE
-Status: 6/8 CLOSED / NATIVE PACSTRAP ACTIVE / SAME FORMATTED VM
+Status: 6/8 CLOSED / NATIVE TWO UKIS SIGNED / FIRMWARE ENROLL GATE
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -18,7 +18,10 @@ Historical evidence/docs do not override this checkpoint.
 - Latest operator intent: clone → connect paired PC/HP → automatic native recovery
   without routine generated disk-key/hash/passphrase entry. Full PC/Phone control
   explicitly authorized; operator offers bounded device/account assistance when
-  required. No primary-PC format or primary-Phone reset. No user action pending.
+  required. Latest27October steering: focus on successful Nix-style Arch
+  reconstruction through current G. Separate Phone/backup discussion and stageH
+  are explicitly DEFERRED by operator until another time; do not ask again or
+  begin H after G without the operator resuming that deferred topic. No primary-PC format or primary-Phone reset. No user action pending.
 - CURRENT CANDIDATE: Blueprint feat/paired-first-boot runtime
   **18d3a2724f8f9759ec560682154d7cb4e262dc4d**, private feat/paired-prepare guide
   **682893502f42ee11f4a4d6b37512098bf91f1ea4**. Published natively to existing
@@ -129,11 +132,18 @@ Historical evidence/docs do not override this checkpoint.
   Whitespace/single-file diff reviewed, GitGuardian SUCCESS, source/merge Actions0;
   both subjects [skip ci]. No runtime apply or feature-stack promotion. Proof
   one-file-main-publication.json; separate worktree arch-blueprint-publication.
-- NEXT VALID STEP: observe native pacstrap/chroot on this SAME guest; record every
+- Native package/chroot progression: pacstrap completed; mkinitcpio/ukify
+  generated Linux and Linux LTS UKIs successfully and sbctl signed both. Target
+  paired_boot enroll returned successfully before native firmware ENROLL prompt;
+  selected token/recovery-slot/UKI metadata proof is being read on separate TTY2.
+  Exact image native-two-ukis-firmware-enroll-prompt.png. No first boot yet.
+  Latest27October steering explicitly defers H/backup discussion; continue G only.
+- NEXT VALID STEP: retain native signed-PCR11 token and two-UKI proof, then
+  confirm ENROLL on the SAME guest and follow firmware/Secure Boot restart; record every
   new durable phase. Follow the exact candidate README firmware/boot flow.
   On failure use journal resume; never reformat or hotpatch. Prove automatic
   signed-PCR11 first boot, SecureBoot, final PCR7/recovery-slot preservation,
-  reboot, restore/desktop/Welcome; H separately afterward. No user action pending.
+  reboot, restore/desktop/Welcome. H/backup discussion stays operator-DEFERRED. No user action pending.
 
 ### Previous checkpoint — published E/F; G native GitHub access
 
