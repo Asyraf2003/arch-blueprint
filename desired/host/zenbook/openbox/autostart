@@ -1,4 +1,9 @@
 dbus-update-activation-environment --systemd --all
+# Check the current Wi-Fi once the graphical session is available.
+# The worker is one-shot and won't reopen an already handled portal.
+if [ -f "$HOME/.config/systemd/user/blueprint-wifi-portal.service" ]; then
+  systemctl --user --no-block start blueprint-wifi-portal.service >/dev/null 2>&1 || true
+fi
 # BEGIN arch-blueprint Zenbook NumberPad lifecycle
 systemctl --user reset-failed "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 || true
 systemctl --user restart "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 &
@@ -25,8 +30,21 @@ systemctl --user restart "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 &
 #
 #xfce-mcs-manager &
 
-# Wallpaper
-feh --no-fehbg --bg-fill "$HOME/downloads/Telegram Desktop/Pure OLED Black.png" &
+# BEGIN arch-blueprint wallpaper
+"$HOME/bin/wp" on &
+# END arch-blueprint wallpaper
+
+# BEGIN arch-blueprint night light
+"$HOME/bin/malam" auto &
+# END arch-blueprint night light
+
+# BEGIN arch-blueprint automatic keyboard backlight
+"$HOME/bin/kbd" on &
+# END arch-blueprint automatic keyboard backlight
+
+# BEGIN arch-blueprint AI camera
+"$HOME/bin/zenbook-camera" start &
+# END arch-blueprint AI camera
 
 # BEGIN arch-blueprint Copilot persistent X11 startup
 # Mod3 is initialized by the common startup before this owner-only watcher.
