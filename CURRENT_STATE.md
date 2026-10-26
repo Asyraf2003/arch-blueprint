@@ -1,6 +1,45 @@
 # CURRENT_STATE — Personal Arch v2
 
-## OLED Pixel Shift — permanent in both PC modes; native PASS (2026-10-26)
+## OLED Pixel Shift — P1 flicker regression; runtime and main HOLD (2026-10-27)
+
+- LATEST FACT: operator reports visible black flashes during the permanent60s
+  worker. Earlier RandR readback/restore PASS did not establish visual quality.
+  Upstream xrandr.c apply() explicitly calls crtc_disable() when transformed
+  bounds change; its mode=None/output-disconnect step matches the native dry-run.
+  Changing200s only spaces out this defective transition; it does not fix it.
+- CONTAINMENT: production worker stopped, panel restored to native1920x1200@60
+  identity, lease removed. Live OLED Openbox block temporarily removed and saved
+  at ~/.local/state/arch-blueprint/oled-shift/autostart-before-flicker-hold.
+  Saved API proof invalidated. No OLED commits have been promoted to main.
+- SECOND FAILURE: systemd's default control-group stop killed an in-flight
+  xrandr between disable/re-enable, leaving the panel connected but inactive.
+  Saved EDID/topology guarded native-mode restoration succeeded. The replacement
+  avoids disabling outputs and uses KillMode=mixed for stop recovery.
+- REJECTED FIX: direct XRRSetCrtcTransform/Config retaining mode77/output66
+  passes nine-position readback and restore, with9 CRTC changes /0 disable
+  events. The real60s test first shifted at60.556s and restored, again0 disable
+  events. Operator explicitly STILL SAW BLACK FLICKER. This disproves the
+  assumption that removing CLI disable is sufficient on this driver/panel.
+  Saved API proof is invalidated again with runtime_visual_rejected=true;
+  native-direct-cadence.json has pass=false despite api_cadence_pass=true.
+- NATIVE BOUNDARY: Xorg21.1.25 modesetting/glamor on AMD Radeon840M, kernel
+  amdgpu. Picom13-2 is installed but no compositor currently runs. Do not
+  silently promote direct RandR or claim physical success from its event trace.
+  Read-only investigation now targets the driver mode commit and a compositor
+  render translation that can avoid reconfiguring the panel altogether.
+- ACTIVE SCOPE: integrate/zenbook-oled-permanent in this worktree, based on
+  origin/main79eeb745. All33 original per-file changes replayed/pushed separately
+  on this integration branch; original feat/zenbook-oled-care/PR204 preserved.
+  Issue203 remains open. Prior permanent-implementation proof below is historical
+  and superseded by this regression. Publication must not claim final PASS.
+- NEXT VALID STEP: identify a no-modeset render implementation and its concrete
+  dependencies; prove it in isolation before another bounded host test. Keep
+  worker/startup held until the flicker fix is verified; then
+  restore permanent mode-independent startup and publish each file separately.
+  Operator permits60s for smooth shifting, or prefers200s if flicker remains;
+  visible flashes must not be accepted merely by lengthening the interval.
+
+## Historical OLED permanent implementation / API proof (2026-10-26)
 
 - LATEST INTENT: operator explicitly requires OLED protection permanent in the
   Arch Blueprint repository/main AND the actual PC, regardless of PC AI/default
