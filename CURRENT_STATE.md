@@ -2,98 +2,107 @@
 
 Updated: 2026-10-26
 Phase: ANDROID ↔ PC RECOVERY / G EMPTY VM + PHONE
-Status: 6/8 CLOSED / G INPUT RECOVERY PASS / AUTOMATIC FIRST BOOT DRAFT / SESSION HANDOFF
+Status: 6/8 CLOSED / G INPUT RECOVERY PASS / ISOLATED BOOT PASS / NATIVE EXECUTOR GAP
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — 26 October handoff; preserve existing VM and Phone state
+### Active boundary — 26 October resumed; local boot candidate tested, same VM/Phone preserved
 
-- Progress **6/8 closed (75%)**: A–F accepted within scope; G reconstruction
-  remains ACTIVE and H reverse Android remains unproved. Native GitHub clone
-  and actual Phone → empty VM kit/opening are PASS. Boot, restore, desktop,
-  reboot and Welcome are not yet proven. Do not report workstation GREEN.
-- Latest operator intent: clone → connect paired PC/HP → automatic native
-  recovery/activation; routine generated disk-key/hash/passphrase entry should
-  disappear. Device/account/native login actions remain only when genuinely
-  required. Existing manual first-boot guide is now a GAP against this latest
-  intent, not permission to pretend the draft below is already proven.
-- Operator requests a chained handoff for code, local tests AND Phone/device
-  state. Maintainer continuity: docs/47-recovery-session-continuity.md, plus
-  private production-state session-handoff-2026-10-26.json and
-  phone-handoff-2026-10-26.json. Private README remains the sole OPERATOR guide.
-- Source worktree branch feat/paired-first-boot (renamed for this focused draft).
-  Saved boot DRAFT431170d (full SHA in native Git/private publication manifest).
-  Accepted local diagnostic head
-  b75cc7032cc5ec7d71270de1e46c02fd039ce381 adds exact-serial USB readiness and
-  allowlisted error forwarding; phone-terminal-guard5 PASS. New paired_boot.py
-  and target.sh/postboot.sh integration are DRAFT, not native VM acceptance:
-  signed-PCR11 first boot followed by Secure-Boot-verified PCR7 enrollment.
-  Keep PRs draft and the published main runtime pin unchanged until focused
-  tests plus actual VM boot prove it. After isolated tests, a documented draft
-  guide/candidate pin may be published for the native VM proof before merging.
-  Never execute its mutating config/enroll/finish on the source PC.
-- Private worktree ~/projects/arch-credentials-staging, branch feat/paired-prepare,
-  saved sourceea8ac6f (full SHA in native Git/private publication manifest).
-  Prior published sourcef6a75012e0d09687d8d29fdf17c3709e81f20f95.
-  Pending start/paired_inputs.py/tests changes add
-  no-display ./start prepare and bounded native device guidance. Focused9 PASS;
-  full private regression79 PASS at handoff (new dispatch justifies this run).
-  Sole-guide update and new Blueprint runtime pin remain pending.
-  Runtime pin stays published9751624; guest guide stays main033f46b3. Do not
-  claim a local unpublished source was followed from the GitHub sole guide.
-- ACTIVE VM: ~/.local/state/arch-blueprint/recovery-production/software-vm.3aby38rw.
-  selected-software-vm.json points there. New100GiB disk, private firmware/vTPM,
-  exact software DMI and owned PID/starttime are in metadata.json. Identity
-  checked via control.py status: running at handoff. target_format_started=false.
-  Preserve this VM/disk; no second guest, reset or reformat on session recovery.
-- Native guest account authorization CLOSED: Asyraf2003 approved on Phone and
-  guest gh completed; actual GitHub private clone completed. Guest cwd is
-  /root/projects/arch-credentials, guide main033f46b3, runtime9751624. No host
-  source/token/key injection. No user action is currently pending.
-- Real Phone recovery after USB correction PASS: routine key and all five native
-  owner input views were materialized/opened automatically. No phrase input.
-  ./start boot-key displayed its value only on the local VM TTY; that value is
-  excluded from retained screenshots/chat/logs. Console cleared afterward;
-  screen.png removed. Guest check/plan were invoked: plan ASSEMBLY=CONNECTED
-  observed, but check exit/status not independently retained; do not invent it.
-- The earlier generic ADB failure was a VM bridge GAP: QEMU hostaddr40 became
-  stale when the selected Phone reenumerated to41. QMP replaced only that device
-  with physical hostbus6/hostport1 binding; guest native ADB then device. Metadata
-  records this intervention as G-USB-1 INFRASTRUCTURE_CORRECTION_REQUIRED. Old
-  qemu_argv still has stale hostaddr; restart MUST derive the corrected hostport
-  binding, independently matching the selected Phone, instead of blind replay.
-- Phone belongs to this guest passthrough. DO NOT start host adb/recovery_phone,
-  reinstall Termux, re-pair, reset Phone or re-request fingerprint/enrollment.
-  Existing key/kit/current packet and independent emergency capsule preserved.
-  Phone consent, Termux foreground and GitHub side quests are CLOSED. Reader/
-  production/partial-client cleanup proofs remain accepted; the new guest job's
-  cleanup fields have not yet been separately archived in the host proof ledger.
-- Accepted local proof ledger/source paths are in the private handoff. Installer
-  211, keyring14, consumer12, native SFTP7, envelope14 and earlier account/paired
-  proofs retain their recorded scope. No blanket rerun on session change. New
-  paired_boot draft has AST/Bash syntax/ShellCheck(-S warning) PASS but NO
-  functional/native boot proof yet; static checks alone must not be called boot
-  acceptance. Re-run only changed/dependent contracts.
-- All publication uses local gh/git, [skip ci] on source AND merge subjects.
-  Actions quota exhausted; no settings/billing changes or hosted-CI claims.
-  Blueprint target fix/zenbook-caption-latency, private/Vault main; no unrelated
-  Blueprint-main promotion. Existing published E/F refs retained below. New
-  Blueprint Issue200 and private Issue62 track the remaining draft work. Handoff
-  PRs stay draft/unmerged; do not merge unfinished code to end a session.
-  session-handoff-publication.json records final native-CLI commit/push/PR refs.
-- NEXT VALID STEP: read the two private handoffs, verify owned VM identity and
-  current Git diff, finish/review/test paired_boot in isolation. Publish matching
-  candidate README/pin through the draft PRs for native testing; record exact
-  guide/source revisions. Guest obtains candidate code through native GitHub,
-  before any install journal/format, and follows that README. Prove automatic
-  first boot/final TPM/reboot before merging or advancing the main guide pin.
-  Complete G recovery/desktop/Welcome and H on a separate Android target; never
-  reset the primary Phone. Keep the accepted test ledger continuous and persist
-  each newly observed native result before proceeding. Draft-candidate proof
-  and final published-guide acceptance remain explicitly identified.
+- Progress **6/8 closed (75%)**: A–F accepted within scope; G remains ACTIVE
+  and H unproved. Native GitHub clone and Phone → empty VM kit/opening remain
+  PASS. Native first boot, final TPM enrollment, restore, desktop, reboot and
+  Welcome are still NOT_PROVEN. Local policy/UKI proof does not close G.
+- Latest operator intent stays clone → connect paired PC/HP → automatic native
+  recovery/activation without routine generated disk-key/hash/passphrase entry.
+  Operator explicitly repeats FULL PC/Phone control authorization in this session;
+  no routine permission question or operator CLI action is pending. No primary-PC
+  format or primary-Phone reset. Private README is the sole operator guide.
+- Initial published handoff refs matched: Blueprint b77f8ac and private1f870ef,
+  both worktrees CLEAN. Continued existing feat/paired-first-boot and
+  feat/paired-prepare, preserving all draft history. New LOCAL runtime candidate
+  **f9eb3b4dbc72e4ac821a17bcd378f6aa79f5a5a7** verifies config drift before
+  key creation, exact signed-PCR11/PCR7-only tokens and bound disk UUID, native
+  SecureBoot1/SetupMode0 at finish, recovery-slot preservation and enrollment
+  postconditions. Native input uses closed memfd; legacy confirmation remains.
+  Never run its real config/enroll/finish against the source PC.
+- Local boot proof PASS: **25 new policy/postboot-dispatch tests**, **22 selected
+  affected bootstrap/legacy/foundation/firmware/cold-resume regressions**, and
+  **2 native UKI constructions** using cached real linux/linux-lts kernels,
+  ukify262/systemd-measure262. Actual `.pcrpkey` and SHA256/PCR11/initrd signatures
+  matched; RSA signatures independently verified with OpenSSL. Native UKI proof
+  uses a SYNTHETIC INITRD and proves no boot/TPM/disk acceptance. AST/diff checks
+  PASS. Initial interim22-test run had one config-path variable error, corrected
+  before final25 PASS; it remains recorded as failed/corrected.
+- Proof/source hashes, exact selected regression command and native tools/kernel
+  provenance: private production-state **paired-boot-isolated-proof.json** and
+  paired-boot-native-selection.json. Native runner is
+  tests/native-paired-boot-uki.py; policy tests test_installer_paired_boot.py.
+  Existing target.sh/postboot.sh integration is unchanged from draft431170d.
+  Old static Bash/ShellCheck evidence reused. No host package install/db refresh.
+- Private LOCAL candidate **9d2c585ddc7c3ebaacda6a7dbe5d53d43e293128** selects
+  runtimef9eb3b4. Candidate sole README documents selection BEFORE journal/format,
+  no-display `./start prepare`, automatic signed-PCR11 first boot and automatic
+  Secure-Boot-verified PCR7 finalization. Explicit key display is only the failure
+  recovery path, preserving FAIL honestly. Missing local kit guidance now points
+  to prepare. New focused private guidance1 PASS; all18 README Bash blocks parse.
+  Accepted private79 reused because start dispatch is unchanged. Published main
+  pin remains9751624c95cc4011cbc3bad8e46512d70fe0a77b; actual guest guide remains
+  033f46b3a512f5c34d70aec2f727fde8ca775e3b. Candidate has NOT been obtained or
+  followed in the guest, and has NOT been published.
+- ACTIVE SELECTED VM artifacts remain
+  ~/.local/state/arch-blueprint/recovery-production/software-vm.3aby38rw.
+  selected-software-vm.json, same100GiB qcow2, firmware and vTPM are retained.
+  metadata.json records QEMU2031010/start25833454 and swtpm2031008/start25833450.
+  Last native observation: running, REAL_PHONE_KIT_RECOVERED, no format started.
+  Current status is UNKNOWN through this executor; do not label it stopped or
+  launch another VM. No VM/disk/firmware/TPM mutation occurred in this session.
+- **Executor GAP, not missing operator authorization:** current runner has
+  `/proc/1/comm=codex`, a private PID namespace and minimal `/dev` without KVM/USB.
+  Recorded host PIDs are invisible. A bounded read-only connection to the same
+  owned qmp.sock was rejected PermissionError/errno1 before QMP negotiation.
+  Host identity/status and native guest control therefore remain unobservable.
+  Earlier host-terminal status request was answered by explicit full-control
+  authorization; no result was supplied and no manual action is pending.
+- Same canonical Phone serial still matches physical USBbus6/port1 in read-only
+  sysfs. Guest owns that Phone passthrough; DO NOT start host ADB/recovery_phone,
+  reinstall Termux, re-pair or ask for fingerprint/emergency phrase. The earlier
+  hostaddr40→41 correction to hostbus6/hostport1 remains authoritative; historical
+  qemu_argv contains stale hostaddr and must not be replayed. Keys, capsule and
+  selected/current/retained kit were untouched. HP/VM continuity indices remain
+  session-handoff-2026-10-26.json and phone-handoff-2026-10-26.json; publication
+  refs remain in session-handoff-publication.json.
+- Existing native guest account authorization, genuine GitHub clone and actual
+  five-owner input opening remain accepted; no host source/token/key injection.
+  Prior plan ASSEMBLY=CONNECTED was observed; check was invoked without retained
+  exit/status and is NOT retroactively PASS. Prior boot-key display stayed only
+  on local guest TTY, console cleared and screen.png removed. Do not capture a
+  secret-bearing console. New guest job cleanup flags remain separately unknown.
+- Reuse accepted consumer12, keyring14, native SFTP7, envelope14, Phone guard5,
+  foreground8/Vault7/paired-opening11/account3 and private79. Installer211 stays
+  accepted baseline; only the stated22 dependent cases were rerun for new boot
+  integration. Session change alone never justifies another test run.
+- Publication attempted via native local CLI: gh API could not connect to
+  api.github.com; git push stopped BEFORE transport because SSH refused ownership/
+  permissions of /etc/ssh/ssh_config.d/20-systemd-ssh-proxy.conf inside this runner.
+  Do not edit host SSH/ownership policy or switch credential transports to hide
+  the executor failure. Blueprint push failed; private push was not attempted
+  because its source prerequisite is unpublished. PR201 and privatePR63 remain
+  last-published draft/unmerged refs; local candidates are saved separately in the
+  private publication manifest. No new hosted-CI result is claimed. Keep [skip ci]
+  on source AND merge subjects; no workflow/billing changes or unrelated Blueprint
+  main promotion. Blueprint target fix/zenbook-caption-latency, private/Vault main.
+- NEXT VALID STEP: restore an executor with native host PID/QMP/device and git/gh
+  connectivity; operator control authorization is ALREADY given. Reuse local
+  tested candidate/proof without blanket rerun. Verify the SAME owned VM identity,
+  publish Blueprint candidate then matching private candidate through existing
+  draft PRs, record exact remote refs/Actions/app checks, and let the existing guest
+  fetch that candidate natively BEFORE journal/format. Follow its sole README and
+  prove first boot without key input, Secure Boot, final TPM token and next reboot.
+  Merge/published-main pin advancement remains gated on that native proof. Finish
+  G restore/desktop/Welcome, then H on a separate Android target, never primary HP.
 
 ### Previous checkpoint — published E/F; G native GitHub access
 
