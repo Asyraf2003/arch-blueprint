@@ -1,15 +1,168 @@
 # CURRENT_STATE — Personal Arch v2
 
 Updated: 2026-10-26
-Phase: ANDROID ↔ PC RECOVERY / E INSTALLER CONSUMER
-Status: E VERIFIED / LOCAL-CLI PUBLICATION ACTIVE / F VM PREPARATION / ACTIONS HOLD
+Phase: ANDROID ↔ PC RECOVERY / G EMPTY VM + PHONE
+Status: 6/8 CLOSED / G INPUT RECOVERY PASS / AUTOMATIC FIRST BOOT DRAFT / SESSION HANDOFF
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — E verified; quota-safe local publication, then F VM preparation
+### Active boundary — 26 October handoff; preserve existing VM and Phone state
+
+- Progress **6/8 closed (75%)**: A–F accepted within scope; G reconstruction
+  remains ACTIVE and H reverse Android remains unproved. Native GitHub clone
+  and actual Phone → empty VM kit/opening are PASS. Boot, restore, desktop,
+  reboot and Welcome are not yet proven. Do not report workstation GREEN.
+- Latest operator intent: clone → connect paired PC/HP → automatic native
+  recovery/activation; routine generated disk-key/hash/passphrase entry should
+  disappear. Device/account/native login actions remain only when genuinely
+  required. Existing manual first-boot guide is now a GAP against this latest
+  intent, not permission to pretend the draft below is already proven.
+- Operator requests a chained handoff for code, local tests AND Phone/device
+  state. Maintainer continuity: docs/47-recovery-session-continuity.md, plus
+  private production-state session-handoff-2026-10-26.json and
+  phone-handoff-2026-10-26.json. Private README remains the sole OPERATOR guide.
+- Source worktree branch feat/paired-first-boot (renamed for this focused draft).
+  Saved boot DRAFT431170d (full SHA in native Git/private publication manifest).
+  Accepted local diagnostic head
+  b75cc7032cc5ec7d71270de1e46c02fd039ce381 adds exact-serial USB readiness and
+  allowlisted error forwarding; phone-terminal-guard5 PASS. New paired_boot.py
+  and target.sh/postboot.sh integration are DRAFT, not native VM acceptance:
+  signed-PCR11 first boot followed by Secure-Boot-verified PCR7 enrollment.
+  Keep this unmerged/unpinned until focused tests plus actual VM boot prove it.
+  Never execute its mutating config/enroll/finish on the source PC.
+- Private worktree ~/projects/arch-credentials-staging, branch feat/paired-prepare,
+  saved sourceea8ac6f (full SHA in native Git/private publication manifest).
+  Prior published sourcef6a75012e0d09687d8d29fdf17c3709e81f20f95.
+  Pending start/paired_inputs.py/tests changes add
+  no-display ./start prepare and bounded native device guidance. Focused9 PASS;
+  full private regression79 PASS at handoff (new dispatch justifies this run).
+  Sole-guide update and new Blueprint runtime pin remain pending.
+  Runtime pin stays published9751624; guest guide stays main033f46b3. Do not
+  claim a local unpublished source was followed from the GitHub sole guide.
+- ACTIVE VM: ~/.local/state/arch-blueprint/recovery-production/software-vm.3aby38rw.
+  selected-software-vm.json points there. New100GiB disk, private firmware/vTPM,
+  exact software DMI and owned PID/starttime are in metadata.json. Identity
+  checked via control.py status: running at handoff. target_format_started=false.
+  Preserve this VM/disk; no second guest, reset or reformat on session recovery.
+- Native guest account authorization CLOSED: Asyraf2003 approved on Phone and
+  guest gh completed; actual GitHub private clone completed. Guest cwd is
+  /root/projects/arch-credentials, guide main033f46b3, runtime9751624. No host
+  source/token/key injection. No user action is currently pending.
+- Real Phone recovery after USB correction PASS: routine key and all five native
+  owner input views were materialized/opened automatically. No phrase input.
+  ./start boot-key displayed its value only on the local VM TTY; that value is
+  excluded from retained screenshots/chat/logs. Console cleared afterward;
+  screen.png removed. Guest check/plan were invoked: plan ASSEMBLY=CONNECTED
+  observed, but check exit/status not independently retained; do not invent it.
+- The earlier generic ADB failure was a VM bridge GAP: QEMU hostaddr40 became
+  stale when the selected Phone reenumerated to41. QMP replaced only that device
+  with physical hostbus6/hostport1 binding; guest native ADB then device. Metadata
+  records this intervention as G-USB-1 INFRASTRUCTURE_CORRECTION_REQUIRED. Old
+  qemu_argv still has stale hostaddr; restart MUST derive the corrected hostport
+  binding, independently matching the selected Phone, instead of blind replay.
+- Phone belongs to this guest passthrough. DO NOT start host adb/recovery_phone,
+  reinstall Termux, re-pair, reset Phone or re-request fingerprint/enrollment.
+  Existing key/kit/current packet and independent emergency capsule preserved.
+  Phone consent, Termux foreground and GitHub side quests are CLOSED. Reader/
+  production/partial-client cleanup proofs remain accepted; the new guest job's
+  cleanup fields have not yet been separately archived in the host proof ledger.
+- Accepted local proof ledger/source paths are in the private handoff. Installer
+  211, keyring14, consumer12, native SFTP7, envelope14 and earlier account/paired
+  proofs retain their recorded scope. No blanket rerun on session change. New
+  paired_boot draft has AST/Bash syntax/ShellCheck(-S warning) PASS but NO
+  functional/native boot proof yet; static checks alone must not be called boot
+  acceptance. Re-run only changed/dependent contracts.
+- All publication uses local gh/git, [skip ci] on source AND merge subjects.
+  Actions quota exhausted; no settings/billing changes or hosted-CI claims.
+  Blueprint target fix/zenbook-caption-latency, private/Vault main; no unrelated
+  Blueprint-main promotion. Existing published E/F refs retained below. New
+  Blueprint Issue200 and private Issue62 track the remaining draft work. Handoff
+  PRs stay draft/unmerged; do not merge unfinished code to end a session.
+  session-handoff-publication.json records final native-CLI commit/push/PR refs.
+- NEXT VALID STEP: read the two private handoffs, verify owned VM identity and
+  current Git diff, finish/review/test paired_boot in isolation, then update the
+  sole private guide/pin and publish the focused verified implementation. Native
+  guest git pull before starting any install journal/format, then follow README
+  through actual first boot/recovery/desktop/reboot. H follows G using a separate
+  Android target; never reset the primary Phone. Keep the accepted test ledger
+  continuous and persist each newly observed native result before proceeding.
+
+### Previous checkpoint — published E/F; G native GitHub access
+
+- E/F CLOSED: progress6/8 (75%). F guide/fixture published through Blueprint199
+  and private59, ISO login correction private Issue60/PR61 merged
+  033f46b3a512f5c34d70aec2f727fde8ca775e3b. G native Arch VM runs on a NEW100GiB disk, blank
+  private NVRAM and new vTPM. H remains after G. No primary-PC format/Phone reset.
+- Operator26October repeats manual/local CLI push/issue/PR and local tests due
+  Actions quota. All new publication used native gh/git plus [skip ci], including
+  merge subject. Queried each head/merge: Actions runs0. GitGuardian app checks
+  retained independently; no ignore/admin bypass/workflow/billing changes.
+- Published Blueprint Issue194/PR195 merged28f5bebc81000e77a8d864d67cae31feecd30b42
+  into fix/zenbook-caption-latency; source3778649 includes runtime74c1d4f and prior
+  native account/complete-kit work. Vault Issue6/PR7 merged
+  cb88a71e896d42c90803918a4ee59a2fdcdb1714. Private Issue54/PR55 merged
+  7c864407be95b4a87e1b1cdb46103405b9df0703. Producer60501e6/26aeeea stay
+  reachable through merge commits. Source-PC Vault ff to cb88a71, all three old
+  encrypted backups preserved; no service/data apply. Native backup code matches
+  published non-backup tree; private Vault runtime pin173e218 preserves that.
+- Private PR55 initial GitGuardian finding was NOT the SSH pin (initial quick
+  classification was wrong). Exact native report located producer Git SHA in
+  ambiguous credentials field. Corrected policy revisions to explicit repository/
+  commit records and normalized to unchanged envelope context. SSH public pin and
+  actual packet/key bytes unchanged. Unmerged draft history rewritten with exact
+  force-with-lease; producer605 preserved and local backups retained. No finding
+  ignored or secret rotated. Follow-up Blueprint Issue196/PR197 merged
+  0edb340a86b6d10e1b70495d13d96e634f2a4a39, source77cb2f3; profile5 + consumer12
+  PASS. Private Issue56/PR57 merged2ddaef90bc3016d9617e51a975ec3671d80b864e,
+  selecting the exact merged-source77cb2f3.
+- Blueprint Issue198/PR199 source9751624c95cc4011cbc3bad8e46512d70fe0a77b merged
+  8ca15100aea8ab3952e7971b7f91f3e09ac312c4. Explicit DMI
+  ArchBlueprint-Recovery-SoftwareVM plus native providerqemu selects software VM,
+  without pretending physical UM3406GA. Physical input/gesture/camera/IR/Howdy
+  phases SKIP with unavailable reason; software failures still FAIL; physical
+  acceptance explicitly refused. Native vTPM SSH/keyring recovery remains active.
+  Canonical github-audit source and already-canonical emoji theme now map to the
+  exact referenced destinations, eliminating two unrecorded external-file prompts.
+- Latest local proof after VM implementation: installer211 PASS (four new scope/
+  source completeness cases), keyring owner14 PASS (new native-vTPM gate case),
+  Bash/AST/ShellCheck PASS. Accepted transport/kit/account suites not repeated for
+  unrelated VM mapping. New source branch feat/recovery-software-vm remains clean.
+- Private Issue58/PR59 source948543521796223c700869650c6ef0f0a6a96c55 merged
+  9280a828d1d06d46abe18a7eaa1b675411b5d11b. Sole README includes exact VM scope/
+  hardware exclusions, 17 shell blocks checked; runtime pin9751624. First genuine
+  ISO guide attempt hit native text-browser cookie UI at initial gh auth instead
+  of the intended Phone URL/code. Marked GUIDE_CORRECTION_REQUIRED, not retroactive
+  success. Corrected GH_BROWSER=echo (native gh environment contract), published
+  in private PR61/033f46b3. Same unformatted
+  virtual disk retained; no restart/reformat or credential/source injection.
+- Isolated native QEMU11.1.2 now has signature-verified USB-host/GTK/OpenGL/curses
+  modules and vte3 in task userspace; no host package install/db refresh. Source
+  URLs/signatures/hashes in private vm-module-selection.json. Official accepted
+  ISO SHA684ded26c63240ff4a41e8c25ee84ea6da233f557364821f13d12c2b0a9059a5
+  reused; firmware blank build CODE/VARS hashes in software-vm-assets.json.
+- ACTIVE VM private directory
+  ~/.local/state/arch-blueprint/recovery-production/software-vm.3aby38rw.
+  selected-software-vm.json → metadata.json records exact process PID/starttime,
+  disk, firmware/TPM, USB selection, arguments/stage. control.py checks owned PID
+  then uses QMP for status/screenshot/type/enter. Native GTK window visible, new
+  ISO boot/network/tooling PASS. Phone was absent; operator reconnected and both
+  replies sudah/terhubung closed that device action. Selected Phone now belongs
+  to guest USB passthrough; DO NOT start host ADB/recovery_phone simultaneously.
+- Native account side quest CLOSED: operator approved the device login on Phone;
+  guest CLI independently reports authentication complete and prompt returned.
+  Native GitHub clone has started from the real account/transport; no host token/
+  source injection. Metadata stage NATIVE_GITHUB_CLONE_STARTED, guide033f46b3.
+  Target has not been formatted, no input/key/packet has been delivered there.
+- NEXT: follow the corrected sole README in the existing guest, complete private
+  clone/pinned runtime, Phone recovery and selected virtual-disk install. Ask
+  operator only native Android/account/first target password input when actually
+  required. Preserve the current VM/disk/journal across sessions and keep invalid
+  guide attempts honest. No operator action is currently pending.
+
+### Previous checkpoint — E verified; quota-safe local publication, then F VM preparation
 
 - Progress4/8 closed (50%) while E publication is pending. E code/native input
   integration is now verified; close E after focused repository publication.

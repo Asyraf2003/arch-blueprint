@@ -1,6 +1,6 @@
 # Handoff — Arch Frankenstein
 
-Diperbarui23Oktober2026. Status operasional tunggal, branch/HEAD, proof dan next
+Diperbarui26Oktober2026. Status operasional tunggal, branch/HEAD, proof dan next
 slice berada di checkpoint TERATAS CURRENT_STATE.md. Dokumen ini adalah prompt
 kelanjutan; tidak menyalin status mutable dari checkpoint tersebut.
 
@@ -10,6 +10,11 @@ Baca AGENTS.md → PROJECT_DOCTRINE.md → checkpoint teratas CURRENT_STATE.md �
 workflow docs36. Periksa branch/HEAD/diff serta hanya proses/artefak yang relevan
 untuk boundary aktif. Sambung pekerjaan yang belum selesai, jangan restart dari
 awal atau mengulangi tes accepted hanya karena sesi berganti.
+
+Untuk kesinambungan HP, VM aktif dan buku tes lokal, ikuti
+[continuity47](47-recovery-session-continuity.md) serta dua indeks privat yang
+dirujuk checkpoint. Bagian riwayat di bawah mempertahankan scope saat ditulis;
+pending/status lama tidak mengalahkan checkpoint teratas atau keputusan terbaru.
 
 C foreground POCO USB diterima dan dipublikasikan melalui Blueprint PR164 serta
 private PR43. Delapan kasus native PASS dan empat cleanup flags TRUE; session
@@ -84,6 +89,13 @@ KEPUTUSAN YANG SUDAH TETAP
 - Issue/commit/PR/CI dan publish hasil terfokus. Private guide ke main, Blueprint
   ke target feature stack yang ditentukan; runtime pin maju hanya saat consumer
   terintegrasi dan proof relevan. Jangan klaim clone-main sudah sama workstation.
+- Publikasi manual dari terminal lokal memakai git/gh; kuota Actions habis.
+  Gunakan [skip ci] pada head DAN merge subject. Tes lokal tetap berjalan;
+  jangan ubah billing/workflow atau mengklaim hosted CI. Draft belum terbukti
+  tidak dimerge/dipin karena sesi berganti.
+- Gunakan keputusan proyek terbaru dari checkpoint: operator memilih clone saja
+  untuk proyek yang dipilih; database/.env/uploads lokal dummy. Jangan membuka
+  kembali side quest inventaris DB yang sudah ditutup operator.
 - Pembahasan terbaru mengungguli docs lama. Angkat fakta lama hanya bila ada
   konsekuensi kritikal konkret yang masih perlu keputusan operator.
 
