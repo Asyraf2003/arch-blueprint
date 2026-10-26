@@ -22,6 +22,19 @@ import session
 
 
 class BaselineTests(unittest.TestCase):
+    def test_cleanup_refuses_alias_outside_known_temporary_roots(self):
+        with patch.object(Path, 'is_dir', return_value=True), \
+             patch.object(Path, 'resolve', return_value=Path('/operator-data')):
+            with self.assertRaisesRegex(RuntimeError, 'unexpected temporary/spool'):
+                session.temporary_roots()
+
+    def test_cleanup_refuses_non_root_owned_temporary_roots(self):
+        with patch.object(Path, 'is_dir', return_value=True), \
+             patch.object(Path, 'resolve', lambda path: path), \
+             patch.object(Path, 'stat', return_value=types.SimpleNamespace(st_uid=1000)):
+            with self.assertRaisesRegex(RuntimeError, 'unexpected temporary/spool'):
+                session.temporary_roots()
+
     def test_deterministic_shared_baseline_without_private_data(self):
         with tempfile.TemporaryDirectory() as temp:
             a, b = Path(temp) / 'a', Path(temp) / 'b'
@@ -190,6 +203,7 @@ class LifecycleTests(unittest.TestCase):
                         patch.object(session, 'BASELINE', self.baseline), patch.object(session, 'trusted'),
                         patch.object(session, 'firewall_ready'), patch.object(session, 'clear_guest_connections'),
                         patch.object(session, 'private_sockets'),
+                        patch.object(session, 'temporary_roots', return_value=[str(root)]),
                         patch.object(session.syslog, 'syslog'),
                         patch.object(session, 'active_sessions', return_value=False),
                         patch.object(session, 'guest_processes', return_value=[]),
@@ -383,6 +397,7 @@ class ProvisioningTests(unittest.TestCase):
                        patch.object(session, 'trusted'), patch.object(session, 'mounted', return_value=False),
                        patch.object(session, 'firewall_ready'), patch.object(session, 'verify_runtime'),
                        patch.object(session, 'private_sockets'),
+                       patch.object(session, 'temporary_roots', return_value=[str(root)]),
                        patch.object(session, 'active_sessions', return_value=False), patch.object(session, 'guest_processes', return_value=[]),
                        patch.object(manage, 'operator_private'), patch.object(pwd, 'getpwnam', side_effect=lookup),
                        patch.object(manage.grp, 'getgrgid', return_value=types.SimpleNamespace(gr_name='guest')),
