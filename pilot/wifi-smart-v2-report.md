@@ -1,0 +1,124 @@
+# Smart Wi-Fi V2 validation — 2026-10-26
+
+V2 is installed and its safety trial passed. Automatic optimization remains
+**HELD**, by the operator's decision, until quiet traffic permits a fresh healthy
+KEEP. This report records observed evidence; `CURRENT_STATE.md` owns the current
+operational checkpoint.
+
+The installed eight-file bundle is the tested V2 source from `4371e39`.
+`a6509f5` adds the tested manual-takeover correction to the host trial without
+changing that installed bundle. Draft PR #193 and issue #61 track the work.
+
+## Files changed
+
+All paths are relative to the current blueprint worktree. No other worktree was
+modified and no merge was performed.
+
+| Area | Files |
+| --- | --- |
+| Engine | `desired/host/zenbook/wifi-smart/helper`, `policy.json`, `portal` |
+| Existing lifecycle | `desired/host/zenbook/wifi-smart/blueprint-wifi-smart.service`, `blueprint-wifi-smart-gate.service`, `blueprint-wifi-smart.timer` |
+| Deployment | `desired/host/zenbook/wifi-smart/reconcile.py`, `pilot/wifi-portal-upgrade.py` |
+| Native evidence and trial | `pilot/wifi-smart-proof.py`, `pilot/wifi-smart-trial.py` |
+| Tests | `tests/test-wifi-smart.py`, `test-wifi-smart-v2.py`, `test-wifi-smart-proof.py`, `test-wifi-smart-rescue.py`, `test-wifi-smart-trial.py`, `test-wifi-portal.py`, `test-wifi-smart-deploy.py`, `test-wifi-portal-upgrade.py` |
+| CI and documentation | `.github/workflows/wifi-smart.yml`, `desired/host/zenbook/wifi-smart/README.md`, `CURRENT_STATE.md`, this report |
+
+The unchanged portal service and root dispatcher remain part of the existing
+eight-file deployment. The public Wi-Fi CLI and matching Openbox startup bytes
+were preserved during the native upgrade.
+
+## Features and evidence
+
+| Behavior | Automated evidence | Native evidence |
+| --- | --- | --- |
+| Trust before performance, all eligible saved SSIDs, BSSID/security matching | V2 eligibility, ambiguity and security fixtures | Active saved AP classified trusted; cross-SSID evaluation awaits idle |
+| Download/upload history before signal, distinct PHY estimates, reliability and stability | Ranking, expiry, provenance and hysteresis fixtures | No WAN speed measurement or speed improvement claimed |
+| Adaptive evaluation and protection of healthy transfers | Packet-counter resets/expiry, scan cadence, confirmation/cooldown fixtures | Actual engine returned SETTLING then BUSY_HEALTHY; no forced scan/handover |
+| Per-device IPv4/IPv6 Internet validation and checker availability | Dual-stack and checker-disabled fixtures | Native connectivity remained FULL throughout both trials |
+| Captive detection, one browser attempt per episode, login/reconnect/expiry validation | Portal state-machine and launch fixtures; no credential collection | Fresh V2 captive-page/login evidence pending |
+| Manual takeover, portal lock, cooldown and rollback | Recovery and portal fixtures; old trial fails two new takeover regressions, corrected trial passes | Exact active connection unchanged during both trials |
+| Independent local recovery after abrupt worker death | Real SIGTERM of a process plus a second process using simulated NM; ownership/security/lease refusal cases | Completed stop-post entrypoint passed without constructing NM; physical rescue untested |
+| Existing deployment, backup and source integrity | Receipt/drift/startup/rollback fixtures | Guarded host upgrade PASS; all8 assets match source bytes, modes and receipt |
+
+NetworkManager remains the connection authority. No continual speedtests or new
+permanent daemon were introduced. The existing timer and dispatcher retain their
+roles; the trial is a bounded transient user service.
+
+## Test results
+
+| Suite | Passed |
+| --- | ---: |
+| `test-wifi-smart.py` | 29 |
+| `test-wifi-smart-v2.py` | 74 |
+| `test-wifi-smart-proof.py` | 6 |
+| `test-wifi-smart-rescue.py` | 15 |
+| `test-wifi-smart-trial.py` | 13 |
+| `test-wifi-portal.py` | 27 |
+| `test-wifi-smart-deploy.py` | 11 |
+| `test-wifi-portal-rollout.py` | 4 |
+| `test-wifi-portal-upgrade.py` | 10 |
+| `test-hotspot.py` | 15 |
+| **Total** | **204** |
+
+The changed trial suite was rerun after the correction. The other191 results
+apply to unchanged source and were reused. Python/JSON/Bash syntax and whitespace
+checks passed. Local logs: `/tmp/smart-wifi-v2-proof.ksz92v9f` and
+`/tmp/wifi-trial-guards-aobb9__n`. The latter records both expected failures on the
+previous trial and all13 passing tests on its correction.
+
+GitHub Actions minutes are exhausted; earlier cloud jobs were blocked before
+steps started. No cloud-CI success is claimed. Publication uses local commands;
+further commits carry `[skip ci]`.
+
+## Native trial results
+
+| Trial | Duration | Internet FULL samples | Active identity | Requested activation | Automatic V2 |
+| --- | ---: | ---: | --- | ---: | --- |
+| Guarded upgrade | 180s | 61/61 | Unchanged | 0 | HELD |
+| Shadow continuation | 420s | 141/141 | Unchanged | 0 | HELD |
+
+These are600 seconds of sampled observation across two trials. They do not prove
+that no sub-sample outage occurred. Original/final UUID, BSSID, activation path,
+security/profile identity and NM instance matched. No deliberate Wi-Fi
+disconnection, candidate activation or failure injection was performed.
+
+Both trials completed PASS for their safety contract. Both recorded
+`fresh_healthy_keep=false` and `enabled=false`: busy protection prevented
+alternative evaluation. A separate five-second readonly counter observation
+measured50.2 radio packets/s, exceeding the16pps activity threshold. Packet and
+byte counters describe radio activity, not Internet throughput.
+
+Private native artifacts remain on the host; network identifiers and credentials
+are excluded from this report:
+
+- `/tmp/wifi-safe-trial-t485r882/proof.json`
+- `/tmp/wifi-safe-trial-8_140b6x/proof.json`
+- `/tmp/wifi-safe-trial-8_140b6x/traffic-observation.json`
+
+The guarded rollback snapshot is
+`~/.local/state/arch-blueprint/wifi-portal-upgrade/backup-jy4lu6x9`, with bundle
+backup `~/.local/state/arch-blueprint/wifi-smart/deploy/backup.rpbnp8oi`.
+
+## Remaining gaps and rollout risks
+
+- Normal enabled operation awaits a fresh healthy KEEP during quiet traffic, as
+  selected by the operator. A radio-counter idle result alone cannot satisfy it.
+- Cross-SSID handover, actual failed-candidate rescue, new captive login/expiry,
+  hotspot-ON coexistence, suspend/resume and boot acceptance are unproven on this
+  V2 build. They have fixture coverage and require separate observed evidence.
+- WAN history uses explicit trusted observation imports. No actual before/after
+  download/upload improvement or battery/CPU improvement was measured.
+- Background traffic above16pps can delay discretionary optimization for a long
+  time. This was observed; no threshold was reduced merely to pass the trial.
+- Real switching can interrupt traffic. Recovery is bounded and refuses manual,
+  radio, AP/profile/security or NM-owner changes; it cannot guarantee restoration
+  when the original AP or Internet is unavailable. Abrupt-worker rescue with the
+  hotspot ON remains excluded.
+- Saved approval does not prove WAN availability. Review profile trust, open/OWE
+  pins, enterprise verification and metered policy before broader use. NM
+  connectivity endpoints can be blocked or misleading.
+
+The sandbox cannot access the host NM/systemd bus. Operator-launched native jobs
+supplied the actual evidence. The host verified root dispatcher ownership; the
+sandbox maps that owner to uid65534. Its ownership-check error is not evidence of
+host file drift.
