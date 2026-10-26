@@ -279,6 +279,12 @@ Current architecture invariants remain:
 
 ## Output discipline
 
+Operator publication preference (26 October 2026): commit subsequent meaningful
+changes one file per commit and push progress through focused Issues/PRs.
+Preserve existing published history. Main promotion remains reviewable through
+PRs after the relevant proof; do not treat progress visibility as passing an
+unverified native test or promoting unrelated feature-stack contents.
+
 For technical work, prefer:
 - FACT
 - CONFLICT
