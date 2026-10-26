@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Temporary-file/provider tests. Never open the real display or start units."""
 import copy
+import importlib.machinery
 import importlib.util
 import json
 import os
@@ -105,7 +106,7 @@ class Engine(unittest.TestCase):
         self.view['panel']['matrix'] = list(shift.matrix(offset))
         self.view['panel']['filter'] = 'nearest'
         value = dict(session=':0:1234:5678', panel=shift.identity(self.view),
-                     frame=self.view['frame'], allowed_offsets=[list(offset)])
+                     source_sha256=shift.source_hash(), frame=self.view['frame'], allowed_offsets=[list(offset)])
         shift.atomic_json(shift.lease_path(), value)
         return value
 
@@ -209,6 +210,39 @@ class Engine(unittest.TestCase):
             self.assertEqual(shift.recover(), 'OLD_SERVER_GONE_NO_DISPLAY_WRITE')
         self.assertFalse(self.calls)
 
+    def test_x_logout_cleans_dead_server_lease_without_opening_display(self):
+        self.lease()
+        with patch.object(shift, 'session', side_effect=OSError('socket gone')), \
+                patch.object(shift, 'server_alive', return_value=False):
+            self.assertEqual(shift.recover(), 'OLD_SERVER_GONE_NO_DISPLAY_WRITE')
+        self.assertFalse(self.calls)
+        self.assertFalse(shift.lease_path().exists())
+
+    def test_active_session_requires_exact_owner_source_and_filter(self):
+        self.grant_fixture_proof()
+        self.lease()
+        shift.active_session()
+        self.view['panel']['filter'] = 'bilinear'
+        with self.assertRaises(shift.Unavailable):
+            shift.active_session()
+
+    def test_worker_can_start_while_display_is_off_without_waking_it(self):
+        self.grant_fixture_proof()
+        self.on = False
+        self.event = Event([True])
+        shift.execute()
+        self.assertFalse(any(x[0] == 'xrandr' for x in self.calls))
+
+    def test_x_server_replacement_stops_worker_without_display_writes(self):
+        self.grant_fixture_proof()
+        self.event = Event([False])
+        with patch.object(shift, 'session', side_effect=[':0:1234:5678', ':0:99:100', ':0:99:100']), \
+                patch.object(shift, 'server_alive', return_value=False), \
+                self.assertRaisesRegex(shift.Unavailable, 'server X11 berubah'):
+            shift.execute()
+        self.assertFalse(any(x[0] == 'xrandr' for x in self.calls))
+        self.assertFalse(shift.lease_path().exists())
+
     def test_worker_interval_is_sixty_and_skips_sleep_catchup(self):
         self.grant_fixture_proof()
         self.event = Event([False, False, True])
@@ -287,6 +321,71 @@ class Deployment(unittest.TestCase):
         self.assertEqual(before, {str(target): target.read_bytes() for _, target, _ in deploy.assets()})
         self.assertFalse(any('wants' in str(p) for p in self.home.rglob('*')))
         self.assertEqual(deploy.receipt_path().parent.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(deploy.startup_path().read_text().count(deploy.startup_block()), 1)
+
+    def test_existing_pc_startup_is_preserved_outside_oled_block(self):
+        target = deploy.startup_path()
+        target.parent.mkdir(parents=True)
+        old = deploy.IMPORT + '\n# independent owner\n"$HOME/bin/pc" _session &\n'
+        target.write_text(old)
+        deploy.install()
+        self.assertEqual(target.read_text().replace(deploy.startup_block(), ''), old)
+        deploy.install()
+        self.assertEqual(target.read_text().count(deploy.BEGIN), 1)
+
+    def test_missing_import_or_changed_oled_block_preserves_all_files(self):
+        target = deploy.startup_path()
+        target.parent.mkdir(parents=True)
+        for text in ['operator startup\n', deploy.IMPORT + '\n' + deploy.BEGIN + '\nchanged\n' + deploy.END + '\n']:
+            target.write_text(text)
+            with self.assertRaises(ValueError):
+                deploy.install()
+            self.assertEqual(target.read_text(), text)
+            self.assertTrue(all(not path.exists() for _, path, _ in deploy.assets()))
+
+    def test_unchanged_reconstruction_preserves_active_worker_lease(self):
+        deploy.install()
+        path = self.home / 'runtime/arch-blueprint/oled-shift-0/lease.json'
+        path.parent.mkdir(parents=True)
+        path.write_text('active')
+        deploy.install()
+        self.assertEqual(path.read_text(), 'active')
+        deploy.verify()
+
+    def test_first_boot_without_display_defers_activation_until_openbox(self):
+        with patch.dict(os.environ, {'DISPLAY': ''}):
+            deploy.reconstruct()
+        deploy.verify()
+        self.assertIn('"$HOME/bin/oled" _session', deploy.startup_path().read_text())
+
+    def test_runtime_unit_and_pc_modes_are_independently_owned(self):
+        loader = importlib.machinery.SourceFileLoader('pc_mode_test', str(ROOT / 'desired/host/zenbook/bin/pc'))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        pc = importlib.util.module_from_spec(spec)
+        loader.exec_module(pc)
+        commands = []
+        with patch.object(pc, 'MODE', self.home / 'mode'), \
+                patch.object(pc, 'call', side_effect=lambda *args, **_: commands.append(tuple(map(str, args))) or ''), \
+                patch.object(pc, 'stop_native'), patch.object(pc, 'cleanup_camera'), \
+                patch.object(pc, 'native_audio'), patch.object(pc, 'camera_rule'), \
+                patch.object(pc, 'verify_default'), patch.object(pc, 'sync_mode'), \
+                patch.object(pc, 'smart_wifi'), patch.object(pc, 'automatic_unit'):
+            pc.default_mode(announce=False)
+            pc.work_mode(False)
+            self.assertEqual(pc.mode(), 'off')
+            pc.ai_mode()
+            pc.work_mode(True)
+            self.assertEqual(pc.mode(), 'ai')
+        self.assertTrue(commands)
+        self.assertFalse(any(Path(word).name == 'oled' or Path(word).name.startswith('blueprint-oled-')
+                             for args in commands for word in args))
+        worker = ('native-start', ['/usr/bin/python3', str(self.home / '.local/libexec/arch-blueprint/oled-shift'), 'run'])
+        self.assertFalse(pc.owned(worker), 'AI shutdown must not own the OLED process')
+        unit = (ROOT / 'desired/host/zenbook/oled/blueprint-oled-shift.service').read_text()
+        self.assertIn('Restart=on-abnormal', unit)
+        self.assertNotIn('pc ', unit)
+        canonical = (ROOT / 'desired/host/zenbook/openbox/autostart').read_text()
+        self.assertLess(canonical.index(deploy.IMPORT), canonical.index(deploy.BEGIN))
 
     def test_unowned_file_or_symlink_is_preserved(self):
         target = self.home / 'bin/oled'
@@ -329,6 +428,23 @@ class Deployment(unittest.TestCase):
         self.assertFalse(deploy.receipt_path().exists())
         self.assertEqual(unrelated.read_text(), 'keep')
 
+    def test_receipt_failure_restores_previous_startup_and_all_four_files(self):
+        target = deploy.startup_path()
+        target.parent.mkdir(parents=True)
+        before = deploy.IMPORT + '\noperator_startup &\n'
+        target.write_text(before)
+        original = deploy.atomic
+
+        def fail_receipt(path, *args):
+            if path == deploy.receipt_path():
+                raise OSError('receipt failed')
+            return original(path, *args)
+
+        with patch.object(deploy, 'atomic', fail_receipt), self.assertRaises(OSError):
+            deploy.install()
+        self.assertEqual(target.read_text(), before)
+        self.assertTrue(all(not path.exists() for _, path, _ in deploy.assets()))
+
     def test_active_or_crashed_lease_blocks_file_replacement(self):
         path = self.home / 'runtime/arch-blueprint/oled-shift-0/lease.json'
         path.parent.mkdir(parents=True)
@@ -364,14 +480,23 @@ class CLI(unittest.TestCase):
         helper = self.home / '.local/libexec/arch-blueprint/oled-shift'
         helper.parent.mkdir(parents=True)
         helper.write_text('#!/bin/bash\nprintf "helper %s\\n" "$*" >> "$OLED_TEST_LOG"\n'
-                          'if [[ $1 == ready && ${OLED_TEST_REJECT:-0} == 1 ]]; then exit 7; fi\n')
+                          'if [[ $1 == ready && ${OLED_TEST_REJECT:-0} == 1 ]]; then exit 7; fi\n'
+                          'if [[ $1 == ready && ${OLED_TEST_NEEDS_PROOF:-0} == 1 && ! -e "$OLED_TEST_PROOF" ]]; then exit 7; fi\n'
+                          'if [[ $1 == active-session && ( ! -e "$OLED_TEST_ACTIVE" || -e "$OLED_TEST_STALE" ) ]]; then exit 7; fi\n')
         helper.chmod(0o755)
         systemctl = self.tools / 'systemctl'
         systemctl.write_text('#!/bin/bash\nprintf "systemctl %s\\n" "$*" >> "$OLED_TEST_LOG"\n'
-                              'if [[ $* == *is-active* ]]; then exit 3; fi\n')
+                              'if [[ $* == *reset-failed* && ${OLED_TEST_NEW_UNITS:-0} == 1 ]]; then exit 1; fi\n'
+                              'if [[ $* == *is-active* ]]; then [[ -e "$OLED_TEST_ACTIVE" ]] && exit 0; exit 3; fi\n'
+                              'if [[ $* == *"stop blueprint-oled-shift.service"* ]]; then rm -f "$OLED_TEST_ACTIVE" "$OLED_TEST_STALE"; fi\n'
+                              'if [[ $* == *"start blueprint-oled-shift.service"* ]]; then : > "$OLED_TEST_ACTIVE"; fi\n'
+                              'if [[ $* == *"start blueprint-oled-shift-probe.service"* ]]; then : > "$OLED_TEST_PROOF"; fi\n')
         systemctl.chmod(0o755)
         self.env = {**os.environ, 'HOME': str(self.home), 'PATH': str(self.tools) + ':' + os.environ['PATH'],
-                    'DISPLAY': ':0', 'OLED_TEST_LOG': str(self.log)}
+                    'DISPLAY': ':0', 'OLED_TEST_LOG': str(self.log),
+                    'OLED_TEST_ACTIVE': str(self.root / 'active'),
+                    'OLED_TEST_PROOF': str(self.root / 'proof'),
+                    'OLED_TEST_STALE': str(self.root / 'stale')}
 
     def cli(self, *args, **extra):
         return subprocess.run(['bash', str(ROOT / 'desired/host/zenbook/bin/oled'), *args],
@@ -400,6 +525,34 @@ class CLI(unittest.TestCase):
         self.assertIn('start blueprint-oled-shift-probe.service', log)
         self.assertNotIn('start blueprint-oled-shift.service', log)
         self.assertNotIn('enable', log)
+
+    def test_session_starts_once_and_second_startup_keeps_worker(self):
+        self.assertEqual(self.cli('_session').returncode, 0)
+        self.assertEqual(self.cli('_session').returncode, 0)
+        self.assertEqual(self.log.read_text().count('start blueprint-oled-shift.service'), 1)
+        self.assertNotIn('start blueprint-oled-shift-probe.service', self.log.read_text())
+
+    def test_fresh_source_session_probes_once_before_starting(self):
+        self.assertEqual(self.cli('_session', OLED_TEST_NEEDS_PROOF='1').returncode, 0)
+        log = self.log.read_text()
+        self.assertLess(log.index('start blueprint-oled-shift-probe.service'),
+                        log.index('start blueprint-oled-shift.service'))
+
+    def test_first_install_unloaded_units_do_not_prevent_startup(self):
+        self.assertEqual(self.cli('_session', OLED_TEST_NEW_UNITS='1').returncode, 0)
+        self.assertIn('start blueprint-oled-shift.service', self.log.read_text())
+
+    def test_stale_previous_x_worker_is_replaced_after_recovery(self):
+        Path(self.env['OLED_TEST_ACTIVE']).touch()
+        Path(self.env['OLED_TEST_STALE']).touch()
+        self.assertEqual(self.cli('_session').returncode, 0)
+        log = self.log.read_text()
+        self.assertLess(log.index('stop blueprint-oled-shift.service'), log.index('helper recover'))
+        self.assertLess(log.index('helper recover'), log.index('start blueprint-oled-shift.service'))
+
+    def test_session_without_display_fails_before_systemctl(self):
+        self.assertEqual(self.cli('_session', DISPLAY='').returncode, 1)
+        self.assertFalse(self.log.exists())
 
 
 if __name__ == '__main__':
