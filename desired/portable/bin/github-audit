@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+"""Read-only, resumable GitHub commit audit for a date interval."""
+import collections
+import datetime as dt
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+CACHE_ROOT = Path.home() / '.cache' / 'github-activity-audit'
+OUT_ROOT = Path.home() / 'download'
+MIN_REQUEST_GAP = 4.0
+LAST_REQUEST = 0.0
+
+
+def stop(msg):
+    print(f'ERROR: {msg}', file=sys.stderr)
+    sys.exit(1)
+
+
+class IncompleteSearch(Exception):
+    """GitHub Search timed out or returned inconsistent pagination; split the date window."""
+    pass
+
+
+def run(args, cwd=None):
+    return subprocess.run(args, capture_output=True, text=True, cwd=cwd)
+
+
+def json_write_atomic(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, temp = tempfile.mkstemp(dir=path.parent, prefix='.working-', suffix='.json')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False)
+        os.chmod(temp, 0o600)
+        os.replace(temp, path)
+    finally:
+        if os.path.exists(temp):
+            os.unlink(temp)
+
+
+def api(query, page, year_cache):
+    """Cache each complete GitHub Search page and do not retry during secondary rate limit."""
+    global LAST_REQUEST
+    key = hashlib.sha256(f'{query}|{page}'.encode()).hexdigest()[:24]
+    path = year_cache / (key + '.json')
+    if path.is_file():
+        try:
+            d = json.loads(path.read_text(encoding='utf-8'))
+            if isinstance(d.get('total_count'), int) and isinstance(d.get('items'), list) and not d.get('incomplete_results'):
+                return d
+        except (ValueError, OSError, AttributeError):
+            pass
+    if LAST_REQUEST:
+        wait = MIN_REQUEST_GAP - (time.monotonic() - LAST_REQUEST)
+        if wait > 0:
+            time.sleep(wait)
+    LAST_REQUEST = time.monotonic()
+    p = run(['gh', 'api', '-X', 'GET', 'search/commits', '-f', f'q={query}', '-f', 'per_page=100', '-f', f'page={page}'])
+    if p.returncode:
+        message = (p.stderr or p.stdout).strip()
+        if 'secondary rate limit' in message.lower() or 'rate limit' in message.lower():
+            stop('GitHub membatasi API sementara. Cache tetap aman. Ikuti Retry-After jika ada; '
+                 'jika tidak, hentikan permintaan setidaknya 1 menit, lalu jalankan lagi. ' + message[:250])
+        stop('Permintaan API gagal. Cache yang sukses tetap aman. ' + message[:300])
+    try:
+        d = json.loads(p.stdout)
+    except json.JSONDecodeError:
+        stop('Respons API tidak valid; tidak disimpan ke cache.')
+    if not isinstance(d, dict) or not isinstance(d.get('total_count'), int) or not isinstance(d.get('items'), list):
+        stop('Struktur Search API tidak valid. Tidak disimpan ke cache.')
+    if d.get('incomplete_results'):
+        raise IncompleteSearch('GitHub Search API incomplete_results=true')
+    json_write_atomic(path, d)
+    return d
+
+
+def interval_days(start, end):
+    current = start
+    while current <= end:
+        nxt = min(end, current + dt.timedelta(days=6))
+        yield current, nxt
+        current = nxt + dt.timedelta(days=1)
+
+
+def fetch_window(start, end, user, cachedir, single_day_retries=0):
+    """Fetch complete results; split expensive windows automatically without losing cache."""
+    q = f'author:{user} author-date:{start.isoformat()}..{end.isoformat()}'
+    try:
+        first = api(q, 1, cachedir)
+        count = first['total_count']
+        if count > 1000:
+            raise IncompleteSearch(f'{count} hasil melewati batas 1.000 per query')
+        items = first['items'][:]
+        for page in range(2, (count+99)//100 + 1):
+            p = api(q, page, cachedir)
+            if p['total_count'] != count:
+                raise IncompleteSearch('total_count berubah antarhalaman')
+            items.extend(p['items'])
+        if len(items) != count:
+            raise IncompleteSearch(f'{len(items)} hasil diterima, tetapi total_count={count}')
+    except IncompleteSearch as e:
+        if start < end:
+            half = start + dt.timedelta(days=(end-start).days // 2)
+            print(f'SPLIT: {start}..{end} ({e}) -> {start}..{half} + {half + dt.timedelta(days=1)}..{end}', flush=True)
+            return (fetch_window(start, half, user, cachedir)
+                    + fetch_window(half + dt.timedelta(days=1), end, user, cachedir))
+        if single_day_retries < 2:
+            wait = 10 * (single_day_retries + 1)
+            print(f'RETRY: {start} (hasil belum lengkap, jeda {wait}s)', flush=True)
+            time.sleep(wait)
+            return fetch_window(start, end, user, cachedir, single_day_retries + 1)
+        stop(f'{start}: Search API tetap tidak lengkap setelah 3 percobaan. '
+             'Cache aman; hentikan dan coba lagi nanti. Tidak membuat laporan parsial untuk bulan ini.')
+    print(f'PASS: {start}..{end} = {count} commit', flush=True)
+    return items
+
+
+def git_repos():
+    root = Path.home() / 'projects'
+    found = {}
+    if not root.is_dir():
+        return found
+    for base, dirs, files in os.walk(root):
+        depth = len(Path(base).relative_to(root).parts)
+        if '.git' in dirs or '.git' in files:
+            remote = run(['git', '-C', base, 'remote', 'get-url', 'origin'])
+            if remote.returncode == 0:
+                match = re.search(r'github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$', remote.stdout.strip())
+                if match:
+                    found[match.group(1).lower()] = Path(base)
+            dirs[:] = []
+            continue
+        if depth >= 5:
+            dirs[:] = []
+        else:
+            dirs[:] = [d for d in dirs if d not in {'node_modules', 'vendor', '.venv', 'venv', '.cache', 'target', 'dist', 'build'}]
+    return found
+
+
+def git_files(repo_path, sha):
+    p = run(['git', '-C', str(repo_path), 'show', '--format=', '--numstat', '--no-renames', sha, '--'])
+    if p.returncode:
+        return None
+    output = []
+    for l in p.stdout.splitlines():
+        part = l.split('\t', 2)
+        if len(part) == 3:
+            output.append({'added': part[0], 'removed': part[1], 'file': part[2]})
+    return output
+
+
+def escaped(s):
+    return str(s or '').replace('\\', '\\\\').replace('|', '\\|').replace('`', '\\`').replace('<', '&lt;').replace('>', '&gt;').replace('\r', '').replace('\n', ' ')
+
+
+def write_report(start, end, year, user, items):
+    uniq = {}
+    for x in items:
+        if x.get('sha') and x.get('repository', {}).get('full_name'):
+            uniq[(x['repository']['full_name'], x['sha'])] = x
+    commits = sorted(uniq.values(), key=lambda x: (x.get('commit', {}).get('author', {}).get('date') or '', x['sha']))
+    by_repo = collections.Counter(x['repository']['full_name'] for x in commits)
+    by_date = collections.Counter((x.get('commit', {}).get('author', {}).get('date') or '')[:10] for x in commits)
+    by_kind = collections.Counter()
+    for x in commits:
+        msg = (x.get('commit', {}).get('message') or '').split('\n')[0]
+        m = re.match(r'^(feat|fix|docs|test|refactor|perf|chore|build|ci|style|revert)(?:\([^)]*\))?!?:', msg, re.I)
+        by_kind[(m.group(1).lower() if m else 'lainnya/tidak-terklasifikasi')] += 1
+    repos = git_repos()
+    loc_count = 0
+    out = OUT_ROOT / f'github-audit-{user}-{start.isoformat()}-to-{end.isoformat()}.md'
+    OUT_ROOT.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=OUT_ROOT, prefix='.github-audit-', suffix='.md')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            f.write(f'# GitHub Activity Audit: {escaped(user)}\n\n')
+            f.write(f'Periode: **{start} sampai {end}** (tanggal author commit, menurut pencarian GitHub).\n\n')
+            f.write(f'- Commit terindeks yang berhasil dikumpulkan: **{len(commits)}**\n')
+            f.write(f'- Repository muncul: **{len(by_repo)}**\n')
+            f.write(f'- Sumber: GitHub Commit Search (`author:{user}`), cache API per halaman; repositori lokal bila tersedia.\n')
+            f.write('- Batasan: commit di sini bukan jumlah push, tidak otomatis mencakup PR/issue/review, dan file perubahan hanya tersedia bila objek commit ada di clone lokal.\n')
+            f.write('- Angka dan klasifikasi berdasarkan metadata commit; tidak menyimpulkan kualitas atau waktu kerja.\n\n')
+            f.write('## Commit menurut repository\n\n| Repository | Commit |\n|---|---:|\n')
+            for repo, n in by_repo.most_common():
+                f.write(f'| {escaped(repo)} | {n} |\n')
+            f.write('\n## Commit menurut tanggal\n\n| Tanggal | Commit |\n|---|---:|\n')
+            for date, n in sorted(by_date.items()):
+                f.write(f'| {escaped(date)} | {n} |\n')
+            f.write('\n## Klasifikasi pesan commit\n\n| Jenis awalan | Commit |\n|---|---:|\n')
+            for kind, n in by_kind.most_common():
+                f.write(f'| {escaped(kind)} | {n} |\n')
+            f.write('\n## Kronologi lengkap\n\n')
+            for x in commits:
+                sha = x['sha']
+                repo = x['repository']['full_name']
+                date = x.get('commit', {}).get('author', {}).get('date') or 'tanpa tanggal'
+                fullmsg = x.get('commit', {}).get('message') or '(tanpa pesan)'
+                title = fullmsg.split('\n')[0]
+                url = x.get('html_url') or ''
+                f.write(f'### {escaped(date)} · {escaped(repo)} · {escaped(sha[:10])}\n\n')
+                f.write(f'**Pesan:** {escaped(title)}\n\n')
+                if url.startswith('https://github.com/'):
+                    f.write(f'Commit: {url}\n\n')
+                if '\n' in fullmsg:
+                    body = fullmsg.split('\n', 1)[1].strip()
+                    if body:
+                        f.write('Detail pesan:\n\n')
+                        for line in body.splitlines()[:40]:
+                            f.write('> ' + escaped(line) + '\n')
+                        f.write('\n')
+                local = repos.get(repo.lower())
+                if local:
+                    changed = git_files(local, sha)
+                    if changed is not None:
+                        loc_count += 1
+                        f.write(f'File berubah (clone lokal, {len(changed)} file):\n\n')
+                        for d in changed:
+                            f.write(f'- `{escaped(d["file"])}` (+{escaped(d["added"])}/-{escaped(d["removed"])})\n')
+                        f.write('\n')
+            f.write(f'---\n\n**Enrichment clone lokal:** {loc_count}/{len(commits)} commit punya daftar file/numstat tersedia.\n')
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, out)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    print(f'REPORT=PASS\nTOTAL={len(commits)}\nREPOS={len(by_repo)}\nLOCAL_FILE_DETAILS={loc_count}\nFILE={out}')
+
+
+def main():
+    if len(sys.argv) != 6 or sys.argv[3] != '-':
+        stop('Format: github-audit DD MM - DD MM')
+    try:
+        d1, m1, d2, m2 = (int(sys.argv[n]) for n in (1,2,4,5))
+        year = dt.datetime.now().year
+        start = dt.date(year, m1, d1)
+        end = dt.date(year, m2, d2)
+        if start > end:
+            stop('Tanggal awal setelah tanggal akhir. Format ini untuk satu tahun kalender.')
+        today = dt.date.today()
+        if start > today:
+            stop('Tanggal awal masih di masa depan. Tidak ada aktivitas yang bisa diaudit.')
+        if end > today:
+            print(f'INFO: {end} belum terjadi; laporan dibatasi sampai {today}.', flush=True)
+            end = today
+    except ValueError:
+        stop('Tanggal tidak valid. Contoh: github-audit 11 2 - 11 11')
+    if run(['gh', 'auth', 'status']).returncode:
+        stop('GH belum login; jalankan gh auth status untuk memeriksa.')
+    userp = run(['gh', 'api', 'user', '--jq', '.login'])
+    if userp.returncode or not userp.stdout.strip():
+        stop('Tidak bisa menentukan akun GitHub aktif. Periksa gh api user.')
+    user = userp.stdout.strip()
+    cache = CACHE_ROOT / f'{user}-{year}'
+    cache.mkdir(parents=True, exist_ok=True, mode=0o700)
+    pending_items = []
+    report_start = start
+    print(f'AUDIT user={user} range={start}..{end} cache={cache}', flush=True)
+    for a, b in interval_days(start, end):
+        pending_items.extend(fetch_window(a, b, user, cache))
+        # Complete and save each finished calendar month immediately. A later
+        # failure never removes reports from earlier completed months.
+        while report_start <= end:
+            next_month = ((report_start.replace(day=28) + dt.timedelta(days=4)).replace(day=1))
+            month_end = min(end, next_month - dt.timedelta(days=1))
+            if month_end > b:
+                break
+            current = [x for x in pending_items
+                       if report_start.isoformat() <= (x.get('commit', {}).get('author', {}).get('date') or '')[:10]
+                       <= month_end.isoformat()]
+            write_report(report_start, month_end, year, user, current)
+            pending_items = [x for x in pending_items
+                             if (x.get('commit', {}).get('author', {}).get('date') or '')[:10] > month_end.isoformat()]
+            report_start = month_end + dt.timedelta(days=1)
+    if report_start <= end:
+        current = [x for x in pending_items
+                   if report_start.isoformat() <= (x.get('commit', {}).get('author', {}).get('date') or '')[:10]
+                   <= end.isoformat()]
+        write_report(report_start, end, year, user, current)
+    print('AUDIT=PASS (seluruh bulan dalam rentang telah dibuat)', flush=True)
+
+
+
+if __name__ == '__main__':
+    main()

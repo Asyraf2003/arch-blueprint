@@ -49,3 +49,8 @@ load_operator() {
     # Only validated TARGET_* fields from the public native identity record.
     eval "$assignments"
 }
+
+software_vm() {
+    [[ $(cat /sys/class/dmi/id/product_name 2>/dev/null) == ArchBlueprint-Recovery-SoftwareVM ]] &&
+        [[ $(systemd-detect-virt --vm 2>/dev/null) == qemu ]]
+}

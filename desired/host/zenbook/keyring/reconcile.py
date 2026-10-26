@@ -70,7 +70,10 @@ def preflight():
     if os.getuid() == 0:
         raise RuntimeError('run as operator, not root')
     model = Path('/sys/class/dmi/id/product_name').read_text().strip()
-    if not model.endswith('UM3406GA'):
+    software_vm = (model == 'ArchBlueprint-Recovery-SoftwareVM'
+                   and subprocess.run(['systemd-detect-virt', '--vm'], capture_output=True,
+                                      text=True, check=False).stdout.strip() == 'qemu')
+    if not model.endswith('UM3406GA') and not software_vm:
         raise RuntimeError('requires the mapped UM3406GA host')
     # Baseline paths are intentional; do not create a second XDG vault.
     for key, expected in [('XDG_DATA_HOME', HOME / '.local/share'),
