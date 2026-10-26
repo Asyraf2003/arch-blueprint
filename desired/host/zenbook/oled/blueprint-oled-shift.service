@@ -1,10 +1,11 @@
 [Unit]
-Description=Opt-in eDP-1 pixel shift every 60 seconds
+Description=eDP-1 OLED protection every 60 seconds, independent of PC mode
 PartOf=graphical-session.target
 
 [Service]
-Type=simple
+Type=exec
 ExecStart=%h/.local/libexec/arch-blueprint/oled-shift run
 ExecStopPost=%h/.local/libexec/arch-blueprint/oled-shift recover
 TimeoutStopSec=20
-Restart=no
+Restart=on-abnormal
+RestartSec=3s
