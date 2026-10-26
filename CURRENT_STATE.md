@@ -2,7 +2,7 @@
 
 Updated: 2026-10-26
 Phase: ANDROID ↔ PC RECOVERY / G EMPTY VM + PHONE
-Status: 6/8 CLOSED / KVM CANDIDATE INPUTS AND PLAN PASS / INSTALLER TARGET NEXT
+Status: 6/8 CLOSED / KVM NATIVE PREFLIGHT PASS / OWNED VM FORMATTING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -65,7 +65,7 @@ Historical evidence/docs do not override this checkpoint.
   source18d3a27 and KVM_PLAN_EXIT=0 visually confirmed. Images
   candidate-kvm-guide-prepare-pass.png/candidate-kvm-plan-pass.png are private VM
   proof. OCR missed characters; reading the same screen closed that observation
-  GAP without rerunning commands. Target journal/format has NOT started.
+  GAP without rerunning commands. This proof preceded format; the current install state below now supersedes it.
 - Local proof: softwareVM5 + keyring-preflight1 PASS for new kvm/TPM gates,
   Bash/AST/ShellCheck PASS; README18 Bash blocks and source pin contract PASS.
   Proof native-kvm-gate-correction-proof.json and native-kvm-candidate-publication.json.
@@ -99,14 +99,25 @@ Historical evidence/docs do not override this checkpoint.
   queued terminal input. Parse command + exit marker on the SAME shell line.
   Status/whitelist observation is proof instrumentation, not source injection
   or behavioral repair. No input of secrets through source-PC argv/chat.
-- NEXT VALID STEP: run corrected candidate README ./start run in this SAME
-  owned100GiB VM; select only its identified virtual disk and follow native
-  erase/firmware prompts under existing authorized VM reconstruction scope.
-  Record journal/format identities immediately. Prove automatic signed-PCR11
-  first boot, SecureBoot active, final PCR7-only token/recovery-slot preservation,
-  next automatic reboot, native restore/desktop/Welcome. Merge/main promotion
-  remains gated; H follows on a separately identified Android target, never
-  primary Phone. No accepted tests, pairing or enrollment are due again.
+- Corrected native run now PASS ISO_PREFLIGHT/UEFI/software scope; physical
+  hardware NOT_APPLICABLE. Native package availability preflight PASS/count146.
+  Guest listed /dev/vda100G virtio as the sole disk; exact disk/erase prompt
+  observed and confirmed under existing empty-VM reconstruction authorization.
+  **FORMAT HAS STARTED:** GPT write and ESP mkfs.fat completed, native LUKS2
+  creation active with kit input, no key display. metadata target_format_started
+  TRUE; current same qcow2/NVRAM/TPM preserved. Never run fresh erase again.
+  Private proof candidate-kvm-exact-erase-prompt.png and GPT/ESP/LUKS-start image.
+- Latest operator publication steering: subsequent meaningful changes one file
+  per commit, push progress through Issue/PR; relevant proven work to main through
+  focused PRs. Preference persisted in AGENTS one-file commit2b4f518. Keep tested
+  runtime18d3a27/guide6828935 pinned throughout this journal attempt; no whole
+  unrelated stack promotion or claiming native boot before proof.
+- NEXT VALID STEP: observe native LUKS/root creation, journal identity/source
+  staging and pacstrap/chroot on this SAME /dev/vda100G guest; record every
+  new durable phase. Follow the exact candidate README firmware/boot flow.
+  On failure use journal resume; never reformat or hotpatch. Prove automatic
+  signed-PCR11 first boot, SecureBoot, final PCR7/recovery-slot preservation,
+  reboot, restore/desktop/Welcome; H separately afterward. No user action pending.
 
 ### Previous checkpoint — published E/F; G native GitHub access
 
