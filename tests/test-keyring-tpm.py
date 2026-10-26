@@ -32,6 +32,22 @@ class FaultTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
 
+    def test_explicit_software_vm_keeps_native_tpm_prerequisite_and_rejects_other_hosts(self):
+        for model, virtual, accepted in (('ArchBlueprint-Recovery-SoftwareVM', 'qemu', True),
+                                         ('ArchBlueprint-Recovery-SoftwareVM', 'none', False),
+                                         ('QEMU Standard PC', 'qemu', False), ('UM3406GA', 'none', True)):
+            with self.subTest(model=model, virtual=virtual), \
+                    patch.object(self.r.os, 'getuid', return_value=1000), \
+                    patch.object(self.r.Path, 'read_text', return_value=model), \
+                    patch.object(self.r.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, virtual)), \
+                    patch.object(self.r, 'command', side_effect=RuntimeError('NATIVE_TPM_REQUIRED')) as native:
+                with self.assertRaisesRegex(RuntimeError, 'NATIVE_TPM_REQUIRED' if accepted else 'mapped UM3406GA'):
+                    self.r.preflight()
+                if accepted:
+                    native.assert_called_once_with(['/usr/bin/systemd-analyze', 'has-tpm2'])
+                else:
+                    native.assert_not_called()
+
     def test_missing_or_malformed_tpm_never_starts_daemon(self):
         for code, value in [(1, b''), (0, b''), (0, b'bad'), (0, b'a'*64+b'\n')]:
             with self.subTest(code=code, length=len(value)), \

@@ -91,7 +91,7 @@ check() {
     [[ -d /sys/firmware/efi/efivars ]] || fail 'UEFI required'
     local model cmd
     model=$(cat /sys/class/dmi/id/product_name 2>/dev/null || :)
-    [[ $model == *UM3406GA* ]] || fail "Unexpected hardware: $model"
+    [[ $model == *UM3406GA* ]] || software_vm || fail "Unexpected hardware: $model"
     for cmd in git lsblk sgdisk partprobe udevadm cryptsetup mkfs.fat mkfs.ext4 pacstrap arch-chroot genfstab efibootmgr od blkid mount findmnt flock sync python3 swapon; do
         need "$cmd"
     done
@@ -101,7 +101,11 @@ check() {
     [[ -z $source_status ]] || fail 'Installer source must be a clean committed checkout'
     python3 "$REPO/scripts/installer/runtime.py" firmware-defaults ||
         fail 'Cannot read valid volatile dbDefault/KEKDefault for required OEM-key retention; inspect firmware defaults before disk erasure'
-    info 'PREFLIGHT=PASS (Arch ISO, UM3406GA, UEFI)'
+    if software_vm; then
+        info 'PREFLIGHT=PASS (Arch ISO, explicit QEMU software fixture, UEFI); PHYSICAL_HARDWARE=NOT_APPLICABLE'
+    else
+        info 'PREFLIGHT=PASS (Arch ISO, UM3406GA, UEFI)'
+    fi
 }
 setup_mode() {
     [[ $(efi_flag SetupMode) == 1 && $(efi_flag SecureBoot) == 0 ]] ||

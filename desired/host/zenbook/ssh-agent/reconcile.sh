@@ -27,7 +27,10 @@ require_cmd() {
 preflight() {
     local product
     product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
-    [[ "$product" == *"$MODEL_SUFFIX"* ]] || fail "refusing non-$MODEL_SUFFIX host: ${product:-UNKNOWN}"
+    if [[ "$product" != *"$MODEL_SUFFIX"* ]]; then
+        [[ $product == ArchBlueprint-Recovery-SoftwareVM && $(systemd-detect-virt --vm) == qemu ]] ||
+            fail "refusing non-$MODEL_SUFFIX host: ${product:-UNKNOWN}"
+    fi
 
     for cmd in awk cmp grep install ssh-add ssh-keygen stat sudo systemctl systemd-analyze systemd-creds; do
         require_cmd "$cmd"

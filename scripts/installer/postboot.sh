@@ -422,6 +422,13 @@ run_phase() {
     shift
     CURRENT_PHASE=$phase
     CURRENT_CATEGORY=$(phase_category "$phase")
+    if software_vm; then
+        case "$phase" in
+            input_adapter|gesture_adapter|asset_camera|auth_ir|auth_preflight|auth_files|auth_models|auth_enroll|auth_pam|howdy_setup)
+                record_phase "$phase" SKIP unavailable:software-vm-physical-device
+                return 0 ;;
+        esac
+    fi
     dependencies=$(phase_dependencies "$phase")
     for dependency in $dependencies; do
         if [[ ${PHASE_RESULTS[$dependency]:-UNVERIFIED} != PASS ]]; then
@@ -711,11 +718,23 @@ verify_report() {
     record() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$findings"; }
     check() {
         local category=$1 name=$2; shift 2
+        if software_vm; then
+            case "$name" in
+                PAM_HOWDY_SEMANTICS|NATIVE_AUTH_FILES|HOST_RECONCILE)
+                    record "$category" "$name" SKIP; return 0 ;;
+            esac
+        fi
         if "$@" >/dev/null 2>&1; then record "$category" "$name" PASS
         else record "$category" "$name" FAIL; fi
     }
     pending_check() {
         local category=$1 name=$2; shift 2
+        if software_vm; then
+            case "$name" in
+                ACCEPTED_HARDWARE_BEHAVIOR|AUTH_AND_RECOVERY_BEHAVIOR)
+                    record "$category" "$name" SKIP; return 0 ;;
+            esac
+        fi
         if "$@" >/dev/null 2>&1; then record "$category" "$name" PASS
         else record "$category" "$name" UNVERIFIED; fi
     }
@@ -759,6 +778,9 @@ verify_report() {
     return "$status"
 }
 accept_runtime() {
+    if software_vm; then
+        fail 'Software VM cannot certify physical workstation behavior; use its scoped report'
+    fi
     graphical_session || fail 'Run acceptance from a real startx/Openbox terminal'
     tpm_reboot_observed || fail 'Reboot after TPM enrollment before accepting runtime proof'
     [[ -f $STATE/provisioned.done && ! -f $STATE/pending ]] || fail 'Complete provisioning before acceptance'
