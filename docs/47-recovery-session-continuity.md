@@ -21,6 +21,10 @@ aktif hanya mengikuti checkpoint TERATAS [CURRENT_STATE](../CURRENT_STATE.md).
 4. Ambil direktori VM dari `selected-software-vm.json`. Periksa identitas proses
    QEMU/swtpm PID **dan** starttime dari `metadata.json`; `control.py status`
    memverifikasi QEMU sebelum QMP. Jangan hidupkan VM kedua pada disk yang sama.
+   Jika executor hanya melihat namespace PID Codex dan `/dev` minimal, PID
+   host yang tidak terlihat bukan bukti VM berhenti. Simpan GAP akses executor,
+   pertahankan identitas/artefak terakhir, dan lanjutkan pekerjaan terisolasi.
+   Otorisasi operator tidak mengubah visibilitas sandbox dengan sendirinya.
 5. Ikuti satu langkah aktif yang tercatat. Sesudah boundary berubah, perbarui
    checkpoint dan indeks bukti sebelum melanjutkan operasi panjang.
 
@@ -96,3 +100,19 @@ guest; setelah tes isolasi, publikasikan source dan panduan/pin kandidat yang
 cocok lewat draft PR. Guest memperoleh kandidat lewat GitHub sebelum memulai
 journal/format, lalu mengikuti README kandidat. Native boot/reboot membuktikan
 kelayakan merge; penerimaan panduan terbit tetap diberi source/revisi yang tepat.
+
+Proof terisolasi berada pada `tests/test_installer_paired_boot.py`. Proof native
+UKI pada `tests/native-paired-boot-uki.py` menerima direktori tools userspace dan
+dua kernel secara eksplisit; tidak memasang paket host. Config/key fixture
+disimpan sementara, initrd sintetis, dan tidak ada disk/TPM target yang disentuh.
+Signature RSA serta section `.pcrpkey`/`.pcrsig` yang benar membuktikan konstruksi
+UKI, bukan boot, unseal TPM atau auto-unlock. Metadata/pemilihan tools dan hasil
+tetap berada di indeks proof privat; jangan menjalankan ulang setelah sesi
+berganti bila source/dependensinya sama.
+
+Kontrak upstream yang dipakai adalah [ukify262](https://www.freedesktop.org/software/systemd/man/262/ukify.html)
+untuk signature fase initrd dan [cryptenroll262](https://www.freedesktop.org/software/systemd/man/262/systemd-cryptenroll.html)
+untuk kebijakan public-key PCR dan penggantian slot. Native cryptenroll menyelesaikan
+enrollment sebelum wipe dan mengecualikan slot yang baru dienroll; consumer
+memverifikasi token akhir serta slot recovery setelah operasi. Format token
+mengikuti [source systemd262](https://github.com/systemd/systemd/blob/v262/src/shared/tpm2-util.c).
