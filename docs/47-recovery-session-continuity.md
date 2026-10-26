@@ -78,6 +78,13 @@ Jangan mengubah "check dipanggil" menjadi "check PASS" tanpa exit/status yang
 terekam. `INPUTS=COMPLETE`, `ASSEMBLY=CONNECTED`, native decryption, workstation
 GREEN dan physical-hardware acceptance adalah klaim terpisah.
 
+Pada driver TTY, tunggu command selesai sebelum mengetik command berikutnya.
+Provider interaktif dapat mengonsumsi input terminal yang sudah terantre.
+Untuk merekam exit, parse command dan marker dalam baris shell yang sama
+(`command; printf ... "$?"`); marker adalah observasi, bukan perbaikan perilaku.
+Marker yang tidak muncul bukan izin mengasumsikan status atau mengulang proof
+yang hasilnya masih dapat dibaca dari state native.
+
 ## Batas publikasi dan draft boot
 
 Gunakan native git/gh lokal untuk Issue, push, PR dan merge yang sudah layak.

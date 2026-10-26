@@ -2,7 +2,7 @@
 
 Updated: 2026-10-26
 Phase: ANDROID ↔ PC RECOVERY / G EMPTY VM + PHONE
-Status: 6/8 CLOSED / CANDIDATE NATIVE CLONE PASS / PREPARE USB DEVICE GATE
+Status: 6/8 CLOSED / CANDIDATE NATIVE INPUTS AND PLAN PASS / TARGET INSTALL NEXT
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -81,14 +81,26 @@ Historical evidence/docs do not override this checkpoint.
   New native ISO account/device approval may be required because volatile state
   was lost. Follow the published candidate sole README from its initial access
   steps and select guide9d2c585/runtimef9eb3b4 before any target journal/format.
-- Current Phone side quest: native prepare printed PHONE_ACTION and waits120s
-  for USB debugging approval for the restarted ISO's newly generated native ADB
-  identity. Operator is asked only to approve that Phone dialog and keep Termux
-  foreground. Existing SSH pin, pairing keys, capsule and kit are unchanged;
-  this is not re-enrollment. Native GitHub re-login was independently confirmed
-  authentication complete + root prompt after the operator's Phone approval.
-  Read-only SHA assertion/exit markers are proof instrumentation around the
-  candidate README commands, not injected source or behavior repair.
+- Current candidate input recovery PASS: first prepare timed out at120s with
+  PHONE_USB_AUTHORIZATION_REQUIRED/exit2 and is retained as failed device gate.
+  QMP independently showed selected POCO F6 attached as recovery-phone. Operator
+  then approved native USB debugging and kept Termux foreground; that side quest
+  is CLOSED. Documented same-command retry produced INPUTS=COMPLETE and native
+  last-command exit0. Plan produced ASSEMBLY=CONNECTED, sourcef9eb3b4, exit0.
+  No disk-key/passphrase display or entry. Target format/journal has not started.
+  Current job phone-pair._09igp7c is PASS/pull/no phrase, all five cleanup fields
+  TRUE (session/terminal/forward/reverse/server). Native selected result.json
+  fields and prepare/plan exit0 + source SHA were visually retained privately
+  in native-candidate-inputs-plan-phone-cleanup.png and
+  native-candidate-inputs-plan-phone-proof.json. Earlier lost-ISO job cleanup
+  remains unknown, not retroactively certified.
+- Native GitHub re-login independently confirmed authentication complete + root
+  prompt after the operator's Phone approval. Read-only SHA assertion and status
+  markers observe README commands without source injection/behavior repair.
+  A queued trailing retry marker was not executed during the provider; last
+  command status was captured from the idle shell before plan. Use a single parsed
+  shell line for command + status marker, or wait until the command completes;
+  never queue the next command into a provider that can read terminal input.
 - Existing native guest account authorization, genuine GitHub clone and actual
   five-owner input opening remain accepted; no host source/token/key injection.
   Prior plan ASSEMBLY=CONNECTED was observed; check was invoked without retained
@@ -102,13 +114,16 @@ Historical evidence/docs do not override this checkpoint.
 - Publication uses native local git/gh and [skip ci] on source AND merge
   subjects. No hosted CI claim, workflow/billing change or unrelated Blueprint
   main promotion. Blueprint target fix/zenbook-caption-latency; private/Vault main.
-- NEXT VALID STEP: observe prepare after the native USB approval. If its
-  documented120s wait timed out, retain that result and retry the SAME README
-  command after approval, with an exit marker; no pairing or local-suite repeat.
-  Record native five-owner completeness/plan before any target journal/format.
-  Then prove first boot without disk-key input, Secure Boot, final TPM token,
-  next reboot, restore/desktop/Welcome; H follows on a separate Android target.
-  Native boot proof still gates merge/main promotion.
+- Latest checkpoint publicationb381d7204383cfae5e1a04ecd0c3b6ffa478b72e has
+  exact-SHA Actions runs0 and GitGuardian SUCCESS. Runtime pinf9eb3b4 and candidate
+  guide9d2c585 stay fixed throughout this VM/journal attempt.
+- NEXT VALID STEP: run the candidate README installer in this SAME owned
+  100GiB VM; input/plan/current Phone-job cleanup prerequisites are proven. Resolve its actual
+  target selection/firmware prompt from native output; no primary-PC mutation.
+  Prove first boot without disk-key input, Secure Boot, final TPM token, next
+  reboot and restore/desktop/Welcome; H follows on a separate Android target.
+  Native boot proof still gates merge/main promotion. No accepted local tests
+  or Phone pairing/enrollment are due again, and no user action is pending.
 
 ### Previous checkpoint — published E/F; G native GitHub access
 
