@@ -265,7 +265,26 @@ or changed inhibition is preserved. Normal optimization is enabled only after a
 fresh healthy KEEP assessment, with no earlier switch proposal. Otherwise it
 stays held. Omit `--enable-if-keep` to leave it held deliberately. Actual trial
 errors attempt guarded file rollback; the trial never forces a Wi-Fi restoration.
-Its private JSON proof and rollback path are printed in the user journal.
+Manual connection changes during upgrade, observation or enablement preserve
+the operator's choice and leave automation held instead of restarting the
+previous automatic engine. Its private JSON proof and rollback path are printed
+in the user journal.
+
+Busy traffic can legitimately leave the trial held without a fresh KEEP. After
+an already verified upgrade, resume shadow observation without `--upgrade`:
+
+```sh
+systemd-run --user --collect \
+  --unit=blueprint-wifi-v2-observe \
+  --property=Type=exec --property=RuntimeMaxSec=600 \
+  /usr/bin/python3 "$PWD/pilot/wifi-smart-trial.py" \
+  --seconds 420 --enable-if-keep
+```
+
+This continues the existing hold and performs no file upgrade or forced
+handover. If no fresh healthy KEEP is obtained, automatic optimization stays
+held. A completed shadow trial is distinct from observing normal optimization
+or a physical handover.
 
 Real captive login/expiry, cross-SSID throughput, failed-candidate restoration,
 hotspot-ON coexistence, sleep/resume and next-boot behavior need operator trials.

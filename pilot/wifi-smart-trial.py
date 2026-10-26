@@ -93,7 +93,7 @@ def main(argv):
         d.verify()
         flag=d.BIN/'disabled';inhibition=inhibition_identity(flag)
         if inhibition is None:raise ManualIntervention('automatic Wi-Fi is no longer held')
-        if not native.same(original):raise RuntimeError('connection changed during file upgrade; refusing further action')
+        if not native.same(original):raise ManualIntervention('connection changed during file upgrade; preserving operator choice')
         report['source_files_verified']=True;save()
         shadow=h.Store(output/'shadow-state');state=shadow.load();live=live_store.load()
         for key in ('history','failed','last_switch','observed_uuid','observed_active_path','observed_backend_owner','settle_until'):
@@ -103,8 +103,10 @@ def main(argv):
         if args.enable_if_keep and safe:
             if inhibition_identity(flag)!=inhibition:raise ManualIntervention('operator changed automatic Wi-Fi hold')
             d.enable()
-            if not native.same(original) or not native.healthy():
-                d.disable();raise RuntimeError('native connection changed during enablement; automation held')
+            if not native.same(original):
+                d.disable();raise ManualIntervention('connection changed during enablement; preserving operator choice with automation held')
+            if not native.healthy():
+                d.disable();raise RuntimeError('Internet validation changed during enablement; automation held')
             report['enabled']=True
         save()
         print('WIFI_SAFE_TRIAL=PASS; forced handovers=0',flush=True)
