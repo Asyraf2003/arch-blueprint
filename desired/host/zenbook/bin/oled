@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+helper="$HOME/.local/libexec/arch-blueprint/oled-shift"
+unit=blueprint-oled-shift.service
+probe=blueprint-oled-shift-probe.service
+
+usage() {
+    cat <<'USAGE'
+OLED PIXEL SHIFT — PILOT, eDP-1, ±1 piksel / 60 detik
+  oled status   status API/panel; tidak mengubah pengaturan
+  oled test     uji sembilan posisi sekitar 9 detik; otomatis pulih ke awal
+  oled on       aktifkan untuk sesi ini setelah uji native lulus
+  oled off      hentikan worker/uji dan pulihkan posisi awal
+
+Awalnya OFF, tanpa autostart. Layar eksternal/transform khusus belum didukung.
+Uji API tidak mengukur kesehatan panel atau membuktikan pencegahan burn-in.
+USAGE
+}
+
+[[ $# -le 1 ]] || { usage >&2; exit 2; }
+case ${1:-status} in
+    help|--help|-h) usage; exit 0 ;;
+    status|test|on|off) ;;
+    *) usage >&2; exit 2 ;;
+esac
+[[ -x "$helper" && ! -L "$helper" ]] || {
+    echo 'UNAVAILABLE: pasang pilot OLED dari Arch Blueprint terlebih dahulu.' >&2
+    exit 1
+}
+case ${1:-status} in
+    status)
+        "$helper" status
+        ;;
+    off)
+        systemctl --user stop "$unit" "$probe"
+        "$helper" recover
+        echo 'OLED_SHIFT=OFF'
+        ;;
+    on|test)
+        if systemctl --user is-active --quiet "$unit"; then
+            if [[ $1 == on ]]; then
+                echo 'OLED_SHIFT=ACTIVE'
+                exit 0
+            fi
+            echo 'UNAVAILABLE: jalankan oled off sebelum menguji.' >&2
+            exit 1
+        fi
+        if [[ $1 == on ]]; then
+            "$helper" ready
+        fi
+        [[ -n ${DISPLAY:-} ]] || { echo 'UNAVAILABLE: perlu terminal sesi Xorg.' >&2; exit 1; }
+        export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
+        systemctl --user import-environment DISPLAY XAUTHORITY
+        systemctl --user daemon-reload
+        if [[ $1 == test ]]; then
+            systemctl --user start "$probe"
+            "$helper" ready
+            echo 'OLED_NATIVE_API=PASS; OLED_SHIFT=OFF; uji visual masih perlu diperiksa.'
+        else
+            systemctl --user start "$unit"
+            systemctl --user is-active --quiet "$unit"
+            echo 'OLED_SHIFT=ACTIVE; INTERVAL=60s; RADIUS=1px'
+        fi
+        ;;
+esac
