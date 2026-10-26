@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Install/verify the four opt-in OLED pilot files without starting a service."""
+"""Reconstruct permanent OLED protection with its independent Openbox startup."""
 import argparse
 import ast
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 import tempfile
@@ -13,6 +14,38 @@ import time
 
 
 REPO = Path(__file__).resolve().parents[1]
+BEGIN = '# BEGIN arch-blueprint OLED pixel shift'
+END = '# END arch-blueprint OLED pixel shift'
+IMPORT = 'dbus-update-activation-environment --systemd --all'
+
+
+def startup_path():
+    config = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
+    return config / 'openbox/autostart'
+
+
+def startup_block():
+    source = (REPO / 'desired/host/zenbook/openbox/autostart').read_text()
+    if source.count(BEGIN) != 1 or source.count(END) != 1:
+        raise ValueError('canonical OLED startup block is not unique')
+    return source[source.index(BEGIN):source.index(END) + len(END)] + '\n'
+
+
+def startup_text(current):
+    block = startup_block()
+    if BEGIN in current or END in current:
+        if current.count(BEGIN) != 1 or current.count(END) != 1 or current.count(block) != 1:
+            raise ValueError('preserving changed/duplicate OLED startup block')
+        if current.index(block) < current.index(IMPORT):
+            raise ValueError('OLED startup precedes X11 environment import')
+        return current
+    if not current:
+        current = IMPORT + '\n'
+    lines = list(re.finditer(r'^' + re.escape(IMPORT) + r'[ \t]*\n', current, re.M))
+    if len(lines) != 1:
+        raise ValueError('Openbox must import the X11 environment exactly once before OLED')
+    position = lines[0].end()
+    return current[:position] + block + current[position:]
 
 
 def assets():
@@ -86,6 +119,14 @@ def verify():
     for path, wanted in expected.items():
         if fingerprint(Path(path)) != wanted:
             raise ValueError(f'installed file differs: {path}')
+    target = startup_path()
+    guard(target)
+    current = target.read_text()
+    if startup_text(current) != current or startup_block() not in current:
+        raise ValueError('Openbox OLED startup is absent')
+    receipt = json.loads(receipt_path().read_text())
+    if receipt.get('startup_sha256') != hashlib.sha256(startup_block().encode()).hexdigest():
+        raise ValueError('OLED startup receipt differs')
     return expected
 
 
@@ -95,12 +136,25 @@ def install():
     ast.parse(helper[0].read_text())
     expected = manifest()
     receipt = load_receipt()
+    startup = startup_path()
+    before_startup = fingerprint(startup)
+    current_startup = startup.read_text() if before_startup else ''
+    candidate_startup = startup_text(current_startup)
+    subprocess.run(['bash', '-n'], input=candidate_startup, text=True, check=True)
+    try:
+        verify()
+    except (OSError, ValueError):
+        pass
+    else:
+        print('OLED_INSTALL=UNCHANGED\nSTARTUP=OPENBOX\nPC_MODES=INDEPENDENT')
+        return
     original = {}
     for _, target, _ in assets():
         actual = fingerprint(target)
         if actual is not None and actual != (receipt or expected)[str(target)]:
             raise ValueError(f'preserving unowned/modified file: {target}')
         original[target] = (target.read_bytes(), actual['mode']) if actual else None
+    original[startup] = (startup.read_bytes(), before_startup['mode']) if before_startup else None
     # A live/crashed lease needs its native recovery helper, not replacement.
     runtime = os.environ.get('XDG_RUNTIME_DIR')
     if runtime and any((Path(runtime) / 'arch-blueprint').glob('oled-shift-*/lease.json')):
@@ -111,7 +165,10 @@ def install():
         for source, target, mode in assets():
             if fingerprint(target) != expected[str(target)]:
                 atomic(target, source.read_bytes(), mode)
-        data = (json.dumps(dict(schema=1, files=expected), indent=2) + '\n').encode()
+        if candidate_startup != current_startup:
+            atomic(startup, candidate_startup.encode(), before_startup['mode'] if before_startup else 0o755)
+        data = (json.dumps(dict(schema=1, files=expected,
+                    startup_sha256=hashlib.sha256(startup_block().encode()).hexdigest()), indent=2) + '\n').encode()
         atomic(receipt_file, data, 0o600)
         verify()
     except BaseException:
@@ -125,7 +182,15 @@ def install():
         else:
             atomic(receipt_file, previous_receipt, 0o600)
         raise
-    print('OLED_INSTALL=PASS\nFILES=4\nSERVICES_NOT_STARTED=YES\nAUTOSTART=OFF')
+    print('OLED_INSTALL=PASS\nFILES=4\nSERVICES_NOT_STARTED=YES\nSTARTUP=OPENBOX\nPC_MODES=INDEPENDENT')
+
+
+def reconstruct():
+    install()
+    if os.environ.get('DISPLAY'):
+        subprocess.run([str(assets()[0][1]), '_session'], check=True, timeout=70)
+    else:
+        print('OLED_ACTIVATION=NEXT_OPENBOX_SESSION')
 
 
 def native():
@@ -156,14 +221,16 @@ def native():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('install', 'verify', 'native'))
+    parser.add_argument('action', choices=('install', 'verify', 'native', 'reconstruct'))
     args = parser.parse_args()
     try:
         if args.action == 'install':
             install()
+        elif args.action == 'reconstruct':
+            reconstruct()
         elif args.action == 'verify':
             verify()
-            print('OLED_FILES=PASS (4/4; runtime acceptance is separate)')
+            print('OLED_FILES=PASS (4/4 plus independent Openbox startup)')
         else:
             native()
     except (OSError, ValueError, subprocess.SubprocessError) as error:
