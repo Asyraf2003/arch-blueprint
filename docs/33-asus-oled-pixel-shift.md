@@ -1,0 +1,146 @@
+# ASUS UM3406GA Pixel Shift: bukti dan pilot Openbox
+
+Tanggal analisis: 26 Oktober 2026. Fokusnya pergeseran piksel saat digunakan.
+Pengaturan idle/display-off tetap dimiliki `bat` dan mode harian/kerja `pc`.
+
+## Sumber data asli
+
+Capture dipertahankan di repository `Asyraf2003/pc`, direktori
+`pc/zenbook-um3406ga/`:
+
+- `windows-oled-care-evidence-2026-09-26.md`: pengamatan UI, proses, signature,
+  batas interpretasi dan pointer ke data mentah.
+- `raw/oled-care-2026-09-26/AsusOLEDShifter.exe`: helper native x86-64 versi
+  **1.0.21.0**, dipanggil MyASUS 4.0.77.0 dengan `-EnableShifter`.
+- `raw/oled-care-2026-09-26/config.ini`: `RunningState=true`, `ShiftInterval=200`.
+- `SHIFTER-METADATA.txt`, `SHIFTER-SIGNATURE.txt`, `PROVENANCE.txt` dan
+  `SHA256SUMS.txt`: provenance capture, signature ASUS yang diamati di Windows.
+- `asusoledcare.inf` dan `OLED Care Screensaver.scr`: jalur **Pixel Refresh**,
+  terpisah dari helper **Pixel Shift**.
+
+Binary yang dianalisis memiliki SHA-256
+`017ecf78ea961946df4c90c12a3f2a28ae8c714c1e0454f8175823e1e09efb60`,
+sama dengan checksum capture. Binary OEM hanya dibaca dari clone terpisah;
+tidak dijalankan lewat Wine, disalin ke Blueprint atau didistribusikan ulang.
+
+Checksum `config.ini` dalam working tree berbeda karena normalisasi newline
+Git: LF menghasilkan `f2b5144126685c294e9f80b42ed2ee83abcdd4a667a134d73cf16b9136ee8071`;
+konversi kembali ke CRLF menghasilkan checksum capture
+`4a7a8bd08c983dc7a8d41e82d43a214a5a0ef4cc1d081337fbb0366e56678e11`.
+Nilai INI tetap sama. Berkas capture tidak diubah selama analisis.
+
+## Temuan baru dari instruksi binary
+
+Alamat berikut adalah **RVA**, bukan posisi byte berkas. Image base binary
+adalah `0x140000000`. Deductions hanya berlaku untuk hash/version di atas.
+
+| Batas yang dulu belum diketahui | Bukti instruksi | Kesimpulan terbatas |
+|---|---|---|
+| Satuan `ShiftInterval` | RVA `0xdaed` memuat key INI, `0xdafb` memanggil `GetPrivateProfileIntW`, `0xdb07` menyimpan hasil di member `+0x250` | Nilai konfigurasi diteruskan ke member interval |
+| Timer desktop | `0xddb1`: member `+0x250 × 0x3e8`; `0xddc8`: import `SetTimer` | `200 × 1000 = 200000 ms`, yaitu **200 detik** pada jalur ini |
+| Timer FSE | `0xd8a7`: member yang sama ×1000; `0xd8bf`: `WaitForMultipleObjects` | Jalur move FSE juga memakai interval dalam detik |
+| Default internal | `0xbd09` mengisi member interval dengan `0xc8` | Default binary juga **200 detik** |
+| Radius wallpaper/ikon | `0xbd43` dan `0xbd71` mengisi member radius `+0x2a0` dan `+0x2c8` dengan 1; generator di `0x11b90` dan `0x11cb0` | Radius awal kedua jalur **1 piksel** |
+| Offset FSE | `0xd54c` menunjuk tabel RVA `0x56f60`; `0xd779` membaca pasangan int32; `0xd841` memanggil `SetWindowPos` | Tabel berisi sembilan pasangan offset di bawah |
+
+Tabel posisi FSE yang diekstrak langsung:
+
+```text
+(0,0), (1,0), (1,1), (0,1), (-1,1),
+(-1,0), (-1,-1), (0,-1), (1,-1)
+```
+
+Jalur wallpaper menyusun posisi spiral; jalur ikon menggunakan perubahan
+antarposisi dan pembalikan arah. Jangan menganggap tabel FSE adalah seluruh
+algoritma desktop Windows. Ada pemeriksaan gaming fullscreen, allowlist,
+pemilihan monitor serta stop/restart timer saat suspend/resume.
+
+Allowlist constructor memuat pasangan kelas/identitas `explorer.exe`,
+`ApplicationFrameWindow`, Xbox/GamingApp dan ArmouryCrateSE. Jalur desktop
+melakukan `ShiftWallPaper` dan `ShiftDesktopIcon`. Ini **tidak membuktikan**
+setiap window aplikasi biasa ikut bergeser atau seluruh scanout panel digeser.
+
+Script berikut memeriksa hash binary, key INI, import target instruksi,
+perkalian interval dan tabel offset secara read-only:
+
+```bash
+python3 scripts/analyze-asus-oled-shifter.py \
+  ../arch/pc/pc/zenbook-um3406ga/raw/oled-care-2026-09-26/AsusOLEDShifter.exe \
+  --config ../arch/pc/pc/zenbook-um3406ga/raw/oled-care-2026-09-26/config.ini
+```
+
+Ini menutup GAP **analisis statis** interval/radius. Trace runtime Windows,
+proteksi firmware/panel mandiri, efektivitas pengurangan burn-in, umur layar,
+dan kompensasi panel tetap belum dibuktikan.
+
+## Keputusan implementasi Openbox
+
+Operator memilih pilot **seluruh output eDP-1**, awalnya **OFF sampai uji
+native selesai**, kemudian meminta interval **60 detik**, radius tetap ±1 px.
+Ini adaptasi Linux yang cakupannya lebih luas daripada helper desktop ASUS.
+60 detik adalah kebijakan operator, bukan angka OEM atau efektivitas terukur.
+
+Adapter memakai translasi RandR bilangan bulat dengan `nearest`; tidak
+menggeser geometri window Openbox, memaksa compositor, atau mengubah gamma,
+CTM, wallpaper, kecerahan maupun pengaturan idle. Satu piksel di tepi dapat
+terpotong; API/driver boleh menolak transform dengan framebuffer tetap.
+Keduanya perlu dibuktikan pada layar asli. `nearest` mencegah pemilihan filter
+bilinear otomatis, tetapi kejernihan fisik masih perlu pemeriksaan visual.
+
+Pilot menolak output eksternal aktif, scaling, rotasi/refleksi, panning,
+transform/filter pengguna dan identitas panel yang tidak sesuai. Perubahan
+topologi menghentikan worker; recovery memulihkan hanya transform milik pilot
+dan mempertahankan ukuran framebuffer terkini bila monitor lain ditambahkan.
+Tidak ada pemaksaan mode/resolusi/refresh-rate atau dukungan Wayland.
+
+Worker menunggu **60 detik** antar langkah, melewatkan layar yang DPMS-nya
+Off dan tidak mengejar jadwal yang terlewat saat suspend. `ExecStopPost`
+menjalankan recovery setelah stop, kegagalan, timeout atau worker dibunuh.
+Lease ditulis sebelum request transform agar kedua sisi kegagalan parsial bisa
+dikenali. Transform yang diubah pihak lain tidak ditimpa. Bila X/driver gagal
+merespons atau identitas panel berubah, lease dipertahankan sebagai recovery
+yang belum selesai; ini tidak boleh dilaporkan sebagai pemulihan berhasil.
+
+## Pemasangan dan pengujian
+
+Lihat [petunjuk pilot](../desired/host/zenbook/oled/README.md). Installer
+memasang empat berkas user tanpa sudo, tanpa menjalankan unit, tanpa autostart
+dan tanpa mengubah receipt seluruh direktori `~/bin`.
+
+Hasil lokal pada 26 Oktober 2026: **102 tes PASS**:
+
+| Suite | Tes | Cakupan |
+|---|---:|---|
+| `tests/test-oled-shift.py` |29| Translasi/restore, gagal parsial/interupsi/crash,20langkah tanpa akumulasi,60s/resume/DPMS-Off, gate source/panel, CLI, deploy/reapply/drift/rollback, laporan gagal |
+| `tests/test-asus-oled-evidence.py` |5| Binary asli/import/instruksi, penolakan binary berubah, INI tidak dieksekusi, checksum CRLF, capture tetap |
+| `tests/test-bat-boot-defaults.py` |10| Regresi kebijakan power/idle existing |
+| `tests/test-guest.py` |37| Guest tetap terisolasi dan OLED owner-only |
+| `tests/test-zenbook-cli.py` |21| Regresi CLI/helpme, mode executable dan input controls |
+
+AST/JSON/Bash syntax dan whitespace PASS. Pemasangan lokal4/4 berkas
+terverifikasi, tanpa enable/autostart. Validasi unit melalui
+`systemd-analyze --user verify` terhalang pembatasan socket SO_PASSCRED /
+SO_PASSRIGHTS executor; tidak dilaporkan sebagai PASS. Uji display asli belum
+berjalan: akses X11/user bus ditolak, dan permintaan eksekusi host dengan izin
+tambahan ditolak otomatis oleh kebijakan executor, meski operator memberi
+izin penuh. Tidak ada hasil native yang direkayasa atau worker yang diaktifkan.
+
+Status uji host terbaru dipertahankan dalam `CURRENT_STATE.md`.
+Log fixture yang mencetak `OLED_NATIVE_API=PASS` adalah
+simulasi provider; hanya hasil `pilot/oled-shift.py native` di Openbox host
+yang dapat menjadi proof native API. Keberhasilan API belum membuktikan
+pergerakan piksel fisik, kenyamanan pointer/tepi, resume/reboot atau manfaat
+anti-burn-in jangka panjang.
+
+## Referensi primer
+
+- [ASUS MyASUS Device Settings](https://www.asus.com/support/faq/1045651/):
+  Pixel Shift, Pixel Refresh dan Target Mode memiliki mekanisme terpisah;
+  fitur bergantung model. Tidak memberikan angka interval/offset UM3406GA.
+- [ASUS notebook screen maintenance](https://www.asus.com/support/faq/1044809/):
+  langkah perawatan umum, bukan spesifikasi algoritma shifter unit ini.
+- [Manual xrandr Arch/X.Org](https://man.archlinux.org/man/xrandr.1.en):
+  matriks translasi output, pemilihan filter, framebuffer dan batas Xwayland.
+- [Microsoft SetTimer](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-settimer)
+  dan [WaitForMultipleObjects](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-waitformultipleobjects):
+  parameter timeout kedua API memakai milidetik; dasar interpretasi ×1000.
