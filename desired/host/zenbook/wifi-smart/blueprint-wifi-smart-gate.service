@@ -1,0 +1,11 @@
+[Unit]
+Description=Gate bounded evaluation to active saved Wi-Fi
+
+[Service]
+Type=oneshot
+ExecStart=%h/bin/.wifi-smart/helper gate
+TimeoutStartSec=15
+UMask=0077
+
+[Install]
+WantedBy=default.target
