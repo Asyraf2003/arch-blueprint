@@ -5,7 +5,7 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 REPO_ROOT=$(cd -- "$SCRIPT_DIR/../../../.." && pwd -P)
 CONFIG_CANONICAL="$SCRIPT_DIR/touchegg.conf"
 CONFIG_LIVE="$HOME/.config/touchegg/touchegg.conf"
-AUTOSTART_CANONICAL="$REPO_ROOT/desired/host/zenbook/openbox/autostart"
+AUTOSTART_CANONICAL="$REPO_ROOT/desired/host/zenbook/openbox/autostart-shared"
 AUTOSTART_LIVE="$HOME/.config/openbox/autostart"
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -28,44 +28,12 @@ expected = {("3", d) for d in ("UP", "DOWN", "LEFT", "RIGHT")} | {("4", d) for d
 actual = {(g.get("fingers"), g.get("direction")) for g in app.findall("gesture")}
 assert actual == expected, (actual, expected)
 startup = Path(sys.argv[2]).read_text()
-assert re.search(r"# BEGIN arch-blueprint Touchégg client lifecycle.*?# END arch-blueprint Touchégg client lifecycle", startup, re.S)
+assert "touchegg --client" in startup, "shared startup missing Touchégg client"
 PY
     bash -n -- "$AUTOSTART_CANONICAL" || fail "canonical Openbox autostart syntax invalid"
     [[ -f "$AUTOSTART_LIVE" && ! -L "$AUTOSTART_LIVE" ]] || fail "Openbox live autostart missing"
 }
 
-sync_autostart_block() {
-    python3 - "$AUTOSTART_CANONICAL" "$AUTOSTART_LIVE" <<'PY'
-from pathlib import Path
-import re
-import shutil
-import subprocess
-import sys
-
-canonical = Path(sys.argv[1]).read_text()
-live_path = Path(sys.argv[2])
-live = live_path.read_text()
-start = "# BEGIN arch-blueprint Touchégg client lifecycle"
-end = "# END arch-blueprint Touchégg client lifecycle"
-pattern = re.escape(start) + r".*?" + re.escape(end) + r"\n?"
-match = re.search(pattern, canonical, re.S)
-if not match:
-    raise SystemExit("canonical Touchégg client lifecycle block missing")
-block = match.group(0).rstrip("\n")
-without = re.sub(pattern, "", live, flags=re.S)
-anchor = "# END arch-blueprint Zenbook NumberPad lifecycle\n"
-if anchor not in without:
-    raise SystemExit("NumberPad lifecycle anchor missing; autostart untouched")
-desired = without.replace(anchor, anchor + block + "\n", 1)
-subprocess.run(["bash", "-n"], input=desired, text=True, check=True)
-if desired != live:
-    backup = live_path.with_name("autostart.pre-touchegg-blueprint")
-    if not backup.exists():
-        shutil.copy2(live_path, backup)
-    live_path.write_text(desired)
-print("GESTURE_AUTOSTART=PASS")
-PY
-}
 
 apply() {
     preflight
@@ -81,7 +49,6 @@ apply() {
         install -m 0644 -- "$CONFIG_CANONICAL" "$CONFIG_LIVE"
         changed=1
     fi
-    sync_autostart_block
     sudo systemctl enable --now touchegg.service
     if [[ -n "${DISPLAY:-}" ]]; then
         if ((changed)); then
@@ -100,17 +67,7 @@ verify() {
     pacman -Qq touchegg wmctrl >/dev/null || fail "gesture package missing"
     cmp -s "$CONFIG_CANONICAL" "$CONFIG_LIVE" || fail "gesture config drift"
     bash -n -- "$AUTOSTART_LIVE" || fail "live Openbox autostart syntax invalid"
-    python3 - "$AUTOSTART_CANONICAL" "$AUTOSTART_LIVE" <<'PY'
-from pathlib import Path
-import re
-import sys
-start = "# BEGIN arch-blueprint Touchégg client lifecycle"
-end = "# END arch-blueprint Touchégg client lifecycle"
-pattern = re.escape(start) + r".*?" + re.escape(end)
-canonical = re.search(pattern, Path(sys.argv[1]).read_text(), re.S)
-live = re.search(pattern, Path(sys.argv[2]).read_text(), re.S)
-assert canonical is not None and live is not None and canonical.group() == live.group(), "autostart gesture block drift"
-PY
+    grep -Eq 'touchegg --client|/usr/local/libexec/arch-blueprint-openbox-shared' "$AUTOSTART_LIVE" || fail "live Openbox startup missing Touchégg launcher"
     systemctl is-enabled --quiet touchegg.service || fail "Touchégg daemon not enabled"
     systemctl is-active --quiet touchegg.service || fail "Touchégg daemon not active"
     if [[ -n "${DISPLAY:-}" ]]; then
