@@ -1,9 +1,10 @@
 # Smart Wi-Fi V2 validation — 2026-10-26
 
-V2 is installed and its safety trial passed. Automatic optimization remains
-**HELD**, by the operator's decision, until quiet traffic permits a fresh healthy
-KEEP. This report records observed evidence; `CURRENT_STATE.md` owns the current
-operational checkpoint.
+V2 is installed and **enabled on the actual Arch host**. The user gate is
+persistently enabled for login, the adaptive timer is active and the hold is
+absent. Earlier safety trials left it held; the operator subsequently requested
+immediate normal activation. This report records observed evidence;
+`CURRENT_STATE.md` owns the current operational checkpoint.
 
 The installed eight-file bundle is the tested V2 source from `4371e39`.
 `a6509f5` adds the tested manual-takeover correction to the host trial without
@@ -31,9 +32,9 @@ were preserved during the native upgrade.
 
 | Behavior | Automated evidence | Native evidence |
 | --- | --- | --- |
-| Trust before performance, all eligible saved SSIDs, BSSID/security matching | V2 eligibility, ambiguity and security fixtures | Active saved AP classified trusted; cross-SSID evaluation awaits idle |
+| Trust before performance, all eligible saved SSIDs, BSSID/security matching | V2 eligibility, ambiguity and security fixtures | Trusted active AP and2 eligible saved-profile alternatives found in a fresh native scan cache; no transition observed |
 | Download/upload history before signal, distinct PHY estimates, reliability and stability | Ranking, expiry, provenance and hysteresis fixtures | No WAN speed measurement or speed improvement claimed |
-| Adaptive evaluation and protection of healthy transfers | Packet-counter resets/expiry, scan cadence, confirmation/cooldown fixtures | Actual engine returned SETTLING then BUSY_HEALTHY; no forced scan/handover |
+| Adaptive evaluation and protection of healthy transfers | Packet-counter resets/expiry, scan cadence, confirmation/cooldown fixtures | Safety trials returned SETTLING then BUSY_HEALTHY; normal gate/timer subsequently activated and V2 worker completed SETTLING |
 | Per-device IPv4/IPv6 Internet validation and checker availability | Dual-stack and checker-disabled fixtures | Native connectivity remained FULL throughout both trials |
 | Captive detection, one browser attempt per episode, login/reconnect/expiry validation | Portal state-machine and launch fixtures; no credential collection | Fresh V2 captive-page/login evidence pending |
 | Manual takeover, portal lock, cooldown and rollback | Recovery and portal fixtures; old trial fails two new takeover regressions, corrected trial passes | Exact active connection unchanged during both trials |
@@ -84,7 +85,7 @@ disconnection, candidate activation or failure injection was performed.
 
 Both trials completed PASS for their safety contract. Both recorded
 `fresh_healthy_keep=false` and `enabled=false`: busy protection prevented
-alternative evaluation. A separate five-second readonly counter observation
+alternative evaluation at that stage. A separate five-second readonly counter observation
 measured50.2 radio packets/s, exceeding the16pps activity threshold. Packet and
 byte counters describe radio activity, not Internet throughput.
 
@@ -99,10 +100,32 @@ The guarded rollback snapshot is
 `~/.local/state/arch-blueprint/wifi-portal-upgrade/backup-jy4lu6x9`, with bundle
 backup `~/.local/state/arch-blueprint/wifi-smart/deploy/backup.rpbnp8oi`.
 
+## Normal activation and persistence
+
+After the trials, the operator requested immediate activation without waiting
+for quiet traffic and executed the canonical `reconcile.py enable` on the host.
+Evidence `/tmp/wifi-native-proof-xs0q79_5/proof.json` records native access PASS,
+source identity verified before/after collection,8/8 source/receipt matches,
+active timer, Internet FULL and a fresh cache with2 eligible saved-profile
+alternatives. No owned transition was observed.
+
+Direct filesystem verification confirms no inhibition flag and the canonical
+gate symlink in `~/.config/systemd/user/default.target.wants/`. Host CLI reports
+gate `enabled` and timer `active`. At17:57:15+08:00 the actual journal records
+`WIFI_SMART_TIMER=ACTIVE_WIFI`, starts the real V2 worker and completes SETTLING.
+This is normal activation evidence on Arch, rather than a fixture or VM run.
+
+The gate starts at user login and reacts to native dispatcher events.
+NetworkManager retains boot-time connection authority. The gate is oneshot,
+so its inactive state after successful completion is expected; the timer remains
+active while Wi-Fi is connected. Actual reboot behavior still needs observation.
+Current negotiated PHY585Mbps does not establish Internet throughput improvement.
+
 ## Remaining gaps and rollout risks
 
-- Normal enabled operation awaits a fresh healthy KEEP during quiet traffic, as
-  selected by the operator. A radio-counter idle result alone cannot satisfy it.
+- Normal activation is proven. An actual quiet-traffic evaluation/KEEP and
+  subsequent selection behavior still need observation; no threshold was lowered
+  to obtain a passing result.
 - Cross-SSID handover, actual failed-candidate rescue, new captive login/expiry,
   hotspot-ON coexistence, suspend/resume and boot acceptance are unproven on this
   V2 build. They have fixture coverage and require separate observed evidence.
