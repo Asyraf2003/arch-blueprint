@@ -61,7 +61,7 @@ Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface ter
 | AMD NPU | 1022:17f0, VitisAI, Studio Effects | H amdxdna/accel exposed | Runtime/model XDNA yang cocok | npu bila ada workload | Hasil benar + bukti accelerator dipakai | Sedang–tinggi | 3 |
 | Brightness | Kontrol Windows | G light/OSD | brightnessctl amdgpu_bl1 | light existing | Persen driver bukan nits/flicker | Rendah | — |
 | OLED display-off | OLED Care | G DPMS baseline | Owner bat existing | bat existing | Proof sesi aktual | Rendah | — |
-| Pixel Shift | Binary1.0.21.0/hash cocok:200detik, radius1px, wallpaper/ikon dan allowlist | U pilot OFF; API9posisi+worker60s+restore native PASS | RandR integer seluruh eDP-1;60detik pilihan operator | oled test / on / off / status | Penerimaan visual tepi/pointer, physical shift dan lifecycle; bukan firmware ASUS | Sedang | 3 pilot |
+| Pixel Shift | Binary1.0.21.0/hash cocok:200detik, radius1px, wallpaper/ikon dan allowlist | G API9posisi/60s/startup/recovery native; permanen kedua mode | RandR integer eDP-1;60detik pilihan operator; startup Openbox terpisah | oled status / off / on / test | Physical/visual dan resume/reboot belum diamati; bukan firmware ASUS atau proof burn-in | Sedang | 3 permanen |
 | Pixel Refresh | UI >30 menit; SCR/INF | X padanan aman belum terbukti | Pertahankan DPMS | UNAVAILABLE | Screensaver bukan proof kompensasi panel | Sedang | — |
 | Flicker-Free Dimming | Slider MyASUS tersendiri | X | Brightness/gamma bukan proof ekuivalen | UNAVAILABLE | Interface dan pengukuran panel | Sedang | — |
 | Color gamut | Selector + ICC tersimpan | V | ICC-aware apps/pipeline warna | warna 1..N | ICC bukan otomatis global gamut clamp | Sedang | 3 |
