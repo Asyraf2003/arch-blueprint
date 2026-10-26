@@ -1,0 +1,431 @@
+#!/usr/bin/env python3
+"""Session-scoped ALS keyboard light; firmware F4 always takes precedence."""
+import errno
+import ctypes
+import fcntl
+import json
+import math
+import os
+from pathlib import Path
+import re
+import select
+import signal
+import subprocess
+import sys
+import time
+import uuid
+
+LED = Path('/sys/class/leds/asus::kbd_backlight')
+IIO = Path('/sys/bus/iio/devices')
+SCRIPT = str(Path(__file__).resolve())
+DARK, BRIGHT = 10.0, 30.0  # lux; hysteresis, not claimed as an ASUS threshold
+TYPING_TIMEOUT = 30.0
+
+
+class Unavailable(Exception):
+    pass
+
+
+class Manual(Exception):
+    pass
+
+
+def usage():
+    print('''kbd on   aktifkan lampu otomatis: gelap level 3, terang mati
+kbd off  hentikan otomatis, pertahankan level lampu saat ini
+F4: hentikan auto dan pertahankan level manual.
+Auto mati setelah 30 detik tidak mengetik; mengetik lagi mengikuti cahaya.
+Setiap startx memulai auto lagi. Contoh: kbd on''')
+
+
+def number(path):
+    value = float(path.read_text().strip())
+    if not math.isfinite(value):
+        raise Unavailable(f'nilai sensor tidak valid: {path.name}')
+    return value
+
+
+def level():
+    value = int((LED / 'brightness').read_text().strip())
+    if value not in range(4):
+        raise Unavailable('level keyboard bukan 0..3.')
+    return value
+
+
+def trigger_idle():
+    return '[none]' in (LED / 'trigger').read_text()
+
+
+def sensor():
+    matches = [p for p in sorted(IIO.glob('iio:device*'))
+               if (p / 'name').read_text().strip() == 'als'
+               and (p / 'in_illuminance_raw').is_file()]
+    if len(matches) != 1:
+        raise Unavailable('perlu tepat satu IIO ALS yang mengekspos illuminance.')
+    if int((LED / 'max_brightness').read_text().strip()) != 3:
+        raise Unavailable('keyboard LED max_brightness bukan 3.')
+    if not trigger_idle():
+        raise Unavailable('LED dimiliki trigger lain; trigger tidak diubah.')
+    lux(matches[0])
+    level()
+    return matches[0]
+
+
+def lux(path):
+    scale = number(path / 'in_illuminance_scale')
+    value = (number(path / 'in_illuminance_raw')
+             + number(path / 'in_illuminance_offset')) * scale
+    if scale <= 0 or not math.isfinite(value) or value < 0:
+        raise Unavailable('illuminance/scale di luar rentang valid.')
+    return value
+
+
+def target(value, previous):
+    if value <= DARK:
+        return 3
+    if value >= BRIGHT:
+        return 0
+    return previous
+
+
+def write_level(value):
+    result = subprocess.run(['sudo', '-n', 'tee', '--', str(LED / 'brightness')],
+                            input=f'{value}\n', text=True, capture_output=True, timeout=3)
+    if result.returncode:
+        raise Unavailable('tulis LED gagal; periksa izin sudo/interface. ' + result.stderr.strip())
+    if level() != value:
+        raise Unavailable('readback LED tidak cocok.')
+
+
+class KeyboardActivity:
+    """XI2 raw-key headers only: never fetch a keycode, text or cookie payload."""
+    class Cookie(ctypes.Structure):
+        _fields_ = [('type', ctypes.c_int), ('serial', ctypes.c_ulong),
+                    ('send_event', ctypes.c_int), ('display', ctypes.c_void_p),
+                    ('extension', ctypes.c_int), ('evtype', ctypes.c_int),
+                    ('cookie', ctypes.c_uint), ('data', ctypes.c_void_p)]
+
+    class Event(ctypes.Union):
+        _fields_ = [('pad', ctypes.c_long * 24)]
+
+    class Mask(ctypes.Structure):
+        _fields_ = [('deviceid', ctypes.c_int), ('mask_len', ctypes.c_int),
+                    ('mask', ctypes.POINTER(ctypes.c_ubyte))]
+
+    def __init__(self):
+        self.display = None
+        self.x = ctypes.CDLL('libX11.so.6')
+        xi = ctypes.CDLL('libXi.so.6')
+        self.x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+        self.x.XOpenDisplay.restype = ctypes.c_void_p
+        self.x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+        self.x.XDefaultRootWindow.restype = ctypes.c_ulong
+        self.x.XQueryExtension.argtypes = [ctypes.c_void_p, ctypes.c_char_p,
+                                          ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+        self.x.XPending.argtypes = [ctypes.c_void_p]
+        self.x.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.POINTER(self.Event)]
+        self.x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        self.x.XCloseDisplay.argtypes = [ctypes.c_void_p]
+        xi.XIQueryVersion.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+        xi.XISelectEvents.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(self.Mask), ctypes.c_int]
+        self.display = self.x.XOpenDisplay(None)
+        if not self.display:
+            raise Unavailable('X11 tidak dapat dibuka untuk timeout keyboard.')
+        try:
+            opcode, event, error = ctypes.c_int(), ctypes.c_int(), ctypes.c_int()
+            major, minor = ctypes.c_int(2), ctypes.c_int(0)
+            if not self.x.XQueryExtension(self.display, b'XInputExtension', ctypes.byref(opcode), ctypes.byref(event), ctypes.byref(error)):
+                raise Unavailable('XInput2 tidak tersedia; tidak mengganti dengan idle mouse.')
+            if xi.XIQueryVersion(self.display, ctypes.byref(major), ctypes.byref(minor)) != 0:
+                raise Unavailable('XInput2 >=2.0 diperlukan untuk timeout keyboard.')
+            self.opcode = opcode.value
+            # XIAllMasterDevices=1; XI_RawKeyPress=13, XI_RawKeyRelease=14.
+            bits = (ctypes.c_ubyte * 2)(0, (1 << 5) | (1 << 6))
+            mask = self.Mask(1, 2, bits)
+            if xi.XISelectEvents(self.display, self.x.XDefaultRootWindow(self.display), ctypes.byref(mask), 1) != 0:
+                raise Unavailable('subscription aktivitas keyboard gagal.')
+            self.x.XSync(self.display, 0)
+            self.last = time.monotonic()
+        except BaseException:
+            self.close()
+            raise
+
+    def idle(self):
+        event = self.Event()
+        while self.x.XPending(self.display):
+            self.x.XNextEvent(self.display, ctypes.byref(event))
+            header = ctypes.cast(ctypes.byref(event), ctypes.POINTER(self.Cookie)).contents
+            if header.type == 35 and header.extension == self.opcode and header.evtype in (13, 14):
+                self.last = time.monotonic()
+            # No XGetEventData: keycode/content is never requested or retained.
+        return time.monotonic() - self.last
+
+    def close(self):
+        if self.display:
+            self.x.XCloseDisplay(self.display)
+            self.display = None
+
+
+class HardwareEvents:
+    def __init__(self):
+        self.fd = os.open(LED / 'brightness_hw_changed', os.O_RDONLY | os.O_NONBLOCK)
+        self.poller = select.poll()
+        self.poller.register(self.fd, select.POLLPRI | select.POLLERR)
+        try:
+            os.read(self.fd, 100)  # acknowledge prior event; ENODATA is valid
+        except OSError as exc:
+            if exc.errno != errno.ENODATA:
+                self.close()
+                raise
+
+    def changed(self):
+        return bool(self.poller.poll(0))
+
+    def close(self):
+        os.close(self.fd)
+
+
+def process(pid):
+    try:
+        root = Path('/proc') / str(int(pid))
+        stat = (root / 'stat').read_text().rsplit(')', 1)[1].split()
+        if root.stat().st_uid != os.getuid() or stat[0] == 'Z':
+            return None
+        args = (root / 'cmdline').read_bytes().decode().rstrip('\0').split('\0')
+        return stat[19], args
+    except (OSError, ValueError, IndexError, UnicodeError):
+        return None
+
+
+def session():
+    match = re.fullmatch(r':([0-9]+)(?:\.[0-9]+)?', os.environ.get('DISPLAY', ''))
+    if not match:
+        raise Unavailable('perlu DISPLAY sesi X11 lokal (:N).')
+    try:
+        pid = int(Path(f'/tmp/.X{match[1]}-lock').read_text().strip())
+        stat = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()
+        if stat[0] == 'Z':
+            raise ValueError('X server stopped')
+        return f'{pid}:{stat[19]}'
+    except (OSError, ValueError, IndexError) as exc:
+        raise Unavailable('identitas server X11 tidak tersedia.') from exc
+
+
+def alive(record):
+    info = process(record.get('pid', -1))
+    return bool(info and info[0] == record.get('start')
+                and record.get('script') == SCRIPT
+                and info[1][1:] == [SCRIPT, '_watch', record.get('token')])
+
+
+def read_record(root):
+    try:
+        value = json.loads((root / 'owner.json').read_text())
+        if not isinstance(value, dict):
+            raise ValueError('not an object')
+        return value
+    except FileNotFoundError:
+        return {}
+    except (ValueError, OSError) as exc:
+        raise Unavailable('receipt kbd rusak/tidak terbaca; jangan tebak PID.') from exc
+
+
+def save(root, record):
+    temporary = root / f'owner.{os.getpid()}.tmp'
+    with temporary.open('w') as out:
+        json.dump(record, out)
+    temporary.replace(root / 'owner.json')
+
+
+def stop(root, record, preserve=True):
+    if not alive(record):
+        if record.get('state') in ('AUTO', 'STARTING'):
+            raise Unavailable('owner auto hilang; F4 untuk manual, kbd on untuk mulai baru.')
+        if record.get('state') == 'UNAVAILABLE':
+            raise Unavailable(record.get('reason', 'recovery belum terbukti; gunakan F4 untuk manual.'))
+        return
+    # pidfd binds the signal to this exact process, including PID-reuse races.
+    fd = os.pidfd_open(record['pid'])
+    try:
+        if not alive(record):
+            raise Unavailable('identitas owner berubah; tidak mengirim sinyal.')
+        signal.pidfd_send_signal(fd, signal.SIGUSR1 if preserve else signal.SIGTERM)
+        waiter = select.poll()
+        waiter.register(fd, select.POLLIN)
+        if not waiter.poll(5000):
+            raise Unavailable('owner belum berhenti; tidak SIGKILL/menulis LED bersamaan.')
+    finally:
+        os.close(fd)
+    result = read_record(root)
+    if result.get('state') == 'UNAVAILABLE':
+        raise Unavailable(result.get('reason', 'recovery LED gagal.'))
+
+
+def watch(root, token):
+    with (root / 'run.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        record = read_record(root)
+        if record.get('token') != token or record.get('script') != SCRIPT:
+            raise Unavailable('permintaan worker tidak cocok.')
+        record.update(pid=os.getpid(), start=process(os.getpid())[0])
+        save(root, record)
+        stopping = False
+        preserve = False
+
+        def terminate(signum, _frame):
+            nonlocal stopping, preserve
+            preserve = signum == signal.SIGUSR1
+            stopping = True
+
+        signal.signal(signal.SIGTERM, terminate)
+        signal.signal(signal.SIGINT, terminate)
+        signal.signal(signal.SIGHUP, terminate)
+        signal.signal(signal.SIGUSR1, terminate)
+        events = keys = None
+        previous = last = None
+        writing = False
+        can_restore = True
+        manual = False
+        try:
+            path = sensor()
+            keys = KeyboardActivity()
+            events = HardwareEvents()
+            previous = last = level()
+            ambient = previous
+            record['previous'] = previous
+            next_sample = 0.0
+            while not stopping:
+                if session() != record['session']:
+                    # A new X server may already be starting its own auto owner.
+                    record.update(state='OFF', reason='Sesi X11 berubah; LED tidak ditimpa.')
+                    can_restore = False
+                    return
+                if events.changed() or level() != last or not trigger_idle():
+                    raise Manual()
+                now = time.monotonic()
+                idle = keys.idle()
+                timed_out = idle >= TYPING_TIMEOUT
+                if timed_out != record.get('typing_idle', False):
+                    next_sample = 0.0
+                if now >= next_sample:
+                    value = lux(path)
+                    # Keep ALS hysteresis independent of timeout's temporary0.
+                    ambient = target(value, ambient)
+                    wanted = 0 if timed_out else ambient
+                    if wanted != last:
+                        # Re-check immediately before writing after the sensor read.
+                        if events.changed() or level() != last or not trigger_idle():
+                            raise Manual()
+                        writing = True
+                        write_level(wanted)
+                        last = wanted
+                        writing = False
+                    record.update(state='AUTO', lux=value, level=last,
+                                  typing_idle=timed_out, timeout_seconds=TYPING_TIMEOUT)
+                    save(root, record)
+                    next_sample = now + 1.0
+                time.sleep(0.1)
+        except Manual:
+            manual = True
+            record.update(state='MANUAL', reason='Perubahan manual/F4; auto berhenti.')
+        except (Unavailable, OSError, ValueError, subprocess.SubprocessError) as exc:
+            record.update(state='UNAVAILABLE', reason=str(exc))
+        finally:
+            if keys is not None:
+                keys.close()
+            if preserve and record.get('state') == 'AUTO':
+                can_restore = False
+                record.update(state='OFF', reason='Auto OFF; level lampu dipertahankan.')
+            if events is not None:
+                try:
+                    # Never undo a firmware/manual change, including during stop.
+                    manual = (manual or events.changed() or not trigger_idle()
+                              or level() != last and not writing)
+                    if can_restore and not manual and previous is not None:
+                        if level() == last or writing:
+                            write_level(previous)
+                            record['recovery'] = 'RESTORED'
+                        else:
+                            manual = True
+                    if manual:
+                        record.update(state='MANUAL', reason='Perubahan manual/F4; level dipertahankan.')
+                except (Unavailable, OSError, ValueError, subprocess.SubprocessError) as exc:
+                    record.update(state='UNAVAILABLE', reason=f'RECOVERY_FAILED: {exc}')
+                finally:
+                    events.close()
+            if record.get('state') == 'AUTO':
+                record['state'] = 'OFF'
+            save(root, record)
+
+
+def run(args):
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    if not runtime:
+        raise Unavailable('XDG_RUNTIME_DIR tidak tersedia.')
+    root = Path(runtime) / 'arch-blueprint/kbd'
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if args[:1] == ['_watch'] and len(args) == 2:
+        watch(root, args[1])
+        return
+    if args not in ([], ['on'], ['off']):
+        usage()
+        raise SystemExit(2)
+    with (root / 'api.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        record = read_record(root)
+        if not args:
+            state = record.get('state', 'OFF')
+            if state in ('AUTO', 'STARTING') and not alive(record):
+                raise Unavailable('owner auto hilang; F4 untuk manual atau kbd on.')
+            if state == 'UNAVAILABLE':
+                raise Unavailable(record.get('reason', 'worker gagal.'))
+            path = sensor()
+            idle = ' IDLE (30 detik tidak mengetik)' if record.get('typing_idle') and state == 'AUTO' else ''
+            print(f'KBD={state} level={level()} cahaya={lux(path):.1f} lux{idle}')
+            usage()
+            return
+        if args == ['off']:
+            stop(root, record)
+            print(f'KBD=AUTO OFF level={level()} (level dipertahankan; F4 manual; startx berikutnya auto)')
+            return
+        identity = session()
+        if alive(record):
+            if record.get('session') == identity and record.get('state') == 'AUTO':
+                print(f'KBD=AUTO ON level={level()} (sudah aktif)')
+                return
+            stop(root, record)
+        sensor()  # fail before launching anything on unsupported hardware
+        with (root / 'run.lock').open('a') as check:
+            try:
+                fcntl.flock(check, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise Unavailable('worker lain memegang lock; tidak menebak owner/menulis LED.') from exc
+        record = dict(token=uuid.uuid4().hex, script=SCRIPT, session=identity, state='STARTING')
+        save(root, record)
+        with (root / 'worker.log').open('w') as log:
+            child = subprocess.Popen([sys.executable, SCRIPT, '_watch', record['token']],
+                                     stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                     start_new_session=True)
+        for _ in range(60):
+            current = read_record(root)
+            if current.get('state') == 'AUTO' and alive(current):
+                print(f'KBD=AUTO ON level={level()} cahaya={current["lux"]:.1f} lux')
+                return
+            if child.poll() is not None:
+                raise Unavailable(current.get('reason', 'worker gagal; lihat ' + str(root / 'worker.log')))
+            time.sleep(0.1)
+        stop(root, read_record(root), preserve=False)
+        raise Unavailable('worker belum siap; auto dibatalkan.')
+
+
+def main():
+    try:
+        run(sys.argv[1:])
+    except (Unavailable, OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f'UNAVAILABLE: {exc}', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
