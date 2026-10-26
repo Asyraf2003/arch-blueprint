@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Explicit on/off for a native, click-through X11 Target Mode overlay."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+ASSETS = Path(__file__).resolve().with_name('.fokus')
+PICOM_CONFIG = '''backend = "xrender";
+vsync = false;
+shadow = false;
+fading = false;
+unredir-if-possible = false;
+detect-client-opacity = true;
+'''
+
+
+class Unavailable(Exception):
+    pass
+
+
+def usage():
+    print('''fokus on    jendela aktif normal; area lain di layar utama diredupkan
+fokus off   lepas efek dan compositor yang dimulai fitur ini
+Tanpa argumen: keadaan dan petunjuk. Default OFF, tanpa autostart.
+Klik tetap menembus overlay; light/malam tidak diubah.''')
+
+
+def process(pid):
+    try:
+        p = Path('/proc') / str(int(pid))
+        stat = (p / 'stat').read_text().rsplit(')', 1)[1].split()
+        if p.stat().st_uid != os.getuid() or stat[0] == 'Z':
+            return None
+        return stat[19], (p / 'cmdline').read_bytes().decode().rstrip('\0').split('\0')
+    except (OSError, ValueError, IndexError, UnicodeError):
+        return None
+
+
+def session(display):
+    m = re.fullmatch(r':([0-9]+)(?:\.0)?', display)
+    if not m:
+        raise Unavailable('perlu DISPLAY X11 lokal (:N atau :N.0).')
+    try:
+        # SO_PEERCRED identifies the actual local server, including servers
+        # started with -displayfd (which intentionally have no X lock file).
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+            peer.settimeout(1)
+            peer.connect(f'/tmp/.X11-unix/X{m[1]}')
+            pid, _, _ = struct.unpack('3i', peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+        stat = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()
+        if stat[0] == 'Z':
+            raise ValueError('server zombie')
+        return f'{pid}:{stat[19]}'
+    except (OSError, ValueError, IndexError) as e:
+        raise Unavailable('identitas sesi X11 tidak tersedia.') from e
+
+
+def alive(record):
+    argv = record.get('argv', [])
+    if (not isinstance(argv, list) or len(argv) != 5 or argv[0] != str(ASSETS/'overlay')
+            or not re.fullmatch(r'[0-9a-f]{32}', str(argv[2]))):
+        return False
+    info = process(record.get('pid', -1))
+    return bool(info and info[0] == record.get('start') and info[1] == argv)
+
+
+def atomic_json(path, data):
+    temp = path.with_suffix('.tmp')
+    if temp.is_symlink():
+        raise Unavailable('state sementara berupa symlink.')
+    temp.write_text(json.dumps(data) + '\n')
+    temp.chmod(0o600)
+    temp.replace(path)
+
+
+def ready(record, path):
+    if not alive(record):
+        raise Unavailable('worker berhenti; overlay X11 dilepas oleh server. Jalankan fokus off untuk membersihkan receipt, lalu on untuk mencoba lagi.')
+    try:
+        state = json.loads(path.read_text())
+        if state.get('pid') != record['pid'] or state.get('phase') != 'READY':
+            raise Unavailable(state.get('reason') or 'worker belum READY.')
+        if not 0 <= time.monotonic() - state['updated'] < 3:
+            raise Unavailable('worker tidak merespons; jalankan fokus off.')
+        return state
+    except (OSError, ValueError, KeyError) as e:
+        raise Unavailable('proof kesiapan worker tidak terbaca.') from e
+
+
+def stop(record):
+    # Never signal a stale/reused PID, including the compositor PID.
+    if not alive(record):
+        return False
+    os.kill(record['pid'], signal.SIGTERM)
+    for _ in range(150):
+        if not alive(record):
+            return True
+        time.sleep(.02)
+    raise Unavailable('worker belum berhenti normal; receipt dipertahankan, tidak SIGKILL.')
+
+
+def preflight():
+    helper = ASSETS / 'overlay'
+    manifest = ASSETS / 'build.json'
+    if helper.is_symlink() or manifest.is_symlink() or not helper.is_file() or not manifest.is_file():
+        raise Unavailable('helper belum dimaterialisasi; jalankan reconciler fokus dari blueprint.')
+    receipt = json.loads(manifest.read_text())
+    if hashlib.sha256(helper.read_bytes()).hexdigest() != receipt.get('helper_sha256'):
+        raise Unavailable('helper berubah dari build terverifikasi; apply/verify blueprint dahulu.')
+    if not shutil.which('picom'):
+        raise Unavailable('provider picom belum terpasang.')
+    return helper
+
+
+def run(args):
+    if len(args) > 1 or (args and args[0] not in ('on', 'off')):
+        usage()
+        return 2
+    display = os.environ.get('DISPLAY', '')
+    identity = session(display)
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    if not runtime:
+        raise Unavailable('XDG_RUNTIME_DIR tidak tersedia.')
+    key = hashlib.sha256(display.removesuffix('.0').encode()).hexdigest()[:12]
+    root = Path(runtime) / 'arch-blueprint' / f'fokus-{key}'
+    if any(p.is_symlink() for p in [Path(runtime), root.parent, root]):
+        raise Unavailable('direktori runtime berupa symlink.')
+    owner = root / 'owner.json'
+    status = root / 'status.json'
+    if not args and not owner.exists():
+        print('FOKUS=OFF')
+        usage()
+        return 0
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
+        raise Unavailable('direktori runtime harus privat milik pengguna (0700).')
+    for name in ('lock', 'owner.json', 'owner.tmp', 'status.json', 'status.json.tmp', 'picom.conf', 'worker.log'):
+        if (root / name).is_symlink():
+            raise Unavailable(f'runtime {name} berupa symlink.')
+    with (root / 'lock').open('w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        record = json.loads(owner.read_text()) if owner.exists() else None
+        if record and record.get('session') != identity:
+            if alive(record):
+                raise Unavailable('receipt milik sesi X11 lama yang masih hidup; tidak menyentuhnya.')
+            owner.unlink()
+            record = None
+        if not args:
+            if record:
+                s = ready(record, status)
+                print(f'FOKUS=ON (layar utama; {len(s["rects"])} area redup, aktif=0x{s["active"]:x})')
+            else:
+                print('FOKUS=OFF')
+            usage()
+            return 0
+        if args[0] == 'off':
+            if record:
+                stopped = stop(record)
+                owner.unlink()
+                if not stopped:
+                    print('FOKUS=OFF (worker sebelumnya sudah berhenti; receipt dibersihkan)')
+                    return 0
+            print('FOKUS=OFF')
+            return 0
+        helper = preflight()
+        if record:
+            ready(record, status)
+            print('FOKUS=ON (sudah aktif; tidak menduplikasi worker)')
+            return 0
+        config = root / 'picom.conf'
+        if not config.exists() or config.read_text() != PICOM_CONFIG:
+            config.write_text(PICOM_CONFIG)
+        config.chmod(0o600)
+        status.unlink(missing_ok=True)
+        argv = [str(helper), display, secrets.token_hex(16), str(status), str(config)]
+        with (root / 'worker.log').open('w') as log:
+            child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log,
+                                     stderr=subprocess.STDOUT, close_fds=True,
+                                     start_new_session=True)
+        try:
+            info = process(child.pid)
+            if not info:
+                raise Unavailable('helper berhenti saat startup; lihat worker.log.')
+            # Popen can return before exec: receipt uses intended argv, not a
+            # transient copy of the parent command line.
+            record = dict(pid=child.pid, start=info[0], argv=argv, session=identity)
+            atomic_json(owner, record)
+            for _ in range(250):
+                if child.poll() is not None:
+                    detail = json.loads(status.read_text()).get('reason', '') if status.exists() else ''
+                    raise Unavailable(detail or 'provider gagal; lihat worker.log.')
+                try:
+                    ready(record, status)
+                    print('FOKUS=ON (jendela aktif normal; luar jendela redup 55%)')
+                    return 0
+                except Unavailable:
+                    time.sleep(.02)
+            raise Unavailable('startup timeout; lihat worker.log.')
+        except BaseException:
+            # child is our unreaped Popen child; no unrelated PID can replace it.
+            if child.poll() is None:
+                child.terminate()
+                try:
+                    child.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    raise Unavailable('startup/recovery belum selesai; receipt dipertahankan.')
+            owner.unlink(missing_ok=True)
+            raise
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(run(sys.argv[1:]))
+    except (Unavailable, OSError, ValueError, subprocess.SubprocessError) as e:
+        print(f'UNAVAILABLE: {e}', file=sys.stderr)
+        sys.exit(1)
