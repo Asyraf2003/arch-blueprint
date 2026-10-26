@@ -1,0 +1,9 @@
+[Unit]
+Description=Bounded eDP-1 pixel shift native probe with automatic recovery
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/libexec/arch-blueprint/oled-shift probe
+ExecStopPost=%h/.local/libexec/arch-blueprint/oled-shift recover
+TimeoutStartSec=25
+TimeoutStopSec=20
