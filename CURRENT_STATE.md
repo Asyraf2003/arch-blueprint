@@ -2,7 +2,7 @@
 
 Updated: 2026-10-27
 Phase: ANDROID ↔ PC RECOVERY / G EMPTY VM + PHONE
-Status: 6/8 CLOSED / NATIVE TWO UKIS SIGNED / FIRMWARE ENROLL GATE
+Status: 6/8 CLOSED / NATIVE TARGET CONFIG PASS / ISO CLEANUP BUSY MAPPING
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -145,12 +145,19 @@ Historical evidence/docs do not override this checkpoint.
   mkinitcpio42.2-1, sbctl0.18-2, linux7.2.11.arch1-1, linux-lts6.18.58-1.
   Journal BOOTSTRAPPED, actual staged Git runtime18d3a27. Proof observer reads
   metadata/public key only; raw sealed token and owner inputs withheld.
-- NEXT VALID STEP: confirm ENROLL on the SAME guest and follow firmware/
-  Secure Boot restart; record every
-  new durable phase. Follow the exact candidate README firmware/boot flow.
-  On failure use journal resume; never reformat or hotpatch. Prove automatic
-  signed-PCR11 first boot, SecureBoot, final PCR7/recovery-slot preservation,
-  reboot, restore/desktop/Welcome. H/backup discussion stays operator-DEFERRED. No user action pending.
+- Firmware enrollment PASS: native sbctl enrolled keys, Microsoft/OEM retained;
+  direct Arch UKI Boot0005 created, target source/credentials handoff completed.
+  TARGET=PASS and ARCH_BOOTSTRAP=PASS observed. Then installer FAILED exit5 at
+  ISO_CLEANUP because cryptroot is still in use; all seven prerequisite ISO phases
+  PASS, TARGET_BOOT BLOCKED. Native report /run/blueprint-report.qp0RGLp0/
+  installation-report.txt; private image native-target-pass-iso-cleanup-busy.png.
+  The existing journal/installed target stays intact. No reboot/first boot yet.
+- NEXT VALID STEP: read-only native causal probes for cryptroot holders, mounts/
+  namespaces, swaps and scoped owning process before any targeted cleanup. Do not
+  assume the observer caused it or kill broad services. Keep target journal and
+  existing source18d3a27/guide6828935; never reformat or hotpatch. Then documented
+  resume/firmware boot when the proven owner can safely release it. Continue G
+  through boot/final TPM/reboot/restore/desktop. H/backup discussion is DEFERRED.
 
 ### Previous checkpoint — published E/F; G native GitHub access
 
