@@ -1,4 +1,12 @@
 dbus-update-activation-environment --systemd --all
+# BEGIN arch-blueprint OLED pixel shift
+# Panel protection belongs to both PC modes and starts only after X11 is ready.
+if [ -x "$HOME/bin/oled" ]; then
+  oled_log="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/oled-shift/startup.log"
+  mkdir -p -- "$(dirname -- "$oled_log")"
+  "$HOME/bin/oled" _session >>"$oled_log" 2>&1 &
+fi
+# END arch-blueprint OLED pixel shift
 # Check the current Wi-Fi once the graphical session is available.
 # The worker is one-shot and won't reopen an already handled portal.
 if [ -f "$HOME/.config/systemd/user/blueprint-wifi-portal.service" ]; then
