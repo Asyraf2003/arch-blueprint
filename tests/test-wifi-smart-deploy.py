@@ -3,6 +3,7 @@
 import importlib.machinery
 import importlib.util
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -79,6 +80,20 @@ class Deployment(unittest.TestCase):
             'helper','portal','policy.json','blueprint-wifi-smart.service',
             'blueprint-wifi-smart.timer','blueprint-wifi-smart-gate.service',
             'blueprint-wifi-portal.service','80-blueprint-wifi-smart'})
+
+    def test_unchanged_root_dispatcher_needs_no_privileged_reinstall(self):
+        dispatcher=self.root/'dispatcher';dispatcher.write_bytes(b'owned');dispatcher.chmod(0o755)
+        original=Path.stat
+        def root_stat(path,*args,**kwargs):
+            result=original(path,*args,**kwargs)
+            if path==dispatcher:
+                fields=list(result);fields[4]=0
+                return os.stat_result(fields)
+            return result
+        with patch.object(d,'DISPATCH',dispatcher),patch.object(Path,'stat',root_stat),patch.object(d.subprocess,'run') as run:
+            d.write(dispatcher,b'owned',0o755)
+        run.assert_not_called()
+        self.assertEqual(dispatcher.read_bytes(),b'owned')
 
     def test_receipted_version_upgrade_can_restore_exact_previous_bytes(self):
         d.apply()

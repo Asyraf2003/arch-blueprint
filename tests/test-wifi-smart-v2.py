@@ -5,6 +5,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import socket
 from pathlib import Path
 import sys
 import tempfile
@@ -27,7 +28,7 @@ class Connection:
         self.uuid,self.ssid,self.key,self.auto,self.mode,self.eap=uuid,ssid,key,auto,mode,eap
         self.protocols=[]
     def get_uuid(self):return self.uuid
-    def get_setting_connection(self):return Obj(props=Obj(autoconnect=self.auto))
+    def get_setting_connection(self):return Obj(props=Obj(autoconnect=self.auto),get_metered=lambda:0)
     def get_setting_wireless(self):
         return Obj(props=Obj(mode=self.mode),get_ssid=lambda:Obj(get_data=lambda:self.ssid.encode()))
     def get_setting_wireless_security(self):
@@ -55,7 +56,7 @@ class AP:
 def native_fixture(connections,aps,policy=None):
     native=h.Native.__new__(h.Native)
     native.policy=copy.deepcopy(policy or POLICY)
-    native.client=Obj(get_connections=lambda:connections)
+    native.client=Obj(get_connections=lambda:connections,get_dbus_name_owner=lambda:':fixture.1')
     native.device=Obj(get_available_connections=lambda:connections,get_access_points=lambda:aps)
     native.identity=lambda uuid:uuid+'-hash'
     return native
@@ -368,6 +369,150 @@ class V2(unittest.TestCase):
         peer={**NEW,'trusted':False}
         self.assertIsNone(h.choose(OLD,[peer],self.state,1000,1000000,policy))
         self.assertEqual(h.choose(OLD,[peer],self.state,1120,1120000,policy)['uuid'],'new')
+
+    def test_known_metered_candidate_is_outage_fallback_only(self):
+        peer={**NEW,'metered':True}
+        self.assertIsNone(self.choose(peers=[peer]))
+        self.assertEqual(self.choose(peers=[peer],healthy=False)['uuid'],'new')
+
+    def test_explicit_policy_can_allow_metered_healthy_selection_or_forbid_fallback(self):
+        peer={**NEW,'metered':True};policy=copy.deepcopy(POLICY)
+        policy['cost']['allow_metered_healthy']=True
+        self.assertIsNone(h.choose(OLD,[peer],self.state,1000,1000000,policy))
+        self.assertEqual(h.choose(OLD,[peer],self.state,1120,1120000,policy)['uuid'],'new')
+        policy['cost']['allow_metered_failover']=False;self.state.pop('candidate',None)
+        self.assertIsNone(h.choose(OLD,[peer],self.state,1200,1200000,policy,False))
+
+    def test_learned_metering_expires_and_is_isolated_per_ap_and_profile(self):
+        h.record_result(self.state,{**NEW,'metered':True},True,POLICY)
+        self.assertFalse(h.cost_eligible(NEW,self.state,POLICY,True))
+        self.assertTrue(h.cost_eligible({**NEW,'metered':False},self.state,POLICY,True))
+        for change in ({'bssid':'different'},{'profile_hash':'edited'},{'security':'different'}):
+            self.assertTrue(h.cost_eligible({**NEW,**change},self.state,POLICY,True))
+        item=self.state['history'][h.evidence_key(NEW)]
+        for at in (1,1000001):
+            item['metered_at']=at
+            self.assertTrue(h.cost_eligible(NEW,self.state,POLICY,True))
+
+    def test_newly_discovered_metered_target_restores_healthy_network(self):
+        self.native_recovery_guard();original=self.n.activate
+        def activate(*args):
+            original(*args)
+            if args[0]=='new':self.n.link['metered']=True
+        with patch.object(self.n,'activate',side_effect=activate):
+            self.assertFalse(h.handover(self.n,self.store,self.state,OLD,NEW,1000))
+        self.assertEqual(self.n.connection_uuid(),'old')
+        self.assertNotIn(('internet','new'),self.n.calls)
+        self.assertFalse(h.cost_eligible(NEW,self.state,POLICY,True))
+
+    def test_metered_target_can_restore_connectivity_during_outage(self):
+        self.n.good=False
+        self.assertTrue(h.handover(self.n,self.store,self.state,OLD,{**NEW,'metered':True},1000))
+        self.assertEqual(self.n.connection_uuid(),'new')
+
+    def test_metering_discovered_during_validation_also_restores_healthy_network(self):
+        self.native_recovery_guard();original=self.n.internet
+        def internet(uuid):
+            if uuid=='new':self.n.link['metered']=True
+            return original(uuid)
+        with patch.object(self.n,'internet',side_effect=internet):
+            self.assertFalse(h.handover(self.n,self.store,self.state,OLD,NEW,1000))
+        self.assertEqual(self.n.connection_uuid(),'old')
+        self.assertFalse(h.cost_eligible(NEW,self.state,POLICY,True))
+
+    def test_activity_uses_packet_rate_without_creating_throughput_history(self):
+        state={}
+        self.assertFalse(h.traffic_busy(state,OLD,(100,200),1000,POLICY))
+        self.assertTrue(h.traffic_busy(state,OLD,(1060,200),1060,POLICY))
+        self.assertTrue(h.traffic_busy(state,OLD,(1060,200),1061,POLICY))
+        self.assertEqual(state['activity']['at'],1060)
+        self.assertFalse(h.traffic_busy(state,OLD,(1060,200),1120,POLICY))
+        self.assertNotIn('history',state)
+
+    def test_activity_resets_on_counter_reset_reconnect_stale_or_missing_sample(self):
+        for current,counts,now in ((OLD,(0,0),1120),({**OLD,'active_path':'/manual'},(9000,0),1120),
+                                   (OLD,(9000,0),2000),(OLD,None,1120)):
+            state={}
+            h.traffic_busy(state,OLD,(100,0),1000,POLICY)
+            h.traffic_busy(state,OLD,(1060,0),1060,POLICY)
+            self.assertFalse(h.traffic_busy(state,current,counts,now,POLICY))
+
+    def test_busy_healthy_network_revalidates_but_does_not_scan_or_switch(self):
+        self.state['activity']=dict(key=h.evidence_key(OLD)+'|/old/1',at=940,rx=0,tx=0)
+        self.state['candidate']={'count':2};self.state['validation']['at']=0
+        self.n.traffic=lambda:(1200,0)
+        self.tick()
+        self.assertEqual(self.n.calls,['refresh_connectivity'])
+        self.assertNotIn('candidate',self.state)
+
+    def test_busy_outage_still_evaluates_saved_fallbacks(self):
+        self.state['activity']=dict(key=h.evidence_key(OLD)+'|/old/1',at=940,rx=0,tx=0)
+        self.n.traffic=lambda:(1200,0);self.n.good=False
+        self.tick()
+        self.assertIn(('candidates',True),self.n.calls)
+
+    def test_idle_after_busy_requires_fresh_confirmation_before_handover(self):
+        self.state['activity']=dict(key=h.evidence_key(OLD)+'|/old/1',at=940,rx=0,tx=0)
+        self.state['candidate']={'count':2};self.n.traffic=lambda:(1200,0)
+        self.tick()
+        with patch.object(h,'clock',return_value=1060):self.tick()
+        self.assertEqual(self.state['candidate']['count'],1)
+        self.assertNotIn(('activate','new'),self.n.calls)
+        self.n.scan_time=1120000
+        with patch.object(h,'clock',return_value=1120):self.tick()
+        self.assertIn(('activate','new'),self.n.calls)
+
+    def test_native_roam_to_another_bssid_resets_previous_source_confirmation(self):
+        self.state['candidate']=dict(uuid='new',key=h.evidence_key(NEW),scan=880000,count=1,at=880)
+        self.n.link['bssid']='02:00:00:00:00:99'
+        self.tick()
+        self.assertEqual(self.state['candidate']['count'],1)
+        self.assertNotIn(('activate','new'),self.n.calls)
+
+    def test_unavailable_checker_never_causes_scans_or_outage_failover(self):
+        self.n.validation_available=lambda:False
+        self.state['candidate']={'count':2}
+        self.tick()
+        self.assertEqual(self.n.calls,[])
+        self.assertNotIn('candidate',self.state)
+
+    def test_shadow_confirms_real_policy_without_activating_or_pausing_hotspot(self):
+        h.tick(self.n,self.store,self.state,POLICY,shadow=True)
+        self.assertEqual(self.state['shadow_evaluation']['decision'],'confirming')
+        self.n.scan_time=1120000
+        with patch.object(h,'clock',return_value=1120):h.tick(self.n,self.store,self.state,POLICY,shadow=True)
+        self.assertEqual(self.state['shadow_evaluation']['decision'],'would_switch')
+        self.assertEqual(self.n.connection_uuid(),'old')
+        self.assertEqual(self.n.hs.events,[])
+        self.assertFalse(any(isinstance(call,tuple) and call[0]=='activate' for call in self.n.calls))
+        self.assertNotIn('handover',self.state)
+
+    def test_shadow_outage_does_not_send_operator_notifications(self):
+        self.n.good=False;self.n.peers=[copy.deepcopy(OLD)]
+        with patch.object(h,'notify_no_internet') as notify:
+            h.tick(self.n,self.store,self.state,POLICY,shadow=True)
+        notify.assert_not_called()
+
+
+class DualStack(unittest.TestCase):
+    def test_either_family_full_prevents_false_portal_or_outage(self):
+        n=h.Native.__new__(h.Native)
+        n.client=Obj(connectivity_check_get_available=lambda:True,connectivity_check_get_enabled=lambda:True)
+        n.NM=Obj(ConnectivityState=Obj(FULL=4,PORTAL=2))
+        for ipv4 in (0,2,4):
+            for ipv6 in (0,2,4):
+                with self.subTest(ipv4=ipv4,ipv6=ipv6):
+                    n.device=Obj(get_connectivity=lambda family:ipv4 if family==socket.AF_INET else ipv6)
+                    self.assertEqual(n.healthy(),4 in (ipv4,ipv6))
+                    self.assertEqual(n.portal(),4 not in (ipv4,ipv6) and 2 in (ipv4,ipv6))
+
+    def test_native_metering_maps_guesses_without_inventing_unknown_cost(self):
+        self.assertEqual([h.Native.metered(value) for value in range(5)],[None,True,False,True,False])
+
+    def test_disabled_checker_cannot_turn_cached_state_into_verified_internet(self):
+        n=h.Native.__new__(h.Native)
+        n.client=Obj(connectivity_check_get_available=lambda:True,connectivity_check_get_enabled=lambda:False)
+        self.assertEqual(n.connectivity(),'unknown')
 
 
 class Trust(unittest.TestCase):

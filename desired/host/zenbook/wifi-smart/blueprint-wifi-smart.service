@@ -8,6 +8,8 @@ Type=oneshot
 ExecStartPre=-/usr/bin/systemctl --user --no-block start blueprint-wifi-portal.service
 ExecStart=%h/bin/.wifi-smart/helper tick
 ExecStopPost=%h/bin/.wifi-smart/helper recover
-TimeoutStartSec=120
-TimeoutStopSec=20
+# Leave bounded time for native activation, validation and rollback. Stop-post
+# recovery runs locally even when the terminal/cloud connection is unavailable.
+TimeoutStartSec=240
+TimeoutStopSec=150
 UMask=0077

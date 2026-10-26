@@ -1,10 +1,10 @@
 name: Bounded Wi-Fi SmartConnect
 on:
   pull_request:
-    paths: ["desired/host/zenbook/wifi-smart/**", "tests/test-wifi*.py", ".github/workflows/wifi-smart.yml"]
+    paths: ["desired/host/zenbook/wifi-smart/**", "pilot/wifi*.py", "tests/test-wifi*.py", ".github/workflows/wifi-smart.yml"]
   push:
     branches: [main]
-    paths: ["desired/host/zenbook/wifi-smart/**", "tests/test-wifi*.py", ".github/workflows/wifi-smart.yml"]
+    paths: ["desired/host/zenbook/wifi-smart/**", "pilot/wifi*.py", "tests/test-wifi*.py", ".github/workflows/wifi-smart.yml"]
 jobs:
   policy-and-recovery:
     runs-on: ubuntu-latest
@@ -12,6 +12,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 tests/test-wifi-smart.py
       - run: python3 tests/test-wifi-smart-v2.py
+      - run: python3 tests/test-wifi-smart-proof.py
+      - run: python3 tests/test-wifi-smart-rescue.py
+      - run: python3 tests/test-wifi-smart-trial.py
       - run: python3 tests/test-wifi-portal.py
       - run: python3 tests/test-wifi-smart-deploy.py
       - run: python3 tests/test-wifi-portal-rollout.py

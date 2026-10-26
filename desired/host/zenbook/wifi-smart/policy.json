@@ -14,6 +14,13 @@
   "failure_backoff_seconds": 900,
   "minimum_signal": 35,
   "advantage": 15,
+  "cost": {
+    "allow_metered_healthy": false,
+    "allow_metered_failover": true
+  },
+  "activity": {
+    "busy_packets_per_second": 16
+  },
   "trust": {
     "blocked_ssids": [],
     "open_bssids": []

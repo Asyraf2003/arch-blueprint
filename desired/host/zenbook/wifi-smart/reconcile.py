@@ -49,6 +49,8 @@ def quiet():
 def write(path,data,mode):
     safe(path)
     if path==DISPATCH:
+        if path.is_file() and path.read_bytes()==data and path.stat().st_uid==0 and path.stat().st_mode&0o777==mode:
+            return
         with tempfile.NamedTemporaryFile() as temp:
             temp.write(data);temp.flush()
             subprocess.run(['sudo','-n','install','-o','root','-g','root','-m',oct(mode)[2:],temp.name,str(path)],check=True)

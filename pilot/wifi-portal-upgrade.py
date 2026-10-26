@@ -69,7 +69,7 @@ def desired_openbox(old):
         raise RuntimeError('Openbox session environment anchor missing/ambiguous')
     before,after=old.split(ANCHOR,1)
     if 'blueprint-wifi-portal.service' in old:
-        if not after.startswith(addition):
+        if after.count(addition)!=1 or old.count('blueprint-wifi-portal.service')!=addition.count('blueprint-wifi-portal.service'):
             raise RuntimeError('Openbox already contains unknown portal hook')
         return old
     return before+ANCHOR+addition+after
@@ -115,6 +115,8 @@ def preflight():
     if subprocess.run(['systemctl','--user','is-enabled',GATE],
                       check=False,capture_output=True).returncode:
         raise RuntimeError('WiFi Smart gate unexpectedly disabled')
+    if (Path.home()/'bin/.wifi-smart/disabled').exists():
+        raise RuntimeError('WiFi Smart is inhibited; preserve the existing manual/recovery hold')
     active_units_idle()
     snapshot_openbox=read(LIVE_OPENBOX)
     planned_openbox=desired_openbox(snapshot_openbox.decode()).encode()
@@ -144,6 +146,8 @@ def write(path,content,mode):
 
 def rollback(snapshot):
     metadata=json.loads(read(snapshot/'manifest.json'))
+    flag=Path.home()/'bin/.wifi-smart/disabled'
+    if flag.is_symlink() or (flag.exists() and not flag.is_file()):raise RuntimeError('unsafe rollback inhibition flag')
     previous_wifi=read(snapshot/'wifi.before')
     previous_openbox=read(snapshot/'openbox.before')
     if read(LIVE_WIFI) not in (previous_wifi,read(SRC_WIFI)):
@@ -159,12 +163,13 @@ def rollback(snapshot):
     write(LATEST,read(snapshot/'receipt.before'),0o600)
     write(LIVE_WIFI,previous_wifi,metadata['wifi_mode'])
     write(LIVE_OPENBOX,previous_openbox,metadata['openbox_mode'])
+    flag.unlink(missing_ok=True)
     run('systemctl','--user','enable',GATE)
     run('systemctl','--user','start',GATE)
     print('WIFI_PORTAL_UPGRADE_ROLLBACK=PASS')
 
 
-def apply():
+def apply(hold=False):
     old_wifi,old_receipt,old_openbox,next_openbox=preflight()
     if ROLL.is_symlink():raise RuntimeError('rollout snapshot directory symlink')
     ROLL.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -188,9 +193,9 @@ def apply():
             raise RuntimeError('unexpected upgraded deployment assets')
         metadata['reconcile_backup']=current['backup']
         manifest.write_text(json.dumps(metadata)+'\n')
-        write(LIVE_WIFI,read(SRC_WIFI),metadata['wifi_mode'])
-        write(LIVE_OPENBOX,next_openbox,metadata['openbox_mode'])
-        run(sys.executable,str(BUNDLE/'reconcile.py'),'enable')
+        if old_wifi!=read(SRC_WIFI):write(LIVE_WIFI,read(SRC_WIFI),metadata['wifi_mode'])
+        if old_openbox!=next_openbox:write(LIVE_OPENBOX,next_openbox,metadata['openbox_mode'])
+        if not hold:run(sys.executable,str(BUNDLE/'reconcile.py'),'enable')
         run(sys.executable,str(BUNDLE/'reconcile.py'),'verify')
         run('bash','-n',str(LIVE_WIFI))
         run('bash','-n',str(LIVE_OPENBOX))
@@ -202,7 +207,9 @@ def apply():
             print('SNAPSHOT='+str(snapshot),file=sys.stderr)
         raise
     print('WIFI_PORTAL_UPGRADE=PASS')
+    if hold:print('WIFI_SMART=HELD; no automatic handover during native trial')
     print('ROLLBACK=python3 '+str(Path(__file__).resolve())+' rollback '+str(snapshot))
+    return snapshot
 
 
 if __name__=='__main__':
@@ -211,9 +218,10 @@ if __name__=='__main__':
         if args==['preflight']:
             preflight();print('WIFI_PORTAL_UPGRADE_PREFLIGHT=PASS')
         elif args==['apply']:apply()
+        elif args==['apply-hold']:apply(hold=True)
         elif len(args)==2 and args[0]=='rollback':
             rollback(Path(args[1]).resolve())
-        else:raise RuntimeError('usage: preflight | apply | rollback SNAPSHOT')
+        else:raise RuntimeError('usage: preflight | apply | apply-hold | rollback SNAPSHOT')
     except (OSError,ValueError,KeyError,UnicodeError,RuntimeError,
             subprocess.SubprocessError) as exc:
         print('WIFI_PORTAL_UPGRADE_ERROR='+str(exc),file=sys.stderr)

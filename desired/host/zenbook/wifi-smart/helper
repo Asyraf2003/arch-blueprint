@@ -65,6 +65,34 @@ def record_result(state,ap,ok,policy):
     if not v2(policy):return
     item=history_entry(state,ap,policy,time.time())
     item['outcomes']=(item.get('outcomes',[])+[bool(ok)])[-12:]
+    if isinstance(ap.get('metered'),bool):
+        item.update(metered=ap['metered'],metered_at=time.time())
+
+
+def cost_eligible(ap,state,policy,healthy):
+    if not v2(policy):return True
+    cost=policy.get('cost',{})
+    if cost.get('allow_metered_healthy' if healthy else 'allow_metered_failover',not healthy):return True
+    metered=ap.get('metered')
+    if metered is None:
+        item=state.get('history',{}).get(evidence_key(ap),{})
+        if 0<=time.time()-item.get('metered_at',0)<=policy['performance']['history_max_age_seconds']:
+            metered=item.get('metered')
+    return metered is not True
+
+
+def traffic_busy(state,current,counts,now,policy):
+    """Packet activity protects working transfers; it never measures WAN speed."""
+    if counts is None:
+        state.pop('activity',None);return False
+    key=evidence_key(current)+'|'+current['active_path']
+    old=state.get('activity',{});elapsed=now-old.get('at',now)
+    same=old.get('key')==key and all(counts[i]>=old.get(k,counts[i]) for i,k in enumerate(('rx','tx')))
+    if same and 0<=elapsed<5:return old.get('busy',False)
+    busy=bool(same and 5<=elapsed<=180 and
+              sum(counts[i]-old[k] for i,k in enumerate(('rx','tx')))/elapsed>=policy.get('activity',{}).get('busy_packets_per_second',16))
+    state['activity']=dict(key=key,at=now,rx=counts[0],tx=counts[1],busy=busy)
+    return busy
 
 
 def record_throughput(state,ap,download,upload,policy):
@@ -123,6 +151,7 @@ def choose(current, candidates, state, now, scan, policy, healthy=True):
     floor=policy['minimum_signal'] if healthy else 20
     ranked = [a for a in candidates if a['uuid'] != current['uuid'] and
               (not v2(policy) or a.get('trusted') is True) and
+              cost_eligible(a,state,policy,healthy) and
               a['signal'] >= floor and
               state.get('failed', {}).get(a['uuid'], -100000)+policy['failure_backoff_seconds'] <= now and
               score(a['signal'], a['frequency']) > -1000]
@@ -151,8 +180,8 @@ def choose(current, candidates, state, now, scan, policy, healthy=True):
 
 
 class Store:
-    def __init__(self):
-        self.root=Path(os.environ.get('XDG_STATE_HOME',str(Path.home()/'.local/state')))/'arch-blueprint/wifi-smart'
+    def __init__(self,root=None):
+        self.root=Path(root) if root is not None else Path(os.environ.get('XDG_STATE_HOME',str(Path.home()/'.local/state')))/'arch-blueprint/wifi-smart'
         if any(p.is_symlink() for p in [self.root,*self.root.parents]): raise Unavailable('state directory symlink')
         self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
         if self.root.stat().st_uid!=os.getuid() or self.root.stat().st_mode&0o077:
@@ -263,7 +292,16 @@ class Native:
                     frequency=ap.get_frequency(),bssid=ap.get_bssid(),
                     security=f'{key}|{int(ap.get_flags())}|{int(ap.get_wpa_flags())}|{int(ap.get_rsn_flags())}',
                     profile_hash=self.identity(connection.get_uuid()),trusted=self.trusted(connection,ap),
-                    advertised_link_mbps=ap.get_max_bitrate()/1000)
+                    advertised_link_mbps=ap.get_max_bitrate()/1000,
+                    metered=self.metered(connection.get_setting_connection().get_metered()),
+                    backend_owner=self.backend_owner())
+
+    def backend_owner(self):return self.client.get_dbus_name_owner()
+
+    @staticmethod
+    def metered(value):
+        # Native NM.Metered: YES/GUESS_YES and NO/GUESS_NO; UNKNOWN stays unknown.
+        return True if int(value) in (1,3) else False if int(value) in (2,4) else None
 
     def current(self):
         self.pump()
@@ -276,7 +314,8 @@ class Native:
         if not connection:return None
         result=self.ap_evidence(connection,ap)
         result.update(active_path=a.get_path(),group=group[0] if group else None,
-                      device=self.device.get_iface(),link_rate_mbps=self.device.get_bitrate()/1000)
+                      device=self.device.get_iface(),link_rate_mbps=self.device.get_bitrate()/1000,
+                      metered=self.metered(self.device.get_metered()))
         return result
 
     def freshness(self):return self.device.get_last_scan()
@@ -295,7 +334,8 @@ class Native:
     def same(self,current):
         now=self.current()
         return bool(now and all(now[k]==current[k] for k in
-                    ('uuid','active_path','group','device','bssid','security','profile_hash')))
+                    ('uuid','active_path','group','device','bssid','security','profile_hash')) and
+                    now.get('backend_owner')==current.get('backend_owner'))
 
     def candidates(self,current,failover=False):
         now=clock()
@@ -336,13 +376,27 @@ class Native:
 
     def target_valid(self,target):
         return any(all(peer.get(k)==target.get(k) for k in
-                       ('uuid','bssid','security','profile_hash')) and peer.get('trusted')
+                       ('uuid','bssid','security','profile_hash','backend_owner')) and peer.get('trusted')
                    for peer in self.candidates({},failover=True))
 
-    def healthy(self):return self.device.get_connectivity(socket.AF_INET)==self.NM.ConnectivityState.FULL
+    def connectivity(self):
+        if not self.validation_available():return 'unknown'
+        states=[self.device.get_connectivity(family) for family in (socket.AF_INET,socket.AF_INET6)]
+        if self.NM.ConnectivityState.FULL in states:return 'full'
+        return 'portal' if self.NM.ConnectivityState.PORTAL in states else 'unknown'
+
+    def healthy(self):return self.connectivity()=='full'
+
+    def validation_available(self):
+        return self.client.connectivity_check_get_available() and self.client.connectivity_check_get_enabled()
 
     def portal(self):
-        return self.device.get_connectivity(socket.AF_INET)==self.NM.ConnectivityState.PORTAL
+        return self.connectivity()=='portal'
+
+    def traffic(self):
+        root=Path('/sys/class/net')/self.device.get_iface()/'statistics'
+        try:return tuple(int((root/name).read_text()) for name in ('rx_packets','tx_packets'))
+        except (OSError,ValueError):return None
 
     def refresh_connectivity(self):
         self.wait(self.client,'check_connectivity_async')
@@ -401,6 +455,7 @@ class Native:
         return False
 
     def can_recover(self,journal):
+        if journal.get('backend_owner') and journal['backend_owner']!=self.backend_owner():return False
         try:
             if self.identity(journal['old_uuid'])!=journal['old_hash']:return False
             if self.identity(journal['target_uuid'])!=journal['target_hash']:return False
@@ -410,8 +465,20 @@ class Native:
         if active is None:return self.device.get_state_reason()!=self.NM.DeviceStateReason.USER_REQUESTED
         ident,path=active.get_uuid(),active.get_path()
         if ident==journal['old_uuid']:
-            return path in (journal.get('old_active_path'),journal.get('recovery_active_path'))
+            return path in (journal.get('old_active_path'),journal.get('recovery_active_path'),journal.get('rescue_active_path'))
         return ident==journal['target_uuid'] and path==journal.get('target_active_path')
+
+    def recovery_scan(self,journal):
+        def owned():return (self.can_recover(journal) and
+                           self.backend_owner()==journal['backend_owner'] and 0<=clock()-journal['started']<=360)
+        if not owned():raise Unavailable('recovery scan ownership changed')
+        old=self.freshness();self.wait(self.device,'request_scan_async');deadline=clock()+15
+        while clock()<deadline:
+            self.pump()
+            if not owned():raise Unavailable('manual/radio/backend change during recovery scan')
+            if self.freshness()>old:return
+            time.sleep(.1)
+        raise Unavailable('recovery scan did not produce fresh evidence')
 
     @contextlib.contextmanager
     def hotspot(self):
@@ -480,6 +547,7 @@ def active_matches(native,expected,path):
     current=native.current()
     return bool(path and current and current['active_path']==path and
                 evidence_key(current)==evidence_key(expected) and
+                current.get('backend_owner')==expected.get('backend_owner') and
                 (not v2(native.policy) or current.get('trusted')))
 
 
@@ -495,7 +563,8 @@ def handover(native, store, state, current, target, now):
         hotspot.preflight(target)
         journal=dict(phase='PREPARED',old_uuid=current['uuid'],old_bssid=current['bssid'],
                      target_uuid=target['uuid'],old_hash=native.identity(current['uuid']),target_hash=native.identity(target['uuid']),
-                     old_active_path=current['active_path'],hotspot_was_on=hotspot.active,started=now)
+                     old_active_path=current['active_path'],old_security=current.get('security'),old_healthy=old_healthy,
+                     backend_owner=native.backend_owner(),hotspot_was_on=hotspot.active,started=now)
         state['handover']=journal;store.save(state)
         def started(path):
             journal['target_active_path']=path;store.save(state)
@@ -517,9 +586,21 @@ def handover(native, store, state, current, target, now):
             native.activate(target['uuid'],target['bssid'],started)
             if not active_matches(native,target,journal.get('target_active_path')):
                 raise Unavailable('candidate activation/profile/AP ownership changed')
+            active_target=native.current()
+            if v2(policy) and isinstance(active_target.get('metered'),bool):
+                item=history_entry(state,active_target,policy,time.time())
+                item.update(metered=active_target['metered'],metered_at=time.time());store.save(state)
+            if not cost_eligible(active_target,state,policy,old_healthy):
+                raise Unavailable('candidate is metered; restoring previously healthy network')
             verified=native.internet(target['uuid'])
             if not active_matches(native,target,journal.get('target_active_path')):
                 raise Unavailable('candidate ownership changed during Internet validation')
+            active_target=native.current()
+            if v2(policy) and isinstance(active_target.get('metered'),bool):
+                item=history_entry(state,active_target,policy,time.time())
+                item.update(metered=active_target['metered'],metered_at=time.time());store.save(state)
+            if not cost_eligible(active_target,state,policy,old_healthy):
+                raise Unavailable('candidate metering changed during Internet validation')
             login_required=not verified and native.portal()
             if not verified and (not login_required or old_healthy):
                 raise Unavailable('candidate Internet not verified')
@@ -565,13 +646,72 @@ def handover(native, store, state, current, target, now):
         return True
 
 
-def tick(native,store,state,policy):
+def hold_automation():
+    flag=HERE/'disabled'
+    if flag.is_symlink() or (flag.exists() and not flag.is_file()):raise Unavailable('unsafe recovery inhibition flag')
+    try:
+        with flag.open('x') as handle:handle.write('Interrupted handover; inspect before enabling automatic Wi-Fi.\n')
+        flag.chmod(0o600)
+    except FileExistsError:pass
+    subprocess.run(['systemctl','--user','--no-block','stop',TIMER],timeout=10,check=False)
+
+
+def recover_worker(native,store,state):
+    """Local stop-post recovery; never depends on a cloud/terminal connection."""
+    journal=state.get('handover',{})
+    if journal.get('phase') in (None,'VERIFIED','RESTORED'):return
+    hold_automation()
+    allowed=journal.get('phase') in ('PREPARED','PAUSING','ACTIVATING','RESUMING','RECOVERING')
+    required=all(journal.get(key) for key in ('old_uuid','old_bssid','old_hash','old_security','old_active_path','target_uuid','target_hash','backend_owner'))
+    if (not v2(native.policy) or not allowed or not required or 'old_healthy' not in journal or
+        journal.get('hotspot_was_on') is not False or journal.get('rescue_attempted') or
+        not 0<=clock()-journal.get('started',-100000)<=360 or
+        journal.get('backend_owner')!=native.backend_owner() or not native.validation_available() or
+        not native.can_recover(journal)):
+        raise Unavailable('interrupted handover; recovery ownership not proven; automation held')
+    with native.hotspot() as hotspot:
+        if hotspot.active:raise Unavailable('hotspot ownership changed; interrupted recovery held')
+        if not native.can_recover(journal):raise Unavailable('manual/radio/profile ownership changed before rescue')
+        old=dict(uuid=journal['old_uuid'],bssid=journal['old_bssid'],security=journal['old_security'],
+                 profile_hash=journal['old_hash'],backend_owner=journal['backend_owner'])
+        journal.update(rescue_attempted=True,phase='RESCUING');store.save(state)
+        try:
+            current=native.current()
+            if current and active_matches(native,old,current['active_path']):
+                path=current['active_path']
+            else:
+                scan=native.freshness()
+                if scan<0 or not 0<=clock()-scan/1000<=native.policy['scan_max_age_seconds']:
+                    native.recovery_scan(journal)
+                target=next((p for p in native.candidates({},failover=True) if evidence_key(p)==evidence_key(old) and
+                             p.get('backend_owner')==journal['backend_owner'] and p.get('trusted')),None)
+                if not target or not native.can_recover(journal) or not 0<=clock()-journal['started']<=360:
+                    raise Unavailable('old AP/security/ownership unavailable for rescue')
+                def started(path):
+                    journal['rescue_active_path']=path;store.save(state)
+                native.activate(journal['old_uuid'],journal['old_bssid'],started)
+                path=journal.get('rescue_active_path')
+            if not active_matches(native,old,path):raise Unavailable('manual takeover during rescue')
+            if journal['old_healthy'] and not native.internet(journal['old_uuid']):
+                raise Unavailable('rescue could not verify original Internet')
+            if not active_matches(native,old,path):raise Unavailable('ownership changed during rescue validation')
+        except BaseException:
+            journal['phase']='RESCUE_FAILED';store.save(state);raise
+        journal['phase']='RESTORED';state['last_switch']=clock()
+        state.setdefault('failed',{})[journal['target_uuid']]=clock();state.pop('candidate',None);store.save(state)
+        print('WIFI_SMART=RESCUED; original connection restored; automatic Wi-Fi held for inspection')
+
+
+def tick(native,store,state,policy,shadow=False):
     current=native.current()
     if not current:
         print('WIFI_SMART=NATIVE_ONLY');return
     journal=state.get('handover',{})
     if journal.get('phase') not in (None,'VERIFIED','RESTORED'):
         raise Unavailable('unfinished handover; automatic changes stopped for recovery')
+    if not native.validation_available():
+        for key in ('candidate','validation','evaluation'):state.pop(key,None)
+        store.save(state);print('WIFI_SMART=VALIDATION_UNAVAILABLE; native-only');return
     if v2(policy) and not current.get('trusted'):
         state.pop('candidate',None);store.save(state)
         print('WIFI_SMART=TRUST_INELIGIBLE');return
@@ -585,6 +725,7 @@ def tick(native,store,state,policy):
     now=clock()
     validation=state.get('validation',{})
     validation_key=evidence_key(current)+'|'+current['active_path']
+    if current.get('backend_owner'):validation_key+='|'+current['backend_owner']
     status='portal' if native.portal() else 'full' if native.healthy() else 'unknown'
     ttl=policy['evaluation']['connectivity_ttl_seconds'] if v2(policy) and native.healthy() else policy.get('evaluation',{}).get('degraded_interval_seconds',60)
     due=v2(policy) and (validation.get('key')!=validation_key or
@@ -596,7 +737,7 @@ def tick(native,store,state,policy):
         if not native.same(current):raise Unavailable('connection changed during connectivity check')
         if v2(policy):
             status='portal' if native.portal() else 'full' if native.healthy() else 'unknown'
-            if validation.get('status')!=status:state.pop('candidate',None)
+            if validation.get('status')!=status or validation.get('key')!=validation_key:state.pop('candidate',None)
             state['validation']=dict(key=validation_key,at=clock(),status=status)
             record_result(state,current,native.healthy(),policy)
             store.save(state)
@@ -606,11 +747,16 @@ def tick(native,store,state,policy):
             print('WIFI_SMART=PORTAL_LOCK')
             return
     now=clock()
-    if (state.get('observed_uuid'),state.get('observed_active_path'))!=(current['uuid'],current['active_path']):
+    if (state.get('observed_uuid'),state.get('observed_active_path'),state.get('observed_backend_owner'))!=(current['uuid'],current['active_path'],current.get('backend_owner')):
         state['observed_uuid']=current['uuid'];state['observed_active_path']=current['active_path']
+        state['observed_backend_owner']=current.get('backend_owner')
         state['settle_until']=now+120;state.pop('candidate',None)
         store.save(state)
     healthy=native.healthy()
+    busy=False
+    if v2(policy):
+        busy=traffic_busy(state,current,native.traffic(),now,policy)
+        store.save(state)
     if healthy and state.pop('no_internet_notified',None) is not None:
         store.save(state)
     if now<state.get('settle_until',0):print('WIFI_SMART=SETTLING');return
@@ -618,6 +764,9 @@ def tick(native,store,state,policy):
         print('WIFI_SMART=COOLDOWN');return
     if healthy and current['group'] is None and not v2(policy):
         print('WIFI_SMART=NATIVE_ONLY_HEALTHY');return
+    if healthy and busy:
+        state.pop('candidate',None);state.pop('evaluation',None);store.save(state)
+        print('WIFI_SMART=BUSY_HEALTHY; discretionary handover deferred');return
     if v2(policy):
         previous=state.get('evaluation',{})
         changed=(previous.get('healthy')!=healthy or
@@ -638,6 +787,11 @@ def tick(native,store,state,policy):
             current.update({k:peer[k] for k in ('signal','frequency','advertised_link_mbps') if k in peer})
     if v2(policy):observe_radio(state,[current,*candidates],scan,policy)
     best=choose(current,candidates,state,clock(),scan,policy,healthy)
+    if shadow:
+        state['shadow_evaluation']=dict(at=clock(),healthy=healthy,current=evidence_key(current),
+            decision='would_switch' if best else 'confirming' if state.get('candidate') else 'keep',
+            target=evidence_key(best) if best else None,peer_count=len(candidates),
+            performance=performance(current,state,policy))
     if v2(policy):
         interval=policy['evaluation']['degraded_interval_seconds'] if not healthy or state.get('candidate') else policy['evaluation']['healthy_interval_seconds']
         state['evaluation']=dict(next=clock()+interval,signal=current['signal'],healthy=healthy,
@@ -647,15 +801,18 @@ def tick(native,store,state,policy):
         if not healthy:
             usable=[p for p in candidates if p['uuid']!=current['uuid'] and
                     (not v2(policy) or p.get('trusted') is True) and
+                    cost_eligible(p,state,policy,False) and
                     p['signal']>=20 and
                     score(p['signal'],p['frequency'])>-1000 and
                     state.get('failed',{}).get(p['uuid'],-100000)+policy['failure_backoff_seconds']<=clock()]
             if not usable:
-                notify_no_internet(state,store,current)
+                if not shadow:notify_no_internet(state,store,current)
                 print('WIFI_SMART=NO_USABLE_BACKUP')
                 return
         print('WIFI_SMART=KEEP; no stable better eligible peer')
         return
+    if shadow:
+        print('WIFI_SMART=SHADOW_WOULD_SWITCH; no connection changed');return
     handover(native,store,state,current,best,clock())
 
 
@@ -670,7 +827,17 @@ def gate(native):
 def run(args):
     recording=len(args)==3 and args[0]=='record-throughput'
     if not recording and args not in (['gate'],['tick'],['inspect'],['recover']):raise Unavailable('internal worker argument invalid')
-    policy=json.loads(POLICY.read_text());native=Native(policy)
+    policy=json.loads(POLICY.read_text())
+    if args==['recover']:
+        store=Store()
+        with store.lock():
+            state=store.load()
+            if state.get('handover',{}).get('phase') in (None,'VERIFIED','RESTORED'):return
+            # Hold dispatcher/timer work even if NM itself is unavailable.
+            hold_automation()
+            recover_worker(Native(policy),store,state)
+        return
+    native=Native(policy)
     if args==['gate']:gate(native);return
     if (HERE/'disabled').exists() and args==['tick']:
         print('WIFI_SMART=DISABLED');return
@@ -701,14 +868,6 @@ def run(args):
             if not native.same(current) or not native.healthy():raise Unavailable('connection changed or Internet not validated')
             record_throughput(state,current,download,upload,policy);store.save(state)
             print('WIFI_SMART=INTERNET_THROUGHPUT_RECORDED; no benchmark started');return
-        if args==['recover']:
-            j=state.get('handover',{})
-            if j.get('phase') not in (None,'VERIFIED','RESTORED'):
-                # Abrupt death loses in-process hotspot lock ownership. Do not
-                # blindly restore AP/user choices from a persistent old record.
-                subprocess.run(['systemctl','--user','--no-block','stop',TIMER],timeout=10,check=False)
-                raise Unavailable('interrupted handover; inspect private journal; no blind automatic recovery')
-            return
         try:tick(native,store,state,policy)
         except BaseException:
             phase=state.get('handover',{}).get('phase')

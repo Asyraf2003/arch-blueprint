@@ -10,6 +10,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import sys
+from types import ModuleType, SimpleNamespace as Obj
 sys.dont_write_bytecode = True
 from unittest.mock import patch
 
@@ -259,6 +260,36 @@ class Portal(unittest.TestCase):
             p.portal_link()
         self.assertIn("LOGIN_URL=http://neverssl.com/", out.getvalue())
         self.assertIn("Open WiFi login", out.getvalue())
+
+
+class DualStackPortal(unittest.TestCase):
+    def test_ipv6_full_suppresses_false_login_and_expiry_starts_one_episode(self):
+        states={p.socket.AF_INET:2,p.socket.AF_INET6:4}
+        enabled=[True]
+        class Device:
+            def get_iface(self):return 'wlan0'
+            def get_state(self):return 100
+            def get_active_connection(self):return Obj(get_uuid=lambda:'one',get_path=lambda:'/active/1')
+            def get_connectivity(self,family):return states[family]
+        nm=Obj(DeviceWifi=Device,DeviceState=Obj(ACTIVATED=100),ConnectivityState=Obj(FULL=4,PORTAL=2),
+               Client=Obj(new=lambda _:Obj(get_devices=lambda:[Device()],connectivity_check_get_available=lambda:True,
+                                           connectivity_check_get_enabled=lambda:enabled[0])))
+        gi=ModuleType('gi');gi.require_version=lambda *_:None
+        repository=ModuleType('gi.repository');repository.NM=nm
+        with tempfile.TemporaryDirectory(prefix='portal-dual-stack-') as root, \
+             patch.dict(os.environ,{'XDG_RUNTIME_DIR':root,'DISPLAY':':0'}), \
+             patch.dict(sys.modules,{'gi':gi,'gi.repository':repository}), \
+             patch.object(p,'refresh_connectivity'),patch.object(p,'clock',return_value=1000), \
+             patch.object(p,'launch_browser',return_value=True) as launch:
+            self.assertEqual(p.wifi_status()['state'],'full')
+            p.event();launch.assert_not_called()
+            states[p.socket.AF_INET6]=0
+            p.event();p.event();self.assertEqual(launch.call_count,1)
+            states[p.socket.AF_INET6]=4;p.event()
+            states[p.socket.AF_INET6]=0;p.event()
+            self.assertEqual(launch.call_count,2)
+            enabled[0]=False;states[p.socket.AF_INET6]=4
+            self.assertEqual(p.wifi_status()['state'],'unknown')
 
 
 if __name__ == "__main__":

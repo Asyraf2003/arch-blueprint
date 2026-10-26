@@ -26,6 +26,8 @@ def wifi_status():
     gi.require_version("NM", "1.0")
     from gi.repository import NM
     client = NM.Client.new(None)
+    validation_available = (client.connectivity_check_get_available() and
+                            client.connectivity_check_get_enabled())
     active = []
     for device in client.get_devices():
         if not isinstance(device, NM.DeviceWifi):
@@ -37,8 +39,11 @@ def wifi_status():
         connection = device.get_active_connection()
         if not connection:
             continue
-        active.append((connection.get_uuid(), connection.get_path(),
-                       device.get_connectivity(socket.AF_INET)))
+        states = ([device.get_connectivity(family) for family in (socket.AF_INET, socket.AF_INET6)]
+                  if validation_available else [])
+        connectivity = (NM.ConnectivityState.FULL if NM.ConnectivityState.FULL in states else
+                        NM.ConnectivityState.PORTAL if NM.ConnectivityState.PORTAL in states else None)
+        active.append((connection.get_uuid(), connection.get_path(), connectivity))
     if len(active) != 1:
         return None
     uuid, path, connectivity = active[0]

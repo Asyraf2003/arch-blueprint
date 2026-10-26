@@ -37,6 +37,15 @@ is excluded rather than choosing an ambiguous approval. AP security and profile
 identity are checked again before pausing the hotspot and before activation.
 Within one profile, BSSID roaming remains NetworkManager's responsibility.
 
+Known metered networks are excluded from healthy discretionary switching by
+default, while saved metered fallback remains allowed during an outage. The
+`cost` policy makes both choices explicit. Native saved-profile and device
+metering are used; recently learned device hints are AP/profile-specific and
+expire with history. An unlabelled hotspot cannot be identified in advance.
+If NM identifies a candidate as metered after association or validation, restore
+the previously healthy connection and retain that cost evidence. No profile's
+native metered setting is changed.
+
 ## Performance evidence and ranking
 
 Trust is mandatory eligibility, never a score bonus. Eligible candidates are
@@ -92,6 +101,13 @@ healthy networks evaluate alternatives about every 300 seconds; a signal change
 of 10, a link-rate fall of 25%, pending confirmation or an outage accelerates
 evaluation. A new activation settles for 120 seconds.
 
+A healthy connection carrying at least 16 packets/second defers discretionary
+scanning and handover until idle. This protects working calls/transfers and
+discards stale confirmations; outages and portal validation still take priority.
+Packet counters measure activity only and never become Internet speed evidence.
+Samples are bound to the activation/AP, expire after 180 seconds, and reset on
+counter reset or reconnect. No new polling process is added.
+
 Use fresh NM AP/LastScan/last-seen evidence first. Request a scan only when the
 cache exceeds 90 seconds and the last explicit request was at least 120 seconds
 ago. Timer wakeups still perform a short inspection; adaptive evaluation reduces
@@ -102,8 +118,11 @@ The UI worker asks NM to validate the active Wi-Fi device, independently of
 aggregate Ethernet/VPN connectivity. Reconnects and connectivity transitions
 force checks. Cached FULL validation expires after 300 seconds; portal/unknown
 states recheck about every 60 seconds. Unknown results have bounded short retry
-attempts. Checks retain the existing IPv4 connectivity contract and depend on
-the host's NetworkManager connectivity-check configuration.
+attempts. Native IPv4 and IPv6 results are evaluated independently: FULL on
+either family validates Internet; PORTAL applies only when neither family is
+FULL. This avoids unnecessary login/switching on IPv6-only working Internet.
+If NM's checker is disabled or unavailable, automatic optimization stays
+native-only and never treats the missing checker as an outage to roam through.
 
 An active PORTAL state locks automatic handover until Internet succeeds or
 `wifi portal skip` explicitly dismisses that exact activation. No login timeout
@@ -149,9 +168,22 @@ its own browser flow runs. Hotspot preflight, existing credentials/owner/lock,
 channel restrictions and scoped Docker forwarding remain with `hotspot`.
 
 Interrupted or failed recovery stops automatic checks and reports the private
-journal phase. Inspect current native state, recover using the existing `wifi`
-and `hotspot` commands as appropriate, and review ownership before resuming.
-Never delete a journal or reset the radio merely to manufacture success.
+journal phase. An interrupted V2 worker also has a local `ExecStopPost` rescue;
+it runs under the user service manager even if the terminal or cloud connection
+is unavailable. It permits one bounded Wi-Fi-only restoration when the original
+hotspot was OFF, the NM D-Bus instance/profile/AP security and exact activation
+ownership still match, and the transaction is at most 360 seconds old. A stale
+scan is refreshed under the same ownership checks. Radio OFF, manual activation,
+changed/missing profiles, a new hotspot, old journals and backend restart refuse
+rescue. It never pauses or recreates a hotspot after worker death.
+
+The worker budget is 240 seconds; local stop-post has 150 seconds for its bounded
+checks/restoration. Successful rescue revalidates previously healthy Internet
+and leaves automatic Wi-Fi inhibited for inspection; failed rescue is not retried.
+Normal completed stop-post does not construct an extra NM client. Inspect native
+state and the journal before explicitly resuming. Never delete a journal or reset
+the radio merely to manufacture success. This is not a guarantee that an absent
+AP or upstream Internet can be restored.
 
 ## Deployment and validation
 
@@ -178,8 +210,8 @@ receipt, CLI and Openbox bytes and prints its rollback command. Keep that
 experimental worktree and its snapshot available. The older six-to-eight rollout
 is a separate first-install path. Do not apply either during source validation;
 review current drift, trust policy and recovery artifacts before live rollout.
-Healthy selection may choose an eligible saved phone hotspot; review the block
-list if a saved metered connection should not be used automatically.
+Review native metering, cost policy and the block list before rollout, especially
+for saved hotspots whose cost is not advertised until after association.
 
 Run offline fixtures explicitly (hyphenated filenames are not unittest discovery
 modules):
@@ -187,11 +219,53 @@ modules):
 ```sh
 python3 tests/test-wifi-smart.py
 python3 tests/test-wifi-smart-v2.py
+python3 tests/test-wifi-smart-proof.py
+python3 tests/test-wifi-smart-rescue.py
+python3 tests/test-wifi-smart-trial.py
 python3 tests/test-wifi-portal.py
 python3 tests/test-wifi-smart-deploy.py
 python3 tests/test-wifi-portal-rollout.py
 python3 tests/test-wifi-portal-upgrade.py
 ```
+
+Collect private native evidence from the host terminal without changing profiles,
+starting services, requesting scans or deploying:
+
+```sh
+python3 pilot/wifi-smart-proof.py
+```
+
+After an authorized upgrade, `--refresh --observe-seconds 480` requests one native
+Internet check and passively records real activations for up to eight minutes.
+The observer never forces handover. Its private `proof.json` records source and
+receipt identity, checker availability, scan freshness and actual transitions.
+A successful owned handover requires matching native old/target activations and
+an in-window worker journal; restoration also requires observing the target.
+Stale success markers and manual reconnections cannot manufacture new proof.
+Zero observed transitions is reported as zero. Captive-page rendering and actual
+login still need operator observation; no form, password, cookie or page is read.
+
+For a guarded native trial that does not deliberately switch Wi-Fi, run from the
+repository root in the host terminal:
+
+```sh
+systemd-run --user --collect --unit=blueprint-wifi-v2-trial \
+  --property=Type=exec --property=RuntimeMaxSec=600 \
+  /usr/bin/python3 "$PWD/pilot/wifi-smart-trial.py" \
+  --upgrade --seconds 180 --enable-if-keep
+```
+
+This one-off local service survives loss of the terminal/cloud connection. It
+uses the guarded eight-file upgrade with automatic selection initially held,
+preserves matching CLI/Openbox bytes, and executes the real V2 evaluation in a
+private shadow journal. The shadow boundary blocks activation and hotspot pause;
+it can perform bounded native connectivity/scan checks. Connection identity is
+checked every three seconds; evaluation runs about every minute. Manual takeover
+or changed inhibition is preserved. Normal optimization is enabled only after a
+fresh healthy KEEP assessment, with no earlier switch proposal. Otherwise it
+stays held. Omit `--enable-if-keep` to leave it held deliberately. Actual trial
+errors attempt guarded file rollback; the trial never forces a Wi-Fi restoration.
+Its private JSON proof and rollback path are printed in the user journal.
 
 Real captive login/expiry, cross-SSID throughput, failed-candidate restoration,
 hotspot-ON coexistence, sleep/resume and next-boot behavior need operator trials.
@@ -204,6 +278,9 @@ trusted AP; NM validation endpoints may also be blocked or misleading.
 informs throughput estimates, signal saturation, reliability and switching
 hysteresis. [Windows NCSI](https://learn.microsoft.com/en-us/windows-server/networking/ncsi/ncsi-frequently-asked-questions)
 informs event-triggered validation and captive-login prompting.
+[NCSI connectivity](https://learn.microsoft.com/en-us/windows-server/networking/ncsi/ncsi-overview)
+also informs the either-family Internet rule. AOSP's sufficient-traffic guard
+informs deferring healthy handovers while busy.
 [libnm AP validation and bitrate](https://networkmanager.dev/docs/libnm/latest/NMAccessPoint.html)
 and [enterprise validation settings](https://networkmanager.dev/docs/libnm/latest/NMSetting8021x.html)
 provide native security/measurement boundaries.

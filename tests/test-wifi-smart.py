@@ -49,7 +49,10 @@ class Native:
     def healthy(self):return self.good
     def portal(self):return self.portal_active or (self.portal_on_new and self.connection_uuid()=='new')
     def refresh_connectivity(self):self.calls.append('refresh_connectivity')
+    def validation_available(self):return True
+    def traffic(self):return None
     def identity(self,uuid):return uuid+'-hash'
+    def backend_owner(self):return ':fixture.1'
     def target_valid(self,target):return target.get('trusted',False)
     def connection_uuid(self):return self.link['uuid'] if self.link else None
     def activate(self,uuid,bssid=None,started=None):
@@ -274,7 +277,7 @@ class Smart(unittest.TestCase):
                 self.uuid=uuid;self.ssid=ssid;self.autoconnect=autoconnect;self.mode=mode
             def get_uuid(self):return self.uuid
             def get_setting_wireless_security(self):return Obj(get_key_mgmt=lambda:'wpa-psk',get_num_protos=lambda:0)
-            def get_setting_connection(self):return Obj(props=Obj(autoconnect=self.autoconnect))
+            def get_setting_connection(self):return Obj(props=Obj(autoconnect=self.autoconnect),get_metered=lambda:0)
             def get_setting_wireless(self):
                 return Obj(props=Obj(mode=self.mode),
                            get_ssid=lambda:Obj(get_data=lambda:self.ssid.encode()))
@@ -300,7 +303,7 @@ class Smart(unittest.TestCase):
         native=h.Native.__new__(h.Native)
         native.policy=POLICY
         native.identity=lambda ident:ident+'-hash'
-        native.client=Obj(get_connections=lambda:connections)
+        native.client=Obj(get_connections=lambda:connections,get_dbus_name_owner=lambda:':fixture.1')
         native.device=Obj(
             get_available_connections=lambda:connections,
             get_access_points=lambda:[AP(name) for name in
