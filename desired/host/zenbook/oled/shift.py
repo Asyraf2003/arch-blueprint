@@ -1,6 +1,7 @@
 #!/usr/bin/python3
-"""Permanent Openbox eDP-1 pixel shift. RandR translation; no power/idle writes."""
+"""Permanent Openbox eDP-1 pixel shift. Picom render translation; no RandR or power/idle writes."""
 import contextlib
+import ctypes as C
 import fcntl
 import hashlib
 import json
@@ -18,7 +19,7 @@ import time
 
 
 OUTPUT = 'eDP-1'
-INTERVAL = 60
+INTERVAL = 200
 IDENTITY = (1., 0., 0., 0., 1., 0., 0., 0., 1.)
 # Mathematical positions also present in the captured ASUS FSE table. The
 # output-wide Linux adapter is different from ASUS's wallpaper/window paths.
@@ -87,15 +88,14 @@ def private_directory(path):
         raise Unavailable(f'direktori harus privat (0700) milik pengguna: {path}')
 
 
-def atomic_json(path, value):
+def atomic_text(path, value):
     private_directory(path.parent)
     if path.is_symlink():
         raise Unavailable(f'file berupa symlink: {path}')
     fd, name = tempfile.mkstemp(prefix='.' + path.name, dir=path.parent)
     try:
         with os.fdopen(fd, 'w') as stream:
-            json.dump(value, stream, indent=2)
-            stream.write('\n')
+            stream.write(value)
         os.replace(name, path)
     finally:
         Path(name).unlink(missing_ok=True)
@@ -192,17 +192,124 @@ def screen_on():
     return bool(re.search(r'^\s*Monitor is On\s*$', command('xset', 'q'), re.M))
 
 
-def transform(view, offset):
-    arguments = ['xrandr', '--fb', 'x'.join(map(str, view['frame'])), '--output', OUTPUT]
-    if offset == (0, 0):
-        arguments += ['--transform', 'none']
-    else:
-        arguments += ['--transform', ','.join(str(int(v)) for v in matrix(offset)), '--filter', 'nearest']
-    command(*arguments)
+def atomic_json(path, value):
+    atomic_text(path, json.dumps(value, indent=2) + '\n')
+
+
+def plugin_path():
+    return Path(__file__).with_name('oled-render.so')
+
+
+def source_hash():
+    return hashlib.sha256(Path(__file__).read_bytes() + plugin_path().read_bytes()).hexdigest()
+
+
+def process_token(pid):
+    try:
+        path = Path(f'/proc/{int(pid)}')
+        if int(pid) <= 1 or path.stat().st_uid != os.getuid():
+            return None
+        fields = (path / 'stat').read_text().rsplit(')', 1)[1].split()
+        return None if fields[0] == 'Z' else fields[19]
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def renderer_alive(lease):
+    owner = lease.get('renderer')
+    return bool(owner and process_token(owner['pid']) == owner['start'])
+
+
+def compositor_owner():
+    x = C.CDLL('libX11.so.6')
+    x.XOpenDisplay.argtypes = [C.c_char_p]; x.XOpenDisplay.restype = C.c_void_p
+    x.XInternAtom.argtypes = [C.c_void_p, C.c_char_p, C.c_int]; x.XInternAtom.restype = C.c_ulong
+    x.XGetSelectionOwner.argtypes = [C.c_void_p, C.c_ulong]; x.XGetSelectionOwner.restype = C.c_ulong
+    x.XCloseDisplay.argtypes = [C.c_void_p]
+    display = x.XOpenDisplay(None)
+    if not display:
+        raise Unavailable('X11 tidak dapat dibuka.')
+    try:
+        return x.XGetSelectionOwner(display, x.XInternAtom(display, b'_NET_WM_CM_S0', False))
+    finally:
+        x.XCloseDisplay(display)
 
 
 def lease_path():
     return runtime() / 'lease.json'
+
+
+def render_status(lease):
+    if not renderer_alive(lease):
+        raise Unavailable('renderer OLED tidak lagi berjalan.')
+    ack = read_json(runtime() / 'render-ack.json')
+    if ack.get('pid') != lease['renderer']['pid']:
+        raise Unavailable('ack bukan dari renderer milik worker ini.')
+    return ack
+
+
+def repaint():
+    suffix = re.sub('[^a-zA-Z0-9]', '_', os.environ['DISPLAY'])
+    command('busctl', '--user', 'call', 'com.github.chjj.compton.' + suffix,
+            '/com/github/chjj/compton', 'com.github.chjj.compton', 'repaint')
+
+
+def render_offset(lease, offset):
+    serial = time.monotonic_ns()
+    atomic_text(runtime() / 'render-offset', f'{serial} {offset[0]} {offset[1]}\n')
+    end = time.monotonic() + 5
+    while time.monotonic() < end:
+        if not renderer_alive(lease):
+            raise Unavailable('renderer OLED berhenti sebelum present.')
+        try:
+            repaint()
+            ack = render_status(lease)
+            if ack.get('serial') == serial and ack.get('offset') == list(offset):
+                return
+        except (Unavailable, OSError, ValueError):
+            pass
+        time.sleep(.04)
+    raise Unavailable('renderer tidak mengonfirmasi gambar yang diminta.')
+
+
+def start_renderer(lease):
+    if compositor_owner():
+        raise Unavailable('compositor lain sudah aktif; tidak menggantikannya.')
+    plugin = plugin_path()
+    if plugin.is_symlink() or not plugin.is_file():
+        raise Unavailable('plugin OLED belum terpasang.')
+    env = {**os.environ, 'BP_OLED_OFFSET_FILE': str(runtime() / 'render-offset'),
+           'BP_OLED_ACK_FILE': str(runtime() / 'render-ack.json')}
+    child = subprocess.Popen(['/usr/bin/picom', '--config=/dev/null', '--backend=xrender',
+             '--vsync', '--no-use-damage', '--dbus', '--plugins=' + str(plugin)], env=env,
+             stdout=subprocess.DEVNULL)
+    lease['renderer'] = dict(pid=child.pid, start=process_token(child.pid))
+    atomic_json(lease_path(), lease)
+    if not lease['renderer']['start']:
+        child.wait(timeout=2)
+        raise Unavailable('Picom gagal dimulai.')
+    render_offset(lease, (0, 0))
+
+
+def stop_renderer(lease):
+    if not renderer_alive(lease):
+        return
+    pid = lease['renderer']['pid']
+    cmdline = Path(f'/proc/{pid}/cmdline').read_bytes().split(b'\0')
+    if b'/usr/bin/picom' not in cmdline or ('--plugins=' + str(plugin_path())).encode() not in cmdline:
+        raise Unavailable('identitas proses renderer berubah; tidak mengirim sinyal.')
+    os.kill(pid, signal.SIGTERM)
+    end = time.monotonic() + 5
+    while renderer_alive(lease) and time.monotonic() < end:
+        time.sleep(.04)
+    if renderer_alive(lease):
+        os.kill(pid, signal.SIGKILL)
+    try:
+        os.waitpid(pid, 0)
+    except ChildProcessError:
+        pass
+    if renderer_alive(lease):
+        raise Unavailable('renderer belum berhenti; lease dipertahankan.')
 
 
 def recover():
@@ -210,79 +317,53 @@ def recover():
     if not path.exists():
         return 'NO_LEASE'
     lease = read_json(path)
-    try:
-        current_session = session()
-    except (OSError, Unavailable):
-        if not server_alive(lease.get('session', '')):
-            path.unlink()
-            return 'OLD_SERVER_GONE_NO_DISPLAY_WRITE'
-        raise
-    if lease.get('session') != current_session:
-        if not server_alive(lease.get('session', '')):
-            path.unlink()
-            return 'OLD_SERVER_GONE_NO_DISPLAY_WRITE'
-        raise Unavailable('receipt milik server X lain; tidak mengubah sesi ini.')
-    current = snapshot()
-    if identity(current) != lease['panel']:
-        raise Unavailable('identitas/mode/posisi panel berubah; pemulihan perlu pemeriksaan native.')
-    if not neutral(current):
-        allowed = [matrix(tuple(offset)) for offset in lease['allowed_offsets']]
-        if tuple(current['panel']['matrix']) not in allowed or current['panel']['filter'] != 'nearest':
-            raise Unavailable('transform diubah pihak lain; tidak menimpanya.')
-        # Preserve the current framebuffer when an external display was added.
-        transform(current, (0, 0))
-    restored = snapshot()
-    if identity(restored) != lease['panel'] or not neutral(restored) or restored['frame'] != current['frame']:
-        raise Unavailable('pemulihan posisi awal belum terbukti; receipt dipertahankan.')
+    if lease.get('schema') != 2:
+        raise Unavailable('lease RandR lama perlu dipulihkan helper versi sebelumnya sebelum upgrade.')
+    # Only close our exact owned renderer. XComposite then exposes the original
+    # desktop automatically, including after X logout, hotplug or foreign changes.
+    stop_renderer(lease)
     path.unlink()
-    return 'RESTORED'
+    return 'RESTORED_RENDERER_STOPPED'
 
 
 def shift(lease, offset):
     current = snapshot()
-    if identity(current) != lease['panel'] or current['frame'] != lease['frame'] or current['active'] != [OUTPUT]:
-        raise Unavailable('topologi/mode berubah; worker berhenti untuk pemulihan.')
-    previous = tuple(lease['allowed_offsets'][-1])
-    expected_filter = '' if previous == (0, 0) else 'nearest'
-    if tuple(current['panel']['matrix']) != matrix(previous) or current['panel']['filter'] != expected_filter:
-        raise Unavailable('transform diubah pihak lain; worker berhenti.')
-    # Write intent before changing RandR so ExecStopPost can recover either side
-    # of a failed request or a hard-killed worker.
-    lease['allowed_offsets'] = [list(previous), list(offset)]
+    if (identity(current) != lease['panel'] or current['frame'] != lease['frame']
+            or current['active'] != [OUTPUT] or not neutral(current)):
+        raise Unavailable('topologi/mode/transform berubah; worker berhenti tanpa menimpanya.')
+    if not lease.get('renderer'):
+        start_renderer(lease)
+    previous = lease['allowed_offsets'][-1]
+    if render_status(lease)['offset'] != previous:
+        raise Unavailable('offset renderer diubah pihak lain; worker berhenti.')
+    lease['allowed_offsets'] = [previous, list(offset)]
     atomic_json(lease_path(), lease)
-    transform(current, offset)
-    actual = snapshot()
-    expected_filter = '' if offset == (0, 0) else 'nearest'
-    if (identity(actual) != lease['panel'] or actual['frame'] != lease['frame']
-            or actual['active'] != [OUTPUT] or tuple(actual['panel']['matrix']) != matrix(offset)
-            or actual['panel']['filter'] != expected_filter):
-        raise Unavailable('RandR tidak membaca balik translasi/framebuffer yang diminta.')
+    render_offset(lease, offset)
     lease['allowed_offsets'] = [list(offset)]
     atomic_json(lease_path(), lease)
-
-
-def source_hash():
-    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
 def require_proof(view):
     proof = read_json(proof_path())
     if (proof.get('api_pass') is not True or proof.get('source_sha256') != source_hash()
-            or proof.get('panel') != identity(view) or proof.get('frame') != view['frame']):
-        raise Unavailable('jalankan oled test untuk source dan konfigurasi panel ini terlebih dahulu.')
+            or proof.get('backend') != 'PICOM_XRENDER' or proof.get('panel') != identity(view)
+            or proof.get('frame') != view['frame']):
+        raise Unavailable('jalankan oled test untuk helper/plugin dan panel ini terlebih dahulu.')
 
 
 def active_session():
     lease = read_json(lease_path())
     view = snapshot()
     require_proof(view)
-    offset = tuple(lease['allowed_offsets'][-1])
     if (lease.get('session') != session() or lease.get('source_sha256') != source_hash()
             or lease.get('panel') != identity(view) or lease.get('frame') != view['frame']
-            or view['active'] != [OUTPUT]
-            or tuple(view['panel']['matrix']) != matrix(offset)
-            or view['panel']['filter'] != ('' if offset == (0, 0) else 'nearest')):
-        raise Unavailable('worker bukan pemilik sesi/panel/transform ini.')
+            or view['active'] != [OUTPUT] or not neutral(view)):
+        raise Unavailable('worker bukan pemilik sesi/panel ini.')
+    if lease.get('renderer'):
+        if render_status(lease)['offset'] not in lease['allowed_offsets']:
+            raise Unavailable('offset renderer tidak cocok dengan lease.')
+    elif screen_on():
+        raise Unavailable('renderer belum siap untuk layar yang menyala.')
     print('OLED_SESSION=ACTIVE')
 
 
@@ -300,13 +381,15 @@ def execute(probe=False):
         if not probe:
             require_proof(view)
         else:
-            # Invalidate an old PASS before any new probe, including a failed one.
             atomic_json(proof_path(), dict(api_pass=False, source_sha256=source_hash()))
-        lease = dict(schema=1, session=session(), panel=identity(view), frame=view['frame'],
-                     source_sha256=source_hash(), interval_seconds=INTERVAL, allowed_offsets=[[0, 0]])
+        lease = dict(schema=2, session=session(), panel=identity(view), frame=view['frame'],
+                     source_sha256=source_hash(), interval_seconds=INTERVAL,
+                     allowed_offsets=[[0, 0]], renderer=None)
         atomic_json(lease_path(), lease)
         completed = []
         try:
+            if screen_on():
+                start_renderer(lease)
             if probe:
                 for offset in POSITIONS[1:] + (POSITIONS[0],):
                     if stopped.is_set() or not screen_on():
@@ -324,7 +407,6 @@ def execute(probe=False):
                         raise Unavailable('server X11 berubah; menunggu startup sesi baru.')
                     now = time.clock_gettime(time.CLOCK_BOOTTIME)
                     elapsed, last = now - last, now
-                    # Do not wake an idle display or replay missed shifts after sleep.
                     if not screen_on():
                         continue
                     index = 0 if elapsed > INTERVAL * 1.5 else (index + 1) % len(POSITIONS)
@@ -333,9 +415,12 @@ def execute(probe=False):
         finally:
             recover()
         if probe:
-            atomic_json(proof_path(), dict(schema=1, api_pass=True, source_sha256=source_hash(),
-                        panel=identity(view), frame=view['frame'], offsets=completed,
-                        interval_seconds=INTERVAL, restored=True,
+            after = snapshot()
+            if after != view:
+                raise Unavailable('konfigurasi panel berubah selama uji; tidak membuat proof PASS.')
+            atomic_json(proof_path(), dict(schema=2, api_pass=True, source_sha256=source_hash(),
+                        backend='PICOM_XRENDER', panel=identity(view), frame=view['frame'],
+                        offsets=completed, interval_seconds=INTERVAL, restored=True,
                         physical_pixels_verified=False, burn_in_benefit_measured=False))
             print('OLED_NATIVE_API=PASS\nOLED_SHIFT=OFF\nVISUAL_ACCEPTANCE=PENDING', flush=True)
 
@@ -344,14 +429,16 @@ def status():
     config = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
     autostart = config / 'openbox/autostart'
     installed = autostart.is_file() and '# BEGIN arch-blueprint OLED pixel shift\n' in autostart.read_text()
-    result = dict(interval_seconds=INTERVAL, radius_px=1,
+    result = dict(interval_seconds=INTERVAL, radius_px=1, backend='PICOM_XRENDER',
                   startup='OPENBOX_EVERY_SESSION' if installed else 'NOT_INSTALLED',
-                  pc_modes='INDEPENDENT',
-                  panel_health='UNMEASURED', native_api='UNVERIFIED')
+                  pc_modes='INDEPENDENT', panel_health='UNMEASURED', native_api='UNVERIFIED')
     try:
         result['display'] = snapshot()
         require_proof(result['display'])
         result['native_api'] = 'PASS_FOR_THIS_SOURCE_AND_PANEL'
+        if lease_path().exists():
+            lease = read_json(lease_path())
+            result['render'] = render_status(lease) if lease.get('renderer') else 'WAIT_FOR_SCREEN'
     except (Unavailable, OSError, ValueError, subprocess.SubprocessError) as error:
         result['reason'] = str(error)
     print(json.dumps(result, indent=2))
