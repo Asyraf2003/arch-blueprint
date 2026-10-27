@@ -2,7 +2,7 @@
 
 Updated: 2026-10-28
 Phase: ANDROID ↔ PC RECOVERY / G EMPTY VM + PHONE
-Status: 6/8 CLOSED / FINAL TPM + FILES + SERVICES PASS / SAME INSTALLED VM RESUME
+Status: 6/8 CLOSED / SECOND AUTO UNLOCK + FINAL TPM PASS / NATIVE CONTINUATION ACTIVE
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -15,7 +15,8 @@ Historical evidence/docs do not override this checkpoint.
   H operator-DEFERRED. Native GitHub clone/Phone kit/input completeness/plan,
   target UKIs/signed-PCR11 enrollment and FIRST AUTOMATIC ENCRYPTED BOOT PASS.
   Final PCR7/Secure Boot and Vault data/local-server restore now Native PASS.
-  Next reboot, full software restore, desktop and final Welcome remain NOT_PROVEN.
+  Next automatic unseal also Native PASS after the pause. Full software restore,
+  final handoff/desktop and successful Welcome remain NOT_PROVEN.
   Do not call the workstation GREEN. Private README is the sole operator guide.
 - Latest operator intent: clone → connect paired PC/HP → automatic native recovery
   without routine generated disk-key/hash/passphrase entry. Full PC/Phone control
@@ -262,6 +263,16 @@ Historical evidence/docs do not override this checkpoint.
   Cold resume must use resume_qemu_argv (disk boot/no ISO), never old ISO helper.
   Keep all pre-pause boot/TPM/file/service proofs; this power-cycle can supply the
   next automatic-unlock proof if it reaches login without opening-key input.
+- SAME installed VM resumed natively by private resume_installed_vm.py using
+  saved disk-only argv, no ISO/reset. New owned QEMU3449733/start37146778 and
+  swtpm3449730/start37146771. **SECOND AUTOMATIC ENCRYPTED BOOT NATIVE PASS:**
+  reached arch-frankenstein login with no driver keyboard/opening-key input
+  since launch. Exact image/hash in native-second-auto-boot-proof.json. Operator
+  then confirmed successful local login; original native auto-continuation active.
+  Normal pacman Syu upgraded only uv/libheif/perl-error,13.22MiB; native phase PASS.
+  Native AUR/local receipts visibly reused (including dlib/Howdy), no full rebuild.
+  Boot-ID comparison follows when a safe target shell is available. Final
+  post-provisioning handoff reboot still follows the canonical GUI protocol.
 - Worktrees moved under /home/asyraf/projects/arch/: arch-blueprint-features and
   arch-credentials-staging. Native git worktree repair corrected the private
   worktree's stale absolute .git pointer; HEAD5764a94/branch/content unchanged.
