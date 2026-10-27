@@ -49,15 +49,22 @@
   preserved. Live helpme was not overwritten over unrelated drift; installed
   oled --help/status expose the final200s control. physical_pixels_verified and
   burn_in_benefit_measured stay false; no long-term panel-aging metric claimed.
-- PUBLICATION: integrate/zenbook-oled-permanent, base79eeb745. Original33
-  single-file commits and P1 hold checkpoint separately pushed, original
-  feat/zenbook-oled-care preserved. Issue203 / draft PR204 retain regression
-  history. One-file Issues/PRs and separate main fast-forward pushes pending;
-  no OLED main promotion occurred before final native proof. All subjects
-  [skip ci], local proof; exhausted Actions quota and billing settings untouched.
-- NEXT VALID STEP: finish single-file commit/push, per-file PR/main and issue
-  closure, retaining ledgers. Leave healthy worker ACTIVE and startup persistent.
-  Full reboot/resume and long-term burn-in efficacy remain unmeasured limits.
+- PUBLICATION COMPLETE: base79eeb745 → sourcefb480ec2357b reached main
+  through51 separate one-file commits/pushes,51 merged one-file PRs and51
+  completed file Issues. First PR#209 / last source PR#309; GitHub
+  file lists and merge/issue states verified. Original PR204 closed as superseded,
+  original feat/zenbook-oled-care history preserved. This final checkpoint is
+  published by the same one-file Issue/PR/main path and closes umbrella203.
+  Full SHA/PR/Issue evidence is /tmp/blueprint-oled-analysis/one-file-publication.json
+  plus final-publication.json. All subjects [skip ci]; local proof; no Actions
+  quota/billing/workflow changes. Other worktree files/local main are untouched.
+- FINAL RECONSTRUCTION: canonical plugin rebuilt byte-identically; exact final
+  reconstruct/verify5/5 retains controllerPID2566461 and healthy render ack.
+  Proof: /tmp/blueprint-oled-analysis/final-reconstruction.json.
+- NEXT: implementation/install/native proof/main delivery are complete. Leave
+  production ACTIVE and startup persistent. Operator can inspect oled status
+  and docs33. Full reboot/resume and long-term panel-aging effects remain
+  unmeasured; no further implementation or permission gate is pending.
 
 ## Historical OLED permanent implementation / API proof (2026-10-26)
 
