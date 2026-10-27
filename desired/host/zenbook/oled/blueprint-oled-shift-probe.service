@@ -7,3 +7,4 @@ ExecStart=%h/.local/libexec/arch-blueprint/oled-shift probe
 ExecStopPost=%h/.local/libexec/arch-blueprint/oled-shift recover
 TimeoutStartSec=25
 TimeoutStopSec=20
+KillMode=mixed
