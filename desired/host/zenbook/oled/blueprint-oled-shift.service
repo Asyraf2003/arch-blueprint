@@ -1,5 +1,5 @@
 [Unit]
-Description=eDP-1 OLED protection every 60 seconds, independent of PC mode
+Description=ASUS-pattern eDP-1 OLED rendering every 200 seconds, independent of PC mode
 PartOf=graphical-session.target
 
 [Service]
@@ -9,3 +9,4 @@ ExecStopPost=%h/.local/libexec/arch-blueprint/oled-shift recover
 TimeoutStopSec=20
 Restart=on-abnormal
 RestartSec=3s
+KillMode=mixed
