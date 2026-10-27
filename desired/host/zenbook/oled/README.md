@@ -1,7 +1,8 @@
 # Pixel Shift eDP-1 permanen
 
-Otomatis setiap startx, independen dari mode PC AI/default. Mengikuti interval
-**200 detik**, radius **±1 piksel**, dan sembilan posisi dari capture ASUS.
+Otomatis setiap startx, independen dari mode PC AI/default. Interval
+**60 detik** pilihan operator, radius **±1 piksel**, dan sembilan posisi
+dari capture ASUS. Interval asli capture ASUS tetap200detik.
 ASUS menyebut efek Pixel Shift nyaris tidak terlihat. Versi Arch menggeser
 hasil komposisi seluruh layar melalui Picom, sesuai cakupan yang dipilih
 operator. Ini adapter Linux; bukan executable, driver atau firmware ASUS.
@@ -32,7 +33,7 @@ sudah aktif menyebabkan penolakan; worker tidak membunuh atau menggantikannya.
 
 Startup memanggil `oled _session` di luar controller mode PC. Source/helper
 **dan plugin** yang baru atau panel yang berubah menjalani probe sembilan
-posisi sekitar9detik, lalu worker200detik dimulai. Startup/reconstruct berulang
+posisi sekitar9detik, lalu worker60detik dimulai. Startup/reconstruct berulang
 mempertahankan PID yang valid. Picom adalah anak proses milik unit OLED,
 memakai backend XRender, vsync, tanpa shadow/fade atau perubahan geometri window.
 Final copy menggeser piksel utuh; tidak ada scale/bilinear. Tepi satu piksel
