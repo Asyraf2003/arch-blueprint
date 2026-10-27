@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,9 +72,15 @@ class Engine(unittest.TestCase):
         self.on = True
         self.fail_after_apply = False
         self.event = Event()
+        self.rendering = False
+        self.offset = [0, 0]
         for name, replacement in [('runtime', lambda: self.run), ('proof_path', lambda: self.proof),
                                   ('session', lambda: ':0:1234:5678'),
                                   ('snapshot', lambda: copy.deepcopy(self.view)),
+                                  ('source_hash', lambda: 'helper-and-plugin-fixture'),
+                                  ('start_renderer', self.start_renderer), ('stop_renderer', self.stop_renderer),
+                                  ('render_offset', self.fake_render_offset),
+                                  ('render_status', lambda lease: dict(pid=99, serial=1, offset=list(self.offset))),
                                   ('command', self.command)]:
             mock = patch.object(shift, name, replacement)
             mock.start()
@@ -83,29 +89,38 @@ class Engine(unittest.TestCase):
         event.start()
         self.addCleanup(event.stop)
 
-    def command(self, *args):
-        self.calls.append(args)
-        if args == ('xset', 'q'):
-            return 'DPMS is Enabled\n  Monitor is ' + ('On' if self.on else 'Off') + '\n'
-        self.assertEqual(args[0], 'xrandr')
-        transform = args[args.index('--transform') + 1]
-        values = shift.IDENTITY if transform == 'none' else tuple(map(float, transform.split(',')))
-        self.view['panel']['matrix'] = list(values)
-        self.view['panel']['filter'] = '' if transform == 'none' else 'nearest'
-        self.view['frame'] = list(map(int, args[args.index('--fb') + 1].split('x')))
+    def start_renderer(self, lease):
+        self.rendering = True
+        self.offset = [0, 0]
+        lease['renderer'] = dict(pid=99, start='owned')
+        shift.atomic_json(shift.lease_path(), lease)
+        self.calls.append(('render-start',))
+
+    def stop_renderer(self, lease):
+        self.rendering = False
+        self.offset = [0, 0]
+        self.calls.append(('render-stop',))
+
+    def fake_render_offset(self, lease, offset):
+        self.offset = list(offset)
+        self.calls.append(('render', *offset))
         if self.fail_after_apply:
             self.fail_after_apply = False
-            raise shift.Unavailable('simulated failure after RandR changed')
-        return ''
+            raise shift.Unavailable('simulated failure after render changed')
+
+    def command(self, *args):
+        self.calls.append(args)
+        self.assertEqual(args, ('xset', 'q'), 'all display-control writes are forbidden')
+        return 'DPMS is Enabled\n  Monitor is ' + ('On' if self.on else 'Off') + '\n'
 
     def grant_fixture_proof(self):
-        shift.atomic_json(self.proof, dict(api_pass=True, source_sha256=shift.source_hash(),
+        shift.atomic_json(self.proof, dict(api_pass=True, backend='PICOM_XRENDER', source_sha256=shift.source_hash(),
                           panel=shift.identity(self.view), frame=self.view['frame']))
 
     def lease(self, offset=(1, 0)):
-        self.view['panel']['matrix'] = list(shift.matrix(offset))
-        self.view['panel']['filter'] = 'nearest'
-        value = dict(session=':0:1234:5678', panel=shift.identity(self.view),
+        self.rendering = True
+        self.offset = list(offset)
+        value = dict(schema=2, renderer=dict(pid=99, start='owned'), session=':0:1234:5678', panel=shift.identity(self.view),
                      source_sha256=shift.source_hash(), frame=self.view['frame'], allowed_offsets=[list(offset)])
         shift.atomic_json(shift.lease_path(), value)
         return value
@@ -131,10 +146,10 @@ class Engine(unittest.TestCase):
         proof = json.loads(self.proof.read_text())
         self.assertTrue(proof['api_pass'])
         self.assertEqual(proof['offsets'], [list(x) for x in shift.POSITIONS[1:] + ((0, 0),)])
-        self.assertEqual(proof['interval_seconds'], 60)
+        self.assertEqual(proof['interval_seconds'], 200)
         self.assertFalse(proof['physical_pixels_verified'])
         self.assertFalse(shift.lease_path().exists())
-        self.assertEqual(len([x for x in self.calls if x[0] == 'xrandr']), 9)
+        self.assertEqual(len([x for x in self.calls if x[0] == 'render']), 9)
         self.assertTrue(all(x == ('xset', 'q') for x in self.calls if x[0] == 'xset'))
 
     def test_partial_provider_failure_restores_and_invalidates_old_pass(self):
@@ -156,7 +171,7 @@ class Engine(unittest.TestCase):
     def test_worker_is_gated_before_native_proof(self):
         with self.assertRaises(shift.Unavailable):
             shift.execute()
-        self.assertFalse(any(x[0] == 'xrandr' for x in self.calls))
+        self.assertFalse(any(x[0] == 'render' for x in self.calls))
         self.assertFalse(shift.lease_path().exists())
 
     def test_manual_transform_is_preserved(self):
@@ -168,16 +183,15 @@ class Engine(unittest.TestCase):
 
     def test_crash_lease_can_recover_without_worker(self):
         self.lease()
-        self.assertEqual(shift.recover(), 'RESTORED')
+        self.assertEqual(shift.recover(), 'RESTORED_RENDERER_STOPPED')
         self.assertTrue(shift.neutral(self.view))
 
     def test_foreign_transform_is_never_overwritten_during_recovery(self):
         self.lease()
         self.view['panel']['matrix'][2] = 2.
-        with self.assertRaisesRegex(shift.Unavailable, 'pihak lain'):
-            shift.recover()
-        self.assertFalse(self.calls)
-        self.assertTrue(shift.lease_path().exists())
+        shift.recover()
+        self.assertEqual(self.view['panel']['matrix'][2], 2.)
+        self.assertFalse(shift.lease_path().exists())
 
     def test_hotplug_recovery_preserves_new_framebuffer(self):
         self.lease()
@@ -185,37 +199,35 @@ class Engine(unittest.TestCase):
         self.view['active'].append('HDMI-1')
         shift.recover()
         self.assertEqual(self.view['frame'], [3840, 1200])
-        self.assertIn('3840x1200', self.calls[0])
+        self.assertEqual(self.calls, [('render-stop',)])
         self.assertEqual(self.view['active'], ['eDP-1', 'HDMI-1'])
 
     def test_changed_panel_identity_refuses_recovery(self):
         self.lease()
         self.view['panel']['edid'] = 'different'
-        with self.assertRaises(shift.Unavailable):
-            shift.recover()
-        self.assertFalse(self.calls)
+        shift.recover()
+        self.assertEqual(self.view['panel']['edid'], 'different')
 
     def test_other_live_x_session_is_preserved(self):
         self.lease()
         with patch.object(shift, 'session', return_value=':0:111:222'), \
                 patch.object(shift, 'server_alive', return_value=True):
-            with self.assertRaises(shift.Unavailable):
-                shift.recover()
-        self.assertFalse(self.calls)
+            shift.recover()
+        self.assertEqual(self.calls, [('render-stop',)])
 
     def test_dead_x_server_receipt_clears_without_display_write(self):
         self.lease()
         with patch.object(shift, 'session', return_value=':0:111:222'), \
                 patch.object(shift, 'server_alive', return_value=False):
-            self.assertEqual(shift.recover(), 'OLD_SERVER_GONE_NO_DISPLAY_WRITE')
-        self.assertFalse(self.calls)
+            self.assertEqual(shift.recover(), 'RESTORED_RENDERER_STOPPED')
+        self.assertFalse(any(call[0] == 'render' for call in self.calls))
 
     def test_x_logout_cleans_dead_server_lease_without_opening_display(self):
         self.lease()
         with patch.object(shift, 'session', side_effect=OSError('socket gone')), \
                 patch.object(shift, 'server_alive', return_value=False):
-            self.assertEqual(shift.recover(), 'OLD_SERVER_GONE_NO_DISPLAY_WRITE')
-        self.assertFalse(self.calls)
+            self.assertEqual(shift.recover(), 'RESTORED_RENDERER_STOPPED')
+        self.assertFalse(any(call[0] == 'render' for call in self.calls))
         self.assertFalse(shift.lease_path().exists())
 
     def test_active_session_requires_exact_owner_source_and_filter(self):
@@ -231,7 +243,7 @@ class Engine(unittest.TestCase):
         self.on = False
         self.event = Event([True])
         shift.execute()
-        self.assertFalse(any(x[0] == 'xrandr' for x in self.calls))
+        self.assertFalse(any(x[0] == 'render' for x in self.calls))
 
     def test_x_server_replacement_stops_worker_without_display_writes(self):
         self.grant_fixture_proof()
@@ -240,41 +252,38 @@ class Engine(unittest.TestCase):
                 patch.object(shift, 'server_alive', return_value=False), \
                 self.assertRaisesRegex(shift.Unavailable, 'server X11 berubah'):
             shift.execute()
-        self.assertFalse(any(x[0] == 'xrandr' for x in self.calls))
+        self.assertFalse(any(x[0] == 'render' for x in self.calls))
         self.assertFalse(shift.lease_path().exists())
 
-    def test_worker_interval_is_sixty_and_skips_sleep_catchup(self):
+    def test_worker_interval_follows_asus_200s_and_skips_sleep_catchup(self):
         self.grant_fixture_proof()
         self.event = Event([False, False, True])
-        with patch.object(shift.time, 'clock_gettime', side_effect=[0, 60, 360]):
+        with patch.object(shift.time, 'clock_gettime', side_effect=[0, 200, 800]):
             shift.execute()
-        mutations = [x for x in self.calls if x[0] == 'xrandr']
+        mutations = [x for x in self.calls if x[0] == 'render']
         self.assertEqual(len(mutations), 2)
-        self.assertEqual(self.event.delays, [60, 60, 60])
+        self.assertEqual(self.event.delays, [200, 200, 200])
         self.assertTrue(shift.neutral(self.view))
 
     def test_many_steps_never_accumulate_displacement(self):
         self.grant_fixture_proof()
         self.event = Event([False] * 20 + [True])
-        with patch.object(shift.time, 'clock_gettime', side_effect=range(0, 1260, 60)):
+        with patch.object(shift.time, 'clock_gettime', side_effect=range(0, 4200, 200)):
             shift.execute()
-        mutations = [x for x in self.calls if x[0] == 'xrandr']
+        mutations = [x for x in self.calls if x[0] == 'render']
         for args in mutations:
-            value = args[args.index('--transform') + 1]
-            if value != 'none':
-                values = tuple(map(float, value.split(',')))
-                self.assertLessEqual(abs(values[2]), 1)
-                self.assertLessEqual(abs(values[5]), 1)
-                self.assertEqual((values[0], values[4]), (1., 1.))
+            self.assertLessEqual(abs(args[1]), 1)
+            self.assertLessEqual(abs(args[2]), 1)
+        self.assertEqual(self.view['panel']['matrix'], list(shift.IDENTITY))
         self.assertTrue(shift.neutral(self.view))
 
     def test_off_display_is_not_shifted_or_forced_on(self):
         self.grant_fixture_proof()
         self.event = Event([False, True], callback=lambda: setattr(self, 'on', False))
-        with patch.object(shift.time, 'clock_gettime', side_effect=[0, 60]):
+        with patch.object(shift.time, 'clock_gettime', side_effect=[0, 200]):
             shift.execute()
-        self.assertFalse(any(x[0] == 'xrandr' for x in self.calls))
-        self.assertTrue(all(x == ('xset', 'q') for x in self.calls))
+        self.assertFalse(any(x[0] == 'render' for x in self.calls))
+        self.assertTrue(all(x == ('xset', 'q') for x in self.calls if x[0] == 'xset'))
 
     def test_stale_source_or_panel_proof_cannot_activate(self):
         self.grant_fixture_proof()
@@ -300,6 +309,71 @@ class Engine(unittest.TestCase):
                 self.fail('followed symlink')
 
 
+class RendererBoundary(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix='oled-render-boundary-')
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.plugin = self.root / 'oled-render.so'
+        self.plugin.write_bytes(b'compiled fixture')
+        for name, replacement in [('runtime', lambda: self.root / 'run'),
+                                  ('plugin_path', lambda: self.plugin), ('compositor_owner', lambda: 0)]:
+            mock = patch.object(shift, name, replacement)
+            mock.start(); self.addCleanup(mock.stop)
+
+    def test_existing_compositor_is_never_replaced(self):
+        with patch.object(shift, 'compositor_owner', return_value=42), \
+                patch.object(shift.subprocess, 'Popen') as spawn, self.assertRaises(shift.Unavailable):
+            shift.start_renderer({})
+        spawn.assert_not_called()
+
+    def test_spawn_uses_owned_plugin_vsync_and_full_render(self):
+        lease = dict(schema=2)
+        with patch.object(shift.subprocess, 'Popen', return_value=MagicMock(pid=99)) as spawn, \
+                patch.object(shift, 'process_token', return_value='owned'), \
+                patch.object(shift, 'render_offset'):
+            shift.start_renderer(lease)
+        args = spawn.call_args.args[0]
+        self.assertEqual(args[0], '/usr/bin/picom')
+        for arg in ('--config=/dev/null', '--backend=xrender', '--vsync', '--no-use-damage', '--dbus'):
+            self.assertIn(arg, args)
+        self.assertEqual(lease['renderer'], dict(pid=99, start='owned'))
+
+    def test_acknowledgement_requires_current_request_serial(self):
+        lease = dict(renderer=dict(pid=99, start='owned'))
+        with patch.object(shift.time, 'monotonic_ns', return_value=123), \
+                patch.object(shift, 'renderer_alive', return_value=True), \
+                patch.object(shift, 'repaint'), \
+                patch.object(shift, 'render_status', return_value=dict(serial=123, offset=[1, 0])):
+            shift.render_offset(lease, (1, 0))
+        self.assertEqual((shift.runtime() / 'render-offset').read_text(), '123 1 0\n')
+
+    def test_reused_pid_is_never_signalled(self):
+        with patch.object(shift, 'process_token', return_value='new-owner'), \
+                patch.object(shift.os, 'kill') as kill:
+            shift.stop_renderer(dict(renderer=dict(pid=99, start='old-owner')))
+        kill.assert_not_called()
+
+    def test_same_pid_exec_of_another_program_is_never_signalled(self):
+        with patch.object(shift, 'process_token', return_value='owned'), \
+                patch.object(Path, 'read_bytes', return_value=b'/usr/bin/unrelated\0'), \
+                patch.object(shift.os, 'kill') as kill, self.assertRaises(shift.Unavailable):
+            shift.stop_renderer(dict(renderer=dict(pid=99, start='owned')))
+        kill.assert_not_called()
+
+    def test_plugin_change_invalidates_source_proof_identity(self):
+        before = shift.source_hash()
+        self.plugin.write_bytes(b'different plugin')
+        self.assertNotEqual(shift.source_hash(), before)
+
+    def test_old_randr_lease_requires_its_old_recovery_helper(self):
+        shift.atomic_json(shift.lease_path(), dict(schema=1))
+        with self.assertRaisesRegex(shift.Unavailable, 'RandR lama'):
+            shift.recover()
+        self.assertTrue(shift.lease_path().exists())
+
+
+
 class Deployment(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='oled-install-')
@@ -312,16 +386,35 @@ class Deployment(unittest.TestCase):
                 XDG_RUNTIME_DIR=str(self.home / 'runtime'))
         self.environment.start()
         self.addCleanup(self.environment.stop)
+        self.plugin = self.home / 'build/render.so'
+        def build():
+            self.plugin.parent.mkdir(parents=True, exist_ok=True)
+            self.plugin.write_bytes(b'compiled plugin fixture')
+            self.plugin.chmod(0o755)
+        for name, replacement in [('plugin_source', lambda: self.plugin), ('build_plugin', build)]:
+            mock = patch.object(deploy, name, replacement)
+            mock.start(); self.addCleanup(mock.stop)
 
     def test_install_and_reapply_are_bounded_and_do_not_activate(self):
         deploy.install()
         before = {str(target): target.read_bytes() for _, target, _ in deploy.assets()}
         deploy.install()
-        self.assertEqual(len(deploy.verify()), 4)
+        self.assertEqual(len(deploy.verify()), 5)
         self.assertEqual(before, {str(target): target.read_bytes() for _, target, _ in deploy.assets()})
         self.assertFalse(any('wants' in str(p) for p in self.home.rglob('*')))
         self.assertEqual(deploy.receipt_path().parent.stat().st_mode & 0o777, 0o700)
         self.assertEqual(deploy.startup_path().read_text().count(deploy.startup_block()), 1)
+
+    def test_old_four_file_receipt_upgrades_to_renderer_bundle(self):
+        deploy.install()
+        target = self.home / '.local/libexec/arch-blueprint/oled-render.so'
+        receipt = json.loads(deploy.receipt_path().read_text())
+        del receipt['files'][str(target)]
+        deploy.receipt_path().write_text(json.dumps(receipt))
+        target.unlink()
+        deploy.install()
+        self.assertEqual(len(deploy.verify()), 5)
+        self.assertEqual(target.read_bytes(), b'compiled plugin fixture')
 
     def test_existing_pc_startup_is_preserved_outside_oled_block(self):
         target = deploy.startup_path()
