@@ -1,6 +1,32 @@
 # CURRENT_STATE — Personal Arch v2
 
-## OLED Pixel Shift — permanent ASUS-pattern rendering; native PASS (2026-10-27)
+## OLED Pixel Shift — operator60s permanent; native PASS (2026-10-27)
+
+- LATEST INTENT: operator asks60s/100s now that Picom is smooth, explicitly
+  requests a quick rg-guided interval update. Selected60s per original preference.
+  This supersedes the200s cadence decision below, preserving ASUS raw evidence.
+- CHANGE: INTERVAL60, unit/CLI/help/README/runbook/checklist/report and timer
+  fixtures updated. Radius±1px,9 positions, Picom and both-PC-mode startup stay
+  the proven implementation. No raw OEM200s, display dimensions or old proof
+  numbers were rewritten. Plugin byte-identical to the accepted renderer.
+- ACTUAL PC: guarded stop → reconstruct5/5 → auto native9-position probe →
+  permanent production ACTIVE at60s. Real consecutive render interval
+  60.059430696s; frame1920x1200/panel unchanged. New proof source SHA256
+  8444156dbd27b28e643ee890b0f2ba21f16fd1c5ef2ac6a183e9179ef0e519fa.
+  Native evidence: ~/.local/state/arch-blueprint/oled-shift/native-cadence-60.json.
+  Backup pointer: /tmp/blueprint-oled-60s/backup.txt.
+- PROOF:52 OLED and21 CLI tests freshly PASS; Bash/unit/whitespace checks PASS.
+  Accepted unchanged pixel/render/recovery proofs reused. No new renderer,
+  modeset, reboot, network or PC-mode switch. Old200s native proof below remains
+  historical. Burn-in benefit remains unmeasured.
+- DELIVERY: feat/zenbook-oled-60s from main6386284f. Ten meaningful changed files
+  published separately through one-file commits/pushes/Issues/PRs to main,
+  retaining prior52-PR delivery. Ledger: /tmp/blueprint-oled-60s/publication.json.
+  Subjects [skip ci]; local proof; other worktrees untouched.
+- NEXT: leave60s production ACTIVE and persistent. Interval update is complete;
+  operator can inspect oled status and the report. No further activation gate.
+
+## Historical200s OLED delivery — superseded cadence (2026-10-27)
 
 - LATEST INTENT: operator requires permanent protection in repo/main and the
   actual PC in both AI/default modes, without returning routine engineering
