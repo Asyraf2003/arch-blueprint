@@ -1,43 +1,63 @@
 # CURRENT_STATE — Personal Arch v2
 
-## OLED Pixel Shift — P1 flicker regression; runtime and main HOLD (2026-10-27)
+## OLED Pixel Shift — permanent ASUS-pattern rendering; native PASS (2026-10-27)
 
-- LATEST FACT: operator reports visible black flashes during the permanent60s
-  worker. Earlier RandR readback/restore PASS did not establish visual quality.
-  Upstream xrandr.c apply() explicitly calls crtc_disable() when transformed
-  bounds change; its mode=None/output-disconnect step matches the native dry-run.
-  Changing200s only spaces out this defective transition; it does not fix it.
-- CONTAINMENT: production worker stopped, panel restored to native1920x1200@60
-  identity, lease removed. Live OLED Openbox block temporarily removed and saved
-  at ~/.local/state/arch-blueprint/oled-shift/autostart-before-flicker-hold.
-  Saved API proof invalidated. No OLED commits have been promoted to main.
-- SECOND FAILURE: systemd's default control-group stop killed an in-flight
-  xrandr between disable/re-enable, leaving the panel connected but inactive.
-  Saved EDID/topology guarded native-mode restoration succeeded. The replacement
-  avoids disabling outputs and uses KillMode=mixed for stop recovery.
-- REJECTED FIX: direct XRRSetCrtcTransform/Config retaining mode77/output66
-  passes nine-position readback and restore, with9 CRTC changes /0 disable
-  events. The real60s test first shifted at60.556s and restored, again0 disable
-  events. Operator explicitly STILL SAW BLACK FLICKER. This disproves the
-  assumption that removing CLI disable is sufficient on this driver/panel.
-  Saved API proof is invalidated again with runtime_visual_rejected=true;
-  native-direct-cadence.json has pass=false despite api_cadence_pass=true.
-- NATIVE BOUNDARY: Xorg21.1.25 modesetting/glamor on AMD Radeon840M, kernel
-  amdgpu. Picom13-2 is installed but no compositor currently runs. Do not
-  silently promote direct RandR or claim physical success from its event trace.
-  Read-only investigation now targets the driver mode commit and a compositor
-  render translation that can avoid reconfiguring the panel altogether.
-- ACTIVE SCOPE: integrate/zenbook-oled-permanent in this worktree, based on
-  origin/main79eeb745. All33 original per-file changes replayed/pushed separately
-  on this integration branch; original feat/zenbook-oled-care/PR204 preserved.
-  Issue203 remains open. Prior permanent-implementation proof below is historical
-  and superseded by this regression. Publication must not claim final PASS.
-- NEXT VALID STEP: identify a no-modeset render implementation and its concrete
-  dependencies; prove it in isolation before another bounded host test. Keep
-  worker/startup held until the flicker fix is verified; then
-  restore permanent mode-independent startup and publish each file separately.
-  Operator permits60s for smooth shifting, or prefers200s if flicker remains;
-  visible flashes must not be accepted merely by lengthening the interval.
+- LATEST INTENT: operator requires permanent protection in repo/main and the
+  actual PC in both AI/default modes, without returning routine engineering
+  decisions to him. Follow the captured ASUS template: final cadence200s,
+  radius±1px and9 FSE table positions. Whole eDP-1 coverage remains the selected
+  Linux adapter. Operator explicitly accepts native Picom: no black flicker.
+- REJECTED PATHS: xrandr CLI disables/re-enables CRTC when transformed bounds
+  change. Direct XRRSetCrtcTransform/Config preserved mode77/output66 and logged
+  0 disable events, yet operator STILL SAW BLACK FLICKER at real60s. Both paths
+  are rejected for this host; their older API proofs below are historical only.
+- FINAL IMPLEMENTATION: Picom13 public plugin API0.1/backend2.0, XRender/vsync,
+  final composed-image integer copy only. No mode/resolution/refresh/brightness,
+  gamma/CTM or idle writes. Xorg21.1.25 modesetting/glamor on AMD840M unchanged.
+  Existing compositor is refused. Private PID/serial/offset present ack gates
+  steps; proof hashes helper AND plugin. One-pixel edges/cursor alignment and
+  full-damage compositor cost are documented; not OEM firmware compensation.
+- RECONSTRUCTION: independent Openbox block after X11 environment import;
+  host-reconcile delegation;5 managed assets; automatic new-source/panel probe;
+  repeated startup/reconstruct preserves a valid worker. Picom is owned by the
+  OLED unit, outside PC mode ownership. Manual off lasts this session; startx
+  resumes intent. Installer rebuilds from canonical inputs, refuses drift,
+  upgrades old4-file receipts and rolls back all5 files/startup/receipt on error.
+  Public types.h is verbatim Picom v13 d87a5ba3/MPL-2.0 (omitted by Arch13-2).
+  No OEM executable executed/copied. Native package intent already has build
+  and Picom dependencies; xorg-xrandr is explicit for read-only status.
+- ACTUAL PC PASS: install5/5 plus startup, automatic9-position native probe,
+  production ACTIVE at200s. Combined helper/plugin SHA256
+  7fb43f7529f6ac0ea71d6edf8efe1e3f3b55359f3ff3bb9b3c32324bff82ccac;
+  plugin SHA256a1647c8c792285638c210d5a67ace01b4535a47f16af7df28921d7b9370f4659.
+  Real interval200.080949615s, offset(1,0), frame1920x1200;0 RandR changes.
+  Repeated _session/reconstruct retain PID2562936; exact installed Openbox block
+  PASS. SIGKILL → owned renderer cleanup/neutral desktop → automatic restart
+  controller2566461/Picom2566465, ack(0,0), NRestarts0→1. Both actual processes
+  fail pc.owned (not AI-owned). Picom RSS8964KiB observed, not a GPU benchmark.
+  No host mode switch, reboot or network reconnect performed.
+- PROOF: OLED52 + CLI21 freshly PASS, one native isolated render script PASS
+  (wallpaper+window,64000pixels×9 positions,0 mismatch). Accepted unchanged
+  binary5/bat10/guest37 reused =126 applicable checks,74 fresh. Native unit
+  validation/Bash/AST/whitespace and canonical plugin rebuild byte identity PASS.
+  API/render proof and operator physical visual observation remain distinct.
+- EVIDENCE: ~/.local/state/arch-blueprint/oled-shift/native-probe.json,
+  native-render-prototype.json (operator accepted), native-render-permanent.json
+  pass=true. /tmp/blueprint-oled-analysis/render-final-proof.json is the exact
+  isolated pixel proof; render-backup-path.txt retains the pre-apply backup.
+  Unrelated Openbox bytes, PC modes, bat/power, network and other worktrees
+  preserved. Live helpme was not overwritten over unrelated drift; installed
+  oled --help/status expose the final200s control. physical_pixels_verified and
+  burn_in_benefit_measured stay false; no long-term panel-aging metric claimed.
+- PUBLICATION: integrate/zenbook-oled-permanent, base79eeb745. Original33
+  single-file commits and P1 hold checkpoint separately pushed, original
+  feat/zenbook-oled-care preserved. Issue203 / draft PR204 retain regression
+  history. One-file Issues/PRs and separate main fast-forward pushes pending;
+  no OLED main promotion occurred before final native proof. All subjects
+  [skip ci], local proof; exhausted Actions quota and billing settings untouched.
+- NEXT VALID STEP: finish single-file commit/push, per-file PR/main and issue
+  closure, retaining ledgers. Leave healthy worker ACTIVE and startup persistent.
+  Full reboot/resume and long-term burn-in efficacy remain unmeasured limits.
 
 ## Historical OLED permanent implementation / API proof (2026-10-26)
 
