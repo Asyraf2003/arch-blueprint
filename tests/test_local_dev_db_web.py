@@ -60,8 +60,8 @@ class LocalDevDbWebTests(unittest.TestCase):
             mod.phpmyadmin_desired(PMA_STOCK.replace("'cookie'", "'config'"))
 
     def test_php_ini_enables_arch_defaults_idempotently(self):
-        stock = ';extension=mysqli\n;extension=pdo_mysql\n'
-        expected = 'extension=mysqli\nextension=pdo_mysql\n'
+        stock = ';extension=mysqli\n;extension=pdo_mysql\n;extension=iconv\n'
+        expected = 'extension=mysqli\nextension=pdo_mysql\nextension=iconv\n'
         self.assertEqual(mod.php_ini_desired(stock), expected)
         self.assertEqual(mod.php_ini_desired(expected), expected)
 
@@ -69,6 +69,7 @@ class LocalDevDbWebTests(unittest.TestCase):
         result = mod.php_ini_desired('[PHP]\n')
         self.assertEqual(result.count('extension=mysqli'), 1)
         self.assertEqual(result.count('extension=pdo_mysql'), 1)
+        self.assertEqual(result.count('extension=iconv'), 1)
 
     def test_php_ini_preserves_already_enabled_mysql(self):
         configured = 'extension=mysqli.so\n;extension=pdo_mysql\n'
@@ -89,6 +90,13 @@ class LocalDevDbWebTests(unittest.TestCase):
         self.assertEqual(len(re.findall(r'(?m)^extension=mysqli$', result)), 1)
         self.assertEqual(len(re.findall(r'(?m)^;extension=mysqli$', result)), 1)
         self.assertIn('; Native extensions\n;extension=mysqli\n', result)
+        self.assertEqual(mod.php_ini_desired(result), result)
+
+    def test_stock_disabled_iconv_is_enabled_without_changing_other_extensions(self):
+        stock = 'extension=mysqli\nextension=pdo_mysql\n;extension=iconv\n;extension=pgsql\n'
+        result = mod.php_ini_desired(stock)
+        self.assertIn('\nextension=iconv\n', result)
+        self.assertIn('\n;extension=pgsql\n', result)
         self.assertEqual(mod.php_ini_desired(result), result)
 
     def test_portable_package_manifest_covers_clean_arch(self):
