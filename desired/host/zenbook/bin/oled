@@ -7,7 +7,7 @@ probe=blueprint-oled-shift-probe.service
 
 usage() {
     cat <<'USAGE'
-OLED PIXEL SHIFT — eDP-1, ±1 piksel / 200 detik (pola ASUS)
+OLED PIXEL SHIFT — eDP-1, ±1 piksel / 60 detik (pola ASUS; interval operator)
   oled status   status API/panel; tidak mengubah pengaturan
   oled test     uji sembilan posisi sekitar 9 detik; otomatis pulih ke awal
   oled on       aktifkan kembali untuk sesi ini setelah uji native lulus
@@ -91,7 +91,7 @@ case ${1:-status} in
         else
             systemctl --user start "$unit"
             systemctl --user is-active --quiet "$unit"
-            echo 'OLED_SHIFT=ACTIVE; INTERVAL=200s; RADIUS=1px; BACKEND=PICOM_XRENDER'
+            echo 'OLED_SHIFT=ACTIVE; INTERVAL=60s; RADIUS=1px; BACKEND=PICOM_XRENDER'
         fi
         ;;
 esac
