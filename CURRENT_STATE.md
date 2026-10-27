@@ -2,7 +2,7 @@
 
 Updated: 2026-10-27
 Phase: ANDROID ↔ PC RECOVERY / G EMPTY VM + PHONE
-Status: 6/8 CLOSED / FIRST NATIVE AUTO UNLOCK PASS / PROVISIONING PARTIAL
+Status: 6/8 CLOSED / FINAL TPM + FILES + SERVICES PASS / PROVISIONING PARTIAL
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -208,6 +208,28 @@ Historical evidence/docs do not override this checkpoint.
   SetupMode0. Whitelisted private proof native-final-tpm-proof.json; sealed token
   bytes/key material never transmitted. This is enrollment proof, next automatic
   boot still required. No boot key/password was entered.
+- Source mode recovery NATIVE PASS through exact published private README
+  0cbcbc786fd233a2cd7aa7c90d6252acd57d1537 fetched via native GitHub. All three
+  source clones and every tracked blob verified before correcting public-code
+  file metadata; same runtime18d3a27, original journal/private input bytes unchanged.
+  Native SOURCE_MODE_RECOVERY=PASS and NATIVE_MODE_GUIDE_EXIT=0 visually proven;
+  private native-source-mode-recovery-proof.json/image. Future source fixes
+  common6cd40ad/bootstrapb246197 have real-Git regressions2+1 PASS; actual sole
+  guide guard tests7 PASS,20 Bash blocks parse. All seven publication SHAs have
+  Actions0/GitGuardian SUCCESS. Focused Issue332 tracks this new native cause.
+- Subsequent native sole-guide ./start files PASS: payloads and payload_verification
+  PASS. ./start services PASS/exit0: all six service owners PASS. Original failure
+  remains archived; focused software tally now30/62 applicable original phase
+  steps (48.4%), excluding10 physical-device SKIP; this is a step count, not an
+  effort/time estimate for G. Native packages are reused, no build/format/pairing
+  repeated. Focused Vault retry before services correctly refused its missing
+  prerequisite and did not replay restore; now services are ready for owner retry.
+- Guest-session source correction4341916 removes operator-side globs inside
+  guest's0700 home and passes four explicit owned paths through sudo. Two focused
+  isolation tests PASS; Bash syntax and ShellCheck warning/error levels PASS
+  (unrelated existing info diagnostics retained). Future candidate only: installed
+  journal/runtime18 remains unchanged, so the corrected native continuation path
+  still needs proof. Do not silently switch a pinned view or claim guest success.
 - Worktrees moved under /home/asyraf/projects/arch/: arch-blueprint-features and
   arch-credentials-staging. Native git worktree repair corrected the private
   worktree's stale absolute .git pointer; HEAD5764a94/branch/content unchanged.
@@ -215,10 +237,12 @@ Historical evidence/docs do not override this checkpoint.
   native HEADcb88a71 and five existing encrypted backups preserved without apply.
   All three private continuity indices now carry the relocated paths. SAME running
   QEMU2149657/start26460716, swtpm2149655/start26460711 and storage are preserved.
-- NEXT VALID STEP: inspect native provisioning phase metadata and correct the
-  first causal failure through canonical source/sole guide; independently prove
-  final PCR7-only token/recovery slot with native Secure Boot/target UUID, next
-  automatic reboot and software restore/desktop/Welcome. No accepted suites or
+- NEXT VALID STEP: continue canonical owner retries after files/services PASS;
+  inspect the new native Vault-source retry failure before requesting account
+  login, retry database using its newly published sole-guide native block, and
+  prove a published corrected guest-session continuation. Final PCR7/Secure Boot
+  and root/ESP UUID binding are now native PASS. Next automatic reboot and
+  full software restore/desktop/Welcome remain required. No accepted suites or
   pairing are due again. Preserve SAME installed VM and source18/guide682 journal.
   H/backup and future public-edition work remain explicitly operator-DEFERRED.
 
