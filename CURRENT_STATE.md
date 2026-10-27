@@ -1,15 +1,15 @@
 # CURRENT_STATE — Personal Arch v2
 
-Updated: 2026-10-27
+Updated: 2026-10-28
 Phase: ANDROID ↔ PC RECOVERY / G EMPTY VM + PHONE
-Status: 6/8 CLOSED / FINAL TPM + FILES + SERVICES PASS / PROVISIONING PARTIAL
+Status: 6/8 CLOSED / FINAL TPM + FILES + SERVICES PASS / SAME INSTALLED VM RESUME
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — 27 October; same installed VM, first-boot provisioning partial
+### Active boundary — 28 October; resume same installed VM, corrected owner continuation
 
 - Progress **6/8 CLOSED (75%)**: A–F accepted within scope; G remains ACTIVE,
   H operator-DEFERRED. Native GitHub clone/Phone kit/input completeness/plan,
@@ -230,6 +230,38 @@ Historical evidence/docs do not override this checkpoint.
   (unrelated existing info diagnostics retained). Future candidate only: installed
   journal/runtime18 remains unchanged, so the corrected native continuation path
   still needs proof. Do not silently switch a pinned view or claim guest success.
+- New Vault retry cause CLOSED: native owner imported restore.py, creating the
+  sole untracked scripts/__pycache__/restore.cpython-314.pyc. Strict source retry
+  then refused it. Actual fixed-guide ef3b97b verified the pinned code and removed
+  only this known regenerable cache; subsequent Vault source/restore/server/backup
+  PASS again. Future Blueprint vault_stageae699fb suppresses bytecode; real native
+  Python/Git fixture1 PASS with success/failure2 subcases. Private proof
+  native-vault-retry-cause-proof.json/native-vault-untracked-proof.json. Data,
+  archive, source bytes and .env preserved. Tailscale still required native login;
+  an official AuthURL was opened in the HOST browser (exit0), operator status
+  question pending. Do not print its nonce or assume approval from elapsed time.
+- Native DB retry through sole guide d6d0b82 FAILED exit1: stock PHP8.5.12 has
+  equivalent disabled mysqli examples on lines900/927, pdo_mysql on930; old owner
+  refused the repeated comment. Original failure archived in native-database-
+  failure-proof.json/image and native-php-directive-proof.json. Canonical owner
+  fixa56baf8 enables one directive while preserving other comments; affected PHP
+  tests5 PASS including active-duplicate refusal and idempotence. Sole guide
+  9d3b480 includes exact GitHub-sourced bounded DB owner retry; native proof NEXT.
+- Published sole guide also includes guarded legacy continuation: original
+  runtime18 and input view stay unchanged, but one resume explicitly loads only
+  the reviewed guest function from public4341916. Records guest-handler-recovery-
+  source separately; this is corrected recovery provenance, not success of the
+  failed original automatic run. Actual guide control-flow guards5 PASS; test
+  fixture made independent of sibling worktrees in follow-up2a4f9af (no history
+  rewrite). Native execution still NEXT; do not claim guest PASS in advance.
+- 28October resume found both old PIDs absent, no QEMU/swtpm processes and no
+  sockets on the SAME physical Zenbook/full host namespace (not an access GAP).
+  Stop cause UNKNOWN. Preserved same100GiB qcow2 now20.29GB allocated; native
+  qemu-img info corrupt=false/dirty=false. Same NVRAM/vTPM files intact. Canonical
+  Phone serial matches the same6-1 physical port, address51, native RW access.
+  Cold resume must use resume_qemu_argv (disk boot/no ISO), never old ISO helper.
+  Keep all pre-pause boot/TPM/file/service proofs; this power-cycle can supply the
+  next automatic-unlock proof if it reaches login without opening-key input.
 - Worktrees moved under /home/asyraf/projects/arch/: arch-blueprint-features and
   arch-credentials-staging. Native git worktree repair corrected the private
   worktree's stale absolute .git pointer; HEAD5764a94/branch/content unchanged.
