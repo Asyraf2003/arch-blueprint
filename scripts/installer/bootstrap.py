@@ -171,9 +171,11 @@ def handoff(folder, repo=REPO):
         cache.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with tempfile.TemporaryDirectory(prefix='.runtime-handoff-', dir=cache.parent) as temporary:
             copied = Path(temporary) / 'runtime'
-            native(['git', 'clone', '--no-local', '--no-checkout', '--', str(repo), str(copied)])
+            # This is committed public runtime, separate from the private view.
+            # Preserve canonical 0644/0755 checkout modes under installer umask077.
+            native(['git', 'clone', '--no-local', '--no-checkout', '--', str(repo), str(copied)], umask=0o022)
             git(copied, 'remote', 'set-url', 'origin', BLUEPRINT_URL)
-            git(copied, 'checkout', '--detach', git(repo, 'rev-parse', 'HEAD'))
+            native(['git', '-C', str(copied), 'checkout', '--detach', git(repo, 'rev-parse', 'HEAD')], umask=0o022)
             import recovery_consumer
             recovery_consumer.publish_directory(copied, cache)
     if (git(cache, 'remote', 'get-url', 'origin') != BLUEPRINT_URL
