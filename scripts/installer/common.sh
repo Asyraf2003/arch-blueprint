@@ -16,7 +16,12 @@ installer_lock() {
 }
 # Copy committed objects, never ignored/private files or a linked-worktree .git pointer.
 # --no-local also prevents object hardlinks back to the live ISO checkout.
-snapshot_checkout() {
+snapshot_checkout() (
+    # Git records only the executable bit. A private installer umask would make
+    # committed executable payloads 0700, breaking their native mode validation.
+    # This snapshot contains committed public source only; keep inputs private
+    # under the caller's unchanged 0077 mask.
+    umask 022
     local source=$1 destination=$2 revision status
     revision=$(git -C "$source" rev-parse HEAD) || return 1
     [[ $revision =~ ^[a-fA-F0-9]{40}$ ]] || return 1
@@ -33,7 +38,7 @@ snapshot_checkout() {
     git -C "$destination" checkout --detach "$revision" || return 1
     # A local source can use SSH credentials/config; the snapshot cannot inherit them.
     [[ $(git -C "$destination" remote get-url origin) == "$CANONICAL_URL" ]]
-}
+)
 efi_flag() {
     local p
     p=$(compgen -G "/sys/firmware/efi/efivars/$1-*" | head -n1 || :)
