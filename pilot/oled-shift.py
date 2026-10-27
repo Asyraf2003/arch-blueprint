@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import stat
 import subprocess
 import tempfile
@@ -55,10 +56,43 @@ def assets():
         (REPO / 'desired/host/zenbook/bin/oled', home / 'bin/oled', 0o755),
         (REPO / 'desired/host/zenbook/oled/shift.py',
          home / '.local/libexec/arch-blueprint/oled-shift', 0o755),
+        (plugin_source(), home / '.local/libexec/arch-blueprint/oled-render.so', 0o755),
         *[(REPO / 'desired/host/zenbook/oled' / name,
            config / 'systemd/user' / name, 0o644)
           for name in ('blueprint-oled-shift.service', 'blueprint-oled-shift-probe.service')],
     ]
+
+
+def plugin_source():
+    root = REPO / 'desired/host/zenbook/oled'
+    inputs = [root / 'render.c', root / 'include/types.h',
+              Path('/usr/include/picom/api.h'), Path('/usr/include/picom/backend.h')]
+    key = hashlib.sha256(b''.join(path.read_bytes() for path in inputs)).hexdigest()
+    cache = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
+    return cache / 'arch-blueprint/oled-shift' / (key + '.so')
+
+
+def build_plugin():
+    target = plugin_source()
+    guard(target)
+    # Rebuild from canonical inputs; a filename in a writable cache is not
+    # sufficient proof of the binary's provenance. Identical bytes keep the
+    # installed worker, receipt and active session unchanged.
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    root = REPO / 'desired/host/zenbook/oled'
+    flags = shlex.split(subprocess.check_output(
+        ['pkg-config', '--cflags', '--libs', 'pixman-1', 'xcb'], text=True))
+    fd, temporary = tempfile.mkstemp(prefix='.render-', suffix='.so', dir=target.parent)
+    os.close(fd)
+    try:
+        subprocess.run(['/usr/bin/cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror',
+                        '-Wno-missing-braces', '-O2', '-fPIC', '-shared', '-Wl,-z,relro,-z,now',
+                        '-I' + str(root / 'include'), str(root / 'render.c'), '-o', temporary,
+                        *flags], check=True, timeout=30)
+        os.chmod(temporary, 0o755)
+        os.replace(temporary, target)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
 
 
 def receipt_path():
@@ -83,8 +117,13 @@ def fingerprint(path):
 
 
 def manifest():
-    return {str(target): fingerprint(source) | {'mode': mode}
-            for source, target, mode in assets()}
+    expected = {}
+    for source, target, mode in assets():
+        found = fingerprint(source)
+        if found is None:
+            raise ValueError('build plugin with install/reconstruct before verification')
+        expected[str(target)] = found | {'mode': mode}
+    return expected
 
 
 def atomic(path, data, mode):
@@ -106,7 +145,9 @@ def load_receipt():
     if not path.exists():
         return None
     receipt = json.loads(path.read_text())
-    if receipt.get('schema') != 1 or set(receipt.get('files', {})) != set(manifest()):
+    paths = {str(target) for _, target, _ in assets()}
+    legacy = paths - {str(Path.home() / '.local/libexec/arch-blueprint/oled-render.so')}
+    if receipt.get('schema') != 1 or set(receipt.get('files', {})) not in (paths, legacy):
         raise ValueError('installation receipt has unexpected paths/schema')
     return receipt['files']
 
@@ -131,6 +172,7 @@ def verify():
 
 
 def install():
+    build_plugin()
     cli, helper, *_ = assets()
     subprocess.run(['bash', '-n', str(cli[0])], check=True)
     ast.parse(helper[0].read_text())
@@ -151,7 +193,7 @@ def install():
     original = {}
     for _, target, _ in assets():
         actual = fingerprint(target)
-        if actual is not None and actual != (receipt or expected)[str(target)]:
+        if actual is not None and actual != (receipt or expected).get(str(target)):
             raise ValueError(f'preserving unowned/modified file: {target}')
         original[target] = (target.read_bytes(), actual['mode']) if actual else None
     original[startup] = (startup.read_bytes(), before_startup['mode']) if before_startup else None
@@ -182,7 +224,7 @@ def install():
         else:
             atomic(receipt_file, previous_receipt, 0o600)
         raise
-    print('OLED_INSTALL=PASS\nFILES=4\nSERVICES_NOT_STARTED=YES\nSTARTUP=OPENBOX\nPC_MODES=INDEPENDENT')
+    print('OLED_INSTALL=PASS\nFILES=5\nSERVICES_NOT_STARTED=YES\nSTARTUP=OPENBOX\nPC_MODES=INDEPENDENT')
 
 
 def reconstruct():
@@ -230,7 +272,7 @@ def main():
             reconstruct()
         elif args.action == 'verify':
             verify()
-            print('OLED_FILES=PASS (4/4 plus independent Openbox startup)')
+            print('OLED_FILES=PASS (5/5 plus independent Openbox startup)')
         else:
             native()
     except (OSError, ValueError, subprocess.SubprocessError) as error:
