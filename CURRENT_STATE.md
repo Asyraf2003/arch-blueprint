@@ -2,19 +2,20 @@
 
 Updated: 2026-10-27
 Phase: ANDROID ↔ PC RECOVERY / G EMPTY VM + PHONE
-Status: 6/8 CLOSED / FIRST NATIVE AUTO UNLOCK PASS / OPERATOR LOGIN GATE
+Status: 6/8 CLOSED / FIRST NATIVE AUTO UNLOCK PASS / PROVISIONING PARTIAL
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
 Historical evidence/docs do not override this checkpoint.
 
 
-### Active boundary — 26 October; same running VM, corrected candidate ready to install
+### Active boundary — 27 October; same installed VM, first-boot provisioning partial
 
 - Progress **6/8 CLOSED (75%)**: A–F accepted within scope; G remains ACTIVE,
   H operator-DEFERRED. Native GitHub clone/Phone kit/input completeness/plan,
   target UKIs/signed-PCR11 enrollment and FIRST AUTOMATIC ENCRYPTED BOOT PASS.
-  Final PCR7, next reboot, restore, desktop and Welcome remain NOT_PROVEN.
+  Final PCR7/Secure Boot and Vault data/local-server restore now Native PASS.
+  Next reboot, full software restore, desktop and final Welcome remain NOT_PROVEN.
   Do not call the workstation GREEN. Private README is the sole operator guide.
 - Latest operator intent: clone → connect paired PC/HP → automatic native recovery
   without routine generated disk-key/hash/passphrase entry. Full PC/Phone control
@@ -192,12 +193,30 @@ Historical evidence/docs do not override this checkpoint.
   FAILED with separate recovery proof. Future replay must use metadata
   resume_qemu_argv (ISO ejected, disk boot); old qemu_argv/initial cold-ISO helper
   describe installation boot and must not be replayed blindly.
-- Current operator side quest: log in LOCALLY to VM as asyraf with the existing
-  source-PC account password; no secret requested in chat. Automatic continuation
-  should start afterward. Screenshot capture is PAUSED during password entry;
-  read only non-secret completion after the operator replies. Native identity/
-  Secure Boot/final TPM observations follow from the logged-in target.
-- NEXT VALID STEP: observe native continuation after local operator login, prove
+- Operator confirmed successful LOCAL login. Durable native phase metadata now
+  shows PROVISIONING=PARTIAL: all11 package jobs, packages and tpm_enroll PASS;
+  payloads FAIL4, guest_session/database/vault_tailnet FAIL1. Vault source/packages/
+  provider/restore/server/backup PASS; dependency blocks and physical-device skips
+  remain honest. Exact phases in private VM native-provisioning-phase-proof.json.
+  The FIRST cause is canonical source executables0700 under installer umask077,
+  whereas native local-workflow validation requires0755. Git clean alone misses
+  this difference. Future snapshot correction and regression are being published;
+  no guest source patch or broad resume yet. Database read-only verification finds
+  missing managed Nginx snippet; tailnet native state NeedsLogin/AuthURL available.
+- Final TPM native proof PASS: exact selected final token1, sole systemd-tpm2
+  PCR7/SHA256 token/keyslot2, recovery slot0 remains. OS efivars SecureBoot1 and
+  SetupMode0. Whitelisted private proof native-final-tpm-proof.json; sealed token
+  bytes/key material never transmitted. This is enrollment proof, next automatic
+  boot still required. No boot key/password was entered.
+- Worktrees moved under /home/asyraf/projects/arch/: arch-blueprint-features and
+  arch-credentials-staging. Native git worktree repair corrected the private
+  worktree's stale absolute .git pointer; HEAD5764a94/branch/content unchanged.
+  Blueprint HEAD8a16dff was clean at resume. Vault is /home/asyraf/projects/vault/vault;
+  native HEADcb88a71 and five existing encrypted backups preserved without apply.
+  All three private continuity indices now carry the relocated paths. SAME running
+  QEMU2149657/start26460716, swtpm2149655/start26460711 and storage are preserved.
+- NEXT VALID STEP: inspect native provisioning phase metadata and correct the
+  first causal failure through canonical source/sole guide; independently prove
   final PCR7-only token/recovery slot with native Secure Boot/target UUID, next
   automatic reboot and software restore/desktop/Welcome. No accepted suites or
   pairing are due again. Preserve SAME installed VM and source18/guide682 journal.
