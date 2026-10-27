@@ -19,6 +19,7 @@ MARIA_CNF = Path('/etc/my.cnf.d/99-local-only.cnf')
 PMA_CONFIG = Path('/etc/webapps/phpmyadmin/config.inc.php')
 PHP_INI = Path('/etc/php/php.ini')
 DATA_DIR = Path('/var/lib/mysql')
+PHP_EXTENSIONS = ('mysqli', 'pdo_mysql', 'iconv')
 MARIA_CONTENT = '[mysqld]\nbind-address=127.0.0.1\n'
 INCLUDE = '        include /etc/nginx/arch-blueprint-phpmyadmin.conf;\n'
 
@@ -91,7 +92,7 @@ def phpmyadmin_desired(current):
 
 def php_ini_desired(current):
     """Enable phpMyAdmin's MariaDB extensions on stock Arch PHP."""
-    for name in ('mysqli', 'pdo_mysql'):
+    for name in PHP_EXTENSIONS:
         active = re.compile(
             rf'(?m)^[ \t]*extension[ \t]*=[ \t]*{name}(?:\.so)?[ \t]*(?:;[^\n]*)?$'
         )
@@ -203,7 +204,7 @@ def verify():
     if php_ini_desired(PHP_INI.read_text()) != PHP_INI.read_text():
         fail('PHP MariaDB extensions are not configured')
     php_modules = set(run('php', '-m').stdout.lower().splitlines())
-    if not {'mysqli', 'pdo_mysql', 'iconv'} <= php_modules:
+    if not set(PHP_EXTENSIONS) <= php_modules:
         fail('required PHP modules are not available')
 
     defaults = run('my_print_defaults', 'mysqld').stdout.splitlines()
