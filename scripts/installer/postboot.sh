@@ -170,7 +170,8 @@ post_update_snapshot() {
     cat /proc/sys/kernel/random/boot_id > "$STATE/post-update-boot-id"
 }
 guest_session() {
-
+    local -a guest_files=(/home/guest/.xinitrc /home/guest/.bash_profile
+        /home/guest/.config/openbox/rc.xml /home/guest/.config/openbox/autostart)
     say 'Minimal guest GUI: no sudo, separate private home, Brave and Thunar launchers'
     sudo install -d -m 0700 -o guest -g guest /home/guest/.config/openbox
     sudo tee /home/guest/.xinitrc >/dev/null <<'INIT'
@@ -198,10 +199,12 @@ AUTOSTART
     if command -v xmllint >/dev/null 2>&1; then
         sudo xmllint --noout /home/guest/.config/openbox/rc.xml || fail 'Invalid guest Openbox XML'
     fi
-    sudo chown guest:guest /home/guest/.xinitrc /home/guest/.bash_profile /home/guest/.config/openbox/*
+    # The operator cannot expand a glob inside guest's private0700 home.
+    # Pass the four owned paths explicitly; sudo resolves them after elevation.
+    sudo chown guest:guest "${guest_files[@]}"
     sudo chown guest:guest /home/guest/.config
     sudo chmod 0700 /home/guest
-    sudo chmod 0644 /home/guest/.xinitrc /home/guest/.bash_profile /home/guest/.config/openbox/*
+    sudo chmod 0644 "${guest_files[@]}"
     sudo visudo -c
     done_step guest
 }
