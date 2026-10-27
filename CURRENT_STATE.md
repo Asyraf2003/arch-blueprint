@@ -12,8 +12,9 @@ Historical evidence/docs do not override this checkpoint.
 ### Active boundary — 26 October; same running VM, corrected candidate ready to install
 
 - Progress **6/8 CLOSED (75%)**: A–F accepted within scope; G remains ACTIVE,
-  H unproved. Native GitHub clone/Phone kit opening/input completeness/plan PASS.
-  Encrypted boot, final TPM, restore, desktop, reboot and Welcome NOT_PROVEN.
+  H operator-DEFERRED. Native GitHub clone/Phone kit/input completeness/plan,
+  target UKIs/signed-PCR11 enrollment and FIRST AUTOMATIC ENCRYPTED BOOT PASS.
+  Final PCR7, next reboot, restore, desktop and Welcome remain NOT_PROVEN.
   Do not call the workstation GREEN. Private README is the sole operator guide.
 - Latest operator intent: clone → connect paired PC/HP → automatic native recovery
   without routine generated disk-key/hash/passphrase entry. Full PC/Phone control
@@ -173,7 +174,7 @@ Historical evidence/docs do not override this checkpoint.
   a9ba6cf + eight actual-Markdown guard tests PASS,19 Bash blocks parse. The guide
   intentionally keeps runtime pin18d3a27 and tells existing targets to retain their
   journal code; no target hotpatch/pin replacement. Focused Issue207 tracks cleanup
-  (exact native CLI result in private publication record if number differs).
+  https://github.com/Asyraf2003/arch-blueprint/issues/207.
 - Guarded legacy cleanup recovery NATIVE PASS through published sole README
   5764a94834d1d8ea782441e986eaaf552381485d fetched in guest via native GitHub;
   original checkout6828935/runtime18/journal remained unchanged. Exact /dev/vda1
