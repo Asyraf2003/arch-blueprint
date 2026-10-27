@@ -81,6 +81,16 @@ class LocalDevDbWebTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             mod.php_ini_desired('extension=mysqli\nextension=mysqli\n;extension=pdo_mysql\n')
 
+    def test_php_ini_repeated_disabled_examples_enable_only_one_directive(self):
+        import re
+        stock = ('; Example extensions\n;extension=mysqli\n'
+                 '; Native extensions\n;extension=mysqli\n;extension=pdo_mysql\n')
+        result = mod.php_ini_desired(stock)
+        self.assertEqual(len(re.findall(r'(?m)^extension=mysqli$', result)), 1)
+        self.assertEqual(len(re.findall(r'(?m)^;extension=mysqli$', result)), 1)
+        self.assertIn('; Native extensions\n;extension=mysqli\n', result)
+        self.assertEqual(mod.php_ini_desired(result), result)
+
     def test_portable_package_manifest_covers_clean_arch(self):
         packages = (RECONCILER.parent / 'packages.txt').read_text().splitlines()
         self.assertTrue({'mariadb', 'nginx', 'php', 'php-fpm', 'phpmyadmin',
