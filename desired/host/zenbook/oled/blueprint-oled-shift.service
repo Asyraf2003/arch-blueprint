@@ -1,5 +1,5 @@
 [Unit]
-Description=ASUS-pattern eDP-1 OLED rendering every 200 seconds, independent of PC mode
+Description=ASUS-pattern eDP-1 OLED rendering every 60 seconds, independent of PC mode
 PartOf=graphical-session.target
 
 [Service]
