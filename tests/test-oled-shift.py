@@ -146,7 +146,7 @@ class Engine(unittest.TestCase):
         proof = json.loads(self.proof.read_text())
         self.assertTrue(proof['api_pass'])
         self.assertEqual(proof['offsets'], [list(x) for x in shift.POSITIONS[1:] + ((0, 0),)])
-        self.assertEqual(proof['interval_seconds'], 200)
+        self.assertEqual(proof['interval_seconds'], 60)
         self.assertFalse(proof['physical_pixels_verified'])
         self.assertFalse(shift.lease_path().exists())
         self.assertEqual(len([x for x in self.calls if x[0] == 'render']), 9)
@@ -255,20 +255,20 @@ class Engine(unittest.TestCase):
         self.assertFalse(any(x[0] == 'render' for x in self.calls))
         self.assertFalse(shift.lease_path().exists())
 
-    def test_worker_interval_follows_asus_200s_and_skips_sleep_catchup(self):
+    def test_worker_interval_is_operator_60s_and_skips_sleep_catchup(self):
         self.grant_fixture_proof()
         self.event = Event([False, False, True])
-        with patch.object(shift.time, 'clock_gettime', side_effect=[0, 200, 800]):
+        with patch.object(shift.time, 'clock_gettime', side_effect=[0, 60, 240]):
             shift.execute()
         mutations = [x for x in self.calls if x[0] == 'render']
         self.assertEqual(len(mutations), 2)
-        self.assertEqual(self.event.delays, [200, 200, 200])
+        self.assertEqual(self.event.delays, [60, 60, 60])
         self.assertTrue(shift.neutral(self.view))
 
     def test_many_steps_never_accumulate_displacement(self):
         self.grant_fixture_proof()
         self.event = Event([False] * 20 + [True])
-        with patch.object(shift.time, 'clock_gettime', side_effect=range(0, 4200, 200)):
+        with patch.object(shift.time, 'clock_gettime', side_effect=range(0, 1260, 60)):
             shift.execute()
         mutations = [x for x in self.calls if x[0] == 'render']
         for args in mutations:
@@ -280,7 +280,7 @@ class Engine(unittest.TestCase):
     def test_off_display_is_not_shifted_or_forced_on(self):
         self.grant_fixture_proof()
         self.event = Event([False, True], callback=lambda: setattr(self, 'on', False))
-        with patch.object(shift.time, 'clock_gettime', side_effect=[0, 200]):
+        with patch.object(shift.time, 'clock_gettime', side_effect=[0, 60]):
             shift.execute()
         self.assertFalse(any(x[0] == 'render' for x in self.calls))
         self.assertTrue(all(x == ('xset', 'q') for x in self.calls if x[0] == 'xset'))
