@@ -80,7 +80,9 @@ tidak terlihat dan tidak mengganggu pemakaian. Angka interval/radius tidak
 tercantum di FAQ umum; **200detik/±1px/tabel sembilan posisi** di sini berasal
 dari capture dan analisis statis yang dipin di atas, bukan asumsi semua model.
 Operator meminta memakai acuan ASUS dan mengoptimalkan adapter Arch tanpa
-mengembalikan pilihan teknis rutin kepadanya. Interval final kembali ke200detik.
+mengembalikan pilihan teknis rutin kepadanya. Setelah jalur Picom halus,
+operator meminta interval60/100detik; interval aktif dipilih **60detik** sesuai
+permintaan awal. Interval capture OEM tetap200detik, tidak diubah sebagai bukti.
 
 Cakupan tetap seluruh eDP-1, sesuai pilihan operator. Helper OEM yang diamati
 menarget wallpaper/ikon dan jendela tertentu; seluruh hasil komposisi adalah
@@ -113,7 +115,7 @@ Picom dijalankan sebagai anak unit OLED, tidak memakai/menimpa config pengguna;
 compositor yang sudah aktif ditolak. Full-damage rendering dipilih untuk
 menjaga copy/background konsisten; ada biaya CPU/GPU/memori compositor.
 
-Cadence mengikuti200detik. DPMS-Off dilewatkan tanpa membangunkan output;
+Cadence aktif mengikuti60detik pilihan operator. DPMS-Off dilewatkan tanpa membangunkan output;
 langkah tertinggal setelah suspend tidak diputar ulang. Perubahan panel,
 topologi atau transform pengguna diperiksa sebelum langkah berikutnya dan
 menghentikan worker. Recovery hanya mengakhiri PID Picom dengan UID,
@@ -140,6 +142,14 @@ base-devel/Picom; xorg-xrandr dinyatakan eksplisit untuk pembacaan status.
 
 ### Laporan pengujian
 
+Pembaruan interval operator: **60detik**, helper/plugin proof baru dan native
+sembilan posisi otomatis PASS. OLED52 dan CLI21 dijalankan ulang:73 tes PASS.
+Plugin renderer tetap byte-identik; proof piksel sebelumnya dipakai ulang.
+Interval render nyata **60.05943detik**, frame1920×1200 tetap,
+source SHA256 `8444156dbd27b28e643ee890b0f2ba21f16fd1c5ef2ac6a183e9179ef0e519fa`.
+Bukti: `~/.local/state/arch-blueprint/oled-shift/native-cadence-60.json`.
+Data capture OEM dan hasil200detik sebelumnya tetap disimpan sebagai histori.
+
 Pada27Oktober2026, OLED52 dan CLI21 tes lokal PASS; suite OEM5, bat10 dan
 guest37 yang source-nya tidak berubah memakai proof sebelumnya. Ditambah satu
 uji render terisolasi yang lulus = **126 pemeriksaan berlaku**;74 di antaranya
@@ -148,13 +158,13 @@ tidak menyamakan fixture dengan proof panel fisik.
 
 | Proof | Hasil dan batas |
 |---|---|
-| Provider52 | Cadence200s, sembilan posisi tanpa akumulasi, DPMS/suspend, proof/source/plugin, singleton, kedua mode PC, PID reuse/exec, drift/rollback/receipt upgrade, startup idempotent |
+| Provider52 | Cadence60s pilihan operator, sembilan posisi tanpa akumulasi, DPMS/suspend, proof/source/plugin, singleton, kedua mode PC, PID reuse/exec, drift/rollback/receipt upgrade, startup idempotent |
 | CLI21 | Regresi CLI/help dan mode executable; provider tiruan |
 | Render Xvfb | Wallpaper berpola + window;64000piksel dibandingkan pada setiap9posisi;0 mismatch di seluruh posisi; D-Bus privat dan display terpisah |
 | Native prototipe Picom |9 present/restore,0 perubahan event RandR; operator mengonfirmasi **tidak ada kedip hitam** |
-| Bundle final |5/5 aset dan blok Openbox terverifikasi; source/plugin proof baru, production200s aktif; API acknowledgment bukan pengukuran degradasi panel |
+| Bundle final |5/5 aset dan blok Openbox terverifikasi; source/plugin proof baru, production60s aktif; API acknowledgment bukan pengukuran degradasi panel |
 
-Hasil interval200s dan crash/restart bundle final disimpan pada
+Hasil interval200s sebelumnya dan crash/restart disimpan pada
 `~/.local/state/arch-blueprint/oled-shift/native-render-permanent.json` dan
 checkpoint aktif di `CURRENT_STATE.md`: interval nyata **200,08095detik**,
 offset(1,0), frame1920×1200 dan0 event perubahan RandR. Startup/reconstruct
