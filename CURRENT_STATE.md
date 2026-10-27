@@ -2,7 +2,7 @@
 
 Updated: 2026-10-28
 Phase: ANDROID ↔ PC RECOVERY / G EMPTY VM + PHONE
-Status: 6/8 CLOSED / SECOND AUTO UNLOCK + FINAL TPM PASS / NATIVE CONTINUATION ACTIVE
+Status: 6/8 CLOSED / SECOND AUTO UNLOCK + LOCAL DB PASS / NATIVE PROVIDERS ACTIVE
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -273,6 +273,32 @@ Historical evidence/docs do not override this checkpoint.
   Native AUR/local receipts visibly reused (including dlib/Howdy), no full rebuild.
   Boot-ID comparison follows when a safe target shell is available. Final
   post-provisioning handoff reboot still follows the canonical GUI protocol.
+- TTY2 operator login confirmed; its autostart returns INSTALLER=BUSY while the
+  original dispatcher continues on TTY1. Sole guide929f381 documents independent
+  DB-owner retry only, not a second full resume. Native metadata now proves new
+  boot ID differs from final enrollment, and Tailscale BackendState=Running:
+  account side quest CLOSED. Expired AuthURL file deleted; HTTPS/item proof still
+  pending. Codex official installer method matches fetched OpenAI Docs; native
+  asset curl timeout300000ms observed. Source-PC probeHTTP200 is NOT guest success.
+- Fresh PHP package metadata60/active-module proof closed the DB dependency GAP:
+  missing required iconv/mysqli; PDO MySQL also required by the accepted stack.
+  Canonical4f634bf shares the same3-extension list for activation and verification;
+  affected PHP tests6 PASS. Guidea5f9687 pins this corrected owner (superseding
+  the initial9d3/a56 recipe). Initial target fetch FAILED exit128 BEFORE apply
+  because Blueprint is PRIVATE and ISO-root GitHub login is not an operator
+  session. Operator initiated native gh device login, approved it; native CLI
+  Authentication complete/expected Asyraf2003 observed. No token injection. Guide
+  1296ece/83c2961 now documents target-user auth, reuse and failure propagation.
+  All auth frames discarded; no code/token values belong in proof.
+- **CORRECTED LOCAL DB NATIVE PASS:** authenticated sole-guidea5f9687 fetched and
+  executed; exact owner4f634bf subtree from native GitHub used outside the original
+  checkout. LOCAL_DEV_DB_WEB=PASS twice and exit0 observed. Actual loopback DB/web,
+  approved local DB access, PHP modules, phpMyAdmin HTML and protected config
+  checks passed. Runtime18/journal/private input bytes unchanged. Evidence private
+  native-db-owner-recovery-proof.json and nonsecret footer crop. Original DB/fetch
+  failures remain retained. Applicable software-contract tally now33/62 (53.2%);
+  the old dispatcher failure is not retroactively rewritten. Guest/provider/full
+  desktop remain unproven; no GREEN or draft/main runtime promotion.
 - Worktrees moved under /home/asyraf/projects/arch/: arch-blueprint-features and
   arch-credentials-staging. Native git worktree repair corrected the private
   worktree's stale absolute .git pointer; HEAD5764a94/branch/content unchanged.
@@ -280,12 +306,13 @@ Historical evidence/docs do not override this checkpoint.
   native HEADcb88a71 and five existing encrypted backups preserved without apply.
   All three private continuity indices now carry the relocated paths. SAME running
   QEMU2149657/start26460716, swtpm2149655/start26460711 and storage are preserved.
-- NEXT VALID STEP: continue canonical owner retries after files/services PASS;
-  inspect the new native Vault-source retry failure before requesting account
-  login, retry database using its newly published sole-guide native block, and
-  prove a published corrected guest-session continuation. Final PCR7/Secure Boot
-  and root/ESP UUID binding are now native PASS. Next automatic reboot and
-  full software restore/desktop/Welcome remain required. No accepted suites or
+- NEXT VALID STEP: observe native provider progress on TTY1 through authenticated
+  TTY2 metadata (no auth-code/body capture), then finish native provider/account,
+  Vault HTTPS/client/item, recovery/assets/projects and the published corrected
+  guest continuation when the original dispatcher is idle. Final PCR7/Secure Boot,
+  second automatic unseal/boot-ID comparison, root/ESP binding and corrected DB
+  are native PASS. Final GUI handoff reboot/software restore/desktop/Welcome
+  remain required. No accepted suites or
   pairing are due again. Preserve SAME installed VM and source18/guide682 journal.
   H/backup and future public-edition work remain explicitly operator-DEFERRED.
 
