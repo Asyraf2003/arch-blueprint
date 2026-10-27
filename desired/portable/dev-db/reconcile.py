@@ -103,9 +103,9 @@ def php_ini_desired(current):
             rf'(?m)^([ \t]*);[ \t]*(extension[ \t]*=[ \t]*{name}(?:\.so)?)([ \t]*(?:;[^\n]*)?)$'
         )
         matches = list(disabled.finditer(current))
-        if len(matches) > 1:
-            fail(f'ambiguous disabled PHP extension: {name}')
         if matches:
+            # Stock PHP can repeat an equivalent disabled example. Enable one
+            # directive and preserve the remaining comments verbatim.
             current = disabled.sub(
                 lambda m: m.group(1) + m.group(2) + m.group(3), current, count=1
             )
