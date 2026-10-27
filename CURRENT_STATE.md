@@ -2,7 +2,7 @@
 
 Updated: 2026-10-27
 Phase: ANDROID ↔ PC RECOVERY / G EMPTY VM + PHONE
-Status: 6/8 CLOSED / NATIVE TARGET CONFIG PASS / ISO CLEANUP BUSY MAPPING
+Status: 6/8 CLOSED / FIRST NATIVE AUTO UNLOCK PASS / OPERATOR LOGIN GATE
 
 This file is the single current operational handoff.
 Stable goal/method live in `PROJECT_DOCTRINE.md` and `AGENTS.md`.
@@ -174,13 +174,33 @@ Historical evidence/docs do not override this checkpoint.
   intentionally keeps runtime pin18d3a27 and tells existing targets to retain their
   journal code; no target hotpatch/pin replacement. Focused Issue207 tracks cleanup
   (exact native CLI result in private publication record if number differs).
-- NEXT VALID STEP: let the SAME guest fetch the corrected published sole recovery
-  README via native GitHub WITHOUT switching original journal code6828935/runtime18.
-  Execute exactly its guarded CONFIGURED-target recovery block, selecting existing
-  /dev/vda1 ESP and /dev/vda2 LUKS only. Observe native deferred close + firmware
-  reboot, then Secure Boot/first auto-unlock/final TPM/reboot/restore/desktop.
-  Keep the initial ISO_CLEANUP failure explicit. H and public-edition/backup design
-  remain operator-DEFERRED. No operator action is currently pending.
+- Guarded legacy cleanup recovery NATIVE PASS through published sole README
+  5764a94834d1d8ea782441e986eaaf552381485d fetched in guest via native GitHub;
+  original checkout6828935/runtime18/journal remained unchanged. Exact /dev/vda1
+  ESP and /dev/vda2 LUKS selected. The set-e block verified CONFIGURED/UUIDs/map/
+  current namespace mounts, native deferred close returned success, firmware reboot
+  reached Boot Manager. Pre-reboot stdout marker not retained; success follows
+  reaching reboot through the exact guarded block, not an invented transcript.
+  Firmware UI showed Secure Boot Enabled, Attempt[X], Standard Mode; no toggle
+  needed. Only the identified readonly ISO CD was ejected; disk/NVRAM/TPM unchanged.
+- **FIRST AUTOMATIC ENCRYPTED BOOT NATIVE PASS:** Arch Linux UKI Direct selected;
+  no subsequent keyboard input, no disk key/password injection. Installed kernel
+  7.2.11-arch1-1 reached arch-frankenstein login. Proof native-first-auto-boot-
+  proof.json and native-first-auto-unlock-login-pass.png. This proves first boot,
+  not final PCR7/next reboot/restore/desktop/Welcome. Original cleanup failure stays
+  FAILED with separate recovery proof. Future replay must use metadata
+  resume_qemu_argv (ISO ejected, disk boot); old qemu_argv/initial cold-ISO helper
+  describe installation boot and must not be replayed blindly.
+- Current operator side quest: log in LOCALLY to VM as asyraf with the existing
+  source-PC account password; no secret requested in chat. Automatic continuation
+  should start afterward. Screenshot capture is PAUSED during password entry;
+  read only non-secret completion after the operator replies. Native identity/
+  Secure Boot/final TPM observations follow from the logged-in target.
+- NEXT VALID STEP: observe native continuation after local operator login, prove
+  final PCR7-only token/recovery slot with native Secure Boot/target UUID, next
+  automatic reboot and software restore/desktop/Welcome. No accepted suites or
+  pairing are due again. Preserve SAME installed VM and source18/guide682 journal.
+  H/backup and future public-edition work remain explicitly operator-DEFERRED.
 
 ### Previous checkpoint — published E/F; G native GitHub access
 
