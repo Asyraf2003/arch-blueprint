@@ -95,6 +95,39 @@ class Bootstrap(unittest.TestCase):
             bootstrap.snapshot(self.private, path)
         self.assertNotEqual((path / 'inputs/credentials.json').read_bytes(), self.config.read_bytes())
 
+    def test_handoff_public_runtime_modes_survive_private_umask(self):
+        source = self.root / 'runtime-source'
+        source.mkdir()
+        self.git(source, 'init', '-q')
+        script = source / 'script'
+        script.write_text('#!/bin/sh\nexit 0\n')
+        script.chmod(0o755)
+        (source / 'README').write_text('public runtime fixture\n')
+        self.git(source, 'add', '.')
+        self.git(source, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test',
+                 '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Runtime fixture')
+        profile, _ = bootstrap.inputs(self.private)
+        self.private.chmod(0o700)
+        self.config.chmod(0o600)
+        previous = os.umask(0o077)
+        try:
+            with patch.object(identity, 'load', return_value=profile), \
+                 patch.object(bootstrap, 'snapshot', return_value=self.private), \
+                 patch.object(sys, 'path', [str(ROOT / 'scripts/installer'), *sys.path]), \
+                 patch.object(bootstrap.os, 'chown'):
+                bootstrap.handoff(self.private, repo=source)
+            # Inspect the mask without leaving a process-global test side effect.
+            self.assertEqual(os.umask(0o077), 0o077)
+        finally:
+            os.umask(previous)
+        cached = self.private / 'checkouts/arch-blueprint' / self.git(source, 'rev-parse', 'HEAD')
+        self.assertEqual((cached / 'script').stat().st_mode & 0o777, 0o755)
+        self.assertEqual((cached / 'README').stat().st_mode & 0o777, 0o644)
+        self.assertEqual(self.private.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(self.config.stat().st_mode & 0o777, 0o600)
+        self.assertFalse((cached / 'inputs').exists())
+        self.assertEqual(self.git(cached, 'status', '--porcelain'), '')
+
     def test_wrong_source_pin_refuses_before_copy(self):
         mapping = self.private / 'recovery-map.json'
         data = json.loads(mapping.read_text())
