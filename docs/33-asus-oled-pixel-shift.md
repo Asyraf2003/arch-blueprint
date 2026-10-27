@@ -73,109 +73,114 @@ Ini menutup GAP **analisis statis** interval/radius. Trace runtime Windows,
 proteksi firmware/panel mandiri, efektivitas pengurangan burn-in, umur layar,
 dan kompensasi panel tetap belum dibuktikan.
 
-## Keputusan implementasi Openbox
+## Penerapan Openbox / Arch
 
-Operator memilih pilot **seluruh output eDP-1**, awalnya **OFF sampai uji
-native selesai**, kemudian meminta interval **60 detik**, radius tetap ±1 px.
-Setelah native PASS, operator menetapkan fitur **permanen pada PC dan repo**
-di semua mode AI/default. Keputusan terbaru ini menggantikan batas pilot OFF.
-Ini adaptasi Linux yang cakupannya lebih luas daripada helper desktop ASUS.
-60 detik adalah kebijakan operator, bukan angka OEM atau efektivitas terukur.
+ASUS mendeskripsikan Pixel Shift sebagai gerakan sangat kecil yang nyaris
+tidak terlihat dan tidak mengganggu pemakaian. Angka interval/radius tidak
+tercantum di FAQ umum; **200detik/±1px/tabel sembilan posisi** di sini berasal
+dari capture dan analisis statis yang dipin di atas, bukan asumsi semua model.
+Operator meminta memakai acuan ASUS dan mengoptimalkan adapter Arch tanpa
+mengembalikan pilihan teknis rutin kepadanya. Interval final kembali ke200detik.
 
-Adapter memakai translasi RandR bilangan bulat dengan `nearest`; tidak
-menggeser geometri window Openbox, memaksa compositor, atau mengubah gamma,
-CTM, wallpaper, kecerahan maupun pengaturan idle. Satu piksel di tepi dapat
-terpotong; API/driver boleh menolak transform dengan framebuffer tetap.
-Keduanya perlu dibuktikan pada layar asli. `nearest` mencegah pemilihan filter
-bilinear otomatis, tetapi kejernihan fisik masih perlu pemeriksaan visual.
+Cakupan tetap seluruh eDP-1, sesuai pilihan operator. Helper OEM yang diamati
+menarget wallpaper/ikon dan jendela tertentu; seluruh hasil komposisi adalah
+perbedaan adapter Linux yang eksplisit. Tidak ada executable OEM yang dijalankan
+atau disalin ke instalasi. Tidak ada klaim firmware kompensasi atau penurunan
+burn-in yang terukur.
 
-Pilot menolak output eksternal aktif, scaling, rotasi/refleksi, panning,
-transform/filter pengguna dan identitas panel yang tidak sesuai. Perubahan
-topologi menghentikan worker; recovery memulihkan hanya transform milik pilot
-dan mempertahankan ukuran framebuffer terkini bila monitor lain ditambahkan.
-Tidak ada pemaksaan mode/resolusi/refresh-rate atau dukungan Wayland.
+### Penyebab kedip dan jalur final
 
-Worker menunggu **60 detik** antar langkah, melewatkan layar yang DPMS-nya
-Off dan tidak mengejar jadwal yang terlewat saat suspend. `ExecStopPost`
-menjalankan recovery setelah stop, kegagalan, timeout atau worker dibunuh.
-Lease ditulis sebelum request transform agar kedua sisi kegagalan parsial bisa
-dikenali. Transform yang diubah pihak lain tidak ditimpa. Bila X/driver gagal
-merespons atau identitas panel berubah, lease dipertahankan sebagai recovery
-yang belum selesai; ini tidak boleh dilaporkan sebagai pemulihan berhasil.
+Versi awal `xrandr --transform` mematikan CRTC ketika batas transform berubah.
+Upstream `apply()`/`crtc_disable()` dan dry-run host memperlihatkan tahap itu.
+Percobaan perbaikan melalui `XRRSetCrtcTransform`/`XRRSetCrtcConfig` langsung
+mempertahankan mode77/output66 dan mencatat0 disable events, tetapi operator
+**masih melihat kedip hitam** pada uji60detik. Xorg21.1.25 modesetting/glamor
+pada Radeon840M tetap melewatkan transform ke penerapan mode driver. API PASS
+pada kedua percobaan tersebut tidak berarti kenyamanan visual PASS.
 
-## Pemasangan dan pengujian
+Implementasi final memakai **API plugin resmi Picom0.1/backend2.0**, backend
+XRender dengan vsync. Plugin menerjemahkan final copy dari gambar komposisi
+ke back buffer, sebelum present. Wallpaper/window/pop-up ikut bergeser; layout
+Openbox dan koordinat input tetap. Satu piksel tepi dapat hitam dan cursor
+hardware dapat berbeda maksimal satu piksel dari target visual. Tidak ada
+mode, resolusi, refresh, gamma/CTM, brightness atau idle write.
 
-Lihat [petunjuk pemasangan](../desired/host/zenbook/oled/README.md). Installer
-memasang empat berkas user dan blok startup Openbox yang terpisah dari mode PC,
-tanpa sudo dan tanpa mengubah receipt seluruh direktori `~/bin`. Jalur
-rekonstruksi host memasang startup dan mengaktifkan worker bila X11 tersedia;
-tanpa display, startup dijalankan saat startx berikutnya. Uji native otomatis
-hanya diperlukan jika saved proof source/panel tidak cocok.
+State request privat berisi serial + offset. Plugin menerima hanya offset
+-1..1, file biasa milik UID yang sama dan mode privat, lalu menulis ack atomik
+berisi PID/serial/offset setelah present berhasil. Worker memerlukan kecocokan
+ketiganya. Source proof mengikat byte helper **dan plugin hasil build**.
+Picom dijalankan sebagai anak unit OLED, tidak memakai/menimpa config pengguna;
+compositor yang sudah aktif ditolak. Full-damage rendering dipilih untuk
+menjaga copy/background konsisten; ada biaya CPU/GPU/memori compositor.
 
-Hasil lokal pada 26 Oktober 2026: **117 tes PASS**, termasuk15 proof unchanged
-yang digunakan ulang (binary5 dan bat10):
+Cadence mengikuti200detik. DPMS-Off dilewatkan tanpa membangunkan output;
+langkah tertinggal setelah suspend tidak diputar ulang. Perubahan panel,
+topologi atau transform pengguna diperiksa sebelum langkah berikutnya dan
+menghentikan worker. Recovery hanya mengakhiri PID Picom dengan UID,
+start-token dan command plugin yang cocok, lalu XComposite menampilkan desktop
+asli. Ia tidak menebak ulang mode layar atau menimpa transform pihak lain.
+Kedua unit menggunakan `KillMode=mixed` dan `ExecStopPost` recovery.
 
-| Suite | Tes | Cakupan |
-|---|---:|---|
-| `tests/test-oled-shift.py` |44| Translasi/restore,44 kontrak termasuk startup permanen, cold start/changed proof, kedua mode PC, ulang startup/reconstruct, X logout/replacement, drift/rollback dan unloaded units |
-| `tests/test-asus-oled-evidence.py` |5| Binary asli/import/instruksi, penolakan binary berubah, INI tidak dieksekusi, checksum CRLF, capture tetap |
-| `tests/test-bat-boot-defaults.py` |10| Regresi kebijakan power/idle existing |
-| `tests/test-guest.py` |37| Guest tetap terisolasi dan OLED owner-only |
-| `tests/test-zenbook-cli.py` |21| Regresi CLI/helpme, mode executable dan input controls |
+### Permanen dan rekonstruksi
 
-AST/JSON/Bash syntax dan whitespace PASS. Pemasangan lokal4/4 berkas
-terverifikasi, tanpa enable/autostart. Pembatasan executor yang sebelumnya
-menolak X11/user bus telah berubah menjadi akses penuh pada26Oktober.
-`systemd-analyze --user verify` untuk kedua unit sekarang **PASS**.
+Lihat [pemasangan dan kontrol](../desired/host/zenbook/oled/README.md).
+Host reconcile memasang lima aset dan blok Openbox setelah import lingkungan,
+di luar controller mode PC AI/default. Sebelum X11 siap, aktivasi menunggu
+startx. Source/panel proof yang tidak cocok menjalankan probe otomatis terlebih
+dahulu. Startup/reconstruct yang sama mempertahankan worker valid. `oled off`
+hanya berhenti untuk sesi ini; intent normal aktif lagi pada startx berikutnya.
 
-**Uji host asli PASS**, dengan helper SHA-256
-`5456572d0afb5a776464f4c976529e182faaf9a633bb8ccf000482f835a859cc`:
+Installer membangun plugin dari source kanonis/header API Picom yang terpasang,
+memverifikasi hash/mode/ownership, meng-upgrade receipt empat-file sebelumnya,
+dan rollback seluruh target bila copy/receipt gagal. Binary build tidak masuk
+Git. `include/types.h` dipertahankan persis dari Picom v13 commit
+`d87a5ba3af7a9ee3c4e040ee29b2dea7e9e46317` dengan notice MPL-2.0; paket Arch13-2
+menyediakan api.h/backend.h tetapi tidak types.h. Baseline sudah memuat
+base-devel/Picom; xorg-xrandr dinyatakan eksplisit untuk pembacaan status.
 
-- Probe sembilan posisi membaca balik seluruh offset RandR, mempertahankan
-  framebuffer1920×1200, lalu memulihkan matriks identitas dan menghapus lease.
-  Bukti: `~/.local/state/arch-blueprint/oled-shift/native-run.json` dan
-  `native-probe.json`, mulai26Oktober19:35:16 WITA.
-- Jalur worker asli diuji dalam unit sementara dengan batas waktu75detik dan
-  ExecStopPost recovery. Translasi pertama `(1,0)` terbaca pada**60,546detik**
-  sejak runner memulai service (observasi polling, bukan interval presisi
-  milidetik). Filter `nearest` dan framebuffer1920×1200 cocok; setelah stop,
-  transform awal pulih dan lease tidak tersisa. Bukti `native-cadence.json`,
-  mulai19:39:21 WITA, `pass=true` dan `restored=true`.
-- Unit production dan probe kembali `inactive`. Tidak ada enable/autostart,
-  aktivasi production menetap atau penerimaan visual otomatis pada fase pilot.
+### Laporan pengujian
 
-**Penerapan permanen berikutnya PASS:** helper terbaru diuji ulang otomatis
-oleh startup; service production sekarang berjalan terus di luar mode PC.
-`native-permanent.json` membuktikan startup/reconstruct berulang menjaga PID,
-perubahan Openbox hanya blok OLED, pergeseran nyata±1px, dan SIGKILL worker
-diikuti pemulihan netral serta restart otomatis dengan PID baru. Blok startup
-yang persis terpasang juga dieksekusi ulang tanpa duplikasi. `pc.owned` tidak
-menganggap worker OLED sebagai worker AI; kedua jalur mode diuji terisolasi
-tanpa mengganti mode host/jaringan. Sistem ditinggalkan ACTIVE dan startup
-persisten. Reboot/startx penuh tidak dipaksa; persistensi config/startup dan
-jalan entrypoint sudah terbukti, observasi reboot/resume tetap terpisah.
+Pada27Oktober2026, OLED52 dan CLI21 tes lokal PASS; suite OEM5, bat10 dan
+guest37 yang source-nya tidak berubah memakai proof sebelumnya. Ditambah satu
+uji render terisolasi yang lulus = **126 pemeriksaan berlaku**;74 di antaranya
+dijalankan pada revisi rendering final,52 memakai provider tiruan. Angka ini
+tidak menyamakan fixture dengan proof panel fisik.
 
-Ini membuktikan API/driver menerima translasi dan worker mengikuti pilihan
-60detik pada konfigurasi host ini. Pemeriksaan fisik/visual oleh operator,
-kenyamanan tepi/pointer, lifecycle resume/reboot dan manfaat burn-in tetap
-belum diterima; `physical_pixels_verified` tetap `false`.
+| Proof | Hasil dan batas |
+|---|---|
+| Provider52 | Cadence200s, sembilan posisi tanpa akumulasi, DPMS/suspend, proof/source/plugin, singleton, kedua mode PC, PID reuse/exec, drift/rollback/receipt upgrade, startup idempotent |
+| CLI21 | Regresi CLI/help dan mode executable; provider tiruan |
+| Render Xvfb | Wallpaper berpola + window;64000piksel dibandingkan pada setiap9posisi;0 mismatch di seluruh posisi; D-Bus privat dan display terpisah |
+| Native prototipe Picom |9 present/restore,0 perubahan event RandR; operator mengonfirmasi **tidak ada kedip hitam** |
+| Bundle final |5/5 aset dan blok Openbox terverifikasi; source/plugin proof baru, production200s aktif; API acknowledgment bukan pengukuran degradasi panel |
 
-Status uji host terbaru dipertahankan dalam `CURRENT_STATE.md`.
-Log fixture yang mencetak `OLED_NATIVE_API=PASS` adalah
-simulasi provider; hanya hasil `pilot/oled-shift.py native` di Openbox host
-yang dapat menjadi proof native API. Keberhasilan API belum membuktikan
-pergerakan piksel fisik, kenyamanan pointer/tepi, resume/reboot atau manfaat
-anti-burn-in jangka panjang.
+Hasil interval200s dan crash/restart bundle final disimpan pada
+`~/.local/state/arch-blueprint/oled-shift/native-render-permanent.json` dan
+checkpoint aktif di `CURRENT_STATE.md`: interval nyata **200,08095detik**,
+offset(1,0), frame1920×1200 dan0 event perubahan RandR. Startup/reconstruct
+berulang menjaga PID; exact Openbox block PASS. SIGKILL controller memulihkan
+desktop lalu restart otomatis menghasilkan controller/Picom baru dengan
+offset(0,0). Kedua proses tidak dimiliki controller PC AI. Picom RSS8964KiB
+pada pengamatan ini; ini tidak mengukur konsumsi GPU atau benchmark idle.
+Backup sebelum pemasangan dirujuk oleh
+`/tmp/blueprint-oled-analysis/render-backup-path.txt`. Regresi RandR dan hasil
+visual yang menolaknya tetap dicatat; tidak dipromosikan menjadi PASS final.
+Reboot/resume fisik penuh tidak dipaksa. Umur panel/burn-in belum diukur.
 
 ## Referensi primer
 
 - [ASUS MyASUS Device Settings](https://www.asus.com/support/faq/1045651/):
-  Pixel Shift, Pixel Refresh dan Target Mode memiliki mekanisme terpisah;
-  fitur bergantung model. Tidak memberikan angka interval/offset UM3406GA.
-- [ASUS notebook screen maintenance](https://www.asus.com/support/faq/1044809/):
-  langkah perawatan umum, bukan spesifikasi algoritma shifter unit ini.
-- [Manual xrandr Arch/X.Org](https://man.archlinux.org/man/xrandr.1.en):
-  matriks translasi output, pemilihan filter, framebuffer dan batas Xwayland.
+  Pixel Shift nyaris tidak terlihat; Pixel Refresh, Target Mode dan DC Dimming
+  adalah fitur berbeda, dengan dukungan menurut model.
+- [ASUS screen maintenance](https://www.asus.com/support/faq/1044809/).
+- [X.Org xrandr source](https://gitlab.freedesktop.org/xorg/app/xrandr/-/blob/master/xrandr.c):
+  `apply()`/`crtc_disable()`.
+- [Xorg21.1.25 modesetting](https://gitlab.freedesktop.org/xorg/xserver/-/blob/xorg-server-21.1.25/hw/xfree86/drivers/modesetting/drmmode_display.c):
+  `drmmode_set_mode_major()`.
+- [Picom v13 backend API](https://github.com/yshui/picom/blob/d87a5ba3af7a9ee3c4e040ee29b2dea7e9e46317/include/picom/backend.h),
+  [plugin API](https://github.com/yshui/picom/blob/d87a5ba3af7a9ee3c4e040ee29b2dea7e9e46317/include/picom/api.h),
+  [types header/MPL-2.0](https://github.com/yshui/picom/blob/d87a5ba3af7a9ee3c4e040ee29b2dea7e9e46317/include/picom/types.h),
+  [manual](https://picom.app/).
 - [Microsoft SetTimer](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-settimer)
   dan [WaitForMultipleObjects](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-waitformultipleobjects):
-  parameter timeout kedua API memakai milidetik; dasar interpretasi ×1000.
+  satuan milidetik pada jalur timer yang diaudit.
