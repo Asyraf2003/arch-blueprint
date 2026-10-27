@@ -153,14 +153,19 @@ This exact-host reconciler owns touchpad tap-to-click persistence, pinned ASUS N
 For the complete accepted host composition, use `bash desired/host/zenbook/reconcile.sh apply` after the canonical CLI batch and native packages are materialized. This includes Smart Wi-Fi V2: fresh reconstruction installs its eight managed assets and enables the login gate automatically; later applies verify the bundle while preserving an explicit manual/recovery hold. The CLI batch supplies the existing `hotspot` coordinator as an owner-only dependency. `dnsmasq`, `iw` and `python-gobject` are listed in the native manifest. NetworkManager retains connection authority; the optimizer starts at user login and native Wi-Fi events, and captive login is launched in the owner desktop session. Follow with `bash desired/host/zenbook/reconcile.sh verify`. See `desired/host/zenbook/wifi-smart/README.md` and `pilot/wifi-smart-v2-report.md` for policy, native proof and physical acceptance limits. Existing guest shared startup and private Wi-Fi profiles remain unchanged.
 
 OLED Pixel Shift is permanent owner-session intent in both PC AI and default
-modes: ±1px every60seconds. The host reconciler delegates to
-`python3 pilot/oled-shift.py reconstruct`, which installs the CLI/helper/two
+modes: the captured ASUS ±1px/nine-position pattern every200seconds. A Picom
+XRender plugin shifts the final composed image without output modesetting.
+The host reconciler delegates to `python3 pilot/oled-shift.py reconstruct`,
+which builds the plugin locally and installs the CLI/helper/plugin/two
 user units and a separate Openbox startup block after X11 environment import.
 It activates now if a display is available, otherwise on the next startx.
-Startup validates saved source/panel proof; a fresh target or changed helper
+Startup validates saved helper/plugin/panel proof; a fresh target or changed helper/plugin
 runs the bounded native probe automatically before starting the worker.
-`verify` checks the four files plus startup while preserving unrelated Openbox
-configuration. `xorg-xrandr` is explicit in the native package manifest.
+`verify` checks the five files plus startup while preserving unrelated Openbox
+configuration. Existing base-devel/Picom supply the build/API dependencies;
+`xorg-xrandr` is explicit for read-only output status. An existing compositor
+is refused. The old RandR write path was rejected after operator-observed
+flicker; the Picom path passed native visual observation.
 `oled off` is a temporary stop for this session; the next startx resumes normal
 protection. Existing `bat`/`pc` idle owners remain unchanged. See
 `docs/33-asus-oled-pixel-shift.md` and `desired/host/zenbook/oled/README.md`.
