@@ -311,7 +311,7 @@ BATTERY / POWER IDLE — DEFAULT BOOT
 
 OLED PIXEL SHIFT — PERMANEN
   oled status
-    Status uji API, panel dan rendering; pola ASUS ±1 piksel / 200 detik.
+    Status uji API, panel dan rendering; pola ASUS ±1 piksel / 60 detik (interval operator).
 
   oled test
     Uji native sekitar 9 detik lalu pulihkan posisi awal; worker tetap OFF.
