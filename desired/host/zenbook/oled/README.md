@@ -1,40 +1,59 @@
 # Pixel Shift eDP-1 permanen
 
-**Otomatis setiap startx, independen dari mode PC AI/default.**
-Radius ±1 piksel, interval **60 detik** sesuai keputusan
-operator. [Analisis binary ASUS dan batas kesetaraan](../../../../docs/33-asus-oled-pixel-shift.md).
-Menggunakan translasi seluruh output Xorg; bukan executable/driver ASUS.
+Otomatis setiap startx, independen dari mode PC AI/default. Mengikuti interval
+**200 detik**, radius **±1 piksel**, dan sembilan posisi dari capture ASUS.
+ASUS menyebut efek Pixel Shift nyaris tidak terlihat. Versi Arch menggeser
+hasil komposisi seluruh layar melalui Picom, sesuai cakupan yang dipilih
+operator. Ini adapter Linux; bukan executable, driver atau firmware ASUS.
 
-Butuh Python 3, Bash, systemd user, `xorg-xrandr`, `xorg-xset`, Xorg lokal dan
-panel eDP-1 sebagai satu-satunya output aktif. Paket tersebut sudah ada dalam
-baseline Blueprint. Jalankan dengan akun pemilik sesi, tanpa sudo.
-
-Pemasangan dari root checkout Blueprint:
+Dari root checkout Blueprint, dengan akun pemilik sesi:
 
 ```bash
 python3 pilot/oled-shift.py reconstruct
 python3 pilot/oled-shift.py verify
+oled status
 ```
 
-Empat target: `~/bin/oled`,
-`~/.local/libexec/arch-blueprint/oled-shift`, dan dua unit
+Host `desired/host/zenbook/reconcile.sh apply` juga memakai jalur reconstruct
+ini. Sebelum X11 tersedia, pemasangan menyiapkan startup untuk startx berikutnya.
+Paket baseline menyediakan Python, Bash, systemd user, Picom13/public API,
+base-devel, pixman/libxcb, xorg-xrandr dan xorg-xset. Plugin C dibangun lokal
+melalui API resmi Picom; binary hasil build tidak masuk Git. Header types.h
+berasal dari upstream Picom v13 (MPL-2.0), karena paket13-2 tidak memasangnya.
+
+Lima target: `~/bin/oled`, helper `~/.local/libexec/arch-blueprint/oled-shift`,
+`oled-render.so` di direktori yang sama, dan dua unit
 `blueprint-oled-shift{,-probe}.service` di direktori systemd user.
-Installer memeriksa ownership/hash/mode, mempertahankan file yang dimodifikasi,
-dan memulihkan perubahan bila copy gagal. Ia menambahkan satu blok OLED pada
-Openbox setelah import lingkungan X11, tanpa mengganti bagian konfigurasi lain.
-`install` hanya memasang file/startup; `reconstruct` juga mengaktifkan worker jika
-DISPLAY tersedia. Host `desired/host/zenbook/reconcile.sh apply` memanggil
-jalur reconstruct yang sama. Paket `xorg-xrandr` menjadi dependensi eksplisit.
+Installer memeriksa hash/mode/ownership, meng-upgrade receipt empat-file lama,
+menolak drift/symlink, dan memulihkan semua target bila copy/receipt gagal.
+Satu blok Openbox ditambahkan setelah import lingkungan; bagian lain tetap
+utuh. Tidak ada konfigurasi Picom pengguna yang ditimpa. Compositor lain yang
+sudah aktif menyebabkan penolakan; worker tidak membunuh atau menggantikannya.
 
-Startup memanggil `oled _session` di luar controller mode PC, mengimpor
-DISPLAY/XAUTHORITY, dan memakai saved proof untuk source/panel yang cocok.
-Jika proof belum ada atau helper berubah, startup menjalankan probe otomatis
-sekitar9detik sebelum worker. Startup berulang mempertahankan worker yang sama.
-Worker sesi X yang lama dipulihkan/diganti saat sesi baru dimulai. Tidak ada
-service enable sebelum display siap; blok Openbox yang persisten adalah owner
-aktivasi setiap login/startx, termasuk setelah reboot.
+Startup memanggil `oled _session` di luar controller mode PC. Source/helper
+**dan plugin** yang baru atau panel yang berubah menjalani probe sembilan
+posisi sekitar9detik, lalu worker200detik dimulai. Startup/reconstruct berulang
+mempertahankan PID yang valid. Picom adalah anak proses milik unit OLED,
+memakai backend XRender, vsync, tanpa shadow/fade atau perubahan geometri window.
+Final copy menggeser piksel utuh; tidak ada scale/bilinear. Tepi satu piksel
+bisa menjadi hitam. Cursor hardware tetap pada koordinat input aslinya, jadi
+selisih visual terhadap target maksimal satu piksel. Full-damage rendering
+memakai sumber daya compositor; ini bukan mekanisme panel tanpa biaya rendering.
 
-Dari terminal **di dalam Openbox**, uji native manual tambahan (stop dahulu):
+Kontrol untuk sesi ini:
+
+```bash
+oled status
+oled off
+oled test
+oled on
+```
+
+`off` menghentikan unit dan compositor yang PID/start-token/command-nya cocok
+dengan lease. Desktop asli muncul kembali melalui lifecycle XComposite,
+termasuk saat controller crash. Proses lain dan konfigurasi RandR tidak ditulis.
+OFF manual berlaku untuk sesi ini; startx berikutnya melanjutkan intent permanen.
+Uji native tambahan dengan laporan:
 
 ```bash
 oled off
@@ -42,57 +61,30 @@ python3 pilot/oled-shift.py native
 oled on
 ```
 
-Runner memverifikasi empat berkas, mengimpor DISPLAY/XAUTHORITY ke user
-manager, menjalankan unit probe, membaca balik sembilan posisi, lalu
-memulihkan transform awal. Unit probe memiliki timeout dan `ExecStopPost`
-recovery. Laporan tersimpan di
-`${XDG_STATE_HOME:-~/.local/state}/arch-blueprint/oled-shift/native-run.json`.
-Jika gagal, jurnal unit probe ikut disimpan di laporan. Worker berkala tetap OFF.
+Laporan berada di `~/.local/state/arch-blueprint/oled-shift/native-run.json`.
+Proof API memerlukan ack present dari PID renderer dan serial request yang
+cocok. Ini terpisah dari pembandingan piksel dan pengamatan fisik operator.
+`physical_pixels_verified=false` dan `burn_in_benefit_measured=false` tetap
+berlaku: tidak ada pengukuran umur atau degradasi panel.
 
-Periksa tepi layar, kejernihan teks dan klik pointer. Status API PASS berarti
-request dan pembacaan balik RandR cocok, termasuk framebuffer dan restore;
-ini belum pengukuran gerak piksel fisik atau pencegahan burn-in. Jika driver
-menolak translasi/framebuffer tetap, jangan memaksa ukuran/scale lain.
+Worker memeriksa panel/topologi sebelum setiap langkah, melewatkan DPMS-Off,
+dan tidak mengejar langkah setelah suspend. Tidak ada xset write, gamma/CTM,
+brightness, refresh-rate atau mode write. Penerapan lama melalui RandR
+menyebabkan kedip pada host ini, termasuk percobaan API langsung tanpa
+mode=None; jalur tersebut sudah diganti. Mengubah interval saja bukan perbaikannya.
+Operator mengonfirmasi uji Picom tidak berkedip. Status live/proof terbaru
+ada di [CURRENT_STATE.md](../../../../CURRENT_STATE.md).
 
-Kontrol manual untuk sesi ini:
-
-```bash
-oled on
-oled status
-oled off
-```
-
-`on` menolak aktivasi tanpa proof untuk byte source dan identitas/mode panel
-yang cocok. `off` menghentikan kedua unit dan menjalankan recovery; startup
-permanen tetap ada dan aktif kembali pada startx berikutnya. Jika sesi X lama sudah hilang, receipt
-lamanya dapat dibersihkan tanpa mengubah sesi baru. Bila transform diubah
-aplikasi lain atau panel/mode berubah, recovery berhenti dan mempertahankan
-lease; periksa penyebab sebelum menghapusnya.
-
-Perubahan source helper atau panel/mode membutuhkan uji native baru. Protokol
-native menyimpan `physical_pixels_verified=false` dan
-`burn_in_benefit_measured=false`: jangan mengubah kedua klaim itu menjadi PASS
-berdasarkan fixture, timer atau status service saja.
-
-Suite lokal (display dan provider tiruan; tidak menyentuh layar):
+Tes provider dan proof piksel terisolasi:
 
 ```bash
 python3 -B tests/test-oled-shift.py
 python3 -B tests/test-asus-oled-evidence.py
+python3 -B tests/test-oled-render.py
 ```
 
-Suite evidence memakai capture OEM pada clone `pc` terpisah, atau path melalui
-`ASUS_OLED_CAPTURE`. Ia SKIP jika capture tidak tersedia; tidak menyalin OEM ke
-fixture. Rekonstruksi baru memasang startup lalu menguji target otomatis ketika
-Openbox tersedia, sebelum mengaktifkan worker. Helper, unit dan
-CLI harus dipasang sebagai satu bundle; `oled` adalah fitur owner-only pada
-manifest guest.
-
-Uji host asli mencakup sembilan posisi, interval nyata60s, startup/reconstruct
-berulang tanpa duplikat, serta SIGKILL worker → ExecStopPost restore → restart
-otomatis. Unit memakai `Restart=on-abnormal`; kegagalan validasi biasa tidak
-diulang tanpa batas. Bukti lokal ada pada
-`~/.local/state/arch-blueprint/oled-shift/native-permanent.json`.
-Sistem tetap aktif setelah uji. Reboot/resume nyata dan penerimaan visual/efek
-anti-burn-in belum diklaim. Perubahan mode AI/default diuji dengan provider
-terisolasi; mode host aktif tidak diganti untuk pengujian.
+Tes render memakai Xvfb dan D-Bus privat, pola wallpaper + window, lalu
+membandingkan setiap piksel pada sembilan posisi. Ia tidak membuka display
+operator. `OLED_TEST_XVFB` dapat menunjuk binary Xvfb yang sudah diverifikasi;
+tanpa dependensi native, script melaporkan SKIP secara eksplisit. Suite OEM
+memakai capture terpisah melalui `ASUS_OLED_CAPTURE`, tanpa menyalin binary OEM.
