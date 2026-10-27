@@ -19,7 +19,7 @@ import time
 
 
 OUTPUT = 'eDP-1'
-INTERVAL = 200
+INTERVAL = 60
 IDENTITY = (1., 0., 0., 0., 1., 0., 0., 0., 1.)
 # Mathematical positions also present in the captured ASUS FSE table. The
 # output-wide Linux adapter is different from ASUS's wallpaper/window paths.
