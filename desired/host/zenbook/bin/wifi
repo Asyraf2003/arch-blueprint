@@ -38,7 +38,24 @@ case "$cmd" in
         ;;
 
     disconnect)
-        nmcli device disconnect wlp98s0
+        [[ $# -le 2 ]] || { echo 'Usage: wifi disconnect [INTERFACE]' >&2; exit 2; }
+        # Never guess a host-specific interface or disconnect another adapter.
+        devices=$(LC_ALL=C nmcli -t --escape no -f DEVICE,TYPE device status)
+        mapfile -t interfaces < <(awk -F: '$2=="wifi" {print $1}' <<<"$devices")
+        interface=${2:-}
+        if [[ -z $interface ]]; then
+            (( ${#interfaces[@]} == 1 )) || {
+                echo 'ERROR: Wi-Fi interface absent or ambiguous; use wifi disconnect INTERFACE' >&2
+                exit 2
+            }
+            interface=${interfaces[0]}
+        fi
+        found=false
+        for candidate in "${interfaces[@]}"; do
+            [[ $candidate != "$interface" ]] || found=true
+        done
+        "$found" || { echo 'ERROR: selected interface is not a NetworkManager Wi-Fi device' >&2; exit 2; }
+        nmcli device disconnect "$interface"
         ;;
 
     connect)
