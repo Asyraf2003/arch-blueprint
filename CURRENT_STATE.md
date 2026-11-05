@@ -1,5 +1,21 @@
 # CURRENT_STATE — Personal Arch v2
 
+## Windows reconciliation: OLED checkpoint (2026-11-05)
+
+- Active mission: reconcile all relevant post-service Windows capabilities;
+  publish focused PRs without merging, keep Windows configuration unchanged.
+- Audio reconciliation is published in PR #338 and pc PR #2. Preserve tuning;
+  native post-service proof remains pending. Those branches are unmerged.
+- OLED/display comparison is recorded in docs/32 and pc's OLED checkpoint
+  (branch `evidence/post-service-oled-2026-11-05`). Existing Picom policy is
+  retained; Windows UI/log state is not proof of active shifting. New HDR ICC
+  is reference only. Current native proof, gamut, flicker-free dimming and HDR
+  pipeline limits remain explicit; historical GREEN below is not revalidation.
+- Validation: matching OEM binary/base ICC hashes, monitor identity/mode and
+  current config/log inspection. Runtime source unchanged, no native tests run.
+- NEXT: AI/NPU, camera, power, input, sensors, connectivity and other relevant
+  capabilities. Continue independent domains despite native Arch proof gaps.
+
 ## OLED Pixel Shift — operator60s permanent; native PASS (2026-10-27)
 
 - LATEST INTENT: operator asks60s/100s now that Picom is smooth, explicitly
