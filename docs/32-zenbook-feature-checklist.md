@@ -51,9 +51,18 @@ gap sharing existing, jangan menambah remote-control service tanpa kebutuhan
 dan endpoint. ScreenXpert/StoryCube tidak teridentifikasi dalam query Appx
 current-user, jadi tidak ada fitur hardware baru yang dapat diwariskan.
 Openbox/window controls, pc-health, package update dan reconstruction tetap
-pemilik fungsi existing. Live captions/AI speaker memerlukan model, bahasa,
-audio route dan proof latency/kualitas; paket Dolby tidak menyediakan model
-Linux tersebut. GPU codec perlu `vainfo` dan encode/decode workload per codec
+pemilik fungsi existing. Audit branch belum masuk main menemukan
+[AI speaker PR87](https://github.com/Asyraf2003/arch-blueprint/pull/87): RNNoise
+CPU, default OFF, composition dengan OEM DSP dan proof native routing historis;
+[captions PR115](https://github.com/Asyraf2003/arch-blueprint/pull/115): whisper-cpp
+CPU dengan pinned multilingual base-q5_1 dan sink-monitor capture. Provider
+sudah dipilih, bukan gap implementasi dari nol; listening/transcription quality,
+bahasa dan latency pascaservis tetap perlu proof. Paket Dolby bukan model Linux.
+[Android mirror PR96](https://github.com/Asyraf2003/arch-blueprint/pull/96) memakai
+scrcpy dan transfer [PR85](https://github.com/Asyraf2003/arch-blueprint/pull/85)
+menyediakan kandidat sharing yang harus direview sebelum membuat pengganti
+GlideX. Keduanya bukan klaim full GlideX atau peer acceptance baru.
+GPU codec perlu `vainfo` dan encode/decode workload per codec
 dengan bukti hardware engine; driver presence bukan acceleration VERIFIED.
 DRM/geolocation tetap bergantung layanan/provider yang belum dibuktikan.
 
