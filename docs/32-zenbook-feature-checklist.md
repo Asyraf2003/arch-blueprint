@@ -33,6 +33,20 @@ Keputusan wallpaper terbaru: cukup `wp on` dan `wp off`, tanpa subcommand status
 
 ## Sumber dan batas bukti
 
+Rekonsiliasi OLED/display pascaservis 5 November 2026:
+[evidence Windows aktual](https://github.com/Asyraf2003/pc/blob/evidence/post-service-oled-2026-11-05/pc/zenbook-um3406ga/windows-oled-care-evidence-2026-09-26.md).
+Panel/mode, binary shifter dan profil warna dasar tetap cocok; pertahankan
+implementasi Picom 60 detik pilihan operator. State shifter Windows saat
+inspeksi tidak membuktikan shifting aktif, berbeda dari log UI terdahulu.
+Profil HDR yang kini disimpan di pc adalah reference, bukan konfigurasi
+untuk dimuat ke pipeline SDR. Tidak ada perubahan runtime yang dibenarkan
+oleh perbandingan ini. Flicker-free dimming masih memerlukan interface OEM
+dan pengukuran panel; gamut/Splendid memerlukan transform serta validasi
+pipeline; HDR memerlukan jalur display terpisah. Jangan mengganti dengan
+gamma brightness atau menumpuk loader ICC pada pemilik warna existing.
+Proof native OLED sebelum servis tetap historis; jalankan probe existing
+setelah rekonstruksi Arch untuk topologi/panel aktual sebelum klaim VERIFIED.
+
 - `Asyraf2003/pc`, commit `6afe0e2`, direktori [pc/zenbook-um3406ga](https://github.com/Asyraf2003/pc/tree/main/pc/zenbook-um3406ga): capability map, capability/feature-stack/OEM captures 25 September 2026, audio/touchpad, post-service, OLED Care 26 September, raw OLED dan kedua ICC.
 - `PROJECT_DOCTRINE.md`, `AGENTS.md`, `CURRENT_STATE.md`, desired payload, `~/bin`, dan konfigurasi Openbox aktual.
 - Matriks `docs/26-hardware-feature-parity.md` di branch `feat/zenbook-reconstruction-installer` adalah referensi historis. Bukti main terbaru dan live yang relevan lebih tinggi.
