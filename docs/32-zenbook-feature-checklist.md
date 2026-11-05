@@ -294,6 +294,26 @@ Keyboard runtime diterima operator (“berhasil”, `kbd on` berhasil dan sensor
 
 ## Kamera AI: kandidat live, belum GREEN operator
 
+Rekonsiliasi pascaservis 5 November 2026:
+[evidence kamera Windows](https://github.com/Asyraf2003/pc/blob/evidence/post-service-camera/pc/zenbook-um3406ga/windows-to-arch-capability-map-2026-09-25.md)
+tetap cocok dengan VID:PID 3277:0055 dan fungsi RGB/IR 0/2. Pertahankan
+broker CPU, model existing, RGB private group dan IR root/Howdy. Windows
+tidak membuktikan alamat Linux `pci-0000:63:00.4-usb-0:1:1.0` / `1.2`.
+Pada boot Arch berikutnya, cocokkan `udevadm info` untuk kedua fungsi sebelum
+apply; jika berbeda, ubah ketiga pemilik path bersama (broker, reconciler,
+71-zenbook-camera-ai.rules) dengan identitas USB tetap ketat. Jangan membuat
+wildcard atau fallback yang dapat membuka kamera lain.
+
+GAP: jalankan verify ownership dan native demand/release/ON-OFF broker;
+uji FPS/latensi/kualitas FullHD dan panggilan memakai kamera RGB aktual.
+IR membutuhkan enrollment/auth/fallback Howdy tersendiri, bukan sekadar node
+tersedia. Auto framing, eye contact dan portrait/standard blur Windows belum
+punya padanan tervalidasi; blur CPU existing bukan bukti ekuivalensi algoritma
+atau NPU. Implementasi efek tambahan memerlukan model/provider, landmark atau
+mask yang sesuai serta proof temporal/kualitas; enumeration Windows saja
+tidak menentukan parameter tersebut. Tidak ada perubahan source dari capture
+ini, dan proof native terdahulu tidak dinaikkan menjadi VERIFIED pascaservis.
+
 - [x] Operator: satu kontrol global `ai kamera on/off`; default ON tiap startx, kamera fisik dibuka hanya saat aplikasi memakai input. OFF gambar normal, bukan mematikan kamera.
 - [x] Pakai OpenCV/NumPy/FFmpeg existing, model PPHumanSeg pinned beserta license/SHA256. Pemrosesan CPU dua thread, bukan NPU; tidak memasang plugin OBS/NCNN.
 - [x] Native dependencies manifest132 entries; DKMS main/LTS dan UKI payload verify PASS tanpa upgrade kernel.
