@@ -1,577 +1,93 @@
-# Checklist fitur Zenbook UM3406GA
-
-Kamera AI: [Issue #46](https://github.com/Asyraf2003/arch-blueprint/issues/46) / draft [PR #47](https://github.com/Asyraf2003/arch-blueprint/pull/47). Kandidat selfie CPU + antrean frame terbaru sudah live; uji operator latensi/kualitas belum selesai. Mic [Issue #40](https://github.com/Asyraf2003/arch-blueprint/issues/40) dibuka kembali untuk kualitas WhatsApp/latensi serta perbedaan headset. Detail terbaru di bawah; proof model sebelumnya adalah histori.
-
-Keyboard auto: [Issue #43](https://github.com/Asyraf2003/arch-blueprint/issues/43) / [PR #45](https://github.com/Asyraf2003/arch-blueprint/pull/45). Gestur: [Issue #42](https://github.com/Asyraf2003/arch-blueprint/issues/42) / [PR #44](https://github.com/Asyraf2003/arch-blueprint/pull/44).
-
-AI mic: [Issue #40](https://github.com/Asyraf2003/arch-blueprint/issues/40) / [PR #41](https://github.com/Asyraf2003/arch-blueprint/pull/41). NumberPad docs: [Issue #38](https://github.com/Asyraf2003/arch-blueprint/issues/38) / [PR #39](https://github.com/Asyraf2003/arch-blueprint/pull/39).
-
-Night Light: [Issue #36](https://github.com/Asyraf2003/arch-blueprint/issues/36) / [PR #37](https://github.com/Asyraf2003/arch-blueprint/pull/37).
-
-BAT: [Issue #32](https://github.com/Asyraf2003/arch-blueprint/issues/32) / [PR #33](https://github.com/Asyraf2003/arch-blueprint/pull/33). EPP: [Issue #34](https://github.com/Asyraf2003/arch-blueprint/issues/34) / [PR #35](https://github.com/Asyraf2003/arch-blueprint/pull/35).
-
-Issue utama: [#27](https://github.com/Asyraf2003/arch-blueprint/issues/27). Wallpaper: [PR #28](https://github.com/Asyraf2003/arch-blueprint/pull/28). Kandidat keyboard [Issue #29](https://github.com/Asyraf2003/arch-blueprint/issues/29) / PR #30 dibatalkan atas keputusan operator: shortcut existing sudah cukup.
-
-## Cara kerja yang disepakati
-
-- Sebelum mengimplementasikan fitur baru, jelaskan fungsinya dan tanyakan CLI/perilaku yang diinginkan operator. Nama, on/off/start/preset dan arti tiap perintah ditentukan operator; jangan membuat keputusan UX itu sendiri.
-- Jika fungsi sudah tersedia di Fn/Fx atau rc.xml, cukup dokumentasikan shortcut dan fungsinya di bagian atas helpme. Jangan tambah wrapper untuk menyeragamkan arsitektur; CLI lama yang sudah GREEN tetap dipertahankan.
-- Jalankan checklist terus, bukan hanya satu contoh domain. Contoh audio/Dolby dari operator bukan keputusan untuk memprioritaskan audio. Saat satu keputusan menunggu jawaban, lanjutkan analisis/proof independen lain; hentikan hanya cabang yang bergantung padanya. Buat handoff ketika kapasitas sesi menipis.
-- Satu fitur diimplementasikan dalam satu iterasi yang bisa diuji.
-- Sesudah implementasi, berikan langkah uji A/B/C dan tunggu hasil operator.
-- Sambil menunggu, analisis fitur independen berikutnya boleh berjalan.
-- Bila gagal, kembali ke fitur yang gagal dan perbaiki sebelum melanjutkan implementasi.
-- GREEN memerlukan proof sesuai risiko, termasuk konfirmasi operator untuk perilaku visual/audio.
-- Tambahkan fitur ke bagian paling bawah `helpme` hanya sesudah operator mengonfirmasi berhasil. Jangan hapus atau ubah bagian lama.
-- Semua perubahan blueprint dicatat melalui Issue, branch, commit/push dan PR di `Asyraf2003/arch-blueprint`. Jangan merge otomatis.
-- CLI pengguna berada di `~/bin`. Konfigurasi sistem tetap memakai lokasi native Linux. Jangan membuat framework atau service bila primitive yang ada cukup.
-- Existing GREEN dan seluruh semantik `bat`, `vol`, `mic`, `light`, `wifi`, `bt`, serta CLI lain tetap kontrak.
-- Jika interface/backend tidak ada, laporkan `UNAVAILABLE` beserta sebab dan exit nonzero. Jangan menganggap command sukses sebagai proof perilaku.
-- Pisahkan hardware tersedia, pemrosesan CPU/GPU, dan workload yang benar-benar terbukti memakai NPU.
-
-Keputusan wallpaper terbaru: cukup `wp on` dan `wp off`, tanpa subcommand status atau preset kedua. Tanpa argumen menampilkan petunjuk. Gambar gunung tampil utuh tanpa crop; ruang sisa hitam. Media dipindahkan dari Downloads ke `~/bin/.wp/`. Sesudah operator menyatakan berhasil, kebijakan startup diperjelas: **setiap startx otomatis wp on**. Off berlaku untuk sesi berjalan, bukan preferensi yang bertahan melewati startx.
-
-## Sumber dan batas bukti
-
-- `Asyraf2003/pc`, commit `6afe0e2`, direktori [pc/zenbook-um3406ga](https://github.com/Asyraf2003/pc/tree/main/pc/zenbook-um3406ga): capability map, capability/feature-stack/OEM captures 25 September 2026, audio/touchpad, post-service, OLED Care 26 September, raw OLED dan kedua ICC.
-- `PROJECT_DOCTRINE.md`, `AGENTS.md`, `CURRENT_STATE.md`, desired payload, `~/bin`, dan konfigurasi Openbox aktual.
-- Matriks `docs/26-hardware-feature-parity.md` di branch `feat/zenbook-reconstruction-installer` adalah referensi historis. Bukti main terbaru dan live yang relevan lebih tinggi.
-- Main lokal saat pemetaan: `f69179c` (13 Oktober); remote main melalui konektor: `3457974`. Commit screenshot lokal tidak termasuk scope wallpaper.
-- Status hardware yang sudah tersimpan tidak ditemukan ulang tanpa alasan. Saat pemetaan awal namespace belum dapat membuka X11/device nodes. Sesi implementasi kemudian mendapat akses native; proof terbaru mengalahkan batas namespace historis ini.
-- Pada pemetaan awal, idle actual adalah 10/30 dan checkpoint historis 3/10. Operator kemudian menetapkan default boot 3/30, dengan limit 100% dan balanced. Implementasi/proof terbaru dicatat pada Issue #32; snapshot lama tidak mengalahkan pilihan operator ini.
-- Threshold terbaca 100%, platform profile balanced, kernel `7.2.9-arch1-1` saat pemetaan. Setter `bat` tidak dengan sendirinya membuktikan replay threshold/profile setelah reboot.
-- Raw OLED menyimpan `ShiftInterval=200`. Analisis binary hash-pinned membuktikan200detik, radius awal wallpaper/ikon1px dan tabel FSE sembilan posisi ±1px. Ini proof statis, bukan trace Windows. Versi Arch memakai60detik pilihan operator dan Picom untuk menggeser seluruh eDP-1, setelah jalur RandR ditolak karena kedip. Operator menerima uji Picom tanpa kedip. Lihat [analisis lengkap](33-asus-oled-pixel-shift.md).
-- ICC `UM3406GA_1002_834C420D_CMDEF.icm` dan `ASUS_DisplayP3.icm` cocok dengan identitas panel tersimpan. Tag P3 memuat `MHC2`; pemeriksaan tidak menemukan `vcgt`. File profil saja tidak membuktikan gamut clamp desktop atau Splendid.
-- UMA live tersedia di `card1/device/uma`: indeks 0=512 MB, 1=1 GB, 2=2 GB, 3=4 GB, 4=6 GB; baseline awal current=0 dan VRAM=536870912 byte. Request1GB sempat teramati tetapi belum efektif; operator sempat kembali512MiB lalu memperjelas pilihan final1GB (`vram 2`). Request indeks1/1GB diterima, aktif512MiB; proof efektif setelah boot masih pending.
-- Beberapa bagian capture Windows berisi error pencarian service/task. Tidak adanya hasil pada bagian error tidak membuktikan fitur tidak ada.
-
-## Matriks lengkap
-
-Status: **G** sudah bekerja dengan proof tersimpan; **H** hardware/interface tersedia, fitur belum diterapkan; **U** bisa dibuat di userspace; **V** butuh verifikasi yang menentukan keputusan; **X** belum ada padanan aman pada stack ini; **N** tidak relevan. Status gabungan berarti cakupan proof berbeda. Prioritas 1=awal, 2=berikut, 3=sesuai kebutuhan, —=pertahankan/tidak dibuat.
-
-| FITUR WINDOWS | BUKTI WINDOWS | KONDISI ARCH | MEKANISME LINUX | CLI USULAN | GAP | RISIKO | PRIORITAS |
-|---|---|---|---|---|---|---|---|
-| Battery Care | UI limit 80% | G threshold dan bat | BAT0 charge_control_end_threshold | bat desk/mobile/full/40..100 existing | Replay boot belum terbukti dari setter | Rendah | — |
-| Instant Full-Charge 24 jam | UI kembali ke Care setelah 24 jam | N untuk workflow operator saat ini | Manual threshold bat existing | Tidak dibuat CLI/timer baru | Operator memilih sintaks bat existing dan reset default saat boot | Rendah | — |
-| Fan/power profile | Whisper/Standard/Performance | G quiet/balanced/performance | platform_profile | bat 1/2/3 existing | Tidak membuktikan kurva manual/sync EPP | Rendah | — |
-| AMD EPP | Windows power policy, AMD PMF | G native readback + operator berhasil | cpufreq EPP runtime, 12 policy | epp 1/2/3 | Tidak menyimpan preset boot; bukan benchmark efisiensi | Rendah–sedang | 2 selesai |
-| Idle display/suspend | Windows power settings | G bat runtime; default boot 3/30 | DPMS/xprintidle/systemctl | Sintaks titik bat existing | Reboot nyata dan behavioral wait/resume pending | Sedang | — |
-| Sleep Assistant | Modern Standby ke hibernate | V s2idle; belum ada swap aktif; resume=0:0 | Pengukuran drain; suspend-then-hibernate bila perlu | sleepp on/off belum diputuskan | Kebutuhan drain, storage/resume dan recovery boot belum siap | Tinggi | 3 tertunda |
-| GPU memory allocation | UI alokasi shared GPU diamati | G native1GB MATCH + VERIFIED_AFTER_BOOT | amdgpu uma/carveout + effective VRAM accounting | vram 1/2/3/4/5 | Operator memilih1GB; postboot native PASS, helpme acceptance terpisah | Tinggi | 3 aktif |
-| AMD NPU | 1022:17f0, VitisAI, Studio Effects | H amdxdna/accel exposed | Runtime/model XDNA yang cocok | npu bila ada workload | Hasil benar + bukti accelerator dipakai | Sedang–tinggi | 3 |
-| Brightness | Kontrol Windows | G light/OSD | brightnessctl amdgpu_bl1 | light existing | Persen driver bukan nits/flicker | Rendah | — |
-| OLED display-off | OLED Care | G DPMS baseline | Owner bat existing | bat existing | Proof sesi aktual | Rendah | — |
-| Pixel Shift | Binary1.0.21.0/hash cocok:200detik, radius1px, wallpaper/ikon dan allowlist | G Picom9posisi/piksel/startup/recovery native; operator tanpa kedip | API Picom XRender, seluruh eDP-1;60detik pilihan operator; kedua mode PC | oled status / off / on / test | Resume/reboot fisik dan umur panel belum diukur; cursor hardware tetap; compositor punya biaya rendering | Sedang | 3 permanen |
-| Pixel Refresh | UI >30 menit; SCR/INF | X padanan aman belum terbukti | Pertahankan DPMS | UNAVAILABLE | Screensaver bukan proof kompensasi panel | Sedang | — |
-| Flicker-Free Dimming | Slider MyASUS tersendiri | X | Brightness/gamma bukan proof ekuivalen | UNAVAILABLE | Interface dan pengukuran panel | Sedang | — |
-| Color gamut | Selector + ICC tersimpan | V | ICC-aware apps/pipeline warna | warna 1..N | ICC bukan otomatis global gamut clamp | Sedang | 3 |
-| Splendid Normal/Vivid | UI dan MyASUS_Splendid | V | Transform warna tervalidasi | warna 1/2 | Tuning ASUS belum diketahui | Sedang | 3 |
-| Eye Care/manual temperature | UI diamati | G filter hangat Linux diterima operator | Redshift/RandR CPU display LUT | malam on/off | Bukan tuning Splendid OEM; jangan tumpuk owner ICC | Rendah–sedang | 2 selesai |
-| E-Reading | UI grayscale | G native CTM/gamma/operator “berhasil, nyaman” | RandR native CTM, no compositor change | baca on/off | Next-startx/resume belum diklaim; custom CTM/clone refused | Sedang | 3 selesai runtime |
-| Target Mode | Window aktif normal, area lain redup | G native + operator A/B/C berhasil | X11 XShape overlay + Picom on-demand | fokus on/off | Default OFF; extended session/suspend belum diuji | Sedang | 3 selesai runtime |
-| HDR | Spesifikasi panel UM3406GA | X desktop Openbox/Xorg sekarang | Jalur display HDR berbeda | UNAVAILABLE pada sesi ini | Perubahan stack perlu keputusan terpisah | Tinggi | — |
-| Refresh rate/resolusi | 1920x1200 60Hz capture | G active eDP-1 1920x1200 60.00Hz | RandR/EDID existing | Tidak perlu wrapper untuk mode yang sudah benar | Tidak ada 120Hz yang ditawarkan; monitor eksternal tetap terpisah | Rendah–sedang | — |
-| Night Light | Quick Settings | G runtime diterima; V startup/jam/resume nyata | Native Redshift clock + RandR | malam on/off/auto | Startup, pergantian jam nyata dan resume pending | Rendah–sedang | 2 selesai runtime |
-| Wallpaper | Wallpaper/raw path tersimpan | G runtime dikonfirmasi operator | feh existing | wp on/off | Auto-on dikonfigurasi; observasi startx berikutnya belum dilaporkan | Rendah | 1 selesai |
-| Speaker/mic dasar | ALC294, Cirrus, array mic | G playback + record/playback | PipeWire/WirePlumber/firmware | vol/mic existing | Bukan Dolby/AI PASS | Rendah | — |
-| AI mic noise cancellation | MyASUS/intelliGo | G awal OBS; G native BT follow; V kualitas WhatsApp terbaru | RNNoise/PipeWire CPU + native WP smart filter | ai mic on/off | Mono AZ15/demand/release/idle hotplug PASS; kualitas call/reboot masih perlu uji | Sedang | 2 aktif regresi |
-| AI speaker cancellation | UI MyASUS | U | DSP output CPU | ai speaker on/off | Speech/music; bukan peredam ruangan | Sedang | 3 |
-| Dolby Atmos OEM | XML DAX3 exact ALC294/subsys10431584 | X renderer OEM; tuning speaker sedang dianalisis | Port parameter ke PipeWire, bukan renderer Atmos | audio on/off | Validasi konversi dan kualitas operator | Sedang | 2 |
-| Tuning speaker OEM | XML Dolby unit ini, bukan preset generik | G native + operator speaker A/B accepted | PipeWire/LSP port OEM correction/dynamics | audio on/off | Physical jack C masih menyusul; bukan Atmos renderer | Sedang | 2 selesai runtime |
-| Volume enhancement | DSP Windows; mode spesifik belum pasti | U | Compressor/loudness/limiter | audio jelas on/off | Headroom/clipping; vol tetap <=100% | Sedang | 3 |
-| RGB/IR camera | Dua fungsi UVC | G RGB FullHD; V Howdy setelah policy | UVC/private RGB broker; IR root | ai kamera on/off untuk efek RGB | Kamera fisik privat; autentikasi IR perlu proof terpisah | Sedang | 2 aktif |
-| Windows Hello/Howdy | Hello face device | G ownership PAM/config | Existing Howdy | howdy existing | Fresh enrollment/auth/fallback proof terpisah | Tinggi bila PAM berubah | — |
-| Background blur/portrait | Studio Effects diamati | G single-app native awal; V kandidat latensi/visual baru | OpenCV CPU/MediaPipe Selfie landscape + v4l2loopback | ai kamera on/off | Model lebih cepat + frame terbaru deployed; uji call/visual/konkurensi belum GREEN; bukan NPU | Sedang | 2 aktif |
-| Automatic framing | Studio Effects diamati | U | Face tracking/crop CPU/GPU | Belum dipilih | Provider, jitter dan kualitas framing | Sedang | 3 |
-| Eye contact | Studio Effects diamati | V | Model gaze correction belum dipilih | UNAVAILABLE sementara | Runtime, lisensi, kualitas, performa | Sedang–tinggi | 3 |
-| Studio Effects paket Microsoft | Device/driver/VitisAI | X paket tidak terporting | Nilai efek satu per satu | ai menu kapabilitas | Bukan satu switch universal | Sedang | — |
-| Privacy shutter | Spesifikasi ASUS | N penutup fisik manual | Tidak dapat digeser software | Info saja | Efek off bukan hardware kamera off | Rendah | — |
-| Touchpad dasar | ASUP1415 Precision Touchpad | G tap/accel 0.7 CLOSED | Existing libinput/Xorg | Existing | Jangan dibuat ulang | Rendah | — |
-| Touchpad toggle | MyASUS lock/unlock | N operator tidak membutuhkan | Existing touchpad/NumberPad dipertahankan | Tidak dibuat | Operator memilih lewatkan | Rendah | — |
-| NumberPad | OEM filter/service/hardware | G protocol/UX/reboot CLOSED | Existing driver/custom policy | Existing corner UX | CLI toggle hanya bila interface terbukti | Sedang | — |
-| Gestures | Precision Touchpad | G runtime3/4jari diterima; V restart sesi | Existing Touchégg/Openbox | Tanpa CLI baru; shortcut helpme | Observasi next-startx persistence terpisah | Rendah–sedang | 2 selesai runtime |
-| Fn Lock | UI MyASUS | V no checked sysfs fnlock | Firmware/interface native bila ada | UNAVAILABLE sementara | Tidak memaksa ACPI | Sedang | 3 |
-| Keyboard backlight manual | UI/Fn firmware | G F4 + LED 0..3 + OSD | Firmware dan watcher existing | Tidak ada wrapper baru; dokumentasi F4 | Operator menolak kbd karena redundan; kandidat dihapus | Rendah | — |
-| ALS | Sensor ambient untuk keyboard | G pembacaan/scaling native; V respons lingkungan | IIO (raw+offset)×scale | Internal kbd | Ambang10/30lux perlu uji kenyamanan | Rendah | 2 |
-| Auto keyboard backlight | Gelap terang + AC/baterai | G runtime diterima; V startx/resume | IIO/LED + hysteresis + F4 override | kbd on/off | Startx/resume nyata; tidak menyalin timeout/AC OEM | Sedang | 2 selesai runtime |
-| Keyboard timeout | UI sleep timeout | G fixtures/native/operator “ok bisa” | Existing kbd + native XInput2 typing-only idle | kbd on/off existing | Reboot/resume extended observation belum diklaim | Sedang | 3 selesai runtime |
-| Hotkeys/media/OSD | ASUS Optimization/OSD | G canonical bindings/watcher | Openbox/playerctl/Dunst | Existing | Tidak perlu service OEM | Rendah | — |
-| Wi-Fi/6E | MT7922, tiga band | G driver/network workflow | Existing NetworkManager | wifi existing | Linux 6GHz channel/throughput belum proof | Rendah | — |
-| Wi-Fi SmartConnect | Prioritas known router/hotspot | G runtime lokasi/Internet diterima; V lifecycle lanjut | libnm scan/activate/connectivity + bounded timer | Tanpa CLI baru; otomatis | Actual failure/hotspot-ON/reboot tetap terpisah | Sedang | 3 selesai runtime |
-| TaskFirst | Prioritas workload | U | tc/qdisc/classification | qos on/off/1..N | Bottleneck/use case dan manfaat terukur | Sedang–tinggi | 3 |
-| Mobile hotspot | UI tersedia; legacy Hosted Network No | G AP/DHCP/internet diterima; V OFF-ON C | NM shared + owned AP + scoped Docker USER rules | hotspot on/off | Internet fix diterima; OFF-ON C/5GHz/Ethernet/resume terpisah | Sedang | 3 aktif |
-| Cast/Wireless Display | Driver Windows melaporkan supported | V | Miracast userspace candidate | cast on/off | P2P/capture/encoder/receiver nyata | Sedang | 3 |
-| Bluetooth | Controller tersedia | G boot daemon, radio manual OFF | Existing BlueZ/rfkill | bt existing | Jangan auto-on | Rendah | — |
-| Airplane mode | Quick Settings | N operator tidak perlu wrapper | wifi/bt existing | Tidak dibuat | Operator memilih wifi/bt sudah cukup | Rendah | — |
-| USB4 | Host/router Windows, specs ASUS | G host/security=user | Native kernel USB-C/Thunderbolt | usb4 bila diperlukan | Dock/auth/throughput nyata | Sedang | 3 |
-| External display | Project UI dan port | H HDMI/DP/eDP | RandR | layar 1..3 | Mode, hotplug, restore saat lepas | Sedang | 2 |
-| File/Nearby sharing | UI; ASUS Switch | U cloud existing, peer belum | ds/rclone existing; SFTP/LAN bila perlu | ds existing, kirim opsional | Peer/auth/protokol/arah | Sedang | 3 |
-| ScreenXpert window UX | Model mencantumkan app | G/U tiling/switch/desktop existing | Openbox/wmctrl | Existing shortcuts | Subfitur spesifik belum dibuktikan | Rendah | — |
-| ScreenPad/Duo | Tidak terbukti pada unit | N NumberPad bukan ScreenPad | Tidak ada | Tidak dibuat | Jangan menyalin fitur model lain | — | — |
-| GlideX | Model mencantumkan app | V | Provider berbagi layar sesuai peer | Belum dipilih | Android/iOS/PC, arah kontrol, audio/input | Sedang–tinggi | 3 |
-| System Diagnosis | Service/task tertangkap | G/U pc-health terbatas | Existing health probes | pc-health existing | Bukan diagnosis OEM lengkap/stress test | Rendah | — / 3 |
-| OEM Live Update | ASUS updater services | G/N package lifecycle Linux | Existing pacman/update pc | update pc existing | Firmware update terpisah | Tinggi untuk firmware | — |
-| ASUS Switch/Recovery | Service/cantuman OEM | N Windows workflow | Existing blueprint/private recovery | Existing reconstruction | Jangan membawa service Windows | — | — |
-| StoryCube | Model mencantumkan app | N/V kebutuhan AI organizer belum ada | Existing Thunar; AI hanya bila perlu | Tidak ditambah | Tidak mengasumsikan NPU dibutuhkan | Rendah–sedang | 3 |
-| GPU video encode/decode | Radeon/codec extensions | V driver/OBS tersedia | Mesa/VA-API per codec | gpu video bila perlu | Workload/kualitas/accelerator proof | Sedang | 3 |
-| Streaming DRM | Belum ada layanan spesifik terbukti | V browser tersedia | Provider CDM/browser | Tidak perlu wrapper | Login/lisensi/resolusi layanan | Rendah | 3 |
-| Live captions | Quick Settings | U | ASR lokal + audio capture | ai teks on/off | Bahasa/model/privacy/backend | Sedang | 3 |
-| Geolocation | Windows location; tanpa GPS teridentifikasi | V | Network provider bila perlu | Belum diperlukan | Bukan proof GNSS | Sedang | 3 |
-| Taskbar hide/transparency | OLED Care UI | N setup tanpa taskbar Windows | Tidak perlu dibuat | Tidak ada | Evaluasi jika panel ditambah | — | — |
-| Tru2Life/MUX/dGPU mode | Tidak terbukti pada unit | N | Tidak diusulkan | Tidak ada | Jangan wariskan fitur MyASUS umum | — | — |
-
-Referensi upstream: [ASUS UM3406GA specs](https://www.asus.com/ph/laptops/for-home/zenbook/asus-zenbook-14-oled-um3406/techspec/), [ASUS Device Settings](https://www.asus.com/support/faq/1045651/), [kernel UMA](https://www.kernel.org/doc/html/latest/gpu/amdgpu/driver-misc.html#uma-carveout), [AMD EPP](https://docs.kernel.org/admin-guide/pm/amd-pstate.html), [AMD NPU](https://docs.kernel.org/accel/amdxdna/amdnpu.html), [ICC](https://wiki.archlinux.org/title/ICC_profiles), [HDR](https://wiki.archlinux.org/title/HDR), [feh](https://man.finalrewind.org/1/feh/), [EasyEffects](https://github.com/wwmm/easyeffects), [NetworkManager](https://networkmanager.pages.freedesktop.org/NetworkManager/NetworkManager/nmcli.html), [Miracast](https://github.com/GNOME/gnome-network-displays/blob/master/README.md), [OBS virtual camera](https://obsproject.com/kb/virtual-camera-troubleshooting).
-
-## Checklist eksekusi
-
-- [x] Seluruh domain dipetakan dari bukti yang tersedia.
-- [x] Keputusan operator: wallpaper satu gambar, on/off saja, media di bin.
-- [x] WP: implementasi canonical + materialisasi CLI/media/autostart.
-- [x] WP: validasi syntax, failure tanpa false success, dan replay state terisolasi.
-- [x] WP A/B: operator melaporkan berhasil untuk wallpaper on/off; tampilan tanpa crop dan hitam diterima.
-- [x] WP: auto-on tiap startx dimaterialisasi sebagai `"$HOME/bin/wp" on &`; tidak menyimpan mode runtime lagi.
-- [ ] WP C: observasi setelah `wp off` → keluar sesi → `startx`: gambar harus otomatis ON. C lama (remember last choice) diganti oleh keputusan operator terbaru.
-- [x] WP: operator mengonfirmasi berhasil; bagian WALLPAPER ditambahkan paling bawah helpme tanpa mengubah output lama.
-- [x] Keyboard/media: gunakan F1 mute, F2/F3 volume, F4 lampu keyboard; operator mengonfirmasi kontrol sudah ada.
-- [x] Kandidat kbd dibatalkan; canonical/live command dihapus setelah identitas file cocok. Tidak ada perubahan Fn/rc.xml/OSD existing.
-- [x] F1–F4 didokumentasikan di bagian INPUT / MEDIA helpme; tidak menambahkan CLI baru.
-- [x] Display: xrandr membuktikan active eDP-1 1920x1200 60.00Hz; native current mode sesuai Windows reference.
-- [x] Operator menolak kebutuhan full24/timer baru: gunakan bat existing.
-- [x] BAT: default boot 100%, balanced, 3/30 diterapkan dalam bat existing; tanpa CLI/service/daemon baru.
-- [x] BAT: 10 tes terisolasi PASS untuk legacy args, boot change, same-boot persistence, concurrent init dan unavailable/failure recovery.
-- [x] BAT: live readback 100%/balanced/3/30, DPMS 180 detik enabled, canonical/live/receipt MATCH.
-- [x] BAT: operator melaporkan berhasil untuk uji status dan perubahan selama boot berjalan; helpme diperbarui sesudah konfirmasi.
-- [ ] BAT: observasi reboot nyata berikutnya; fixture boot-ID change bukan pengganti proof reboot operator.
-- [x] EPP: operator memilih angka 1/2/3 saja; tanpa on/off/status tambahan.
-- [x] EPP: canonical/live ~/bin/epp, 11 tes fixture PASS termasuk preflight dan rollback kegagalan sebagian.
-- [x] EPP: native preset 1 → 2 → 3 → 2 PASS pada seluruh 12 policy; governor dan platform profile tidak berubah.
-- [x] EPP: operator menjawab “bisa” setelah uji A/B/C; runtime diterima. CPU EPP ditambahkan paling bawah helpme, output lama tetap prefix utuh.
-- [x] Sleep Assistant: gap minimum dicatat — `/sys/power/state` freeze/mem/disk, mem_sleep hanya s2idle, swapon tanpa entri, resume=0:0. Kernel menyediakan hibernasi tetapi target storage/resume belum siap.
-- [ ] Sleep Assistant: tentukan kebutuhan dari drain s2idle; belum ada perubahan swap, boot atau sleep policy.
-- [x] Night Light/Eye Care: X11 xrandr tersedia; gamma 1.0:1.0:1.0 dan brightness 1.0. Tidak ada redshift/gammastep/xcalib/picom pada PATH, dan proses color manager yang diperiksa tidak berjalan.
-- [x] Night Light/Eye Care: operator menetapkan jadwal hangat 19:00–05:00, normal mulai 05:00. CLI on/off manual, auto untuk jadwal; startx memulai auto.
-- [x] Night Light/Eye Care: redshift 1.12-15 terpasang dan ditambah manifest native; CLI ~/bin/malam dan hook startup canonical/live sama.
-- [x] Night Light/Eye Care: 13 tes PASS; native dummy membuktikan 04/05/18/19/23 sesuai jadwal tanpa mengubah jam sistem/display.
-- [x] Night Light/Eye Care: native LUT berubah pada on dan seluruh LUT hash persis kembali pada off; auto/off restore juga tepat; auto berulang tidak menggandakan proses.
-- [x] Night Light/Eye Care: operator menjawab “berhasil” pada A/B/C; bagian baru ditambah paling bawah helpme, output lama tetap prefix utuh.
-- [ ] Night Light/Eye Care: observasi startx, pergantian jam nyata dan suspend/resume berikutnya; jangan menyamakan dummy-clock proof dengan observasi itu.
-- [x] NumberPad: operator menjelaskan sudut kanan tahan~1s ON, kiri ketuk terang biasa/max, kanan ketuk OFF; didokumentasikan di INPUT / MEDIA helpme. Driver/UX existing tidak diubah (Issue #38).
-- [x] Touchpad pointer toggle: akhirnya ditolak operator; tidak membuat wrapper pad.
-- [x] AI mic: nama dipilih `ai mic on/off`; operator ingin panduan uji OBS.
-- [x] AI mic: operator memilih ON mengganti default sistem ke Mic AI, OFF memulihkan default sebelumnya.
-- [x] AI mic: canonical/live ~/bin/ai,15 fixture PASS untuk routing, partial failure, default preference, gain/mute, PID/boot identity dan interrupted setup.
-- [x] AI mic: native RNNoise library loaded di client PipeWire; ON/OFF dan idempotence PASS. Capture sementara ke null dipindahkan fisik→AI→fisik; default speaker/kamera dan gain fisik tidak berubah.
-- [x] AI mic: existing mic37/mute/unmute dan initial-muted path native PASS; source volume manual tidak direset oleh ON yang idempotent.
-- [x] AI mic: default-source dipersistenkan oleh WirePlumber, sehingga receipt undo disimpan di user state (bukan preferensi auto-on). Cookie + boot ID + PID/starttime mencegah target stale/reused.
-- [x] AI mic: operator menjawab “ai nya berhasil” setelah pertanyaan OBS A/B; runtime diterima. AI MICROPHONE ditambahkan paling bawah helpme dengan output lama sebagai prefix utuh.
-- [ ] AI mic: observasi reboot/PipeWire restart nyata dan recovery masih pending; fixture bukan pengganti observasi itu.
-
-## Kontrak rekonstruksi dan recovery wallpaper
-
-CLI canonical: `desired/host/zenbook/bin/wp` → `~/bin/wp`.
-Media canonical: `desired/host/zenbook/wallpaper/` → `~/bin/.wp/`.
-Tidak ada preferensi on/off persisten atau daemon wallpaper. Openbox memanggil `wp on` setiap awal sesi. File mode dari versi awal tidak lagi dibaca. `wp` tanpa argumen menampilkan petunjuk saja; tidak ada subcommand `status` atau preset kedua.
-
-Apply/verify/rollback memakai reconciler wallpaper di repo. Apply mematerialisasi CLI, dua media, Openbox autostart dan helpme yang sudah diterima, tanpa memaksa pergantian wallpaper sesi yang sedang terbuka. Operator menjalankan `wp on` untuk proof pertama. Kegagalan X11/asset mengembalikan UNAVAILABLE/nonzero, bukan sukses. `off` menetapkan root background hitam, tidak mematikan monitor, DPMS, atau aplikasi.
-
-```bash
-bash desired/host/zenbook/wallpaper/reconcile.sh apply
-bash desired/host/zenbook/wallpaper/reconcile.sh verify
-bash desired/host/zenbook/wallpaper/reconcile.sh rollback BACKUP
-```
-
-Bukti implementasi 15 Oktober: apply/verify file dan mode PASS; feh membaca JPEG 1920x1080 dan black PPM. Versi awal lolos isolated failure/recovery smoke. Setelah policy auto-on dipilih, smoke diulang untuk uncropped on, black off, no saved state, provider/DISPLAY failure, argumen status ditolak, hook startup on dan output helpme lama tetap prefix utuh. Operator menjawab "berhasil, catat di helpme, usahakan ini auto on pas startx yaa". Runtime A/B GREEN; jangan mengklaim observasi startx berikutnya sudah dilakukan. Suite CLI lama 19/21 PASS: dua kegagalan Bash integration berasal dari file baseline yang tidak berubah; semua tes audio/brightness PASS. Detail checkpoint dan lokasi backup ada di CURRENT_STATE.
-
-Recovery menyimpan autostart dan file yang disentuh sebelum apply. Rollback menolak jika file deployment sudah diubah lagi sesudah apply, sehingga perubahan operator berikutnya tidak tertimpa. Gambar asli hanya dipindahkan sesudah canonical/live hash cocok.
-
-Setiap fitur berikut harus mencatat owner, persistensi boot/session/resume, apply, proof, disable/restore dan recovery sesuai risiko. UMA perlu reboot proof; hibernasi perlu storage/resume recovery; PAM perlu password fallback. Jangan membangun lifecycle global baru.
-
-## Analisis berikutnya
-
-Keyboard manual CLOSED melalui fungsi existing, bukan wrapper. Operator menyatakan F4 sudah mengendalikan backlight dan F1/F2/F3 mengendalikan volume. Kandidat kbd ditarik; hanya dokumentasi shortcut ditambah. Perintah lama vol/mic/light dan OSD tetap dipertahankan sesuai GREEN contract.
-
-Sesi sekarang memiliki akses X11/PipeWire setelah permission berubah. Probe minimum baru menutup gap active display: eDP-1 primary 1920x1200 60.00Hz; DPMS Off=600 dan enabled, cocok dengan config 10 menit. PipeWire 1.6.9 aktif: default sink 57 dan source 58, keduanya Ryzen HD Audio Controller Analog Stereo; tidak ada filter aktif. ID node adalah runtime/generated dan tidak boleh di-hardcode. System Touchégg active; user unit inactive memang bukan daemon owner-nya. Proof gestures 4 jari tetap membutuhkan operator, bukan sekadar service aktif.
-
-Keputusan operator untuk domain berikut: tidak butuh Instant Full-Charge/timer baru. Gunakan bat yang sudah ada (profile, persen, .N dan ..N); saat PC dinyalakan kembali, default adalah 100%, balanced, display-off 3 menit dan suspend 30 menit. Implementasi boot-lifecycle memakai owner bat existing dan mempertahankan perubahan manual dalam boot yang sama. Tidak ada public CLI baru, full24 timer atau power-manager baru.
-
-Implementasi bat memakai kernel boot ID dan receipt generated `~/.local/state/arch-blueprint/bat/initialized-boot`, dengan flock singkat untuk mencegah inisialisasi ganda. Defaults diterapkan pada bat pertama / existing Openbox idle-daemon setelah boot. Bukan klaim perubahan sebelum login. Tidak reset saat restart startx atau suspend/resume dengan boot ID yang sama. Preflight interfaces, readback threshold/profile, atomic idle config/receipt, dan recovery saat gagal disertai exit nonzero. Rekonstruksi cukup materialisasi bat melalui workflow existing; receipt bukan payload Git. Recovery: salinan bat/config dan nilai native sebelum apply disimpan pada path checkpoint di CURRENT_STATE. Bila rollback diperlukan, restore script/config/nilai native dan DPMS dari snapshot; jangan menimpa perubahan manual yang lebih baru tanpa review.
-
-EPP diimplementasikan sesuai pilihan angka saja: `epp 1` = power, `epp 2` = balance_performance, `epp 3` = performance. Tanpa argumen membaca nilai seluruh policy, menampilkan MIXED bila berbeda, lalu pilihan/contoh. `on`, `off` dan `status` bukan subcommand. Ini preference CPU, bukan pengukuran konsumsi/performa atau workload NPU.
-
-Owner runtime adalah native amd-pstate-epp. Tidak ada governor/platform-profile write, paket, service, autostart atau preset boot baru. State lock singkat di XDG_RUNTIME_DIR (fallback cache) hanya menyerialkan penulis CLI, bukan preferensi tersimpan. Reboot/resume/reinisialisasi driver dapat mengembalikan policy kernel; baca `epp` untuk nilai aktual, tanpa klaim persistence yang belum diuji. Manager power-profiles-daemon/tlp/tuned/auto-cpufreq tidak active saat apply; bila kelak dipakai, kepemilikan preference perlu ditinjau.
-
-Apply: materialisasi `desired/host/zenbook/bin/epp` ke `~/bin/epp` mode 0755 melalui workflow CLI existing. Preflight semua policy/driver/choices/governor sebelum menulis; snapshot nilai, write, readback seluruh policy. Kegagalan/interrupt mencoba mengembalikan nilai sebelumnya; RECOVERY_FAILED menunjukkan rollback belum berhasil, bukan sukses. Tidak ada service privilege baru; menggunakan sudo -n/tee existing. Verify: `epp` read-only dan preset 1/2/3 pada seluruh policy; jangan menyimpulkan efisiensi baterai hanya dari readback.
-
-Proof 15 Oktober: 11 fixture PASS; live 1/2/3/2 seluruh 12 policy PASS dan governor powersave/platform profile tidak berubah. Dikembalikan ke balance_performance. Snapshot native sebelum apply dan proof lokal ada di `/home/asyraf/.local/state/arch-blueprint/epp-deploy.9hs4j41r`; command sebelumnya absent. Recovery runtime host ini: `epp 2` mengembalikan semua policy ke baseline yang disnapshot. Untuk membatalkan deployment, restore revision canonical sebelumnya dan hapus live epp hanya setelah cocok dengan versi yang dibatalkan, lalu refresh receipt. Menghapus script saja tidak membalik nilai kernel saat itu. Operator menjawab “bisa” pada uji A/B/C; runtime diterima dan bagian CPU EPP ditambahkan paling bawah helpme. Backup helpme sebelum append: `/home/asyraf/.local/state/arch-blueprint/helpme-epp.mne6jrmn`. Output lama dibuktikan tetap prefix utuh; canonical/live sama.
-
-Catatan rekonstruksi: perubahan screenshot yang sudah ada di canonical lokal f69179c dipertahankan tanpa perubahan setelah terbukti sama dengan live ss; remote main belum memuatnya. Ini menutup mismatch batch sebelum receipt diperbarui, bukan implementasi ulang screenshot. Worktree baru `~/projects/arch-blueprint-features` mengikuti parent commit GitHub yang benar; worktree maintenance `arch-blueprint-main` dikembalikan ke cabang main aslinya tanpa menyentuh untracked files.
-
-Analisis mic terdahulu sudah menemukan primitive terpasang: `/usr/share/pipewire/filter-chain/source-rnnoise.conf` dan `/usr/lib/ladspa/librnnoise_ladspa.so`. EasyEffects 8.3.0 juga punya service-mode/preset. Ini bukti untuk dipakai kelak saat domain audio mencapai giliran checklist, bukan alasan mendahulukannya. Tidak ada konfigurasi/filter audio yang diubah dan tidak ada klaim NPU. Artefak Dolby Windows tetap reference, bukan runtime Linux yang sudah terbukti.
-
-
-Sleep Assistant tetap gap prioritas 3: disk sleep capability saja tidak membuktikan hibernasi aman atau drain s2idle bermasalah. Tidak mengalokasikan swap atau mengubah UKI/resume tanpa kebutuhan dan proof recovery yang dipilih operator. Drain perlu pengamatan sesi sleep nyata; tidak dibuat daemon monitoring baru.
-
-Night Light/Eye Care kini runtime diterima operator, dengan satu owner Redshift/RandR. Scalar gamma xrandr bukan proof gamut clamp, tuning Splendid, flicker-free atau kompensasi OLED. Jangan menumpuk dengan loader ICC/transform lain; sumber ICC Windows tetap reference dan tidak diganti.
-
-
-Backend Night Light terpilih: paket native [Redshift](https://archlinux.org/packages/extra/x86_64/redshift/) memakai RandR. [Konfigurasi upstream](https://github.com/jonls/redshift/blob/master/redshift.conf.sample) menyediakan dawn-time/dusk-time; [backend RandR](https://github.com/jonls/redshift/blob/master/src/gamma-randr.c) menyimpan ramp awal dan [loop utama](https://github.com/jonls/redshift/blob/master/src/redshift.c) memulihkannya ketika berhenti normal. Ini menyediakan jadwal tanpa timer/service tambahan dan tanpa menulis ulang algoritma temperatur. Native package 1.12-15 sudah diterapkan. CLI menolak owner redshift/gammastep/xiccd lain, memakai PID+starttime+command untuk menghindari PID reuse dan tidak memakai SIGKILL. Receipt yang prosesnya hilang tidak diakui sukses; recovery aman ialah memulai ulang sesi X. Angka gamma dari xrandr saja tidak dipakai sebagai proof restore LUT utuh.
-
-EPP diterima operator dan PR #35 siap review, tanpa merge. GitHub native-controls, contracts dan GitGuardian PASS pada checkpoint penerimaan. Bat reboot dan wallpaper startx tetap pending sebagai proof terpisah.
-
-
-## Lifecycle dan proof Night Light
-
-`desired/host/zenbook/bin/malam` → `~/bin/malam` mode 0755. Dependency native `redshift` tercatat di `packages/native.txt`; canonical autostart menambahkan `"$HOME/bin/malam" auto &` tanpa mengubah shortcut/CLI lain. CLI menghasilkan config Redshift dan owner/log/lock hanya di `$XDG_RUNTIME_DIR/arch-blueprint/malam-*`; generated runtime bukan payload Git. Tidak ada konfigurasi temperatur atau mode manual yang disimpan lintas boot. Setiap startx memulai AUTO, manual ON/OFF mengganti mode sampai command berikutnya atau sesi X baru. Mode AUTO membaca jam lokal terus melalui loop bawaan Redshift, bukan hanya saat CLI dipanggil. Warm 4500K adalah target software, bukan pengukuran fisik panel.
-
-Apply rekonstruksi: install native manifest lewat workflow paket existing, materialisasi CLI lewat workflow ~/bin existing, lalu canonical Openbox autostart. Dependency belum tersedia/akses X11 gagal/owner konflik menghasilkan UNAVAILABLE nonzero, tidak pura-pura aktif. CLI belum ditambah ke helpme sebelum operator menjawab berhasil. Query `malam` menampilkan mode/pilihan; on/off/auto saja, tanpa framework status baru.
-
-Proof lokal 15 Oktober: 13 fixture/native dummy PASS. Dummy memvalidasi periode malam pada04/19/23 dan normal pada05/18 menggunakan TZ hanya untuk proses dummy, tanpa mengganti jam host. Live on mengubah LUT; off mengembalikan hash seluruh ramp CRTC persis sama dengan snapshot. Auto/off restore tepat dan auto berulang memakai PID yang sama. Pembaca `tests/x11-gamma-proof.py` hanya membaca LUT melalui libX11/libXrandr. Operator menjawab “berhasil”; helpme ditambah sesudahnya. Canonical/live/receipt final MATCH `sha256:629d484c1099f6057a63c21f9c07630883b3d4d7ccbf54039375b287466b3dff`.
-
-Recovery snapshot: `/home/asyraf/.local/state/arch-blueprint/malam-deploy.nnmwpx0q` berisi autostart/helpme sebelum perubahan, identitas CLI sebelumnya absent, hash LUT sebelum, native proof dan hash file deployment. Recovery normal: `malam off` meminta Redshift berhenti dengan SIGTERM dan memulihkan ramp awal. Jika proses crash/hilang, CLI menolak reset buta dan meminta restart sesi X. Rollback file hanya sesudah hash cocok dengan deployment atau drift di-review: restore autostart/helpme dari snapshot, hapus live malam bila masih versi deployment, restore revision canonical sebelumnya, refresh receipt. Jangan memulihkan snapshot helpme di atas tambahan fitur yang lebih baru. Paket redshift lifecycle tetap milik pacman; jangan otomatis menghapus dependency milik fitur lain. Startx/jam nyata/resume tetap pending, bukan GREEN dari fixture.
-
-## Persentase persiapan (perkiraan, 15 Oktober)
-
-Sebelum Night Light: pemetaan100%; penerapan parity sekitar30% berdasarkan18 G murni dari61 baris relevan (68 total dikurangi7 N/N-V). Sebagian label G hanya hardware/topologi atau ownership; angka ini bukan bukti semua perilaku sudah selesai dan tidak dibobot menurut kesulitan. X tetap gap, tidak dihitung berhasil. Setelah Night Light/Eye Care diterima, dua baris fungsi hangat ini menjadi G runtime (sekitar33% dengan pembagi yang sama), tetapi startup/jam nyata/resume masih terbuka.
-
-Persiapan clone→run→target siap sekitar75% adalah estimasi engineering, bukan hitungan tes PASS atau klaim executor sudah replay end-to-end. Canonical config/paket/scripts/recovery dan fresh baseline sudah banyak terbukti; final executor/replay, merge PR fitur, security closure dan proof target baru belum selesai. Private secrets/login tetap input eksternal; hardware berbeda perlu adaptasi. Jangan menandai target akhir GREEN hanya dari persentase.
-
-
-CI Night Light pertama gagal di native dummy: Redshift Ubuntu menolak config dalam /tmp (`fopen: Permission denied`); 12 controller tests lewat dan Arch native/operator proof tetap diterima. Profil upstream v1.12 hanya mengizinkan path tepat ~/.config/redshift.conf. Fixture native-clock menggunakan path tersebut secara eksklusif dan tidak menimpa konfigurasi operator (skip bila file sudah ada); tidak menonaktifkan/mengubah profil keamanan runner. Hasil rerun harus dicatat sebelum CI dianggap GREEN.
-
-Sumber pembeda CI: [profil upstream Redshift v1.12](https://github.com/jonls/redshift/blob/v1.12/data/apparmor/usr.bin.redshift.in) mengizinkan file config tepat, bukan file sebarang dalam subtree .config. Perbaikan pertama subtree saja belum cukup; revisi fixture memakai path tepat tanpa mengubah konfigurasi produksi Arch atau profil keamanan runner.
-
-CI rerun pada2ec2197 kini GREEN: native-clock-lifecycle, contracts dan GitGuardian PASS. Perubahan hanya fixture config; implementasi runtime Arch tidak berubah. NumberPad corner UX telah dijelaskan operator; docs-only berikutnya memakai Issue #38.
-
-
-NumberPad documentation-only: source/user helpme sama, seluruh teks lain dipertahankan. Snapshot helpme sebelum penambahan: `/home/asyraf/.local/state/arch-blueprint/helpme-numberpad.ft1kagh6`. Tidak ada perubahan driver, corner policy, gesture, firmware, service atau CLI baru. Touchpad pointer disable bukan keputusan yang sudah diterima.
-
-
-## Lifecycle dan proof AI mic
-
-Kontrak dipilih operator: `ai mic on/off` saja. ON membuat source `blueprint_mic_ai` (Mic AI / RNNoise CPU), menjadikannya default dan memindahkan capture yang sedang memakai mic asal. OFF mengembalikan mode pemilihan default sebelumnya (explicit atau automatic) dan capture ke mic asal. Capture internal selalu dipin ke mic fisik dengan dont-move/dont-fallback agar tidak mengikuti default virtual ke dirinya sendiri. Source fisik stereo dipilih dari default aktual; ID node bukan konstanta repo. Kamera/speaker AI dan aplikasi NPU lain menampilkan UNAVAILABLE karena belum diimplementasikan.
-
-Provider sudah terpasang: native PipeWire1.6.9 + RNNoise LADSPA. Tidak menambah paket, service, autostart atau framework. Config sementara dibuat dari base filter-chain native dan satu module RNNoise di `$XDG_RUNTIME_DIR/arch-blueprint/ai-mic/filter.conf`; log/lock di direktori yang sama. Library dimuat dalam process PipeWire CPU, bukan NPU. Input filter passive; klien yang merekam Mic AI mengaktifkan graph. Jangan menyebut graph tersedia sebagai bukti kualitas peredaman.
-
-`mic` existing tidak diubah: tetap mengontrol @DEFAULT_AUDIO_SOURCE@. Mic AI punya volume virtual sendiri (unity/100% saat aktivasi baru); gain fisik tidak dinaikkan/ditulis. ON berulang mempertahankan volume virtual yang telah dipilih dan PID yang sama. Mute asal dipasang di virtual lebih dulu, capture dipindahkan, baru hardware mute lama dilepas bila perlu. OFF membawa mute virtual/physical yang masih aktif ke mic fisik. Perubahan default oleh operator di luar ai dipertahankan. Source gain fisik tetap, sehingga pemilihan mic virtual tidak diam-diam mengubah amplifier gain hardware.
-
-Karena pilihan default native WirePlumber disimpan antar-restart, undo receipt disimpan di `${XDG_STATE_HOME:-~/.local/state}/arch-blueprint/ai-mic/owner.json`. Ini generated recovery state, bukan payload Git atau saved-enabled preference. Receipt menyimpan original source/name/serial/configured choice, boot ID/core cookie dan PID/starttime. Setup yang belum mencapai ready tidak diakui ON. Reboot atau restart core tidak otomatis menjalankan AI; `ai mic off` memakai receipt untuk pemulihan logical default tanpa memakai ID lama. Bila mute terakhir tidak bisa dibaca setelah crash/restart, recovery membisukan source dan melaporkan `mic unmute` sebagai tindakan eksplisit berikutnya. Perubahan default di luar AI tetap dihormati. Mic asal hilang/serial berubah menghasilkan UNAVAILABLE dengan receipt tetap ada untuk review, bukan target salah.
-
-Apply rekonstruksi: materialisasi `desired/host/zenbook/bin/ai` ke `~/bin/ai`0755 melalui workflow CLI existing; dependency sudah pada manifest native. Apply/verify runtime: `ai mic on`, `ai mic`, OBS A/B, `ai mic off`. Tidak ada boolean sukses jika plugin, graph, default/readback atau routing gagal. Persistent receipt dan runtime config/log tidak direkonstruksi dari repo.
-
-Proof 15 Oktober:15 fixture PASS. Native ON memuat `/usr/lib/ladspa/librnnoise_ladspa.so`; default menjadi Mic AI dan kembali ke fisik pada OFF, configured automatic choice pulih, raw gain/mute awal sama, ON berulang PID sama. Client pw-record sementara mengalir ke null (tanpa file audio); route berubah fisik→AI→fisik. `mic37`, mute, initial-muted activation/unmute, serta pemulihan mute pada OFF terbukti. Default speaker/video tidak berubah. Operator menerima runtime setelah pertanyaan OBS A/B (“ai nya berhasil”). Latensi terukur dan restart nyata tetap pending. Canonical/live/receipt MATCH `sha256:3b57f034ffe169d1765561f3807388b3deb76ad6877244f8a4e0443d27aace86`.
-
-Kegagalan native pertama: kandidat memakai path plugin absolut tanpa suffix; loader LADSPA menganggapnya nama dan tidak menemukannya. Default/gain/mute dipulihkan dan tidak ada node tertinggal (dibuktikan). Perbaikan mengikuti contoh terpasang dengan basename `librnnoise_ladspa`, serta menampilkan log native/exit code agar alasan gagal tidak kosong. Seluruh native proof di atas terjadi sesudah perbaikan. Percobaan probe awal tidak menemukan application.process.id pada node; probe diberi node.name unik lalu routing berhasil. Ini perbaikan harness, bukan bukti audio gagal.
-
-Snapshot deployment/recovery: `/home/asyraf/.local/state/arch-blueprint/ai-mic-deploy.fcta0unt` berisi native-before.json, graph-before.json, CLI sebelumnya absent, kandidat gagal dan native-proof.json. Recovery normal `ai mic off`; sesudah crash/restart ikuti alasan UNAVAILABLE/recovery, periksa mic mute sebelum merekam. Rollback file hanya setelah identitas CLI cocok dengan candidate yang dibatalkan dan drift di-review, kemudian restore revision canonical, hapus file baru yang masih cocok dan refresh receipt. Tidak menghapus paket atau memodifikasi source default speaker. Jangan blind-restore graph-before.json ke live.
-
-Uji operator OBS: satu input perangkat Default, filter noise suppression OBS dimatikan untuk A/B. Rekam~15detik raw (`ai mic off`), ulangi kalimat/noise sama dengan AI ON, lalu OFF untuk memeriksa mic normal kembali. Tidak mengubah volume di antara A/B. Noise harus berkurang, ucapan jelas/tidak terpotong. Operator menjawab berhasil; helpme ditambah sesudah penerimaan. Snapshot helpme sebelumnya: `/home/asyraf/.local/state/arch-blueprint/helpme-ai-mic.bazd5yv6`. Jangan menganggap jawaban ini bukti angka latensi atau restart nyata.
-
-Gestures15October: reconciler config/service/client verify dan operator runtime A/B/C PASS. Observasi next-startx tetap terpisah; tidak ada CLI baru.
-
-AI mic PR #41 CI PASS: routing-recovery, contracts, GitGuardian. Runtime diterima operator; tidak auto-merge.
-
-Gestures [Issue #42](https://github.com/Asyraf2003/arch-blueprint/issues/42) accepted: operator menjawab “berhasil” pada3-jari show/restore/app switch dan4-jari next/previous desktop. Shortcut ditambah di INPUT / MEDIA helpme, tanpa CLI/config/service baru. Config/native service/client verify sudah PASS. Teks helpme selain sisipan tetap sama, canonical/live cocok. Backup `/home/asyraf/.local/state/arch-blueprint/helpme-gestures.4e9wkfbm`. Observasi restart sesi berikutnya belum diklaim dari uji runtime.
-
-## Lifecycle dan proof keyboard auto
-
-Keputusan operator: `kbd on/off` setelah koreksi operator; opsi2, auto setiap startx. Gelap level3, terang0. F4 mematikan auto dan mempertahankan level manual; auto baru aktif lewat perintah ON atau startx berikutnya. `kbd off` hanya menghentikan auto dan mempertahankan level saat ini. F4 mengatur LED. Ini mengganti kandidat awal `kbd auto on/off` yang memulihkan level lama ketika OFF; perintah lama tidak dipertahankan sebagai alias agar CLI hanya mengikuti pilihan terbaru. Tanpa argumen membaca mode/level/lux lalu pilihan/contoh. Tidak menambah wrapper manual/preset keyboard, paket atau system service.
-
-Native ALS: satu IIO device bernama als, lux=(raw+offset)×scale; sample awal28×0.1=2.8lux bukan validasi ambang. Ambang awal≤10lux ON3,≥30lux OFF0; di tengah pertahankan level. Baca sensor per1detik, cek manual per0.1detik, tulis hanya saat target berubah. [ABI IIO](https://github.com/torvalds/linux/blob/master/Documentation/ABI/testing/sysfs-bus-iio) mendefinisikan lux setelah scale/offset. [ABI LED](https://github.com/torvalds/linux/blob/master/Documentation/ABI/testing/sysfs-class-led) menyediakan brightness/max dan poll brightness_hw_changed; initial ENODATA adalah kondisi normal. [asus-wmi upstream](https://github.com/torvalds/linux/blob/master/drivers/platform/x86/asus-wmi.c) membedakan perubahan dari tombol keyboard dengan write software. Sensor buffer/trigger tersedia tetapi tidak perlu diambil alih; tidak ada native LED trigger ALS pada probe ini.
-
-Apply: materialisasi `desired/host/zenbook/bin/kbd`→`~/bin/kbd`0755 lewat workflow CLI existing dan satu block `kbd on &` di Openbox autostart canonical. Loop berjalan hanya selama sesi X yang sama. Receipt owner/session/PID/starttime/token, singleton locks dan log berada di `$XDG_RUNTIME_DIR/arch-blueprint/kbd`, tidak dalam Git atau preferensi persisten. STOP memakai pidfd setelah cek identitas, tanpa SIGKILL. Worker lain yang tidak cocok receipt tetapi memegang lock tidak ditimpa. Missing interface/provider/permission, owner hilang dan recovery gagal menghasilkan UNAVAILABLE/nonzero. Tidak mengubah trigger lain, F4, existing OSD/watcher atau GREEN media CLI.
-
-Proof lokal15October:17 fixture PASS termasuk partial-write/readback rollback, sensor invalid, recovery gagal tetap UNAVAILABLE pada OFF, PID reuse/lock conflict, event firmware meski level sama, manual external/native-trigger takeover, serta X session baru tidak ditimpa restore lama. Native CLI final level1→ON3→OFF3 dan ON idempotent/PID sama PASS; external write2→MANUAL dan OFF mempertahankan2. Software LED write tidak salah dianggap F4 selama proof. Level awal3 dipulihkan, final AUTO aktif untuk uji operator. Hash vol/mic/OSD/watcher/rc.xml/helpme tetap sama. Operator kemudian menerima runtime short-CLI/ALS; helpme sudah ditambah sesudah penerimaan. Next-startx/resume serta uji area sensor tambahan masih terpisah, bukan GREEN dari fixture.
-
-Backup `/home/asyraf/.local/state/arch-blueprint/kbd-auto-deploy.t0i0dbt0`: autostart.before, CLI sebelumnya ABSENT, before/deployed SHA256, native-proof-short-cli.json (semantik terbaru) dan native-proof.json (kandidat awal). Penghentian normal `kbd off` menjaga level aktual; SIGTERM/failure mencoba memulihkan snapshot jika masih dimiliki; manual F4 selalu tersedia. Owner crash/hilang tidak mengaku restore sukses; `kbd on` adalah aktivasi baru eksplisit dari level aktual. Rollback deployment: hentikan owner valid, review file drift/identitas, hapus hanya block baru dan CLI yang masih sesuai versi dibatalkan, refresh receipt. Jangan restore seluruh autostart lama menimpa fitur selanjutnya; runtime JSON bukan payload recovery untuk disalin ke mesin baru. Tidak mengubah firmware/UKI atau kernel sensor state.
-
-- [x] Keyboard auto: CLI/startup/manual override dipilih operator.
-- [x] Keyboard auto: implementasi canonical/live dan17 fixture/native proof di atas.
-- [x] Keyboard auto: operator menjawab berhasil; respons cahaya dan on/off auto diterima. Uji area sensor lanjutan boleh menyusul.
-- [x] Keyboard auto: append KEYBOARD AUTO paling bawah helpme setelah penerimaan operator, output sebelumnya tetap prefix utuh.
-- [ ] Keyboard auto: observasi next-startx dan resume nyata.
-
-Keyboard runtime diterima operator (“berhasil”, `kbd on` berhasil dan sensor merespons cahaya). Operator memahami ON/OFF hanya mengatur auto, lampu manual lewat F4; tidak meminta wrapper brightness. Ini bukan klasifikasi sumber cahaya matahari/lampu: ALS hanya membaca illuminance. KEYBOARD AUTO ditambah paling bawah helpme setelah penerimaan; canonical/live sama dan seluruh output sebelumnya dipertahankan sebagai prefix. Backup helpme: `/home/asyraf/.local/state/arch-blueprint/helpme-kbd-auto.nnsffezb`. Next-startx/resume dan pemetaan lokasi sensor masih observasi terpisah, tidak diklaim dari uji runtime.
-
-## Kamera AI: kandidat live, belum GREEN operator
-
-- [x] Operator: satu kontrol global `ai kamera on/off`; default ON tiap startx, kamera fisik dibuka hanya saat aplikasi memakai input. OFF gambar normal, bukan mematikan kamera.
-- [x] Pakai OpenCV/NumPy/FFmpeg existing, model PPHumanSeg pinned beserta license/SHA256. Pemrosesan CPU dua thread, bukan NPU; tidak memasang plugin OBS/NCNN.
-- [x] Native dependencies manifest132 entries; DKMS main/LTS dan UKI payload verify PASS tanpa upgrade kernel.
-- [x] Broker+model di `~/bin`/`~/bin/.ai`; public ai dispatch dan Openbox hook deployed, canonical/live/receipt cocok.
-- [x]24 broker +10 ownership recovery +17 AI mic/dispatch fixtures PASS; real demand events, actual FullHD mode switch, raw release dan known-owner crash recovery PASS.
-- [x] Exact-device RGB private group, IR root ownership apply/verify -> full original ACL/rule rollback/readback -> reapply PASS. PAM/Howdy config tidak diubah. Root IR read bukan face-auth proof.
-- [x] Real Chromium getUserMedia memilih satu-satunya Camera AI secara default, FullHD live track tetap sama selama ON/OFF/ON;75 displayed frames/2.5s per fase; close -> IDLE/release PASS. Angka displayed frames bukan FPS inference/latensi.
-- [x] Installed OBS V4L2 private source menerima93 real frames dan hanya menawarkan Camera AI; tidak mengubah profil/scene operator. Visual GUI/quality belum dinilai.
-- [ ] Konkurensi: dua reader FFmpeg dapat EBUSY (satu60frames, satunya0). Pertanyaan operator pending: cukup satu aplikasi sekali waktu atau wajib OBS/browser bersamaan. Tahan perluasan implementasi sampai jawaban. Repeated DTS pada null muxer juga dicatat sebagai gap timestamp/startup compatibility.
-- [x] Screenshot OBS operator ditinjau: gambar/efek tampil, tetapi sebagian wajah, hoodie/bahu dan tangan ikut blur. Ini defect kualitas, bukan penerimaan GREEN.
-- [x] Preprocessing sesuai pinned upstream (max input error5.96e-8); output Softmax/probability. Current mask langsung probability alpha, upstream argmax setelah resize dua kelas. Hipotesis awal kabut ini kemudian didahului bukti engine NEW/CLASSIC; threshold tidak dapat memulihkan bahu yang salah diberi skor~0.001.
-- [x] Operator memberi2ON+2OFF; raw OFF comparison membuktikan engine NEW/CLASSIC berbeda pada model/input sama (bahu~0.001 vs~0.999 foreground). Tidak perlu screenshot raw tambahan.
-- [x] Fix bounded: OpenCV5 CLASSIC CPU eksplisit,4 classic signature; missing CLASSIC pada5+ menolak AUTO. Model/mask/CLI/paket/native policy tetap.26broker+10ownership+17mic tests PASS; real classic synthetic FullHD PASS.
-- [x] Reload broker idle dengan mode OFF operator dipertahankan; helper canonical/live/receipt cocok dan native ownership/IR verify PASS.
-- [x] Retest dua screenshot baru memperlihatkan wajah/bahu/lengan utuh, defect setengah badan hilang. Masih halo tepi jari/sebagian sofa tajam; operator meminta blur lebih lembut seperti bokeh, transisi lebih rapi.
-- [ ] Selesaikan A/B/C visual blur/normal/source-close, kualitas tepi objek, shutter dan latensi yang dirasakan sebelum helpme.
-- [ ] Next-startx/resume dan Howdy authentication setelah policy baru.
-- [ ] Tambah kamera paling bawah helpme dan integrasi host reconcile hanya setelah kontrak kamera diterima/terbukti. Belum append, belum klaim universal GREEN.
-
-Routing: ordinary apps kini hanya dapat membuka RGB melalui Camera AI. Root tetap dapat membuka IR untuk Howdy; pengguna bersudo bukan security sandbox. Kamera USB lain tidak disentuh. Aplikasi yang menyimpan `/dev/video0` atau pilihan kamera fisik lama dapat gagal dan perlu membuka ulang/memilih Camera AI; tidak ada klaim path tersebut ditransparankan. Kecocokan semua aplikasi/semua pemakaian bersamaan belum terbukti.
-
-Lifecycle: broker X-session menjalankan worker idle dan baru FFmpeg/RGB ketika private loopback client event aktif. AI default ON untuk X-server baru; repeated start pada sesi sama tidak menimpa OFF manual. ON/OFF bertukar mode pada source yang sama. Runtime owner/token/request/locks/log ada di XDG_RUNTIME_DIR; PID/starttime/script/X identity dijaga. Kernel node bisa hidup lebih lama dari worker, sehingga generated undo receipt di user state menyimpan boot/UID/script/rdev/name. Explicit ON hanya membersihkan orphan miliknya setelah pembaca ditutup; foreign/live/busy node ditolak UNAVAILABLE. Model dan metadata ada di Git, receipt/log/preferensi generated tidak.
-
-Rekonstruksi memakai package manifest dan workflow CLI/Openbox existing, lalu:
-
-```bash
-python -B desired/host/zenbook/camera/reconcile.py apply
-python -B desired/host/zenbook/camera/reconcile.py verify
-```
-
-Apply memerlukan pemakai physical ditutup; backup full ACL + native rule sebelum mutate, group tanpa anggota login, target exact onboard IDs saja. TTY apply memerlukan hook Openbox sudah dimaterialisasi. Tidak ada service sistem baru. Kamera belum dimasukkan host aggregate karena penerimaan runtime belum selesai.
-
-Recovery normal efek: `ai kamera off` tetap mengirim gambar normal. Hentikan known broker internal dengan `~/bin/zenbook-camera stop` setelah aplikasi ditutup bila perlu rollback deployment. Native ACL/rule rollback memakai snapshot terakhir di CURRENT_STATE; guard boot/device/rule/hash dan full readback, tidak menghapus paket/group/aset atau mematikan aplikasi asing. Snapshot ini generated dan tidak portable lintas boot. Untuk deployment rollback tinjau hash CLI/hook/aset, restore revision sebelum kamera tanpa menimpa fitur lebih baru, lalu refresh receipt; paket tetap lifecycle pacman.
-
-Proof lokal (metadata/log saja, tidak ada file gambar/video) dan snapshot deployment ada di CURRENT_STATE. Native private-group FullHD ~24–27.5 worker FPS pada trial singkat; itu bukan benchmark latensi atau proof kualitas. Harness OBS pertama salah memakai properties tanpa source context, lalu salah mengharapkan label tanpa bus suffix; actual native source+93frames membuktikan provider, bukan kualitas visual. [Source OBS32.2.2](https://github.com/obsproject/obs-studio/blob/32.2.2/plugins/linux-v4l2/v4l2-input.c) memerlukan context source pada properties. Pertanyaan uji operator sudah dikirim; helpme menunggu jawaban berhasil.
-
-
-Perbaikan engine CPU (15Oktober): OpenCV5 AUTO memilih engine baru. Pada dua gambar OFF dari operator, model/input yang sama memberi class agreement hanya~83–85% antara NEW dan CLASSIC; bahu yang nyata terlihat diberi foreground~0.001 oleh NEW dan~0.999 oleh CLASSIC. Source loader kini memaksa engine klasik pada5+, backend OpenCV/target CPU, tanpa mengganti model/mask atau menambah paket. API klasik tersedia di headers/library terpasang; ini bukti lokal untuk model/version ini, bukan laporan bug upstream yang sudah diakui. OpenCV4 menggunakan signature native lamanya;5+ tanpa CLASSIC menampilkan UNAVAILABLE, bukan diam-diam AUTO.
-
-Raw comparison sudah cukup dan tidak boleh diminta ulang hanya karena file screenshot kemudian dihapus/diganti. Retest terbaru memakai ulang nama Screenshot2.png/Screenshot.png dan terlihat jauh lebih baik, tetapi masih ada halo tipis/sofa leakage. Operator menilai perbaikan segmentasi maju, tetapi blur terlalu berat/kasar; target lanjut ialah bokeh potret lembut dan transisi rapi. Helpme tetap menunggu penerimaan operator. Snapshot helper/recovery dan numeric proof ada di CURRENT_STATE. Foto tetap di luar Git.26broker+10ownership+17mic tests PASS; native classic model synthetic FullHD PASS; native permissions verify tetap PASS. Reload dilakukan idle dengan mode OFF dipertahankan, tidak mengubah konfigurasi OBS.
-
-
-Koreksi efek portrait: operator menolak blur yang terlalu berat dan meminta bokeh lembut dengan transisi orang/latar yang rapi. Kandidat berikut telah dimaterialisasi: nominal blur FullHD~10px (sebelumnya~48px), mask dibimbing tepi gambar melalui guidedFilter existing, dan background-only weighted/normalized blur mencegah warna baju/kulit menyebar menjadi halo. Model/engine/CLI tetap; tidak menambah paket/service. [Primitive upstream guided filter](https://github.com/opencv/opencv_contrib/blob/4.x/modules/ximgproc/include/opencv2/ximgproc/edge_filter.hpp) tersedia di OpenCV terpasang; bila hilang worker menolak UNAVAILABLE sebelum READY.
-
-- [x]29broker+10ownership+17mic tests PASS (56total); uji warna latar dekat orang tetap netral, foreground opaque tetap, bentuk latar besar tidak dihapus, missing edge provider failclosed.
-- [x] CLASSIC/model synthetic FullHD6frame PASS; warmed~21–26ms di blank input, bukan benchmark FPS/latensi kamera.
-- [x] Deploy idle, OFF manual operator dipertahankan, native permissions/model verify dan CLI receipt PASS. Snapshot recovery di CURRENT_STATE.
-- [ ] Uji operator kandidat baru: kelembutan bokeh, rambut/bahu/jari, halo/tepi berkedip saat bergerak, OFF tetap gambar normal. Pertanyaan sudah dikirim. Belum helpme/host aggregate.
-
-
-Umpan balik kandidat bokeh: operator menyatakan gaya sudah OK, minta sedikit lebih tebal (+20%) dan mengatasi latar yang sempat jelas saat kamera diputar. Video bergerak langsung, mask yang terlihat terlambat; tidak ada timer1detik pada kode karena inferensi untuk frame yang sama dilakukan setiap frame. Ini gap kestabilan/klasifikasi mask, bukan proof antrean video. Operator memilih wajah tetap tajam, perbaikan mask saja; full-frame blur/freeze/black fallback tidak dipilih. Model mengenali semua orang sebagai foreground, sehingga tidak ada janji privacy barrier.
-
-- [x] Perubahan sigma2.5->3.0 (~10->12pxFullHD) canonical,29broker tests PASS.
-- [x] Reload tweak sesudah source OBS idle, ON manual dipertahankan; live~12px. Canonical/live/receipt dan native model/ownership/IR verify PASS;696e739 CI all PASS. Snapshot di CURRENT_STATE.
-- [x] Rekaman OFF dan ON diberikan operator dan dianalisis offline per frame; jangan meminta ulang. OFF `2026-10-15 16-21-57.mp4`, ON `2026-10-15 16-22-34.mp4`.
-- [ ] Uji runtime tweak dan kestabilan mask sebelum helpme. Model kandidat berikut mengganti PPHumanSeg, tanpa paket/service/native permission baru.
-
-## Perbaikan mic WhatsApp dan kamera terlambat — 15 Oktober
-
-Operator: OBS mic bagus, tetapi VC WhatsApp menangkap piring/percakapan kafe dan suara sendiri agak teredam. Graph live menunjukkan Brave memakai Mic AI. Pemrosesan tambahan WhatsApp/browser masih hipotesis, bukan sebab yang sudah terbukti. RNNoise mengurangi noise, bukan pemisahan identitas pembicara; percakapan orang lain dapat tetap lewat. Jangan menaikkan gate agresif dan mengorbankan suara OBS yang diterima.
-
-- [x] Mic: threshold tetap50%, grace500→150ms, retroactive lookahead100→0ms, DryMix0. Kontrol native dibaca kembali; filter PID/routing/default/gain/mute tetap sama, stream Brave tidak diputus. Fresh activation menggunakan nilai eksplisit yang sama.21 regression PASS termasuk undo partial tuning dan penolakan node asing. Ini menghapus buffer lookahead yang dikonfigurasi, bukan bukti perbaikan end-to-end100ms. [Dokumentasi provider RNNoise](https://github.com/werman/noise-suppression-for-voice) menjelaskan threshold/grace/lookahead.
-- [ ] Mic: retest WhatsApp versus OBS setelah tuning; suara sendiri, piring dan percakapan latar. Tidak mengubah AEC/AGC browser atau volume hardware tanpa bukti.
-- [x] Bluetooth AZ15: awalnya A2DP aptX output, mic mono publik exposed, tetapi AI masih mengambil analog laptop. Setelah riset Windows, operator memilih otomatis mengikuti headset saat mic dipakai, kembali musik ketika capture selesai, kembali input native saat headset terputus. Implementasi/proof terbaru di bawah; batas stereo-only/pinned adalah histori.
-- [x] Wired dihubungkan lebih dulu: output Headphones terdeteksi, input analog stereo tetap node/port sama dan Mic AI tetap terhubung/default. Tidak ada port mic lain atau ALSA selection control yang exposed. Ini belum menentukan kapsul fisik headset/laptop. Tidak mengubah gain/mixer.
-
-Keluhan kamera terpisah: suara tiba sebelum gambar saat VC. Model tiap frame tetap harus selesai sebelum frame itu dikirim. Pekerjaan capture bisa berjalan bersamaan dengan pemrosesan; mengirim gambar mentah dahulu akan membocorkan latar dan tidak memenuhi AI ON.
-
-- [x] Banding479 sampel30Hz dari video OFF setelah scene setup~8s: median inferensi PPHumanSeg15.68ms versus Selfie4.65ms. Beberapa false-positive jendela/baju membaik secara visual, tetapi kandidat masih salah; fraksi foreground/agregat bukan annotated accuracy/privacy proof.
-- [x] Kandidat pinned [Google Selfie Segmenter landscape float16/1](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter_landscape/float16/1/selfie_segmenter_landscape.tflite),250177bytes, SHA490e9ea734313e0de10fa0cd9e3c6133e36ea4db2b7a49bde9ef019f72796b8e, Apache-2.0. Loader TFLite OpenCV CLASSIC/CPU existing; RGB0..1,256×144, output probability1×1×144×256. Missing loader/engine/guidedFilter/checksum menolak UNAVAILABLE, tanpa raw fallback. [Model card Google](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Selfie%20Segmentation.pdf) juga mencatat batas gerakan cepat/jari/multiple people.
-- [x] Capture reader satu thread menguras pipeline terus, satu slot frame lengkap terbaru. AI lambat membuang frame lama; tidak menyimpan histori atau antrean tak terbatas. Model/efek tetap pada frame yang sama, bokeh~12px dipertahankan. FFmpeg memakai low-delay/nobuffer/flush; queue_ms/processing_ms/drop metadata dicatat lokal.32 broker +10 ownership fixtures PASS termasuk actual slow-producer/consumer terbaru, cleanup thread dan error tidak mengirim stale frame.
-- [x]120 input FullHD dari video OFF: inference+bokeh+konversi warna median25.0ms/p9528.0ms/max32.5ms. Tidak menghitung exposure/decode/queue/write/network/display; bukan bukti sinkron A/V call.
-- [x] Reload native ketika IDLE, descriptor/owner/identity guard, ON dipertahankan. Model baru/metadata/license/helper cocok canonical/live, native ownership/IR-root verify PASS. PPHumanSeg lama di backup/Git, dihapus dari live setelah proof kandidat. Snapshot dan langkah recovery di CURRENT_STATE.
-- [x] Trial native FullHD ON1800frames/60.12s, OFF90frames/3.01s, ON90frames/3.01s; final ON/IDLE dan raw RGB released. ON median queue0.9ms/p951.6ms; processing+colorspace+write median19.6ms/p9521.6ms. RSS setelah warm239408→213392KiB, tidak menunjukkan pertumbuhan terus dalam satu menit. Ini telemetry lokal setelah decode, bukan exposure/call A/V atau jaminan stabil berjam-jam. Helper/model/receipt sama;63 regression tests PASS. Snapshot metadata tanpa media ada di CURRENT_STATE.
-- [x] Defect timestamp startup ditemukan: frame hitam idle berulang membawa timestamp103s lama (`sustain_framerate` diaktifkan set-caps). Nonaktifkan+readback pada FD output milik broker, black idle diperbarui100ms tanpa membuka RGB. Reload idle mempertahankan ON.180 packet native terbaru/6.51s: timestamp awal segar, zero nonincreasing PTS, median interval33.1ms. Max525ms adalah startup kamera fisik; bukan bukti latensi call. Snapshot timestamp/receipt terbaru di CURRENT_STATE. Satu menit RSS di atas sebelum refinement timestamp; tidak mengklaim durasi lebih panjang.
-- [ ] Uji operator call: putar kamera, ketajaman orang/tepi, sedikit lebih tebal, suara terhadap gerak bibir/tepuk tangan. Jangan klaim A/V atau durasi berjam-jam GREEN dari benchmark singkat.
-- [x]15Oktober20:18 remote listener WhatsApp via AZ15 mengonfirmasi suara/gambar sinkron dan blur tampil. Ini menutup keluhan sync untuk call tersebut; belum menutup kualitas/motion/FPS/semua aplikasi, sehingga kamera belum helpme/host aggregate.
-
-Backup mic `/home/asyraf/.local/state/arch-blueprint/ai-mic-tune-deploy.wx83q6v8`, model/queue kamera `/home/asyraf/.local/state/arch-blueprint/camera-low-latency-deploy.6xbrmsgp`, timestamp `/home/asyraf/.local/state/arch-blueprint/camera-timestamps-deploy.flcfkhd8`. Recovery berurutan: tutup pembaca, validasi PID/hash/mode/drift, stop known owner; snapshot timestamp kembali ke helper a4a532..., snapshot model/queue kembali ke942516... beserta model/metadata/license lamanya. Atomic materialization dan start dengan mode sebelumnya, verify native+refresh CLI receipt. Jangan salin owner JSON atau seluruh autostart lama. Media/hasil analisis tetap privat di user state, tidak di Git. Model tidak menggunakan NPU. Helpme lama dipertahankan; kamera belum append/host aggregate sampai diterima.
-
-## Mic headset otomatis — kandidat live, menunggu uji suara
-
-[Microsoft Classic Audio](https://learn.microsoft.com/en-us/windows-hardware/drivers/bluetooth/bluetooth-classic-audio) menjelaskan Win11 memakai HFP ketika input headset/Communications dibuka dan A2DP pada kondisi lain. Ini perpindahan profil, bukan bukti Windows selalu memilih kapsul mic yang benar atau semua headset mendapat ASUS AI. [WirePlumber native Bluetooth settings](https://pipewire.pages.freedesktop.org/wireplumber/daemon/configuration/settings.html) sudah menangani capture demand/release; [smart filter](https://pipewire.pages.freedesktop.org/wireplumber/policies/smart_filters.html) menyediakan target perangkat dan targetable virtual input. Memakai primitive existing, tanpa paket/service/CLI baru.
-
-- [x] `ai mic on/off` tetap. Mic AI tetap default. Filter smart menargetkan **publik** `Audio/Source` dengan `bluez5.loopback=true`; tanpa BT, normal native best-target fallback ke laptop. Capture passive; mic tidak aktif hanya karena headset terhubung. Format mono/stereo diverifikasi dari props/EnumFormat; remix/resample native, bukan menjadikan transmisi HFP berkualitas stereo.
-- [x] Probe untargeted ditolak: mengambil sumber HFP internal sementara, menyebabkan profile cycling. Tidak dipasang ke public CLI. Setelah smart public target, AZ15 tetap mSBC saat8s capture dan kembali aptX saat release. Recovery default/gain/mute terbukti.
-- [x] Kandidat public dipasang saat tidak ada app capture. Native6s mono AZ15→RNNoise→stereo48k virtual:1835008bytes dibuang, tidak disimpan. Same-PID repeated ON, mic37/mute/unmute, OFF memindahkan open capture ke physical dengan mute dipertahankan, fresh ON kembali AI masih muted, explicit unmute/100; raw gain/mute tetap. Capture ditutup→A2DP.
-- [x] Operator putus BT: native input berpindah ke laptop dengan PID/default sama. Tersambung lagi: input kembali ke public AZ15 baru (serial1332→2214), PID sama, idle A2DP. OFF/ON setelah origin berubah tetap PASS tanpa menulis identitas lama. Putus–sambung ini saat idle; kontinuitas panggilan aktif belum diklaim.
-- [x]29 fixture mic PASS: mono format tanpa channel prop, auto input/recovery, source internal/ambigu ditolak, server/serial guards, origin sementara unmuted, later manual default, gain/mute dan kontrak lama. Script canonical/live/receipt cocok; detail snapshot di CURRENT_STATE.
-- [x]3b866aa pushed, semua CI PASS (routing-recovery, ownership-and-recovery, contracts, GitGuardian), Issue #40/PR #47 diperbarui. Saat operator mulai memakai Brave, graph aktual membuktikan Brave→Mic AI→public AZ15, mSBC aktif. Uji Chromium tambahan dilewati sebelum launch supaya tidak mengganggu; tidak meminta repeat routing/close call. Ini bukan penerimaan kualitas suara.
-- [ ] Uji operator WhatsApp/OBS: Default/Mic AI, ON/OFF suara sendiri/noise, kembali musik setelah capture ditutup. Pertanyaan sudah dikirim. Jangan menambahkan helpme baru atau menandai regresi WhatsApp selesai sebelum laporan.
-- [ ] **FAILED BT voice20:17–20:21:** suara kadang jelas kadang patah/teredam/tidak dimengerti, percakapan latar masih lewat, suara memantul. Operator menegaskan memakai BT headset. Routing aktual Brave→Mic AI→AZ15/mSBC benar; native routing proof bukan kualitas. Pertanyaan penentu: sama headset/call OFF20–30s versus ON, serta siapa mendengar suara siapa berulang. Jangan memperketat gate global, mengganti codec/volume, atau memasang AEC sebelum sebab dibedakan. Error transport log20:15/20:16 mendahului laporan dan dapat berasal dari tes putus–sambung; belum penyebab terkonfirmasi.
-- [x] A/B operator20:23–20:26 pada AZ15: OFF suara dinilai100%, ON~60%, jelas disebut teredam bukan sekadar volume rendah; ON noise tidak terdengar. Ini ukuran subjektif, bukan gain/dB terukur. Jalur AI terlibat; belum membedakan gate versus denoiser/codec/browser DSP. Echo direction masih belum dijawab, tidak meminta ulang A/B yang sudah diberikan.
-- [ ] Diagnostic berikut: RNNoise tetap ON, extra VAD gate50→0, gain/mute/routing tetap. Ini menguji gate, bukan menjamin voice60→100 atau menghapus spectral attenuation. **Belum diterapkan:** pemeriksaan owner menolak karena proses filter sudah hilang, mic Bluetooth terputus, hanya analog laptop berjalan; receipt undo masih ada. Operator diminta reconnect bila siap/beri tahu VC selesai. Tidak diam-diam memulihkan default/mute atau restart perangkat saat laptop capture aktif. Tidak ada tuning/code baru dari laporan ini; canonical default tetap50.
-- [ ] **Interupsi suara hilang sesudah BT OFF:** probe terbaru tidak menemukan owner/node/proses AI; default sudah analog laptop. Hardware mic mute/27%, speaker unmuted100%, Brave playback ada tetapi capture mic tidak ada. Jadi bukan bukti efek masih terikat BT. Guarded unmute laptop sudah dilakukan atas permintaan pemulihan, volume/default tetap dan AI OFF; no audio capture. Tunggu uji operator tombol mic WhatsApp/Default dengan BT tetap OFF. Hilangnya proses/filter/browser input belum terjelaskan; normal idle hotplug proof bukan continuity di tengah call. Uji gate/reconnect ditunda sampai suara dasar pulih. Detail recovery/proof di CURRENT_STATE, tidak mengklaim perbaikan hotplug permanen.
-- [x] Operator kemudian melaporkan direct-PC mic sangat bagus; probe bersamaan membuktikan **AI ON**, Brave→Mic AI→analog laptop, kedua source running/unmuted, owner valid435441. Audibility/jalur laptop+AI pulih dan diterima lagi; jangan meminta reopen/browser/laptop A/B ulang atau mengubah settingnya. Ini bukan penutupan active-unplug defect.
-- [ ] BT+AI tetap gap kompatibilitas: same-BT raw OFF jelas versus AI ON teredam menunjukkan interaksi AI path dengan suara headset/codec/browser, belum proof hardware rusak atau AI bebas masalah. [Provider RNNoise](https://github.com/werman/noise-suppression-for-voice) juga menjelaskan denoiser dapat salah mengklasifikasi suara mic sebagai noise. Jangan mengubah tuning laptop yang bagus demi BT; gate0 hanya kandidat diagnostic BT terpisah, belum diterapkan.
-- [ ] Beberapa BT headset sekaligus, aktif hot-unplug continuity, next-boot/core restart belum dibuktikan. Wired kapsul masih ambigu; tidak membuat UI/script pemilihan yang belum diminta. RNNoise bukan isolasi identitas pembicara.
-
-`ai mic` menampilkan INPUT_SOURCE aktual `(AUTO)` dari graph link milik filter yang PID/core-nya valid. Missing/ambiguous/internal input menghasilkan UNAVAILABLE. OFF memulihkan preferensi native sebelumnya, mempertahankan pilihan default manual lebih baru, membawa mute ke input pemulihan yang identitasnya diverifikasi; physical origin lama tidak disentuh setelah disconnect/replacement. Receipt lama tanpa follow masih memakai recovery pinned sebelumnya. Undo receipt generated, tidak disalin ke Git/mesin baru.
-
-Backup `/home/asyraf/.local/state/arch-blueprint/ai-mic-follow-deploy.pf40rorx`: helper/config/owner/source before dan native deployment/routing/unplug/reconnect/reconnected-OFF-ON proof. Rollback: tutup app capture, cek drift/hash/controller/source/core, OFF known owner, restore helper lama lalu buat ulang pinned filter hanya pada input fisik yang tersedia; bawa preferensi undo native, jangan menyalin PID/runtime lama. Jika origin hilang atau muncul app baru, hentikan recovery dan diskusikan, jangan memutus stream asing. Provider lifecycle tetap PipeWire/WirePlumber; konfigurasi runtime dibangkitkan oleh CLI, tidak perlu restart daemon.
-
-## Keputusan lanjut: tuning speaker OEM
-
-- [x] Operator menunda persiapan/uji BT; laptop+AI diterima. BT voice dan active-unplug tetap OPEN/DEFERRED, tidak diklaim selesai.
-- [x] CLI dipilih operator: `audio on/off`; tanpa preset angka. OFF melepas fitur. Tujuan memaksimalkan tuning Dolby OEM yang dapat diterjemahkan, bukan EQ musik/film generik.
-- [ ] Periksa konversi XML exact unit, batas pemetaan dan output speaker-only. Renderer Atmos Windows tetap tidak dibuktikan di Linux.
-- [ ] Issue/branch/PR; proof DSP terisolasi, lifecycle/recovery, gain/mute/routing lama tetap.
-- [ ] Uji operator ON/OFF; helpme baru setelah diterima.
-
-### Tuning speaker: analisis tersimpan, ditunda selama meeting
-
-[Issue #48](https://github.com/Asyraf2003/arch-blueprint/issues/48). Operator memilih `audio on/off`, kemudian meminta ganti fitur karena sedang meeting. Belum ada CLI/filter/config audio live yang dipasang atau diaktifkan.
-
-- XML SHA2568487b7bfeca9f246924325a60cf82f6d617ed4e696e2e64272a9b9e61f747598; FIR hasil awal SHA256bf3296e84e8d341b66faefa264cf1d043cc6f0345068b842d9a2b4ed323b7240.
-- XML hanya mempunyai endpoint internal_speaker/normal; profil dynamic dipakai untuk konversi awal Balanced. Bukti exact ALC294/subsys10431584 berasal dari repo PC, bukan XML laptop lain.
-- Converter MIT [speaker-tuning-to-easyeffects](https://github.com/antoinecellerier/speaker-tuning-to-easyeffects/tree/edfe4e0040cc41b2793581be1922fe79036e4f2c), pinned edfe4e0040cc41b2793581be1922fe79036e4f2c. Perintah `dolby_to_pipewire.py XML --profile dynamic --variant balanced --prefix Zenbook --output-dir TEMP --target-sink alsa_output.pci-0000_63_00.6.analog-stereo --no-activate --no-color`. Inspeksi kode mendahului eksekusi; tidak menjalankan perintah restart yang dicetak converter.
-- Build memakai NumPy existing2.5.4 dan SciPy1.18.1 dalam venv sementara `/tmp/zenbook-audio-build`; bukan instalasi paket sistem/runtime. Hasil sementara `/tmp/zenbook-audio-generated`, log `/tmp/zenbook-audio-conversion.log`.
-- Port awal: FIR audio-optimizer + IEQ10%, PEQ bell534Hz -8dB, low-shelf430Hz +4dB, high-pass70Hz, shelf10kHz +5dB kiri saja sesuai XML, dialog~+1.9dB2.5kHz, regulator6/20band, volmax+3.4dB, final limiter. Koreksi FIR converter melaporkan deviasi0.03dB; ini internal design check, BELUM native audio/quality proof.
-- Autogain/companion DRC tidak lengkap dan default bypass; virtual-bass experimental tidak diaktifkan. Tidak mengklaim Atmos renderer, surround stereo ekuivalen, zero latency, atau kualitas Windows sudah tercapai.
-- Existing PipeWire1.6.9/WirePlumber0.5.18/LSP-LV2 1.2.35/Calf0.90.9 tersedia. `lv2info` belum ada; converter schema-validation dilewati secara eksplisit, jadi output BELUM verified. Native isolated proof tetap diperlukan; jangan memasang ke daemon.
-- Causal routing boundary: speaker dan jack kabel sama-sama sink analog-stereo, active_port saat probe=analog-output-headphones. Smart-target node.name saja dapat menerapkan koreksi speaker pada headset kabel; wajib port-aware bypass atau primitive native setara sebelum deployment. Tidak memilih ulang port/default, volume80%/unmuted dan Brave playback tidak diubah.
-- [ ] Lanjut setelah meeting: native isolated DSP/stereo/peak/latency, port-aware lifecycle/recovery, operator speaker A/B, baru helpme setelah penerimaan.
-
-### Kandidat non-audio saat meeting
-
-- [x] Touchpad pointer toggle: operator memilih “Tidak perlu; lewatkan”. Tidak membuat `pad`, NumberPad/gesture tidak diubah.
-
-- [x] Mode pesawat ditolak: operator memilih wifi/bt existing sudah cukup. Tidak membuat radio.
-- [x] External display: read-only RandR hanya eDP-1 connected; HDMI/semua DP disconnected. Prasyarat monitor belum tersedia.
-- [x] Target Mode dipilih: `fokus on/off`. Default OFF, uji visual setelah meeting; implementasi/proof awal di display X11 terisolasi. Tidak memakai gamma/brightness sehingga owner malam/light tetap.
-
-## Target Mode `fokus on/off` — kandidat 16 Oktober
-
-[Issue #50](https://github.com/Asyraf2003/arch-blueprint/issues/50). Operator memilih perlu, CLI `fokus on/off`, kemudian tersedia penuh untuk uji. Default OFF, tidak autostart. Native X11 overlay 55% hitam hanya di luar frame aktif pada layar utama; input-shape kosong agar klik lewat. Bukan gamma/brightness, tidak mengubah malam/light. Picom dipakai on-demand bila belum ada compositor; tidak menambah service.
-
-- [x]9 tes ownership/geometry PASS, termasuk PID reuse/foreign/session dan partition tanpa gap/overlap.
-- [x]10 native synthetic-display checks PASS: piksel active tetap, outside~45%, klik/focus, move/resize/fullscreen, ON idempotent, OFF restore, foreign compositor retained, kehilangan compositor→cleanup/UNAVAILABLE, worker SIGKILL→own compositor mati, file apply/verify/rollback + drift refusal. `/tmp/fokus-native-gechs733/proof.json`.
-- [x]Provider Picom13-2 dipasang (+libconfig/libev); intent native manifest. Xvfb test binary hanya diekstrak ke temporary, bukan paket runtime baru. Belum menjalankan compositor di layar operator.
-- [x]File live apply/verify + CLI receipt MATCH; FOKUS=OFF. Backup dan hash di CURRENT_STATE; operator A/B/C sudah dikirim. Push/PR berikut.
-- [x]Operator A/B/C menjawab berhasil. TARGET MODE appended paling bawah helpme, old output exact prefix PASS; host aggregate files-only ditambahkan. PR #51 CI PASS.
-
-Source/helper/deployment lifecycle: `desired/host/zenbook/fokus/README.md`. Build helper native ke `~/bin/.fokus`, script `~/bin/fokus`; binary/runtime owner receipt bukan Git. Tuning Dolby #48 kembali setelah iterasi fokus; BT voice tidak diam-diam diklaim selesai.
-
-## Audio OEM kandidat live — 16 Oktober
-
-- [x]CLI operator `audio on/off` satu tuning, tanpa angka; default OFF. Source XML SHA/pinned converter/batas tahap lengkap di `desired/host/zenbook/audio/README.md`, graph/FIR/license/provenance canonical. Tidak perlu Windows/converter/SciPy untuk rekonstruksi.
-- [x]12 tests provenance/port/codec/identity/file recovery PASS.6 native nodes/324 LV2 controls schema PASS. Private DSP finite, L440/R880Hz terpisah, limiter peak0.891250014 (−1dBFS),140544frames48k. Bukan proof respons Windows identik/latensi call.
-- [x]9 native PW/WP private policy checks PASS: speaker filter link, idempotent, simulated headphone bypass/removal, speaker re-entry/relink, other output bypass, OFF target Props unchanged, failure/provider cleanup, killed worker cleanup, initial headset no DSP. Simulated port evidence bukan actual plug/unplug.
-- [x]File apply/verify live PASS, AUDIO=OFF; backup/proof metadata di CURRENT_STATE. Tidak ada restart/service/paket audio baru atau gain/mute/default writes.
-- [ ]Operator speaker listening A/B + physical jack C; pertanyaan sudah dikirim.
-- [x]Speaker A/B diterima “kereenn, nicee”; OEM SPEAKER TUNING appended bottom helpme dengan prefix lama tepat, aggregate files-only. Physical jack C masih menyusul, tidak ditandai selesai.
-
-Audio publication: [PR #52](https://github.com/Asyraf2003/arch-blueprint/pull/52), CI provenance-port-ownership/GitGuardian PASS. Operator memilih ON; graph aktual Spotify→DSP→speaker terbukti, default speaker/Mic AI tetap. Kualitas masih menunggu laporan operator, jangan meminta ulang aktivasi.
-
-## Keyboard timeout dipilih — 16 Oktober
-
-- [x]Operator: perlu30 detik tidak mengetik→lampu mati; mengetik→kembali mengikuti ALS. CLI tetap `kbd on/off`, F4 tetap manual/stop auto.
-- [ ]Native keyboard-only activity (bukan gerakan mouse), tanpa menyimpan kode/teks tombol, lifecycle X11 dan perubahan session.
-- [ ]Proof isolated + apply/verify/recovery/operator, append helpme hanya sesudah diterima.
-
-### Keyboard timeout kandidat live
-
-[Issue #53](https://github.com/Asyraf2003/arch-blueprint/issues/53), branch feat/zenbook-kbd-timeout based on #52.
-
-- [x]Existing kbd memakai native libXi/XInput2; hanya header event RawKeyPress/Release, tidak pernah meminta keycode/teks/cookie payload. Tidak ada log tombol, proses/service/paket tambahan.
-- [x]30s no typing→0; typing→ALS target. Hysteresis10/30lux terpisah dari idle0 agar wake tidak kehilangan target sebelumnya. F4/manual override/off-preserves-level/startx auto tetap.
-- [x]21 lifecycle fixtures PASS;4 native XI2 checks pada Xvfb private PASS, termasuk mouse/button bukan typing, key/modifier reset, missing displayUNAVAILABLE. Tidak mengirim input ke X11 operator.
-- [x]Guarded live upgrade old AUTO preserving3, new AUTO3/0lux; canonical/live/receipt MATCH, backup/proof di CURRENT_STATE.
-- [x]Operator30s/mouse/wake/F4 menjawab “ok bisa”. KEYBOARD TYPING TIMEOUT appended bottom helpme, old output exact prefix PASS. [PR #54](https://github.com/Asyraf2003/arch-blueprint/pull/54).
-
-Recovery: pakai kbd off yang memvalidasi PID/starttime/script/token dan mempertahankan level. Review drift terhadap deployed hash, restore hanya kbd.before dari snapshot (bukan runtime owner.json), kemudian kbd on bila auto sebelumnya dipilih; verify/readback dan refresh CLI receipt. Jika F4/manual berubah selama recovery, jangan melawan level manual. Tidak menyalin autostart/helpme lama secara keseluruhan.
-
-E-Reading berikutnya: usulan `baca on/off`, menunggu kebutuhan operator dan verifikasi jalur warna yang tidak mengganggu malam/fokus.
-
-## E-Reading `baca on/off` diterima — 16 Oktober
-
-[Issue #55](https://github.com/Asyraf2003/arch-blueprint/issues/55). Operator “berhasil, nyaman” untuk A/B/C.
-
-- [x]Native CTM INTEGER32/18word S31.32, grayscale RGB rows sama/white sum tepat1. Bukan gamma brightness atau profil Splendid OEM. Mata rantai CTM didokumentasikan [kernel KMS](https://www.kernel.org/doc/html/latest/gpu/drm-kms.html); data RandR/Xlib diverifikasi native.
-- [x]Exact snapshot sebelum apply, readback, OFF bit-identical; session/EDID/custom-owner/drift checks. Shared CRTC dengan external clone menolak agar tidak mengubah layar lain. Default tidak autostart, tanpa daemon/paket.
-- [x]11 fixtures PASS; native ON/idempotent/OFF raw property PASS, seluruh gamma LUT hashes dan brightness tidak berubah. Malam bisa tetap hangat pada grayscale.
-- [x]E-READING appended bottom helpme dengan old output exact prefix; snapshot/proof dan hash di CURRENT_STATE.
-
-Rekonstruksi: CLI canonical→~/bin/baca mode755 melalui materialisasi CLI existing, verify status/native/operator. Tidak ada asset/config/receipt yang harus disalin dari mesin lama. Receipt snapshot hanya di XDG_RUNTIME_DIR/arch-blueprint/baca; jangan commit/copy ke sesi atau panel lain. Recovery runtime `baca off` hanya bila identity dan currentCTM masih cocok. Jika pemilik lain mengubah CTM, UNAVAILABLE dan diskusikan konflik; jangan reset buta. Recovery file: setelah OFF dan cek drift/hash, hapus CLI baru bila rollback ke revision sebelum fitur, lalu refresh CLI receipt; jangan menghapus snapshot saat warna belum pulih. Observasi startx/resume nyata tetap terpisah.
-
-Next: pilihan final operator1GB (`vram 2`); request diterima, aktif512MiB sampai reboot. Tunggu proof efektif boot berikut dan acceptance.
-
-## UMA controller `vram 1..5` — 16 Oktober
-
-[Issue #57](https://github.com/Asyraf2003/arch-blueprint/issues/57). Operator menerima CLI angka dan bertanya rekomendasi untuk non-game. Request1GB sempat teramati, operator sempat kembali512MiB, lalu memperjelas pilihan final1GB (`vram 2`); agent setter/readback berhasil. Pilihan final ini mengungguli pilihan512MiB terdahulu.
-
-- [x]Discover card dynamically dengan DMI exact/AMD1002:1902/ASUS1043/amdgpu, tepat1device. Validasi daftar512MB/1/2/4/6GB exact sebelum setter; jangan hardcode card1 atau indeks dari laptop lain.
-- [x]No args membedakan setting firmware dan mem_info_vram_total efektif. Proof deployment awal setting1/512MiB dan aktif512MiB MATCH tanpa write agent. Observasi awal request1GB/aktif512MiB PENDING_OR_MISMATCH; setelah keputusan sementara512MiB native request/active MATCH; keputusan final1GB diterapkan dengan request1GB/aktif512MiB PENDING. Journal ACCEPTED_REBOOT_REQUIRED tetap bukan proof retensi boot berikut. Kernel readback setelah setter adalah requested index, bukan memory runtime; [kernel UMA](https://www.kernel.org/doc/html/latest/gpu/amdgpu/driver-misc.html#uma-carveout) dan amdgpu_device.c menjadi referensi.
-- [x]13 fixtures PASS: pending allocation, journal-before-write, same-choice no rewrite, partial/write/readback failure + bounded recovery, foreign state refused, next-boot effective proof, symlink/unknown interface/changed boot refused. File-only apply/status native dan CLI receipt MATCH; backup di CURRENT_STATE.
-- [x]Pilihan final operator “1GB — vram2”; agent menjalankan vram2 dan request1GB diterima. Proof private di CURRENT_STATE.
-- [x]Actual native request/readback final: index1/1GB accepted; aktif tetap512MiB. Tidak ada reboot atau perubahan RAM aktif dalam boot ini.
-- [x]Native postboot proof terbaru: request/aktif1024MiB MATCH, VERIFIED_AFTER_BOOT. Boot dilakukan operator, tidak ada reboot agent.
-- [x]Canonical intent final1GiB di desired/host/zenbook/vram/README.md; apply eksplisit, tidak replay otomatis.
-- [ ]Acceptance CLI operator, kemudian append helpme dengan gap next-boot eksplisit.
-
-Lifecycle: firmware ATCS menyimpan request; tidak ada config daemon/systemd/boot-arg baru dan tidak replay otomatis setiap boot. CLI melakukan sudo-n tee native hanya bila nilai berubah. Journal private XDG_STATE_HOME/arch-blueprint/vram/last-request.json memuat sebelum/request/boot/device/options hash SEBELUM write; bounded recovery hanya jika identitas dan current index masih sesuai request, bukan foreign update. RECOVERY_FAILED tidak disembunyikan. Recovery software adalah pilihan nomor sebelumnya, lalu reboot; menghapus script/clone tidak membatalkan firmware. Jika firmware setting mencegah boot, gunakan opsi UMA/default setup firmware bila tersedia, atau prosedur recovery perangkat ASUS; jangan menjamin Linux rollback dapat berjalan sebelum OS boot. Snapshot/journal hardware-specific tidak dipindah ke mesin baru; rekonstruksi mematerialisasi CLI lalu explicit approved preset saat native identity cocok.
-
-Rekomendasi konteks non-game: baseline512MiB belum terbukti kurang;1GB juga masuk akal tetapi mengambil tambahan512MiB RAM sistem. Angka ini dedicated carveout, bukan maksimum seluruh memori GPU: [amdgpu GTT](https://docs.kernel.org/gpu/amdgpu/driver-core.html#memory-domains) memungkinkan akses RAM sistem. Naikkan bila kebutuhan aplikasi terbukti; jangan menjanjikan browser/VC/blur CPU lebih cepat. [AMD PA-280](https://www.amd.com/en/resources/support-articles/faqs/Pa-280.html) menjelaskan default Auto dan kasus game tertentu, tetapi cakupannya desktop dan bukan sumber default UM3406GA.
-
-## Hotspot `hotspot on/off` — 16 Oktober
-
-[Issue #59](https://github.com/Asyraf2003/arch-blueprint/issues/59). Operator perlu hotspot; setiap ON menanyakan nama/password, Enter mempertahankan nilai tersimpan. Nama awal zenbook; password pilihan operator hanya disimpan lokal di NetworkManager, tidak dalam Git. Rekonstruksi tanpa profil meminta password lokal pada ON pertama; tidak ada auto-on.
-
-- [x]Readonly hardware proof: AP dan managed+AP satu kanal didukung; uplink sekarang2.4GHz channel1. Advertised capability bukan proof forwarding.
-- [x]Native packages iw/dnsmasq ditambahkan; existing python-gobject dicatat dependency. dnsmasq.service tetap disabled/inactive; NM owns DHCP/DNS/NAT.
-- [x]CLI canonical/live,15 fixtures PASS: no-TTY/invalid input before mutation, Enter reuse, private no-secret journal, idempotence, partial creation/activation/udev failure, interrupt cleanup, foreign origin/phy/boot/ifindex refusal, failed cleanup explicit, reconfiguration preserves uplink.
-- [x]Native libnm API/profile serialization/metadata guard PASS; initial getter incompatibility fixed before AP creation.
-- [x]Native udev boundary proof: reason71 initially unmanaged, settles managed; NM scan mode/MAC change handled by original creation MAC + ifindex. No unmanaged-policy rewrite, no NetworkManager restart.
-- [x]Native ON→sameON→OFF→ON: AP/interface lifecycle, profile retention, current channel and main uplink/default route preserved. NM NAT exists. Phone association + DHCP lease observed.
-- [x]Initial HP internet failure explained by Docker FORWARD DROP, not missing Wi-Fi association. Native DHCP/NAT/forwarding were present.
-- [x]Bounded fix: exactly2 tagged DOCKER-USER permissions for AP subnet/current uplink and established-related replies, receipt before writes, exact cleanup on OFF. Foreign custom rules refused. Global DROP/container/Tailscale rules unchanged.
-- [x]Private native network namespace HTTP proof: blocked-before/works-after/blocked-after-OFF; idempotence, foreign chain and DROP preserved. No live namespace test packets.
-- [x]Live forwarding fix readback: exactly2 owned rules, all other iptables rules unchanged, AP not restarted, uplink unchanged. Proof paths/hash in CURRENT_STATE.
-- [x]Operator sesudah fix menjawab “wifi jalan”: internet runtime diterima.
-- [ ]Post-fix physical OFF/ON C belum dikonfirmasi eksplisit; jangan menyimpulkan dari jawaban singkat.
-- [x]HOTSPOT appended paling bawah helpme sesudah operator menerima internet; output lama exact prefix, receipt refreshed. Backup dan hash di CURRENT_STATE.
-- [ ]Real next-boot/startx, suspend/resume,5GHz/Ethernet and Docker-restart observation; fixtures do not close these.
-
-Lifecycle/apply/verify/disable/recovery and native private profile ownership are in `desired/host/zenbook/hotspot/README.md`. 6GHz and no-IR/DFS channels return UNAVAILABLE; no regulatory override. Existing wifi/bt semantics unchanged. Removing CLI alone does not stop AP or erase native credentials. Docker policy retained: see [official Docker forwarding guidance](https://docs.docker.com/engine/network/firewall-iptables/#allow-forwarding-between-host-interfaces).
-
-## SmartConnect otomatis — keputusan16Oktober
-
-[Issue #61](https://github.com/Asyraf2003/arch-blueprint/issues/61). Operator meminta cek jaringan tersimpan yang dapat dipakai lalu pindah otomatis ke sinyal lebih kuat, tanpa CLI baru. Menyetujui>=15 poin selama2 pemindaian baru, cooldown5menit dan fallback jika internet gagal. Secara eksplisit mengizinkan perpindahan saat hotspot ON; AP perlu dijeda/dipulihkan pada kanal baru, dengan risiko VC/HP terputus sesaat yang sudah disampaikan.
-
-- [x]Official NM autoconnect hanya memilih ketika device tidak aktif; tidak mengganti active profile. Priority saja bukan padanan fitur yang diminta.
-- [x]Native libnm/PyGObject dan connectivity checker tersedia, enabled; current IPv4 FULL. No new package prerequisite.
-- [x]Fresh scan accepted/completed:5 saved infrastructure profiles,9 cached APs, hanya1 saved profile cocok AP visible. Dua jaringan lain yang disebut operator tidak terlihat dengan SSID yang sama; profile tidak hidden/band/BSSID/device locked. Riwayat tersimpan tidak berarti AP saat ini tersedia.
-- [ ]Implement bounded hidden helper/native timer and files-only lifecycle; no extra public CLI/framework.
-- [ ]Fixture selection/scan freshness/manual takeover/rollback/hotspot coordination proof.
-- [ ]Real two-network handover, internet fallback and hotspot recovery proof; prerequisite second visible eligible saved Wi-Fi.
-- [ ]Default automatic enablement/reconstruction proof and operator acceptance before helpme append.
-
-### Koreksi SmartConnect setelah Wi-Fi kedua terlihat
-
-Operator menghubungkan manual5GHz dan meminta pelajari “DNA” Windows11; kebutuhan bukan semata RSSI. Fresh scan sekarang menunjukkan dua saved valid AP: current5GHz5805MHz signal95/max advertised1170Mbps, other2.4GHz2412MHz signal100/max advertised130Mbps. Current negotiated rx/tx173.3Mbps/−53dBm. Angka advertised/PHY bukan hasil speedtest internet. Gap “hanya satu jaringan terlihat” sebelumnya telah tertutup, bukan alasan probe riwayat lagi. Hotspot interface saat observasi sudah absent; jangan otomatis ON untuk menormalkan snapshot lama.
-
-Sumber resmi dan batas interpretasi:
-- [MyASUS Device Settings](https://www.asus.com/support/faq/1045651/): best available signal + prioritas known mobile hotspots; tidak memublikasikan bobot algoritme/benchmark throughput. Bukti model tetap capability-map UM3406GA yang sudah ada.
-- [Windows Connection Manager](https://learn.microsoft.com/en-us/windows-hardware/drivers/mobilebroadband/understanding-and-configuring-windows-connection-manager): pilihan manual/prioritas/konektivitas berbeda dari routing metric; bukan janji auto internet tercepat.
-- [WLANProfile autoSwitch](https://learn.microsoft.com/en-us/windows/win32/nativewifi/wlan-profileschema-wlanprofile-element): pindah ke preferred-list lebih tinggi, tidak berlaku pada koneksi manual; scan berlebihan dapat mengganggu trafik/daya.
-- [Windows11 WiFiCx CONNECT](https://learn.microsoft.com/en-us/windows-hardware/drivers/netcx/oid-wdi-task-connect): host RSSI ordering dengan driver boleh reorder. [ROAM](https://learn.microsoft.com/en-us/windows-hardware/drivers/netcx/oid-wdi-task-roam) boleh mempertahankan AP, [quality hints](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/dot11wificxtypes/ne-dot11wificxtypes-wdi_connection_quality_hint) membatasi scan/roam tak perlu untuk latency. Ini bukan WindowsPhone policy atau ASUS router band-steering.
-
-Keputusan pemilih final dibuka kembali: usulan Linux mempertahankan manual healthy connection; pengganti saat putus/no-internet/quality drop berkelanjutan, mempertimbangkan band/capability dan sinyal, tanpa speedtest rutin. Alternatif literal strongest RSSI disampaikan operator. Belum ada helper/timer/service SmartConnect diimplementasikan/diaktifkan. Original persetujuan hotspot boleh terputus selama perpindahan tetap ada, tetapi restore harus mematuhi kanal/regulatory: jangan berpura-pura AP5GHz no-IR/DFS bisa disiarkan.
-
-### Rancangan efisien sesuai klarifikasi operator
-
-Operator meminta analisis tambahan hanya ketika ada alternatif yang relevan: standalone mobile hotspot/cafe tidak perlu dibandingkan; pasangan jaringan rumah boleh dipilih otomatis. Ini menggantikan pertanyaan binary RSSI-terkuat vs stabilitas sebelumnya, bukan persetujuan mesin speedtest atau model ML.
-
-| Konteks | Rancangan perilaku |
-|---|---|
-| Profil standalone/mobile/cafe | NetworkManager native; tidak ada timer/analisis tambahan. Tidak menganggap semua jaringan terlihat layak menggantikan koneksi ini. |
-| Grup peer rumah, hanya satu kandidat fresh | Tetap di koneksi yang tersedia; tidak mencoba-coba profil lain. |
-| Grup peer rumah, dua kandidat fresh | Pertimbangkan internet/kestabilan/sinyal memadai/band dan kemampuan;5GHz tidak dikalahkan hanya karena2.4GHz sedikit lebih kuat RSSI. PHY/advertised rate bukan internet throughput. |
-| Jaringan gagal atau kualitas grup turun terus | Evaluasi terbatas, hysteresis/cooldown, validasi kandidat dan fallback; bukan pindah karena satu pembacaan. |
-
-Grup harus eksplisit melalui native profile metadata/local intent, bukan ditebak dari SSID/nama/lokasi atau semua riwayat. Proposed minimum topology: [NetworkManager dispatcher](https://networkmanager.dev/docs/api/latest/NetworkManager-dispatcher.html) hanya memicu pekerjaan native ketika konteks berubah; timer/oneshot terbatas hanya saat group aktif, proses keluar setelah cek. Reuse [NM wireless scan/cache/LastScan](https://networkmanager.dev/docs/api/latest/gdbus-org.freedesktop.NetworkManager.Device.Wireless.html); tidak menganggap cached AP lama sebagai fresh. Tidak ada model AI, daemon Python global, speedtest berkala atau scan agresif tambahan saat standalone. Penghematan aktual RAM/daya belum diukur; tidak menjanjikan0biaya atau deteksi kandidat baru seketika. Tidak ada implementasi/enablement/live handover SmartConnect pada checkpoint desain ini.
-
-### SmartConnect implementasi dan aktivasi untuk uji posisi
-
-Operator mengizinkan aktif otomatis/default tanpa CLI dan akan menguji5GHz↔2.4GHz dengan berpindah posisi; laporan bisa menyusul sambil pekerjaan independen dilanjutkan. Proposal desain sebelumnya sudah ditindaklanjuti, bukan status latest “belum diimplementasikan”.
-
-- [x]Helper/policy canonical→~/bin/.wifi-smart,3 unit native user systemd dan root dispatcher; tidak ada model AI/paket baru/daemon resident. Native profile/password dan wifi existing unchanged.
-- [x]Grup rumah saja: timer60s accuracy10s; standalone/mobile/cafe mematikan timer tambahan. Gate saat user-manager startup dan NM up/down/connectivity events; root hanya memicu user service.
-- [x]Fresh NM evidence/hysteresis: settle120s, cached<=90s, explicit scan>=120s interval bila stale,2fresh scans/15point margin/min35;5GHz usable bonus mulai55, bukan throughput measurement. Switch cooldown300s, failed peer backoff900s.
-- [x]Journal-before-mutation, boot/UUID/activation-path/device/config hashes, manual/radio takeover refusal, bounded original connection/Internet/hotspot restoration. Existing hotspot lifecycle/lock/credentials/owned forwarding reused; unsupported no-IR/DFS/6GHz candidate refused before AP pause.
-- [x]16 policy/failure tests dan7 deployment/reconstruction/recovery tests PASS. Installed-libnm/current connectivity/hash/hotspot coordinator API proof PASS. Fresh aggregate reconstruction enables default; existing deployment only verifies, preserves manual disable and running handover, refuses incomplete/drifted files.
-- [x]Native files apply/verify + default automatic enable PASS; first strict state0700 guard caught0755 parent without network write, fixed owned parent/reapplied; service SETTLING success then exits MainPID0. Synthetic non-group gate stops timer; root dispatcher restores timer for current group, network activation unchanged.
-- [x]Resource observation: readonly0.114s/~39MiB peak transient RSS; service no-op+postcheck~0.257CPU seconds/~18MiB peak cgroup-accounted memory; worker exits. Not a measured battery saving or real handover cost.
-- [x]Operator location/handover/Internet report “berhasil”; native journal06:32:56 SWITCHED/Internet verified/cooldown300s corroborates actual handover. WI-FI SMARTCONNECT appended bottom helpme preserving old exact output prefix, complete canonical/live/receipt MATCH. Host aggregate includes accepted reconstruction; native existing reconstruction PASS without network mutation.
-- [ ]Actual failure fallback/hotspot-on handover, next boot/logout and standalone physical session observations remain separate. Sudden-kill unfinished journal fails/stops checks for discussion; no blind network/AP takeover.
-
-Apply/verify/enable/disable/rollback and exact resource/selection limitations: desired/host/zenbook/wifi-smart/README.md. Original absent-files backup and latest materialization proof are in CURRENT_STATE. TaskFirst selected automatic without CLI across common calling apps, no per-app setup; provider/classification/congestion proof is separate #63. No additional traffic rules installed.
-
-Progress snapshot16October: about50% of relevant parity domains have a working Linux scope. The prior count was30 primary-G rows out of59 relevant (68 total minus9 N-prefixed), with3 additional mixed G rows not counted as full closure; UMA postboot proof now closes its native effective-allocation gap. Rows overlap (e.g. Eye Care/Night Light) and some G labels retain lifecycle/quality gaps, so this is a rough checklist coverage estimate, not a percentage of all Windows11 or a claim of full clean-rebuild proof.
+# Zenbook feature policy and recovery
+
+Use [the reconstruction runbook](21-clean-reconstruction-runbook.md) for order,
+package installation and host apply/verify. Canonical implementations live under
+desired/host/zenbook; command help and component READMEs describe their interfaces.
+This file retains operator policy and recovery exceptions, not acceptance logs.
+
+## Power and input
+
+- bat initializes 100% charge limit, balanced platform profile and display-off/
+  suspend at 3/30 minutes on its first invocation in a boot (including session
+  idle startup). Manual changes survive same-boot session restart/resume.
+  Do not add a 24-hour charging timer. The initialized-boot receipt is generated
+  state, not a reconstruction input. Rollback must restore script, idle config
+  and native values deliberately; deleting a script does not restore hardware.
+- epp 1/2/3 selects power/balance_performance/performance for amd-pstate-epp.
+  It is runtime-only and must not change governor or platform profile. Review
+  ownership if a power manager is introduced; do not run competing writers.
+- Hibernation needs a working storage/resume/recovery path and a demonstrated
+  need from suspend drain. S0 support alone does not justify allocating swap
+  or changing UKIs.
+- Keep libinput acceleration 0.7 and the NumberPad policy in
+  [input/numberpad-policy.conf](../desired/host/zenbook/input/numberpad-policy.conf).
+  Reconstruct through [input instructions](23-zenbook-input-reconstruction-2026-10-07.md).
+  Match Linux I2C identity before writes; Windows bus names are not Linux numbers.
+- F1-F3 retain volume/mute, F4 manual keyboard lighting. kbd controls automatic
+  lighting, not another manual brightness interface. Its ALS thresholds are
+  <=10 lux on at level3 and >=30 lux off, with hysteresis; manual F4 takes over.
+  Typing inactivity timeout is controlled by the existing kbd implementation.
+  OFF preserves the current level. Recovery must not overwrite later manual
+  changes or another LED trigger; invalid/ambiguous sensors are unavailable.
+- Keep existing gesture/shortcut mappings and system Touchegg ownership.
+
+## Display
+
+- Wallpaper is enabled at startx; OFF is session-local. Use the wallpaper
+  reconciler's apply/verify/rollback, which retains three artworks and supports
+  old five-asset and current six-asset backups. Never restore stale startup
+  or helpme snapshots over newer features.
+- malam uses Redshift/RandR, starts AUTO at startx and uses warm4500K.
+  Manual ON/OFF is session-local. Do not stack ICC/gamma owners. Normal OFF
+  restores the saved LUT; after lost ownership/crash, restart the X session
+  rather than guessing a reset from scalar gamma.
+- baca grayscale uses the existing CTM/gamma path. Preserve foreign-transform
+  refusal and restore only owned state. It is not an OEM gamut calibration.
+- [OLED](../desired/host/zenbook/oled/README.md): permanent startx behavior in
+  both PC modes, Picom render shift every60s, radius1px/nine positions. Do not
+  restore the rejected flickering RandR implementation or claim panel compensation.
+- [Fokus](../desired/host/zenbook/fokus/README.md): explicit on/off, default OFF;
+  preserve active-window/input behavior and its compositor ownership checks.
+- [UMA](../desired/host/zenbook/vram/README.md): operator choice is1GiB.
+  Requested allocation and effective postboot allocation are separate. Keep
+  device/options guards; Windows AdapterRAM is not a Linux readback.
+- HDR, OEM gamut/Splendid and flicker-free dimming have no validated substitute
+  in this Xorg baseline. Do not call gamma brightness an equivalent.
+
+## Audio and camera
+
+- vol/mic remain the user controls. [OEM audio](../desired/host/zenbook/audio/README.md)
+  preserves physical gain/mute/default routing, guards the speaker port and
+  bypasses headphones/other outputs. It is static tuning, not Dolby Atmos.
+  Stop the owned worker before file rollback; do not restore runtime PIDs.
+- ai mic uses RNNoise on CPU. Preserve native capture-demand routing and
+  headset HFP/A2DP follow behavior; source node IDs are runtime values.
+  Its recovery receipt is generated local state. Do not remove a filter
+  solely by name or silently change gain/default/mute during recovery.
+- Camera AI uses one public input and a private physical RGB broker; OFF removes
+  blur, not the physical camera. Demand opens the camera, release closes it.
+  Preserve RGB private-group and IR root/Howdy permissions, exact USB/path
+  guards and password fallback. Reconstruct model assets with camera/reconcile.py.
+  Model inference tests do not establish call quality or face-authentication.
+- Unmerged candidates already implement AI speaker (#87), framing (#91),
+  eye correction (#106), captions (#94/#115), Android transfer/mirror (#85/#96)
+  and casting (#100). Inspect those sources before adding a replacement.
+  Their review/deployment and physical quality acceptance remain separate
+  from main. None establishes NPU acceleration or Windows algorithm equivalence.
+
+## Network and recovery
+
+- [Smart Wi-Fi](../desired/host/zenbook/wifi-smart/README.md) owns optimizer
+  policy; NetworkManager owns connections. Preserve trust gates, manual holds,
+  hotspot coordination and scoped recovery. Do not force a disconnect for tests.
+- BlueZ starts at boot; the radio remains OFF until bt on. The exact replay is
+  in the runbook. Do not add an airplane-mode wrapper.
+- USB4 authorization, dock/PD/display behavior, 6GHz and Miracast need actual
+  peer/device proof. Do not force regulatory settings or open global firewall
+  rules from Windows capability flags.
+- OEM facts and binaries belong in pc. Current codec/subsystem and normalized
+  Dolby XML still match the retained tuning; the Windows CRLF hash differs
+  from Git LF without a parameter change. Do not copy Windows services.
+- TPM readiness does not prove old sealed credentials can decrypt. Use the
+  [SSH recovery procedure](24-tpm-ssh-agent-autoload-2026-10-07.md), including
+  interactive re-enrollment when needed. Keep secrets outside Git.
