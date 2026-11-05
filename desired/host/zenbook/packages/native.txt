@@ -132,6 +132,7 @@ xorg-xinput
 xorg-xrandr
 xorg-xset
 xprintidle
+xrt-plugin-amdxdna
 zam-plugins-lv2
 zip
 zoxide
