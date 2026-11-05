@@ -44,14 +44,24 @@ yang tersedia; Bluetooth pairing/A2DP-HFP demand/release; dock/PD/display dan
 otorisasi USB4 dengan perangkat nyata. Tidak ada proof throughput dari nama
 160MHz atau keberadaan host router.
 
-Miracast tetap GAP userspace/native. [GNOME upstream](https://github.com/GNOME/gnome-network-displays/blob/master/README.md)
+Miracast sudah disiapkan pada branch belum masuk main:
+[PR100](https://github.com/Asyraf2003/arch-blueprint/pull/100), source `bin/cast`,
+`cast/README.md` dan local pacman recipe. Provider GNOME Network Displays
+0.99.0 memakai backport upstream shutdown fix9512cac; preflight memeriksa
+ximagesrc/x264enc/faac dan menolak firewalld implicit activation. Native
+namespace/dummy streaming proof historis serta managed P2P/wpa_supplicant
+tercatat di branch itu. Jangan memasang provider baru atau menurunkan versi
+ke stock yang sudah terbukti crash hanya untuk menyamakan nama paket.
+[GNOME upstream](https://github.com/GNOME/gnome-network-displays/blob/master/README.md)
 menyediakan fallback capture X11, sehingga Openbox bukan alasan menolaknya.
 Namun perlu NM-managed P2P dan wpa_supplicant dengan WFD, encoder H.264/AAC,
-serta receiver. Periksa backend/P2P aktual sebelum menambah provider; jangan
+serta receiver. Revalidasi backend/P2P aktual sebelum aktivasi pascaservis; jangan
 mengganti backend jaringan atau membuka firewall global dari Windows flag.
 Uji dummy RTSP upstream dapat memisahkan capture/encode dari P2P; setelah itu
 uji receiver, audio sink dan pelepasan koneksi tanpa merusak hotspot/trust
-policy. Dukungan Windows bukan VERIFIED Linux. Source existing tidak berubah.
+policy. Gap utama: review integrasi PR100 dan receiver/video/audio nyata,
+bukan implementasi dari nol. Dukungan Windows bukan VERIFIED Linux.
+Source existing tidak berubah.
 
 - `Asyraf2003/pc`, commit `6afe0e2`, direktori [pc/zenbook-um3406ga](https://github.com/Asyraf2003/pc/tree/main/pc/zenbook-um3406ga): capability map, capability/feature-stack/OEM captures 25 September 2026, audio/touchpad, post-service, OLED Care 26 September, raw OLED dan kedua ICC.
 - `PROJECT_DOCTRINE.md`, `AGENTS.md`, `CURRENT_STATE.md`, desired payload, `~/bin`, dan konfigurasi Openbox aktual.
