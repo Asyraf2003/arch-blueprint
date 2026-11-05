@@ -33,6 +33,26 @@ Keputusan wallpaper terbaru: cukup `wp on` dan `wp off`, tanpa subcommand status
 
 ## Sumber dan batas bukti
 
+Rekonsiliasi connectivity 5 November 2026:
+[Windows evidence](https://github.com/Asyraf2003/pc/blob/evidence/post-service-connectivity/pc/zenbook-um3406ga/windows-to-arch-capability-map-2026-09-25.md)
+masih cocok dengan keluarga MT7922, Bluetooth MediaTek dan USB4 AMD.
+Pertahankan NetworkManager/smart Wi-Fi, trust gate/hotspot coordination,
+BlueZ dengan radio manual, firmware native dan otorisasi USB4 existing.
+Jangan mengubah regulatory domain atau memaksa lebar channel dari flag 6GHz
+Windows. Proof berikutnya: `iw phy`/regulatory channel dan koneksi AP 6GHz
+yang tersedia; Bluetooth pairing/A2DP-HFP demand/release; dock/PD/display dan
+otorisasi USB4 dengan perangkat nyata. Tidak ada proof throughput dari nama
+160MHz atau keberadaan host router.
+
+Miracast tetap GAP userspace/native. [GNOME upstream](https://github.com/GNOME/gnome-network-displays/blob/master/README.md)
+menyediakan fallback capture X11, sehingga Openbox bukan alasan menolaknya.
+Namun perlu NM-managed P2P dan wpa_supplicant dengan WFD, encoder H.264/AAC,
+serta receiver. Periksa backend/P2P aktual sebelum menambah provider; jangan
+mengganti backend jaringan atau membuka firewall global dari Windows flag.
+Uji dummy RTSP upstream dapat memisahkan capture/encode dari P2P; setelah itu
+uji receiver, audio sink dan pelepasan koneksi tanpa merusak hotspot/trust
+policy. Dukungan Windows bukan VERIFIED Linux. Source existing tidak berubah.
+
 - `Asyraf2003/pc`, commit `6afe0e2`, direktori [pc/zenbook-um3406ga](https://github.com/Asyraf2003/pc/tree/main/pc/zenbook-um3406ga): capability map, capability/feature-stack/OEM captures 25 September 2026, audio/touchpad, post-service, OLED Care 26 September, raw OLED dan kedua ICC.
 - `PROJECT_DOCTRINE.md`, `AGENTS.md`, `CURRENT_STATE.md`, desired payload, `~/bin`, dan konfigurasi Openbox aktual.
 - Matriks `docs/26-hardware-feature-parity.md` di branch `feat/zenbook-reconstruction-installer` adalah referensi historis. Bukti main terbaru dan live yang relevan lebih tinggi.
