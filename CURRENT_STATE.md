@@ -1,5 +1,27 @@
 # CURRENT_STATE — Personal Arch v2
 
+## Windows capability reconciliation after motherboard service (2026-11-05)
+
+- GOAL / AUTHORITY: reconcile actual Windows capabilities per domain; implement
+  feasible gaps, publish focused Issues/PRs, do not merge. Windows inspection is
+  read-only. This session's no-merge rule supersedes historical promotion grants.
+- AUDIO: preserve `desired/host/zenbook/audio` and `bin/audio`. Current Windows
+  identities match the codec/subsystem guard and existing OEM tuning source.
+  The apparent XML hash difference is Git LF versus Windows CRLF; normalized
+  source hash matches `tuning.json`. Evidence and driver details remain owned by
+  [pc audio checkpoint](https://github.com/Asyraf2003/pc/blob/evidence/post-service-audio-2026-11-05/pc/zenbook-um3406ga/windows-touchpad-audio-evidence-2026-09-25.md).
+- GAP: post-service Arch PCI sink naming, amplifier firmware load, speaker and
+  microphone behavior, jack bypass/relink and audio/touchpad interaction need
+  native proof. Preserve the strict existing sink guard until Linux enumeration
+  shows whether its PCI address changed. Windows cannot establish that address.
+  Historical GREEN below is not new post-service proof; no VERIFIED claim.
+- VALIDATION: Windows hardware/driver enumeration, XML/text equivalence and
+  normalized SHA-256 comparison passed. Runtime source/assets unchanged; no
+  native audio tests run on Windows and no retuning justified by this evidence.
+- NEXT: OLED/display, then AI/NPU, camera, power, input, sensors, connectivity
+  and other evidenced capabilities. Keep independent domains moving while native
+  Arch proof remains unavailable. Publication tracked by Issue #337.
+
 ## OLED Pixel Shift — operator60s permanent; native PASS (2026-10-27)
 
 - LATEST INTENT: operator asks60s/100s now that Picom is smooth, explicitly
