@@ -33,6 +33,24 @@ Keputusan wallpaper terbaru: cukup `wp on` dan `wp off`, tanpa subcommand status
 
 ## Sumber dan batas bukti
 
+Rekonsiliasi input/sensor pascaservis 5 November 2026:
+[touchpad evidence](https://github.com/Asyraf2003/pc/blob/evidence/post-service-input-sensors/pc/zenbook-um3406ga/windows-touchpad-audio-evidence-2026-09-25.md)
+dan [sensor evidence](https://github.com/Asyraf2003/pc/blob/evidence/post-service-input-sensors/pc/zenbook-um3406ga/windows-to-arch-capability-map-2026-09-25.md).
+ASUP1415/AsusNumpadPTP tetap cocok; pertahankan NumberPad v7.2.3, layout,
+gesture, libinput dan semantik manual keyboard existing. ASUE120C tidak
+terlihat dalam present-only Windows; jangan membuat konfigurasi Linux untuk
+perangkat sekunder berdasarkan histori saja.
+
+GAP native: Windows I2CC tidak menjamin nomor Linux i2c-2. Reconciler existing
+menolak jika nama/path touchpad tidak cocok; validasi sysfs sebelum I2C write.
+Uji NumberPad on/off/brightness, gestur, palm rejection, Fn/media dan interaksi
+speaker-touchpad pascaservis diperlukan. Untuk `kbd`, pastikan satu IIO `als`,
+raw/offset/scale valid, LED max=3 dan trigger tanpa owner lain; uji perubahan
+cahaya, F4 takeover, typing-idle dan resume. Driver sensor Windows bukan proof
+ALS atau presence sensing; jangan menambah auto-brightness/presence daemon
+tanpa sensor channel dan kebutuhan yang terbukti. Source yang cocok tetap,
+dan proof sebelum servis tidak menjadi VERIFIED pascaservis.
+
 - `Asyraf2003/pc`, commit `6afe0e2`, direktori [pc/zenbook-um3406ga](https://github.com/Asyraf2003/pc/tree/main/pc/zenbook-um3406ga): capability map, capability/feature-stack/OEM captures 25 September 2026, audio/touchpad, post-service, OLED Care 26 September, raw OLED dan kedua ICC.
 - `PROJECT_DOCTRINE.md`, `AGENTS.md`, `CURRENT_STATE.md`, desired payload, `~/bin`, dan konfigurasi Openbox aktual.
 - Matriks `docs/26-hardware-feature-parity.md` di branch `feat/zenbook-reconstruction-installer` adalah referensi historis. Bukti main terbaru dan live yang relevan lebih tinggi.
