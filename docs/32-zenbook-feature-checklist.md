@@ -33,6 +33,30 @@ Keputusan wallpaper terbaru: cukup `wp on` dan `wp off`, tanpa subcommand status
 
 ## Sumber dan batas bukti
 
+Rekonsiliasi platform/OEM 5 November 2026:
+[Windows platform evidence](https://github.com/Asyraf2003/pc/blob/evidence/post-service-platform/pc/zenbook-um3406ga/windows-to-arch-capability-map-2026-09-25.md).
+GPU 1002:1902/ASUS cocok dengan discovery `vram`; pertahankan pilihan1GB
+operator dan guard opsi UMA. WMI AdapterRAM512MiB tidak membatalkan proof
+Arch sebelumnya, tetapi setelah servis perlu baca request/effective allocation
+lagi; jangan melakukan write firmware hanya demi menyamakan Windows.
+
+TPM/Secure Boot Windows aktif tidak membuktikan kredensial Arch lama dapat
+dibuka atau UKI diterima. Reconciler SSH existing menguji decrypt sebelum
+reuse dan memakai enrollment interaktif bila diperlukan; jangan ekspor secret
+ke evidence. Verifikasi signing/boot chain dan recovery native sebelum perubahan
+key/TPM/firmware. Status NVMe Healthy bukan proof SMART/endurance atau restore.
+
+OEM apps: GlideX terpasang tetapi peer/arah/audio/input belum terbukti; gunakan
+gap sharing existing, jangan menambah remote-control service tanpa kebutuhan
+dan endpoint. ScreenXpert/StoryCube tidak teridentifikasi dalam query Appx
+current-user, jadi tidak ada fitur hardware baru yang dapat diwariskan.
+Openbox/window controls, pc-health, package update dan reconstruction tetap
+pemilik fungsi existing. Live captions/AI speaker memerlukan model, bahasa,
+audio route dan proof latency/kualitas; paket Dolby tidak menyediakan model
+Linux tersebut. GPU codec perlu `vainfo` dan encode/decode workload per codec
+dengan bukti hardware engine; driver presence bukan acceleration VERIFIED.
+DRM/geolocation tetap bergantung layanan/provider yang belum dibuktikan.
+
 - `Asyraf2003/pc`, commit `6afe0e2`, direktori [pc/zenbook-um3406ga](https://github.com/Asyraf2003/pc/tree/main/pc/zenbook-um3406ga): capability map, capability/feature-stack/OEM captures 25 September 2026, audio/touchpad, post-service, OLED Care 26 September, raw OLED dan kedua ICC.
 - `PROJECT_DOCTRINE.md`, `AGENTS.md`, `CURRENT_STATE.md`, desired payload, `~/bin`, dan konfigurasi Openbox aktual.
 - Matriks `docs/26-hardware-feature-parity.md` di branch `feat/zenbook-reconstruction-installer` adalah referensi historis. Bukti main terbaru dan live yang relevan lebih tinggi.
