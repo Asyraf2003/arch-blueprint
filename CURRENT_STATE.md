@@ -1,5 +1,18 @@
 # CURRENT_STATE — Personal Arch v2
 
+## Windows reconciliation: NPU runtime intent (2026-11-05)
+
+- Mission continues with no Windows configuration changes and no PR merges.
+  Audio PR #338 and OLED PR #340 are published independently, unmerged.
+- NPU Issue #341 adds official `xrt-plugin-amdxdna` to native package intent;
+  XRT is its dependency. Windows evidence belongs in pc's capability map on
+  `evidence/post-service-npu`; runtime rationale/proof boundary is in docs/32.
+- Local validation: manifest package syntax/unique added entry and whitespace
+  checks pass. No pacman installation or NPU execution on this Windows host.
+  Source preparation is complete; native XRT/model acceleration is not VERIFIED.
+- NEXT: camera, power, input, sensors, connectivity and remaining evidenced
+  capabilities. Keep CPU camera/mic paths until native replacement proof exists.
+
 ## OLED Pixel Shift — operator60s permanent; native PASS (2026-10-27)
 
 - LATEST INTENT: operator asks60s/100s now that Picom is smooth, explicitly
