@@ -307,12 +307,16 @@ wildcard atau fallback yang dapat membuka kamera lain.
 GAP: jalankan verify ownership dan native demand/release/ON-OFF broker;
 uji FPS/latensi/kualitas FullHD dan panggilan memakai kamera RGB aktual.
 IR membutuhkan enrollment/auth/fallback Howdy tersendiri, bukan sekadar node
-tersedia. Auto framing, eye contact dan portrait/standard blur Windows belum
-punya padanan tervalidasi; blur CPU existing bukan bukti ekuivalensi algoritma
-atau NPU. Implementasi efek tambahan memerlukan model/provider, landmark atau
-mask yang sesuai serta proof temporal/kualitas; enumeration Windows saja
-tidak menentukan parameter tersebut. Tidak ada perubahan source dari capture
-ini, dan proof native terdahulu tidak dinaikkan menjadi VERIFIED pascaservis.
+tersedia. Audit branch menemukan implementasi belum masuk main:
+[PR91](https://github.com/Asyraf2003/arch-blueprint/pull/91) memakai pinned YuNet
+CPU (framing-model.json) dan [PR106](https://github.com/Asyraf2003/arch-blueprint/pull/106)
+memakai FaceLandmarker serta geometric eye warp CPU (EYE-CONTACT.md).
+Keduanya sudah memiliki provider/model; jangan membuat ulang atau menganggap
+belum dipilih. Pertahankan guard RGB/IR dan single Camera AI broker saat review
+integrasi. Proof native/model historis ada pada PR tersebut; retrial framing,
+kenyamanan eye correction dan kualitas/latensi panggilan tetap belum acceptance
+pascaservis. Blur/framing/warp bukan bukti ekuivalensi algoritma Windows atau
+NPU. Tidak ada perubahan source dari capture ini dan tidak ada klaim VERIFIED.
 
 - [x] Operator: satu kontrol global `ai kamera on/off`; default ON tiap startx, kamera fisik dibuka hanya saat aplikasi memakai input. OFF gambar normal, bukan mematikan kamera.
 - [x] Pakai OpenCV/NumPy/FFmpeg existing, model PPHumanSeg pinned beserta license/SHA256. Pemrosesan CPU dua thread, bukan NPU; tidak memasang plugin OBS/NCNN.
