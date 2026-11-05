@@ -1,5 +1,44 @@
 # CURRENT_STATE — Personal Arch v2
 
+## Post-service Windows reconciliation: review handoff (2026-11-05)
+
+This checkpoint supersedes the mission-progress headers in PR338/340/342;
+apply it last when the operator approves integration. No PR has been merged
+by this mission. Historical native GREEN below remains historical, not new
+post-service proof. Windows configuration, firmware, TPM and disks were not
+modified. Repository preparation/evidence is distinct from runtime acceptance.
+
+Published domain slices (pc owns Windows facts; Arch owns intent/gaps):
+
+| Domain | pc PR | Arch PR | Result |
+| --- | --- | --- | --- |
+| Audio | [2](https://github.com/Asyraf2003/pc/pull/2) | [338](https://github.com/Asyraf2003/arch-blueprint/pull/338) | Keep tuning; normalized OEM XML identical |
+| OLED/display | [4](https://github.com/Asyraf2003/pc/pull/4) | [340](https://github.com/Asyraf2003/arch-blueprint/pull/340) | Keep Picom policy; retain HDR reference and current Windows state |
+| AI/NPU | [6](https://github.com/Asyraf2003/pc/pull/6) | [342](https://github.com/Asyraf2003/arch-blueprint/pull/342) | Add native xrt-plugin-amdxdna package intent |
+| Camera | [8](https://github.com/Asyraf2003/pc/pull/8) | [344](https://github.com/Asyraf2003/arch-blueprint/pull/344) | Keep RGB/IR guards; account for unmerged framing/eye providers |
+| Power | [10](https://github.com/Asyraf2003/pc/pull/10) | [346](https://github.com/Asyraf2003/arch-blueprint/pull/346) | Keep bat/epp intent; record disconnected-S0 policy |
+| Input/sensors | [12](https://github.com/Asyraf2003/pc/pull/12) | [348](https://github.com/Asyraf2003/arch-blueprint/pull/348) | Keep matched NumberPad/ALS policy; native behavior pending |
+| Connectivity | [14](https://github.com/Asyraf2003/pc/pull/14) | [350](https://github.com/Asyraf2003/arch-blueprint/pull/350) | Keep network/radio/USB4 owners; existing Cast PR100 retained |
+| Platform/OEM | [16](https://github.com/Asyraf2003/pc/pull/16) | [352](https://github.com/Asyraf2003/arch-blueprint/pull/352) | Keep UMA/recovery; account for unmerged captions/speaker/sharing |
+
+Proof completed here: read-only current Windows identity/driver/configuration
+comparison, OEM shifter/base ICC and normalized Dolby source hashes, retained
+HDR ICC header/length, native manifest syntax/unique added entry, whitespace
+checks and published branch review. No new Python/Linux native runtime test:
+only package intent and evidence/docs changed. Existing feature implementations
+were inspected, not activated or re-proven. Actions skipped via commit subjects.
+
+NEXT after operator review: integrate approved slices (resolve overlapping
+docs/32 insertions without dropping any domain; use this final handoff), then
+native Arch enumeration before applying host-specific paths. Verify NPU runtime
+and an actual model; audio sink/amp/quality; RGB/IR mapping/permissions/quality;
+OLED topology; I2C/ALS/LED behavior; power readback/reboot/drain; radio/P2P/dock;
+UMA effective allocation and TPM/boot recovery. Domain PRs contain the concrete
+discriminators. Existing unmerged feature PRs keep their acceptance gates;
+do not recreate them or treat old tests as post-service VERIFIED. Physical
+proof, unsupported OEM interfaces and operator merge decisions remain explicit
+follow-up boundaries, not failures silently converted to success.
+
 ## OLED Pixel Shift — operator60s permanent; native PASS (2026-10-27)
 
 - LATEST INTENT: operator asks60s/100s now that Picom is smooth, explicitly
