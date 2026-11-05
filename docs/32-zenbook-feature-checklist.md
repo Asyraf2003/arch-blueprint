@@ -33,25 +33,6 @@ Keputusan wallpaper terbaru: cukup `wp on` dan `wp off`, tanpa subcommand status
 
 ## Sumber dan batas bukti
 
-Rekonsiliasi NPU 5 November 2026: identitas Windows aktual ada di
-[pc capability map](https://github.com/Asyraf2003/pc/blob/evidence/post-service-npu/pc/zenbook-um3406ga/windows-to-arch-capability-map-2026-09-25.md).
-Manifest native kini memasukkan `xrt-plugin-amdxdna`, yang menarik `xrt`;
-[paket resmi Arch](https://archlinux.org/packages/extra/x86_64/xrt-plugin-amdxdna/)
-menyediakan jembatan userspace yang sebelumnya belum direkonstruksi.
-Kernel/firmware tetap milik paket native existing; tidak menambah DKMS atau
-menyalin driver Windows. Tidak mengubah backend CPU mic/kamera.
-
-GAP runtime: sesudah apply di Arch, cocokkan PCI 1022:17f0/revision, driver
-amdxdna, firmware dan akses `/dev/accel/accel*`; jalankan `xrt-smi examine`
-serta validasi yang ditawarkan `xrt-smi validate --help` untuk perangkat itu.
-Keberhasilan enumerasi belum membuktikan model memakai NPU: uji model yang
-kompatibel harus membuktikan hasil benar dan aktivitas akselerator, tanpa
-fallback CPU tersembunyi. [AMD Linux SDK](https://ryzenai.docs.amd.com/en/latest/linux.html)
-yang dibaca saat rekonsiliasi mendokumentasikan Ubuntu 24.04 dan pasangan
-XRT/plugin tersendiri; kompatibilitas SDK itu dengan paket Arch tidak diasumsikan.
-Jangan mengganti pipeline kamera dengan model NPU sebelum konversi, kualitas,
-latensi dan lifecycle terbukti. Penambahan paket ini belum VERIFIED native.
-
 - `Asyraf2003/pc`, commit `6afe0e2`, direktori [pc/zenbook-um3406ga](https://github.com/Asyraf2003/pc/tree/main/pc/zenbook-um3406ga): capability map, capability/feature-stack/OEM captures 25 September 2026, audio/touchpad, post-service, OLED Care 26 September, raw OLED dan kedua ICC.
 - `PROJECT_DOCTRINE.md`, `AGENTS.md`, `CURRENT_STATE.md`, desired payload, `~/bin`, dan konfigurasi Openbox aktual.
 - Matriks `docs/26-hardware-feature-parity.md` di branch `feat/zenbook-reconstruction-installer` adalah referensi historis. Bukti main terbaru dan live yang relevan lebih tinggi.
