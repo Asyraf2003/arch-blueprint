@@ -211,6 +211,19 @@ Analisis mic terdahulu sudah menemukan primitive terpasang: `/usr/share/pipewire
 
 Sleep Assistant tetap gap prioritas 3: disk sleep capability saja tidak membuktikan hibernasi aman atau drain s2idle bermasalah. Tidak mengalokasikan swap atau mengubah UKI/resume tanpa kebutuhan dan proof recovery yang dipilih operator. Drain perlu pengamatan sesi sleep nyata; tidak dibuat daemon monitoring baru.
 
+Rekonsiliasi power pascaservis 5 November 2026:
+[Windows power evidence](https://github.com/Asyraf2003/pc/blob/evidence/post-service-power/pc/zenbook-um3406ga/windows-to-arch-capability-map-2026-09-25.md)
+sekarang menunjukkan disconnected S0 karena policy, bukan bukti S3 tersedia
+atau kebutuhan mengubah sleep Arch. Pertahankan `bat` threshold/profile dan
+default boot 100%/balanced/3-30 menit serta `epp` runtime pilihan operator;
+timeout Windows 3 menit dan log Battery Care 80% tidak mengganti intent itu.
+Native proof pascaservis tetap perlu membaca threshold/profile choices/EPP,
+menguji readback serta reboot replay, lalu mengukur drain s2idle/resume.
+Hibernasi baru feasible sesudah storage/resume/recovery terbukti dan kebutuhan
+drain jelas. Tidak ada mapping kurva fan atau numeric OEM preset yang cukup
+untuk mengganti platform_profile. Source tetap; tidak mengklaim VERIFIED dari
+driver Windows atau policy yang tercatat.
+
 Night Light/Eye Care kini runtime diterima operator, dengan satu owner Redshift/RandR. Scalar gamma xrandr bukan proof gamut clamp, tuning Splendid, flicker-free atau kompensasi OLED. Jangan menumpuk dengan loader ICC/transform lain; sumber ICC Windows tetap reference dan tidak diganti.
 
 
