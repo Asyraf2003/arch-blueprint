@@ -6,9 +6,10 @@ First complete and verify the [Frankenstein MVP](https://github.com/Asyraf2003/f
 one public clean engine, private state repositories owned by each user, Android/PC
 enrollment and adaptive sync, encrypted backup/recovery, existing Vaultwarden
 provisioning, installation, and selected stable engine update/rollback. Publish
-focused tested PRs and retain authentic authorship. Asyraf leads the engine and
-integration; Liya contributes corrections, regression testing and tuning to that
-same engine. Joint changes use the contributors' verified Co-authored-by identities.
+focused tested PRs and retain authentic authorship. Asyraf owns the repository;
+Liya is the active developer for subsequent implementation, corrections and
+integration into that same engine. Preserve prior attribution; joint changes use
+the contributors' verified Co-authored-by identities.
 
 Google Drive sync is subsequent tuning outside the MVP, tracked in
 [Frankenstein #32](https://github.com/Asyraf2003/frankenstein/issues/32). Reuse or
@@ -23,7 +24,13 @@ in the clean engine. Only after that work is tested should this PC transition
 from Windows 11 to Arch. Do not begin the OS transition merely because the MVP
 passes, and do not count Windows feature parity as already verified.
 
-Windows 11 remains the primary OS and development/test host now. The existing
+Windows 11 remains the primary OS and development/test host now. For this MVP,
+install persistent Arch into a VM disk stored on the USB drive and run it from
+Windows, preserving Ventoy and existing files. Do not require this PC to reboot
+into Arch as the MVP gate. A USB-hosted VM is distinct from native USB boot;
+hardware acceptance belongs to the later authorized transition.
+
+The existing
 production Vault is the only currently linked live service; preserve its data,
 identity and working address. PR/main merges, stable releases and physical device
 formatting still require the operator's specific authorization. Test evidence and
