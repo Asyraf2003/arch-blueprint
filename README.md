@@ -1,7 +1,12 @@
 # Arch Blueprint
 
-Source, configuration and recovery instructions for a reconstructable personal
-Arch Linux workstation.
+Arch experiments, delivery goals, configuration and recovery knowledge. Reusable
+production work is integrated into the clean
+[Frankenstein engine](https://github.com/Asyraf2003/frankenstein).
+
+The [current delivery goal](CURRENT_STATE.md#current-delivery-goal) starts with
+the Frankenstein MVP; Windows feature mapping and this PC's Arch transition follow
+only after the preceding workflows pass their tests.
 
 Start with [the reconstruction runbook](docs/21-clean-reconstruction-runbook.md).
 It covers foundation, packages, session payloads, host components and verification.

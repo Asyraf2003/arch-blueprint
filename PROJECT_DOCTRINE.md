@@ -1,8 +1,12 @@
 # Arch Blueprint
 
-Build a personal Arch Linux system that can be reconstructed from this repository
-and explicitly owned private recovery inputs, then operated and recovered using
-normal Linux tools.
+Use this repository for Arch experiments, reconstruction knowledge and the
+operator's delivery goals. Proven reusable implementation belongs in the clean
+[Frankenstein engine](https://github.com/Asyraf2003/frankenstein); experiments here
+must not become a permanently divergent production engine.
+
+Keep the personal Arch system reconstructable from approved source and explicitly
+owned private recovery inputs, using normal Linux tools for operation and recovery.
 
 ## Ownership
 

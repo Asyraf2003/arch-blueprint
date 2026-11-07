@@ -1,6 +1,37 @@
 # Current state
 
-The baseline is Arch Linux on ASUS UM3406GA, using the canonical desired/ tree.
+## Current delivery goal
+
+First complete and verify the [Frankenstein MVP](https://github.com/Asyraf2003/frankenstein):
+one public clean engine, private state repositories owned by each user, Android/PC
+enrollment and adaptive sync, encrypted backup/recovery, existing Vaultwarden
+provisioning, installation, and selected stable engine update/rollback. Publish
+focused tested PRs and retain authentic authorship. Asyraf leads the engine and
+integration; Liya contributes corrections, regression testing and tuning to that
+same engine. Joint changes use the contributors' verified Co-authored-by identities.
+
+Google Drive sync is subsequent tuning outside the MVP, tracked in
+[Frankenstein #32](https://github.com/Asyraf2003/frankenstein/issues/32). Reuse or
+create `mypc`, reconcile existing data, and synchronize saves/deletions only for
+`downloads`, `media`, `projects` and `user` setup/tuning. Preserve unrelated Drive
+content. GitHub private state is primary; Drive provides an alternative.
+
+After the MVP and Drive workflows pass their acceptance tests, the next goal is
+to map Windows 11 features, including AI, Dolby and ASUS-specific behavior, gather
+the necessary evidence, and implement as much supported functionality as possible
+in the clean engine. Only after that work is tested should this PC transition
+from Windows 11 to Arch. Do not begin the OS transition merely because the MVP
+passes, and do not count Windows feature parity as already verified.
+
+Windows 11 remains the primary OS and development/test host now. The existing
+production Vault is the only currently linked live service; preserve its data,
+identity and working address. PR/main merges, stable releases and physical device
+formatting still require the operator's specific authorization. Test evidence and
+implementation progress live in their Issues/PRs, not a duplicate status framework.
+
+## Existing reconstruction baseline
+
+The historical baseline is Arch Linux on ASUS UM3406GA, using the canonical desired/ tree.
 Reconstruct through [docs/21](docs/21-clean-reconstruction-runbook.md); feature
 policy and recovery exceptions are in [docs/32](docs/32-zenbook-feature-checklist.md).
 
