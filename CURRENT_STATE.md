@@ -11,11 +11,17 @@ Liya is the active developer for subsequent implementation, corrections and
 integration into that same engine. Preserve prior attribution; joint changes use
 the contributors' verified Co-authored-by identities.
 
-Google Drive sync is subsequent tuning outside the MVP, tracked in
-[Frankenstein #32](https://github.com/Asyraf2003/frankenstein/issues/32). Reuse or
-create `mypc`, reconcile existing data, and synchronize saves/deletions only for
-`downloads`, `media`, `projects` and `user` setup/tuning. Preserve unrelated Drive
-content. GitHub private state is primary; Drive provides an alternative.
+Google Drive authorization and basic two-way sync are part of the MVP, tracked in
+[Frankenstein #32](https://github.com/Asyraf2003/frankenstein/issues/32). Initial setup
+automatically creates `~/downloads`, `~/media` and `~/documents`, connected to the
+matching directories in Drive `mypc`. Reuse existing remote data; a fresh empty PC
+must not delete cloud files. Preserve unrelated folders. Detailed status/content
+views and additional tuning follow later.
+
+The phone owns account enrollment. Reuse its stored email and transfer authorized
+credentials through encrypted device pairing; do not ask for duplicate Google or
+GitHub login on the PC. Missing Google authorization may require owner consent,
+login or 2FA on the phone. GitHub private state remains the primary provider.
 
 After the MVP and Drive workflows pass their acceptance tests, the next goal is
 to map Windows 11 features, including AI, Dolby and ASUS-specific behavior, gather
