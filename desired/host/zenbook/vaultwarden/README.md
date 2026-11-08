@@ -1,86 +1,95 @@
-# Local Vaultwarden
+# Vaultwarden through Tailscale
 
-Operator decision, 8 November 2026: run Vaultwarden through Docker on this
-Zenbook. Canonical Compose uses upstream `vaultwarden/server:1.37.5`, the release
-observed at [upstream releases](https://github.com/dani-garcia/vaultwarden/releases/tag/1.37.5).
-Docker/pacman remain their native lifecycle owners.
+The operator clarified8November2026 that this local Zenbook server is accessed
+through **Tailscale**. This supersedes the temporary localhost/Caddy HTTPS adapter.
 
-The listener is `127.0.0.1:8222`; open **https://localhost:8222** on this laptop.
-Existing Nginx/phpMyAdmin on port 80 are separate. Compose owns only project
-`arch-vaultwarden` and its persistent data volume. It refuses `up` if another
-Vaultwarden container is present under a different Compose project, so an old
-vault can be reviewed before starting a competing instance.
+```text
+Bitwarden client / browser on an authorized Tailscale device
+  → HTTPS https://<actual-node>.<tailnet>.ts.net
+  → native Tailscale Serve443
+  → http://127.0.0.1:8222
+  → Docker Vaultwarden / persistent arch-vaultwarden_data
+```
 
-On the host:
+Arch/pacman owns `tailscale`; systemd owns `tailscaled.service`; Tailscale owns
+node authentication, tailnet access and automatic HTTPS certificates; Docker
+Compose owns the vault container and data volume. No public Funnel is configured.
+
+## Setup and access
+
+Run as the operator, without a leading sudo:
 
 ```bash
-sudo systemctl enable --now docker.service
+python3 scripts/setup-vaultwarden-tailscale.py
+```
+
+This installs the missing native package from existing Arch databases, enables
+the daemon, and opens the normal Tailscale login when needed. Use the existing
+Tailscale account. Follow any native HTTPS/Serve consent URL. The script derives
+the actual server DNS name from `tailscale status --json`; it does not guess a
+tailnet name or reuse an old machine identity. Existing Serve/Funnel routes that
+do not exactly match this private proxy stop setup for review.
+
+The script reports `SERVER_URL` after normal HTTPS `/alive` succeeds. Use that
+URL in the browser or choose **Self-hosted** in a Bitwarden client and set it as
+the server URL. The client device must be connected to the authorized tailnet.
+Bitwarden-cloud accounts are separate; no existing cloud account or vault is
+automatically copied to this server.
+
+The derived domain is stored privately at
+`~/.config/arch-blueprint/vaultwarden/tailscale.env`, mode0600, and supplied to
+Compose as `VAULTWARDEN_DOMAIN`. Real tailnet names, node state, credentials and
+vault contents stay outside Git. `tailscale serve --bg --https=443` persists in
+the native daemon and is expected to resume after daemon restart/reboot, per
+[Tailscale's CLI documentation](https://tailscale.com/docs/reference/tailscale-cli/serve).
+Actual reboot proof remains separate.
+
+## First account and ordinary operation
+
+Registration is closed by default. If the first local account is not yet created:
+
+```bash
 bash desired/host/zenbook/vaultwarden/manage.sh signup
 ```
 
-Create the account and master password yourself in the local web UI. Then close
-registration and use the ordinary persistent configuration:
+Create the account at the reported Tailscale URL with your own master password,
+then close registration:
 
 ```bash
 bash desired/host/zenbook/vaultwarden/manage.sh up
+bash desired/host/zenbook/vaultwarden/manage.sh verify
 ```
 
-`signup` temporarily overrides registration for this loopback listener. `up`
-sets it to false. Invitations are disabled. No admin token, password, SMTP key,
-vault export, or Google OAuth token is stored in canonical files. Existing
-Bitwarden recovery ownership is unchanged; the local vault must not become the
-only way to recover this same laptop.
+Other actions are `status`, `stop` and `backup`. `backup` uses Vaultwarden's
+SQLite online-backup command in its volume. Full recovery also needs attachments,
+sends and keys; see [upstream backup instructions](https://github.com/dani-garcia/vaultwarden/wiki/Backing-up-your-vault).
+Keep live vault data outside MYPC's two-way synchronization. Existing external
+Bitwarden recovery access remains independently recoverable.
 
-The first HTTP deployment reached `/alive`, but the operator could not create
-the vault account because the web UI required HTTPS. The canonical path now
-uses Caddy2.11.9 with its internal CA, a read-only Caddyfile and separate
-persistent CA/config volumes. Vaultwarden's HTTP port is available only inside
-the Compose network. Caddy renews the localhost certificate; its private CA key
-stays in its Docker volume. This follows
-[Caddy's local HTTPS workflow](https://caddyserver.com/docs/running#local-https-with-docker).
+## Migration and recovery
 
-`signup`, `up` and the no-restart `trust` action copy only the public root certificate to
-`~/.local/share/arch-blueprint/vaultwarden/ca.crt`, make the public copy readable
-by the operator, trust it through native p11-kit and regenerate Arch's extracted
-CA bundle using `update-ca-trust`,
-and import it into the Chromium NSS database. Current Chromium uses
-`~/.local/share/pki/nssdb`, or the legacy `~/.pki/nssdb` if it already exists, per
-[Chromium's certificate documentation](https://chromium.googlesource.com/chromium/src.git/+/refs/heads/main/docs/linux/cert_management.md).
-Run the helper as the operator, without a leading sudo. Reopen the browser if
-it cached the old certificate error. Verification uses normal HTTPS validation;
-no browser security flags or `curl -k` are added.
+The earlier localhost Caddy/Vaultwarden service was proven Healthy with trusted
+HTTPS, but it did not supply the intended Tailscale access. Setup stops only the
+known `arch-vaultwarden-caddy-1` from this same Compose project, then replaces
+the listener with the loopback backend. Compose removes the obsolete container;
+its CA/config volumes and the vault data volume are retained. Unrelated Docker
+projects and Serve routes are not taken over.
 
-To remove this specific CA after deliberately retiring the service, use
-`sudo trust anchor --remove ~/.local/share/arch-blueprint/vaultwarden/ca.crt`
-followed by `sudo update-ca-trust`, and `certutil -D` for the nickname
-`Arch Blueprint Vaultwarden local CA` in the
-selected NSS database. Stopping the server alone does not remove trust or data.
+Previous localhost configuration is privately retained at
+`~/.local/state/arch-blueprint/vaultwarden-before-tailscale/` with compose,
+Caddyfile and helper. For a reviewed rollback, stop the managed Serve443 route,
+stop the current vault container, and run Compose from that snapshot. Preserve
+all data volumes. Setup also retains its preexisting Serve config and runtime
+environment in `~/.local/state/arch-blueprint/vaultwarden-tailscale/before-*`.
+Retiring the earlier unused local CA trust is a separate bounded cleanup; the
+Tailscale path uses its publicly trusted certificate and needs no local CA import.
 
-Other operations:
+## Proof
 
-```bash
-bash desired/host/zenbook/vaultwarden/manage.sh validate
-bash desired/host/zenbook/vaultwarden/manage.sh status
-bash desired/host/zenbook/vaultwarden/manage.sh backup
-bash desired/host/zenbook/vaultwarden/manage.sh stop
-```
-
-The helper uses Docker directly when accessible, otherwise native sudo. `backup`
-invokes Vaultwarden's SQLite online backup command inside its volume. This is
-not a full off-machine backup: attachments, sends, keys and configuration are
-also required for full recovery, per
-[upstream backup instructions](https://github.com/dani-garcia/vaultwarden/wiki/Backing-up-your-vault).
-Do not put the live volume in MYPC's two-way sync. `stop` preserves data; never
-use `down -v` as routine recovery. Public/LAN access, SMTP, importing an old
-vault, and automatic off-machine backup are not configured by this local setup.
-
-Proof8November: HTTP200 was insufficient; operator account creation failed on
-the HTTP frontend. Revised HTTPS deployment returned both containers Healthy,
-VAULTWARDEN_LOCAL_CA=TRUSTED and normal VAULTWARDEN_HTTPS=PASS. Browser HTTPS
-opened successfully. A clean no-restart trust verification also passed after
-repairing the exported public certificate's root-owned0600 metadata. Public
-certificate and Chromium NSS certificate share SHA256
-`4F86FD80528CECABC6FBDFADF4205D21338CB7A13866413AD26CDA9DC626E958`;
-`openssl verify` against the system trust also returned OK. The ordinary `up`
-path was used to close registration. Account/login confirmation and real reboot
-persistence remain separate observations; no password or old vault was imported.
+Five isolated tests cover native DNS selection, missing login, exact Serve
+ownership, foreign routes/ports and public-Funnel refusal. Compose asserts one
+vault service, loopback-only8222, existing persistent data and closed registration.
+Seven real-rclone and three Xauth recovery tests remain separately proven for
+their unchanged boundaries. Native Tailscale login/Serve/HTTPS/client proof is
+pending until the operator runs setup; the earlier localhost proof does not
+close this new access boundary.
