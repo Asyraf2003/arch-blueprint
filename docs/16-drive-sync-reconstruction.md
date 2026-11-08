@@ -22,7 +22,14 @@ These are ordinary Drive files. The existing lowercase `mypc` and encrypted
 `~/.local/bin/mypc-sync`. The existing `drive-sync.service`, `drive-sync.timer`
 and `ds` interface remain the lifecycle boundary; the service now runs as the
 operator, without root. Native systemd owns scheduling. The existing one-minute
-timer and PC/session on/off policy are preserved. Native whole-host reconciliation
+timer and PC/session on/off policy are preserved. A recursive inotify watcher
+additionally requests sync after about5 quiet seconds of local file changes;
+Drive-origin changes are discovered by the one-minute timer. Transfer duration
+and provider latency still apply. `inotify-tools` is a native dependency.
+The timer starts/stops the watcher, so `ds off` also stops event-driven uploads.
+Openbox autostart applies the saved PC mode (`ai` by default) through `ds` on
+every `startx`; it does not invoke unrelated missing PC providers.
+Native whole-host reconciliation
 must not report this new runtime GREEN before independent Google transfer proof.
 
 Run the file-only installer:
@@ -31,10 +38,11 @@ Run the file-only installer:
 bash scripts/setup-mypc-sync.sh
 ```
 
-It supplies the helper, ds and units, creates missing local directories, verifies
+It supplies the helpers, ds and units, creates missing local directories, verifies
 installed bytes, and retains previous files under
 `~/.local/state/arch-blueprint/mypc-sync/install.*`. It does not reload or activate
-the manager. When replacing an existing active job, stop its timer and service
+the manager. It applies the startup entry with the existing guarded autostart
+pilot and receipt. When replacing an existing active job, stop its timer and service
 before installing. Native activation from the real host terminal is:
 
 ```bash
@@ -74,7 +82,7 @@ Docs/Sheets/Slides are skipped; this scope synchronizes stored files. Symbolic
 links are not followed. These choices prevent synchronization from reaching
 other directories through a link.
 
-Use `ds off` to stop periodic work; `ds now` requests one normal run;
+Use `ds off` to stop periodic and event-driven work; `ds now` requests one normal run;
 `mypc-sync dry-run` previews an initialized pair. Check `mypc-sync status` and
 `journalctl --user -u drive-sync.service`. An initialized receipt is not evidence
 that the latest scheduled transfer succeeded. A hard bisync abort requires
