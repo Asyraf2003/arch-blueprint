@@ -1,5 +1,107 @@
 # CURRENT_STATE — Personal Arch v2
 
+## ACTIVE recovery checkpoint — 2026-11-08 (post-Windows reinstall)
+
+- GOAL/PHASE: full Blueprint workstation recovery on UM3406GA. FIRST FRESH
+  RECONSTRUCTION IN PROGRESS; final proof pending. Operator wants reboot → login
+  as asyraf → startx → normal Blueprint workflow. Routine bounded recovery is
+  authorized. No OS reinstall/data deletion or boot/LUKS/UKI/Secure Boot/boot-TPM
+  changes. Separate explicit approval was granted ONLY for SSH TPM credentials.
+- AUTHORITY: sections below the historical divider describe the PREVIOUS install;
+  reuse as intent/reference, never as runtime GREEN on this installation. Current
+  manifests override old counts. Repository /home/asyraf/arch-blueprint is canonical.
+- IDENTITY: UID/GID1000:1000, wheel, usable password; sudo canonical NOPASSWD
+  root:root0440 and visudo/native sudo PASS. Old later wheel PASSWD drop-in
+  overrode it; now retired with backup. Hostname is asyraf-zenbook with local
+  resolution. Original boot/storage identifiers were deliberately preserved.
+- REUSED PROOF: native manifest137/137; shell, Neovim config, Alacritty, wallpaper
+  and37 CLI/config/assets from preceding recovery. Native package proof remains
+  applicable: no manifest package removed. All6 AUR targets now installed:
+  brave-bin1:1.99.55-1, debtap3.6.3-1, howdy-git r592.d3ab993-1,
+  pamtester0.1.2-4, python-dlib20.0.1-2, yay13.1.0-1. AUR PKGBUILDs/install
+  hooks reviewed, source checksums passed, makepkg as operator/pacman install.
+  Dlib's provided CPU-only build switch selected; CUDA not installed. Generated
+  debug companion packages were not promoted as desired intent or auto-removed.
+- DESKTOP PASS: rc.xml exactly canonical, reconfigured current :2; autostart via
+  guarded pilot with receipt MATCH; shared startup installed. Regular .xinitrc
+  recovered with local backup/native install (old pilot supports symlinks only),
+  now exact canonical → existing canonical openbox-session-start. No session
+  terminated: original :0/:1/:2 all retained. Frankenstein sync/first-boot units
+  disabled; custom menu retired to backup, package-native menu fallback retained.
+  OSD deployment PASS; LED watcher/Copilot watcher running. Super+Return launched
+  a new Alacritty. Super+B launched Brave through secure-launch; actual browser
+  and GPU argv use Vulkan. F11 stayed fullscreen at0.1/0.6/2.6s and restored.
+  Earlier negative synthetic test was a focus issue, corrected by explicit focus.
+- AUTH PASS: canonical Howdy config and browser-auth root:root0644, semantic
+  single pam_howdy rule before native sudo/login anchors; login acct_mgmt PASS.
+  Operator enrolled face locally. Real browser-auth identified asyraf and
+  authenticated without stdin. Password system-auth and browser-auth paths also
+  independently PASS. No biometric/password contents entered Git.
+- DEVICE PROOF: gesture reconciler apply/verify PASS, daemon enabled and exactly
+  one client. NumberPad apply and static verify PASS; runtime explicitly DEFERRED
+  UNTIL_X11_RELOGIN because input/i2c/uinput/numberpad groups were newly added.
+  OLED5/5 files plus startup PASS; native9-position API probe and production
+  ACTIVE on :2 at60s/±1px,1920x1200. Replaced only the prior ordinary Picom on :2;
+  other sessions untouched. Fokus on/status/off PASS, reusing OLED compositor.
+  Camera reconciler/model/private RGB and root IR ownership PASS; broker streamed
+  five1920x1080 frames without saving images, reported6.2fps (short-run evidence,
+  not30fps/quality acceptance). Camera ends ON/IDLE. Kbd AUTO/ambient/idle proof
+  observed. Night light AUTO started successfully, later observed OFF: do not
+  override a possible operator toggle. DPMS enabled Off180s, bat idle3/10min.
+  Physical Fn/gestures/NumberPad/display/audio acceptance still pending.
+- AUDIO/NETWORK: native PipeWire/WirePlumber running, real Chromium stream linked
+  to ALC294; AI mic on/default route/off restored original source/gain. OEM assets
+  verify PASS; on/status/off correctly BYPASS on active headphone port. Speaker
+  listening/DSP and headset/BT physical acceptance unclaimed. Smart Wi-Fi8/8
+  files/receipt PASS, gate enabled, timer active, worker BUSY_HEALTHY deferred
+  handover; NM connected:full, no forced disconnect. Bluetooth daemon enabled/
+  active, AutoEnable=false, radio powered:no/soft-blocked. Hotspot left OFF.
+- DEV PASS: NVMv0.40.7 exact recorded commit; Node24.20.0/npm11.19.0 defaults.
+  Neovim startup PASS, plugin lock25/25, all10 Mason providers executable and11
+  Treesitter parsers. Codex0.167.0 already usable; official native Claude2.1.319
+  installed, Claude authentication unproven. Local DB reconcile/verify PASS:
+  loopback-only80/3306, passwordless local root per policy, PHP/HTML/config denial.
+  Stock PHP contained a documentation-example mysqli line causing reconciler
+  ambiguity; native exact extension lines enabled with backup (also iconv).
+- WORKFLOW: update-pc default path corrected to ~/arch-blueprint;5 existing
+  worktree regressions PASS, guarded pilot apply and workflow batch receipt MATCH
+  (397c4f50018f4ce43bad090db3a2ded85fb10b9346b3934343441352fb4e6729).
+  Full update pc NOT run: boot-hook/package upgrade must not cross boot gate.
+  Drive Sync4 payloads/native syntax PASS; timer disabled before session replay.
+  Session wrapper normally starts timer; transfers cannot work without configs.
+- CREDENTIAL BLOCKERS: recovered SSH key0600 matches approved fingerprint
+  SHA256:bkvGAdIa2Kg2iZi0PPbWie23352St4NE9Qbz09RX8M8. Operator does NOT know its
+  encryption passphrase. SSH autoload therefore failed and was stopped/disabled;
+  ssh-agent.socket remains enabled. Unverified newly sealed credential parked
+  root-only in recovery backup, not active. No key rotation/decryption bypass.
+  Root/user rclone configs absent; operator found only SSH Secure Note. HTTPS GitHub
+  auth remains available. No SSH/rclone/Drive transfer PASS is claimed.
+- CANONICAL GAP: main pc/rc references APIs/providers absent from current main:
+  AI speaker/framing/eye/captions, TaskFirst/Vaultwarden hooks, hp, layar,
+  AppFlowy. Main ai explicitly supports only mic/camera. Some implementations
+  exist on other repository histories (e.g.8cff2d6), not main ancestry; wholesale
+  replacement would regress newer OLED/shared startup/wallpaper. Do not silently
+  deploy those branches or claim these features restored. Baseline runtime first;
+  source promotion requires bounded review preserving current GREEN.
+- BOOT FACT: current systemd-boot entry frankenstein.conf loads ordinary
+  /vmlinuz-linux + /initramfs-linux.img, mapper frankenstein-root. Kernel file and
+  running kernel both7.2.14-arch1-1. Secure Boot disabled, direct-UKI target NOT
+  reached; no boot mutation. Existing bootable foundation preserved for restart.
+- RECOVERY/EVIDENCE: root backups /var/lib/arch-blueprint/recovery-20261108;
+  user backups ~/.local/state/arch-blueprint/recovery-20261108; component receipts
+  under existing state paths. Build/proof logs /tmp/blueprint-*-recovery.log,
+  /tmp/blueprint-*-build.log, camera-stream-proof and nvim-verification logs.
+- NEXT VALID STEP: finish focused maintenance-path/checkpoint publication; ensure
+  operator saved work, then requested reboot. After login/startx, inspect actual
+  startup/NumberPad/gesture/OLED/browser/audio/OSD, without repeating closed file
+  probes. Resolve SSH/rclone secrets separately; review missing source providers
+  after baseline startup proof. Final boot/security migration needs its own
+  prepared backup/rollback and explicit approval. NEVER declare100% from files.
+
+---
+## HISTORICAL checkpoints — previous installation, not current runtime proof
+
+
 ## OLED Pixel Shift — operator60s permanent; native PASS (2026-10-27)
 
 - LATEST INTENT: operator asks60s/100s now that Picom is smooth, explicitly
