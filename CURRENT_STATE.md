@@ -12,8 +12,10 @@
   manifests override old counts. Repository /home/asyraf/arch-blueprint is canonical.
 - IDENTITY: UID/GID1000:1000, wheel, usable password; sudo canonical NOPASSWD
   root:root0440 and visudo/native sudo PASS. Old later wheel PASSWD drop-in
-  overrode it; now retired with backup. Hostname is asyraf-zenbook with local
-  resolution. Original boot/storage identifiers were deliberately preserved.
+  overrode it; now retired with backup. Native hostname/static readback now
+  zenbook per operator correction8Nov. Compact canonical/live Bash prompt
+  renders asyraf@zenbook$; existing3 X11 aliases preserved (see below).
+  Original boot/storage identifiers were deliberately preserved.
 - REUSED PROOF: native manifest137/137; shell, Neovim config, Alacritty, wallpaper
   and37 CLI/config/assets from preceding recovery. Native package proof remains
   applicable: no manifest package removed. All6 AUR targets now installed:
@@ -67,15 +69,78 @@
   worktree regressions PASS, guarded pilot apply and workflow batch receipt MATCH
   (397c4f50018f4ce43bad090db3a2ded85fb10b9346b3934343441352fb4e6729).
   Full update pc NOT run: boot-hook/package upgrade must not cross boot gate.
-  Drive Sync4 payloads/native syntax PASS; timer disabled before session replay.
-  Session wrapper normally starts timer; transfers cannot work without configs.
+  Earlier encrypted whole-home Drive shell proof is superseded by the MYPC
+  decision below. Existing ds/timer/session selection remains the lifecycle.
 - CREDENTIAL BLOCKERS: recovered SSH key0600 matches approved fingerprint
   SHA256:bkvGAdIa2Kg2iZi0PPbWie23352St4NE9Qbz09RX8M8. Operator does NOT know its
   encryption passphrase. SSH autoload therefore failed and was stopped/disabled;
   ssh-agent.socket remains enabled. Unverified newly sealed credential parked
   root-only in recovery backup, not active. No key rotation/decryption bypass.
-  Root/user rclone configs absent; operator found only SSH Secure Note. HTTPS GitHub
-  auth remains available. No SSH/rclone/Drive transfer PASS is claimed.
+  Old root/archive rclone config absent. MYPC user OAuth now PASS; user config
+  exists0600, correct dedicated root. No SSH recovery PASS is claimed. Google
+  Google create/edit both ways now PASS; deletion cleanup is in progress. GitHub connector works; native gh reports
+  authentication failure, so publication uses the existing connected account.
+- NEW OPERATOR DECISIONS8NOV: create a new uppercase MYPC with Documents,
+  Media and Downloads; explicitly select bidirectional sync; run Docker
+  Vaultwarden locally on this Zenbook. Existing lowercase mypc/ArchBackup data
+  preserved. No whole-home restore or old vault import is implied.
+- MYPC FACT: root1b95ayLXQ00VqYEUof1VO0TElfQFQTTf0 and its3 children were
+  created/read back through Drive. Exact IDs in docs16. User helper and existing
+  service/timer/ds materialized; local3 folders exist. File proof PASS; backup
+  ~/.local/state/arch-blueprint/mypc-sync/install.BtjBXW. Latest helper receipt
+  matches canonical after final copy. Operator host activation returned Google
+  OAuth PASS. All3 initialized receipts exist; real user-service journal at
+  22:55:32+07 reports Documents/Media/Downloads PASS and Finished new service.
+  Operator final output returned active and MYPC_ACTIVATION=PASS. Repeated
+  native journal completions prove periodic scheduling. Disposable files were
+  uploaded/read back from PC and created/edited through Drive then read back
+  locally. PC edit also read back through Drive; the old remote file ID moved
+  to .history as intended, so current-folder discovery is required after edit.
+  Disposable deletion propagation/cleanup is still in progress.
+  Installer's later host backup is install.kTNJ4s. Google marker readbacks PASS.
+  New service invokes ~/.local/bin/mypc-sync as user; old root uploader is no
+  longer its dependency. Bisync keeps local persistent listings, access markers,
+  50% deletion guard, conflict copies and both-side history. No automatic resync.
+- MYPC PROOF:7 real-rclone isolated-local-provider tests PASS: create/update both
+  ways, conflicts retain both contents, deletes both ways retain history,
+  local/cloud marker absence stops work, missing folder stops all pairs,
+  mass-deletion guard, init skip and wrong-state rejection. Log:
+  /tmp/blueprint-mypc-tests.log. This is engine proof, not Google/timer proof.
+- PROMPT PROOF: guarded bashrc pilot apply and canonical/live/receipt MATCH,
+  fresh interactive Bash renders asyraf@zenbook$. Native hostname unchanged.
+  scripts/set-zenbook-hostname.py prepares private Xauthority aliases + root
+  identity backups/readback. First operator attempt correctly halted before
+  native hostname writes on conflicting stale same-display cookies. Selector
+  now probes real X authorization for each candidate privately;3 isolated real
+  xauth-file tests PASS (one valid, none valid, multiple valid). Retried native
+  execution returned X11_HOST_ALIASES=3 and HOSTNAME=zenbook; /etc/hostname
+  independently read back zenbook. Native root backup hostname-before-39b5nzkc;
+  user private cookie backup hostname/before-d26_lnxr. No logout/reboot needed.
+- VAULTWARDEN FACT: canonical local Compose1.37.5, project arch-vaultwarden,
+  loopback127.0.0.1:8222 and persistent Docker volume. Registration closed by
+  default; explicit signup mode opens it for first local account, then up closes
+  it. Existing foreign vault container stops deployment for recovery review.
+  Compose validation/normalized port-volume-registration assertions PASS.
+  Operator host proof: Docker enabled, image pulled, arch-vaultwarden-vaultwarden-1
+  Healthy, /alive returned200 and VAULTWARDEN_HTTP=PASS at22:52:30+07.
+  Initial HTTP signup UI FAILED: operator reported HTTPS required. This is a
+  live P1 blocker even though /alive succeeded. Revised source uses Caddy2.11.9
+  internal TLS, readonly Caddyfile and persistent CA/config volumes; backend has
+  no published HTTP port, DOMAIN=https://localhost:8222. Helper imports the public
+  CA through native p11-kit and Chromium's actual NSS location (XDG on this host;
+  existing legacy DB takes precedence), then verifies normal HTTPS without -k.
+  Revised Compose/backend-isolation/domain/registration proof PASS. Operator
+  signup command supplied; native TLS/CA/browser/account proof still pending.
+  First account, registration closure and reboot remain unclaimed.
+- CURRENT EXECUTION LIMIT: sandbox returns no-new-privileges on sudo, EPERM on
+  user/system bus, permission denied on Docker socket. No escalation requested
+  or attempted beyond allowed execution. Host activation was delegated to the
+  operator and native journal files are readable for follow-up proof. Command:
+  bash /home/asyraf/arch-blueprint/scripts/finish-mypc-vaultwarden.sh
+  It runs the native identity correction, Docker/signup startup, Google OAuth
+  if needed, bisync init/dry-run/manual native service and timer. Operator owns
+  browser Google consent (now completed) and first vault account/master password. Missing auth
+  or native failure is nonzero; never report100% from file-only proof.
 - CANONICAL GAP: main pc/rc references APIs/providers absent from current main:
   AI speaker/framing/eye/captions, TaskFirst/Vaultwarden hooks, hp, layar,
   AppFlowy. Main ai explicitly supports only mic/camera. Some implementations
@@ -100,9 +165,22 @@
   added new-host aliases for all3 existing local cookies (no access-policy change),
   xset authenticated again and OLED _session returned native proof/ACTIVE. No
   failed system/user units remain. Fresh startx generates native new-host cookies.
-- NEXT VALID STEP: operator save/readiness for the requested reboot. After login/startx, inspect actual
+- DELIVERY:19 source commits published one-file-per-commit to
+  feat/zenbook-mypc-vaultwarden, draft PR359 / native-proof Issue358. Main is not
+  promoted while cloud/account proof remains open. Ledger:
+  ~/.local/state/arch-blueprint/mypc-sync/publication.json.
+- CURRENT GOOGLE GAP: native rclone1.76 warns its shared Google client_id will
+  retire during2026; upstream Drive docs confirm. Current OAuth/service work.
+  A personal Google Cloud OAuth client is a separate credential setup required
+  for long-term continuity; no invented/reused third-party client secret.
+- NEXT VALID STEP: finish disposable deletion/cleanup proof; operator executes
+  bash desired/host/zenbook/vaultwarden/manage.sh signup for HTTPS deployment,
+  creates account at https://localhost:8222, then manage.sh up closes registration.
+  Record native TLS/CA/browser evidence. Hostname/OAuth/timer/create-edit both
+  ways/container HTTP PASS; HTTPS/account/persistence remain unclaimed.
+  Then resume operator save/readiness for the previously requested reboot. After login/startx, inspect actual
   startup/NumberPad/gesture/OLED/browser/audio/OSD, without repeating closed file
-  probes. Resolve SSH/rclone secrets separately; review missing source providers
+  probes. Resolve old SSH/archive secrets separately; review missing source providers
   after baseline startup proof. Final boot/security migration needs its own
   prepared backup/rollback and explicit approval. NEVER declare100% from files.
 
