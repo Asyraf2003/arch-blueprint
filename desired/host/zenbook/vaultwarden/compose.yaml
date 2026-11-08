@@ -1,7 +1,7 @@
 name: arch-vaultwarden
 services:
   vaultwarden:
-    image: vaultwarden/server:1.37.5
+    image: "${VAULTWARDEN_IMAGE:-vaultwarden/server:1.37.5}"
     restart: unless-stopped
     ports:
       - "127.0.0.1:8222:80"
@@ -11,7 +11,7 @@ services:
       INVITATIONS_ALLOWED: "false"
       TZ: Asia/Jakarta
     volumes:
-      - data:/data
+      - "${VAULTWARDEN_DATA_DIR:-data}:/data"
     logging:
       driver: json-file
       options:
