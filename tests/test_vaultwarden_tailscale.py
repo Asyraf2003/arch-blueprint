@@ -43,6 +43,20 @@ class TailscaleBoundary(unittest.TestCase):
         value['Web'][self.dns + ':443']['Handlers']['/other'] = {'Proxy': 'http://127.0.0.1:9000'}
         with self.assertRaises(RuntimeError):
             module.guard_serve(value, self.dns)
+
+    def test_tailscale_retry_preserves_restored_data_selection(self):
+        home = Path('/home/example')
+        image = 'vaultwarden/server@sha256:efb3cde962015fcc036b2ea625242248611943b27212ebf4392841fb30fad055'
+        prior = 'VAULTWARDEN_DOMAIN=https://old.example.ts.net\nVAULTWARDEN_DATA_DIR=/home/example/vaultwarden-data\nVAULTWARDEN_IMAGE=' + image + '\n'
+        actual = module.runtime_environment(prior, home, self.dns)
+        self.assertIn('VAULTWARDEN_DATA_DIR=/home/example/vaultwarden-data\n', actual)
+        self.assertIn('VAULTWARDEN_DOMAIN=https://' + self.dns, actual)
+        self.assertIn('VAULTWARDEN_IMAGE=' + image, actual)
+
+    def test_unknown_data_or_runtime_fields_are_refused(self):
+        for prior in ('VAULTWARDEN_DATA_DIR=/some/foreign/database\n', 'TOKEN=unreviewed\n'):
+            with self.assertRaises(RuntimeError):
+                module.runtime_environment(prior, Path('/home/example'), self.dns)
         value = self.owned()
         value['TCP']['8443'] = {'HTTPS': True}
         with self.assertRaises(RuntimeError):
