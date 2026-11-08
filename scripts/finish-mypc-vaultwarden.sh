@@ -19,7 +19,7 @@ fi
 systemctl --user start drive-sync.service
 systemctl --user start drive-sync.timer
 systemctl --user is-active drive-sync.timer
-printf '%s\n' 'MYPC_ACTIVATION=PASS' 'VAULTWARDEN=http://localhost:8222' \
+printf '%s\n' 'MYPC_ACTIVATION=PASS' 'VAULTWARDEN=https://localhost:8222' \
     'Create your vault account, then close registration with:' \
     "bash $repo/desired/host/zenbook/vaultwarden/manage.sh up" \
     'Reload the prompt in this terminal with: source ~/.bashrc'
