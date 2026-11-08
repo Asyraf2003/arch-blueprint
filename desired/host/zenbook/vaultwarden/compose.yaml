@@ -1,0 +1,21 @@
+name: arch-vaultwarden
+services:
+  vaultwarden:
+    image: "${VAULTWARDEN_IMAGE:-vaultwarden/server:1.37.5}"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8222:80"
+    environment:
+      DOMAIN: "${VAULTWARDEN_DOMAIN:-https://unconfigured.invalid}"
+      SIGNUPS_ALLOWED: "false"
+      INVITATIONS_ALLOWED: "false"
+      TZ: Asia/Jakarta
+    volumes:
+      - "${VAULTWARDEN_DATA_DIR:-data}:/data"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  data:

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Recursive local events accelerate uploads; the timer still discovers Drive edits.
+set -euo pipefail
+inotifywait --monitor --recursive --quiet --format '%e' \
+    --event close_write,create,delete,moved_to,moved_from \
+    -- "$HOME/Documents" "$HOME/Media" "$HOME/Downloads" |
+while IFS= read -r event; do
+    # Read events without logging file names; combine a short burst of edits.
+    while IFS= read -r -t 5 event; do :; done
+    # A start request during an active oneshot would be coalesced away. Keep the
+    # local event pending until that run finishes, then request another pass.
+    while :; do
+        state=$(systemctl --user show drive-sync.service --property=ActiveState --value)
+        case "$state" in active|activating|deactivating) sleep 1 ;; *) break ;; esac
+    done
+    systemctl --user --no-block start drive-sync.service
+done

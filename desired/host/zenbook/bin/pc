@@ -122,7 +122,7 @@ def work_mode(enabled):
              ('Drive Sync',lambda:sync_mode(enabled)),
              ('Smart Wi-Fi',lambda:smart_wifi(enabled)),
              ('TaskFirst',lambda:automatic_unit('blueprint-taskfirst.service',enabled)),
-             ('backup otomatis',lambda:automatic_unit('vaultwarden-backup.timer',enabled))]
+             ('backup otomatis',lambda:automatic_unit('vaultwarden-backup.path',enabled))]
     for label,action in actions:
         try:action()
         except Exception as exc:errors.append(label+': '+str(exc))

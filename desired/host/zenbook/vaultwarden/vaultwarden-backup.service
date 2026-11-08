@@ -1,0 +1,15 @@
+[Unit]
+Description=Encrypt changed Vaultwarden data and publish private GitHub backup
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/home/asyraf/vaultwarden-data /home/asyraf/projects/vault
+PartOf=vaultwarden-backup.path
+
+[Service]
+Type=oneshot
+EnvironmentFile=/home/asyraf/.config/arch-blueprint/vaultwarden/backup.env
+ExecStart=/usr/bin/python3 /usr/local/libexec/arch-blueprint-vaultwarden-backup
+Restart=on-failure
+RestartSec=120
+TimeoutStartSec=infinity
+UMask=0077

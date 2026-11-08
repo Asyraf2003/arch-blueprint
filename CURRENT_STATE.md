@@ -1,6 +1,6 @@
 # CURRENT_STATE — Personal Arch v2
 
-## ACTIVE recovery checkpoint — 2026-11-08 (post-Windows reinstall)
+## ACTIVE recovery checkpoint — 2026-11-09 (post-Windows reinstall)
 
 - GOAL/PHASE: full Blueprint workstation recovery on UM3406GA. FIRST FRESH
   RECONSTRUCTION IN PROGRESS; final proof pending. Operator wants reboot → login
@@ -12,8 +12,10 @@
   manifests override old counts. Repository /home/asyraf/arch-blueprint is canonical.
 - IDENTITY: UID/GID1000:1000, wheel, usable password; sudo canonical NOPASSWD
   root:root0440 and visudo/native sudo PASS. Old later wheel PASSWD drop-in
-  overrode it; now retired with backup. Hostname is asyraf-zenbook with local
-  resolution. Original boot/storage identifiers were deliberately preserved.
+  overrode it; now retired with backup. Native hostname/static readback now
+  zenbook per operator correction8Nov. Compact canonical/live Bash prompt
+  renders asyraf@zenbook$; existing3 X11 aliases preserved (see below).
+  Original boot/storage identifiers were deliberately preserved.
 - REUSED PROOF: native manifest137/137; shell, Neovim config, Alacritty, wallpaper
   and37 CLI/config/assets from preceding recovery. Native package proof remains
   applicable: no manifest package removed. All6 AUR targets now installed:
@@ -22,6 +24,13 @@
   hooks reviewed, source checksums passed, makepkg as operator/pacman install.
   Dlib's provided CPU-only build switch selected; CUDA not installed. Generated
   debug companion packages were not promoted as desired intent or auto-removed.
+  Latest Tailscale clarification adds native package138. Operator installed
+  tailscale1.104.5-1 from Arch with native signature/hooks PASS; original137
+  package proof is reused. Native age1.3.2-1 and sqlite3.54.1-1 ownership also
+  proven and promoted as restore dependencies; native manifest reached140 installed
+  intended packages. Native inotify-tools4.26.270-1 added9Nov for recursive
+  local sync events; signature/hooks PASS, manifest now141 installed targets.
+  No full system upgrade was performed.
 - DESKTOP PASS: rc.xml exactly canonical, reconfigured current :2; autostart via
   guarded pilot with receipt MATCH; shared startup installed. Regular .xinitrc
   recovered with local backup/native install (old pilot supports symlinks only),
@@ -67,17 +76,158 @@
   worktree regressions PASS, guarded pilot apply and workflow batch receipt MATCH
   (397c4f50018f4ce43bad090db3a2ded85fb10b9346b3934343441352fb4e6729).
   Full update pc NOT run: boot-hook/package upgrade must not cross boot gate.
-  Drive Sync4 payloads/native syntax PASS; timer disabled before session replay.
-  Session wrapper normally starts timer; transfers cannot work without configs.
+  Earlier encrypted whole-home Drive shell proof is superseded by the MYPC
+  decision below. Existing ds/timer/session selection remains the lifecycle.
 - CREDENTIAL BLOCKERS: recovered SSH key0600 matches approved fingerprint
   SHA256:bkvGAdIa2Kg2iZi0PPbWie23352St4NE9Qbz09RX8M8. Operator does NOT know its
   encryption passphrase. SSH autoload therefore failed and was stopped/disabled;
   ssh-agent.socket remains enabled. Unverified newly sealed credential parked
   root-only in recovery backup, not active. No key rotation/decryption bypass.
-  Root/user rclone configs absent; operator found only SSH Secure Note. HTTPS GitHub
-  auth remains available. No SSH/rclone/Drive transfer PASS is claimed.
+  Old root/archive rclone config absent. MYPC user OAuth now PASS; user config
+  exists0600, correct dedicated root. No SSH recovery PASS is claimed.
+  Google create/edit/delete both ways now PASS; disposable fixtures cleaned.
+  Native host GitHub HTTPS authentication also PASS (two private clones below).
+  Earlier sandbox gh failure was not host credential proof.
+- NEW OPERATOR DECISIONS8NOV: create a new uppercase MYPC with Documents,
+  Media and Downloads; explicitly select bidirectional sync; run Docker
+  Vaultwarden locally on this Zenbook. Existing lowercase mypc/ArchBackup data
+  preserved. Whole-home restore remains out of scope; later explicit old-vault
+  recovery is closed below.
+  Operator later clarified that Vaultwarden access uses Tailscale, not merely
+  localhost. This supersedes the temporary localhost/Caddy HTTPS adapter;
+  the final native Tailscale path now passed as recorded below.
+- MYPC FACT: root1b95ayLXQ00VqYEUof1VO0TElfQFQTTf0 and its3 children were
+  created/read back through Drive. Exact IDs in docs16. User helper and existing
+  service/timer/ds materialized; local3 folders exist. File proof PASS; backup
+  ~/.local/state/arch-blueprint/mypc-sync/install.BtjBXW. Latest helper receipt
+  matches canonical after final copy. Operator host activation returned Google
+  OAuth PASS. All3 initialized receipts exist; real user-service journal at
+  22:55:32+07 reports Documents/Media/Downloads PASS and Finished new service.
+  Operator final output returned active and MYPC_ACTIVATION=PASS. Repeated
+  native journal completions prove periodic scheduling. Disposable files were
+  uploaded/read back from PC and created/edited through Drive then read back
+  locally. PC edit also read back through Drive; the old remote file ID moved
+  to .history as intended, so current-folder discovery is required after edit.
+  Disposable deletion propagation/cleanup PASS: only .mypc-access remains in
+  Documents locally/cloud. Deleted cloud counterpart retained locally with its
+  exact edited contents; deleted PC counterpart's Drive ID moved to history.
+  Installer's later host backup is install.kTNJ4s. Google marker readbacks PASS.
+  New service invokes ~/.local/bin/mypc-sync as user; old root uploader is no
+  longer its dependency. Bisync keeps local persistent listings, access markers,
+  50% deletion guard, conflict copies and both-side history. No automatic resync.
+- MYPC PROOF:7 real-rclone isolated-local-provider tests PASS: create/update both
+  ways, conflicts retain both contents, deletes both ways retain history,
+  local/cloud marker absence stops work, missing folder stops all pairs,
+  mass-deletion guard, init skip and wrong-state rejection. Log:
+  /tmp/blueprint-mypc-tests.log. This is engine proof, not Google/timer proof.
+- PROMPT PROOF: guarded bashrc pilot apply and canonical/live/receipt MATCH,
+  fresh interactive Bash renders asyraf@zenbook$.
+  scripts/set-zenbook-hostname.py prepares private Xauthority aliases + root
+  identity backups/readback. First operator attempt correctly halted before
+  native hostname writes on conflicting stale same-display cookies. Selector
+  now probes real X authorization for each candidate privately;3 isolated real
+  xauth-file tests PASS (one valid, none valid, multiple valid). Retried native
+  execution returned X11_HOST_ALIASES=3 and HOSTNAME=zenbook; /etc/hostname
+  independently read back zenbook. Native root backup hostname-before-39b5nzkc;
+  user private cookie backup hostname/before-d26_lnxr. No logout/reboot needed.
+- VAULTWARDEN/TAILSCALE PASS: project arch-vaultwarden now uses the restored
+  archive image digest and bind data below; original arch-vaultwarden_data retained. Native tailscale1.104.5-1 installed,
+  daemon enabled, operator authenticated. setup-vaultwarden-tailscale.py derives
+  Self.DNSName, stores private runtime env and configures background private
+  Serve443 to http://127.0.0.1:8222. Native owned-handler/Funnel-false readback and
+  normal HTTPS /alive passed, VAULTWARDEN_TAILSCALE=PASS at23:24:43+07.
+  Actual SERVER_URL is in ~/.config/arch-blueprint/vaultwarden/tailscale.env,
+  mode0600; verified.json under private vaultwarden-tailscale state. Do not put
+  real tailnet names, node state/tokens or peer inventory in public Git.
+  Five Serve/DNS ownership tests and single-backend Compose assertions PASS;
+  original17 isolated tests (7 bisync+3 Xauth+7 Tailscale/runtime). Existing foreign
+  vault/Serve/Funnel state is refused. Setup used up/default closed registration;
+  restored-account login/readback is separately proven below, beyond /alive.
+  Another-device use remains observation. Actual URL and Self-hosted choice given.
+  Temporary Caddy container removed after native authentication/preflight; its
+  data/config volumes retained. Old local-HTTPS config/helper/Caddyfile remain
+  in ~/.local/state/arch-blueprint/vaultwarden-before-tailscale for reviewed
+  rollback. Native Serve pre-state/env snapshot before-zklto5ue. Existing local
+  CA trust is now unused P2 cleanup, not required by the Tailscale endpoint.
+- VAULT DATA RECOVERY CLOSED: operator explicitly requires old GitHub backup
+  contents; empty new server is not acceptance. A newer7Nov packaged native
+  snapshot in arch-credentials was selected over older Oct21 Vault archives.
+  Ciphertext SHA2566c22379e7031fa299bccc37f71f2c97f6ff6f9c40db99d469fadfc23ab3554ec.
+  Vault code pin173e218468b7bcb7ceacd3496e656b1f66cef6ca; private input pin
+  b29e36b8ccec878b5cd274ab39cac8a25898d792. Native host cloned both privately
+  into ~/projects/vault and ~/projects/arch-credentials. Retained age identity
+  opened the newest snapshot automatically; no secrets entered Blueprint/chat.
+  Existing native restore.py returned PASS, SQLite integrity PASS,1 old user
+  and153 encrypted items at ~/vaultwarden-data. Running server was unchanged.
+  Source/restore journals: ~/.local/state/vaultwarden-recovery/{source,restore}.json.
+  Prepared activate-restored-vaultwarden.py selects this owned data directory
+  and archive's observed image digest, retains original named volume, verifies
+  HTTPS, and invokes source Vault client.py with private local inputs to observe
+  old items without rendering values. Tailscale retry preserves data/image;
+  7 runtime guard tests PASS (17 total relevant isolated checks with bisync/Xauth).
+  NATIVE CUTOVER PASS at23:48:26+07: observed archive image digest pulled,
+  bound restored data Healthy, native HTTPS PASS,1 active user/153 encrypted DB
+  records. Original source Bitwarden CLI2026.10.0/integrity-pinned provider
+  authenticated/unlocked/synced and observed151 old items without exposing values,
+  then locked its isolated cache. VAULT_CLIENT=PASS, VAULT_RESTORE_CUTOVER=PASS,
+  old blank volume retained. restore.json now ACTIVATED; client.json/cutover.json
+  under private vaultwarden-recovery state retain proof and rollback env/mounts.
+  This closes old-item recovery; do not confuse server health with this proof.
+- EXECUTION ACCESS9NOV: unrestricted host execution/network now supplied by the
+  session; actual UID1000/groups and sudo -n true PASS. Native system/user managers
+  are reachable. Earlier sandbox denial is historical, not a current blocker.
+  Drive timer active, last service Result=success/ExecMainStatus0. Native
+  vaultwarden-backup.timer is absent; its old calendar owner is superseded by
+  the operator-selected native change watcher recorded below.
+  Earlier activation was delegated to the operator with command:
+  bash /home/asyraf/arch-blueprint/scripts/finish-mypc-vaultwarden.sh
+  It runs the native identity correction, Docker/Tailscale startup, Google OAuth
+  if needed, bisync init/dry-run/manual native service and timer. Operator owns
+  browser Google consent (now completed) and first vault account/master password. Missing auth
+  or native failure is nonzero; never report100% from file-only proof.
+- AUTOMATION DECISION9NOV/CLOSED: operator selected Vault backup ONLY WHEN
+  DATA CHANGES, batching120s, not a calendar schedule. Native tailscaled/docker
+  are enabled+active; persisted Serve443 resumes via the daemon, independent of
+  startx (upstream documented; actual reboot not forced). Drive has a recursive
+  inotify-tools watcher tied by Wants/PartOf to its existing timer; local events
+  wait5 quiet seconds and queue behind an active sync. Drive-origin changes
+  still use1min after the previous run plus transfer/provider time. Native event
+  at06:33:28 started sync06:33:33, before scheduled06:33:36. ds off stopped the
+  watcher; ds on restored it. Guarded Openbox pilot installed the saved-mode
+  MYPC startx block with receipt MATCH; default ai starts, off/default stops.
+  Full PC mode was not switched, preserving unrelated missing-provider state.
+  Fixture cleanup hit the existing50% deletion guard when3 of4 entries were
+  removed together. Restored ONLY the known probe from Drive, then deleted its
+  file and empty directories in small passes. No force/resync/guard change.
+  Native all3 pairs PASS, Result=success/ExecMainStatus0; cloud Documents has
+  only .mypc-access, fixture absent locally. Last completion06:40:48+07.
+- ENCRYPTED GITHUB BACKUP PASS9NOV: setup-vaultwarden-backup.sh installs native
+  vaultwarden-backup.path/service and updates pc's automatic owner to .path.
+  Database+WAL changes trigger the120s worker; boot/watcher startup catches
+  missed changes by private fingerprint. Unchanged data/cache/SHM produce no
+  snapshot. Native source backup.sh supplies consistent SQLite integrity,
+  attachments/keys, private /run plaintext staging, age encryption BEFORE Git.
+  Only ciphertext snapshots go through native push-backup.sh to PRIVATE
+  Asyraf2003/vault. Recipient derived locally; identity/credentials stay private.
+  Source implementation remains pin173e218; only backup data history advances.
+  Recovery's separately shallow pin/main roots first blocked ff-only push;
+  completing Git ancestry repaired it without source/history replacement. The
+  installer now handles shallow recovery clones. Actual failed publication
+  retried the SAME ciphertext successfully, no repeated archive on each outage.
+  Initial native remote commit3ecce43561ba25cceb0f28e0d20dede225a6d963;
+  age decryption+archive/SQLite check PASS:1 user,153 encrypted records,
+  attachments and RSA key present. Proof plaintext removed from private /run.
+  A same-value SQLite metadata write (no account/item change) triggered the
+  installed watcher; after120s a SECOND encrypted backup pushed automatically,
+  commit25d3e4d,06:34:48+07. No plaintext contents rendered. Root path stop also
+  stopped its service; restart reported UNCHANGED with no extra archive.
+  Private success/pending state: /var/lib/arch-blueprint/vaultwarden-backup.
+  Rollback files: vaultwarden-backup-before.Cf5B43s7 in /var/lib/arch-blueprint.
+  Three isolated tests PASS: retry existing ciphertext, changes during upload
+  get another snapshot, unchanged/cache/SHM do not trigger backups. Prior17
+  engine/Xauth/Tailscale tests reused;20 relevant isolated tests total.
 - CANONICAL GAP: main pc/rc references APIs/providers absent from current main:
-  AI speaker/framing/eye/captions, TaskFirst/Vaultwarden hooks, hp, layar,
+  AI speaker/framing/eye/captions, TaskFirst, hp, layar,
   AppFlowy. Main ai explicitly supports only mic/camera. Some implementations
   exist on other repository histories (e.g.8cff2d6), not main ancestry; wholesale
   replacement would regress newer OLED/shared startup/wallpaper. Do not silently
@@ -100,11 +250,21 @@
   added new-host aliases for all3 existing local cookies (no access-policy change),
   xset authenticated again and OLED _session returned native proof/ACTIVE. No
   failed system/user units remain. Fresh startx generates native new-host cookies.
-- NEXT VALID STEP: operator save/readiness for the requested reboot. After login/startx, inspect actual
-  startup/NumberPad/gesture/OLED/browser/audio/OSD, without repeating closed file
-  probes. Resolve SSH/rclone secrets separately; review missing source providers
-  after baseline startup proof. Final boot/security migration needs its own
-  prepared backup/rollback and explicit approval. NEVER declare100% from files.
+- DELIVERY: source/native proof is reviewable through PR359 and Issue358.
+  Publication preserves one-file commits and existing history. Ledger:
+  ~/.local/state/arch-blueprint/mypc-sync/publication.json.
+- CURRENT GOOGLE GAP: native rclone1.76 warns its shared Google client_id will
+  retire during2026; upstream Drive docs confirm. Current OAuth/service work.
+  A personal Google Cloud OAuth client is a separate credential setup required
+  for long-term continuity; no invented/reused third-party client secret.
+- NEXT VALID STEP: resume prior full-recovery checkpoint: normal startup/physical-device
+  acceptance, missing provider source review, SSH credential recovery and
+  separately gated boot/security closure. Operator client uses original restored
+  account at private SERVER_URL under Self-hosted; do not create an empty one.
+  Google personal OAuth client remains the explicit continuity gap above.
+  Hostname/MYPC/server/data/backup slice is proven; full Blueprint is not100%.
+  Actual reboot and another-device acceptance remain observations, not grounds
+  to terminate the current sessions.
 
 ---
 ## HISTORICAL checkpoints — previous installation, not current runtime proof

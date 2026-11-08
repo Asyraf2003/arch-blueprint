@@ -1,6 +1,9 @@
 [Unit]
-Description=Encrypted Google Drive backup for /home/asyraf
+Description=Two-way MYPC Google Drive sync: Documents, Media, Downloads
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/sudo -n /usr/local/libexec/arch-drive-sync
+ExecStart=%h/.local/bin/mypc-sync run
+UMask=0077
+KillSignal=SIGINT
+TimeoutStopSec=120

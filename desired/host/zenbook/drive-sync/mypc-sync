@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""The operator's three-folder Google Drive bisync; credentials stay private."""
+import argparse
+import configparser
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from datetime import datetime, timezone
+
+ROOT_ID = '1b95ayLXQ00VqYEUof1VO0TElfQFQTTf0'
+FOLDERS = ('Documents', 'Media', 'Downloads')
+MARKER = '.mypc-access'
+
+
+def run(args, **kwargs):
+    return subprocess.run(args, check=True, **kwargs)
+
+
+def private_dir(path):
+    if path.is_symlink():
+        raise RuntimeError(f'symlink refused: {path}')
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path.chmod(0o700)
+
+
+def remote_ready(config):
+    if config.is_symlink() or not config.is_file():
+        raise RuntimeError('Google belum tersambung. Jalankan mypc-sync connect di terminal host.')
+    if config.stat().st_mode & 0o077:
+        raise RuntimeError(f'config harus privat (chmod 600 {config})')
+    parser = configparser.ConfigParser(interpolation=None)
+    try:
+        parser.read(config)
+    except configparser.Error:
+        raise RuntimeError('Format config rclone tidak terbaca; konten privat tidak ditampilkan.') from None
+    if (not parser.has_section('MYPC') or
+            parser.get('MYPC', 'type', fallback='') != 'drive' or
+            parser.get('MYPC', 'root_folder_id', fallback='') != ROOT_ID or
+            not parser.get('MYPC', 'token', fallback='')):
+        raise RuntimeError('Remote MYPC belum cocok/terautentikasi; jalankan mypc-sync connect.')
+
+
+def bisync_command(local, remote, state, backups, stamp, initial=False, dry=False):
+    args = ['rclone', 'bisync', str(local), remote,
+            '--workdir', str(state), '--check-access', '--check-filename', MARKER,
+            '--resilient', '--recover', '--max-lock', '2m',
+            '--conflict-resolve', 'newer', '--conflict-loser', 'num',
+            '--max-delete', '50', '--create-empty-src-dirs', '--drive-skip-gdocs',
+            '--backup-dir1', str(backups / stamp),
+            '--backup-dir2', f'MYPC:.history/{local.name}/{stamp}',
+            '--stats', '30s', '--stats-one-line', '--log-level', 'NOTICE']
+    if initial:
+        args += ['--resync', '--resync-mode', 'newer']
+    if dry:
+        args += ['--dry-run']
+    return args
+
+
+def synchronize(home, state, initial=False, dry=False):
+    # All three paths must be present before any pair is allowed to propagate deletes.
+    for name in FOLDERS:
+        local = home / name
+        if local.is_symlink() or not local.is_dir():
+            raise RuntimeError(f'folder lokal hilang/symlink: {local}; sinkronisasi ditahan.')
+    for name in FOLDERS:
+        local = home / name
+        pair_state = state / name
+        private_dir(pair_state)
+        initialized = pair_state / 'initialized.json'
+        if initialized.exists():
+            try:
+                receipt = json.loads(initialized.read_text())
+            except (ValueError, OSError):
+                raise RuntimeError(f'{name}: receipt rusak; perlu review, bukan resync otomatis.') from None
+            if receipt != {'root_id': ROOT_ID, 'folder': name}:
+                raise RuntimeError(f'{name}: identitas state berbeda; tidak digunakan ulang.')
+        if initial and initialized.exists():
+            # Never automatically resync an established pair or hide a broken listing.
+            print(f'MYPC_{name}=ALREADY_INITIALIZED')
+            continue
+        if not initial and not initialized.is_file():
+            raise RuntimeError(f'{name} belum diinisialisasi; jalankan mypc-sync init.')
+        if initial:
+            marker = local / MARKER
+            if marker.is_symlink():
+                raise RuntimeError(f'symlink refused: {marker}')
+            marker.touch(exist_ok=True)
+            run(['rclone', 'copyto', str(marker), f'MYPC:{name}/{MARKER}'])
+        elif not (local / MARKER).is_file() or (local / MARKER).is_symlink():
+            raise RuntimeError(f'access marker hilang: {local}; tidak dibuat ulang otomatis.')
+        backups = state / 'history' / name
+        private_dir(backups)
+        stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
+        run(bisync_command(local, f'MYPC:{name}', pair_state, backups, stamp,
+                           initial=initial, dry=dry))
+        if initial and not dry:
+            initialized.write_text(json.dumps({'root_id': ROOT_ID, 'folder': name}) + '\n')
+            initialized.chmod(0o600)
+        print(f'MYPC_{name}=' + ('DRY_RUN_PASS' if dry else 'PASS'))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=('connect', 'init', 'run', 'dry-run', 'status'))
+    args = parser.parse_args()
+    if os.geteuid() == 0:
+        raise RuntimeError('Jalankan sebagai asyraf, tanpa sudo (OAuth milik user).')
+    os.umask(0o077)
+    home = Path.home()
+    state = Path(os.environ.get('XDG_STATE_HOME', home / '.local/state')) / 'arch-blueprint/mypc-sync'
+    config = Path(os.environ.get('XDG_CONFIG_HOME', home / '.config')) / 'rclone/rclone.conf'
+    os.environ['RCLONE_CONFIG'] = str(config)
+    private_dir(state)
+    with (state / 'operation.lock').open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError('MYPC sedang berjalan; tidak menjalankan dua proses bersamaan.')
+        if args.action == 'connect':
+            private_dir(config.parent)
+            if config.is_symlink():
+                raise RuntimeError('symlink config rclone ditolak')
+            if config.exists():
+                parser = configparser.ConfigParser(interpolation=None)
+                try:
+                    parser.read(config)
+                except configparser.Error:
+                    raise RuntimeError('Format config rclone tidak terbaca; tidak ditimpa.') from None
+                if parser.has_section('MYPC'):
+                    if (parser.get('MYPC', 'type', fallback='') != 'drive' or
+                            parser.get('MYPC', 'root_folder_id', fallback='') != ROOT_ID):
+                        raise RuntimeError('Nama remote MYPC sudah dipakai konfigurasi lain; tidak ditimpa.')
+                    run(['rclone', 'config', 'reconnect', 'MYPC:'])
+                else:
+                    run(['rclone', 'config', 'create', 'MYPC', 'drive',
+                         'scope', 'drive', 'root_folder_id', ROOT_ID, '--no-output'])
+            else:
+                run(['rclone', 'config', 'create', 'MYPC', 'drive',
+                     'scope', 'drive', 'root_folder_id', ROOT_ID, '--no-output'])
+            config.chmod(0o600)
+            remote_ready(config)
+            print('MYPC_OAUTH=PASS')
+        elif args.action == 'status':
+            print(f'MYPC_ROOT=https://drive.google.com/drive/folders/{ROOT_ID}')
+            remote_ready(config)
+            for name in FOLDERS:
+                print(f'{name}=' + ('INITIALIZED' if (state / name / 'initialized.json').is_file() else 'PENDING_INIT'))
+        else:
+            remote_ready(config)
+            synchronize(home, state, initial=args.action == 'init', dry=args.action == 'dry-run')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (RuntimeError, subprocess.CalledProcessError, OSError) as exc:
+        print(f'MYPC_SYNC=UNAVAILABLE: {exc}', file=sys.stderr)
+        sys.exit(1)

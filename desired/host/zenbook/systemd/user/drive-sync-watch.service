@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch Documents, Media and Downloads for prompt MYPC sync
+Requisite=drive-sync.timer
+After=drive-sync.timer
+PartOf=drive-sync.timer
+
+[Service]
+ExecStart=%h/.local/bin/mypc-watch
+Restart=on-failure
+RestartSec=10
+UMask=0077
