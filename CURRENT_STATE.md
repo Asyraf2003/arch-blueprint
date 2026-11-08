@@ -91,8 +91,16 @@
   user backups ~/.local/state/arch-blueprint/recovery-20261108; component receipts
   under existing state paths. Build/proof logs /tmp/blueprint-*-recovery.log,
   /tmp/blueprint-*-build.log, camera-stream-proof and nvim-verification logs.
-- NEXT VALID STEP: finish focused maintenance-path/checkpoint publication; ensure
-  operator saved work, then requested reboot. After login/startx, inspect actual
+- DELIVERY/PROOF: PR356 merged by rebase, preserving three one-file commits;
+  main5cf4a3c. Actual update-pc --repo-preflight now resolves the new checkout,
+  main CLEAN and UPDATE_PC=PASS (preflight only). Git author restored repo-locally
+  from this repository's existing operator identity; global identity unchanged.
+- INTERRUPT CLOSED: hostname change broke old-host Xauthority lookup on existing
+  sessions; OLED exited on authorization failure. Preserved cookie file privately,
+  added new-host aliases for all3 existing local cookies (no access-policy change),
+  xset authenticated again and OLED _session returned native proof/ACTIVE. No
+  failed system/user units remain. Fresh startx generates native new-host cookies.
+- NEXT VALID STEP: operator save/readiness for the requested reboot. After login/startx, inspect actual
   startup/NumberPad/gesture/OLED/browser/audio/OSD, without repeating closed file
   probes. Resolve SSH/rclone secrets separately; review missing source providers
   after baseline startup proof. Final boot/security migration needs its own
