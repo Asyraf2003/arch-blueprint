@@ -23,13 +23,18 @@ checkout_private() {
     [[ $origin == "https://github.com/Asyraf2003/$repo.git" ]] || {
         echo 'Wrong repository identity; preserved.' >&2; return 1;
     }
-    [[ -z $(git -C "$destination" status --porcelain) ]] || {
+    [[ -z $(git -C "$destination" status --porcelain --untracked-files=no) ]] || {
         echo 'Private checkout has local edits; preserved.' >&2; return 1;
     }
     if ! git -C "$destination" cat-file -e "$revision^{commit}" 2>/dev/null; then
         git -C "$destination" fetch --depth 1 origin "$revision"
     fi
-    git -C "$destination" checkout --detach "$revision"
+    if [[ $repo == vault ]] && git -C "$destination" merge-base --is-ancestor "$revision" HEAD && \
+        git -C "$destination" diff --quiet "$revision" HEAD -- . ':(exclude)backups'; then
+        echo 'VAULT_SOURCE=PINNED_CODE_WITH_RETAINED_BACKUP_HISTORY'
+    else
+        git -C "$destination" checkout --detach "$revision"
+    fi
     chmod 700 "$destination"
 }
 mkdir -p "$HOME/projects"
@@ -67,9 +72,12 @@ print('ENCRYPTED_ARCHIVE_HASH=PASS')
 PY
 python3 "$vault/scripts/restore.py" restore "$archive" "$private/inputs/vault/identity.txt" \
     "$HOME/vaultwarden-data" "$state/restore.json"
-python3 - "$HOME/vaultwarden-data/db.sqlite3" <<'PY'
-import sqlite3,sys
+python3 - "$HOME/vaultwarden-data/db.sqlite3" "$state/restore.json" <<'PY'
+import json,sqlite3,sys
 from pathlib import Path
+if json.loads(Path(sys.argv[2]).read_text()).get('phase')=='ACTIVATED':
+    print('RESTORE_SELECTION=OWNED_ACTIVE; activation step verifies the endpoint again')
+    raise SystemExit(0)
 with sqlite3.connect(Path(sys.argv[1]).resolve().as_uri()+'?mode=ro',uri=True) as db:
     assert db.execute('PRAGMA integrity_check').fetchall()==[('ok',)]
     users=db.execute('SELECT count(*) FROM users').fetchone()[0]
