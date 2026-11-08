@@ -25,8 +25,11 @@ uses `hostnamectl set-hostname zenbook` and checks both runtime/static names.
 Failure restores the previous host identity. Root backup is under
 `/var/lib/arch-blueprint/hostname-before-*`; user-cookie backup under
 `~/.local/state/arch-blueprint/hostname/before-*`. No X server or session is
-restarted. The sandbox cannot execute this root step; until native readback is
-provided, the compact prompt is proven but the native rename is pending.
+restarted. Native operator execution returned `X11_HOST_ALIASES=3` and
+`HOSTNAME=zenbook`, followed by independent `/etc/hostname` readback. Root backup:
+`/var/lib/arch-blueprint/hostname-before-39b5nzkc`; private cookie backup:
+`~/.local/state/arch-blueprint/hostname/before-d26_lnxr`. Prompt and native
+identity correction are now proven on this installation.
 
 The audit below is historical reference from the old `arch` host, not current
 desired identity or current runtime proof.
