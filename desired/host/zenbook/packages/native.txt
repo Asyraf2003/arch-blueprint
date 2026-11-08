@@ -1,5 +1,6 @@
 acpi_call
 acpica
+age
 alacritty
 alsa-utils
 amd-ucode
@@ -30,6 +31,7 @@ feh
 fzf
 git
 github-cli
+inotify-tools
 gnome-keyring
 go
 go-tools
@@ -97,6 +99,7 @@ seahorse
 socat
 speedtest-cli
 spotify-launcher
+sqlite
 sudo
 tailscale
 telegram-desktop
