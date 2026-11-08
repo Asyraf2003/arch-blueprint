@@ -1,122 +1,97 @@
-# Drive Sync Reconstruction
+# MYPC Google Drive synchronization
 
-Status: GREEN/CLOSED for reconstruction-shell ownership.
+Operator decision, 8 November 2026: create a **new MYPC**, containing Documents,
+Media and Downloads, and synchronize changes in **both directions**. This replaces
+the active service's previous whole-home encrypted upload policy.
 
-## Scope
+The new [MYPC folder](https://drive.google.com/drive/folders/1b95ayLXQ00VqYEUof1VO0TElfQFQTTf0)
+was created through Google Drive and its three direct children read back:
 
-This boundary owns the configuration shell required to reconstruct the existing encrypted Google Drive backup workflow on the Zenbook.
+| Local directory | MYPC child | Drive ID |
+| --- | --- | --- |
+| `~/Documents` | Documents | `1Vkp6T9XiLUGLSXL796Y5b71gvFfofRzm` |
+| `~/Media` | Media | `1qnac2hzPSUxdNxLj9U5CF_W5R8vSmvMi` |
+| `~/Downloads` | Downloads | `1FYg4zkkWA7FjZlJ7f_z7ndfkeigHK4uH` |
 
-Canonical host-scoped payloads:
+These are ordinary Drive files. The existing lowercase `mypc` and encrypted
+`ArchBackup` are separate data and have not been moved, renamed or erased.
 
-- `desired/host/zenbook/systemd/user/drive-sync.service`
-  → `~/.config/systemd/user/drive-sync.service`
-  → owner `asyraf:asyraf`, mode `0644`;
-- `desired/host/zenbook/systemd/user/drive-sync.timer`
-  → `~/.config/systemd/user/drive-sync.timer`
-  → owner `asyraf:asyraf`, mode `0644`;
-- `desired/host/zenbook/libexec/arch-drive-sync`
-  → `/usr/local/libexec/arch-drive-sync`
-  → owner `root:root`, mode `0755`;
-- `desired/host/zenbook/sudoers/arch-drive-sync`
-  → `/etc/sudoers.d/arch-drive-sync`
-  → owner `root:root`, mode `0440`.
+## Ownership and reconstruction
 
-The canonical `ds` wrapper remains at `desired/host/zenbook/bin/ds` and controls the two user units.
+`desired/host/zenbook/drive-sync/mypc-sync` is installed to
+`~/.local/bin/mypc-sync`. The existing `drive-sync.service`, `drive-sync.timer`
+and `ds` interface remain the lifecycle boundary; the service now runs as the
+operator, without root. Native systemd owns scheduling. The existing one-minute
+timer and PC/session on/off policy are preserved. Native whole-host reconciliation
+must not report this new runtime GREEN before independent Google transfer proof.
 
-## Reviewed Live Identities
+Run the file-only installer:
 
-Live bytes and modes were captured before promotion:
-
-- `drive-sync.service`
-  - sha256 `f09bba4ffbd747b85ec75af23626e1a310afb9f67cb0b0d8a04e743fb6c956cc`
-  - mode `0644`;
-- `drive-sync.timer`
-  - sha256 `7247b6f30cf68d9392a400856c6a402eed38a037359817828e5b74e1064151b9`
-  - mode `0644`;
-- `/usr/local/libexec/arch-drive-sync`
-  - sha256 `d5c42c3cb8fd9a999bdab66d3b95e5b6572f88bff980e8da0dc9b5bd75df0d50`
-  - mode `0755`;
-- `/etc/sudoers.d/arch-drive-sync`
-  - sha256 `960311635b5dac4c7ed54c0578d27418ae183bdaca18708aef2288189cdf4526`
-  - mode `0440`.
-
-Static validation:
-- `bash -n /usr/local/libexec/arch-drive-sync`: PASS;
-- `visudo -cf /etc/sudoers.d/arch-drive-sync`: PASS;
-- systemd user unit verification completed without reported errors.
-
-Because canonical promotion used the exact reviewed live bytes, no live rewrite is required merely to establish ownership. Reconstruction uses the native materialization procedure below.
-
-## Runtime Model
-
-```text
-ds
-→ drive-sync.timer
-→ drive-sync.service
-→ sudo -n /usr/local/libexec/arch-drive-sync
-→ flock /run/lock/arch-drive-sync.lock
-→ rclone copy /home/asyraf ArchBackupCrypt:home
-→ private /root/.config/rclone/rclone.conf
+```bash
+bash scripts/setup-mypc-sync.sh
 ```
 
-Observed runtime evidence:
-- the service's root `sudo` process had a live rclone child;
-- rclone held the expected exclusive lock;
-- this proves execution reached the intended child path;
-- it does not by itself prove transfer throughput or completion.
+It supplies the helper, ds and units, creates missing local directories, verifies
+installed bytes, and retains previous files under
+`~/.local/state/arch-blueprint/mypc-sync/install.*`. It does not reload or activate
+the manager. When replacing an existing active job, stop its timer and service
+before installing. Native activation from the real host terminal is:
 
-The current bulk copy may take a long time. Completion of that transfer is explicitly non-blocking for blueprint/reconstruction-readiness work.
+```bash
+systemctl --user stop drive-sync.timer drive-sync.service
+systemctl --user daemon-reload
+mypc-sync connect
+mypc-sync init
+mypc-sync dry-run
+ds on
+```
 
-## Private Boundary
+`connect` opens Google's OAuth flow for the dedicated `MYPC` remote, rooted by
+the exact new folder ID. Credentials remain in the private user rclone config,
+mode 0600, outside Git. It refuses to overwrite an unrelated remote with the same
+name and suppresses config-create output containing tokens. The connected Drive
+plugin's authorization does not supply a token to the laptop's rclone process.
 
-`/root/.config/rclone/rclone.conf` is private recovery state.
+## Two-way behavior and recovery
 
-It must not be committed to this repository.
+This uses upstream [rclone bisync](https://rclone.org/bisync/), installed version
+1.76.0. A new pair requires explicit `init`; normal scheduled runs never silently
+resync missing/broken state. Each pair keeps its listings outside cache under
+`~/.local/state/arch-blueprint/mypc-sync/<folder>/`. Do not erase these listings as
+routine cache cleanup.
 
-The blueprint only records that reconstruction requires a valid private rclone configuration capable of resolving the `ArchBackupCrypt` remote before sync can run.
+Initial union uses `--resync-mode newer`. Thereafter, a change or deletion on
+either side propagates to the other. Concurrent edits choose the newer version
+and keep the other as a numbered conflict copy. Replaced/deleted counterparts
+are retained under the local state `history/` and `MYPC/.history/`, with a unique
+UTC timestamp. No automatic pruning is configured.
 
-Remote backup contents are data, not canonical configuration.
+All three local paths must exist and must not be symlinks. Both sides need the
+`.mypc-access` file; normal runs do not recreate it. Bisync retains its 50-percent
+deletion limit and uses `--resilient --recover --max-lock 2m`. Failures remain
+nonzero; the helper never adds `--force` or automatic `--resync`. Native Google
+Docs/Sheets/Slides are skipped; this scope synchronizes stored files. Symbolic
+links are not followed. These choices prevent synchronization from reaching
+other directories through a link.
 
-## Reconstruction Procedure
+Use `ds off` to stop periodic work; `ds now` requests one normal run;
+`mypc-sync dry-run` previews an initialized pair. Check `mypc-sync status` and
+`journalctl --user -u drive-sync.service`. An initialized receipt is not evidence
+that the latest scheduled transfer succeeded. A hard bisync abort requires
+review of both sides and retained history before any manual resync.
 
-On a fresh accepted workstation:
+The old root `arch-drive-sync` helper/sudoers remain historical payloads until a
+separate cleanup; the new service no longer calls them. Their prior private
+`ArchBackupCrypt` credentials are not required for MYPC. Do not restore the old
+service to an active timer unless the operator explicitly selects that old
+whole-home upload again. Data rollback uses the retained histories, not a
+configuration rollback followed by an automatic resync.
 
-1. Restore accepted packages, including `rclone`, `sudo`, and systemd-native user-session support.
-2. Materialize the two canonical user unit files into `~/.config/systemd/user/` with owner `asyraf:asyraf`, mode `0644`.
-3. Materialize `arch-drive-sync` into `/usr/local/libexec/` as `root:root`, mode `0755`.
-4. Materialize the dedicated sudoers drop-in into `/etc/sudoers.d/arch-drive-sync` as `root:root`, mode `0440`.
-5. Validate:
-   - shell syntax;
-   - sudoers syntax;
-   - user unit syntax.
-6. Restore the private rclone configuration from its separately classified private recovery source.
-7. Run `systemctl --user daemon-reload`.
-8. Preserve current enablement policy: the timer is available but is not enabled by default.
-9. Start/stop/trigger through the accepted `ds` workflow when wanted.
+## Current proof
 
-Do not silently enable the timer during reconstruction.
-
-## Proof Contract
-
-The reconstructed Drive Sync shell is GREEN when:
-
-- hashes of all four materialized payloads match canonical bytes;
-- owner/mode match the documented target metadata;
-- `bash -n` passes for the root script;
-- `visudo -cf` passes for the sudoers drop-in;
-- `systemd-analyze --user verify` passes for the two unit files;
-- `systemctl --user show` resolves both units from the intended user-unit paths;
-- `systemctl --user is-enabled drive-sync.timer` remains disabled unless the operator explicitly changes policy;
-- private rclone state is restored outside Git before an actual sync is expected to succeed.
-
-Bulk-data convergence is not part of this configuration proof.
-
-## Closure
-
-Drive Sync reconstruction-shell ownership is GREEN/CLOSED.
-
-Reopen only for:
-- contradictory live evidence;
-- an explicit sync-policy change;
-- a provider/remote redesign;
-- or later experiment/specialization work.
+Cloud folder creation/readback and file materialization PASS. Seven real-rclone
+tests with isolated local providers PASS: both-way updates, both-way deletions
+with history, conflict preservation, missing-access/missing-directory refusal,
+mass-deletion protection, and initialization/state guards. Local-provider tests do not prove Google OAuth,
+cloud transfers, timer activation, or real reboot/session persistence. Those
+remain pending until run on the host.
