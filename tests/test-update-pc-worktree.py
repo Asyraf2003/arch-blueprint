@@ -17,7 +17,7 @@ class UpdatePcWorktreeTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name)
-        self.primary = self.home / "projects/arch/arch-blueprint"
+        self.primary = self.home / "arch-blueprint"
         self.primary.mkdir(parents=True)
         self.main = self.home / "projects/arch-blueprint-main"
         self.run_git("init", "-b", "main", str(self.primary), cwd=self.home)
