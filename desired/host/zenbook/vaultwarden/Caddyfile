@@ -1,0 +1,8 @@
+{
+    auto_https disable_redirects
+}
+
+https://localhost:8222 {
+    tls internal
+    reverse_proxy vaultwarden:80
+}
