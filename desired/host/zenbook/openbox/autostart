@@ -62,3 +62,18 @@ if [ -x "$HOME/bin/copilot-mode-watch" ]; then
   "$HOME/bin/copilot-mode-watch" >>"$copilot_log" 2>&1 &
 fi
 # END arch-blueprint Copilot persistent X11 startup
+
+# BEGIN arch-blueprint MYPC startup
+# Apply the existing saved PC mode without invoking unrelated desktop providers.
+if [ -x "$HOME/.local/bin/ds" ]; then
+  mypc_mode=ai
+  if [ -f "$HOME/.config/arch-blueprint/pc-mode" ]; then
+    mypc_mode=$(cat "$HOME/.config/arch-blueprint/pc-mode")
+  fi
+  case "$mypc_mode" in
+    ai) "$HOME/.local/bin/ds" on ;;
+    off|default) "$HOME/.local/bin/ds" off ;;
+    *) printf '%s\n' 'MYPC startup refused: invalid saved PC mode' >&2 ;;
+  esac
+fi
+# END arch-blueprint MYPC startup
