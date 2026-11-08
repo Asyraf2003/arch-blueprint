@@ -50,6 +50,24 @@ def guard_serve(config, dns, require_active=False):
         raise RuntimeError('Serve sudah dipakai rute lain; tidak ditimpa/reset.')
 
 
+def runtime_environment(previous, home, dns):
+    values = dict(line.split('=', 1) for line in previous.splitlines() if line)
+    if set(values) - {'VAULTWARDEN_DOMAIN', 'VAULTWARDEN_DATA_DIR', 'VAULTWARDEN_IMAGE'}:
+        raise RuntimeError('Runtime environment punya field lain; dipertahankan.')
+    data = values.get('VAULTWARDEN_DATA_DIR')
+    if data is not None and data != str(home / 'vaultwarden-data'):
+        raise RuntimeError('Data mount bukan target restore yang dimiliki; dipertahankan.')
+    image = values.get('VAULTWARDEN_IMAGE')
+    if image not in (None, 'vaultwarden/server@sha256:efb3cde962015fcc036b2ea625242248611943b27212ebf4392841fb30fad055'):
+        raise RuntimeError('Image restore berbeda; dipertahankan.')
+    content = 'VAULTWARDEN_DOMAIN=https://' + dns + '\n'
+    if data is not None:
+        content += 'VAULTWARDEN_DATA_DIR=' + data + '\n'
+    if image is not None:
+        content += 'VAULTWARDEN_IMAGE=' + image + '\n'
+    return content
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--signup', action='store_true', help='open first-account registration explicitly')
@@ -85,9 +103,10 @@ def main():
         raise RuntimeError('symlink runtime env ditolak')
     if env_file.exists():
         shutil.copy2(env_file, backup / 'tailscale.env')
+    environment = runtime_environment(env_file.read_text() if env_file.exists() else '', Path.home(), dns)
     # All values derive from validated native DNS; no tokens or peer inventories.
     with tempfile.NamedTemporaryFile(mode='w', dir=config_dir, prefix='.tailscale.', delete=False) as stream:
-        stream.write('VAULTWARDEN_DOMAIN=https://' + dns + '\n')
+        stream.write(environment)
         staged = Path(stream.name)
     staged.chmod(0o600)
     staged.replace(env_file)
