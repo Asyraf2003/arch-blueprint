@@ -39,8 +39,10 @@ the Compose network. Caddy renews the localhost certificate; its private CA key
 stays in its Docker volume. This follows
 [Caddy's local HTTPS workflow](https://caddyserver.com/docs/running#local-https-with-docker).
 
-`signup` and `up` copy only the public root certificate to
-`~/.local/share/arch-blueprint/vaultwarden/ca.crt`, trust it through native p11-kit,
+`signup`, `up` and the no-restart `trust` action copy only the public root certificate to
+`~/.local/share/arch-blueprint/vaultwarden/ca.crt`, make the public copy readable
+by the operator, trust it through native p11-kit and regenerate Arch's extracted
+CA bundle using `update-ca-trust`,
 and import it into the Chromium NSS database. Current Chromium uses
 `~/.local/share/pki/nssdb`, or the legacy `~/.pki/nssdb` if it already exists, per
 [Chromium's certificate documentation](https://chromium.googlesource.com/chromium/src.git/+/refs/heads/main/docs/linux/cert_management.md).
@@ -50,7 +52,8 @@ no browser security flags or `curl -k` are added.
 
 To remove this specific CA after deliberately retiring the service, use
 `sudo trust anchor --remove ~/.local/share/arch-blueprint/vaultwarden/ca.crt`
-and `certutil -D` for the nickname `Arch Blueprint Vaultwarden local CA` in the
+followed by `sudo update-ca-trust`, and `certutil -D` for the nickname
+`Arch Blueprint Vaultwarden local CA` in the
 selected NSS database. Stopping the server alone does not remove trust or data.
 
 Other operations:
