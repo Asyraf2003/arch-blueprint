@@ -98,6 +98,7 @@ socat
 speedtest-cli
 spotify-launcher
 sudo
+tailscale
 telegram-desktop
 testdisk
 thunar
