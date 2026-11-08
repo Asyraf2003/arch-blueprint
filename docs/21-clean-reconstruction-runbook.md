@@ -270,6 +270,14 @@ one. Require archive integrity, live HTTPS and authenticated old-item observatio
 healthy HTTP alone does not prove recovery. Existing native Vault restore/client
 code and private inputs stay in their owning private repositories.
 
+The finish helper also installs the selected change-only encrypted Vault backup
+owner. `vaultwarden-backup.path` batches database/WAL changes for120seconds and
+uses the existing native age/SQLite backup and ciphertext-only private GitHub push.
+Daily PC mode enables this native path; work mode disables it. Require a native
+encrypted push and decryption/integrity proof, not only an installed/enabled unit.
+MYPC additionally watches recursive local file changes with a short debounce;
+its timer still polls Drive, and Openbox applies saved sync mode on startx.
+
 ### Gate 10 — AI coding providers
 
 Follow:
