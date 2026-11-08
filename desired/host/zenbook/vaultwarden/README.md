@@ -8,7 +8,7 @@ Bitwarden client / browser on an authorized Tailscale device
   → HTTPS https://<actual-node>.<tailnet>.ts.net
   → native Tailscale Serve443
   → http://127.0.0.1:8222
-  → Docker Vaultwarden / persistent arch-vaultwarden_data
+  → Docker Vaultwarden / restored ~/vaultwarden-data
 ```
 
 Arch/pacman owns `tailscale`; systemd owns `tailscaled.service`; Tailscale owns
@@ -33,8 +33,8 @@ do not exactly match this private proxy stop setup for review.
 The script reports `SERVER_URL` after normal HTTPS `/alive` succeeds. Use that
 URL in the browser or choose **Self-hosted** in a Bitwarden client and set it as
 the server URL. The client device must be connected to the authorized tailnet.
-Bitwarden-cloud accounts are separate; no existing cloud account or vault is
-automatically copied to this server.
+Recovery of the old vault is the separate native restore step below. An empty
+new account/server is not evidence of data recovery.
 
 The derived domain is stored privately at
 `~/.config/arch-blueprint/vaultwarden/tailscale.env`, mode0600, and supplied to
@@ -44,9 +44,43 @@ the native daemon and is expected to resume after daemon restart/reboot, per
 [Tailscale's CLI documentation](https://tailscale.com/docs/reference/tailscale-cli/serve).
 Actual reboot proof remains separate.
 
-## First account and ordinary operation
+## Restore the existing vault
 
-Registration is closed by default. If the first local account is not yet created:
+For this workstation, the selected GitHub snapshot is7November2026, from the
+private credentials repository's packaged Vault owner. Its encrypted SHA256 is
+`6c22379e7031fa299bccc37f71f2c97f6ff6f9c40db99d469fadfc23ab3554ec`.
+The native restore/client implementation comes from `Asyraf2003/vault` at
+`173e218468b7bcb7ceacd3496e656b1f66cef6ca`; existing private inputs are used locally.
+
+```bash
+bash scripts/prepare-vaultwarden-restore.sh
+python3 scripts/activate-restored-vaultwarden.py
+```
+
+Preparation clones the two private sources using native GitHub authentication,
+verifies the selected ciphertext hash, and delegates age/archive/SQLite recovery
+to the existing native owner. It restores to `~/vaultwarden-data` before changing
+the running server. Activation binds that restored directory and selects the
+archive's observed server image digest through private runtime fields. The
+previous `arch-vaultwarden_data` volume remains available for rollback. Runtime
+selection survives Tailscale setup retries.
+
+The native Bitwarden CLI then authenticates the old account, syncs and observes
+old items without printing their values; its isolated cache is locked afterward.
+Native proof8November: archive/SQLite PASS,1 old account,153 encrypted database
+records, active HTTPS PASS, and151 items observed by the authenticated client.
+`VAULT_RESTORE_CUTOVER=PASS`; original empty volume retained. Old account/master
+inputs and age identity never enter this Blueprint repository or output.
+
+Log out of any fresh empty browser/client session, then log into the original
+restored account at SERVER_URL. Do not register another empty account to recover
+old entries. `scripts/finish-mypc-vaultwarden.sh` includes these restore stages
+in reconstruction. Existing SSH/boot recovery remains separately scoped.
+
+## Ordinary operation
+
+Registration remains closed for the restored server. Only when explicitly
+creating an additional/new account:
 
 ```bash
 bash desired/host/zenbook/vaultwarden/manage.sh signup
@@ -65,6 +99,41 @@ SQLite online-backup command in its volume. Full recovery also needs attachments
 sends and keys; see [upstream backup instructions](https://github.com/dani-garcia/vaultwarden/wiki/Backing-up-your-vault).
 Keep live vault data outside MYPC's two-way synchronization. Existing external
 Bitwarden recovery access remains independently recoverable.
+
+## Encrypted backup when data changes
+
+The operator selected **changes only** on9November2026, replacing a daily timer:
+
+```bash
+bash scripts/setup-vaultwarden-backup.sh
+```
+
+Native `vaultwarden-backup.path` watches the database and its SQLite WAL.
+The worker batches changes for120seconds, then reuses the reviewed native
+`~/projects/vault/scripts/backup.sh` to take a consistent online SQLite snapshot,
+include attachments/keys, verify integrity and encrypt with age. Plaintext
+staging is private under `/run` and is removed by the native script. Only
+`backups/vaultwarden-*.tar.gz.age` is eligible for the native push to the private
+`Asyraf2003/vault` repository. Private repository visibility is verified first.
+The public encryption recipient is derived locally from the retained identity;
+the private identity is never included in the new Git payload.
+
+The worker records successful publication privately and skips an unchanged
+vault. Changes during upload get another batch. Failed uploads preserve the
+ciphertext and retry after120seconds, without generating another archive for
+each network failure. Watcher startup also checks for changes missed while off.
+There is no calendar schedule. `tailscaled`/Docker run at boot; this backup path
+is enabled at boot in the daily `ai` mode. Existing `pc ai off` disables the path
+and stops its pending automatic job; `pc ai` enables it. A manual backup remains:
+
+```bash
+sudo systemctl start vaultwarden-backup.service
+sudo journalctl -u vaultwarden-backup.service -n 30 --no-pager
+```
+
+The encrypted native backup history may advance beyond the reviewed source pin;
+restore preparation retains such data-only descendants and refuses tracked
+source edits. It never resets a newer backup commit back to the original pin.
 
 ## Migration and recovery
 
@@ -86,10 +155,16 @@ Tailscale path uses its publicly trusted certificate and needs no local CA impor
 
 ## Proof
 
-Five isolated tests cover native DNS selection, missing login, exact Serve
-ownership, foreign routes/ports and public-Funnel refusal. Compose asserts one
+Seven isolated tests cover native DNS selection, missing login, exact Serve
+ownership, foreign routes/ports, public-Funnel refusal and restored selection
+preservation on retry. Compose asserts one
 vault service, loopback-only8222, existing persistent data and closed registration.
 Seven real-rclone and three Xauth recovery tests remain separately proven for
-their unchanged boundaries. Native Tailscale login/Serve/HTTPS/client proof is
-pending until the operator runs setup; the earlier localhost proof does not
-close this new access boundary.
+their unchanged boundaries. Native8November proof: tailscale1.104.5-1 installed
+with package signature/hooks PASS, daemon enabled, operator login Success,
+existing data volume preserved, obsolete Caddy removed, backend Healthy/PASS,
+background private Serve443 and normal HTTPS /alive PASS. Setup returned
+VAULTWARDEN_TAILSCALE=PASS and stored the real SERVER_URL privately.
+Old-account login/readback is now independently proven by the native client
+as described above. Browser/another-device usability and actual reboot remain
+separate observations.
