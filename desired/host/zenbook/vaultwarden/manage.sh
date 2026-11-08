@@ -1,61 +1,52 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
-engine=(docker)
-if [[ ${1:-status} != validate ]] && ! docker info >/dev/null 2>&1; then
-    engine=(sudo docker)
+if [[ ${1:-status} == validate ]]; then
+    docker compose -f "$root/compose.yaml" config -q
+    exit
 fi
-compose=("${engine[@]}" compose -f "$root/compose.yaml")
-trust_local_ca() {
-    [[ $EUID != 0 ]] || { echo 'Run as asyraf, without sudo, to trust the CA in your browser.' >&2; return 1; }
-    local ca_dir="$HOME/.local/share/arch-blueprint/vaultwarden" nss_dir="$HOME/.local/share/pki/nssdb"
-    # Chromium146+ defaults to XDG; an existing legacy DB retains precedence.
-    if [[ -d "$HOME/.pki/nssdb" ]]; then nss_dir="$HOME/.pki/nssdb"; fi
-    mkdir -p -m700 "$ca_dir" "$nss_dir"
-    "${compose[@]}" cp caddy:/data/caddy/pki/authorities/local/root.crt "$ca_dir/ca.crt"
-    # sudo docker cp can leave even this public certificate root-owned0600.
-    sudo chown -- "$(id -u):$(id -g)" "$ca_dir/ca.crt"
-    chmod 0644 "$ca_dir/ca.crt"
-    openssl x509 -in "$ca_dir/ca.crt" -noout -checkend 86400 >/dev/null
-    sudo trust anchor --store "$ca_dir/ca.crt"
-    sudo update-ca-trust
-    if [[ ! -f "$nss_dir/cert9.db" ]]; then
-        certutil -N --empty-password -d "sql:$nss_dir"
-    fi
-    certutil -A -d "sql:$nss_dir" -n 'Arch Blueprint Vaultwarden local CA' -t 'C,,' -i "$ca_dir/ca.crt"
-    echo 'VAULTWARDEN_LOCAL_CA=TRUSTED'
+env_file="$HOME/.config/arch-blueprint/vaultwarden/tailscale.env"
+[[ -f $env_file && ! -L $env_file ]] || {
+    echo 'Run python3 scripts/setup-vaultwarden-tailscale.py first.' >&2; exit 1;
 }
-verify_https() {
-    trust_local_ca
-    curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 2 https://localhost:8222/alive
-    printf '\nVAULTWARDEN_HTTPS=PASS\n'
-}
+domain=$(python3 - "$env_file" <<'PY'
+from pathlib import Path
+import re,sys
+p=Path(sys.argv[1])
+if p.stat().st_mode & 0o077: raise SystemExit('Runtime env must be private0600')
+s=p.read_text().strip()
+if not re.fullmatch(r'VAULTWARDEN_DOMAIN=https://[a-z0-9-]+\.[a-z0-9.-]+\.ts\.net',s):
+    raise SystemExit('Invalid Tailscale server URL')
+print(s.split('=',1)[1])
+PY
+)
+engine=(docker)
+if ! docker info >/dev/null 2>&1; then engine=(sudo docker); fi
+compose=("${engine[@]}" compose --env-file "$env_file" -f "$root/compose.yaml")
 case ${1:-status} in
-  validate) "${compose[@]}" config -q ;;
   up|signup)
     "${engine[@]}" info >/dev/null
-    # A previous installation is a recovery branch, not permission for a competing vault.
     foreign=$("${engine[@]}" ps -a --filter name=vaultwarden --format '{{.Names}} {{.Label "com.docker.compose.project"}}' |
         awk '$2 != "arch-vaultwarden" {print $1}')
     [[ -z $foreign ]] || { printf 'Existing Vaultwarden requires review: %s\n' "$foreign" >&2; exit 1; }
-    if [[ ${1} == signup ]]; then
-        # Explicit compose flag survives sudo's environment filtering.
+    if [[ $1 == signup ]]; then
         signup_config=$(mktemp)
         trap 'rm -f "$signup_config"' EXIT
         printf 'services:\n  vaultwarden:\n    environment:\n      SIGNUPS_ALLOWED: "true"\n' > "$signup_config"
-        "${compose[@]}" -f "$signup_config" up -d --wait --wait-timeout 120
-        echo 'Create your account at https://localhost:8222, then run this script with up to close registration.'
+        "${compose[@]}" -f "$signup_config" up -d --remove-orphans --wait --wait-timeout 120
+        printf 'Create account at %s; then run manage.sh up to close registration.\n' "$domain"
     else
-        "${compose[@]}" up -d --wait --wait-timeout 120
+        "${compose[@]}" up -d --remove-orphans --wait --wait-timeout 120
     fi
-    verify_https
+    curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 2 http://127.0.0.1:8222/alive
+    printf '\nVAULTWARDEN_BACKEND=PASS\nSERVER_URL=%s\n' "$domain"
     ;;
-  trust) verify_https ;;
-  status) "${compose[@]}" ps ;;
+  verify)
+    curl --fail --silent --show-error --retry 12 --retry-delay 2 "$domain/alive"
+    printf '\nVAULTWARDEN_HTTPS=PASS\nSERVER_URL=%s\n' "$domain"
+    ;;
+  status) "${compose[@]}" ps; printf 'SERVER_URL=%s\n' "$domain" ;;
   stop) "${compose[@]}" stop ;;
-  backup)
-    # Built-in SQLite online backup; full attachment/key backup remains a separate recovery input.
-    "${compose[@]}" exec -T vaultwarden /vaultwarden backup
-    ;;
-  *) echo "Usage: $0 {validate|up|signup|trust|status|stop|backup}" >&2; exit 2 ;;
+  backup) "${compose[@]}" exec -T vaultwarden /vaultwarden backup ;;
+  *) echo "Usage: $0 {validate|up|signup|verify|status|stop|backup}" >&2; exit 2 ;;
 esac
