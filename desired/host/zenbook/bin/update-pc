@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="${ARCH_BLUEPRINT_REPO:-$HOME/projects/arch/arch-blueprint}"
+REPO="${ARCH_BLUEPRINT_REPO:-$HOME/arch-blueprint}"
 BRANCH="main"
 REMOTE="origin"
 MAIN_WORKTREE="${ARCH_BLUEPRINT_MAIN_WORKTREE:-$HOME/projects/arch-blueprint-main}"
