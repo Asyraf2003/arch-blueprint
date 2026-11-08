@@ -1,0 +1,21 @@
+name: arch-vaultwarden
+services:
+  vaultwarden:
+    image: vaultwarden/server:1.37.5
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8222:80"
+    environment:
+      DOMAIN: http://localhost:8222
+      SIGNUPS_ALLOWED: "false"
+      INVITATIONS_ALLOWED: "false"
+      TZ: Asia/Jakarta
+    volumes:
+      - data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  data:
