@@ -37,7 +37,7 @@ Regenerated rather than restored:
 ## Canonical baseline
 
 Current package intent:
-- 125 native repository packages:
+- Native repository packages (current manifest is authoritative):
   `desired/host/zenbook/packages/native.txt`;
 - 6 AUR packages:
   `desired/host/zenbook/packages/foreign.txt`;
@@ -263,10 +263,12 @@ Preserve policy:
 
 For the separately requested local Docker Vaultwarden server, follow
 `desired/host/zenbook/vaultwarden/README.md`. `scripts/finish-mypc-vaultwarden.sh`
-combines the native hostname correction, local container startup and MYPC
-authentication/activation on the real host. Create the first vault account in
-the local web UI and then close registration. Native startup/HTTP/transfer proof
-must precede runtime GREEN.
+combines native hostname correction, Tailscale server setup, selected GitHub
+Vault snapshot restore/activation and MYPC authentication/activation on the real
+host. Recovery uses the original vault account, rather than creating a new empty
+one. Require archive integrity, live HTTPS and authenticated old-item observation;
+healthy HTTP alone does not prove recovery. Existing native Vault restore/client
+code and private inputs stay in their owning private repositories.
 
 ### Gate 10 — AI coding providers
 
