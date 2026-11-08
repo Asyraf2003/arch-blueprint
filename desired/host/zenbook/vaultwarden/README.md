@@ -5,7 +5,7 @@ Zenbook. Canonical Compose uses upstream `vaultwarden/server:1.37.5`, the releas
 observed at [upstream releases](https://github.com/dani-garcia/vaultwarden/releases/tag/1.37.5).
 Docker/pacman remain their native lifecycle owners.
 
-The listener is `127.0.0.1:8222`; open **http://localhost:8222** on this laptop.
+The listener is `127.0.0.1:8222`; open **https://localhost:8222** on this laptop.
 Existing Nginx/phpMyAdmin on port 80 are separate. Compose owns only project
 `arch-vaultwarden` and its persistent data volume. It refuses `up` if another
 Vaultwarden container is present under a different Compose project, so an old
@@ -31,6 +31,28 @@ vault export, or Google OAuth token is stored in canonical files. Existing
 Bitwarden recovery ownership is unchanged; the local vault must not become the
 only way to recover this same laptop.
 
+The first HTTP deployment reached `/alive`, but the operator could not create
+the vault account because the web UI required HTTPS. The canonical path now
+uses Caddy2.11.9 with its internal CA, a read-only Caddyfile and separate
+persistent CA/config volumes. Vaultwarden's HTTP port is available only inside
+the Compose network. Caddy renews the localhost certificate; its private CA key
+stays in its Docker volume. This follows
+[Caddy's local HTTPS workflow](https://caddyserver.com/docs/running#local-https-with-docker).
+
+`signup` and `up` copy only the public root certificate to
+`~/.local/share/arch-blueprint/vaultwarden/ca.crt`, trust it through native p11-kit,
+and import it into the Chromium NSS database. Current Chromium uses
+`~/.local/share/pki/nssdb`, or the legacy `~/.pki/nssdb` if it already exists, per
+[Chromium's certificate documentation](https://chromium.googlesource.com/chromium/src.git/+/refs/heads/main/docs/linux/cert_management.md).
+Run the helper as the operator, without a leading sudo. Reopen the browser if
+it cached the old certificate error. Verification uses normal HTTPS validation;
+no browser security flags or `curl -k` are added.
+
+To remove this specific CA after deliberately retiring the service, use
+`sudo trust anchor --remove ~/.local/share/arch-blueprint/vaultwarden/ca.crt`
+and `certutil -D` for the nickname `Arch Blueprint Vaultwarden local CA` in the
+selected NSS database. Stopping the server alone does not remove trust or data.
+
 Other operations:
 
 ```bash
@@ -46,10 +68,11 @@ not a full off-machine backup: attachments, sends, keys and configuration are
 also required for full recovery, per
 [upstream backup instructions](https://github.com/dani-garcia/vaultwarden/wiki/Backing-up-your-vault).
 Do not put the live volume in MYPC's two-way sync. `stop` preserves data; never
-use `down -v` as routine recovery. Public/LAN access, TLS, SMTP, importing an old
+use `down -v` as routine recovery. Public/LAN access, SMTP, importing an old
 vault, and automatic off-machine backup are not configured by this local setup.
 
-Proof: `docker compose config -q` and the normalized loopback/volume/registration
-configuration PASS. The session sandbox denies the Docker socket and sudo, so
-image pull, container health, first-account creation and restart persistence
-remain unproven. Do not report the server active from Compose validation alone.
+Proof: operator host output showed the initial container Healthy and HTTP200,
+but account creation failed on the HTTP frontend. Revised HTTPS Compose and
+normalized backend-isolation/loopback/domain/registration assertions PASS.
+Native TLS/CA/browser/account proof and restart persistence are still pending;
+the sandbox cannot start Docker or update the native trust store.
