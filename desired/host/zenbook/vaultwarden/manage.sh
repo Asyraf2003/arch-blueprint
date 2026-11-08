@@ -14,10 +14,17 @@ from pathlib import Path
 import re,sys
 p=Path(sys.argv[1])
 if p.stat().st_mode & 0o077: raise SystemExit('Runtime env must be private0600')
-s=p.read_text().strip()
-if not re.fullmatch(r'VAULTWARDEN_DOMAIN=https://[a-z0-9-]+\.[a-z0-9.-]+\.ts\.net',s):
+values=dict(line.split('=',1) for line in p.read_text().splitlines() if line)
+if set(values)-{'VAULTWARDEN_DOMAIN','VAULTWARDEN_DATA_DIR','VAULTWARDEN_IMAGE'}:
+    raise SystemExit('Unknown runtime environment field; preserved')
+s=values.get('VAULTWARDEN_DOMAIN','')
+if not re.fullmatch(r'https://[a-z0-9-]+\.[a-z0-9.-]+\.ts\.net',s):
     raise SystemExit('Invalid Tailscale server URL')
-print(s.split('=',1)[1])
+if values.get('VAULTWARDEN_DATA_DIR') not in (None,str(Path.home()/'vaultwarden-data')):
+    raise SystemExit('Unreviewed vault data path; preserved')
+if values.get('VAULTWARDEN_IMAGE') not in (None,'vaultwarden/server@sha256:efb3cde962015fcc036b2ea625242248611943b27212ebf4392841fb30fad055'):
+    raise SystemExit('Unreviewed archive image; preserved')
+print(s)
 PY
 )
 engine=(docker)
