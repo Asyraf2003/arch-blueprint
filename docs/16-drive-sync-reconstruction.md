@@ -92,6 +92,24 @@ configuration rollback followed by an automatic resync.
 Cloud folder creation/readback and file materialization PASS. Seven real-rclone
 tests with isolated local providers PASS: both-way updates, both-way deletions
 with history, conflict preservation, missing-access/missing-directory refusal,
-mass-deletion protection, and initialization/state guards. Local-provider tests do not prove Google OAuth,
-cloud transfers, timer activation, or real reboot/session persistence. Those
-remain pending until run on the host.
+mass-deletion protection, and initialization/state guards. These isolated tests
+remain distinct from native provider proof.
+
+Native8November proof: the operator completed Google OAuth, all three initial
+unions and dry runs, and the native service returned PASS for all three pairs.
+Final activation reported an active timer; repeated service journal completions
+prove the periodic path. Disposable stored-file creates and edits were verified
+PC-to-Drive and Drive-to-PC. Deletions in both directions also propagated; the
+synced directory was cleaned of fixtures, and deleted counterparts remained
+recoverable in the configured histories. Google file IDs can change after a
+PC edit because the previous Drive object moves into `.history`; rediscover
+the live file under the correct parent instead of reading its archived old ID.
+Reboot/session persistence remains a separate observation.
+
+Current credential follow-up: rclone1.76 and
+[upstream Drive documentation](https://rclone.org/drive/#making-your-own-client-id)
+warn that the shared Google client ID is being retired during2026. Current
+OAuth/transfers passed. Create a personal Google Cloud OAuth client for long-term
+continuity and reconnect this same remote; keep its client secret/token private
+and preserve the root ID and bisync listings. This is a credential follow-up,
+not permission to reset a working pair or silently resync it.
