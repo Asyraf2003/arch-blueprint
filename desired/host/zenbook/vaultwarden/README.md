@@ -168,3 +168,13 @@ VAULTWARDEN_TAILSCALE=PASS and stored the real SERVER_URL privately.
 Old-account login/readback is now independently proven by the native client
 as described above. Browser/another-device usability and actual reboot remain
 separate observations.
+
+Change-backup proof9November: three isolated tests pass for outage retry using
+the existing ciphertext, edits during publication, and unchanged/cache/SHM
+suppression. Native path startup created an encrypted snapshot; its initial
+shallow-history push failure retried the same archive after ancestry recovery.
+GitHub main readback matched the published backup commit. A real WAL metadata
+write then triggered a second automatic encrypted push after120seconds.
+Decryption/archive/SQLite recovery proof returned1 user and153 encrypted records,
+with attachments and the server key included, without displaying contents.
+Native path stop/restart also stopped the worker and skipped an unchanged vault.
