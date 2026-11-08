@@ -246,12 +246,27 @@ Follow:
 
 Materialize:
 - the two user systemd units;
-- root `arch-drive-sync` script;
-- dedicated sudoers rule.
+- the user `mypc-sync` helper and existing `ds` interface using
+  `bash scripts/setup-mypc-sync.sh`.
+
+The operator selected a new ordinary Drive `MYPC` and two-way synchronization
+of `Documents`, `Media`, and `Downloads` on 8 November 2026. The new service runs
+as the user; it does not use the old root whole-home upload or its credentials.
+Complete the dedicated Google OAuth flow and initial bisync on the host before
+starting its timer. Follow the exact folder ID and state/history procedure in
+`docs/16-drive-sync-reconstruction.md`. Old encrypted-archive credentials remain
+separate recovery inputs for that archive, not a prerequisite for MYPC.
 
 Preserve policy:
 - timer exists but is not enabled by default;
 - bulk backup convergence is not a prerequisite for workstation reconstruction GREEN.
+
+For the separately requested local Docker Vaultwarden server, follow
+`desired/host/zenbook/vaultwarden/README.md`. `scripts/finish-mypc-vaultwarden.sh`
+combines the native hostname correction, local container startup and MYPC
+authentication/activation on the real host. Create the first vault account in
+the local web UI and then close registration. Native startup/HTTP/transfer proof
+must precede runtime GREEN.
 
 ### Gate 10 — AI coding providers
 
@@ -305,8 +320,10 @@ A reconstruction may be declared GREEN only after the fresh target independently
    - Git/SSH no longer requires repeated private-key passphrase entry after login;
    - rclone remotes resolve with the restored private configs;
 9. Drive Sync shell:
-   - units/script/sudo rule validate;
-   - an explicit manual trigger can reach the intended rclone execution path;
+   - user units and `mypc-sync` validate;
+   - OAuth resolves the exact new MYPC root;
+   - an explicit manual trigger reaches the initialized bisync path and real
+     stored-file changes propagate both ways;
 10. accepted application/provider capability:
    - browser/desktop tools and Codex workflow launch as expected;
 11. excluded state:
