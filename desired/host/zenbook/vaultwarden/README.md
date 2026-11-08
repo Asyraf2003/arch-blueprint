@@ -74,8 +74,13 @@ Do not put the live volume in MYPC's two-way sync. `stop` preserves data; never
 use `down -v` as routine recovery. Public/LAN access, SMTP, importing an old
 vault, and automatic off-machine backup are not configured by this local setup.
 
-Proof: operator host output showed the initial container Healthy and HTTP200,
-but account creation failed on the HTTP frontend. Revised HTTPS Compose and
-normalized backend-isolation/loopback/domain/registration assertions PASS.
-Native TLS/CA/browser/account proof and restart persistence are still pending;
-the sandbox cannot start Docker or update the native trust store.
+Proof8November: HTTP200 was insufficient; operator account creation failed on
+the HTTP frontend. Revised HTTPS deployment returned both containers Healthy,
+VAULTWARDEN_LOCAL_CA=TRUSTED and normal VAULTWARDEN_HTTPS=PASS. Browser HTTPS
+opened successfully. A clean no-restart trust verification also passed after
+repairing the exported public certificate's root-owned0600 metadata. Public
+certificate and Chromium NSS certificate share SHA256
+`4F86FD80528CECABC6FBDFADF4205D21338CB7A13866413AD26CDA9DC626E958`;
+`openssl verify` against the system trust also returned OK. The ordinary `up`
+path was used to close registration. Account/login confirmation and real reboot
+persistence remain separate observations; no password or old vault was imported.
