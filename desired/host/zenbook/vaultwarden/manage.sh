@@ -13,13 +13,22 @@ trust_local_ca() {
     if [[ -d "$HOME/.pki/nssdb" ]]; then nss_dir="$HOME/.pki/nssdb"; fi
     mkdir -p -m700 "$ca_dir" "$nss_dir"
     "${compose[@]}" cp caddy:/data/caddy/pki/authorities/local/root.crt "$ca_dir/ca.crt"
+    # sudo docker cp can leave even this public certificate root-owned0600.
+    sudo chown -- "$(id -u):$(id -g)" "$ca_dir/ca.crt"
+    chmod 0644 "$ca_dir/ca.crt"
     openssl x509 -in "$ca_dir/ca.crt" -noout -checkend 86400 >/dev/null
     sudo trust anchor --store "$ca_dir/ca.crt"
+    sudo update-ca-trust
     if [[ ! -f "$nss_dir/cert9.db" ]]; then
         certutil -N --empty-password -d "sql:$nss_dir"
     fi
     certutil -A -d "sql:$nss_dir" -n 'Arch Blueprint Vaultwarden local CA' -t 'C,,' -i "$ca_dir/ca.crt"
     echo 'VAULTWARDEN_LOCAL_CA=TRUSTED'
+}
+verify_https() {
+    trust_local_ca
+    curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 2 https://localhost:8222/alive
+    printf '\nVAULTWARDEN_HTTPS=PASS\n'
 }
 case ${1:-status} in
   validate) "${compose[@]}" config -q ;;
@@ -39,15 +48,14 @@ case ${1:-status} in
     else
         "${compose[@]}" up -d --wait --wait-timeout 120
     fi
-    trust_local_ca
-    curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 2 https://localhost:8222/alive
-    printf '\nVAULTWARDEN_HTTPS=PASS\n'
+    verify_https
     ;;
+  trust) verify_https ;;
   status) "${compose[@]}" ps ;;
   stop) "${compose[@]}" stop ;;
   backup)
     # Built-in SQLite online backup; full attachment/key backup remains a separate recovery input.
     "${compose[@]}" exec -T vaultwarden /vaultwarden backup
     ;;
-  *) echo "Usage: $0 {validate|up|signup|status|stop|backup}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {validate|up|signup|trust|status|stop|backup}" >&2; exit 2 ;;
 esac
