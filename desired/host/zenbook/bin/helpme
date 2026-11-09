@@ -199,10 +199,10 @@ BATTERY
 
 VPN / COPILOT + V
   vpn on | vpn off
-    Hubungkan / putuskan Proton VPN Free melalui CLI.
+    Hubungkan / putuskan Proton VPN WireGuard lewat NetworkManager (tanpa GNOME Keyring).
 
   vpn status
-    Baca status koneksi Proton (VPN=ON/OFF).
+    Baca status koneksi NetworkManager proton-wg (VPN=ON/OFF).
 
   vpn toggle
     Balikkan status, sama seperti tombol Copilot + V.
