@@ -84,3 +84,13 @@ Helper dianggap bagian dari workflow dan harus didokumentasikan di `/home` / dot
   Evidence check:
   - `modinfo -n wireguard` path harus dari `/usr/lib/modules/...` dan owned by `linux` package.
 
+
+## Runtime Proton VPN CLI (2026-11-09)
+
+Pada instalasi Arch terbaru, VPN publik menggunakan paket resmi `proton-vpn-cli` (1.0.5 pada audit) dengan NetworkManager. Proton sudah berhasil terhubung via WireGuard, routing IPv4 memakai `proton0`, dan Tailscale tetap `Running/Online` serta lulus TSMP peer ping.
+
+Script canonical `desired/host/zenbook/bin/vpn` menyediakan `vpn on|off|status|toggle`; Copilot+V memanggil helper yang sama melalui `zenbook-shortcut`. CLI 1.0.x dapat mengeluarkan `Disconnected.` dengan exit code nonzero, sehingga helper selalu melakukan status readback sebelum mengklaim sukses. `vpn on/off` idempotent. Tailscale dan konfigurasi legacy `/etc/wireguard/*.conf` tidak diubah.
+
+Akun dan secret Proton disimpan oleh aplikasi/keyring pada host, **tidak** di repo. Karena itu provisioning masih memerlukan login secara manual. Bagian WireGuard manual di atas adalah baseline historis, bukan command `vpn` yang baru.
+
+Validasi hardware sesudah deployment: `vpn status`, `vpn on`, `vpn off`, tombol Copilot+V dua arah, `tailscale ping --tsmp` ke peer online. Pantau kemungkinan kill-switch menghalangi akses internet ketika Proton off.
