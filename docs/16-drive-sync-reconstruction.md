@@ -149,3 +149,9 @@ It is not a reason to reset a working lowercase pair on subsequent runs.
 Eight isolated real-rclone tests cover the exact seven-folder bidirectional
 scope, excluded home data, legacy receipt retention, update/conflict/delete
 history, missing-marker/folder refusal, deletion limit and initialization guards.
+
+Native9November proof: all seven lowercase pairs initialized, and a subsequent
+normal service run returned PASS for every pair with Result=success/exit0.
+The existing timer and recursive watcher are active again. Drive readback
+observed the access marker in each child; native XDG lookup resolves the
+standard user directories to their lowercase paths.
