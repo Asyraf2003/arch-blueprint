@@ -1,6 +1,9 @@
 brave-bin
 debtap
+gnome-network-displays-blueprint
 howdy-git
 pamtester
 python-dlib
+python-mediapipe-blueprint
+qrcp-blueprint
 yay
