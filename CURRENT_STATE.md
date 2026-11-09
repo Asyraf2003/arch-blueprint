@@ -1,5 +1,127 @@
 # CURRENT_STATE — Personal Arch v2
 
+## ACTIVE operator interruption — 2026-11-10 04:55+07
+
+- Operator reports boot-choice menu, repeated SSD passphrase and unexpected
+  centered verifying/wrong circle; questions what changed. Pause capability
+  expansion and close these behavior/access concerns first. Do not start X or
+  modify boot/LUKS/TPM while investigating. Original mission is still unfinished.
+- READ-ONLY FACT: loader.conf default frankenstein.conf, timeout5, editor no;
+  mtime8Nov17:25, before this capability mission. Boot entries dated8Nov17:25.
+  Current boot is10Nov04:49. LUKS root has only keyslot0 type luks2 and NO tokens;
+  SSD TPM auto-unlock is absent on this installation. Existing historical TPM
+  SSH-agent evidence is not SSD enrollment. Secure Boot is disabled. TPM2 device/
+  libraries and initramfs TPM2 token plugin are available. Enrolling a token and
+  changing boot menu remain the user's explicit boot/LUKS/TPM approval boundary.
+- VERIFIED regression: centered verifying/wrong is the newly added i3lock;
+  previous boot journal records auth failures and temporary pam_faillock after
+  three attempts at04:30. Another failure followed suspend at04:33. This is
+  Linux account authentication, separate from the SSD passphrase. Do not bypass
+  authentication or reset credentials/lockout as a cosmetic fix.
+- FIX DEPLOYED: removed only newly added xss-lock autostart from canonical and
+  /usr/local/libexec/arch-blueprint-openbox-shared, syntax/readback MATCH. Stopped
+  exact UID1000 xss-lock command using pidfd only after proving no i3lock active.
+  No running locker was killed/unlocked. Manual Win+L and CopyQ retained. Backup
+  ~/.local/state/arch-blueprint/capability-delivery/before-autolock-rollback-a2o9kx9n.
+- Earlier desktop additions ARE LIVE (supersedes prepared-not-live below):
+  RC pilot apply/post-apply PASS; backup rollback.pending.EBDdnN. Preserved live
+  accepted Copilot direct-Mod3 bindings; rejected old nested keychain regression.
+  CopyQ plus launcher/files/settings/notification/accessibility/remote/lock keys.
+  Native private-X11 GUI proof14 checks PASS; physical unlock was not tested.
+- A native cast test wrongly shared filesystem /tmp across net/PID namespaces,
+  unlinked the host X pathname and caused OLED helper failure. Openbox remained
+  usable through Linux abstract socket. Cast test now mounts private /tmp and
+  keeps proof under /var/tmp; corrected isolation still needs rerun. OLED/baca/
+  fokus source now supports authenticating the abstract peer,52 OLED regressions
+  PASS; these three latest fixes are NOT deployed yet. Do not claim OLED GREEN.
+  The operator has rebooted since; original X pathname issue is historical.
+- gimp3.2.6 and clamav1.5.4 are installed; antivirus database/runtime scanning
+  not yet proven. Qwen639446688bytes and Nomic84106624bytes downloaded into
+  ~/.cache/arch-blueprint/local-ai; verify pinned hashes before use. NPU GEMM
+  remains unproven and wrong/unused NPU3 archive package still installed.
+- NEXT: explain the three distinct causes candidly; finish safe regression
+  recovery, then continue mission. SSD automatic unlock needs a specific approved
+  TPM/LUKS recovery plan with existing passphrase slot retained; never assume
+  generic host access permission authorized disk-token changes.
+
+
+## ACTIVE Windows capability delivery — 2026-11-09 23:42+07
+
+- Mission: all feasible w11 seven-domain capabilities in this running Blueprint,
+  preserving Openbox/X11, preferences and native owners. Routine reversible
+  implementation/deployment is authorized; no disruptive reboot or disk/boot/
+  LUKS/Secure Boot/TPM/credential changes. Final operator acceptance only.
+- Source: w11 commit509c37ac441434cafa44e6e37e9abdbb63ba9171,
+  /tmp/blueprint-w11-reference. Blueprint base8c4f77d, branch
+  feat/windows-capability-delivery-20261109, Issue364 and draft PR365.
+  Explicit relevant ports only; main pc/OLED/wallpaper/MYPC/backup retained.
+- This checkpoint supersedes earlier in-progress package/deployment statements.
+  Native manifest175/175 installed; core27 and utility163-package transactions
+  completed. scrcpy5, Whisper1.9.5, OCR, XRT, accessibility, KDE Connect, CopyQ,
+  Remmina, QEMU, CUPS/scanning, Recoll, fwupd and Vulkan llama.cpp are installed.
+  Native source-built qrcp, MediaPipe and patched GNOME Network Displays are
+  installed. foreign.txt retains six genuine AUR packages; local PKGBUILDs are
+  coordinated by the existing host reconciler (source_packages), not AUR names.
+- Twelve capability CLIs plus bat are materialized with guarded before hashes;
+  canonical/live receipt refreshed after deployment. Accepted Proton shortcut
+  implementation was matched to its source branch and ported with19 PASS tests.
+  Existing private VPN profile/credentials unchanged. Battery80%, balanced,
+  EPP balance_performance retained; bat power1/2/3 adds coordinated transitions,
+  13 regression tests and native no-op power2 readback PASS.
+- Native proof PASS: OCR6 private-X11 plus6 scene checks; OEM audio9 private
+  PipeWire checks; Android13 private-X11 lifecycle plus isolated real adb/scrcpy;
+  qrcp13 loopback/QR/HTTP checks; captions/dictation12 private PipeWire/X11 checks
+  using public JFK sample; MediaPipe eye5 public-portrait checks (median12.42ms,
+  p9513.02ms). No user media or physical quality acceptance is claimed.
+  ai speaker ON/status/OFF preserves native defaults; CPU RNNoise only.
+- Owned Picom/OLED restoration ACTIVE, camera broker restored with blur ON/IDLE,
+  framing/eye OFF. No image saved. TaskFirst enabled/active; native ownership8,
+  controlled congestion5 and focused feedback/worker18 tests PASS. Retry deadline
+  defect fixed/deployed. WAN ICMP outages cause bounded bypass/retry; no real-WAN
+  performance improvement claimed. User/system failed units were zero.
+- Radeon VA-API real encode/decode30 synthetic frames PASS. Vulkan0 reports
+  AMD Radeon840M/RADV GFX1153. Local Qwen download is resumable/in progress:
+  ~/.cache/arch-blueprint/local-ai/Qwen3-0.6B-Q8_0.gguf, pinned upstream revision
+  and hash in /tmp/blueprint-local-model.json; do not restart partial blindly.
+- NPU: native device0000:64:00.1, XRT Gorgon Point3, firmware1.1.2.64. Default
+  memlock8MiB caused mmap64MiB/EAGAIN; bounded256MiB still-UID1000 examine PASS.
+  Canonical PAM memlock and user@1000.service limit installed/readback PASS;
+  existing processes retain old limits until future login or per-process update.
+  GEMM has NOT passed. Runtime trace selects xrt_smi_strx.a under
+  /usr/share/xrt/amdxdna/bins. Initial NPU3 data package was the wrong artifact/
+  location and is unused; replace it with exact pinned Strix runtime archive,
+  then prove actual workload. Selective VTD checkout currently fetching archive/
+  strx at2e3c5ce2cc7c1d3801df837b8b1089142783c2f1. Never claim driver=acceleration.
+- Utility firmware package hooks regenerated linux/linux-lts initramfs and ran
+  sbctl hook, contrary to the earlier pre-transaction expectation. Both builds
+  succeeded; dm-crypt and systemd-cryptsetup/generator are included. Active
+  frankenstein.conf and LTS recovery entries, kernel files and bootloader configs
+  unchanged; /boot/EFI/Linux remains empty. No boot/LUKS/Secure Boot/TPM config
+  changed. Actual reboot remains final operator acceptance, never force it.
+- Inventory docs/34-windows-capability-delivery.json:645 defined source table
+  rows,645 classified, contexts/duplicates are not unique achievements. Mapping
+  remains interim (90 IMPLEMENTABLE_PENDING after one operator exclusion).
+  Earlier user percentage~56% was provisional verification coverage, NOT READY.
+  USER ACCEPTED remains false for this mission.
+- Prepared but NOT LIVE: nonconflicting launcher/clipboard/lock/settings/capture/
+  display/notification bindings and xss-lock/CopyQ startup. Native GUI proof and
+  guarded deployment remain. Current native cast test uses private namespaces.
+- Remaining engineering: finish NPU artifacts/workload, local AI/semantic and
+  other feasible AI/accessibility/utility gaps, desktop integration, matrix,
+  regression/lifecycle/review/publication. SSH encrypted key/passphrase and login
+  keyring remain external credential boundaries; do not change auth or silently
+  enable unverified autoload. Peer pairing/receiver, proprietary licensing,
+  hardware limits and hibernation/boot safety boundaries must stay explicit.
+- Rollback: ~/.local/state/arch-blueprint/capability-delivery/current-backup
+  points to private before snapshot with hashes/modes/absence. Camera/OCR/captions/
+  TaskFirst have existing owner backups. Original mirrorlist restored exactly;
+  bounded HTTP1 pacman downloader exists only in a private task config. Test logs
+  /tmp/blueprint-capability-tests. No raw private evidence belongs in public Git.
+- NEXT: correct NPU archive and run real GEMM, finish native cast proof, deploy
+  desktop after isolated GUI validation, finish local AI and reconcile pending
+  rows. Do not stop at audit/PR or report READY while feasible work remains.
+
+
 ## ACTIVE recovery checkpoint — 2026-11-09 (post-Windows reinstall)
 
 - GOAL/PHASE: full Blueprint workstation recovery on UM3406GA. FIRST FRESH
