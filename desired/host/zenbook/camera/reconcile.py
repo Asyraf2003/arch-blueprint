@@ -17,6 +17,9 @@ BIN = HERE.parent / 'bin'
 RULE_NAME = '71-zenbook-camera-ai.rules'
 RULE = Path('/etc/udev/rules.d') / RULE_NAME
 ASSETS = Path.home() / 'bin/.ai'
+ASSET_NAMES = ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model',
+               'face_detection_yunet_2023mar.onnx', 'LICENSE.yunet', 'framing-model.json',
+               'face_landmarker.task','eye_contact.py','eye-model.json','LICENSE.eye-contact','LICENSE.face-landmarker')
 STATE = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local/state'))) / 'arch-blueprint/camera-system'
 GROUP = 'blueprint-camera'
 RGB = 'pci-0000:63:00.4-usb-0:1:1.0'
@@ -109,11 +112,17 @@ def preflight():
     metadata = json.loads((HERE / 'model.json').read_text())
     if sha(HERE / 'selfie_segmenter_landscape.tflite') != metadata['sha256']:
         raise RuntimeError('checksum model canonical salah.')
+    framing = json.loads((HERE / 'framing-model.json').read_text())
+    if sha(HERE / 'face_detection_yunet_2023mar.onnx') != framing['sha256']:
+        raise RuntimeError('checksum detektor bingkai canonical salah.')
+    eye=json.loads((HERE/'eye-model.json').read_text())
+    if sha(HERE/'face_landmarker.task')!=eye['model_sha256'] or sha(HERE/'eye_contact.py')!=eye['code_sha256']:
+        raise RuntimeError('checksum eye contact canonical salah.')
     if RULE.is_symlink() or RULE.exists() and sha(RULE) != sha(HERE / RULE_NAME):
         raise RuntimeError('rule live berbeda; review drift sebelum apply.')
     if ASSETS.is_symlink():
         raise RuntimeError('direktori model live berupa symlink.')
-    for name in ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model'):
+    for name in ASSET_NAMES:
         target = ASSETS / name
         if target.is_symlink() or target.exists() and sha(target) != sha(HERE / name):
             raise RuntimeError('asset live berbeda; review drift: ' + str(target))
@@ -128,13 +137,21 @@ def preflight():
 
 
 def verify(items=None):
+    policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
+    if policy.exists() and policy.read_text().strip() in ('default','off'):
+        expected=BIN.parent/'pc/camera-default.rules'
+        if RULE.is_symlink() or sha(RULE)!=sha(expected):raise RuntimeError('rule native belum cocok; pc ai off dahulu.')
+        for item in nodes() if items is None else items:
+            if os.access(item['path'],os.R_OK|os.W_OK)!=(item['route']==RGB):raise RuntimeError('akses RGB/IR default belum cocok.')
+        print('CAMERA_NATIVE_DEFAULT=PASS\nIR_ROOT_ACCESS=UNCHANGED')
+        return
     items = preflight() if items is None else items
     group = grp.getgrnam(GROUP)
     if group.gr_mem or group.gr_gid in os.getgroups() or os.getgid() == group.gr_gid:
         raise RuntimeError('group capture harus tanpa anggota/login operator.')
     if not RULE.is_file() or sha(RULE) != sha(HERE / RULE_NAME):
         raise RuntimeError('rule camera canonical belum diterapkan.')
-    for name in ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model'):
+    for name in ASSET_NAMES:
         if not (ASSETS / name).is_file() or sha(ASSETS / name) != sha(HERE / name):
             raise RuntimeError('model/metadata/license belum cocok: ' + name)
     for item in items:
@@ -189,6 +206,9 @@ def rollback(directory):
 
 
 def apply():
+    policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
+    if policy.exists() and policy.read_text().strip() in ('default','off'):
+        verify();print('CAMERA_SYSTEM_APPLY=PASS (pc ai off dipertahankan)');return
     items = preflight()
     try:
         verify(items)
@@ -221,7 +241,7 @@ def apply():
         if group.gr_mem or group.gr_gid in os.getgroups() or os.getgid() == group.gr_gid:
             raise RuntimeError('group capture tidak private; tidak mengubah keanggotaan user.')
         ASSETS.mkdir(parents=True, exist_ok=True, mode=0o700)
-        for name in ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model'):
+        for name in ASSET_NAMES:
             target = ASSETS / name
             if not target.exists():
                 temporary = target.with_name(target.name + '.candidate')
@@ -232,7 +252,7 @@ def apply():
                 temporary.replace(target)
         if os.environ.get('DISPLAY'):
             command(str(Path.home() / 'bin/zenbook-camera'), 'start')
-        elif '"$HOME/bin/zenbook-camera" start &' not in (Path.home() / '.config/openbox/autostart').read_text():
+        elif not any(hook in (Path.home()/'.config/openbox/autostart').read_text() for hook in ('"$HOME/bin/zenbook-camera" start &','"$HOME/bin/pc" _session')):
             raise RuntimeError('TTY apply perlu hook canonical Openbox sebelum membatasi kamera.')
         changed = True
         install_rule(HERE / RULE_NAME)
