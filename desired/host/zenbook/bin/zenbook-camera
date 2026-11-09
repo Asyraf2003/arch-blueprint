@@ -9,7 +9,9 @@ import errno
 import fcntl
 import grp
 import hashlib
+import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import pwd
@@ -27,6 +29,12 @@ GROUP = 'blueprint-camera'
 LABEL = 'Camera AI'
 MODEL = Path.home() / 'bin/.ai/selfie_segmenter_landscape.tflite'
 MODEL_SHA = '490e9ea734313e0de10fa0cd9e3c6133e36ea4db2b7a49bde9ef019f72796b8e'
+FACE_MODEL = MODEL.with_name('face_detection_yunet_2023mar.onnx')
+EYE_MODEL = MODEL.with_name('face_landmarker.task')
+EYE_CODE = MODEL.with_name('eye_contact.py')
+EYE_MODEL_SHA = '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff'
+EYE_CODE_SHA = 'ef8c55f17f06435ceb3e293a529673b9f0c7fa43c38bf97c7deb66d1b13c04ef'
+FACE_SHA = '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4'
 RGB_PATH = 'pci-0000:63:00.4-usb-0:1:1.0'
 SYSVIDEO = Path('/sys/class/video4linux')
 DEV = Path('/dev')
@@ -404,6 +412,161 @@ def portrait(cv, np, frame, probability):
     return cv.blendLinear(frame, background, mask, 1 - mask)
 
 
+class EyeContact:
+    """One synchronous same-frame CPU landmarker; no second camera/queue."""
+    def __init__(self):
+        for path,expected in ((EYE_MODEL,EYE_MODEL_SHA),(EYE_CODE,EYE_CODE_SHA)):
+            if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest()!=expected:
+                raise Unavailable('checksum asset eye contact salah; apply/verify blueprint dahulu.')
+        try:
+            os.environ.setdefault('MPLBACKEND','Agg')
+            import mediapipe as mp
+            from mediapipe.tasks.python import BaseOptions
+            from mediapipe.tasks.python.vision import FaceLandmarker,FaceLandmarkerOptions,RunningMode
+            if mp.__version__!='1.1.1':raise RuntimeError('versi runtime belum diverifikasi')
+            options=FaceLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(EYE_MODEL),delegate=BaseOptions.Delegate.CPU),running_mode=RunningMode.VIDEO,num_faces=1)
+            self.model=FaceLandmarker.create_from_options(options)
+            self.mp=mp;self.stamp=0
+            spec=importlib.util.spec_from_file_location('blueprint_eye_contact',EYE_CODE)
+            module=importlib.util.module_from_spec(spec);sys.modules[spec.name]=module;spec.loader.exec_module(module)
+            self.corrector=module.EyeContactCorrector();self.corrector.enabled=True
+            self.state='IDLE'
+        except Exception as exc:
+            if getattr(self,'model',None):self.model.close()
+            raise Unavailable('provider eye contact CPU tidak siap: '+str(exc)) from exc
+
+    def close(self):
+        if self.model is not None:
+            model=self.model
+            self.model=None
+            model.close()
+
+    def process(self,cv,frame,now):
+        height,width=frame.shape[:2];scale=min(1.,640/max(width,height))
+        image=cv.resize(frame,(max(1,round(width*scale)),max(1,round(height*scale)))) if scale<1 else frame
+        rgb=cv.cvtColor(image,cv.COLOR_BGR2RGB)
+        self.stamp=max(self.stamp+1,int(now*1000))
+        result=self.model.detect_for_video(self.mp.Image(image_format=self.mp.ImageFormat.SRGB,data=rgb),self.stamp)
+        landmarks=result.face_landmarks[0] if result.face_landmarks else []
+        self.state='FACE_FOUND' if landmarks else 'NO_FACE'
+        return self.corrector.process_frame(frame,landmarks=landmarks)
+
+
+class Framing:
+    """Detect the current frame, then move one continuous crop; no video queue."""
+    def __init__(self, cv):
+        if hashlib.sha256(FACE_MODEL.read_bytes()).hexdigest() != FACE_SHA:
+            raise Unavailable('checksum detektor bingkai salah; apply asset canonical dahulu.')
+        if not callable(getattr(cv, 'FaceDetectorYN_create', None)):
+            raise Unavailable('detektor YuNet OpenCV tidak tersedia.')
+        import numpy as np
+        self.canvas = np.zeros((320, 320, 3), np.uint8)
+        try:
+            self.detector = cv.FaceDetectorYN_create(
+                str(FACE_MODEL), '', (320, 320), .75, .3, 1000,
+                cv.dnn.DNN_BACKEND_OPENCV, cv.dnn.DNN_TARGET_CPU)
+            # Some engine/version combinations construct successfully but fail
+            # at inference. Reject them before writing an ON request.
+            self.detector.detect(self.canvas)
+        except cv.error as exc:
+            raise Unavailable('engine YuNet CPU tidak kompatibel: ' + str(exc)) from exc
+        self.view = (.5, .5, 1.)
+        self.target = self.view
+        self.previous_target = self.view
+        self.speed = (0., 0., 0.)
+        self.face = None
+        self.last_seen = self.last_update = None
+        self.state = 'SEARCHING'
+
+    def update(self, cv, frame, now):
+        height, width = frame.shape[:2]
+        ratio = min(320/width, 320/height)
+        cols, rows = max(1, round(width*ratio)), max(1, round(height*ratio))
+        # Preserve aspect ratio: the fixed ONNX input receives black padding,
+        # never a stretched face. No previous frame or motion-history image.
+        self.canvas.fill(0)
+        self.canvas[:rows, :cols] = cv.resize(frame, (cols, rows))
+        _, faces = self.detector.detect(self.canvas)
+        candidates = []
+        if faces is not None:
+            for face in faces:
+                if len(face) != 15 or not all(math.isfinite(float(v)) for v in face):
+                    raise Unavailable('output detektor bingkai tidak valid.')
+                x, y, w, h = (float(v) for v in face[:4])
+                if w <= 0 or h <= 0:
+                    raise Unavailable('ukuran wajah detektor tidak valid.')
+                if face[14] >= .75 and x < cols and y < rows and x+w > 0 and y+h > 0:
+                    candidates.append((x/cols, y/rows, w/cols, h/rows))
+        if candidates:
+            if self.face is not None and now - self.last_seen < 1.2:
+                old_x, old_y, old_w, old_h = self.face
+                # Proximity is not biometric identity or privacy isolation.
+                face = min(candidates, key=lambda f:
+                           (f[0]+f[2]/2-old_x-old_w/2)**2
+                           + (f[1]+f[3]/2-old_y-old_h/2)**2)
+            else:
+                face = max(candidates, key=lambda f: f[2]*f[3])
+            self.face, self.last_seen = face, now
+        if self.last_seen is None or now - self.last_seen > .8:
+            # Widen smoothly when detection is lost; never freeze an old frame.
+            self.target = (.5, .5, 1.)
+            self.state = 'SEARCHING' if self.last_seen is None else 'LOST'
+        else:
+            x, y, w, h = self.face
+            size = min(1., max(2/3, h / .28))
+            cx = min(1-size/2, max(size/2, x+w/2))
+            cy = min(1-size/2, max(size/2, y+h/2+.15*size))
+            self.target, self.state = (cx, cy, size), 'TRACKING'
+        self.advance(now)
+
+    def advance(self, now):
+        """Speed-adaptive low-pass: steady at rest, shorter lag during motion."""
+        dt = 1/30 if self.last_update is None else min(.1, max(0., now - self.last_update))
+        self.last_update = now
+        if not dt:
+            return
+        derivative_alpha = 1 / (1 + .05 / dt)
+        next_view, speeds = [], []
+        for i, (old, target, previous, speed) in enumerate(zip(
+                self.view, self.target, self.previous_target, self.speed)):
+            speed += derivative_alpha * ((target-previous)/dt - speed)
+            cutoff = min(15., 2. + 18.*abs(speed))
+            alpha = 1 / (1 + 1/(2*math.pi*cutoff*dt))
+            # Normalized image coordinates, not physical cm or a claimed
+            # zero-latency prediction. No extrapolation beyond measured target.
+            limit = (1.8 if i < 2 else .95) * dt
+            step = min(limit, max(-limit, alpha * (target-old)))
+            next_view.append(old + step)
+            speeds.append(speed)
+        self.previous_target, self.speed = self.target, tuple(speeds)
+        cx, cy, size = next_view
+        size = min(1., max(2/3, size))
+        self.view = (min(1-size/2, max(size/2, cx)),
+                     min(1-size/2, max(size/2, cy)), size)
+
+    def render(self, cv, frame):
+        height, width = frame.shape[:2]
+        cx, cy, size = self.view
+        if size == 1.:
+            return frame
+        # One continuous isotropic map; rounding each crop edge separately
+        # makes fine pans step and changes aspect/zoom in whole-pixel jumps.
+        matrix = cv.getRotationMatrix2D((0., 0.), 0., size)
+        matrix[0, 2] = (cx-size/2)*width + (size-1)/2
+        matrix[1, 2] = (cy-size/2)*height + (size-1)/2
+        return cv.warpAffine(frame, matrix, (width, height),
+                             flags=cv.INTER_LINEAR | cv.WARP_INVERSE_MAP,
+                             borderMode=cv.BORDER_REPLICATE)
+
+
+def effects(cv, np, net, frame, enabled, framing, now):
+    if framing is not None:
+        framing.update(cv, frame, now)  # Detect on normal image, before blur.
+    if enabled:
+        frame = blur(cv, np, net, frame)
+    return framing.render(cv, frame) if framing is not None else frame
+
+
 def watch(root, token):
     import cv2 as cv
     import numpy as np
@@ -422,7 +585,7 @@ def watch(root, token):
 
         for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(sig, terminate)
-        output = capture = None
+        output = capture = framing = eyes = None
         demand = False
         black = cv.cvtColor(np.zeros((HEIGHT, WIDTH, 3), np.uint8), cv.COLOR_BGR2YUV_I420)
         try:
@@ -433,7 +596,8 @@ def watch(root, token):
             initial = read(root / 'request.json')
             record.update(state='READY', node=str(output.node), rdev=output.rdev,
                           backend='OpenCV CPU', source=str(source), active=False,
-                          enabled=initial['enabled'], applied=initial['sequence'])
+                          enabled=initial['enabled'], framing=initial.get('framing', False), eye=initial.get('eye',False), eye_state='OFF',
+                          tracking='IDLE', applied=initial['sequence'])
             count, started = 0, time.monotonic()
             while not stopping:
                 if session() != record['session']:
@@ -441,16 +605,31 @@ def watch(root, token):
                 request = read(root / 'request.json')
                 if request.get('token') != token or not isinstance(request.get('enabled'), bool):
                     raise Unavailable('request kamera tidak valid.')
-                record.update(enabled=request['enabled'], applied=request['sequence'])
+                if not isinstance(request.get('framing', False), bool):
+                    raise Unavailable('request bingkai tidak valid.')
+                if request.get('framing', False) and framing is None:
+                    framing = Framing(cv)
+                elif not request.get('framing', False):
+                    framing = None
+                if not isinstance(request.get('eye',False),bool):raise Unavailable('request eye contact tidak valid.')
+                if request.get('eye',False) and eyes is None:eyes=EyeContact()
+                elif not request.get('eye',False) and eyes is not None:eyes.close();eyes=None
+                record.update(enabled=request['enabled'], eye=request.get('eye',False), framing=request.get('framing', False),
+                              applied=request['sequence'])
                 demand = output.demand(demand)
                 if not demand:
                     if capture is not None:
                         capture.close()
                         capture = None
+                        if framing is not None:
+                            framing = Framing(cv)  # Forget previous caller's crop.
+                        if eyes is not None:
+                            eyes.corrector.enabled=False
+                            eyes.corrector.enabled=True  # Forget the previous caller's gaze smoothing.
                     # Keep initial black-frame timestamps fresh without opening
                     # physical RGB. Otherwise a new reader starts minutes ago.
                     output.write(black)
-                    record.update(active=False, state='READY')
+                    record.update(active=False, state='READY', tracking='IDLE', zoom=1.,eye_state='IDLE' if eyes else 'OFF')
                     save(root / 'owner.json', record)
                     time.sleep(.1)
                     continue
@@ -462,19 +641,25 @@ def watch(root, token):
                     continue
                 frame, received = sample
                 processing = time.monotonic()
-                if record['enabled']:
-                    frame = blur(cv, np, net, frame)
+                # Detect/warp on this exact source frame, before blur and crop.
+                if eyes is not None:frame=eyes.process(cv,frame,processing)
+                frame = effects(cv, np, net, frame, record['enabled'], framing, processing)
                 output.write(cv.cvtColor(frame, cv.COLOR_BGR2YUV_I420))
                 count += 1
                 record.update(active=True, state='READY', fps=round(count / (time.monotonic() - started), 1),
                               queue_ms=round((processing - received) * 1000, 1),
                               processing_ms=round((time.monotonic() - processing) * 1000, 1),
-                              dropped_frames=capture.dropped)
+                              tracking=framing.state if framing else 'OFF',
+                              zoom=round(1/framing.view[2], 2) if framing else 1.,
+                              dropped_frames=capture.dropped,eye_state=eyes.state if eyes else 'OFF')
                 save(root / 'owner.json', record)
         except Exception as exc:
             record.update(state='UNAVAILABLE', reason=str(exc))
         finally:
             errors = []
+            try:
+                if eyes is not None:eyes.close()
+            except Exception as exc:errors.append('eye contact: '+str(exc))
             try:
                 if capture is not None:
                     capture.close()
@@ -529,11 +714,21 @@ def stop(root, record):
 def usage():
     print('ai kamera on   blur latar (CPU), satu kontrol untuk Camera AI\n'
           'ai kamera off  gambar normal di input Camera AI yang sama\n'
-          'Bawaan ON setiap startx; capture hanya saat aplikasi memakainya.\n'
-          'Contoh: ai kamera on; ai kamera off')
+          'Bawaan ON saat startx dalam mode pc ai; pc ai off memakai RGB native.\n'
+          'ai mata on/off : koreksi arah mata CPU; bawaan OFF, bukan NPU\n'
+          'ai bingkai on/off : ikuti wajah dengan crop/pan CPU; bawaan OFF\n'
+          'Contoh: ai kamera on; ai bingkai on; ai bingkai off')
 
 
 def run(args):
+    policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
+    if args in (['on'],['start'],['bingkai','on'],['mata','on']) and policy.exists() and policy.read_text().strip() not in ('ai','off'):
+        raise Unavailable('pemulihan perangkat belum selesai; gunakan pc ai off atau pc ai.')
+    if policy.exists() and policy.read_text().strip()=='default' and args in ([],['off'],['bingkai'],['mata'],['bingkai','off'],['mata','off']):
+        prefix='AI_FRAMING' if args[:1]==['bingkai'] else 'AI_EYE' if args[:1]==['mata'] else 'AI_CAMERA'
+        print(prefix+'=OFF (pemulihan; kamera RGB native)')
+        return
+
     if args[:1] == ['_capture'] and len(args) == 3:
         capture_exec(int(args[1]), args[2])
         return
@@ -545,17 +740,36 @@ def run(args):
     if args[:1] == ['_watch'] and len(args) == 2:
         watch(root, args[1])
         return
-    if args not in ([], ['on'], ['off'], ['start'], ['stop']):
+    framing_command = args[:1] == ['bingkai']
+    eye_command = args[:1] == ['mata']
+    effect_command = framing_command or eye_command
+    if effect_command:
+        args = args[1:]
+    if args not in ([], ['on'], ['off'], ['start'], ['stop']) or \
+            effect_command and args in (['start'], ['stop']):
         usage()
         raise SystemExit(2)
     with (root / 'api.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         record = read(root / 'owner.json')
         if not args:
+            if policy.exists() and policy.read_text().strip()=='off' and not alive(record) and record.get('state') in (None,'STOPPED'):
+                prefix='AI_FRAMING' if framing_command else 'AI_EYE' if eye_command else 'AI_CAMERA'
+                print(prefix+'=OFF (manual; kamera RGB native)');usage();return
             if not alive(record) or record.get('state') != 'READY':
                 raise Unavailable(record.get('reason', 'broker kamera belum berjalan; ai kamera on.'))
-            print(f'AI_CAMERA={"ON" if record["enabled"] else "OFF"} '
-                  f'({record["backend"]}; {"ACTIVE" if record["active"] else "IDLE"})')
+            if eye_command:
+                if 'eye' not in record:raise Unavailable('broker lama belum mendukung eye contact; tutup kamera untuk update.')
+                print(f'AI_EYE={"ON" if record["eye"] else "OFF"} (CPU; {record.get("eye_state","OFF")})')
+            elif framing_command:
+                if 'framing' not in record:
+                    raise Unavailable('broker lama belum mendukung bingkai; tutup kamera untuk update.')
+                print(f'AI_FRAMING={"ON" if record["framing"] else "OFF"} '
+                      f'(CPU; {"ACTIVE" if record["active"] else "IDLE"}; '
+                      f'{record.get("tracking", "IDLE")}; zoom={record.get("zoom", 1)}x)')
+            else:
+                print(f'AI_CAMERA={"ON" if record["enabled"] else "OFF"} '
+                      f'({record["backend"]}; {"ACTIVE" if record["active"] else "IDLE"})')
             print(f'INPUT={LABEL}; {WIDTH}x{HEIGHT}; FPS={record.get("fps", "belum diukur")}')
             usage()
             return
@@ -564,6 +778,11 @@ def run(args):
             print('CAMERA_BROKER=STOPPED')
             return
         current_session = session()
+        if eye_command and args == ['on']:
+            probe=EyeContact();probe.close()  # Validate native provider/model without capture.
+        if framing_command and args == ['on']:
+            import cv2 as cv
+            Framing(cv)  # Validate native model/provider before changing request.
         if alive(record) and record.get('session') != current_session:
             stop(root, record)
             record = read(root / 'owner.json')
@@ -578,7 +797,9 @@ def run(args):
                 raise Unavailable('private capture group sudah berisi anggota; raw bypass perlu review.')
             record = dict(token=uuid.uuid4().hex, script=SCRIPT, session=current_session, state='STARTING')
             save(root / 'owner.json', record)
-            request = dict(token=record['token'], sequence=uuid.uuid4().hex, enabled=args != ['off'])
+            request = dict(token=record['token'], sequence=uuid.uuid4().hex,
+                           enabled=True if effect_command else args != ['off'],
+                           framing=framing_command and args == ['on'],eye=eye_command and args==['on'])
             save(root / 'request.json', request)
             user = pwd.getpwuid(os.getuid()).pw_name
             with (root / 'worker.log').open('w') as log:
@@ -602,14 +823,24 @@ def run(args):
         if record.get('state') != 'READY':
             raise Unavailable(record.get('reason', 'broker tidak siap.'))
         if args != ['start']:
-            request = dict(token=record['token'], sequence=uuid.uuid4().hex, enabled=args == ['on'])
+            if framing_command and 'framing' not in record:
+                raise Unavailable('broker lama belum mendukung bingkai; tutup kamera untuk update.')
+            if eye_command and 'eye' not in record:raise Unavailable('broker lama belum mendukung eye contact; tutup kamera untuk update.')
+            request = dict(token=record['token'], sequence=uuid.uuid4().hex,
+                           enabled=record['enabled'] if effect_command else args == ['on'],
+                           framing=args == ['on'] if framing_command else record.get('framing', False),
+                           eye=args==['on'] if eye_command else record.get('eye',False))
             save(root / 'request.json', request)
             for _ in range(60):
                 current = read(root / 'owner.json')
                 if not alive(current) or current.get('state') != 'READY':
                     raise Unavailable(current.get('reason', 'worker berhenti.'))
                 if current.get('applied') == request['sequence']:
-                    print('AI_CAMERA=' + ('ON' if current['enabled'] else 'OFF')
+                    field = 'eye' if eye_command else 'framing' if framing_command else 'enabled'
+                    prefix = 'AI_EYE=' if eye_command else 'AI_FRAMING=' if framing_command else 'AI_CAMERA='
+                    if current.get(field) != request[field]:
+                        raise Unavailable('mode readback tidak cocok; bukan sukses.')
+                    print(prefix + ('ON' if current[field] else 'OFF')
                           + ' (Camera AI; CPU; capture sesuai pemakai)')
                     return
                 time.sleep(.1)
