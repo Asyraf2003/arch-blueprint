@@ -3,6 +3,205 @@ set -uo pipefail
 
 failures=0
 
+feature_gaps=0
+
+feature_unavailable() {
+    printf '%s : UNAVAILABLE — %s\n' "$1" "$2"
+    ((feature_gaps += 1))
+}
+
+feature_cli() {
+    local label=$1 mode=$2 prefix=$3 output value rc
+    shift 3
+    output=$(timeout 5s "$@" 2>&1)
+    rc=$?
+    if ((rc != 0)); then
+        value=$(printf '%s\n' "$output" | awk 'NR==1 {first=$0} /UNAVAILABLE|ERROR|Error/ {print; found=1; exit} END {if (!found) print first}')
+        feature_unavailable "$label" "${value:-provider gagal / timeout (exit $rc)}"
+        return
+    fi
+    value=$(printf '%s\n' "$output" | awk -v p="$prefix" 'index($0,p)==1 {sub(p,"",$0); print; exit}')
+    if [[ -z "$value" ]]; then
+        feature_unavailable "$label" 'jawaban provider tidak memiliki status yang dikenali'
+        return
+    fi
+    printf '%s : %s%s\n' "$label" "$mode" "$value"
+}
+
+feature_unit() {
+    local label=$1 unit=$2 scope=$3 load active enabled state
+    local -a cmd=(systemctl)
+    [[ "$scope" == user ]] && cmd+=(--user)
+    load=$(timeout 4s "${cmd[@]}" show "$unit" -p LoadState --value 2>/dev/null)
+    if [[ "$load" != loaded ]]; then
+        feature_unavailable "$label" "unit $unit tidak tersedia / user bus tidak dapat dibaca"
+        return
+    fi
+    active=$(timeout 4s "${cmd[@]}" is-active "$unit" 2>/dev/null)
+    enabled=$(timeout 4s "${cmd[@]}" is-enabled "$unit" 2>/dev/null)
+    case "$active" in
+        active) state=ON ;;
+        inactive) state=OFF ;;
+        failed) feature_unavailable "$label" 'unit gagal; tidak dianggap OFF normal'; return ;;
+        *) state="${active:-UNKNOWN}" ;;
+    esac
+    [[ "$unit" == blueprint-wifi-smart-gate.service && "$enabled" == enabled && "$active" == inactive ]] && state=ARMED
+    printf '%s : AUTO | %s | startup=%s\n' "$label" "$state" "${enabled:-UNKNOWN}"
+}
+
+feature_keyring() {
+    local alias locked mode=MANUAL/native dropin
+    dropin="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/gnome-keyring-daemon.service.d/10-blueprint-tpm.conf"
+    if [[ -r "$dropin" ]] && grep -Fxq 'ExecStart=%h/bin/.keyring/helper daemon' "$dropin"; then
+        mode=AUTO
+    fi
+    # No daemon activation, credential decrypt, secret read or unlock operation.
+    alias=$(timeout 4s busctl --user --auto-start=no call org.freedesktop.secrets \
+        /org/freedesktop/secrets org.freedesktop.Secret.Service ReadAlias s default 2>/dev/null)
+    if [[ "$alias" != 'o "/org/freedesktop/secrets/collection/login"' ]]; then
+        feature_unavailable 'Keyring' "$mode | default vault tidak tersedia / provider tidak dapat dibaca"
+        return
+    fi
+    locked=$(timeout 4s busctl --user --auto-start=no get-property org.freedesktop.secrets \
+        /org/freedesktop/secrets/collection/login org.freedesktop.Secret.Collection Locked 2>/dev/null)
+    case "$locked" in
+        'b false') printf 'Keyring : %s | vault=UNLOCKED (tanpa membaca secret)\n' "$mode" ;;
+        'b true') printf 'Keyring : %s | vault=LOCKED\n' "$mode" ;;
+        *) feature_unavailable 'Keyring' "$mode | status lock tidak dapat dibaca" ;;
+    esac
+}
+
+feature_wallpaper() {
+    local base=${XDG_RUNTIME_DIR:-} root file dir version mode display server pixmap extra xpid xstat props
+    local -a fields ids
+    root="$base/arch-blueprint/wp"; file="$root/last.tsv"
+    if [[ "$base" != /* || ! -f "$file" ]]; then
+        feature_unavailable 'Wallpaper saat ini' 'mode sesi belum tercatat; tetap gunakan wp on/off sesuai pilihan'
+        return
+    fi
+    for dir in "$base" "$base/arch-blueprint" "$root" "$file"; do
+        if [[ -L "$dir" || $(stat -c '%u' -- "$dir" 2>/dev/null) != "$UID" ]]; then
+            feature_unavailable 'Wallpaper saat ini' 'pemilik/symlink state tidak valid'; return
+        fi
+    done
+    if [[ $(stat -c '%a' -- "$file") != 600 ]] || ! IFS=$'\t' read -r version mode display server pixmap extra < "$file" \
+        || [[ "$version" != 1 || ! "$mode" =~ ^(ON|OFF)$ || -n "$extra" || "$display" != "${DISPLAY:-}" || ! "$pixmap" =~ ^0x[0-9a-fA-F]+$ ]]; then
+        feature_unavailable 'Wallpaper saat ini' 'state tidak valid / DISPLAY berbeda'; return
+    fi
+    if [[ ! ${DISPLAY:-} =~ ^:([0-9]+)(\.[0-9]+)?$ ]] || ! read -r xpid < "/tmp/.X${BASH_REMATCH[1]}-lock" \
+        || [[ ! "$xpid" =~ ^[0-9]+$ || ! -r /proc/$xpid/stat ]]; then
+        feature_unavailable 'Wallpaper saat ini' 'identitas server X11 tidak tersedia'; return
+    fi
+    xstat=$(<"/proc/$xpid/stat"); read -ra fields <<< "${xstat##*) }"
+    if [[ ${#fields[@]} -lt 20 || ${fields[0]} == Z || "$server" != "$(</proc/sys/kernel/random/boot_id):$xpid:${fields[19]}" ]]; then
+        feature_unavailable 'Wallpaper saat ini' 'state berasal dari sesi X11/boot lain'; return
+    fi
+    props=$(LC_ALL=C timeout 3s xprop -root _XROOTPMAP_ID ESETROOT_PMAP_ID 2>/dev/null)
+    mapfile -t ids < <(printf '%s\n' "$props" | sed -nE 's/^(_XROOTPMAP_ID|ESETROOT_PMAP_ID)\(PIXMAP\): pixmap id # (0x[0-9a-fA-F]+)$/\2/p')
+    if [[ ${#ids[@]} != 2 || ${ids[0]} != "$pixmap" || ${ids[1]} != "$pixmap" ]]; then
+        feature_unavailable 'Wallpaper saat ini' 'pixmap berubah di luar wp / query gagal'; return
+    fi
+    printf 'Wallpaper saat ini : %s (state wp cocok dengan pixmap X11 sesi ini)\n' "$mode"
+}
+
+features() {
+    local value profile state line unit_on epp_values vram_status
+    printf '\n===== STATUS FITUR =====\n'
+    printf 'Pembacaan saat ini; tidak mengaktifkan fitur atau merekam kamera/mikrofon.\n'
+    value=$(cat /sys/class/power_supply/BAT0/charge_control_end_threshold 2>/dev/null)
+    profile=$(cat /sys/firmware/acpi/platform_profile 2>/dev/null)
+    if [[ -n "$value" && -n "$profile" ]]; then
+        printf 'Baterai / bat : limit=%s%% | platform=%s (quiet/balanced/performance)\n' "$value" "$profile"
+    else
+        feature_unavailable 'Baterai / bat' 'charge threshold / platform_profile tidak terbaca'
+    fi
+    printf 'Default boot bat : 100%%, balanced; pc ai idle 3/30 menit, pc ai off idle 1/10 menit\n'
+    if [[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/arch-blueprint/power-idle.conf" ]]; then
+        printf 'Idle tersimpan : '
+        awk '/^(OFF_MINUTES|SUSPEND_MINUTES)=[0-9]+$/ {printf "%s ", $0} END {print "(konfigurasi; bukan observasi suspend)"}' "${XDG_CONFIG_HOME:-$HOME/.config}/arch-blueprint/power-idle.conf"
+    else
+        feature_unavailable 'Idle' 'konfigurasi power-idle belum tersedia; tidak menginisialisasi bat'
+    fi
+    epp_values=$(cat /sys/devices/system/cpu/cpufreq/policy*/energy_performance_preference 2>/dev/null | sort -u | paste -sd, -)
+    if [[ -n "$epp_values" ]]; then
+        printf 'CPU EPP : MANUAL/runtime | %s (berbeda dari profil platform bat)\n' "$epp_values"
+    else
+        feature_unavailable 'CPU EPP' 'interface energy_performance_preference tidak tersedia'
+    fi
+    if vram_status=$(timeout 5s "$HOME/bin/vram" 2>&1); then
+        value=$(printf '%s\n' "$vram_status" | awk '/^VRAM_(SETTING|ACTIVE|EFFECTIVE)=/ {printf "%s | ", $0}')
+        if [[ -n "$value" ]]; then printf 'VRAM : %s\n' "$value"; else feature_unavailable 'VRAM' 'jawaban provider tidak dikenali'; fi
+    else
+        feature_unavailable 'VRAM' "${vram_status%%$'\n'*}"
+    fi
+    printf 'Wallpaper : ON tiap startx; pilihan sesi memakai wp on/off/cycle\n'
+    feature_wallpaper
+    feature_cli 'Lampu keyboard' '' 'KBD=' "$HOME/bin/kbd"
+    feature_cli 'Warna hangat' '' 'MALAM=' "$HOME/bin/malam"
+    feature_cli 'Baca hitam-putih' 'MANUAL | ' 'BACA=' "$HOME/bin/baca"
+    feature_cli 'Fokus' 'MANUAL | ' 'FOKUS=' "$HOME/bin/fokus"
+    if [[ -x $HOME/bin/pc ]]; then
+        feature_cli 'Mode perangkat kritikal' '' 'PC_MODE=' "$HOME/bin/pc"
+    fi
+    feature_cli 'Speaker OEM' 'BAWAAN KEDUA MODE | ' 'AUDIO=' "$HOME/bin/audio"
+    feature_cli 'Mic AI' 'MANUAL | ' 'AI_MIC=' "$HOME/bin/ai" mic
+    feature_cli 'Audio diterima AI' 'MANUAL | ' 'AI_SPEAKER=' "$HOME/bin/ai" speaker
+    feature_cli 'Kamera AI' 'saat dipakai | ' 'AI_CAMERA=' "$HOME/bin/ai" kamera
+    feature_cli 'Kontak mata kamera' 'MANUAL | ' 'AI_EYE=' "$HOME/bin/ai" mata
+    feature_cli 'Bingkai kamera' 'MANUAL | ' 'AI_FRAMING=' "$HOME/bin/ai" bingkai
+    feature_cli 'Teks audio' 'MANUAL | ' 'AI_CAPTIONS=' "$HOME/bin/ai" teks
+    feature_cli 'Layar HP' 'MANUAL | ' 'HP=' "$HOME/bin/hp"
+    feature_cli 'Layar nirkabel' 'MANUAL | ' 'CAST=' "$HOME/bin/cast"
+    feature_cli 'OCR' 'saat dipanggil | ' 'OCR=' "$HOME/bin/ocr"
+    feature_cli 'Hotspot' 'MANUAL | ' 'HOTSPOT=' "$HOME/bin/hotspot"
+    value=$(timeout 4s nmcli -g WIFI general 2>/dev/null)
+    case "$value" in
+        enabled) printf 'Wi-Fi : MANUAL | ON\n' ;;
+        disabled) printf 'Wi-Fi : MANUAL | OFF\n' ;;
+        *) feature_unavailable 'Wi-Fi' 'NetworkManager/radio tidak dapat dibaca' ;;
+    esac
+    value=$(timeout 4s bluetoothctl show 2>/dev/null | awk '/Powered:/ {print $2; exit}')
+    case "$value" in
+        yes) printf 'Bluetooth : MANUAL | ON\n' ;;
+        no) printf 'Bluetooth : MANUAL | OFF\n' ;;
+        *) feature_unavailable 'Bluetooth' 'controller / BlueZ tidak dapat dibaca' ;;
+    esac
+    feature_unit 'Smart Wi-Fi gate' blueprint-wifi-smart-gate.service user
+    feature_unit 'Smart Wi-Fi timer' blueprint-wifi-smart.timer user
+    printf 'Smart Wi-Fi : timer boleh inactive saat di luar grup; gate enabled berarti otomatis dipersiapkan\n'
+    feature_unit 'TaskFirst' blueprint-taskfirst.service system
+    feature_unit 'Drive Sync timer' drive-sync.timer user
+    feature_unit 'Backup Vaultwarden otomatis' vaultwarden-backup.path system
+    unit_on=$(timeout 4s systemctl --user is-active "asus_numberpad_driver@$USER.service" 2>/dev/null)
+    if [[ "$unit_on" == active && -r /usr/share/asus-numberpad-driver/numberpad_dev ]]; then
+        value=$(awk -F= 'tolower($1) ~ /^enabled[[:space:]]*$/ {gsub(/[[:space:]]/,"",$2); print tolower($2); exit}' /usr/share/asus-numberpad-driver/numberpad_dev)
+        case "$value" in
+            1|true) state=ON ;;
+            0|false) state=OFF ;;
+            *) state=UNKNOWN ;;
+        esac
+        printf 'NumberPad : MANUAL sudut touchpad | driver=ON | mode=%s (state driver)\n' "$state"
+    else
+        feature_unavailable 'NumberPad' 'driver tidak aktif / state tidak terbaca'
+    fi
+    if [[ -r /etc/howdy/config.ini ]] && grep -Eq '^disabled[[:space:]]*=[[:space:]]*false[[:space:]]*$' /etc/howdy/config.ini; then
+        printf 'IR/Howdy : AUTO saat autentikasi | konfigurasi=ON (tidak menyalakan sensor/menguji wajah)\n'
+    elif [[ -r /etc/howdy/config.ini ]] && grep -Eq '^disabled[[:space:]]*=[[:space:]]*true[[:space:]]*$' /etc/howdy/config.ini; then
+        printf 'IR/Howdy : konfigurasi=OFF\n'
+    else
+        feature_unavailable 'IR/Howdy' 'konfigurasi tidak dapat dibaca/dikenali'
+    fi
+    feature_keyring
+    printf 'FEATURE_UNAVAILABLE_COUNT=%s\n' "$feature_gaps"
+}
+
+case "${1:-}" in
+    --features) (( $# == 1 )) || exit 2; features; ((feature_gaps == 0)); exit ;;
+    -h|--help) printf 'pc-health : kesehatan RAM/storage/NVMe dan status fitur\npc-health --features : status fitur saja, tanpa pemeriksaan NVMe\n'; exit 0 ;;
+    '') ;;
+    *) printf 'UNAVAILABLE: argumen tidak dikenal; gunakan pc-health --help\n' >&2; exit 2 ;;
+esac
+
 resolve_root_disk() {
     local root_source disk
 
@@ -53,7 +252,7 @@ printf '\n===== NVME HEALTH =====\n'
 if [[ "$root_disk" =~ ^/dev/nvme[0-9]+n[0-9]+$ ]] && [[ -b "$root_disk" ]]; then
     printf 'NVME_DEVICE=%s\n' "$root_disk"
 
-    if smart="$(sudo nvme smart-log "$root_disk" -o json 2>/dev/null)"; then
+    if smart="$(sudo -n nvme smart-log "$root_disk" -o json 2>/dev/null)"; then
         printf 'NVME_SMART_READ=PASS\n'
 
         temperature="$(
@@ -93,5 +292,7 @@ else
     ((failures += 1))
 fi
 
+features
+
 printf '\nFAILURE_COUNT=%s\n' "$failures"
-((failures == 0))
+((failures == 0 && feature_gaps == 0))
