@@ -85,12 +85,14 @@ Helper dianggap bagian dari workflow dan harus didokumentasikan di `/home` / dot
   - `modinfo -n wireguard` path harus dari `/usr/lib/modules/...` dan owned by `linux` package.
 
 
-## Runtime Proton VPN CLI (2026-11-09)
+## Proton Free through NetworkManager WireGuard (2026-11-09)
 
-Pada instalasi Arch terbaru, VPN publik menggunakan paket resmi `proton-vpn-cli` (1.0.5 pada audit) dengan NetworkManager. Proton sudah berhasil terhubung via WireGuard, routing IPv4 memakai `proton0`, dan Tailscale tetap `Running/Online` serta lulus TSMP peer ping.
+**Canonical runtime:** NetworkManager profile `proton-wg`, imported once on the host from a Proton-generated Linux WireGuard `.conf`. This replaces the Proton CLI/keyring dependency for VPN controls. `desired/host/zenbook/bin/vpn` uses `nmcli` only, and Copilot+V toggles the same helper through `zenbook-shortcut`.
 
-Script canonical `desired/host/zenbook/bin/vpn` menyediakan `vpn on|off|status|toggle`; Copilot+V memanggil helper yang sama melalui `zenbook-shortcut`. CLI 1.0.x dapat mengeluarkan `Disconnected.` dengan exit code nonzero, sehingga helper selalu melakukan status readback sebelum mengklaim sukses. `vpn on/off` idempotent. Tailscale dan konfigurasi legacy `/etc/wireguard/*.conf` tidak diubah.
+Commands: `vpn on|off|status|toggle`. Status is read from the active NetworkManager WireGuard profile and shown as `VPN=ON/OFF`. Operations are idempotent, serialized per user and verified by readback. A missing or incorrectly typed profile fails closed. Profile `connection.autoconnect` is disabled so the operator controls the tunnel explicitly. No credentials or private keys are stored in Git.
 
-Akun dan secret Proton disimpan oleh aplikasi/keyring pada host, **tidak** di repo. Karena itu provisioning masih memerlukan login secara manual. Bagian WireGuard manual di atas adalah baseline historis, bukan command `vpn` yang baru.
+**Native evidence:** User imported `arch-US-FREE-25.conf` as `proton-wg` (NetworkManager UUID `eaf255a2-7dce-4efb-9980-9b4d6fff20ce`); connection active; public IPv4 `149.40.62.55`, IPv4 route for 1.1.1.1 through `proton-wg`. Tailscale TSMP pong from `poco-f6-1` (100.65.40.96) in 49 ms. Before migration, Proton CLI/WireGuard to SG-FREE#23 also passed but generated repetitive GNOME Keyring prompts when accessed via shortcut. The legacy official Proton CLI remains installed until the local NetworkManager path is fully verified; the new shortcut does not invoke it.
 
-Validasi hardware sesudah deployment: `vpn status`, `vpn on`, `vpn off`, tombol Copilot+V dua arah, `tailscale ping --tsmp` ke peer online. Pantau kemungkinan kill-switch menghalangi akses internet ketika Proton off.
+**Reconstruction:** Never commit/download provider `.conf` to this repo. On the new host, create fresh WireGuard config in Proton account, install `networkmanager` and `wireguard-tools`, import with `nmcli connection import type wireguard file <private-config-path>`, rename connection to `proton-wg` if necessary, then `nmcli connection modify proton-wg connection.autoconnect no`. Restrict file permissions to `0600`; remove local download after successful import if no longer needed. Provision each host separately.
+
+**Acceptance still required:** `vpn status` ON with imported profile; `vpn off` and `vpn on` change NetworkManager state without GNOME Keyring/polkit dialogs; both physical Copilot+V directions show only transient notifications; Tailscale peer access remains intact. The unrelated historical direct-WireGuard notes above describe the old helper and are not used by this current implementation.
