@@ -1,5 +1,5 @@
 [Unit]
-Description=Two-way MYPC Google Drive sync: Documents, Media, Downloads
+Description=Two-way MYPC sync for the seven selected lowercase folders
 
 [Service]
 Type=oneshot
