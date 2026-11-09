@@ -15,6 +15,7 @@ CAMERA_RECONCILE="$SCRIPT_DIR/camera/reconcile.py"
 OCR_RECONCILE="$SCRIPT_DIR/ocr/reconcile.py"
 CAPTIONS_RECONCILE="$SCRIPT_DIR/captions/reconcile.py"
 TASKFIRST_RECONCILE="$SCRIPT_DIR/taskfirst/reconcile.py"
+BOOT_RECONCILE="$SCRIPT_DIR/boot/reconcile.py"
 
 guest_if_enabled() {
     # First provisioning is explicit, because it needs external password input.
@@ -34,6 +35,9 @@ require_component() {
 }
 
 apply() {
+    if sudo test -f /var/lib/arch-blueprint/boot/current.json; then
+        sudo python3 "$BOOT_RECONCILE" reconstruct
+    fi
     sudo install -Dm0755 "$SCRIPT_DIR/openbox/autostart-shared" /usr/local/libexec/arch-blueprint-openbox-shared
     require_component "$INPUT_RECONCILE"
     require_component "$SSH_RECONCILE"
@@ -92,6 +96,9 @@ apply() {
 }
 
 verify() {
+    if sudo test -f /var/lib/arch-blueprint/boot/current.json; then
+        sudo python3 "$BOOT_RECONCILE" verify
+    fi
     cmp -s "$SCRIPT_DIR/openbox/autostart-shared" /usr/local/libexec/arch-blueprint-openbox-shared || fail 'shared desktop startup differs'
     require_component "$INPUT_RECONCILE"
     require_component "$SSH_RECONCILE"
