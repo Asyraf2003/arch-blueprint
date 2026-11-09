@@ -217,12 +217,10 @@ def bluetooth():
 
 
 def proton_connected():
-    # Proton controls the public VPN; Tailscale remains a separate network.
-    output=call('protonvpn','status',query=True)
-    values=re.findall(r'^Status:\s*(Connected|Disconnected)\s*$',output,re.M)
-    if len(values)!=1: raise Unavailable('status Proton VPN tidak dikenali.')
-    return values[0]=='Connected'
-
+    output=call(BIN/'vpn','status',query=True)
+    values=re.findall(r'^VPN=(ON|OFF)$',output,re.M)
+    if len(values)!=1: raise Unavailable('status helper VPN tidak dikenali.')
+    return values[0]=='ON'
 
 def states(domain):
     if domain=='vpn': return [proton_connected()]
@@ -235,11 +233,11 @@ def states(domain):
 
 def toggle(domain):
     if domain=='vpn':
-        target=not proton_connected()
-        call('protonvpn','connect' if target else 'disconnect',limit=120)
-        if proton_connected()!=target:
-            raise Unavailable('status Proton VPN belum sesuai setelah perubahan.')
-        message='Proton VPN '+('ON' if target else 'OFF')
+        result=call(BIN/'vpn','toggle',limit=140)
+        values=re.findall(r'^VPN=(ON|OFF)$',result,re.M)
+        if len(values)!=1 or proton_connected()!=(values[0]=='ON'):
+            raise Unavailable('perubahan Proton VPN belum terverifikasi.')
+        message='Proton VPN '+values[0]
         print(message); notify(message)
         return
     if domain=='wallpaper':
