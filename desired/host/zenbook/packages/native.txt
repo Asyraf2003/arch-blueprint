@@ -14,6 +14,7 @@ bluez-utils
 brightnessctl
 calf
 chromium
+clamav
 cmake
 composer
 copyq
@@ -34,6 +35,8 @@ fd
 feh
 fwupd
 fzf
+ggml-vulkan
+gimp
 git
 github-cli
 gnome-keyring
@@ -46,7 +49,6 @@ gvfs
 gvfs-mtp
 htop
 i2c-tools
-i3lock
 ibus
 imagemagick
 inotify-tools
@@ -65,6 +67,7 @@ linux-headers
 linux-lts
 linux-lts-headers
 llama-cpp
+lsof
 lsp-plugins-lv2
 mariadb
 meson
@@ -86,6 +89,7 @@ openbox
 orca
 pacman-contrib
 pavucontrol
+perf
 php
 php-fpm
 php-gd
@@ -100,9 +104,9 @@ postgresql
 python-gobject
 python-opencv
 python-pipx
+python-pyxdg
 python-systemd
 python-virtualenv
-python-pyxdg
 qalculate-gtk
 qemu-base
 rclone
@@ -121,8 +125,10 @@ socat
 speedtest-cli
 spotify-launcher
 sqlite
+strace
 sudo
 system-config-printer
+systemd-ukify
 tailscale
 telegram-desktop
 tesseract
@@ -165,7 +171,6 @@ xorg-xrandr
 xorg-xset
 xprintidle
 xrt-plugin-amdxdna
-xss-lock
 zam-plugins-lv2
 zip
 zoxide
