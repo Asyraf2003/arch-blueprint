@@ -20,3 +20,12 @@ if command -v xmodmap >/dev/null 2>&1 && command -v openbox >/dev/null 2>&1; the
     fi
     openbox --reconfigure
 fi
+
+# Native session owners: sleep-lock handshake and local clipboard history.
+# xss-lock follows this X session; it does not replace the bat idle policy.
+if command -v xss-lock >/dev/null 2>&1 && command -v i3lock >/dev/null 2>&1; then
+    xss-lock --transfer-sleep-lock -- i3lock --nofork --color=000000 >/dev/null 2>&1 &
+fi
+if command -v copyq >/dev/null 2>&1; then
+    copyq >/dev/null 2>&1 &
+fi
