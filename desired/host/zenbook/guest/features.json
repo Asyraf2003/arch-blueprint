@@ -18,6 +18,7 @@
     "vpn": "Operator network administration"
   },
   "private_scripts": {
+    "vpn": "Owner Proton VPN control; may modify default network routing",
     "pc": "Owner aggregate and privileged AI services",
     "copilot-mode-watch": "Owner PC mode keyboard watcher",
     "ds": "Personal Drive",
