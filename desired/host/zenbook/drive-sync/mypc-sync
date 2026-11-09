@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The operator's three-folder Google Drive bisync; credentials stay private."""
+"""The operator's seven-folder Google Drive bisync; credentials stay private."""
 import argparse
 import configparser
 import fcntl
@@ -11,7 +11,7 @@ import sys
 from datetime import datetime, timezone
 
 ROOT_ID = '1b95ayLXQ00VqYEUof1VO0TElfQFQTTf0'
-FOLDERS = ('Documents', 'Media', 'Downloads')
+FOLDERS = ('media', 'music', 'pictures', 'documents', 'videos', 'downloads', 'templates')
 MARKER = '.mypc-access'
 
 
@@ -60,7 +60,7 @@ def bisync_command(local, remote, state, backups, stamp, initial=False, dry=Fals
 
 
 def synchronize(home, state, initial=False, dry=False):
-    # All three paths must be present before any pair is allowed to propagate deletes.
+    # Every selected path must exist before any pair can propagate deletes.
     for name in FOLDERS:
         local = home / name
         if local.is_symlink() or not local.is_dir():
