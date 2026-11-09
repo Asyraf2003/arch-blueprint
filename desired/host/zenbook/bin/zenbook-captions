@@ -1,0 +1,473 @@
+#!/usr/bin/env python3
+"""Explicit local playback captions: bounded in-memory audio, no mic/history."""
+import array
+import ctypes
+import fcntl
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import select
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+import wave
+
+SCRIPT = str(Path(__file__).resolve())
+ASSETS = Path.home()/'bin/.teks'
+MODEL = ASSETS/'ggml-base-q5_1.bin'
+MODEL_SHA = '422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898'
+NODE = 'blueprint_live_captions'
+RATE, WINDOW, FIRST, STEP = 16000, 6, 3, 1
+MAX_BYTES = RATE*2*WINDOW
+
+
+class Unavailable(Exception): pass
+
+
+def command(*args):
+    result = subprocess.run(args, capture_output=True, text=True, timeout=5)
+    if result.returncode: raise Unavailable('provider gagal: '+str(args[0]))
+    return result.stdout.strip()
+
+
+def identity(pid):
+    try:
+        p = Path('/proc')/str(int(pid))
+        value = (p/'stat').read_text().rsplit(')', 1)[1].split()
+        if p.stat().st_uid != os.getuid() or value[0] == 'Z': return None
+        return value[19], (p/'cmdline').read_bytes().decode().rstrip('\0').split('\0')
+    except (OSError, ValueError, UnicodeError): return None
+
+
+def x11_peer(number):
+    # Native Linux X may remain reachable through its abstract socket even
+    # after the filesystem socket disappears. Keep exact peer PID ownership.
+    failure = None
+    for address in ('\0/tmp/.X11-unix/X'+number, '/tmp/.X11-unix/X'+number):
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+                peer.settimeout(1)
+                peer.connect(address)
+                return struct.unpack('3i', peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
+        except (FileNotFoundError, ConnectionRefusedError) as exc:
+            failure = exc
+    raise Unavailable('sesi X11 lokal tidak dapat dihubungi.') from failure
+
+
+def session():
+    m = re.fullmatch(r':([0-9]+)(?:\.0)?', os.environ.get('DISPLAY', ''))
+    if not m: raise Unavailable('perlu sesi X11 lokal.')
+    pid = x11_peer(m[1])
+    stat = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()
+    return f'{pid}:{stat[19]}'
+
+
+def read(path): return json.loads(path.read_text()) if path.exists() else {}
+
+
+def save(path, data):
+    temporary = path.with_suffix('.tmp')
+    if temporary.is_symlink(): raise Unavailable('state sementara berupa symlink.')
+    with temporary.open('w') as stream:
+        os.fchmod(stream.fileno(), 0o600); json.dump(data, stream)
+    temporary.replace(path)
+
+
+def alive(record):
+    info = identity(record.get('pid', -1))
+    return bool(info and info[0] == record.get('start') and info[1] == record.get('argv')
+                and len(info[1]) == 5 and info[1][1:3] == [SCRIPT, '_worker']
+                and re.fullmatch('[0-9a-f]{32}', str(record.get('token', '')))
+                and info[1][4] == record['token'])
+
+
+def graph(): return json.loads(command('pw-dump'))
+
+
+def monitor(items, pid):
+    nodes = {n['id']: n.get('info', {}).get('props', {}) for n in items if n['type'].endswith(':Node')}
+    clients = {n['id']: n.get('info', {}).get('props', {}) for n in items if n['type'].endswith(':Client')}
+    own = [i for i, p in nodes.items() if p.get('node.name') == NODE
+           and str(p.get('application.process.id',
+                         clients.get(p.get('client.id'), {}).get('application.process.id'))) == str(pid)]
+    if len(own) != 1: raise Unavailable('stream caption belum tersedia unik.')
+    sources = {n['info']['output-node-id'] for n in items if n['type'].endswith(':Link')
+               and n.get('info', {}).get('input-node-id') == own[0]}
+    if not sources or any(nodes.get(i, {}).get('media.class') != 'Audio/Sink' for i in sources):
+        raise Unavailable('caption tidak terhubung ke monitor output; tidak memakai mic.')
+    return sorted((nodes[i].get('node.name', ''), str(nodes[i].get('object.serial', '')))
+                  for i in sources)
+
+
+def asr_args():
+    return ['whisper-cli', '-m', str(MODEL), '-f', '-', '-ng', '-t', '4', '-l', 'auto',
+            '-nt', '-np', '-nf', '-bo', '1', '-bs', '1', '-mc', '0', '-sns', '-ac', '0',
+            '-otxt', '-of', '-']
+
+
+def wav_bytes(audio):
+    result = io.BytesIO()
+    with wave.open(result, 'wb') as stream:
+        stream.setnchannels(1); stream.setsampwidth(2); stream.setframerate(RATE); stream.writeframes(audio)
+    return result.getvalue()
+
+
+def audible(audio):
+    samples = array.array('h', audio)
+    return bool(samples) and sum(v*v for v in samples)/len(samples) >= (32768*.002)**2
+
+
+class Ring:
+    def __init__(self):
+        self.lock = threading.Lock(); self.data = bytearray(); self.total = 0
+        self.updated = time.monotonic(); self.generation = 0
+    def append(self, block):
+        with self.lock:
+            self.data.extend(block); self.total += len(block); self.updated = time.monotonic()
+            if len(self.data) > MAX_BYTES: del self.data[:-MAX_BYTES]
+    def snapshot(self):
+        with self.lock: return bytes(self.data), self.total, self.updated, self.generation
+    def reset(self):
+        with self.lock:
+            self.data.clear(); self.total = 0; self.generation += 1; self.updated = time.monotonic()
+
+
+def child(argv):
+    # Fresh interpreter sets parent-death handling before native exec. No
+    # unsafe preexec_fn after GTK/reader threads have started.
+    return subprocess.Popen([sys.executable, SCRIPT, '_exec', str(os.getpid()), *argv],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+
+def terminate(process):
+    if process is None: return
+    if process.poll() is None: process.terminate()
+    try: process.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        raise Unavailable('RECOVERY_FAILED: child caption belum berhenti.')
+
+
+class Engine:
+    def __init__(self):
+        self.ring = Ring(); self.halt = threading.Event(); self.lock = threading.Lock()
+        self.pending = ('Menunggu suara aplikasi…', 'Siap · lokal · bahasa otomatis')
+        self.error = None; self.asr = None
+        self.source = None
+        self.capture = child(['pw-record', '--properties',
+            '{stream.capture.sink=true node.name='+NODE+' node.dont-fallback=true media.role=Accessibility}',
+            '--rate', str(RATE), '--channels', '1', '--format', 's16', '--raw', '-'])
+        self.reader = threading.Thread(target=self.drain, daemon=True); self.reader.start()
+        self.decoder = None
+    def route(self):
+        source = monitor(graph(), self.capture.pid)
+        if self.source != source:
+            self.ring.reset(); self.source = source
+            self.publish('Menunggu suara aplikasi…', 'Output terhubung · lokal · bahasa otomatis')
+        return source
+    def publish(self, text, status):
+        with self.lock: self.pending = (text, status)
+    def drain(self):
+        try:
+            while not self.halt.is_set():
+                if select.select([self.capture.stdout], [], [], .2)[0]:
+                    block = os.read(self.capture.stdout.fileno(), RATE//5*2)
+                    if not block: raise Unavailable('stream monitor output berhenti.')
+                    self.ring.append(block)
+        except Exception:
+            if not self.halt.is_set(): self.error = 'stream monitor output berhenti.'
+    def decode(self):
+        last_total = 0; last_generation = 0; next_run = time.monotonic()
+        try:
+            while not self.halt.wait(.1):
+                audio, total, updated, generation = self.ring.snapshot()
+                if generation != last_generation:
+                    last_total = 0; last_generation = generation
+                if time.monotonic()-updated > 4: raise Unavailable('monitor output tidak mengirim audio.')
+                if len(audio) < RATE*2*FIRST or total-last_total < RATE*2*STEP or time.monotonic() < next_run: continue
+                last_total = total; next_run = time.monotonic()+STEP
+                if not audible(audio):
+                    self.publish('Menunggu suara aplikasi…', 'Senyap · tidak menjalankan ASR'); continue
+                started = time.monotonic()
+                process = child(asr_args())
+                with self.lock:
+                    self.asr = process
+                    if self.halt.is_set(): terminate(process); return
+                try:
+                    output, _ = process.communicate(wav_bytes(audio), timeout=8)
+                    if self.halt.is_set(): return
+                    if self.ring.snapshot()[3] != generation: continue
+                    if process.returncode or len(output) > 16384: raise Unavailable('provider transkripsi gagal.')
+                    text = ' '.join(output.decode('utf-8').split())
+                    # Display a revisable recent window; no transcript history.
+                    self.publish(text[-360:] if text else 'Belum ada ucapan yang dikenali…',
+                                 f'Lokal · bahasa otomatis · proses {time.monotonic()-started:.1f} dtk')
+                except subprocess.TimeoutExpired:
+                    terminate(process); raise Unavailable('ASR melewati batas 8 detik; tidak menumpuk antrean.')
+                finally:
+                    terminate(process)
+                    with self.lock: self.asr = None
+        except Exception as exc:
+            if not self.halt.is_set():
+                self.error = str(exc) if isinstance(exc, Unavailable) else 'worker transkripsi gagal.'
+    def close(self):
+        self.halt.set()
+        with self.lock: process = self.asr
+        terminate(self.capture); terminate(process)
+        self.reader.join(timeout=2)
+        if self.decoder: self.decoder.join(timeout=3)
+        if self.reader.is_alive() or self.decoder and self.decoder.is_alive():
+            raise Unavailable('RECOVERY_FAILED: thread caption belum berhenti.')
+        with self.ring.lock: self.ring.data.clear()
+
+
+def worker(root, token):
+    import gi
+    gi.require_version('Gtk', '3.0')
+    from gi.repository import Gtk, Gdk, GLib, Pango
+    request = read(root/'request.json')
+    if request.get('token') != token: raise Unavailable('token worker tidak cocok.')
+    sid = request['session']; engine = None; stopping = False
+    record = dict(pid=os.getpid(), start=identity(os.getpid())[0], token=token,
+                  argv=[sys.executable, SCRIPT, '_worker', str(root), token], session=sid,
+                  phase='STARTING', script_sha=hashlib.sha256(Path(SCRIPT).read_bytes()).hexdigest())
+    def stop(*_):
+        nonlocal stopping
+        stopping = True
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(sig, stop)
+    with (root/'worker.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX|fcntl.LOCK_NB)
+        try:
+            if session() != sid: raise Unavailable('sesi X11 berubah.')
+            engine = Engine()
+            deadline = time.monotonic()+5
+            while True:
+                if engine.error: raise Unavailable(engine.error)
+                try: sources = engine.route(); break
+                except Unavailable:
+                    if time.monotonic() >= deadline: raise
+                    time.sleep(.1)
+            window = Gtk.Window(title='Live Captions')
+            window.set_wmclass('blueprint-live-captions', 'BlueprintLiveCaptions')
+            window.set_decorated(False); window.set_keep_above(True); window.set_accept_focus(False)
+            window.set_skip_taskbar_hint(True); window.set_skip_pager_hint(True)
+            window.set_type_hint(Gdk.WindowTypeHint.NOTIFICATION)
+            screen = window.get_screen(); width = min(1100, max(500, round(screen.get_width()*.7)))
+            window.set_default_size(width, 126)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8); box.set_border_width(14)
+            window.add(box)
+            header = Gtk.Box(spacing=10); box.pack_start(header, False, False, 0)
+            status = Gtk.Label(label='Siap · lokal · bahasa otomatis'); status.set_xalign(0)
+            header.pack_start(status, True, True, 0)
+            close = Gtk.Button.new_with_label('×'); close.set_relief(Gtk.ReliefStyle.NONE)
+            close.connect('clicked', stop); header.pack_end(close, False, False, 0)
+            label = Gtk.Label(label='Menunggu suara aplikasi…'); label.set_line_wrap(True)
+            label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR); label.set_max_width_chars(85)
+            label.set_lines(3); label.set_ellipsize(Pango.EllipsizeMode.START)
+            label.set_name('caption-text'); box.pack_start(label, True, True, 0)
+            css = Gtk.CssProvider(); css.load_from_data(b'window { background:#15171c; color:#f0f1f4; border:1px solid #454956; border-radius:10px; } #caption-text { font:20px sans-serif; } button { color:#d0d2db; font:22px sans-serif; padding:0 8px; }')
+            Gtk.StyleContext.add_provider_for_screen(screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            window.connect('delete-event', lambda *_: (stop(), True)[1])
+            window.show_all(); window.move((screen.get_width()-width)//2, max(0, screen.get_height()-165))
+            engine.decoder = threading.Thread(target=engine.decode, daemon=True); engine.decoder.start()
+            record.update(phase='READY', source=sources, updated=time.monotonic()); save(root/'owner.json', record)
+            heartbeat = checked = time.monotonic(); route_missing = None
+            def tick():
+                nonlocal heartbeat, checked, route_missing
+                try:
+                    if stopping or engine.error: Gtk.main_quit(); return False
+                    if time.monotonic()-heartbeat >= 1:
+                        if session() != sid: raise Unavailable('sesi X11 berubah.')
+                        record.update(updated=time.monotonic()); save(root/'owner.json', record)
+                        heartbeat = time.monotonic()
+                    if time.monotonic()-checked >= 2:
+                        checked = time.monotonic()
+                        try:
+                            sources = engine.route(); record['source'] = sources; route_missing = None
+                        except Unavailable:
+                            # Native output changes may briefly unlink. Clear
+                            # old audio/text immediately, then allow relinking.
+                            engine.ring.reset()
+                            engine.publish('Menunggu output audio…', 'Tidak mengambil mikrofon')
+                            if route_missing is None: route_missing = time.monotonic()
+                            elif time.monotonic()-route_missing > 6: raise
+                    with engine.lock: pending, engine.pending = engine.pending, None
+                    if pending: label.set_text(pending[0]); status.set_text(pending[1])
+                    return True
+                except Exception:
+                    engine.error = 'sesi/status caption tidak tersedia.'; Gtk.main_quit(); return False
+            GLib.timeout_add(100, tick); Gtk.main(); window.destroy()
+            if engine.error: raise Unavailable(engine.error)
+            record.update(phase='STOPPED')
+        except Exception as exc:
+            record.update(phase='UNAVAILABLE', reason=str(exc) if isinstance(exc, Unavailable) else 'worker caption gagal.')
+        finally:
+            try:
+                if engine: engine.close()
+            except Exception: record.update(phase='UNAVAILABLE', reason='RECOVERY_FAILED: child caption belum berhenti.')
+            record.update(updated=time.monotonic()); save(root/'owner.json', record)
+
+
+def usage():
+    print('ai teks on/off : teks lokal dari audio aplikasi, bukan mic\nTanpa argumen: keadaan dan petunjuk. Bawaan OFF, tanpa autostart.\nBahasa otomatis, bukan terjemahan. Jendela 6 detik terakhir dapat direvisi.\nTidak menyimpan audio/transkrip; CPU 4 thread, bukan NPU.')
+
+
+def dictate(args):
+    # Explicit foreground utterance; shares the pinned ASR with captions, but
+    # records only the selected input. No continuous listener or transcript file.
+    if not args:
+        print('AI_DICTATION=MANUAL; ai dikte on: ucapkan selama 8 detik, hasil ke clipboard; Ctrl+C membatalkan.')
+        return 0
+    if args != ['on']:
+        raise Unavailable('gunakan ai dikte on; Ctrl+C untuk membatalkan.')
+    session()  # Clipboard must belong to a live local X session.
+    if MODEL.is_symlink() or not MODEL.is_file() or hashlib.sha256(MODEL.read_bytes()).hexdigest()!=MODEL_SHA:
+        raise Unavailable('model dikte/caption belum cocok; apply blueprint dahulu.')
+    selected=command('pactl','get-default-source')
+    sources=[n for n in graph() if n['type'].endswith(':Node')
+             and n.get('info',{}).get('props',{}).get('node.name')==selected
+             and n.get('info',{}).get('props',{}).get('media.class')=='Audio/Source']
+    if len(sources)!=1:
+        raise Unavailable('pilih mikrofon native/AI; monitor speaker bukan input dikte.')
+    expected=sources[0]['id']
+    root=Path(os.environ['XDG_RUNTIME_DIR'])/'arch-blueprint/ai-dikte'
+    for path in (root.parent.parent,root.parent,root,root/'lock'):
+        if path.is_symlink() or path.exists() and path.stat().st_uid!=os.getuid():
+            raise Unavailable('runtime dikte bukan milik operator.')
+    root.mkdir(parents=True,exist_ok=True,mode=0o700)
+    capture=decoder=None
+    with (root/'lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        try:
+            capture=child(['pw-record','--target',selected,'--properties',
+                '{node.name=blueprint_voice_typing node.dont-fallback=true node.dont-move=true media.role=Communication}',
+                '--rate',str(RATE),'--channels','1','--format','s16','--raw','-'])
+            def linked():
+                items=graph()
+                own=[n['id'] for n in items if n['type'].endswith(':Node')
+                     and n.get('info',{}).get('props',{}).get('node.name')=='blueprint_voice_typing'
+                     and str(n.get('info',{}).get('props',{}).get('application.process.id'))==str(capture.pid)]
+                return len(own)==1 and {n['info']['output-node-id'] for n in items
+                    if n['type'].endswith(':Link') and n.get('info',{}).get('input-node-id')==own[0]}=={expected}
+            end=time.monotonic()+3
+            while not linked():
+                if capture.poll() is not None or time.monotonic()>end:
+                    raise Unavailable('input dikte tidak terhubung ke mikrofon yang dipilih.')
+                time.sleep(.05)
+            print('AI_DICTATION=LISTENING (8 detik; lokal; Ctrl+C membatalkan)',flush=True)
+            try:
+                capture.communicate(timeout=8)
+                raise Unavailable('capture dikte berhenti sebelum selesai.')
+            except subprocess.TimeoutExpired:
+                if not linked():raise Unavailable('mikrofon berubah/hilang; clipboard dipertahankan.')
+                capture.terminate()
+                audio,_=capture.communicate(timeout=3)
+            audio=audio[:RATE*2*8]
+            if not audible(audio):raise Unavailable('tidak ada ucapan; clipboard dipertahankan.')
+            decoder=child(asr_args())
+            output,_=decoder.communicate(wav_bytes(audio),timeout=20)
+            if decoder.returncode or len(output)>16384:raise Unavailable('transkripsi dikte gagal.')
+            text=' '.join(output.decode('utf-8').split())
+            if not text:raise Unavailable('ucapan tidak dikenali; clipboard dipertahankan.')
+            subprocess.run(['xclip','-selection','clipboard'],input=text.encode(),check=True,
+                           stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=5)
+            actual=subprocess.run(['xclip','-selection','clipboard','-o'],capture_output=True,check=True,timeout=3).stdout
+            if actual!=text.encode():raise Unavailable('clipboard dikte belum cocok.')
+            print('AI_DICTATION=COPIED; tempel dengan shortcut aplikasi Anda.')
+            return 0
+        except KeyboardInterrupt:
+            print('AI_DICTATION=CANCELLED',file=sys.stderr)
+            return 130
+        finally:
+            terminate(capture);terminate(decoder)
+
+
+def run(args):
+    if args[:1]==['dikte']: return dictate(args[1:])
+    policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
+    if args==['on'] and policy.exists() and policy.read_text().strip() not in ('ai','off'):
+        raise Unavailable('pemulihan perangkat belum selesai; gunakan pc ai off atau pc ai.')
+
+    if args not in ([], ['on'], ['off']): usage(); return 2
+    value = os.environ.get('XDG_RUNTIME_DIR', '')
+    if not value.startswith('/'): raise Unavailable('XDG_RUNTIME_DIR tidak tersedia.')
+    root = Path(value)/'arch-blueprint/ai-teks'
+    for path in (Path(value), root.parent, root):
+        if path.is_symlink() or path.exists() and path.stat().st_uid != os.getuid(): raise Unavailable('runtime bukan milik operator.')
+    if not root.exists() and args != ['on']:
+        print('AI_CAPTIONS=OFF'); usage(); return 0
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if root.stat().st_mode & 0o077: raise Unavailable('runtime harus privat0700.')
+    if any((root/name).is_symlink() for name in ('api.lock','worker.lock','owner.json','owner.tmp','request.json','request.tmp')):
+        raise Unavailable('state runtime berupa symlink.')
+    with (root/'api.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        record = read(root/'owner.json')
+        if args == ['off']:
+            if alive(record):
+                fd = os.pidfd_open(record['pid'])
+                try:
+                    if not alive(record): raise Unavailable('identitas worker berubah.')
+                    signal.pidfd_send_signal(fd, signal.SIGTERM)
+                finally: os.close(fd)
+                for _ in range(120):
+                    if not alive(record): break
+                    time.sleep(.05)
+                else: raise Unavailable('worker caption belum berhenti; tidak SIGKILL.')
+            nodes = graph()
+            if any(n.get('info', {}).get('props', {}).get('node.name') == NODE for n in nodes):
+                raise Unavailable('stream caption masih ada; tidak menganggap OFF berhasil.')
+            current = read(root/'owner.json')
+            if current.get('phase') == 'UNAVAILABLE' and 'RECOVERY_FAILED' in current.get('reason',''):
+                raise Unavailable(current['reason'])
+            save(root/'owner.json', dict(phase='STOPPED'))
+            print('AI_CAPTIONS=OFF (capture, ASR, dan jendela dihentikan)'); return 0
+        if alive(record):
+            if record.get('session') != session(): raise Unavailable('worker milik sesi X11 lain; ai teks off dahulu.')
+            if record.get('phase') != 'READY' or time.monotonic()-record.get('updated',0) > 5:
+                raise Unavailable(record.get('reason','worker belum siap/tidak merespons.'))
+            if args == ['on'] and record.get('script_sha') != hashlib.sha256(Path(SCRIPT).read_bytes()).hexdigest():
+                raise Unavailable('versi worker berbeda; ai teks off dahulu.')
+            print('AI_CAPTIONS=ON (CPU; monitor output; bahasa otomatis)')
+            if not args: usage()
+            return 0
+        if not args:
+            if record.get('phase') not in (None,'STOPPED'): raise Unavailable(record.get('reason','worker hilang; ai teks off untuk recovery.'))
+            print('AI_CAPTIONS=OFF'); usage(); return 0
+        if record.get('phase') not in (None,'STOPPED'): raise Unavailable('owner lama belum dipulihkan; ai teks off dahulu.')
+        if not MODEL.is_file() or MODEL.is_symlink() or hashlib.sha256(MODEL.read_bytes()).hexdigest() != MODEL_SHA:
+            raise Unavailable('model caption belum cocok; apply/verify blueprint dahulu.')
+        command('whisper-cli','--version'); command('pw-record','--version')
+        if any(n.get('info', {}).get('props', {}).get('node.name') == NODE for n in graph()):
+            raise Unavailable('stream bernama sama sudah ada; tidak mengadopsinya.')
+        token = os.urandom(16).hex(); save(root/'request.json', dict(token=token, session=session()))
+        process = subprocess.Popen([sys.executable,SCRIPT,'_worker',str(root),token],
+            stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+        for _ in range(100):
+            current = read(root/'owner.json')
+            if current.get('token') == token and alive(current) and current.get('phase') == 'READY':
+                print('AI_CAPTIONS=ON (CPU; monitor output; bahasa otomatis)'); return 0
+            if process.poll() is not None: raise Unavailable(current.get('reason','worker caption gagal mulai.'))
+            time.sleep(.1)
+        process.terminate(); process.wait(timeout=5)
+        raise Unavailable('startup caption melewati batas waktu.')
+
+
+if __name__ == '__main__':
+    try:
+        if len(sys.argv) > 3 and sys.argv[1] == '_exec':
+            parent = int(sys.argv[2]); argv = sys.argv[3:]
+            if argv[0] not in ('pw-record','whisper-cli'): raise Unavailable('child tidak diizinkan.')
+            libc = ctypes.CDLL(None, use_errno=True)
+            if libc.prctl(1, signal.SIGTERM, 0, 0, 0) or os.getppid() != parent: raise Unavailable('parent hilang.')
+            os.execvp(argv[0], argv)
+        elif len(sys.argv) == 4 and sys.argv[1] == '_worker': worker(Path(sys.argv[2]),sys.argv[3])
+        else: sys.exit(run(sys.argv[1:]))
+    except (Unavailable,OSError,ValueError,KeyError,subprocess.SubprocessError) as exc:
+        print('UNAVAILABLE: '+str(exc),file=sys.stderr); sys.exit(1)
