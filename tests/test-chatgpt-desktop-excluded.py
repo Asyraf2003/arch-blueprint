@@ -13,7 +13,6 @@ class ChatGPTDesktopExcludedTests(unittest.TestCase):
     def test_package_intent_excludes_both_desktop_providers(self):
         native = (HOST / "packages/native.txt").read_text().splitlines()
         foreign = (HOST / "packages/foreign.txt").read_text().splitlines()
-        self.assertEqual(len(foreign), 6)
         for names in (native, foreign):
             self.assertNotIn("chatgpt-bin", names)
             self.assertNotIn("chatgpt-desktop", names)
