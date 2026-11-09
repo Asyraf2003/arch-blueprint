@@ -3,7 +3,8 @@
 set -euo pipefail
 inotifywait --monitor --recursive --quiet --format '%e' \
     --event close_write,create,delete,moved_to,moved_from \
-    -- "$HOME/Documents" "$HOME/Media" "$HOME/Downloads" |
+    -- "$HOME/media" "$HOME/music" "$HOME/pictures" "$HOME/documents" \
+       "$HOME/videos" "$HOME/downloads" "$HOME/templates" |
 while IFS= read -r event; do
     # Read events without logging file names; combine a short burst of edits.
     while IFS= read -r -t 5 event; do :; done

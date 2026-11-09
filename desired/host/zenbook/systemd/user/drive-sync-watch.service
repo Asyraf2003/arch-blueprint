@@ -1,5 +1,5 @@
 [Unit]
-Description=Watch Documents, Media and Downloads for prompt MYPC sync
+Description=Watch the seven selected lowercase folders for prompt MYPC sync
 Requisite=drive-sync.timer
 After=drive-sync.timer
 PartOf=drive-sync.timer

@@ -37,7 +37,7 @@ class RealBisync(unittest.TestCase):
         mypc.synchronize(self.home, self.state, initial=initial)
 
     def test_both_directions_conflicts_and_recoverable_deletions(self):
-        left, right = self.home / 'Documents', self.cloud / 'Documents'
+        left, right = self.home / 'documents', self.cloud / 'documents'
         (left / 'from-pc').write_text('pc')
         (right / 'from-drive').write_text('cloud')
         self.sync(initial=True)
@@ -59,17 +59,38 @@ class RealBisync(unittest.TestCase):
         (left / 'from-drive').unlink()
         self.sync()
         self.assertFalse((right / 'from-drive').exists())
-        backups = list((self.cloud / '.history/Documents').rglob('from-drive'))
+        backups = list((self.cloud / '.history/documents').rglob('from-drive'))
         self.assertTrue(backups)
         self.assertEqual(backups[0].read_text(), 'edited in cloud')
         (right / 'from-pc').unlink()
         self.sync()
         self.assertFalse((left / 'from-pc').exists())
-        self.assertTrue(list((self.state / 'history/Documents').rglob('from-pc')))
+        self.assertTrue(list((self.state / 'history/documents').rglob('from-pc')))
+
+    def test_exact_seven_lowercase_pairs_and_excluded_home_data(self):
+        expected = {'media', 'music', 'pictures', 'documents', 'videos', 'downloads', 'templates'}
+        self.assertEqual(set(mypc.FOLDERS), expected)
+        for name in expected:
+            (self.home / name / 'from-pc').write_text(name + ' pc fixture')
+            (self.cloud / name / 'from-drive').write_text(name + ' cloud fixture')
+        for name in ('projects', 'bin', 'vaultwarden-data', 'desktop', 'public'):
+            (self.home / name).mkdir()
+            (self.home / name / 'excluded').write_text('fictional excluded fixture')
+        legacy = self.state / 'Documents'
+        legacy.mkdir()
+        receipt = legacy / 'initialized.json'
+        receipt.write_text('legacy receipt retained')
+        self.sync(initial=True)
+        for name in expected:
+            self.assertEqual((self.cloud / name / 'from-pc').read_text(), name + ' pc fixture')
+            self.assertEqual((self.home / name / 'from-drive').read_text(), name + ' cloud fixture')
+        for name in ('projects', 'bin', 'vaultwarden-data', 'desktop', 'public', 'Documents'):
+            self.assertFalse((self.cloud / name).exists())
+        self.assertEqual(receipt.read_text(), 'legacy receipt retained')
 
     def test_missing_marker_stops_run_instead_of_reseeding(self):
         self.sync(initial=True)
-        left, right = self.home / 'Documents', self.cloud / 'Documents'
+        left, right = self.home / 'documents', self.cloud / 'documents'
         (right / 'keep').write_text('keep')
         (left / mypc.MARKER).unlink()
         with self.assertRaises(RuntimeError):
@@ -78,14 +99,14 @@ class RealBisync(unittest.TestCase):
         self.assertFalse((left / mypc.MARKER).exists())
 
     def test_missing_folder_blocks_all_pairs(self):
-        (self.home / 'Media').rmdir()
+        (self.home / 'templates').rmdir()
         with self.assertRaises(RuntimeError):
             self.sync(initial=True)
-        self.assertFalse((self.home / 'Documents' / mypc.MARKER).exists())
+        self.assertFalse((self.home / 'documents' / mypc.MARKER).exists())
 
     def test_missing_cloud_marker_aborts_without_deleting_local_data(self):
         self.sync(initial=True)
-        left, right = self.home / 'Documents', self.cloud / 'Documents'
+        left, right = self.home / 'documents', self.cloud / 'documents'
         (left / 'keep').write_text('local only')
         (right / mypc.MARKER).unlink()
         with self.assertRaises(subprocess.CalledProcessError):
@@ -94,7 +115,7 @@ class RealBisync(unittest.TestCase):
         self.assertFalse((right / mypc.MARKER).exists())
 
     def test_mass_deletion_guard_preserves_cloud_data(self):
-        left, right = self.home / 'Documents', self.cloud / 'Documents'
+        left, right = self.home / 'documents', self.cloud / 'documents'
         for number in range(5):
             (left / f'file{number}').write_text(str(number))
         self.sync(initial=True)
@@ -106,13 +127,13 @@ class RealBisync(unittest.TestCase):
 
     def test_init_is_not_an_automatic_resync_for_established_pairs(self):
         self.sync(initial=True)
-        (self.home / 'Documents' / 'new').write_text('wait for normal run')
+        (self.home / 'documents' / 'new').write_text('wait for normal run')
         self.sync(initial=True)
-        self.assertFalse((self.cloud / 'Documents' / 'new').exists())
+        self.assertFalse((self.cloud / 'documents' / 'new').exists())
 
     def test_wrong_state_identity_is_refused(self):
         self.sync(initial=True)
-        (self.state / 'Documents/initialized.json').write_text('{}')
+        (self.state / 'documents/initialized.json').write_text('{}')
         with self.assertRaises(RuntimeError):
             self.sync()
 
