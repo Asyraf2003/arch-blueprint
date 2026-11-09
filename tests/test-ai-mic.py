@@ -372,7 +372,13 @@ class Routing(unittest.TestCase):
         self.assertFalse(self.calls)
 
     def test_other_domains_are_unavailable(self):
-        with self.assertRaises(ai.Unavailable): ai.run(['speaker', 'on'])
+        with self.assertRaises(ai.Unavailable): ai.run(['npu', 'on'])
+
+    def test_speaker_dispatch_does_not_run_mic_state_machine(self):
+        with patch.object(ai,'speaker_run',return_value=0) as speaker:
+            self.assertEqual(ai.run(['speaker','on']),0)
+            speaker.assert_called_once_with(['on'])
+        self.assertFalse(self.calls)
 
     def test_missing_camera_provider_does_not_touch_audio(self):
         with patch.object(ai, 'CAMERA', self.root/'missing-camera'):
@@ -390,6 +396,16 @@ class Routing(unittest.TestCase):
             run.reset_mock()
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(ai.run(['kamera', 'stop']), 2)
+            run.assert_not_called()
+        self.assertFalse(self.calls)
+
+    def test_framing_dispatch_preserves_audio_and_rejects_internal_commands(self):
+        helper=self.root/'camera';helper.write_text('#!/bin/true\n');helper.chmod(0o755)
+        with patch.object(ai,'CAMERA',helper),patch.object(ai.subprocess,'run',return_value=SimpleNamespace(returncode=0)) as run:
+            self.assertEqual(ai.run(['bingkai','on']),0)
+            run.assert_called_once_with([str(helper),'bingkai','on'],check=False)
+            run.reset_mock()
+            with contextlib.redirect_stdout(io.StringIO()): self.assertEqual(ai.run(['bingkai','start']),2)
             run.assert_not_called()
         self.assertFalse(self.calls)
 
