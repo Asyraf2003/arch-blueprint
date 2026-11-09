@@ -55,6 +55,29 @@ class Audio(unittest.TestCase):
         mic['info']['props']['media.class']='Audio/Sink'
         with self.assertRaises(audio.Unavailable):audio.conflicts([mic])
 
+    def test_speaker_name_alone_is_not_permission_to_stack(self):
+        node=dict(type='PipeWire:Interface:Node',info={'props':{'media.class':'Audio/Sink','filter.smart':True,
+                    'node.name':'blueprint_speaker_ai','filter.smart.name':'blueprint_speaker_ai','client.id':91}})
+        with patch.dict(os.environ,XDG_RUNTIME_DIR=str(self.root)):
+            self.assertFalse(audio.known_speaker_filter([node],node))
+            with self.assertRaises(audio.Unavailable):audio.conflicts([node])
+
+    def test_speaker_allowance_requires_same_native_client_session_and_start(self):
+        root=self.root/'arch-blueprint/ai-speaker';root.mkdir(parents=True)
+        record=dict(pid=123,start='77',boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),cookie=111)
+        (root/'owner.json').write_text(json.dumps(record))
+        node=dict(type='PipeWire:Interface:Node',info={'props':{'media.class':'Audio/Sink','filter.smart':True,
+                  'node.name':'blueprint_speaker_ai','filter.smart.name':'blueprint_speaker_ai','client.id':91}})
+        client=dict(id=91,type='PipeWire:Interface:Client',info={'props':{'application.process.id':123}})
+        core=dict(type='PipeWire:Interface:Core',info={'cookie':111})
+        with patch.dict(os.environ,XDG_RUNTIME_DIR=str(self.root)):
+            for start,argv,allowed in [('77',['pipewire','-c',str(root/'filter.conf')],True),
+                                      ('78',['pipewire','-c',str(root/'filter.conf')],False),
+                                      ('77',['pipewire','-c','/foreign'],False)]:
+                with patch.object(audio,'process',return_value=(start,argv)):
+                    self.assertEqual(audio.known_speaker_filter([node,client,core],node),allowed)
+                    if allowed:audio.conflicts([node,client,core])
+
     def test_owner_cannot_signal_foreign_or_reused_process(self):
         argv=[sys.executable,str(Path(audio.__file__).resolve()),'--worker','/runtime','a'*32]
         r=dict(pid=55,start='123',argv=argv)
