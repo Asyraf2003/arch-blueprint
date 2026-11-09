@@ -197,61 +197,12 @@
     <action name="Execute"><command>~/bin/layar next</command></action>
   </keybind>
 
-  <!-- Observe Super for one bounded gesture; letters remain native keychains. -->
+  <!-- Retain the existing Super observer for PC mode arbitration.
+       Copilot + letter chords use direct Mod3 bindings below. Never add
+       W-S-0xc9 nested keychains: they trap shortcuts in a modal popup. -->
   <keybind key="Super_L W-Super_L Super_R W-Super_R">
     <action name="Execute"><command>~/bin/zenbook-shortcut _super</command></action>
   </keybind>
-  <keybind key="W-S-0xc9">
-    <keybind key="c W-S-c W-c S-c">
-      <action name="Execute"><command>~/bin/zenbook-shortcut kamera</command></action>
-    </keybind>
-    <keybind key="a W-S-a W-a S-a">
-      <action name="Execute"><command>~/bin/zenbook-shortcut audio</command></action>
-    </keybind>
-    <keybind key="t W-S-t W-t S-t">
-      <action name="Execute"><command>~/bin/zenbook-shortcut teks</command></action>
-    </keybind>
-    <keybind key="w W-S-w W-w S-w">
-      <action name="Execute"><command>~/bin/zenbook-shortcut wallpaper</command></action>
-    </keybind>
-    <keybind key="b W-S-b W-b S-b">
-      <action name="Execute"><command>~/bin/zenbook-shortcut bluetooth</command></action>
-    </keybind>
-    <keybind key="r W-S-r W-r S-r">
-      <action name="Execute"><command>~/bin/zenbook-shortcut baca</command></action>
-    </keybind>
-    <keybind key="g W-S-g W-g S-g">
-      <action name="Execute"><command>~/bin/zenbook-shortcut sync</command></action>
-    </keybind>
-    <keybind key="h W-S-h W-h S-h">
-      <action name="Execute"><command>~/bin/zenbook-shortcut hp</command></action>
-    </keybind>
-    <keybind key="j W-S-j W-j S-j">
-      <action name="Execute"><command>~/bin/zenbook-shortcut hotspot</command></action>
-    </keybind>
-    <keybind key="m W-S-m W-m S-m">
-      <action name="Execute"><command>~/bin/zenbook-shortcut malam</command></action>
-    </keybind>
-    <keybind key="s W-S-s W-s S-s">
-      <action name="Execute"><command>~/bin/zenbook-shortcut server</command></action>
-    </keybind>
-    <keybind key="k W-S-k W-k S-k">
-      <action name="Execute"><command>~/bin/zenbook-shortcut kbd</command></action>
-    </keybind>
-    <keybind key="f W-S-f W-f S-f">
-      <action name="Execute"><command>~/bin/zenbook-shortcut fokus</command></action>
-    </keybind>
-    <keybind key="v W-S-v W-v S-v">
-      <action name="Execute"><command>~/bin/zenbook-shortcut vpn</command></action>
-    </keybind>
-    <!-- Commit only if physical Super remains after Copilot releases. -->
-    <keybind key="W-0xc9">
-      <action name="Execute"><command>~/bin/zenbook-shortcut pc</command></action>
-    </keybind>
-  </keybind>
-  <!-- A commit arriving after a letter completed is deliberately harmless. -->
-  <keybind key="W-0xc9"><action name="BreakChroot"/></keybind>
-
   <!-- Keybindings for desktop switching -->
   <keybind key="C-A-Left">
     <action name="GoToDesktop"><to>left</to><wrap>no</wrap></action>
@@ -623,6 +574,27 @@
     <action name="Execute"><command>~/bin/zenbook-shortcut vpn</command></action>
   </keybind>
   <!-- Native capability additions; existing operator bindings stay authoritative. -->
+  <keybind key="W-u">
+    <action name="Execute"><command>xfce4-accessibility-settings</command></action>
+  </keybind>
+  <keybind key="W-C-Return">
+    <action name="Execute"><command>orca --replace</command></action>
+  </keybind>
+  <keybind key="W-C-o">
+    <action name="Execute"><command>onboard</command></action>
+  </keybind>
+  <keybind key="W-plus">
+    <action name="Execute"><command>kmag</command></action>
+  </keybind>
+  <keybind key="W-C-q">
+    <action name="Execute"><command>remmina</command></action>
+  </keybind>
+  <keybind key="W-n">
+    <action name="Execute"><command>dunstctl history-pop</command></action>
+  </keybind>
+  <keybind key="W-S-n">
+    <action name="Execute"><command>dunstctl set-paused toggle</command></action>
+  </keybind>
   <keybind key="W-space">
     <action name="Execute"><command>rofi -show drun</command></action>
   </keybind>
@@ -634,9 +606,6 @@
   </keybind>
   <keybind key="W-v">
     <action name="Execute"><command>copyq toggle</command></action>
-  </keybind>
-  <keybind key="W-l">
-    <action name="Execute"><command>i3lock --color=000000</command></action>
   </keybind>
   <keybind key="C-S-Escape">
     <action name="Execute"><command>alacritty -e htop</command></action>
