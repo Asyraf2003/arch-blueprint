@@ -622,6 +622,34 @@
   <keybind key="W-S-Mod3-v">
     <action name="Execute"><command>~/bin/zenbook-shortcut vpn</command></action>
   </keybind>
+  <!-- Native capability additions; existing operator bindings stay authoritative. -->
+  <keybind key="W-space">
+    <action name="Execute"><command>rofi -show drun</command></action>
+  </keybind>
+  <keybind key="W-e">
+    <action name="Execute"><command>thunar</command></action>
+  </keybind>
+  <keybind key="W-i">
+    <action name="Execute"><command>xfce4-settings-manager</command></action>
+  </keybind>
+  <keybind key="W-v">
+    <action name="Execute"><command>copyq toggle</command></action>
+  </keybind>
+  <keybind key="W-l">
+    <action name="Execute"><command>i3lock --color=000000</command></action>
+  </keybind>
+  <keybind key="C-S-Escape">
+    <action name="Execute"><command>alacritty -e htop</command></action>
+  </keybind>
+  <keybind key="W-S-s">
+    <action name="Execute"><command>~/bin/ss region</command></action>
+  </keybind>
+  <keybind key="W-k">
+    <action name="Execute"><command>~/bin/cast on</command></action>
+  </keybind>
+  <keybind key="W-p">
+    <action name="Execute"><command>~/bin/layar next</command></action>
+  </keybind>
 </keyboard>
 
 <mouse>
