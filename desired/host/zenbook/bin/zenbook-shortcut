@@ -216,7 +216,14 @@ def bluetooth():
     return values[0]=='yes'
 
 
+def proton_connected():
+    output=call(BIN/'vpn','status',query=True)
+    values=re.findall(r'^VPN=(ON|OFF)$',output,re.M)
+    if len(values)!=1: raise Unavailable('status helper VPN tidak dikenali.')
+    return values[0]=='ON'
+
 def states(domain):
+    if domain=='vpn': return [proton_connected()]
     if domain=='wallpaper': return [wallpaper()]
     if domain=='bluetooth': return [bluetooth()]
     if domain=='server': return [units(('mariadb.service','php-fpm.service','nginx.service'))]
@@ -225,6 +232,14 @@ def states(domain):
 
 
 def toggle(domain):
+    if domain=='vpn':
+        result=call(BIN/'vpn','toggle',limit=140)
+        values=re.findall(r'^VPN=(ON|OFF)$',result,re.M)
+        if len(values)!=1 or proton_connected()!=(values[0]=='ON'):
+            raise Unavailable('perubahan Proton VPN belum terverifikasi.')
+        message='Proton VPN '+values[0]
+        print(message); notify(message)
+        return
     if domain=='wallpaper':
         # wp cycle owns the same flock as explicit PC wp on/off, so they cannot race.
         result=call(BIN/'wp','cycle')
@@ -281,7 +296,6 @@ def run(args):
         try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:
             notify('Kontrol sebelumnya masih berjalan'); return 0
-        if domain=='vpn': raise Unavailable('VPN belum dikonfigurasi; shortcut V disiapkan. Tailscale tetap.')
         if domain=='pc':
             text=call(BIN/'pc','_toggle')
             values=re.findall(r'^PC_SHORTCUT_MODE=(ai|off)\s*$',text,re.M)
