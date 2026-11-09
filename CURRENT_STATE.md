@@ -10,18 +10,38 @@
 - AUTHORITY: sections below the historical divider describe the PREVIOUS install;
   reuse as intent/reference, never as runtime GREEN on this installation. Current
   manifests override old counts. Repository /home/asyraf/arch-blueprint is canonical.
-- LIVE INTERRUPT9NOV08:51+07: all three local MYPC folders Documents/Media/
-  Downloads are now ABSENT (not symlinks). Their earlier transfer proof below
-  remains historical; current Drive sync is NOT GREEN. Timer/watcher remain
-  active, but the worker fails its missing-directory guard before transfer.
-  Do not recreate directories or resync automatically: operator was asked whether
-  they were relocated or should be restored from MYPC; answer pending. This
-  guard prevents missing local data from becoming cloud deletion. No live
-  service settings or folders were changed during the battery question.
-  Vault is running: native docker stats0.00% CPU/~55.77MiB at the sample. A12s
-  CPU delta observed tailscaled0.809%, dockerd0.046%, local watcher0.0% of one
-  core. Battery sample8.205W discharge/67.020Wh full is whole-system power,
-  NOT per-service attribution. No controlled ON/OFF battery comparison run.
+- LOWERCASE MYPC DECISION9NOV: operator clarified the apparent missing-folder
+  interruption: home folders were renamed to lowercase. Sync ONLY media, music,
+  pictures, documents, videos, downloads and templates, both ways. Other home
+  directories (including projects/bin/arch-blueprint/go/vaultwarden-data and
+  desktop/public) are outside this scope. This supersedes the original3-folder
+  capitalized selection and resolves the pending folder-location question.
+  Native XDG preferences now use the operator's lowercase desktop/downloads/
+  templates/public/documents/music/pictures/videos/projects paths; projects is
+  an existing preference, not an additional sync target. Setup records/installs
+  this canonical file and the new helpers/units. Native xdg-user-dir readback PASS.
+  Drive root MYPC keeps its exact existing ID. Renamed3 children IN PLACE with
+  IDs preserved; added music/pictures/videos/templates and read back all7.
+  Folder ID mapping: docs16. Old capitalized receipts/listings remain retained;
+  transition snapshot before-lowercase-seven-20261109T020020Z under MYPC state
+  contains old3 pair states, XDG preferences and before/after Drive metadata.
+  Changed endpoint names require explicitly initialized new lowercase pairs;
+  normal runs still never auto-resync. Native7-pair init PASS09:05:28+07;
+  Drive connector observed the access marker in each of the7 children.
+  Eight real-rclone isolated tests PASS, including bidirectional data on every
+  selected pair, excluded home data, legacy-state retention and the existing
+  marker/deletion/history/init guards. Missing LAST selected folder also stops
+  all pairs before marker writes. Previous13 unchanged Xauth/Tailscale/backup
+  tests reused,21 relevant isolated tests total. Normal native run PASS09:06:39+07,
+  Result=success/ExecMainStatus0; timer and recursive watcher active again.
+  Canonical/live helper, watcher, units and XDG config are the new seven-folder
+  scope. Installer backup install.xW3wVJ. Publication: Issue361/PR362.
+- BOUNDED POWER OBSERVATION9NOV08:51+07: native docker stats0.00% CPU/~55.77MiB
+  for idle Vault. A12s CPU delta observed tailscaled0.809%, dockerd0.046%, local
+  watcher0.0% of one core while Drive was blocked on the earlier path mismatch.
+  Battery sample8.205W discharge/67.020Wh full is whole-system power, not
+  per-service attribution. No controlled ON/OFF battery comparison was run;
+  no battery/scheduling policy change was requested or applied in that question.
 - IDENTITY: UID/GID1000:1000, wheel, usable password; sudo canonical NOPASSWD
   root:root0440 and visudo/native sudo PASS. Old later wheel PASSWD drop-in
   overrode it; now retired with backup. Native hostname/static readback now
@@ -108,7 +128,7 @@
   Operator later clarified that Vaultwarden access uses Tailscale, not merely
   localhost. This supersedes the temporary localhost/Caddy HTTPS adapter;
   the final native Tailscale path now passed as recorded below.
-- MYPC FACT: root1b95ayLXQ00VqYEUof1VO0TElfQFQTTf0 and its3 children were
+- ORIGINAL8NOV MYPC FACT (naming superseded above): root1b95ayLXQ00VqYEUof1VO0TElfQFQTTf0 and its3 children were
   created/read back through Drive. Exact IDs in docs16. User helper and existing
   service/timer/ds materialized; local3 folders exist. File proof PASS; backup
   ~/.local/state/arch-blueprint/mypc-sync/install.BtjBXW. Latest helper receipt
@@ -127,7 +147,7 @@
   New service invokes ~/.local/bin/mypc-sync as user; old root uploader is no
   longer its dependency. Bisync keeps local persistent listings, access markers,
   50% deletion guard, conflict copies and both-side history. No automatic resync.
-- MYPC PROOF:7 real-rclone isolated-local-provider tests PASS: create/update both
+- ORIGINAL8NOV MYPC PROOF:7 real-rclone isolated-local-provider tests PASS: create/update both
   ways, conflicts retain both contents, deletes both ways retain history,
   local/cloud marker absence stops work, missing folder stops all pairs,
   mass-deletion guard, init skip and wrong-state rejection. Log:
@@ -269,9 +289,7 @@
   retire during2026; upstream Drive docs confirm. Current OAuth/service work.
   A personal Google Cloud OAuth client is a separate credential setup required
   for long-term continuity; no invented/reused third-party client secret.
-- NEXT VALID STEP: resolve the missing-folder intent above before restoring MYPC
-  scheduling to GREEN; preserve its deletion guard/listings and cloud data.
-  Then resume prior full-recovery checkpoint: normal startup/physical-device
+- NEXT VALID STEP: resume prior full-recovery checkpoint: normal startup/physical-device
   acceptance, missing provider source review, SSH credential recovery and
   separately gated boot/security closure. Operator client uses original restored
   account at private SERVER_URL under Self-hosted; do not create an empty one.
