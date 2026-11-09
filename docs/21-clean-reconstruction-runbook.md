@@ -250,7 +250,8 @@ Materialize:
   `bash scripts/setup-mypc-sync.sh`.
 
 The operator selected a new ordinary Drive `MYPC` and two-way synchronization
-of `Documents`, `Media`, and `Downloads` on 8 November 2026. The new service runs
+of `media`, `music`, `pictures`, `documents`, `videos`, `downloads`, and
+`templates` (the operator expanded the initial three-folder scope on9November2026). The new service runs
 as the user; it does not use the old root whole-home upload or its credentials.
 Complete the dedicated Google OAuth flow and initial bisync on the host before
 starting its timer. Follow the exact folder ID and state/history procedure in
