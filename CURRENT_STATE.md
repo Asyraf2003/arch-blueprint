@@ -10,6 +10,18 @@
 - AUTHORITY: sections below the historical divider describe the PREVIOUS install;
   reuse as intent/reference, never as runtime GREEN on this installation. Current
   manifests override old counts. Repository /home/asyraf/arch-blueprint is canonical.
+- LIVE INTERRUPT9NOV08:51+07: all three local MYPC folders Documents/Media/
+  Downloads are now ABSENT (not symlinks). Their earlier transfer proof below
+  remains historical; current Drive sync is NOT GREEN. Timer/watcher remain
+  active, but the worker fails its missing-directory guard before transfer.
+  Do not recreate directories or resync automatically: operator was asked whether
+  they were relocated or should be restored from MYPC; answer pending. This
+  guard prevents missing local data from becoming cloud deletion. No live
+  service settings or folders were changed during the battery question.
+  Vault is running: native docker stats0.00% CPU/~55.77MiB at the sample. A12s
+  CPU delta observed tailscaled0.809%, dockerd0.046%, local watcher0.0% of one
+  core. Battery sample8.205W discharge/67.020Wh full is whole-system power,
+  NOT per-service attribution. No controlled ON/OFF battery comparison run.
 - IDENTITY: UID/GID1000:1000, wheel, usable password; sudo canonical NOPASSWD
   root:root0440 and visudo/native sudo PASS. Old later wheel PASSWD drop-in
   overrode it; now retired with backup. Native hostname/static readback now
@@ -257,7 +269,9 @@
   retire during2026; upstream Drive docs confirm. Current OAuth/service work.
   A personal Google Cloud OAuth client is a separate credential setup required
   for long-term continuity; no invented/reused third-party client secret.
-- NEXT VALID STEP: resume prior full-recovery checkpoint: normal startup/physical-device
+- NEXT VALID STEP: resolve the missing-folder intent above before restoring MYPC
+  scheduling to GREEN; preserve its deletion guard/listings and cloud data.
+  Then resume prior full-recovery checkpoint: normal startup/physical-device
   acceptance, missing provider source review, SSH credential recovery and
   separately gated boot/security closure. Operator client uses original restored
   account at private SERVER_URL under Self-hosted; do not create an empty one.
