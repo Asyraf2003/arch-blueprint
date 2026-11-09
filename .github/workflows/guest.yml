@@ -16,6 +16,7 @@ jobs:
           python3 tests/test-guest.py
           python3 tests/test-zenbook-cli.py
           python3 tests/test-proton-shortcut.py
+          python3 tests/test-vpn.py
           python3 tests/test-wallpaper-deploy.py
           python3 tests/test-zenbook-osd.py
           python3 tests/test-zenbook-kbd-osd-watcher.py
