@@ -1,17 +1,27 @@
 # MYPC Google Drive synchronization
 
-Operator decision, 8 November 2026: create a **new MYPC**, containing Documents,
-Media and Downloads, and synchronize changes in **both directions**. This replaces
-the active service's previous whole-home encrypted upload policy.
+Operator decision,9November2026: use lowercase local folder names and sync
+**only** `media`, `music`, `pictures`, `documents`, `videos`, `downloads`, and
+`templates`, in **both directions**. This supersedes the initial8November
+three-folder/capitalized layout.
 
-The new [MYPC folder](https://drive.google.com/drive/folders/1b95ayLXQ00VqYEUof1VO0TElfQFQTTf0)
-was created through Google Drive and its three direct children read back:
+The dedicated [MYPC folder](https://drive.google.com/drive/folders/1b95ayLXQ00VqYEUof1VO0TElfQFQTTf0)
+retains its existing root identity. Its seven selected children were read back:
 
 | Local directory | MYPC child | Drive ID |
 | --- | --- | --- |
-| `~/Documents` | Documents | `1Vkp6T9XiLUGLSXL796Y5b71gvFfofRzm` |
-| `~/Media` | Media | `1qnac2hzPSUxdNxLj9U5CF_W5R8vSmvMi` |
-| `~/Downloads` | Downloads | `1FYg4zkkWA7FjZlJ7f_z7ndfkeigHK4uH` |
+| `~/media` | media | `1qnac2hzPSUxdNxLj9U5CF_W5R8vSmvMi` |
+| `~/music` | music | `12sFuHd3e0BhizWlHotQDtA283j5IKfjO` |
+| `~/pictures` | pictures | `1Mc4EX3163_41TmhD-67VY-4Qae0A-G6v` |
+| `~/documents` | documents | `1Vkp6T9XiLUGLSXL796Y5b71gvFfofRzm` |
+| `~/videos` | videos | `1RUCe2jzp6Chz1xDDQ4pU1X0UkwOkpRWO` |
+| `~/downloads` | downloads | `1FYg4zkkWA7FjZlJ7f_z7ndfkeigHK4uH` |
+| `~/templates` | templates | `1LEk6BmknUSU0lgar0ty1KNX6R99xp-IK` |
+
+The three original children were renamed in place, preserving their IDs and
+contents; four new children were created. `arch-blueprint`, `bin`, `projects`,
+`go`, `vaultwarden-data`, `desktop`, `public`, and other home paths are outside
+this sync scope. Hidden `.history` is retained backup bookkeeping.
 
 These are ordinary Drive files. The existing lowercase `mypc` and encrypted
 `ArchBackup` are separate data and have not been moved, renamed or erased.
@@ -38,10 +48,13 @@ Run the file-only installer:
 bash scripts/setup-mypc-sync.sh
 ```
 
-It supplies the helpers, ds and units, creates missing local directories, verifies
+It supplies the helpers, ds and units, creates missing selected local directories, verifies
 installed bytes, and retains previous files under
 `~/.local/state/arch-blueprint/mypc-sync/install.*`. It does not reload or activate
-the manager. It applies the startup entry with the existing guarded autostart
+the manager. It also installs the canonical lowercase native XDG user-directory
+preferences, including the existing projects preference, so applications use
+`documents`/`downloads`/etc. without adding those other paths to MYPC.
+It applies the startup entry with the existing guarded autostart
 pilot and receipt. When replacing an existing active job, stop its timer and service
 before installing. Native activation from the real host terminal is:
 
@@ -74,7 +87,7 @@ and keep the other as a numbered conflict copy. Replaced/deleted counterparts
 are retained under the local state `history/` and `MYPC/.history/`, with a unique
 UTC timestamp. No automatic pruning is configured.
 
-All three local paths must exist and must not be symlinks. Both sides need the
+All seven selected local paths must exist and must not be symlinks. Both sides need the
 `.mypc-access` file; normal runs do not recreate it. Bisync retains its 50-percent
 deletion limit and uses `--resilient --recover --max-lock 2m`. Failures remain
 nonzero; the helper never adds `--force` or automatic `--resync`. Native Google
@@ -121,3 +134,18 @@ OAuth/transfers passed. Create a personal Google Cloud OAuth client for long-ter
 continuity and reconnect this same remote; keep its client secret/token private
 and preserve the root ID and bisync listings. This is a credential follow-up,
 not permission to reset a working pair or silently resync it.
+
+## Lowercase migration
+
+Rclone listing identities include both endpoint paths. After the operator's
+local rename and matching Drive child rename, these are newly named pairs;
+explicit `mypc-sync init` establishes their initial unions/listings. Normal
+`run` never resyncs automatically. The old capitalized state directories and
+history remain retained, with a transition snapshot under
+`~/.local/state/arch-blueprint/mypc-sync/before-lowercase-seven-*`. That snapshot
+includes old listing receipts, XDG preferences and the before/after Drive IDs.
+It is not a reason to reset a working lowercase pair on subsequent runs.
+
+Eight isolated real-rclone tests cover the exact seven-folder bidirectional
+scope, excluded home data, legacy receipt retention, update/conflict/delete
+history, missing-marker/folder refusal, deletion limit and initialization guards.
