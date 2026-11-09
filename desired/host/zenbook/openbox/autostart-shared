@@ -15,8 +15,14 @@ thunar --daemon &
 
 # UM3406GA Copilot letter shortcuts use Mod3 in both desktop profiles.
 if command -v xmodmap >/dev/null 2>&1 && command -v openbox >/dev/null 2>&1; then
-    if ! xmodmap -pm | grep -Fq 'F23 (0xc9)'; then
-        xmodmap -e 'add mod3 = F23'
+    # The OEM Copilot key is keycode 201; its keysym can be XF86TouchpadOff
+    # instead of F23 under the live XKB layout. Match the keycode, not its label.
+    if ! xmodmap -pm | grep -Eq '^mod3[[:space:]].*\(0xc9\)'; then
+        if xmodmap -pke | grep -Eq '^keycode[[:space:]]+201[[:space:]]+=[[:space:]]+XF86TouchpadOff([[:space:]]|$)'; then
+            xmodmap -e 'add mod3 = XF86TouchpadOff'
+        elif xmodmap -pke | grep -Eq '^keycode[[:space:]]+201[[:space:]]+=[[:space:]]+F23([[:space:]]|$)'; then
+            xmodmap -e 'add mod3 = F23'
+        fi
     fi
     openbox --reconfigure
 fi
