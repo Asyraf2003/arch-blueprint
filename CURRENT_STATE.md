@@ -1,48 +1,71 @@
 # CURRENT_STATE — Personal Arch v2
 
-## ACTIVE operator interruption — 2026-11-10 04:55+07
+## ACTIVE boot/lock recovery — 2026-11-10 05:22+07
 
-- Operator reports boot-choice menu, repeated SSD passphrase and unexpected
-  centered verifying/wrong circle; questions what changed. Pause capability
-  expansion and close these behavior/access concerns first. Do not start X or
-  modify boot/LUKS/TPM while investigating. Original mission is still unfinished.
-- READ-ONLY FACT: loader.conf default frankenstein.conf, timeout5, editor no;
-  mtime8Nov17:25, before this capability mission. Boot entries dated8Nov17:25.
-  Current boot is10Nov04:49. LUKS root has only keyslot0 type luks2 and NO tokens;
-  SSD TPM auto-unlock is absent on this installation. Existing historical TPM
-  SSH-agent evidence is not SSD enrollment. Secure Boot is disabled. TPM2 device/
-  libraries and initramfs TPM2 token plugin are available. Enrolling a token and
-  changing boot menu remain the user's explicit boot/LUKS/TPM approval boundary.
-- VERIFIED regression: centered verifying/wrong is the newly added i3lock;
-  previous boot journal records auth failures and temporary pam_faillock after
-  three attempts at04:30. Another failure followed suspend at04:33. This is
-  Linux account authentication, separate from the SSD passphrase. Do not bypass
-  authentication or reset credentials/lockout as a cosmetic fix.
-- FIX DEPLOYED: removed only newly added xss-lock autostart from canonical and
-  /usr/local/libexec/arch-blueprint-openbox-shared, syntax/readback MATCH. Stopped
-  exact UID1000 xss-lock command using pidfd only after proving no i3lock active.
-  No running locker was killed/unlocked. Manual Win+L and CopyQ retained. Backup
-  ~/.local/state/arch-blueprint/capability-delivery/before-autolock-rollback-a2o9kx9n.
-- Earlier desktop additions ARE LIVE (supersedes prepared-not-live below):
-  RC pilot apply/post-apply PASS; backup rollback.pending.EBDdnN. Preserved live
-  accepted Copilot direct-Mod3 bindings; rejected old nested keychain regression.
-  CopyQ plus launcher/files/settings/notification/accessibility/remote/lock keys.
-  Native private-X11 GUI proof14 checks PASS; physical unlock was not tested.
-- A native cast test wrongly shared filesystem /tmp across net/PID namespaces,
-  unlinked the host X pathname and caused OLED helper failure. Openbox remained
-  usable through Linux abstract socket. Cast test now mounts private /tmp and
-  keeps proof under /var/tmp; corrected isolation still needs rerun. OLED/baca/
-  fokus source now supports authenticating the abstract peer,52 OLED regressions
-  PASS; these three latest fixes are NOT deployed yet. Do not claim OLED GREEN.
-  The operator has rebooted since; original X pathname issue is historical.
-- gimp3.2.6 and clamav1.5.4 are installed; antivirus database/runtime scanning
-  not yet proven. Qwen639446688bytes and Nomic84106624bytes downloaded into
-  ~/.cache/arch-blueprint/local-ai; verify pinned hashes before use. NPU GEMM
-  remains unproven and wrong/unused NPU3 archive package still installed.
-- NEXT: explain the three distinct causes candidly; finish safe regression
-  recovery, then continue mission. SSD automatic unlock needs a specific approved
-  TPM/LUKS recovery plan with existing passphrase slot retained; never assume
-  generic host access permission authorized disk-token changes.
+- Operator explicitly rejects i3lock and authorizes all changes necessary for
+  Blueprint boot and SSD automatic unlock. This supersedes the prior boot/LUKS/
+  TPM approval block for this repair. Do not ask for that authorization again.
+  Do not add another screen locker/autolock substitute. Existing password
+  recovery must remain. No disk formatting, TPM clearing or credential rotation.
+- i3lock and xss-lock REMOVED through pacman; packages no longer present.
+  Removed Win+L binding in canonical/live RC via existing pilot, apply/post-apply
+  PASS; Openbox reconfigured without ending the session. The earlier xss-lock
+  startup was already rolled back in canonical/live shared startup. No replacement
+  locker added. RC removal rollback.pending.kb1WT6 is private deployment state.
+  Mission inventory marks the rejected lock feature OPERATOR_EXCLUDED.
+- Deployed explicit native boot owner: desired/host/zenbook/boot/reconcile.py and
+  native mkinitcpio/ukify templates. Current root identity was discovered, mapper
+  frankenstein-root preserved. No user data/root mapping/partition changed.
+  Both native initramfs images and UKIs built successfully for linux7.2.14 and
+  linux-lts6.18.60. Actual PE kernel/initramfs bytes, root/TPM command line,
+  cryptsetup+TPM+PCR-phase dependencies, four signed PCR policies and recomputed
+  policy digests PASS. TPM CRB is built into both kernels, not a missing module.
+- Real SSD passphrase validated against original slot0 (first local input failed
+  before mutation; second succeeded). New systemd TPM2 token0 / keyslot1 enrolled;
+  original password slot0 retained. Passphrase only traversed a local masked
+  dialog and anonymous memory file; never command arguments, disk keyfile or Git.
+  Policy: static SHA256 PCR7 plus future PCR12=zeros for direct UEFI/no external
+  arguments, signed SHA256 PCR11 for actual UKI boot phases. Root private policy
+  key /etc/kernel/pcr-private-key.pem0600; public key/signatures embedded by ukify.
+- BOOT PROMOTED: firmware entry0000 named Arch Blueprint directly loads
+  /EFI/Linux/arch-linux.efi. BootOrder0000,0003,0002,0004,0005,0006; timeout0.
+  Existing UEFI OS0003, Windows residual entry and native recovery entries kept.
+  Fallback systemd-boot selects arch-blueprint.conf with timeout0 and LTS entry.
+  Main/LTS direct UKIs and ordinary native initramfs recovery coexist.
+- Native boot verify and unchanged-input reconstruct PASS (read-only replay,
+  no image rewrite). Five recovery/ownership regressions PASS. Real TPM fixture
+  four checks PASS on a TEMPORARY REGULAR-FILE volume: signed enrollment/unseal,
+  tampered signature refusal and original password recovery. No real-root format
+  or PCR reset/extension. Root policy enrollment configured for the NEXT boot;
+  actual direct boot / automatic root unlock remains UNVERIFIED until that boot.
+  No forced reboot. Do not report that a real unattended boot already passed.
+- Secure Boot remains OFF as inherited, firmware Setup Mode OFF, no sbctl keys.
+  TPM policy signatures are not a restored Secure Boot chain. Earlier pre-install
+  signed UKI/Secure Boot claims are historical; docs60/42 now distinguish this.
+  Do not enroll/replace firmware trust keys blindly or pretend Secure Boot ON.
+- Native private rollback: /var/lib/arch-blueprint/boot/before-1r0wrk3d includes
+  original config/firmware listing and root0600 LUKS header backup. Existing owner
+  receipt /var/lib/arch-blueprint/boot/current.json. Explicit boot rollback refuses
+  drift and restores files/firmware selection without overwriting a header or
+  wiping the password slot; its contract retains the added TPM token explicitly.
+- Earlier desktop additions are LIVE: launcher/clipboard/settings/notification/
+  accessibility/remote keys and CopyQ. Accepted direct-Mod3 Copilot bindings kept;
+  old nested keychain regression rejected. Lock startup/binding exceptions above
+  supersede prior prepared/live statements. No app preference acceptance claimed.
+- Remaining mission is NOT READY: NPU actual GEMM, local Qwen/Nomic integration,
+  feasible AI/accessibility/security/utility gaps, inventory reconciliation and
+  baseline lifecycle proof. Operator has rebooted twice since earlier evidence;
+  temporary logs/source clones under /tmp may be gone. Reuse permanent receipts.
+- Known baseline issue pending repair: old native cast test shared filesystem
+  /tmp across net/PID namespaces, unlinked an X pathname and interrupted OLED.
+  Openbox stayed usable through abstract socket; operator reboot superseded that
+  path issue. Test now mounts private /tmp and keeps proof in /var/tmp (rerun
+  pending). OLED/baca/fokus source abstract-peer fallback has52 OLED regressions
+  PASS but is not yet deployed. OLED fresh-session compositor conflict also needs
+  causal verification; never claim it GREEN from the earlier restoration alone.
+- NEXT: publish canonical boot/lock repair and its exact proof/limits; continue
+  authorized safe baseline repairs and capability mission. Actual boot proof is
+  the next voluntary operator reboot, not a new approval/acceptance round.
 
 
 ## ACTIVE Windows capability delivery — 2026-11-09 23:42+07
