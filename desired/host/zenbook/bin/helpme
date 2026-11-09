@@ -197,6 +197,17 @@ BATTERY
   bat full
     Set charge limit 100%.
 
+VPN / COPILOT + V
+  vpn on | vpn off
+    Hubungkan / putuskan Proton VPN Free melalui CLI.
+
+  vpn status
+    Baca status koneksi Proton (VPN=ON/OFF).
+
+  vpn toggle
+    Balikkan status, sama seperti tombol Copilot + V.
+    Tidak mematikan service Tailscale. Akses private network harus tetap diuji.
+
 BLUETOOTH
   bt status
     Lihat status Bluetooth.
