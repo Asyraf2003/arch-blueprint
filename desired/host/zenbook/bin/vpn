@@ -1,38 +1,43 @@
 #!/usr/bin/env python3
-"""Owner-only Proton VPN CLI control. Does not alter Tailscale or store secrets."""
+"""Proton WireGuard through NetworkManager; no Proton CLI or keyring required."""
 import fcntl
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
+
+
+PROFILE = 'proton-wg'
 
 
 class VPNError(Exception):
     pass
 
 
-def proton(action, timeout=15):
+def nmcli(*args, timeout=20):
     try:
         return subprocess.run(
-            ['protonvpn', action], stdin=subprocess.DEVNULL,
+            ['nmcli', *args], stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, timeout=timeout, env={**os.environ, 'LC_ALL': 'C'})
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise VPNError('protonvpn '+action+' gagal: '+str(exc)) from exc
+        raise VPNError('NetworkManager tidak tersedia: '+str(exc)) from exc
+
+
+def checked(*args, timeout=20):
+    result = nmcli(*args, timeout=timeout)
+    if result.returncode:
+        raise VPNError((result.stderr or result.stdout or 'nmcli gagal').strip()[:300])
+    return result.stdout.strip()
 
 
 def status():
-    result = proton('status')
-    output = (result.stdout or '') + '\n' + (result.stderr or '')
-    # CLI 1.0.x can emit "Disconnected." with an unsuccessful exit status.
-    # Only treat exact, recognized status lines as authoritative.
-    states = re.findall(r'^Status:\s*(Connected|Disconnected)\s*$', output, re.M)
-    if not states and re.fullmatch(r'\s*Disconnected\.\s*', output):
-        states = ['Disconnected']
-    if len(states) != 1:
-        raise VPNError('status Proton VPN tidak dikenali; jalankan protonvpn status.')
-    return states[0] == 'Connected'
+    # Refuse nonexistent/incorrect profiles; never toggle an unrelated connection.
+    profiles = checked('-t', '-f', 'NAME,TYPE', 'connection', 'show').splitlines()
+    if profiles.count(PROFILE+':wireguard') != 1:
+        raise VPNError('profil WireGuard proton-wg tidak ditemukan atau ambigu.')
+    active = checked('-t', '-f', 'NAME,TYPE', 'connection', 'show', '--active').splitlines()
+    return PROFILE+':wireguard' in active
 
 
 def output(state):
@@ -44,10 +49,9 @@ def change(target):
     if current == target:
         output(target)
         return
-    operation = 'connect' if target else 'disconnect'
-    result = proton(operation, timeout=120)
-    # A CLI disconnect may report a nonzero exit despite actually disconnecting.
-    # Readback must match the requested state before claiming success.
+    operation = 'up' if target else 'down'
+    result = nmcli('--wait', '60', 'connection', operation, 'id', PROFILE, timeout=75)
+    # Always verify NetworkManager's resulting state, even after a failed action.
     actual = status()
     if actual != target:
         detail = ((result.stderr or '') + ' ' + (result.stdout or '')).strip()
