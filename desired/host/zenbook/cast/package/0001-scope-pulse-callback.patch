@@ -1,0 +1,43 @@
+From 9512cac8197e66ea6ee8eccbdf67b54ef4b03a76 Mon Sep 17 00:00:00 2001
+From: Dark Dragon <darkdragon-001@web.de>
+Date: Wed, 20 May 2026 19:11:32 +0000
+Subject: [PATCH] Add new scope for case when using g_autofree
+
+Otherwise, the autofree pointer is freed even in a different case which leads to a double free error.
+---
+ src/nd-pulseaudio.c | 22 ++++++++++++----------
+ 1 file changed, 12 insertions(+), 10 deletions(-)
+
+diff --git a/src/nd-pulseaudio.c b/src/nd-pulseaudio.c
+index a258a8f..2b29417 100644
+--- a/src/nd-pulseaudio.c
++++ b/src/nd-pulseaudio.c
+@@ -264,16 +264,18 @@ nd_pulseaudio_state_cb (pa_context *context,
+       break;
+ 
+     case PA_CONTEXT_READY:
+-      if (!self->init_task)
+-        return;
+-
+-      g_debug ("NdPulseaudio: Querying sink info by name");
+-      g_autofree gchar *sink_name = g_strdup_printf (ND_PA_SINK "_%.8s", self->uuid);
+-      self->operation = pa_context_get_sink_info_by_name (self->context,
+-                                                          sink_name,
+-                                                          on_pa_nd_sink_got_info,
+-                                                          self);
+-      break;
++      {
++        if (!self->init_task)
++          return;
++
++        g_debug ("NdPulseaudio: Querying sink info by name");
++        g_autofree gchar *sink_name = g_strdup_printf (ND_PA_SINK "_%.8s", self->uuid);
++        self->operation = pa_context_get_sink_info_by_name (self->context,
++                                                            sink_name,
++                                                            on_pa_nd_sink_got_info,
++                                                            self);
++        break;
++      }
+ 
+     case PA_CONTEXT_FAILED:
+     case PA_CONTEXT_TERMINATED:
