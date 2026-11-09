@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mock-only Proton VPN shortcut regression tests; never changes host routing."""
+"""Mock-only Copilot VPN dispatcher tests; never changes routing."""
 import contextlib
 import io
 from pathlib import Path
@@ -15,76 +15,71 @@ UNAVAILABLE = MODULE['Unavailable']
 
 
 class ProtonShortcutTests(unittest.TestCase):
-    def setup_provider(self, initial, status_override=None, stay_put=False, fail_action=False):
-        state = {'connected': initial}
-        calls = []
-        notifications = []
-        def provider(*args, query=False, limit=None):
-            calls.append((args, query, limit))
-            self.assertEqual(args[0], 'protonvpn')
+    def provider(self, initially_connected, fail=False, mismatch=False, malformed=False):
+        state = {'on': initially_connected}
+        events = []
+        notes = []
+        def mock(*args, query=False, limit=None):
+            self.assertEqual(Path(args[0]).name, 'vpn')
+            events.append((args[1], query, limit))
             if args[1] == 'status':
-                self.assertTrue(query)
-                return status_override if status_override is not None else ('Status: Connected' if state['connected'] else 'Status: Disconnected')
-            self.assertIn(args[1], ('connect', 'disconnect'))
-            self.assertEqual(limit, 120)
-            if fail_action:
-                raise UNAVAILABLE('mock Proton connection failure')
-            if not stay_put:
-                state['connected'] = args[1] == 'connect'
-            return ''
-        return state, calls, notifications, provider
+                return 'VPN='+('ON' if state['on'] else 'OFF')
+            if args[1] == 'toggle':
+                if fail:
+                    raise UNAVAILABLE('mock provider failed')
+                if not mismatch:
+                    state['on'] = not state['on']
+                return 'BROKEN' if malformed else 'VPN='+('ON' if not initially_connected else 'OFF')
+            raise AssertionError(args)
+        return state, events, notes, mock
 
-    def test_connect_when_disconnected(self):
-        state, calls, messages, provider = self.setup_provider(False)
-        with patch.dict(TOGGLE.__globals__, {'call': provider, 'notify': messages.append}):
-            with contextlib.redirect_stdout(io.StringIO()) as stdout:
+    def check_toggle(self, initial, expected):
+        state, events, notes, mock = self.provider(initial)
+        with patch.dict(TOGGLE.__globals__, {'call': mock, 'notify': notes.append}):
+            with contextlib.redirect_stdout(io.StringIO()) as result:
                 TOGGLE('vpn')
-        self.assertTrue(state['connected'])
-        self.assertEqual([item[0][1] for item in calls], ['status', 'connect', 'status'])
-        self.assertEqual(stdout.getvalue().strip(), 'Proton VPN ON')
-        self.assertEqual(messages, ['Proton VPN ON'])
+        self.assertEqual(state['on'], expected)
+        self.assertEqual([x[0] for x in events], ['toggle', 'status'])
+        self.assertEqual(events[0][2], 140)
+        self.assertTrue(events[1][1])
+        self.assertEqual(result.getvalue().strip(), 'Proton VPN '+('ON' if expected else 'OFF'))
+        self.assertEqual(notes, ['Proton VPN '+('ON' if expected else 'OFF')])
 
-    def test_disconnect_when_connected(self):
-        state, calls, messages, provider = self.setup_provider(True)
-        with patch.dict(TOGGLE.__globals__, {'call': provider, 'notify': messages.append}):
-            with contextlib.redirect_stdout(io.StringIO()) as stdout:
-                TOGGLE('vpn')
-        self.assertFalse(state['connected'])
-        self.assertEqual([item[0][1] for item in calls], ['status', 'disconnect', 'status'])
-        self.assertEqual(stdout.getvalue().strip(), 'Proton VPN OFF')
-        self.assertEqual(messages, ['Proton VPN OFF'])
+    def test_connect_from_off(self):
+        self.check_toggle(False, True)
 
-    def test_status_only_never_changes_network(self):
-        state, calls, messages, provider = self.setup_provider(True)
-        with patch.dict(TOGGLE.__globals__, {'call': provider, 'notify': messages.append}):
+    def test_disconnect_from_on(self):
+        self.check_toggle(True, False)
+
+    def test_readonly_status(self):
+        state, events, notes, mock = self.provider(True)
+        with patch.dict(STATES.__globals__, {'call': mock}):
             self.assertEqual(STATES('vpn'), [True])
-        self.assertTrue(state['connected'])
-        self.assertEqual([x[0][1] for x in calls], ['status'])
-        self.assertEqual(messages, [])
+        self.assertEqual([x[0] for x in events], ['status'])
+        self.assertEqual(notes, [])
 
-    def test_unknown_status_fails_closed(self):
-        state, calls, messages, provider = self.setup_provider(False, status_override='Status: Connecting')
-        with patch.dict(TOGGLE.__globals__, {'call': provider, 'notify': messages.append}):
+    def test_failed_toggle_not_reported_as_success(self):
+        state, events, notes, mock = self.provider(True, fail=True)
+        with patch.dict(TOGGLE.__globals__, {'call': mock, 'notify': notes.append}):
             with self.assertRaises(UNAVAILABLE):
                 TOGGLE('vpn')
-        self.assertEqual([x[0][1] for x in calls], ['status'])
-        self.assertEqual(messages, [])
+        self.assertEqual([x[0] for x in events], ['toggle'])
+        self.assertEqual(notes, [])
 
-    def test_failed_command_never_notifies_success(self):
-        state, calls, messages, provider = self.setup_provider(False, fail_action=True)
-        with patch.dict(TOGGLE.__globals__, {'call': provider, 'notify': messages.append}):
+    def test_mismatched_readback_fails(self):
+        state, events, notes, mock = self.provider(True, mismatch=True)
+        with patch.dict(TOGGLE.__globals__, {'call': mock, 'notify': notes.append}):
             with self.assertRaises(UNAVAILABLE):
                 TOGGLE('vpn')
-        self.assertEqual([x[0][1] for x in calls], ['status', 'connect'])
-        self.assertEqual(messages, [])
+        self.assertEqual([x[0] for x in events], ['toggle', 'status'])
+        self.assertEqual(notes, [])
 
-    def test_readback_mismatch_fails(self):
-        state, calls, messages, provider = self.setup_provider(False, stay_put=True)
-        with patch.dict(TOGGLE.__globals__, {'call': provider, 'notify': messages.append}):
+    def test_malformed_helper_output_fails(self):
+        state, events, notes, mock = self.provider(True, malformed=True)
+        with patch.dict(TOGGLE.__globals__, {'call': mock, 'notify': notes.append}):
             with self.assertRaises(UNAVAILABLE):
                 TOGGLE('vpn')
-        self.assertEqual([x[0][1] for x in calls], ['status', 'connect', 'status'])
-        self.assertEqual(messages, [])
+        self.assertEqual(notes, [])
 
 
 if __name__ == '__main__':
