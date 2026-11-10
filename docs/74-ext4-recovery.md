@@ -112,7 +112,11 @@ Blueprint yang relevan beserta rollback-nya; jangan reset checkout aktif.
 
 ## Integrasi update pc dan bukti
 
-`update-pc` menangkap CURRENT sebelum transaksi yay. EXIT trap menangkap lagi
+`update-pc` memakai `capture --before-update`: GREEN yang terakhir diamankan ke
+PREVIOUS-GREEN dan CURRENT ditandai belum terverifikasi **sebelum** transaksi yay,
+termasuk saat fingerprint belum berubah. Ini menjaga GREEN ketika listrik mati
+atau SIGKILL melewati EXIT trap. Setelah interupsi fatal, jalankan capture manual
+untuk mencatat keadaan paket terbaru. EXIT trap biasa menangkap lagi
 setelah sukses/gagal, termasuk transaksi parsial. Gagal capture awal menghentikan
 transaksi; gagal capture akhir menghasilkan status gagal. Tidak ada promosi GREEN
 otomatis. Cache paket kini dipertahankan seluruhnya tanpa pruning otomatis;
