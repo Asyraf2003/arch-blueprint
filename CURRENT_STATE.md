@@ -24,18 +24,23 @@
   Fresh-package plan found 916 missing archives in native/yay caches, so complete
   offline recovery is NOT proven. No private package listing or boot data published.
 - PR #368 is published as authenticated Liya (author/committer enliani01), with
-  one file per commit. The six published blobs matched local tested source.
-  Asyraf2003 requested the interruption fix above; review acceptance is pending.
+  one file per commit. Both six-file source revisions matched local tested hashes.
+  Asyraf2003 requested and then accepted the interruption fix after 19 tests PASS.
+  Source acceptance does not attest the running PC GREEN. Operator instructions
+  were added to helpme after source acceptance, preserving main's new screenshot
+  instructions. Integration state is tracked by PR #368; never infer deployment.
   Newer main b7708ef contains only screenshot changes outside these six paths.
-- Deployment/acceptance/merge pending. No real package transaction or boot write
+- Runtime deployment and initial target GREEN remain pending. No real package transaction or boot write
   performed. `~/bin/update-pc` remains unchanged. No full-system GREEN claim;
   target boot/config behavior must be proven before first GREEN attestation.
 - Native git fetch is blocked by github.com DNS in this execution environment;
   connected GitHub tools still provide authenticated publication/review. Do not
   change networking or claim the PC has fetched/deployed the remote commits.
-- NEXT: publish the reviewed interruption fix as authenticated Liya, integrate as
-  Asyraf2003 only after contract acceptance, verify main and bounded deployment.
-  Add operator help only after relevant proof/acceptance; do not start Domain 2 yet.
+- NEXT: finish PR integration as Asyraf2003, verify remote main identity/content,
+  then fetch main and perform bounded runtime deployment once native access works.
+  Preserve the dirty feature checkout. Do not start Domain 2 until this domain's
+  target verification/deployment gap is closed or the operator explicitly accepts
+  that limitation. Do not mark the initial PC manifest GREEN without its proof.
 
 ## ACTIVE recovery checkpoint — 2026-11-09 (post-Windows reinstall)
 
