@@ -57,7 +57,7 @@ class BaselineTests(unittest.TestCase):
             self.assertIn('zenbook-osd volume', rc)
             self.assertIn('secure-launch brave', rc)
             self.assertIn('zenbook-shortcut wallpaper', rc)
-            self.assertIn('flameshot full --clipboard', rc)
+            self.assertIn('flameshot full --path ~/pictures', rc)
             self.assertIn('flameshot gui', rc)
             self.assertNotIn('~/bin/ss', rc)
             self.assertNotIn('ss', policy['shared_scripts'])
