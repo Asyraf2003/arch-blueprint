@@ -28,6 +28,7 @@ efibootmgr
 exfatprogs
 fd
 feh
+flameshot
 fzf
 git
 github-cli
