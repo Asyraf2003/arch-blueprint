@@ -162,10 +162,10 @@ def locked(directory, repo):
         yield
 
 
-def capture(state, snapshot):
+def capture(state, snapshot, before_update=False):
     identity = digest(snapshot)
     current = state["CURRENT"]
-    if current and current["id"] == identity:
+    if current and current["id"] == identity and not before_update:
         return state
     previous = current if current and current["green"] else state["PREVIOUS-GREEN"]
     return {"schema": 1, "PREVIOUS-GREEN": previous,
@@ -233,7 +233,9 @@ def main():
     parser.add_argument("--state-dir", type=Path, default=Path(os.environ.get(
         "XDG_STATE_HOME", str(Path.home() / ".local/state"))) / "arch-blueprint/recovery")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("capture", help="record CURRENT; preserve the last verified generation")
+    recording = commands.add_parser("capture", help="record CURRENT; preserve the last verified generation")
+    recording.add_argument("--before-update", action="store_true",
+                           help="protect the last GREEN before a possibly interrupted transaction")
     commands.add_parser("status")
     green = commands.add_parser("mark-green", help="operator attestation after actual target proof")
     green.add_argument("--id", required=True)
@@ -248,7 +250,7 @@ def main():
         with locked(args.state_dir, args.repo):
             state = load(args.state_dir)
             if args.command == "capture":
-                state = capture(state, observe(args.repo))
+                state = capture(state, observe(args.repo), args.before_update)
                 atomic_json(args.state_dir / "state.json", state)
             elif args.command == "mark-green":
                 state = mark_green(state, args.id, observe(args.repo), args.proof)
