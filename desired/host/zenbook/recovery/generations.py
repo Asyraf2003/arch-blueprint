@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import tempfile
 
@@ -65,6 +66,25 @@ def git_identity(repo):
     return {"commit": head, "desired_tree": tree, "dirty": dirty}
 
 
+def boot_files(root=Path("/")):
+    """Hash fixed boot inputs only; denied access must never look like absence."""
+    paths = {root / path for path in BOOT_FILES}
+    paths.update((root / "boot/loader/entries").glob("*.conf"))
+    paths.update((root / "etc/mkinitcpio.d").glob("*.preset"))
+    files = {}
+    for path in sorted(paths):
+        key = str(path.relative_to(root))
+        try:
+            mode = path.lstat().st_mode
+            files[key] = ("symlink" if stat.S_ISLNK(mode) else
+                          file_hash(path) if stat.S_ISREG(mode) else "unsupported")
+        except FileNotFoundError:
+            files[key] = None
+        except PermissionError:
+            files[key] = "unreadable"
+    return files
+
+
 def observe(repo, root=Path("/")):
     lock = root / "var/lib/pacman/db.lck"
     if lock.exists():
@@ -83,17 +103,14 @@ def observe(repo, root=Path("/")):
     sources = {name: ("native" if name in native else
                      "aur-intent" if name in aur_intent else "foreign-unclassified")
                for name in installed}
-    paths = {root / path for path in BOOT_FILES}
-    paths.update((root / "boot/loader/entries").glob("*.conf"))
-    paths.update((root / "etc/mkinitcpio.d").glob("*.preset"))
-    files = {}
-    for path in sorted(paths):
-        key = str(path.relative_to(root))
+    files = boot_files(root)
+    if root == Path("/") and "unreadable" in files.values() and os.geteuid() != 0:
+        # Fixed read-only probe: no root state file, arbitrary path or boot mutation.
         try:
-            files[key] = ("symlink" if path.is_symlink() else
-                          file_hash(path) if path.is_file() else None)
-        except PermissionError:
-            files[key] = "unreadable"
+            files = json.loads(run("sudo", "-n", "/usr/bin/python3",
+                                   str(Path(__file__).resolve()), "_boot-files"))
+        except (OSError, Refused, ValueError):
+            pass  # Retain explicit unreadable markers; GREEN will be refused.
     boot = {"running_kernel": os.uname().release,
             "root_fstype": run("findmnt", "-n", "-o", "FSTYPE", "/").strip(),
             "files": files}
@@ -181,7 +198,7 @@ def mark_green(state, identity, snapshot, proof):
         raise Refused("uncommitted Blueprint cannot be GREEN")
     if snapshot["boot"]["root_fstype"] != "ext4":
         raise Refused("this recovery contract requires ext4")
-    if any(value in ("unreadable", "symlink") for value in snapshot["boot"]["files"].values()):
+    if any(value in ("unreadable", "symlink", "unsupported") for value in snapshot["boot"]["files"].values()):
         raise Refused("boot evidence incomplete")
     if proof.is_symlink() or not proof.is_file():
         raise Refused("regular operator proof file required")
@@ -237,6 +254,7 @@ def main():
     recording.add_argument("--before-update", action="store_true",
                            help="protect the last GREEN before a possibly interrupted transaction")
     commands.add_parser("status")
+    commands.add_parser("_boot-files", help="fixed read-only boot hash probe (root)")
     green = commands.add_parser("mark-green", help="operator attestation after actual target proof")
     green.add_argument("--id", required=True)
     green.add_argument("--proof", required=True, type=Path)
@@ -247,6 +265,11 @@ def main():
     recovery.add_argument("--output", type=Path, required=True, help="private JSON plan outside Git")
     args = parser.parse_args()
     try:
+        if args.command == "_boot-files":
+            if os.geteuid() != 0:
+                raise Refused("root is required for the fixed read-only boot probe")
+            print(json.dumps(boot_files(), sort_keys=True))
+            return 0
         with locked(args.state_dir, args.repo):
             state = load(args.state_dir)
             if args.command == "capture":
