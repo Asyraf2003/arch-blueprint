@@ -15,10 +15,16 @@ No inspected local script is owned by pacman.
 The following exact current scripts are required by already accepted desktop/session behavior and are promoted host-scoped for the first Zenbook reconstruction:
 
 - `~/.local/bin/secure-launch` → `desired/host/zenbook/bin/secure-launch`;
-- `~/bin/ss` → `desired/host/zenbook/bin/ss`;
 - `~/.local/bin/ds` → `desired/host/zenbook/bin/ds`.
 
 They remain host-scoped for the first clean reconstruction proof. Portable extraction is deferred until a concrete second-host requirement justifies it.
+
+### Screenshot migration (2026-11-10)
+
+- `Print`: `flameshot full --path ~/pictures`, automatic PNG save to the operator's lowercase pictures directory without Save As.
+- `Shift+Print`: `flameshot gui`, interactive region capture and annotation.
+- The old `~/bin/ss` script and `xfce4-screenshooter` are no longer desired reconstruction inputs.
+- `flameshot` is permitted for guest Openbox through `guest/features.json`. Live package/script cleanup and physical-key proof are separate from repository implementation.
 
 ### Provider/generated entries
 
@@ -119,7 +125,7 @@ Presence of excluded files on the current machine is historical state only. Clas
 ## Dependency notes
 
 - `secure-launch` depends on PAM services, `pamtester`, `rofi`, and application providers. This document owns the launcher payload, not those external boundaries.
-- `ss` depends on `xfce4-screenshooter`, already represented in the Zenbook package intent.
+- Screenshot shortcuts use the native `flameshot` package directly; `ss`/`xfce4-screenshooter` are retired from canonical desired state.
 - `ds` depends on user units `drive-sync.timer` and `drive-sync.service`. Promoting the wrapper does not declare those units GREEN; their service boundary remains separately owned.
 
 ### Kept payload dependency closure

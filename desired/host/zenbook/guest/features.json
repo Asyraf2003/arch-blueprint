@@ -1,6 +1,6 @@
 {
-  "shared_scripts": ["ss", "vol", "mic", "light", "bt", "wifi", "wp", "zenbook-osd", "zenbook-kbd-osd-watch", "zenbook-shortcut", "secure-launch"],
-  "shared_commands": ["alacritty", "thunar", "obs", "spotify-launcher", "rofi", "rofimoji", "wpctl", "brightnessctl", "playerctl", "systemctl"],
+  "shared_scripts": [ "vol", "mic", "light", "bt", "wifi", "wp", "zenbook-osd", "zenbook-kbd-osd-watch", "zenbook-shortcut", "secure-launch"],
+  "shared_commands": ["alacritty", "flameshot", "thunar", "obs", "spotify-launcher", "rofi", "rofimoji", "wpctl", "brightnessctl", "playerctl", "systemctl"],
   "shared_shortcut_domains": ["_super", "wallpaper", "bluetooth"],
   "private_shortcut_domains": {
     "sync": "Personal Drive and backup",

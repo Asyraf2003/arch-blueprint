@@ -160,7 +160,7 @@ xclip
 xdg-desktop-portal-gtk
 xdg-user-dirs
 xdotool
-xfce4-screenshooter
+flameshot
 xfce4-settings
 xorg-server
 xorg-xev

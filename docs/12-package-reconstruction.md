@@ -67,7 +67,7 @@ Current explicit providers include:
 - `gvfs`, `gvfs-mtp`;
 - `xdg-desktop-portal-gtk`, `xdg-user-dirs`;
 - `xarchiver`;
-- `xfce4-screenshooter`;
+- `flameshot` (direct clipboard capture and interactive annotation);
 - `libnotify`, `upower`;
 - current fonts and graphics/runtime providers.
 

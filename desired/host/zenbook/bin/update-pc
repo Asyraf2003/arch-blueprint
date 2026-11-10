@@ -22,11 +22,20 @@ PROMOTED_PATHS=0
 DRIFT_DETECTED=0
 PROMOTION_ACTION="NONE"
 ORPHANS_REPORTED="NA"
+RECOVERY_ARMED=0
 
 summary() {
     local rc=$?
     trap - EXIT
     set +e
+
+    # Capture partial/failed transactions too. Never automatically attest GREEN.
+    if (( RECOVERY_ARMED )); then
+        if ! python3 "$REPO/desired/host/zenbook/recovery/generations.py" --repo "$REPO" capture; then
+            echo 'RECOVERY_CAPTURE=FAILED; retain the last manifest and inspect before another update' >&2
+            (( rc != 0 )) || rc=32
+        fi
+    fi
 
     echo
     echo '=== UPDATE-PC SUMMARY ==='
@@ -47,7 +56,7 @@ summary() {
     printf 'PROMOTED_PATHS=%s\n' "$PROMOTED_PATHS"
     printf 'ORPHANS_REPORTED=%s\n' "$ORPHANS_REPORTED"
     printf 'BLUEPRINT_SYNC_RC=%s\n' "${BLUEPRINT_SYNC_RC:-NA}"
-    echo 'PACMAN_CACHE_POLICY=installed:0 uninstalled:0'
+    echo 'PACMAN_CACHE_POLICY=PRESERVE_RECOVERY_ARTIFACTS'
     if ((rc == 0)); then
         if (( ${BLUEPRINT_SYNC_RC:-0} != 0 )); then
             echo 'UPDATE_PC=PACKAGES_PASS_BLUEPRINT_PARTIAL'
@@ -75,15 +84,17 @@ Workflow:
   3. Treat ~/bin as a managed operator-script boundary, plus explicit non-bin mappings.
   4. Detect new/changed managed live files and offer: l=details, y=promote, n=skip.
   5. Validate promoted canonical state, commit it, and push it before package mutation.
-  6. Run system + AUR update.
+  6. Capture CURRENT, then run system + AUR update; capture again even on failure.
+     Preserve PREVIOUS-GREEN; only explicit operator proof can mark CURRENT GREEN.
   7. Reconcile and verify the exact Zenbook input boundary.
   8. Reconcile and verify Openbox Touchégg gestures.
   9. Report orphans without auto-removing them.
-  10. Remove all pacman cache copies for installed and uninstalled packages.
+  10. Preserve package archives for manifest recovery; no automatic pruning.
   11. Clean bounded user caches and optionally vacuum the journal.
 
-Package rollback cache is intentionally not retained. Orphans are never removed solely
-because pacman marks them orphaned.
+Recovery: python3 desired/host/zenbook/recovery/generations.py status
+Offline recovery requires actual package archives and an off-machine Git/manifest copy.
+Orphans are never removed solely because pacman marks them orphaned.
 USAGE
 }
 
@@ -159,7 +170,7 @@ if (( REPO_PREFLIGHT_ONLY )); then
     exit 0
 fi
 
-for cmd in yay pacman paccache sudo cmp install bash diff; do
+for cmd in yay pacman python3 sudo cmp install bash diff; do
     require_cmd "$cmd"
 done
 
@@ -518,6 +529,10 @@ else
     echo "BLUEPRINT_GIT=PASS"
 fi
 
+CURRENT_STEP="recovery-before-update"
+python3 "$REPO/desired/host/zenbook/recovery/generations.py" --repo "$REPO" capture --before-update
+RECOVERY_ARMED=1
+
 CURRENT_STEP="package-update"
 echo
 echo '=== PACKAGE UPDATE ==='
@@ -554,12 +569,10 @@ else
     echo 'ORPHANS=0'
 fi
 
-CURRENT_STEP="cache-cleanup"
+CURRENT_STEP="recovery-cache-retention"
 echo
-echo '=== PACKAGE CACHE CLEANUP ==='
-echo 'CACHE_POLICY=installed:0 uninstalled:0'
-sudo paccache -r -k0
-sudo paccache -r -u -k0
+echo '=== PACKAGE CACHE RETENTION ==='
+echo 'CACHE_POLICY=PRESERVE_RECOVERY_ARTIFACTS'
 
 CURRENT_STEP="user-cache-cleanup"
 echo

@@ -79,6 +79,68 @@ class UpdatePcWorktreeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("MAINTENANCE_REPO=" + str(self.primary), result.stdout)
 
+    def full_update(self, *, capture_fail_at="0", yay_exit="0"):
+        # Isolate every native mutation. Exercise actual shell control flow,
+        # including the EXIT trap; the recovery engine has its own native fixture.
+        for feature in ("input", "gesture"):
+            path = self.main / f"desired/host/zenbook/{feature}/reconcile.sh"
+            path.parent.mkdir(parents=True)
+            path.write_text("exit 0\n")
+        self.run_git("add", "desired", cwd=self.main)
+        self.run_git("commit", "-qm", "fixture owners", cwd=self.main)
+        commands = self.home / "commands"
+        commands.mkdir()
+        stubs = {
+            "python3": '''#!/bin/bash
+n=$(cat "$HOME/capture-count" 2>/dev/null || echo 0)
+n=$((n+1)); echo "$n" > "$HOME/capture-count"
+if [[ "$*" == *--before-update* ]]; then
+  echo capture-before >> "$HOME/order"
+else
+  echo capture >> "$HOME/order"
+fi
+[[ "$n" != "$CAPTURE_FAIL_AT" ]]
+''',
+            "yay": '#!/bin/bash\necho yay >> "$HOME/order"\nexit "$YAY_EXIT"\n',
+            "pacman": '#!/bin/bash\nexit 0\n',
+            "sudo": '#!/bin/bash\necho "sudo $*" >> "$HOME/order"\n',
+            "paccache": '#!/bin/bash\necho CACHE_DELETION >> "$HOME/order"\nexit 99\n',
+        }
+        for name, content in stubs.items():
+            path = commands / name
+            path.write_text(content)
+            path.chmod(0o755)
+        env = dict(self.env, PATH=str(commands) + ":" + self.env["PATH"],
+                   CAPTURE_FAIL_AT=capture_fail_at, YAY_EXIT=yay_exit)
+        return subprocess.run(["bash", str(SCRIPT)], cwd=self.primary, env=env,
+                              capture_output=True, text=True)
+
+    def test_capture_failure_prevents_package_mutation(self):
+        result = self.full_update(capture_fail_at="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.home / "order").read_text().splitlines(), ["capture-before"])
+
+    def test_failed_package_update_still_captures_current(self):
+        result = self.full_update(yay_exit="23")
+        self.assertEqual(result.returncode, 23, result.stderr)
+        self.assertEqual((self.home / "order").read_text().splitlines(),
+                         ["capture-before", "yay", "capture"])
+
+    def test_success_preserves_archives_and_does_not_mark_green(self):
+        result = self.full_update()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        order = (self.home / "order").read_text().splitlines()
+        self.assertEqual(order[:2], ["capture-before", "yay"])
+        self.assertEqual(order[-1], "capture")
+        self.assertNotIn("CACHE_DELETION", order)
+        self.assertIn("PACMAN_CACHE_POLICY=PRESERVE_RECOVERY_ARTIFACTS", result.stdout)
+
+    def test_post_capture_failure_cannot_report_update_success(self):
+        result = self.full_update(capture_fail_at="2")
+        self.assertEqual(result.returncode, 32, result.stderr)
+        self.assertIn("RECOVERY_CAPTURE=FAILED", result.stderr)
+        self.assertIn("UPDATE_PC=FAIL", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
