@@ -2,6 +2,31 @@
 
 ## Active recovery task — Domain 1, 10 November 2026
 
+Latest deployment checkpoint (supersedes the earlier pending-fetch details below):
+
+- PR #368 merged as main `f6ae537`; all 7 published files match tested source.
+  Operator native fetch succeeded; clean maintenance main now exists at
+  `~/projects/arch-blueprint-main`. The dirty capability checkout is preserved.
+- Target /boot is root-only 0700. Initial Path.is_file probes incorrectly hid
+  denied access as absence. Follow-up PR #369 in the SAME Issue #367 is explicitly
+  authorized by the operator as a one-time exception to one PR per domain.
+- Fix uses lstat plus a fixed read-only sudo boot hash probe. Failed privilege
+  access remains `unreadable` and refuses GREEN; boot permissions/storage are
+  unchanged. 12 recovery + 9 update-pc tests PASS; operator native probe confirms
+  17 boot hashes, 0 unreadable, private result mode0600. This is metadata proof,
+  not a boot or configuration acceptance claim.
+- New commits authenticate as Liya and credit Asyraf through a Co-authored-by
+  trailer; the preference is retained in AGENTS.md. No old history is rewritten.
+- Runtime helper deployment is prepared with existing owner rollback. Preserve
+  unrelated helpme bytes and do not refresh a whole-batch receipt across unrelated
+  local drift. No real package transaction or boot write has been performed.
+- NEXT: review/integrate #369 as Asyraf2003, native fetch/ff-only main, bounded
+  helper apply and read-only preflight/capture proof. Initial GREEN still needs
+  actual target boot/config evidence; a clean maintenance checkout alone does
+  not prove that it represents the dirty capability checkout's live settings.
+  Keep Domain 2 pending until Domain 1 is accepted. Full offline package recovery
+  remains unproven (916 archives missing in the earlier fresh plan).
+
 - Operator selected sequential recovery/sync/encrypted-state work. Only Domain 1
   is active: ext4 CURRENT/PREVIOUS-GREEN, preserving existing boot/storage and
   all working implementations. Domains 2–5 wait for this domain's acceptance.
