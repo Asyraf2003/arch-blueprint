@@ -1,5 +1,33 @@
 # CURRENT_STATE — Personal Arch v2
 
+## Active recovery task — Domain 1, 10 November 2026
+
+- Operator selected sequential recovery/sync/encrypted-state work. Only Domain 1
+  is active: ext4 CURRENT/PREVIOUS-GREEN, preserving existing boot/storage and
+  all working implementations. Domains 2–5 wait for this domain's acceptance.
+- Issue #367; branch `feat/recovery-two-generations-20261110`, based on main
+  `8c4f77d`. Worktree `~/projects/arch-blueprint-recovery`; the dirty Windows
+  capability checkout and existing unrelated PRs remain untouched.
+- Implemented: private atomic two-slot manifests, explicit GREEN attestation,
+  exact-version local-archive planning with missing-artifact reporting; update-pc
+  pre/post/failed-transaction capture and cache preservation. No auto-restore,
+  package removal, secret capture or boot mutation. Contract: docs/74-ext4-recovery.md.
+- Tested: 9 recovery cases including native pacman/libalpm synthetic downgrade
+  1.0→2.0→1.0 and selected Git configuration restore; 9 update-pc cases including
+  all 5 existing preflight regressions and failed-capture/failed-update behavior.
+- Target observation: read-only capture of 1148 installed packages (1131 native,
+  6 AUR-intent, 11 foreign-unclassified), ext4 root, 6 boot-file hashes. Private
+  trial state: `~/.local/state/arch-blueprint/recovery-trial-367`. No GREEN
+  invented: current is unverified and PREVIOUS-GREEN is absent on initialization.
+  Fresh-package plan found 916 missing archives in native/yay caches, so complete
+  offline recovery is NOT proven. No private package listing or boot data published.
+- Deployment/acceptance/merge pending. No real package transaction or boot write
+  performed. `~/bin/update-pc` remains unchanged. No full-system GREEN claim;
+  target boot/config behavior must be proven before first GREEN attestation.
+- NEXT: review/publish this focused PR as authenticated Liya, review/integrate as
+  Asyraf2003 only after contract acceptance, verify main and bounded deployment.
+  Add operator help only after relevant proof/acceptance; do not start Domain 2 yet.
+
 ## ACTIVE recovery checkpoint — 2026-11-09 (post-Windows reinstall)
 
 - GOAL/PHASE: full Blueprint workstation recovery on UM3406GA. FIRST FRESH
