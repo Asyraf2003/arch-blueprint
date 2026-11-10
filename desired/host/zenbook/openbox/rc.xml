@@ -566,7 +566,7 @@
   </keybind>
   <keybind key="Print">
     <action name="Execute">
-      <command>flameshot gui</command>
+      <command>~/bin/ss gui</command>
     </action>
   </keybind>
   <keybind key="A-Print">
