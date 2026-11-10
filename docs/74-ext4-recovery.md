@@ -33,6 +33,13 @@ database aplikasi atau konfigurasi rahasia. Kernel berjalan, filesystem root,
 hash UKI/initramfs/kernel dan konfigurasi boot yang relevan dicatat tanpa
 menyalin isi `/proc/cmdline`, kunci, kredensial atau header LUKS ke manifest.
 
+File yang tidak ada dibedakan dari akses yang ditolak. Pada ESP seperti `/boot`
+0700, capture mencoba probe `sudo -n` terbatas ke `_boot-files` dari source yang
+sama. Probe root hanya membaca hash path boot tetap dan tidak menulis state,
+mengubah izin atau konfigurasi boot. Manifest tetap ditulis sebagai user normal.
+Jika sudo noninteraktif tidak tersedia, capture mempertahankan penanda
+`unreadable`; GREEN ditolak sampai metadata lengkap dapat dibaca pada target.
+
 ## Menandai GREEN
 
 `mark-green` adalah attestation operator setelah **perilaku target** terbukti:
@@ -50,7 +57,8 @@ python3 desired/host/zenbook/recovery/generations.py mark-green \
 ```
 
 Perintah menolak state yang berubah sejak capture, Git kotor, filesystem selain
-ext4 dan bukti boot yang tidak terbaca. Isi proof tidak dicetak/disalin; hanya
+ext4 serta bukti boot yang tidak terbaca, symlink atau tipe file tidak didukung.
+Isi proof tidak dicetak/disalin; hanya
 path dan hash disimpan lokal. Tidak ada verifier otomatis yang menggantikan
 penilaian perilaku operator. Jika bukti belum ada, biarkan CURRENT belum GREEN.
 
