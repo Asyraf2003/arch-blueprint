@@ -564,10 +564,10 @@
       <follow>no</follow>
     </action>
   </keybind>
-  <!-- Screenshot: instant full-screen clipboard; Shift opens Flameshot GUI. -->
+  <!-- Screenshot: save full desktop directly to ~/pictures; Shift opens Flameshot GUI. -->
   <keybind key="Print">
     <action name="Execute">
-      <command>flameshot full --clipboard</command>
+      <command>flameshot full --path ~/pictures</command>
     </action>
   </keybind>
   <keybind key="S-Print">
