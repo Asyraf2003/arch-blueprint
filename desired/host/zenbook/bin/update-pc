@@ -530,7 +530,7 @@ else
 fi
 
 CURRENT_STEP="recovery-before-update"
-python3 "$REPO/desired/host/zenbook/recovery/generations.py" --repo "$REPO" capture
+python3 "$REPO/desired/host/zenbook/recovery/generations.py" --repo "$REPO" capture --before-update
 RECOVERY_ARMED=1
 
 CURRENT_STEP="package-update"
