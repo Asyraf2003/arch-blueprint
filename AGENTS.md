@@ -279,6 +279,15 @@ Current architecture invariants remain:
 
 ## Output discipline
 
+Operator collaboration preference (10 November 2026): for meaningful work
+co-authored by Liya and Asyraf, include an actual `Co-authored-by: Name <email>`
+trailer linked to the other contributor's GitHub account. Prefer the account's
+GitHub noreply address. Liya remains the authenticated development publisher;
+Asyraf2003 reviews/merges. Reviewer/merger status alone is not co-authorship.
+Preserve existing merged history; apply this to subsequent collaborative work.
+The operator wants Pair Extraordinaire credit for both accounts; do not promise
+that GitHub will award a badge from a particular commit.
+
 Operator publication preference (26 October 2026): commit subsequent meaningful
 changes one file per commit and push progress through focused Issues/PRs.
 Preserve existing published history. Main promotion remains reviewable through
