@@ -122,7 +122,7 @@ def build_baseline(destination):
 </menu></openbox_menu>
 ''')
     put('README-guest.txt', b'Guest: temporary local session. HOME is reset at every login.\nLogout: Super+Shift+X. All personal logins/files in HOME will be discarded.\n')
-    for name in ('Downloads', 'Documents', 'Pictures', 'Desktop', '.cache/tmp', '.local/share', '.local/state'):
+    for name in ('Downloads', 'Documents', 'Pictures', 'pictures', 'Desktop', '.cache/tmp', '.local/share', '.local/state'):
         (destination / name).mkdir(parents=True, exist_ok=True)
     # Modes must be deterministic even when sudo preserved a restrictive umask.
     for path in [destination, *destination.rglob('*')]:
