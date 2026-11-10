@@ -48,6 +48,32 @@ class Fixture(unittest.TestCase):
 
 
 class RecoveryTests(Fixture):
+    def test_inaccessible_boot_is_unreadable_and_cannot_be_green(self):
+        root = self.path / "target"
+        boot = root / "boot"
+        boot.mkdir(parents=True)
+        (boot / "initramfs-linux.img").write_bytes(b"fixture boot image")
+        boot.chmod(0)
+        self.addCleanup(boot.chmod, 0o700)
+        files = g.boot_files(root)
+        self.assertEqual(files["boot/initramfs-linux.img"], "unreadable")
+        data = snapshot()
+        data["boot"]["files"] = files
+        with self.assertRaises(g.Refused):
+            self.green(g.capture(self.state, data))
+
+    def test_boot_evidence_distinguishes_absent_regular_and_symlink(self):
+        root = self.path / "target"
+        boot = root / "boot"
+        boot.mkdir(parents=True)
+        image = boot / "initramfs-linux.img"
+        image.write_bytes(b"fixture boot image")
+        (boot / "vmlinuz-linux").symlink_to(image)
+        files = g.boot_files(root)
+        self.assertEqual(files["boot/initramfs-linux.img"], g.file_hash(image))
+        self.assertEqual(files["boot/vmlinuz-linux"], "symlink")
+        self.assertIsNone(files["boot/initramfs-linux-lts.img"])
+
     def test_failed_and_repeated_updates_keep_the_only_green(self):
         a = self.green(g.capture(self.state, snapshot()))
         b = g.capture(a, snapshot("2.0-1"))
