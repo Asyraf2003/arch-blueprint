@@ -564,19 +564,15 @@
       <follow>no</follow>
     </action>
   </keybind>
+  <!-- Screenshot: save full desktop directly to ~/pictures; Shift opens Flameshot GUI. -->
   <keybind key="Print">
     <action name="Execute">
-      <command>~/bin/ss full</command>
-    </action>
-  </keybind>
-  <keybind key="A-Print">
-    <action name="Execute">
-      <command>~/bin/ss window</command>
+      <command>flameshot full --path ~/pictures</command>
     </action>
   </keybind>
   <keybind key="S-Print">
     <action name="Execute">
-      <command>~/bin/ss region</command>
+      <command>flameshot gui</command>
     </action>
   </keybind>
   <!-- UM3406GA Copilot: direct independent Mod3 letter bindings. -->

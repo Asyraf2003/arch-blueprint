@@ -86,13 +86,10 @@ DESKTOPS
 
 SCREENSHOT
   Print
-    Screenshot seluruh layar.
-
-  Alt + Print
-    Screenshot window aktif.
+    Flameshot: langsung simpan screenshot seluruh layar ke ~/pictures (tanpa dialog).
 
   Shift + Print
-    Pilih area screenshot.
+    Flameshot GUI: pilih area, anotasi, lalu copy atau simpan.
 
 INPUT / MEDIA
   F1

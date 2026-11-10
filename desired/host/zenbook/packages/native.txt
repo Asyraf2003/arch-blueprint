@@ -28,6 +28,7 @@ efibootmgr
 exfatprogs
 fd
 feh
+flameshot
 fzf
 git
 github-cli
@@ -127,7 +128,6 @@ xclip
 xdg-desktop-portal-gtk
 xdg-user-dirs
 xdotool
-xfce4-screenshooter
 xfce4-settings
 xorg-server
 xorg-xev
