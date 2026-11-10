@@ -94,7 +94,11 @@ class UpdatePcWorktreeTests(unittest.TestCase):
             "python3": '''#!/bin/bash
 n=$(cat "$HOME/capture-count" 2>/dev/null || echo 0)
 n=$((n+1)); echo "$n" > "$HOME/capture-count"
-echo capture >> "$HOME/order"
+if [[ "$*" == *--before-update* ]]; then
+  echo capture-before >> "$HOME/order"
+else
+  echo capture >> "$HOME/order"
+fi
 [[ "$n" != "$CAPTURE_FAIL_AT" ]]
 ''',
             "yay": '#!/bin/bash\necho yay >> "$HOME/order"\nexit "$YAY_EXIT"\n',
@@ -114,19 +118,19 @@ echo capture >> "$HOME/order"
     def test_capture_failure_prevents_package_mutation(self):
         result = self.full_update(capture_fail_at="1")
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual((self.home / "order").read_text().splitlines(), ["capture"])
+        self.assertEqual((self.home / "order").read_text().splitlines(), ["capture-before"])
 
     def test_failed_package_update_still_captures_current(self):
         result = self.full_update(yay_exit="23")
         self.assertEqual(result.returncode, 23, result.stderr)
         self.assertEqual((self.home / "order").read_text().splitlines(),
-                         ["capture", "yay", "capture"])
+                         ["capture-before", "yay", "capture"])
 
     def test_success_preserves_archives_and_does_not_mark_green(self):
         result = self.full_update()
         self.assertEqual(result.returncode, 0, result.stderr)
         order = (self.home / "order").read_text().splitlines()
-        self.assertEqual(order[:2], ["capture", "yay"])
+        self.assertEqual(order[:2], ["capture-before", "yay"])
         self.assertEqual(order[-1], "capture")
         self.assertNotIn("CACHE_DELETION", order)
         self.assertIn("PACMAN_CACHE_POLICY=PRESERVE_RECOVERY_ARTIFACTS", result.stdout)
