@@ -1,5 +1,197 @@
 # CURRENT_STATE — Personal Arch v2
 
+## Current execution checkpoint — 10Nov2026
+
+- Operator mandates simple/precise/fast work: standard Linux providers first,
+  install/integrate/basic-check/move on; early questions only for actual preference
+  conflicts, external inputs or safety boundaries. Rule persisted in AGENTS.md.
+  Avoid re-auditing known facts or excessive tests for ordinary package installs.
+- Progress ledger BEFORE evidence reconciliation:645 classified rows;452 marked
+  implemented/tested (70.1%),444 deployed (68.8%),361 verified (56.0%). Earlier65%
+  was an engineering estimate, not a measured final percentage. Several new
+  native proofs are not mapped yet. Never label this READY or user-accepted.
+- TaskFirst repaired/deployed: pending cleanup graph exactly matched the allowed
+  post-delete journal state, so existing strict recover succeeded. Added guarded
+  ExecStartPre recover and bounded Restart=on-failure (3/60s,5s delay). Ownership
+  checks unchanged.9 native namespace cases PASS including interrupted cleanup;
+  native active/readback/systemd-analyze PASS. Backup taskfirst/deploy/backup.50mvtaer.
+- Wi-Fi Smart repaired using native NM property: ConnectivityCheckAvailable=true
+  but ConnectivityCheckEnabled=false in NM internal state dated9Nov. Existing
+  accepted baseline required the checker enabled. Held the optimizer, restored
+  native property, refreshed per-device validation FULL, then restored the gate.
+  All8 assets/receipt match, user timer ACTIVE, native worker SETTLING.74 V2 tests
+  PASS. No connection activation/forced handover. Private rollback property record
+  ~/.local/state/arch-blueprint/capability-delivery/wifi-connectivity-before.json.
+  Read-only proof /tmp/wifi-native-proof-4l6ac94x/proof.json; no eligible cached
+  alternative observed, so real handover is not proven on this network.
+- OLED verify reporting corrected to6/6; runtime and6 owned assets PASS.
+- Aggregate host verify: boot content/TPM policy,5 source packages and input PASS;
+  stops at KNOWN unrecovered encrypted SSH key, not a newly discovered regression.
+  Operator previously does not know its passphrase. Preserve key and disabled
+  autoload; native GitHub HTTPS works. Do not repeat credential recovery probes
+  or rotate credentials. Independent gesture/fokus/audio/camera/OCR/captions/
+  TaskFirst verify all PASS (/var/tmp/blueprint-priority-components.json).
+- Bluetooth native controller enabled for operator-requested device pairing.
+  First numeric-comparison attempt timed out waiting for chat; no pairing PASS.
+  A temporary local confirmation probe was stopped during workflow discussion.
+  No phone payload/content read; KDE/phone integration remains deferred. Actual
+  pairing/stream proof is external/manual, not a blocker for installing defaults.
+- NEXT: finish standard utility/security support, reconcile new proof and scope
+  into the existing matrix, publish focused one-file commits, then finish only
+  actual remaining feasible engineering. One final operator checklist; no forced
+  reboot, no locker and no AI chat/search/image-edit integration.
+
+Earlier sections below are dated evidence/history; this checkpoint and latest
+explicit operator decisions supersede stale pending/next-step statements.
+
+## Operator optional-feature decisions — 10Nov2026
+
+- Printer/scanner: optional/noncritical, prepare standard native support only.
+- PC voice control: interesting, EXPERIMENTAL and OFF by default; not a stable
+  foundation acceptance blocker. Never interpret arbitrary dictation as commands.
+- AI image editing: explicitly EXCLUDED, alongside AI chat and AI search.
+- VM/RDP and screen reader were unfamiliar to operator; explained briefly.
+  Standard native tools may stay optional; no guest OS or remote-access server
+  rollout requested. Do not spend foundation time building these subsystems.
+- Continue foundation first, then daily AI; phone integration deferred explicitly.
+
+
+## ACTIVE foundation priority — 2026-11-10
+
+- Latest operator instruction: first Wi-Fi Smart, Bluetooth connection, battery/
+  power and OLED; next daily AI (Win+H/camera/mic/speaker); phone integration and
+  uncommon extras later. User explicitly says defer KDE/phone preparation now.
+  Do not request USB/phone steps again during foundation work. Optional-feature
+  preferences are answered in the section above.
+- Efficiency instruction remains: direct bounded execution/testing for simple
+  reversible work, early requests only for actual external inputs or real
+  preferences. No per-feature acceptance; one final report/checklist.
+- Win+H is now DEPLOYED after17 private native tests including real speech,
+  stationary noise rejection, focus guard, Escape cancel, SIGKILL cleanup and
+  binary/text clipboard/history preservation;26 units PASS. CPU WebRTC VAD+
+  Whisper, local memory only. No automatic microphone listener. Six guarded CLI
+  updates (captions/ai/hp/baca/fokus/cast) and RC Win+H applied through existing
+  owners; canonical/live/workflow receipt MATCH592bbd614c9372c6ce909713e97fb55688a7cb82366a79682f2491f7bf410644.
+  Backup before-voice-hub-neqdjrvr; RC rollback.pending.r0ntHX. Sources still need
+  one-file commits/publication. Physical dictation quality acceptance pending.
+- Phone native pairing is saved (D-Bus isPaired=true, type=phone), reachability
+  became false after earlier reachable observation. No phone data/content read.
+  hp hub/sms source and native UI available,15 regressions PASS. android-udev
+  installed; add native manifest. Peer setup/testing is explicitly deferred now.
+- Foundation probe: OLED live renderer ACTIVE and source/receipt matches6 assets
+  (verify output still hardcodes5/5, correct report only). Battery native boot
+  default is100%/balanced, display-off3min/suspend30min, EPP balance_performance;
+  current42% discharging and limit100 is consistent with that existing per-boot
+  rule. Prior80% was manual previous-session choice, never blindly restore it.
+  Bluetooth daemon active, AutoEnable=false by accepted intent, radio OFF and
+  no paired accessories; platform/adapter rfkill entries are separate. No device
+  connection can be claimed without an actual accessory.
+- Wi-Fi initial inactive result used WRONG SYSTEM manager; canonical units are
+  USER units. Correct user-unit/feature query next, no force activation based on
+  that false alarm. NM connected:full, current network outside configured home
+  pair; preserve scoped/trusted connection intent and avoid forced handover.
+- Real defect: root blueprint-taskfirst.service failed07:04 after route churn,
+  reason foreign/drifted qdisc/filter/interface; recover also refused takeover.
+  Read actual ownership/state/qdiscs before repairing. Never delete foreign TC
+  state or restart in a loop. This is now the next foundation causal boundary.
+
+
+## ACTIVE capability delivery scope — 2026-11-10 06:04+07
+
+- Latest operator steering: continue autonomously to finished delivery/report,
+  then operator tests camera/mic/etc individually. No per-feature acceptance
+  requests during engineering. Keep full original mission except explicit
+  exclusions: no AI chat and no AI search. Focus AI on Win+H-like voice typing
+  into the current application, camera effects, microphone/speaker noise
+  processing, captions and practical integrated capabilities.
+- Workflow correction requested by operator: execute straightforward reversible
+  changes/tests directly, ask early for actual external data/actions, reserve
+  analysis for decision-bearing risk/behavior. Avoid long hypothetical branches.
+  External KDE Connect install/pairing was requested asynchronously; official Play
+  link/instructions sent, native PC hub opened. Pairing now reachable1 on10Nov;
+  no notification/SMS/clipboard content was read or sent by the agent. Phone model/
+  Android version remains unknown; obtain it when needed for actual debugging.
+- Voice noise defect: a deterministic16s stationary noise input caused raw
+  Whisper to hallucinate words. Added native WebRTC gate via libfvad-blueprint
+  1.0-1, pinned99fd86bbb8093a8d0433db3da1d8959c1682adcc, source SHA256
+  b62df9d1e1dac51b64f508f259952a6430808c095766d3d0bb650c8425763cf5.
+  Native upstream make-check PASS, installed30KiB. Real gate sees only7/1600
+  voiced10ms noise frames (reject), accepts public JFK speech; require200ms
+  speech before ASR. Same gate covers captions, legacy8s clipboard and global
+  voice. Added as fifth local PKGBUILD in existing source package coordinator.
+- Global voice pre-VAD native suite16 checks PASS, source not yet deployed.
+  Found/fixed a Finish shutdown pipe deadlock: pw-record reader must keep draining
+  while shutdown/finish discards new audio. Added base64 placeholder safety
+  regression and real Unicode/multi-MIME paste proof PASS;26 unit tests PASS.
+  Post-VAD full native suite is rerunning under private DBus activation env and
+  X11/PipeWire. A failed negative fixture contained JFK speech because default
+  sink changes also moved the earlier public player; corrected fixture pauses
+  ALL its own ffmpeg players and drains buffered speech before testing noise.
+  Current log /var/tmp/blueprint-global-voice-vad-native.log. Do not claim post-VAD
+  global voice deployed/PASS until this finishes. No physical mic was recorded.
+- Phone hub source now adds hp hub / hp sms to open native KDE Connect UI only,
+  no automatic pairing or send action.15 regression tests PASS. Native cast with
+  corrected private /tmp isolation PASS6 lifecycle checks, proof
+  /var/tmp/cast-native-03rlawm2. No host socket/capture/network change.
+- Additional steering: operator emphasizes Windows-like Android integration:
+  notifications, clipboard, screen/control and internet sharing. Keep one final
+  pairing/phone-permissions checklist after host software is ready. KDE Connect
+  native daemon/CLI available, current device count0 (no trusted pair). Provider
+  plugins include notifications/clipboard/share/SMS/telephony/SFTP/remote input.
+  Never send a test SMS/message/notification to a real contact or trust unknown
+  LAN devices automatically. No phone content has been read.
+  Existing hp on/off is USB scrcpy with private adb server, native clipboard
+  autosync disabled to avoid competing with KDE Connect, audio stays on phone.
+  Complete native hub/workflow integration and classify real peer constraints.
+- Do not implement local chat/semantic search or Recall/search-timeline agent
+  merely to increase coverage. Preserve existing accepted browser/Codex workflow;
+  excluding new chat/search is not permission to remove existing working tools.
+  Qwen/Nomic downloads are unused task cache, not deployed user features.
+- Current dictation is only a foreground8s-to-clipboard path. It does NOT yet
+  satisfy global Win+H typing. Implement a bounded on-demand session with a
+  nonfocus-stealing UI/hotkey, chosen native/AI mic, guarded focused-app output,
+  explicit stop/cancel, no auto-enter, no persistent audio/transcript, and native
+  tests against public audio in private X11/PipeWire. Preserve clipboard/defaults.
+- Known baseline issue remains OLED startup: Picom package XDG autostart starts
+  an ordinary compositor after Openbox, conflicting with the existing canonical
+  OLED renderer. Fresh probe also reports incomplete eDP identity/transform/
+  filter; distinguish transient snapshot parsing from compositor ownership.
+  Repair accepted OLED lifecycle using native autostart ownership, not a new
+  compositor or desktop. Abstract-socket source fixes await guarded deployment.
+- NPU examine after fresh login PASS with installed memory limits. Actual NPU
+  workload remains unproven; source package contains unused wrong NPU3 archive.
+  Correct provider artifact/path, or classify genuine driver/model constraints.
+- New proof06:22: corrected amdxdna-vtd-blueprint to20261109.2e3c5ce-2,
+  exact Strix archive66826978bytes at pinned public VTD2e3c5ce. Git blob
+  94b91299a6a8896d49716594f3a29ece56d3e7d5, SHA256
+  1d3a9b2195619c40e5e9303d61a0c399385ba178cff29482d8d3aa861f4af35d.
+  Installed at native XRT-selected /usr/share/xrt/amdxdna/bins/xrt_smi_strx.a;
+  old wrong NPU3 file removed by native package upgrade. Real UID1000 GEMM PASS,
+  vendor report51.0TOPS, Default power mode unchanged. Trace proves /dev/accel
+  I/O. Logs in ~/.local/state/arch-blueprint/capability-delivery/proof/npu-gemm-strx.*.
+  This proves a diagnostic accelerator workload, not NPU-backed ASR/RNNoise.
+- OLED live repair deployed: canonical native Picom autostart Hidden override
+  prevents a duplicate compositor; initial missing driver metadata is retried
+  for at most12sec without guessing identity. Old ordinary Picom stopped by
+  exact pidfd, existing OLED renderer restarted through its native owner.
+  _session ACTIVE, same eDP geometry/DPMS/preferences.55 regressions PASS.
+  Installation receipt now owns6 assets; old receipt shapes remain accepted.
+- Global voice source implemented but NOT DEPLOYED/VERIFIED yet: Win+H toggle,
+  on-demand nonfocus GTK indicator, VAD-separated utterances/local Whisper,
+  Escape cancel, focus/source/session guards and native CopyQ MIME restore.
+  First native paste proof PASS with GTK and binary/text clipboard preservation.
+  Full private caption/global-voice suite is currently running; log
+  /var/tmp/blueprint-global-voice-native.log. Do not claim this Win+H flow READY.
+- Retired only newly installed llama-cpp (no reverse dependencies). ggml remains
+  owned by Whisper and optional Vulkan backend. Added python-xlib for scoped
+  Escape handling; no new input daemon/uinput permission. Qwen/Nomic unused cache
+  remains outside runtime; no local AI chat/search implementation is planned.
+- NEXT: deploy global voice typing and repair OLED lifecycle, then reconcile
+  capability inventory/exclusions and finish in-scope implementation/runtime/
+  regression proof before the one final operator report. Boot actual proof
+  waits for the next voluntary reboot; do not force one or reintroduce a locker.
+
+
 ## ACTIVE boot/lock recovery — 2026-11-10 05:22+07
 
 - Operator explicitly rejects i3lock and authorizes all changes necessary for
