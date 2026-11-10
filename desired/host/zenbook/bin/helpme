@@ -86,13 +86,10 @@ DESKTOPS
 
 SCREENSHOT
   Print
-    Screenshot seluruh layar.
-
-  Alt + Print
-    Screenshot window aktif.
+    Flameshot: langsung simpan screenshot seluruh layar ke ~/pictures (tanpa dialog).
 
   Shift + Print
-    Pilih area screenshot.
+    Flameshot GUI: pilih area, anotasi, lalu copy atau simpan.
 
 INPUT / MEDIA
   F1
@@ -435,4 +432,20 @@ WI-FI SMARTCONNECT
   Perpindahan menunggu bukti stabil dan cooldown 5 menit; bukan tes kecepatan.
   Tidak ada CLI baru: wifi status, wifi list dan wifi connect tetap berlaku.
   Berpindah Wi-Fi bisa memutus panggilan sesaat; hotspot harus mendukung kanal baru.
+
+RECOVERY EXT4
+  Dari checkout Blueprint yang sudah memuat fitur recovery:
+    python3 desired/host/zenbook/recovery/generations.py status
+    python3 desired/host/zenbook/recovery/generations.py capture
+
+  CURRENT mencatat observasi terbaru; PREVIOUS-GREEN menjaga kondisi teruji terakhir.
+  Capture tidak otomatis menandai GREEN. Bukti boot/config PC tetap diperlukan.
+  Rencana pemulihan paket tanpa instalasi:
+    python3 desired/host/zenbook/recovery/generations.py plan --slot PREVIOUS-GREEN \
+      --cache /var/cache/pacman/pkg --cache "$HOME/.cache/yay" \
+      --output "${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/recovery/plan.json"
+
+  Exit 3: arsip versi paket atau commit Git belum tersedia. Offline belum terjamin.
+  Initial PREVIOUS-GREEN belum ada sampai ada baseline teruji dan perubahan berikutnya.
+  Panduan GREEN, kit independen dan gagal boot: docs/74-ext4-recovery.md.
 HELP
