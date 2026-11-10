@@ -65,6 +65,19 @@ class RecoveryTests(Fixture):
         self.assertIsNone(state["PREVIOUS-GREEN"])
         self.assertFalse(state["CURRENT"]["green"])
 
+    def test_pre_update_protects_green_even_when_no_post_capture_runs(self):
+        a = self.green(g.capture(self.state, snapshot()))
+        before = g.capture(a, snapshot(), before_update=True)
+        self.assertFalse(before["CURRENT"]["green"])
+        self.assertEqual(before["PREVIOUS-GREEN"], a["CURRENT"])
+        # A fatal interruption can leave only this durable pre-transaction state.
+        g.atomic_json(self.path / "state.json", before)
+        durable = g.load(self.path)
+        self.assertFalse(durable["CURRENT"]["green"])
+        after = g.capture(durable, snapshot("2.0-1"))
+        self.assertEqual(after["PREVIOUS-GREEN"], a["CURRENT"])
+        self.assertFalse(after["CURRENT"]["green"])
+
     def test_green_attestation_refuses_stale_dirty_or_unreadable_state(self):
         state = g.capture(self.state, snapshot())
         with self.assertRaises(ValueError):
