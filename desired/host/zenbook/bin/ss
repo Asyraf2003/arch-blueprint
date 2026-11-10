@@ -2,6 +2,7 @@
 set -euo pipefail
 
 case "${1:-full}" in
+    gui) exec flameshot gui ;;
     full) mode=-f ;;
     window) mode=-w ;;
     region) mode=-r ;;
@@ -19,7 +20,7 @@ xclip -selection clipboard -t image/png -i "$tmp"
 if command -v zenity >/dev/null 2>&1; then
     destination="$(zenity --file-selection --save \
         --confirm-overwrite \
-        --filename="$HOME/Pictures/Screenshot.png")" || exit 0
+        --filename="$(xdg-user-dir PICTURES)/Screenshot.png")" || exit 0
 
     mkdir -p "$(dirname "$destination")"
     cp -- "$tmp" "$destination"
