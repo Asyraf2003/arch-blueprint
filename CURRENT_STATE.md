@@ -1,40 +1,50 @@
 # CURRENT_STATE — Personal Arch v2
 
-## ACTIVE Domain 1 — final TPM selection fix, 11 November 2026
+## ACTIVE recovery programme — Domain2 proof complete, 11 November 2026
 
-- Goal remains recovery baseline GREEN before Domain2. Preserve ext4, current
-  storage/boot ownership and the existing working features. Deferred requests:
-  Copilot wallpaper/F8 and Wi-Fi browser triggers; do not implement them here.
-- Recovery Issue367: PR368/369 merged; prerequisite source PR365 merged with
-  Asyraf authentication at67f115d. Native main/tree8c1e2c7 is clean and verified;
-  all10 selected helpers and helpme receipt MATCH, rollback retained. Authentic
-  Liya development commits credit Asyraf; no badge award is presumed.
-- The approved RSA2048/current-PCR7+12/signed-PCR11 repair is installed with the
-  old token and password retained. Its initial wrapper exited nonzero; independent
-  readback verified signer/enrollment/deployed receipts. The next real reboot
-  STILL requested the SSD passphrase: automatic boot is NOT GREEN.
-- Causal boundary now proven from the bottom: owned token unseal PASS; automatic
-  token selection FAIL with0x000002c4. Current boot's UKI public key matches disk
-  RSA2048. Native systemd262.1/cryptsetup2.8.8 stop on the retained incompatible
-  RSA3072 token before reaching the working token. The older fixture only used a
-  retryable policy failure and did not prove this fatal-token case.
-- Minimal priority fix on fix/recovery-tpm-token-priority: prefer-owned-token
-  backs up the header/receipt, changes only the new owned keyslot to prefer,
-  validates the exact metadata delta, and tests automatic unseal. Failure restores
-  only priority. No key rotation, reenrollment, UKI/boot/partition change or token
-  deletion. Existing ignored/password slots are refused; replay is read-only.
-- Sixteen boot regressions PASS; unchanged recovery12/update9 proof remains valid.
-  Expanded native fixture reproduces fatal RSA3072 error, then proves automatic
-  unseal with only new-slot priority changed, tamper rejection and password recovery.
-  Native PC action PASS: AUTOMATIC_UNSEAL=PASS; old tokens/password unchanged.
-  Proof: ~/.local/state/arch-blueprint/recovery-trial-367/token-priority-native.json.
-- CURRENT remains unverified; PREVIOUS-GREEN absent before first GREEN baseline.
-  Full offline recovery still unavailable: prior916 missing package archives.
-- NEXT: publish the focused source/tests/proof correction as Liya+Asyraf in
-  Issue367, obtain the required one-PR-rule exception for the follow-up because
-  earlier PRs are merged; review/merge as Asyraf, native main readback, then one
-  voluntary real no-passphrase boot and final GREEN attestation. Never rotate
-  keys again to repair a selection problem. Domain2 has not started.
+- Domain1 Issue367 is VERIFIED/ACCEPTED/MERGED/DEPLOYED and closed. Native main
+  6a99a73 is clean; tree dc83beae matches tested source. PR368/369 recovery and
+  permission fix, existing owner prerequisite365, and approved priority fix370
+  are merged. Authentic Liya development + Asyraf co-author; Asyraf review/merge.
+- Operator reports the actual reboot no longer requests the SSD passphrase.
+  Final native gate PASS: current firmware entry/boot owner, explicit owned AND
+  automatic token unseal, all10 selected helper bytes, update-pc repo preflight.
+  CURRENT199b542 is GREEN; private proof hash matches. State dir0700/file0600.
+  Full proof: ~/.local/state/arch-blueprint/recovery-trial-367/baseline-green-proof.json.
+- Exact cause/fix: retained incompatible RSA3072 token raises fatal0x2c4 and stops
+  iteration before working RSA2048 token. The final fix changes ONLY the new
+  owned keyslot priority to prefer, with backup and exact metadata validation.
+  Old tokens/password unchanged; no new rotation, enrollment, UKI or boot change.
+  Corrected native fixture reproduces fatal error, automatic unseal after priority,
+  tamper rejection and password recovery. Boot16/recovery12/update9 tests PASS.
+- CURRENT is the FIRST verified baseline; PREVIOUS-GREEN is legitimately NONE
+  until the next real state change/update protects that baseline. Do not invent
+  a second historical GREEN or run a package update only to populate the slot.
+  Prior916 missing archives prevent full offline-package claims. Those limits
+  remain explicit in Issue367/docs/helpme; no full filesystem copy is introduced.
+- update-pc/helpme own receipts match; helpme status instruction executed against
+  real GREEN. Rollback retained; private root header/receipt/key backups outside
+  Git. No production package update, partition/storage migration or data cleanup.
+- Preserve the selected goal: next is short evidence inspection for Domain2
+  local↔Drive mypc, only seven lowercase folders and existing root ID/pair.
+  Do not reset/resync production. Prove changed deletion recovery/Drive Trash
+  directions in isolated fixtures before production changes. One Issue/PR at a time.
+- Copilot wallpaper/F8 and Wi-Fi browser-trigger requests stay deferred; do not
+  switch into those while this recovery/sync/encrypted-state programme is active.
+  Broader capability matrix and known unrecovered SSH key are separate; no claim
+  of their completion and no unauthorized credential rotation.
+
+- Domain2 Issue371, branch fix/mypc-local-history: source fix uses rclone copy
+  with compare-dest to save differing/remote-only Drive versions locally before
+  bisync; backup-dir1 is local .history and remote backup-dir2 is removed, with
+  explicit Drive Trash. ROOT_ID, all7 pair paths/listings, timer/watcher/ds unchanged.
+  All14 isolated real-rclone tests PASS. Native actual-Drive fixture PASS after
+  correcting its directory-ID read and resuming the same fixture: create/edit/
+  rename both ways, archive-before-local-delete, both deletion directions with
+  real Trash, local history exclusion, original root ID unchanged. No production
+  installation yet. Publish one focused PR as Liya+Asyraf, review/merge as Asyraf,
+  then bounded native deployment/rollback/readback; no production init or resync.
+  Native proof: ~/.local/state/arch-blueprint/mypc-fixtures/latest-proof.json.
 
 ## Current execution checkpoint — 10Nov2026
 
