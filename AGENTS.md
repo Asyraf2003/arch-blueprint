@@ -19,6 +19,11 @@ execution and communication; do not turn routine installations into research.
 - Keep testing proportional: one relevant basic check for ordinary packages;
   focused regression/runtime checks for custom behavior or material risks.
   Reuse valid proof; avoid repeated audits, speculative analysis and test inflation.
+- Complete all independent non-destructive diagnostics in one batch and retain
+  actionable sanitized errors. Do not stop a diagnostic batch at its first failure
+  unless safety or a real dependency requires it. Fix the collected causes, test
+  affected cases, then run one final native integration; reuse existing GREEN proof
+  instead of serial operator CLI retries. Never discard the useful error reason.
 - Tune subjective camera/audio/UX results from operator feedback. If the issue is
   unclear, request the minimum useful screenshot/sample/error, then fix and deploy.
 - Report actual installed capabilities separately from critical/optional items,
