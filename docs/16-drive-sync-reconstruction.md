@@ -1,11 +1,11 @@
-# MYPC Google Drive synchronization
+# mypc Google Drive synchronization
 
 Operator decision,9November2026: use lowercase local folder names and sync
 **only** `media`, `music`, `pictures`, `documents`, `videos`, `downloads`, and
 `templates`, in **both directions**. This supersedes the initial8November
 three-folder/capitalized layout.
 
-The dedicated [MYPC folder](https://drive.google.com/drive/folders/1b95ayLXQ00VqYEUof1VO0TElfQFQTTf0)
+The dedicated [mypc folder](https://drive.google.com/drive/folders/1b95ayLXQ00VqYEUof1VO0TElfQFQTTf0)
 retains its existing root identity. Its seven selected children were read back:
 
 | Local directory | MYPC child | Drive ID |
@@ -23,8 +23,9 @@ contents; four new children were created. `arch-blueprint`, `bin`, `projects`,
 `go`, `vaultwarden-data`, `desktop`, `public`, and other home paths are outside
 this sync scope. Hidden `.history` is retained backup bookkeeping.
 
-These are ordinary Drive files. The existing lowercase `mypc` and encrypted
-`ArchBackup` are separate data and have not been moved, renamed or erased.
+The root display name is now `mypc`; the internal rclone remote remains `MYPC`.
+Identity comes from the existing folder ID, not its display name. Historical
+archives and other roots are not moved, merged, renamed or erased.
 
 ## Ownership and reconstruction
 
@@ -42,7 +43,7 @@ every `startx`; it does not invoke unrelated missing PC providers.
 Native whole-host reconciliation
 must not report this new runtime GREEN before independent Google transfer proof.
 
-Run the file-only installer:
+For a fresh reconstruction, run the file-only installer:
 
 ```bash
 bash scripts/setup-mypc-sync.sh
@@ -56,10 +57,17 @@ preferences, including the existing projects preference, so applications use
 `documents`/`downloads`/etc. without adding those other paths to MYPC.
 It applies the startup entry with the existing guarded autostart
 pilot and receipt. When replacing an existing active job, stop its timer and service
-before installing. Native activation from the real host terminal is:
+before installing. Stop the watcher as well. **An existing working pair needs
+no connect/init/resync for this history-policy update**; preserve its receipts
+and listings. The bounded update replaces only the helper after saving its old
+bytes, verifies a dry run and normal run, then restores the prior timer/watcher
+state. Do not run a whole host reconcile for this change.
+
+Only a fresh, not-yet-initialized reconstruction uses the following native
+activation sequence; it is not an upgrade recipe for the current working pair:
 
 ```bash
-systemctl --user stop drive-sync.timer drive-sync.service
+systemctl --user stop drive-sync.timer drive-sync-watch.service drive-sync.service
 systemctl --user daemon-reload
 mypc-sync connect
 mypc-sync init
@@ -68,7 +76,7 @@ ds on
 ```
 
 `connect` opens Google's OAuth flow for the dedicated `MYPC` remote, rooted by
-the exact new folder ID. Credentials remain in the private user rclone config,
+the exact existing folder ID. Credentials remain in the private user rclone config,
 mode 0600, outside Git. It refuses to overwrite an unrelated remote with the same
 name and suppresses config-create output containing tokens. The connected Drive
 plugin's authorization does not supply a token to the laptop's rclone process.
@@ -83,16 +91,30 @@ routine cache cleanup.
 
 Initial union uses `--resync-mode newer`. Thereafter, a change or deletion on
 either side propagates to the other. Concurrent edits choose the newer version
-and keep the other as a numbered conflict copy. Replaced/deleted counterparts
-are retained under the local state `history/` and `MYPC/.history/`, with a unique
-UTC timestamp. No automatic pruning is configured.
+and keep the other as a numbered conflict copy.
+
+Before each bisync, native `rclone copy --compare-dest` retains Drive versions
+that differ from or are absent locally in
+`~/.history/mypc/<folder>/<UTC timestamp>/drive/`. Unchanged files are skipped.
+Thus a locally deleted file's available Drive copy is present locally before
+the deletion propagates. Remote edits/new files are also archived; this does
+not recover an unsynchronized local edit that disappeared before reaching Drive.
+An archive failure prevents that pair's bisync. A dry run only previews both steps.
+
+There is no remote backup-dir2 in the new policy: rclone explicitly uses
+`--drive-use-trash=true`. Local deletions therefore reach Drive Trash after the
+local archive. A file deleted in Drive stays in Drive Trash and is removed
+locally; its local counterpart is additionally retained at the sibling
+`<UTC timestamp>/local/` backup-dir1. `.history` is outside the seven synchronized
+roots, so it is never uploaded back. Existing state `history/` and remote
+`MYPC:.history/` archives remain untouched. There is no history pruning.
 
 All seven selected local paths must exist and must not be symlinks. Both sides need the
 `.mypc-access` file; normal runs do not recreate it. Bisync retains its 50-percent
 deletion limit and uses `--resilient --recover --max-lock 2m`. Failures remain
 nonzero; the helper never adds `--force` or automatic `--resync`. Native Google
 Docs/Sheets/Slides are skipped; this scope synchronizes stored files. Symbolic
-links are not followed. These choices prevent synchronization from reaching
+links in selected trees or history roots are refused before transfers. These choices prevent synchronization from reaching
 other directories through a link.
 
 Use `ds off` to stop periodic and event-driven work; `ds now` requests one normal run;
@@ -146,7 +168,7 @@ history remain retained, with a transition snapshot under
 includes old listing receipts, XDG preferences and the before/after Drive IDs.
 It is not a reason to reset a working lowercase pair on subsequent runs.
 
-Eight isolated real-rclone tests cover the exact seven-folder bidirectional
+Eight historical isolated real-rclone tests cover the exact seven-folder bidirectional
 scope, excluded home data, legacy receipt retention, update/conflict/delete
 history, missing-marker/folder refusal, deletion limit and initialization guards.
 
@@ -155,3 +177,27 @@ normal service run returned PASS for every pair with Result=success/exit0.
 The existing timer and recursive watcher are active again. Drive readback
 observed the access marker in each child; native XDG lookup resolves the
 standard user directories to their lowercase paths.
+
+11 November policy proof: fourteen isolated real-rclone tests PASS, including
+archive-before-delete, archive-failure refusal, renames both ways, excluded
+history, corrupt listings, symlinks, dry-run and an existing-pair policy upgrade
+without reinitializing listings or discarding legacy history. An opt-in native
+fixture under a random child of the existing root's `.history/.domain2-fixtures`
+also PASS: real Drive create/edit/rename in both directions, local recovery copy
+before delete propagation, actual Drive Trash for local deletion, Drive deletion
+remaining in Trash while its local counterpart disappears, and unchanged root ID.
+Its local files/state are separate from production. The test initially used a
+directory `--stat` response without ID; parent directory listing corrected the
+metadata read and the same retained fixture completed without repeating passed work.
+
+Run native proof only with explicit synthetic-fixture intent:
+
+```bash
+python3 -B tests/native-mypc-history.py --isolated-drive-fixture
+```
+
+Operator recovery: use `mypc-sync status`, `ds now`, and the service journal as
+above; inspect versions with `ls -lt "$HOME/.history/mypc/documents"`. Select the
+desired `drive/` or `local/` version and copy it back deliberately, without
+overwriting a newer file. For a Drive deletion, restore the file from Google
+Drive Trash, then let the existing timer discover it or request `ds now`.
