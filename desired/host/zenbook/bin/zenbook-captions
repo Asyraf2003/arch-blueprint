@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Explicit local playback captions: bounded in-memory audio, no mic/history."""
 import array
+import base64
+from collections import deque
 import ctypes
 import fcntl
 import hashlib
@@ -9,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import re
+import queue
 import select
 import signal
 import socket
@@ -80,10 +83,10 @@ def save(path, data):
     temporary.replace(path)
 
 
-def alive(record):
+def alive(record, kind='_worker'):
     info = identity(record.get('pid', -1))
     return bool(info and info[0] == record.get('start') and info[1] == record.get('argv')
-                and len(info[1]) == 5 and info[1][1:3] == [SCRIPT, '_worker']
+                and len(info[1]) == 5 and info[1][1:3] == [SCRIPT, kind]
                 and re.fullmatch('[0-9a-f]{32}', str(record.get('token', '')))
                 and info[1][4] == record['token'])
 
@@ -122,6 +125,38 @@ def wav_bytes(audio):
 def audible(audio):
     samples = array.array('h', audio)
     return bool(samples) and sum(v*v for v in samples)/len(samples) >= (32768*.002)**2
+
+
+class VoiceActivity:
+    """Native WebRTC VAD; energy alone mistakes stationary noise for speech."""
+    def __init__(self):
+        self.lib=ctypes.CDLL('libfvad.so.0')
+        self.lib.fvad_new.restype=ctypes.c_void_p
+        self.lib.fvad_free.argtypes=[ctypes.c_void_p]
+        self.lib.fvad_set_sample_rate.argtypes=[ctypes.c_void_p,ctypes.c_int]
+        self.lib.fvad_set_mode.argtypes=[ctypes.c_void_p,ctypes.c_int]
+        self.lib.fvad_process.argtypes=[ctypes.c_void_p,ctypes.POINTER(ctypes.c_int16),ctypes.c_size_t]
+        self.lib.fvad_process.restype=ctypes.c_int
+        self.handle=self.lib.fvad_new()
+        if not self.handle:raise Unavailable('deteksi ucapan tidak tersedia.')
+        if self.lib.fvad_set_sample_rate(self.handle,RATE) or self.lib.fvad_set_mode(self.handle,2):
+            self.close();raise Unavailable('konfigurasi deteksi ucapan gagal.')
+    def frame(self, raw):
+        if len(raw)!=320:raise Unavailable('frame deteksi ucapan harus10ms.')
+        pcm=(ctypes.c_int16*160).from_buffer_copy(raw)
+        result=self.lib.fvad_process(self.handle,pcm,160)
+        if result not in (0,1):raise Unavailable('deteksi ucapan menolak format audio.')
+        return result
+    def close(self):
+        if self.handle:self.lib.fvad_free(self.handle);self.handle=None
+    def __enter__(self):return self
+    def __exit__(self,*_):self.close()
+
+
+def has_speech(raw):
+    with VoiceActivity() as vad:
+        # A brief initial VAD false positive is insufficient to run Whisper.
+        return sum(vad.frame(raw[i:i+320]) for i in range(0,len(raw)-319,320))>=20
 
 
 class Ring:
@@ -192,7 +227,7 @@ class Engine:
                 if time.monotonic()-updated > 4: raise Unavailable('monitor output tidak mengirim audio.')
                 if len(audio) < RATE*2*FIRST or total-last_total < RATE*2*STEP or time.monotonic() < next_run: continue
                 last_total = total; next_run = time.monotonic()+STEP
-                if not audible(audio):
+                if not audible(audio) or not has_speech(audio):
                     self.publish('Menunggu suara aplikasi…', 'Senyap · tidak menjalankan ASR'); continue
                 started = time.monotonic()
                 process = child(asr_args())
@@ -318,12 +353,285 @@ def usage():
     print('ai teks on/off : teks lokal dari audio aplikasi, bukan mic\nTanpa argumen: keadaan dan petunjuk. Bawaan OFF, tanpa autostart.\nBahasa otomatis, bukan terjemahan. Jendela 6 detik terakhir dapat direvisi.\nTidak menyimpan audio/transkrip; CPU 4 thread, bukan NPU.')
 
 
+def voice_target():
+    """Only the operator's currently focused application; never activate another."""
+    window = command('xdotool', 'getactivewindow')
+    pid = int(command('xdotool', 'getwindowpid', window))
+    process = Path('/proc')/str(pid)
+    if process.stat().st_uid != os.getuid():
+        raise Unavailable('dikte hanya ke aplikasi milik pengguna saat ini.')
+    start = (process/'stat').read_text().rsplit(')', 1)[1].split()[19]
+    kind = command('xprop', '-id', window, 'WM_CLASS').lower()
+    if any(k in kind for k in ('zenity', 'polkit', 'gcr-prompter', 'keepass', 'seahorse', 'i3lock')):
+        raise Unavailable('jendela autentikasi/password manager tidak menerima dikte.')
+    return dict(window=window, pid=pid, start=start, kind=kind)
+
+
+def voice_insert(text, target):
+    if voice_target() != target:
+        raise Unavailable('jendela berubah; dikte dibatalkan agar tidak masuk ke aplikasi lain.')
+    terminal = any(k in target['kind'] for k in ('alacritty', 'kitty', 'xterm', 'urxvt', 'konsole', 'xfce4-terminal', 'gnome-terminal'))
+    # CopyQ's native Item API retains every MIME format in memory. Own/secret
+    # data is not appended to history. Restore only our temporary clipboard,
+    # retaining any clipboard the operator changes during the transaction.
+    script = '''
+var saved={}, total=0;
+str(clipboard('?')).split(String.fromCharCode(10)).forEach(function(m) {
+    if(m) { var b=clipboard(m); total+=b.length; saved[m]=b; }
+});
+if(total>16*1024*1024) throw Error('Clipboard terlalu besar untuk pemulihan dikte.');
+var tag=TAG, text=str(fromBase64(TEXT));
+try {
+    if(queryKeyboardModifiers().length) throw Error('Lepaskan tombol modifier untuk dikte.');
+    var w=execute('xdotool','getactivewindow');
+    if(!w || w.exit_code!==0 || str(w.stdout).trim()!==WINDOW) throw Error('Jendela berubah.');
+    copy(mimeText,text,'application/x-blueprint-dictation',tag,'x-kde-passwordManagerHint','secret');
+    w=execute('xdotool','getactivewindow');
+    if(!w || str(w.stdout).trim()!==WINDOW) throw Error('Jendela berubah.');
+    var r=execute('xdotool','key','--clearmodifiers',KEY);
+    if(!r || r.exit_code!==0) throw Error('Aplikasi tidak menerima paste.');
+    sleep(450);
+} finally {
+    if(str(clipboard('application/x-blueprint-dictation'))===tag) copy(saved);
+}
+print('INSERTED');
+'''
+    values = {'TAG':os.urandom(16).hex(), 'TEXT':base64.b64encode(text.encode()).decode(),
+              'WINDOW':target['window'], 'KEY':'ctrl+shift+v' if terminal else 'ctrl+v'}
+    script = re.sub(r'\b(TAG|TEXT|WINDOW|KEY)\b', lambda m:json.dumps(values[m[0]]), script)
+    # No transcript in argv, files or stdout. Let the bounded restore transaction
+    # finish even if this worker dies; no parent-death signal for this subprocess.
+    result = subprocess.run(['copyq', 'eval', '-'], input=script.encode(), capture_output=True, timeout=5)
+    if result.returncode or result.stdout.strip() != b'INSERTED':
+        raise Unavailable('dikte tidak dimasukkan; fokus/clipboard/modifier tidak siap.')
+
+
+class VoiceInput:
+    """On-demand voice activity segmentation with one bounded ASR worker."""
+    def __init__(self, target):
+        self.target=target; self.halt=threading.Event(); self.finish=threading.Event(); self.done=threading.Event()
+        self.reader_stop=threading.Event()
+        self.frames=queue.Queue(maxsize=100); self.error=None; self.sent=0; self.asr=None; self.lock=threading.Lock()
+        self.selected=command('pactl','get-default-source')
+        sources=[n for n in graph() if n['type'].endswith(':Node')
+                 and n.get('info',{}).get('props',{}).get('node.name')==self.selected
+                 and n.get('info',{}).get('props',{}).get('media.class')=='Audio/Source']
+        if len(sources)!=1: raise Unavailable('pilih mikrofon native/AI; monitor speaker bukan input dikte.')
+        self.source=(sources[0]['id'],sources[0]['info']['props']['object.serial'])
+        self.capture=child(['pw-record','--target',self.selected,'--properties',
+            '{node.name=blueprint_voice_typing node.dont-fallback=true node.dont-move=true media.role=Communication}',
+            '--rate',str(RATE),'--channels','1','--format','s16','--raw','-'])
+        self.reader=threading.Thread(target=self.drain,daemon=True);self.reader.start()
+        self.decoder=None
+    def route(self):
+        items=graph();clients={n['id']:n.get('info',{}).get('props',{}) for n in items if n['type'].endswith(':Client')}
+        own=[]
+        for n in items:
+            p=n.get('info',{}).get('props',{})
+            if n['type'].endswith(':Node') and p.get('node.name')=='blueprint_voice_typing' \
+                    and str(p.get('application.process.id',clients.get(p.get('client.id'),{}).get('application.process.id')))==str(self.capture.pid):
+                own.append(n['id'])
+        source=next((n for n in items if n.get('id')==self.source[0]),{})
+        if source.get('info',{}).get('props',{}).get('object.serial')!=self.source[1] or command('pactl','get-default-source')!=self.selected:
+            raise Unavailable('mikrofon dipindah/hilang; sesi dikte dihentikan.')
+        links={n['info']['output-node-id'] for n in items if len(own)==1 and n['type'].endswith(':Link')
+               and n.get('info',{}).get('input-node-id')==own[0]}
+        if len(own)!=1 or links!={self.source[0]}: raise Unavailable('dikte belum terhubung ke mikrofon yang dipilih.')
+    def drain(self):
+        pending=bytearray()
+        try:
+            # Continue draining until pw-record actually exits. Stopping reads
+            # on Finish/Cancel can fill stdout and deadlock its shutdown.
+            while not self.reader_stop.is_set():
+                if not select.select([self.capture.stdout],[],[],.2)[0]: continue
+                block=os.read(self.capture.stdout.fileno(),3200)
+                if not block:
+                    if not self.halt.is_set() and not self.finish.is_set():self.error='stream mikrofon berhenti.'
+                    break
+                if self.halt.is_set() or self.finish.is_set() or self.error:
+                    pending.clear();continue
+                pending.extend(block)
+                while len(pending)>=1600:
+                    try:self.frames.put_nowait(bytes(pending[:1600]))
+                    except queue.Full:self.error='audio tidak dapat diproses tepat waktu; sesi dihentikan.'
+                    del pending[:1600]
+        except Exception:
+            if not self.halt.is_set(): self.error='audio tidak dapat diproses tepat waktu; sesi dihentikan.'
+        finally: pending.clear()
+    def transcribe(self, raw):
+        if self.halt.is_set() or not audible(raw) or not has_speech(raw):return
+        process=child(asr_args())
+        with self.lock: self.asr=process
+        try:
+            output,_=process.communicate(wav_bytes(raw),timeout=12)
+            if self.halt.is_set():return
+            if process.returncode or len(output)>16384:raise Unavailable('transkripsi dikte gagal.')
+            text=' '.join(output.decode('utf-8').split())
+            if text:
+                self.route();voice_insert(text+' ',self.target);self.sent+=1
+        finally:
+            terminate(process)
+            with self.lock:self.asr=None
+    def decode(self):
+        raw=bytearray();preroll=deque(maxlen=4);silent=0
+        vad=None
+        try:
+            vad=VoiceActivity()
+            while not self.halt.is_set():
+                try:frame=self.frames.get(timeout=.1)
+                except queue.Empty:
+                    if self.finish.is_set():
+                        self.transcribe(bytes(raw));self.done.set();return
+                    continue
+                sound=sum(vad.frame(frame[i:i+320]) for i in range(0,1600,320))>=2
+                if raw:
+                    raw.extend(frame);silent=0 if sound else silent+1
+                    if silent>=20 or len(raw)>=RATE*2*16:
+                        self.transcribe(bytes(raw));raw.clear();silent=0;preroll.clear()
+                elif sound:
+                    for previous in preroll:raw.extend(previous)
+                    preroll.clear();raw.extend(frame)
+                else:preroll.append(frame)
+        except Exception as exc:
+            if not self.halt.is_set():self.error=str(exc) if isinstance(exc,Unavailable) else 'pemrosesan dikte gagal.'
+        finally:
+            raw.clear();preroll.clear()
+            if vad:vad.close()
+    def close(self):
+        self.halt.set();terminate(self.capture);self.reader_stop.set()
+        with self.lock:process=self.asr
+        terminate(process);self.reader.join(timeout=2)
+        if self.decoder:self.decoder.join(timeout=3)
+        if self.reader.is_alive() or self.decoder and self.decoder.is_alive():raise Unavailable('RECOVERY_FAILED: dikte belum berhenti.')
+        while not self.frames.empty():
+            try:self.frames.get_nowait()
+            except queue.Empty:break
+        self.capture.stdout.close();self.capture.stdin.close()
+
+
+def voice_worker(root, token):
+    import gi
+    gi.require_version('Gtk','3.0')
+    from gi.repository import Gtk,Gdk,GLib
+    from Xlib import X, XK, display, error
+    request=read(root/'request.json');engine=None;connection=None;window=None
+    if request.get('token')!=token or request.get('session')!=session():raise Unavailable('sesi/token dikte berubah.')
+    record=dict(pid=os.getpid(),start=identity(os.getpid())[0],argv=[sys.executable,SCRIPT,'_voice',str(root),token],
+                token=token,session=request['session'],phase='STARTING')
+    with (root/'worker.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        try:
+            engine=VoiceInput(request['target'])
+            signal.signal(signal.SIGUSR1,lambda *_:engine.finish.set())
+            for sig in (signal.SIGTERM,signal.SIGINT,signal.SIGHUP):signal.signal(sig,lambda *_:engine.halt.set())
+            end=time.monotonic()+4
+            while True:
+                try:engine.route();break
+                except Unavailable:
+                    if engine.error or time.monotonic()>end:raise
+                    time.sleep(.08)
+            connection=display.Display();key=connection.keysym_to_keycode(XK.string_to_keysym('Escape'))
+            catch=error.CatchError(error.BadAccess)
+            connection.screen().root.grab_key(key,X.AnyModifier,False,X.GrabModeAsync,X.GrabModeAsync,onerror=catch)
+            connection.sync()
+            if catch.get_error():raise Unavailable('Esc sedang digunakan aplikasi lain; dikte tidak dimulai.')
+            window=Gtk.Window(title='Dikte')
+            window.set_wmclass('blueprint-dictation','BlueprintDictation')
+            window.set_decorated(False);window.set_keep_above(True);window.set_accept_focus(False);window.set_focus_on_map(False)
+            window.set_skip_taskbar_hint(True);window.set_skip_pager_hint(True);window.set_type_hint(Gdk.WindowTypeHint.NOTIFICATION)
+            box=Gtk.Box(spacing=12);box.set_border_width(10);window.add(box)
+            label=Gtk.Label(label='● Dikte aktif · Win+H selesai · Esc batal');box.pack_start(label,True,True,0)
+            close=Gtk.Button.new_with_label('×');close.set_focus_on_click(False);close.connect('clicked',lambda *_:engine.halt.set());box.pack_end(close,False,False,0)
+            window.connect('delete-event',lambda *_:(engine.halt.set(),True)[1]);window.show_all()
+            screen=window.get_screen();window.move(max(0,(screen.get_width()-440)//2),24)
+            engine.decoder=threading.Thread(target=engine.decode,daemon=True);engine.decoder.start()
+            record.update(phase='READY',updated=time.monotonic());save(root/'owner.json',record);checked=0;failed_at=None
+            def tick():
+                nonlocal checked,failed_at
+                try:
+                    while connection.pending_events():
+                        event=connection.next_event()
+                        if event.type==X.KeyPress and event.detail==key:engine.halt.set()
+                    if engine.halt.is_set() or engine.done.is_set():Gtk.main_quit();return False
+                    if engine.error:
+                        if failed_at is None:failed_at=time.monotonic();label.set_text(engine.error)
+                        if time.monotonic()-failed_at>3:Gtk.main_quit();return False
+                        return True
+                    if time.monotonic()-checked>=1:
+                        checked=time.monotonic()
+                        if session()!=record['session'] or voice_target()!=request['target']:
+                            raise Unavailable('jendela/sesi berubah; dikte dibatalkan.')
+                        policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
+                        if policy.exists() and policy.read_text().strip() not in ('ai','off'):
+                            engine.halt.set();return True
+                        engine.route();record.update(updated=checked,utterances=engine.sent);save(root/'owner.json',record)
+                    label.set_text('Memproses ucapan terakhir…' if engine.finish.is_set() else '● Dikte aktif · Win+H selesai · Esc batal')
+                    return True
+                except Exception as exc:
+                    engine.error=str(exc) if isinstance(exc,Unavailable) else 'sesi dikte tidak tersedia.';return True
+            GLib.timeout_add(50,tick);Gtk.main()
+            if engine.error:raise Unavailable(engine.error)
+            record['phase']='STOPPED'
+        except Exception as exc:
+            record.update(phase='UNAVAILABLE',reason=str(exc) if isinstance(exc,Unavailable) else 'dikte tidak tersedia.')
+        finally:
+            try:
+                if engine:engine.close()
+            except Exception:record.update(phase='UNAVAILABLE',reason='RECOVERY_FAILED: capture dikte belum berhenti.')
+            if connection:connection.close()
+            if window:window.destroy()
+            record.update(updated=time.monotonic(),utterances=engine.sent if engine else 0);save(root/'owner.json',record)
+
+
+def voice_run(args):
+    root=Path(os.environ['XDG_RUNTIME_DIR'])/'arch-blueprint/ai-voice'
+    if not root.exists() and args==['off']:print('AI_VOICE=OFF');return 0
+    for path in (root.parent.parent,root.parent,root):
+        if path.is_symlink() or path.exists() and path.stat().st_uid!=os.getuid():raise Unavailable('runtime dikte bukan milik pengguna.')
+    root.mkdir(parents=True,exist_ok=True,mode=0o700)
+    if root.stat().st_mode & 0o077:raise Unavailable('runtime dikte harus privat0700.')
+    for name in ('api.lock','worker.lock','request.json','request.tmp','owner.json','owner.tmp'):
+        if (root/name).is_symlink():raise Unavailable('state dikte berupa symlink.')
+    with (root/'api.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX);record=read(root/'owner.json')
+        if alive(record,'_voice'):
+            if record.get('session')!=session():raise Unavailable('dikte milik sesi X11 lain.')
+            fd=os.pidfd_open(record['pid'])
+            try:
+                if not alive(record,'_voice'):raise Unavailable('owner dikte berubah.')
+                signal.pidfd_send_signal(fd,signal.SIGTERM if args==['off'] else signal.SIGUSR1)
+            finally:os.close(fd)
+            print('AI_VOICE=CANCELLING' if args==['off'] else 'AI_VOICE=FINISHING');return 0
+        if args==['off']:
+            if any(n.get('info',{}).get('props',{}).get('node.name')=='blueprint_voice_typing' for n in graph()):
+                raise Unavailable('capture dikte lain masih ada; tidak menganggap OFF berhasil.')
+            save(root/'owner.json',dict(phase='STOPPED'));print('AI_VOICE=OFF');return 0
+        policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
+        if policy.exists() and policy.read_text().strip() not in ('ai','off'):raise Unavailable('gunakan pc ai sebelum memulai dikte.')
+        if MODEL.is_symlink() or not MODEL.is_file() or hashlib.sha256(MODEL.read_bytes()).hexdigest()!=MODEL_SHA:
+            raise Unavailable('model dikte belum cocok; apply blueprint dahulu.')
+        if any(n.get('info',{}).get('props',{}).get('node.name')=='blueprint_voice_typing' for n in graph()):
+            raise Unavailable('capture dikte lain masih ada; tidak mengadopsinya.')
+        command('copyq','eval','print(version())')
+        token=os.urandom(16).hex();save(root/'request.json',dict(token=token,session=session(),target=voice_target()))
+        process=subprocess.Popen([sys.executable,SCRIPT,'_voice',str(root),token],stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+        for _ in range(70):
+            current=read(root/'owner.json')
+            if current.get('token')==token and alive(current,'_voice') and current.get('phase')=='READY':
+                print('AI_VOICE=ON');return 0
+            if process.poll() is not None:raise Unavailable(current.get('reason','dikte gagal dimulai.'))
+            time.sleep(.1)
+        process.terminate();process.wait(timeout=5);raise Unavailable('dikte melewati batas startup.')
+
+
 def dictate(args):
     # Explicit foreground utterance; shares the pinned ASR with captions, but
     # records only the selected input. No continuous listener or transcript file.
     if not args:
-        print('AI_DICTATION=MANUAL; ai dikte on: ucapkan selama 8 detik, hasil ke clipboard; Ctrl+C membatalkan.')
+        print('AI_DICTATION=MANUAL; Win+H / ai dikte toggle: ketik ucapan di aplikasi aktif. Esc / ai dikte off: batal. ai dikte on: 8 detik ke clipboard.')
         return 0
+    if args in (['toggle'],['off']):return voice_run(args)
     if args != ['on']:
         raise Unavailable('gunakan ai dikte on; Ctrl+C untuk membatalkan.')
     session()  # Clipboard must belong to a live local X session.
@@ -341,18 +649,33 @@ def dictate(args):
         if path.is_symlink() or path.exists() and path.stat().st_uid!=os.getuid():
             raise Unavailable('runtime dikte bukan milik operator.')
     root.mkdir(parents=True,exist_ok=True,mode=0o700)
-    capture=decoder=None
+    capture=decoder=reader=None
+    halted=threading.Event(); audio_buffer=bytearray()
     with (root/'lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         try:
             capture=child(['pw-record','--target',selected,'--properties',
                 '{node.name=blueprint_voice_typing node.dont-fallback=true node.dont-move=true media.role=Communication}',
                 '--rate',str(RATE),'--channels','1','--format','s16','--raw','-'])
+            def drain():
+                while not halted.is_set():
+                    if select.select([capture.stdout],[],[],.2)[0]:
+                        block=os.read(capture.stdout.fileno(),RATE*2)
+                        if not block:break
+                        remaining=RATE*2*8-len(audio_buffer)
+                        if remaining>0:audio_buffer.extend(block[:remaining])
+            # Drain immediately, including during route verification. A full
+            # pipe must never prevent the capture client from stopping.
+            reader=threading.Thread(target=drain,daemon=True);reader.start()
             def linked():
                 items=graph()
+                clients={n['id']:n.get('info',{}).get('props',{}) for n in items if n['type'].endswith(':Client')}
+                def process_id(n):
+                    props=n.get('info',{}).get('props',{})
+                    return props.get('application.process.id',clients.get(props.get('client.id'),{}).get('application.process.id'))
                 own=[n['id'] for n in items if n['type'].endswith(':Node')
                      and n.get('info',{}).get('props',{}).get('node.name')=='blueprint_voice_typing'
-                     and str(n.get('info',{}).get('props',{}).get('application.process.id'))==str(capture.pid)]
+                     and str(process_id(n))==str(capture.pid)]
                 return len(own)==1 and {n['info']['output-node-id'] for n in items
                     if n['type'].endswith(':Link') and n.get('info',{}).get('input-node-id')==own[0]}=={expected}
             end=time.monotonic()+3
@@ -362,14 +685,15 @@ def dictate(args):
                 time.sleep(.05)
             print('AI_DICTATION=LISTENING (8 detik; lokal; Ctrl+C membatalkan)',flush=True)
             try:
-                capture.communicate(timeout=8)
+                capture.wait(timeout=8)
                 raise Unavailable('capture dikte berhenti sebelum selesai.')
             except subprocess.TimeoutExpired:
                 if not linked():raise Unavailable('mikrofon berubah/hilang; clipboard dipertahankan.')
-                capture.terminate()
-                audio,_=capture.communicate(timeout=3)
-            audio=audio[:RATE*2*8]
-            if not audible(audio):raise Unavailable('tidak ada ucapan; clipboard dipertahankan.')
+                terminate(capture)
+                reader.join(timeout=2)
+                if reader.is_alive():raise Unavailable('reader dikte belum berhenti.')
+            audio=bytes(audio_buffer)
+            if not audible(audio) or not has_speech(audio):raise Unavailable('tidak ada ucapan; clipboard dipertahankan.')
             decoder=child(asr_args())
             output,_=decoder.communicate(wav_bytes(audio),timeout=20)
             if decoder.returncode or len(output)>16384:raise Unavailable('transkripsi dikte gagal.')
@@ -385,7 +709,14 @@ def dictate(args):
             print('AI_DICTATION=CANCELLED',file=sys.stderr)
             return 130
         finally:
-            terminate(capture);terminate(decoder)
+            try:
+                terminate(capture);terminate(decoder)
+            finally:
+                halted.set()
+                if reader:reader.join(timeout=2)
+                if capture:
+                    capture.stdout.close();capture.stdin.close()
+                audio_buffer.clear()
 
 
 def run(args):
@@ -468,6 +799,7 @@ if __name__ == '__main__':
             if libc.prctl(1, signal.SIGTERM, 0, 0, 0) or os.getppid() != parent: raise Unavailable('parent hilang.')
             os.execvp(argv[0], argv)
         elif len(sys.argv) == 4 and sys.argv[1] == '_worker': worker(Path(sys.argv[2]),sys.argv[3])
+        elif len(sys.argv) == 4 and sys.argv[1] == '_voice': voice_worker(Path(sys.argv[2]),sys.argv[3])
         else: sys.exit(run(sys.argv[1:]))
     except (Unavailable,OSError,ValueError,KeyError,subprocess.SubprocessError) as exc:
         print('UNAVAILABLE: '+str(exc),file=sys.stderr); sys.exit(1)
