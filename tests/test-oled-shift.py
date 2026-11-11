@@ -399,7 +399,7 @@ class Deployment(unittest.TestCase):
         deploy.install()
         before = {str(target): target.read_bytes() for _, target, _ in deploy.assets()}
         deploy.install()
-        self.assertEqual(len(deploy.verify()), 5)
+        self.assertEqual(len(deploy.verify()), 6)
         self.assertEqual(before, {str(target): target.read_bytes() for _, target, _ in deploy.assets()})
         self.assertFalse(any('wants' in str(p) for p in self.home.rglob('*')))
         self.assertEqual(deploy.receipt_path().parent.stat().st_mode & 0o777, 0o700)
@@ -413,7 +413,7 @@ class Deployment(unittest.TestCase):
         deploy.receipt_path().write_text(json.dumps(receipt))
         target.unlink()
         deploy.install()
-        self.assertEqual(len(deploy.verify()), 5)
+        self.assertEqual(len(deploy.verify()), 6)
         self.assertEqual(target.read_bytes(), b'compiled plugin fixture')
 
     def test_existing_pc_startup_is_preserved_outside_oled_block(self):
@@ -646,6 +646,24 @@ class CLI(unittest.TestCase):
     def test_session_without_display_fails_before_systemctl(self):
         self.assertEqual(self.cli('_session', DISPLAY='').returncode, 1)
         self.assertFalse(self.log.exists())
+
+
+class StartupMetadata(unittest.TestCase):
+    def test_initial_incomplete_panel_metadata_is_retried_without_guessing_identity(self):
+        view = {'actual': 'driver panel identity'}
+        with patch.object(shift, 'snapshot', side_effect=[shift.Unavailable('identitas/transform/filter eDP-1 tidak lengkap.'), view]), patch.object(shift.time, 'sleep') as sleep:
+            self.assertEqual(shift.initial_snapshot(), view)
+            sleep.assert_called_once_with(.25)
+
+    def test_incomplete_panel_does_not_wait_forever(self):
+        with patch.object(shift, 'snapshot', side_effect=shift.Unavailable('identitas/transform/filter eDP-1 tidak lengkap.')), patch.object(shift.time, 'monotonic', side_effect=[0,13]), patch.object(shift.time, 'sleep') as sleep:
+            with self.assertRaises(shift.Unavailable): shift.initial_snapshot()
+            sleep.assert_not_called()
+
+    def test_unrelated_driver_failure_is_not_hidden_by_startup_retry(self):
+        with patch.object(shift, 'snapshot', side_effect=shift.Unavailable('unsupported transform')), patch.object(shift.time, 'sleep') as sleep:
+            with self.assertRaises(shift.Unavailable): shift.initial_snapshot()
+            sleep.assert_not_called()
 
 
 if __name__ == '__main__':
