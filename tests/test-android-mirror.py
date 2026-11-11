@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 SOURCE = Path(__file__).resolve().parents[1]/'desired/host/zenbook/bin/hp'
 hp = runpy.run_path(str(SOURCE))
@@ -74,6 +75,19 @@ def wait(fn, seconds=8):
         if value:return value
         time.sleep(.05)
     raise AssertionError('condition timed out')
+
+
+class NativeHub(unittest.TestCase):
+    def test_hub_and_sms_only_open_native_ui_without_sending_or_pairing(self):
+        calls=[]
+        with patch.dict(hp['run'].__globals__,shutil=type('Providers',(),{'which':staticmethod(lambda _:True)})), patch.object(subprocess,'run',side_effect=lambda args,**kw:(calls.append(args),subprocess.CompletedProcess(args,0))[1]):
+            self.assertEqual(hp['run'](['hub']),0)
+            self.assertEqual(hp['run'](['sms']),0)
+        self.assertEqual(calls,[['kdeconnect-app'],['kdeconnect-sms']])
+
+    def test_missing_native_hub_does_not_fall_back_to_an_unrelated_app(self):
+        with patch.dict(hp['run'].__globals__,shutil=type('Providers',(),{'which':staticmethod(lambda _:None)})):
+            with self.assertRaises(hp['Unavailable']):hp['run'](['hub'])
 
 
 class USBState(unittest.TestCase):
