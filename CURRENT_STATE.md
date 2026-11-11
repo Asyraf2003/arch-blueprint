@@ -1,5 +1,58 @@
 # CURRENT_STATE — Personal Arch v2
 
+## ACTIVE Domain 1 baseline GREEN — 10 November 2026
+
+- Operator selected finishing a real baseline GREEN before Domain 2; this
+  explicitly includes canonicalizing the already-running feature sources through
+  their existing Issue #364 / PR #365. Keep existing functionality and ownership.
+- Recovery Issue #367: PR #368 and explicitly authorized follow-up #369 merged;
+  clean maintenance main at 041e3f6. update-pc is deployed with its own receipt
+  MATCH and rollback Z8LwEi; recovery helpme block matches main with unrelated
+  runtime bytes retained, own receipt PASS, rollback Z3u004. Whole-batch receipt
+  was not falsely refreshed over unrelated drift. Native repo-preflight PASS.
+- Native capture: 1148 packages, 17 boot hashes, 0 unreadable, clean source;
+  CURRENT remains unverified, PREVIOUS-GREEN absent on initialization. 21 tests
+  PASS including native isolated package/Git restoration. No real package update
+  or sync mutation was performed; the later specifically approved TPM policy
+  repair below is the only new boot/key change in this slice.
+- Liya authenticates development; co-author trailers now credit Asyraf. Native
+  GitHub GraphQL confirms both Asyraf2003 and enliani01 linked on the checked
+  commit. Preference retained in AGENTS.md. No badge award is presumed.
+- Operator voluntarily rebooted; current boot starts 2026-11-10 22:25:15.
+  Operator confirms SSD still requested its passphrase and explicitly requires
+  automatic SSD unlock as part of this baseline goal. Preserve password recovery;
+  read-only native probes confirm owned BootCurrent/first/direct UKI and TPM
+  command line are correct. The TPM fails Esys_LoadExternal with 0x000002c4 for
+  the deployed RSA3072 signer; PCR12 is nonzero. Isolated native LUKS fixtures
+  prove RSA3072 failure, RSA2048/current-PCR success, zero-PCR12 unseal failure,
+  signature tamper rejection and intact password recovery. Real SSD untouched.
+  This is SSD unlock, not desktop/account autologin. Co-authorship is primary.
+- Explicit policy repair source is prepared on integrate/recovery-baseline:
+  RSA2048 signer/current PCR7+12/signed PCR11, mandatory signature validation,
+  previous token/password retention, private rollback and unchanged-header-only
+  file restoration. Twelve boot regressions plus twelve recovery and nine
+  update tests PASS. Native retained-token fixture now PASS: automatic selection
+  unseals with the failed prior token retained; tampering rejected; password valid.
+  Operator approved the policy repair and ran ~/projects/repair-ssd-367.py.
+  Initial runner returned failure after the new token was written; the original
+  exception was not retained. Independent read-only native proof then confirmed
+  ACTIVE, RSA2048, exactly one token matching that signer and the committed
+  enrollment receipt, deployed hashes MATCH, owner verify PASS, old slots/tokens
+  unchanged. Treat this as independent deployment proof, not a successful exit
+  from the initial runner. Never retry key rotation to fix a reporting result.
+  No automatic key rotation in reconstruct/update. Actual reboot proof PENDING.
+  NEXT: publish/review baseline sources in existing PR365, verify a voluntary
+  no-passphrase SSD boot; canonicalize existing inputs, preserve
+  new main recovery/Flameshot changes, focused regression and target readback,
+  then explicit verified baseline capture/attestation. Do not start Domain 2 yet.
+- Operator corrected scope: keep recovery baseline GREEN as the sole active goal.
+  DEFER until it closes: Copilot+X wallpaper, existing +W issue, F8 emoji and
+  opening NeverSSL/equivalent for Wi-Fi web triggers. No shortcut/portal behavior
+  change is part of this recovery work. Ask priority first if future requests
+  conflict with the active goal; retain these requests without implementing them.
+- Earlier 916 missing archives still prevent a full offline-package claim.
+  Private deployment/capture proofs: ~/.local/state/arch-blueprint/recovery{,-trial-367}.
+
 ## Current execution checkpoint — 10Nov2026
 
 - Operator mandates simple/precise/fast work: standard Linux providers first,
