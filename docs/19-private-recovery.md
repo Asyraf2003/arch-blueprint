@@ -128,105 +128,146 @@ Bitwarden Secure Notes are the accepted initial recovery mechanism for the three
 
 Final clean reconstruction proof may begin.
 
-## Domain 4 — independent loss-of-laptop continuity (11 November 2026)
+## Domain 4 — four remembered inputs, independent Google recovery kit (12 November 2026)
 
-This is an extension of the **closed September three-note baseline** above, not a
-reversal of it. Domain 4 asks a different question: can the operator reopen
-the recovery chain on another device if the Zenbook, its TPM, authenticated
-sessions and local Vaultwarden installation all disappear at once?
+**Operator-selected policy (supersedes the 11 November Domain 4 proposals above):**
+the operator independently retains only (1) Gmail address, (2) Google password,
+(3) the eight remaining Google 2FA backup codes, and (4) one strong unique
+recovery passphrase. The eight Google backup codes are **single-use**; retain
+current unused codes somewhere independent of Gmail, the Zenbook and the
+recovered vault. The passphrase also belongs off-device, separately from the
+downloaded ciphertext. Never type any of these values into Git, chat, command
+arguments, saved shell scripts or public documentation.
 
-No password, TOTP seed, recovery code, private identity, passphrase, OAuth
-token, rclone config body, or live vault contents belong in the Blueprint,
-issues, CI logs, shell history, or the conversation.
-
-### Recovery dependency graph
+The independent recovery chain is:
 
 ```text
-Independent operator identity + provider 2FA/recovery
-  |
-  +-- GitHub account --------------------------+
-  |     |                                      |
-  |     +-- private vault: encrypted backup    |
-  |     +-- private arch-credentials: age key --+--> age decrypt --> Vault restore
-  |
-  +-- external Bitwarden account / Secure Notes
-  |     +-- historical root rclone, user rclone, SSH private key
-  |
-  +-- Google account --> MYPC Drive access / new rclone OAuth token
-  +-- LUKS recovery passphrase outside TPM / Zenbook
+off-device Gmail + password + Google 2FA backup codes
+    -> Google My Drive / ArchBlueprintRecovery / v1 / COMPLETE run
+    -> recovery-bootstrap.json.age  -- operator passphrase -->
+       original age private identity + old Vaultwarden account email/master password
+    -> vaultwarden-data.tar.gz.age  -- original age identity -->
+       isolated restored Vaultwarden server data
+    -> use recovered old account/master password to unlock client vault
+    -> recover other service credentials and 2FA stored in that vault
 ```
 
-**Availability:** matching local and GitHub age private-key blobs is proof
-that the existing key can be retrieved *after GitHub login*. It is **not**
-proof of independent recovery if the GitHub account is inaccessible. An
-offline/off-GitHub encrypted recovery copy of the age identity and, if
-required by the loss model, an accessible encrypted vault archive remove
-that single-provider dependency. Its opening passphrase must be independent
-of the lost PC and the very vault being recovered.
+This **does not** assume that GitHub private account or private repositories
+can be reached before restoring the vault. The public Blueprint remains an
+intended future publication, not a current visibility claim. The recovery
+bundle includes its own non-secret Python restoration tool so GitHub access
+is not needed for the cryptographic/data-restore step. Do not publish
+`vault` or `arch-credentials`.
 
-**Confidentiality:** the current age private identity is stored in a
-private Git repository. Private visibility is an access control, not
-encryption of a plaintext private key from an account/repository compromise.
-Someone with sufficient access to both private repositories may possess
-both ciphertext and its decryption identity. Do not make those repos
-public, copy the identity to the public Blueprint, or declare the
-arrangement independently secure. Moving/rotating that live key or
-rewriting Git history is a separate, explicitly approved migration with
-retained old-archive recovery; it is not part of this read-only assessment.
+The existing Domain3 native backup continues to encrypt to the original
+age recipient. Domain4 never replaces that encryption or rotates its key.
+The source age identity and the **existing** old-vault master credential
+already held by the reviewed private recovery inputs are wrapped in a
+*separate passphrase-encrypted age file*. The master credential is essential:
+restoring the Vaultwarden database alone does not decrypt encrypted account
+items. Only that narrowly scoped identity/email/master triplet is sealed;
+GitHub, Google, Tailscale, SSH and other private credentials are **not**
+copied into the bundle.
 
-An email address is an account identifier, not an age passphrase. The
-existing backup is **recipient-key encrypted**, not password-encrypted.
-A memorized passphrase can protect a separate recovery copy of the age
-identity without re-encrypting the live Vaultwarden backup. A Gmail password
-by itself does not unlock GitHub 2FA, Bitwarden 2FA, LUKS or age ciphertext.
+### Owner and placement
 
-### Current evidence and remaining independent checks
+Canonical tool: `scripts/domain4-recovery.py`, with modes
+`enroll` and `recover <download-directory>`.
 
-| Recovery owner | Local / previously accepted proof | Off-device proof required |
-| --- | --- | --- |
-| GitHub HTTPS / three repositories | `gh api user` returned the intended account; `vault` and `arch-credentials` checkouts have expected origins; repository visibility was previously checked private | Sign-in and GitHub 2FA recovery method/passkey or unused recovery codes independently accessible without Zenbook or recovered Vaultwarden |
-| External Bitwarden Secure Notes | Three original private-artifact notes and independently accessible Bitwarden account were operator-confirmed on 20 Sep 2026 | Confirm **currently** that master password, 2FA recovery, and notes are available from a separate device or offline method; no note contents in proof |
-| Vaultwarden ciphertext / age identity | Domain 3 native synthetic age/SQLite WAL restore PASS; local `inputs/vault/identity.txt` is owner-only mode 0600 and identical Git blob in private `arch-credentials` | Verify GitHub independent access and an independent recovery copy of the age opener; avoid plaintext key export to this repository |
-| User MYPC rclone | `MYPC` remote and token exist; native Drive 7/7 transfer and history tests accepted in Domain 2 | Google account/2FA independently accessible; personal Google OAuth client required for long-term continuity before retirement of rclone's shared client |
-| Historical root rclone | Exact root config was previously backed up into a separate Secure Note; recent local `sudo test -f` returned absent | This **legacy whole-home archive** is not used by the current seven-folder MYPC service; don't recreate it to "repair" working MYPC. Restore only for a real historical archive need |
-| SSH | `id_ed25519` exists, owner-only 0600; public file absent; original recovery note documented | Old passphrase is unknown and the current TPM credential isn't portable. GitHub HTTPS works: mark SSH convenience **unrecovered**, not an account-access blocker; no implicit rotation |
-| Proton VPN / Tailscale | WireGuard profile exists, prior Proton connection and Tailscale Serve proof accepted | Provider account sign-in/re-enrollment independent of device; don't copy the existing WireGuard private key into public Git |
-| LUKS | Domain 1 verified actual TPM automatic SSD unlock and retained GREEN recovery proof | Operator-controlled recovery passphrase available independently of SSD, TPM and laptop; never ask for or publish its value |
+- `enroll` runs on the existing operator Zenbook as an interactive user.
+  The reviewed existing `~/projects/vault/scripts/backup.sh` takes a
+  consistent SQLite backup and encrypts it with age, including attachments,
+  sends and server keys. It is pinned against the reviewed backup-script
+  bytes. It does not alter the running Vaultwarden container.
+- The tool prompts interactively through `age -p`; the passphrase never
+  appears in argv, environment variables, stored CLI output or Git. The
+  age private identity and Vaultwarden master are assembled in memory,
+  never staged as plaintext in the recovery upload. A second passphrase
+  entry verifies decryption.
+- A temporary private rclone configuration copies the authenticated
+  `MYPC` Google OAuth parameters but clears only `root_folder_id`
+  **in the temporary copy**. Google My Drive root, not `MYPC:` and
+  not any of the seven bisync-managed directories, owns the new directory
+  `ArchBlueprintRecovery/v1/<unique-run>`. Existing MYPC remote config,
+  root ID, folder receipts/history, OAuth token and PC mode are untouched.
+- Upload only encrypted backup, encrypted bootstrap, the non-secret
+  restorer, HOW-TO and hash manifest. Download from Google to verify
+  byte-identical ciphertext and successful age opening. Publish
+  `COMPLETE.txt` **only after** the checks pass. Older completed
+  snapshots are not deleted or overwritten. Partial folders with no
+  COMPLETE marker are never accepted recovery sources.
+- The local enrollment receipt at
+  `~/.local/state/arch-blueprint/domain4-recovery/latest-enrollment.json`
+  records folder, ciphertext hashes and verified result, **no secrets**.
+- `recover <folder>` on another machine asks the same passphrase,
+  verifies the complete marker/digests and safe tar content, checks
+  restored SQLite integrity, and publishes data to a *new*
+  `~/vaultwarden-recovered-domain4`, never overwriting live
+  `~/vaultwarden-data`. The old account email/master are written
+  only to the operator-private 0600 file
+  `~/.local/state/arch-blueprint/domain4-recovery/recovered-vault-login.json`;
+  this is temporary sensitive recovery material to remove after use.
 
-The operator's previous GitHub/Bitwarden sign-ins on the Zenbook do **not**
-establish off-device account recovery. A provider's ability to resend a
-message to Gmail does not eliminate MFA or recovery-code requirements.
-Keep the status `UNVERIFIED_EXTERNAL` until the operator verifies the
-off-device path.
+### Bounded operator execution
 
-### Minimal external acceptance and follow-up
+After reviewing and updating the main checkout cleanly:
 
-1. From a separate trusted device (without signing out of or modifying the
-   Zenbook), verify GitHub access and a recovery method that does not depend
-   on Vaultwarden or the Zenbook; verify external Bitwarden access and its
-   two-step recovery method. Note only `PASS/FAIL/NOT_SET`, never codes.
-2. Confirm Google account and its independent MFA/recovery path. Create a
-   personal Google Cloud OAuth client for rclone's existing `MYPC` remote
-   when the provider-side input is ready, keeping the exact root folder ID,
-   seven pair listings, history and PC-mode policy. **Do not** run
-   `rclone bisync --resync`, `mypc-sync init`, reset token, or delete
-   working credentials as a preparation step.
-3. Confirm the LUKS recovery passphrase and an independent age identity
-   opener (and the required encrypted archive availability) are held outside
-   the Zenbook and are not circularly protected by the same GitHub/Vault
-   account they must recover. Do not read them into logs or chat.
-4. Preserve the encrypted SSH key and unknown passphrase until operator
-   chooses a separate re-enrollment path. The absent public key can later
-   be derived from a **usable** private key/agent; it is not proof of a
-   broken current GitHub HTTPS route.
+```bash
+python3 tests/test-domain4-recovery.py
+python3 scripts/domain4-recovery.py enroll
+```
 
-Authoritative provider references:
-- GitHub: https://docs.github.com/en/authentication/securing-your-account-with-two-factor-authentication-2fa/recovering-your-account-if-you-lose-your-2fa-credentials
-- Bitwarden: https://bitwarden.com/help/two-step-recovery-code/
-- rclone Drive personal OAuth client: https://rclone.org/drive/#making-your-own-client-id
+The first step uses only dummy data and no cloud secrets. The second
+prompts for the passphrase twice, takes a fresh encrypted snapshot,
+uploads to the dedicated Google Drive root folder, checks real cloud
+readback, then prints `DOMAIN4_CLOUD_KIT=PASS` and the Google Drive folder.
 
-**Domain 4 closure rule:** no secret values committed or rotated; every
-critical independent recovery path marked `VERIFIED` or explicitly
-operator-confirmed external with its actual independent opener; current
-unverified paths remain visible blockers. Repository documentation alone
-never counts as a successful off-device recovery.
+Recovery from a fresh host requires a Google login, age and Python 3,
+downloading *all* files from a subfolder with `COMPLETE.txt`, then:
+
+```bash
+python3 recovery-tool.py recover .
+```
+
+Do not move recovered data over a live directory or delete the previous
+vault until the restored old-account client has been authenticated and
+the intended items are actually readable.
+
+### Guarantees and remaining limits
+
+1. The one-time kit protects a **point-in-time snapshot**, not an
+   automatically refreshed backup. Existing Domain3 change-driven GitHub
+   backup remains separate and follows the already accepted PC-mode
+   policy (`default` stops the automatic owner). Re-run `enroll`
+   deliberately after substantial vault changes or implement a separately
+   approved ciphertext-only Google refresh. Do not claim this kit is a
+   continuously updated mirror.
+2. The local cloud roundtrip proves the current MYPC Google OAuth works
+   through a temporarily unscoped remote. It does **not** prove that a
+   different device can pass Google 2FA: operator retains the external
+   Google backup codes and must attest they are current and accessible.
+3. rclone's shared Google OAuth client is being retired during 2026.
+   Existing MYPC 7/7 passed, but new OAuth login/long-term scheduled
+   uploads may require an operator-created **personal OAuth client**.
+   Never reset the current remote or bisync listings merely to make this
+   kit. A fresh Google browser can download an already-uploaded kit
+   without rclone.
+4. The legacy SSH passphrase and TPM credential are not needed for this
+   Gmail-first data recovery, and no SSH key is rotated here. Original
+   LUKS TPM recovery and any independent off-device LUKS passphrase
+   remain Domain1/whole-machine concerns, not blockers to decrypting a
+   *downloaded* Vaultwarden archive on a fresh machine.
+5. Key risk remains: the original age identity and vault master are
+   already in an existing **private** credential repository. That is
+   not transformed into a public-safe secret store by this kit.
+6. If the operator loses the four remembered items, the Google account
+   cannot be recovered, the passphrase cannot be recalled, the sealed
+   bootstrap is corrupted or the original old-vault master has changed,
+   recovery may fail. No TOTP codes or passphrases are requested in chat.
+
+Domain 4 acceptance requires at minimum a native
+`DOMAIN4_CLOUD_KIT=PASS` (encrypted Google upload/readback and passphrase
+opening) and operator confirmation that Gmail login plus unused Google
+backup codes and passphrase are retained independently. Independent
+fresh-device restore is the strongest subsequent proof; source code and
+documentation alone do not establish deployment.
