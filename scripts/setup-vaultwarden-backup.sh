@@ -27,6 +27,7 @@ for path in "$vault" "$private" "$HOME/vaultwarden-data" \
             "$HOME/bin/pc" \
             /etc/systemd/system/vaultwarden-backup.service \
             /etc/systemd/system/vaultwarden-backup.path \
+            /etc/systemd/system/vaultwarden-backup-check.timer \
             /usr/local/libexec/arch-blueprint-vaultwarden-backup; do
     [[ ! -L $path ]] || { echo 'Symlink conflict; preserved.' >&2; exit 1; }
 done
@@ -54,6 +55,7 @@ config="$HOME/.config/arch-blueprint/vaultwarden/backup.env"
 backup=$(sudo mktemp -d /var/lib/arch-blueprint/vaultwarden-backup-before.XXXXXXXX)
 for path in /etc/systemd/system/vaultwarden-backup.service \
             /etc/systemd/system/vaultwarden-backup.path \
+            /etc/systemd/system/vaultwarden-backup-check.timer \
             /usr/local/libexec/arch-blueprint-vaultwarden-backup "$config" "$HOME/bin/pc"; do
     if [[ -f $path ]]; then sudo cp -p "$path" "$backup/${path##*/}"; fi
 done
@@ -68,7 +70,7 @@ EOF
 chmod 600 "$config"
 source_dir="$blueprint/desired/host/zenbook/vaultwarden"
 sudo install -Dm755 "$source_dir/backup-changes.py" /usr/local/libexec/arch-blueprint-vaultwarden-backup
-for unit in vaultwarden-backup.service vaultwarden-backup.path; do
+for unit in vaultwarden-backup.service vaultwarden-backup.path vaultwarden-backup-check.timer; do
     sudo install -Dm644 "$source_dir/$unit" "/etc/systemd/system/$unit"
 done
 # Keep the existing PC mode's backup switch attached to the new native path owner.
@@ -80,7 +82,8 @@ fi
 mode=ai
 if [[ -f "$HOME/.config/arch-blueprint/pc-mode" ]]; then mode=$(cat "$HOME/.config/arch-blueprint/pc-mode"); fi
 case "$mode" in
-    ai) sudo systemctl enable --now vaultwarden-backup.path ;;
+    ai) sudo systemctl enable --now vaultwarden-backup.path
+        sudo systemctl start vaultwarden-backup-check.timer ;;
     off|default) sudo systemctl disable --now vaultwarden-backup.path ;;
     *) echo 'Invalid PC mode; automatic owner not activated.' >&2; exit 1 ;;
 esac

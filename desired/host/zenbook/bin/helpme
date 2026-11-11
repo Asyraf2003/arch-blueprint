@@ -456,6 +456,18 @@ DRIVE MYPC — RIWAYAT PEMULIHAN
     Pulihkan salinan yang dipilih; untuk penghapusan Drive gunakan Trash Drive.
     Jangan init ulang/resync pair yang sudah bekerja atau menghapus listing lama.
 
+VAULTWARDEN — BACKUP TERENKRIPSI
+  systemctl is-active vaultwarden-backup.path vaultwarden-backup-check.timer
+    Mode harian mengaktifkan pemicu; mode kerja mempertahankan backup otomatis OFF.
+    Pemeriksaan metadata 120 detik menangkap perubahan bersarang; tanpa perubahan
+    tidak membuat arsip/commit. Perubahan dibatch 120 detik sebelum enkripsi age.
+  sudo systemctl start vaultwarden-backup.service
+  systemctl show vaultwarden-backup.service -p ActiveState -p Result
+    Backup manual tetap tersedia; retry jaringan memakai ciphertext yang tertunda.
+  python3 "$HOME/projects/vault/scripts/restore.py" --help
+    Gunakan prosedur restore native ke target terpisah dan identitas age independen.
+    Pertahankan data/backup terakhir; jangan menimpa server aktif untuk uji restore.
+
 RECOVERY EXT4
   Dari checkout Blueprint yang sudah memuat fitur recovery:
     python3 desired/host/zenbook/recovery/generations.py status
