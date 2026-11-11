@@ -1,83 +1,17 @@
 # CURRENT_STATE — Personal Arch v2
 
-## ACTIVE recovery programme — Domain4 independent account recovery, 11 November 2026
+## ACTIVE recovery programme — Domain 4 independent account recovery, 11 November 2026
 
-- Goal: the operator's five ordered domains: ext4 two-generation recovery,
-  seven-folder mypc sync, encrypted Vaultwarden changes backup, account recovery,
-  then private-repository consolidation evaluation. No unrelated shortcut/Wi-Fi
-  work. One domain/Issue at a time; no next domain before prior acceptance.
-- Domain1 Issue367 CLOSED: implementation/fixtures/native deployment and actual
-  automatic SSD unlock boot passed. PR368/369 and approved prerequisite/fixes
-  365/370 merged. Liya development + Asyraf co-author; Asyraf review/merge.
-  First GREEN199b542 remains retained as PREVIOUS-GREEN with valid proof hash.
-  Full offline package recovery remains unavailable where exact archives are
-  missing. Preserve ext4/storage and all old password/token rollback materials.
-- Domain2 Issue371 CLOSED: PR372 and explicitly approved follow-up373 merged to
-  clean native main4232ba5821bbcfe7f395fd7bc9f574adad64e372; tested tree
-  4330769878f905c6b732eff5e352c6a18b142b39. Liya authored with Asyraf co-author;
-  authentic Asyraf reviewed/merged. All15 isolated real-rclone tests, actual Drive
-  bidirectional/delete/Trash fixture, native archive7/7 and final production
-  normal sync7/7 PASS. Engine/watcher/ds/helpme and3 units match main. Root ID,
-  initialized receipts, listings and existing histories retained; no reset,
-  init/resync/force or history pruning. Approved2 Pictures removals completed
-  once after MD5-verified recovery copies; approval consumed, never repeat it.
-- Domain2 archive fix is ONLY --no-update-dir-modtime on the prearchive copy:
-  unchanged nested directories skipped by compare-dest caused rclone1.76
-  chtimes ENOENT. Exact reproduction/regression/native proof passed. Reuse these
-  proofs; do not rerun diagnostics or production sync to re-close the domain.
-- Current PC mode is default (work mode), so timer/watcher are intentionally OFF;
-  native restore assertions passed. Keep existing PC-mode activation policy.
-  Helpme instructions and retained rollback are deployed. Acceptance proof pointer:
-  ~/.local/state/arch-blueprint/mypc-domain2/domain2-acceptance.json.
-- Whole-system CURRENT is NOT GREEN:127 packages changed after initial GREEN,
-  including linux7.2.14→7.2.15 and linux-lts6.18.60→6.18.62; running kernel is
-  still7.2.14. Final sync rollout correctly refused old boot-proof reuse. This is
-  outside Domain2; no package/boot changes or automatic GREEN were performed.
-  PREVIOUS-GREEN199b542 and its immutable proof remain safe. New-kernel boot
-  verification is pending and must not be claimed from sync success.
-- Domain3 Issue374, branch fix/vaultwarden-change-coverage, isolated worktree
-  ~/projects/arch-blueprint-vaultwarden-changes. Existing worker/service/path
-  MATCH; vault owner source remains unchanged from reviewed pin173e218 except
-  encrypted backup history. GitHub owner API verifies Asyraf2003/vault private.
-- Real gap: non-recursive parent path watches miss durable nested file edits.
-  Minimal native fix adds a120s metadata-check timer wanted by and PartOf the
-  existing path; existing worker batches120s, skips unchanged and reuses pending
-  ciphertext on network failures. Existing PC-mode switch controls both units.
-  No new encryption, key rotation, backup repository move or live server change.
-- Proof:4 worker tests PASS,3 real age/SQLite WAL/native-restore/inotify fixtures
-  PASS. Full synthetic restore includes attachments/sends/signing key; encryption
-  failure retains last ciphertext and removes only disposable staging. Native
-  user-unit fixture PASS: exact source unit syntax, startup worker+timer, nested
-  attachment/Send edits batched once, unchanged checks produce no ciphertext,
-  stopping path stops timer/worker. Source hashes match private proof pointer
-  ~/.local/state/arch-blueprint/vaultwarden-domain3/latest-unit-proof.json.
-- User requested relevant captive-Wi-Fi/Tailscale/Vault routing-history check.
-  Native readonly batch PASS: NM per-device IPv4 FULL, checker enabled, NeverSSL
-  HTTP200 over Wi-Fi, physical Internet route Wi-Fi, Tailscale-managed resolver
-  with MagicDNS, own-domain resolves expected tail address, exact private Serve
-  proxy to127.0.0.1:8222, loopback and verified HTTPS /alive PASS, Funnel OFF.
-  Old docs dns=none/static8.8.8.8 are historical and must not be reapplied.
-  Existing canonical portal already uses NeverSSL/per-device detection. Legacy
-  wifi-auto-portal.service is enabled/active and uses aggregate connectivity;
-  potential missed/duplicate portal behavior is a separate Wi-Fi ownership note,
-  not a demonstrated vault routing failure; no Wi-Fi/VPN/DNS mutation performed.
-- Operator explicitly does NOT require physical LAN cable testing for routine
-  route/DNS/per-device logic: primary docs + config/fixture proof suffice here.
-  References: NetworkManager Device Ip4Connectivity/Ip6Connectivity docs and
-  https://tailscale.com/docs/reference/dns-in-tailscale. Do not add a LAN gate.
-- NEXT: publish one Domain3 PR as Liya+Asyraf, Asyraf review/merge, then bounded
-  native units/helpme deployment with retained rollback and prior PC policy.
-  Deployment helper ~/projects/deploy-vaultwarden-374.py is prepared; requires
-  exact merged main/tree release pin first. No repeated fixture/network checks.
-  Do not auto-GREEN the whole PC: new-kernel boot proof remains outside this slice.
-- Completion now 3/5 accepted (60%); Domain4 external independence unverified, Domain5 pending. Keep goal locked,
-  batch independent diagnostics and retain useful sanitized errors. Shortcut/F8
-  and independent portal work remain deferred behind this five-domain programme.
+- Goal: five ordered domains. Domain1 ext4 two-generation recovery (#367), Domain2 seven-folder mypc sync (#371), and Domain3 change-driven encrypted Vaultwarden backup (#374) are **accepted and CLOSED**. No unrelated shortcut/Wi-Fi work in this programme. Work one Domain/Issue at a time.
+- Domain1: actual automatic SSD TPM unlock, native recovery/boot fixtures and one verified GREEN199b542 complete. Exact older package archives missing, so full offline-package reconstruction is not claimed. Whole-host CURRENT is **not GREEN**: Linux 7.2.15 and linux-lts 6.18.62 installed after original GREEN while running kernel remained 7.2.14; boot-proving the newer kernel is a separate gate. PREVIOUS-GREEN199b542 still has valid proof hash.
+- Domain2: PR372 and follow-up373 merged; real Drive two-way 7/7, Google Trash, local archive-before-delete, histories, native rclone fixture and production normal sync 7/7 PASS. Do not reset `MYPC` root ID, seven pair receipts, listings or histories; do not run reinit/resync. PC mode `default` intentionally keeps sync timer/watcher OFF; user explicitly requested a more seamless future UX but no ownership-policy change is approved inside Domain4.
+- Domain3: PR375 merged at `7410a2ff9bfdb7a93b06bbb5bea559215468b5b3`, Issue374 CLOSED. Four worker tests, three real synthetic age/SQLite restore tests, native systemd user fixture PASS. Native rollout `VAULT_CHANGE_BACKUP_DEPLOYMENT=PASS` and `DOMAIN3_LOCAL_DEPLOY=PASS`; source hashes match tested units, worker/service retained, 120s nested-change checker installed with rollback. PC mode `default`, automatic encrypted backup OFF by accepted existing policy; vault data, keys and ciphertext history unchanged. PREVIOUS-GREEN preserved; no new boot proof claimed.
+- Domain4 Issue376 **OPEN**, currently selected. Local CLI proof: GitHub HTTPS signed in to intended account; user MYPC rclone/token exists but `client_id` is blank (shared OAuth client retiring during 2026); SSH private key present mode0600, public key absent, passphrase unknown; age identity local blob mode0600 matches `Asyraf2003/arch-credentials` private Git blob; vault and arch-credentials Git origins match expected private repos; WireGuard profile exists; historic root rclone not present locally but unused by active MYPC. Do not overwrite or reauthorize working credentials as a diagnostic.
+- **Critical remaining proof:** an independent GitHub 2FA/recovery path; present-day Bitwarden off-device master password/2FA/recovery path (three Secure Notes were accepted Sep 2026); independently accessible age opener (and required encrypted vault archive), off-device LUKS recovery passphrase, and Google account recovery. Existing GitHub private-repo age identity match alone is not off-device independent proof and creates a confidentiality risk if both private repos are compromised. Current provider-local logins alone do not satisfy this gate.
+- Domain4 scope/acceptance: `docs/19-private-recovery.md` contains the recovery graph and redacted evidence matrix. No key rotation, logout, public-secret commit, private file export, vault migration, `rclone bisync --resync`, or blind OAuth token/client edit. External recovery proof is operator-attested PASS/FAIL only, never actual codes/keys. Personal rclone OAuth client continuity needs provider-side creation and bounded switch after credentials are available.
+- NEXT VALID STEP: obtain independent off-Zenbook GitHub and Bitwarden recovery accessibility without logging out of the working Zenbook; then close remaining off-device/key/LUKS/Google gaps. Domain4 does **not** count completed until accepted. Domain5 three-private-repository consolidation evaluation must wait.
+- Completion **3/5 accepted (60%)**. Keep previous Domains' production proof and PC mode intact.
 
-- Domain3 Issue374 is now CLOSED: PR375 merged to main at 7410a2ff9bfdb7a93b06bbb5bea559215468b5b3. Native operator proof: released unit hashes match synthetic fixture; missing release pin generated and rollback restored; `VAULT_CHANGE_BACKUP_DEPLOYMENT=PASS`, `DOMAIN3_LOCAL_DEPLOY=PASS`, PC mode default, backup automatic OFF per policy, old ciphertext/data untouched, PREVIOUS-GREEN hash remains protected. Do not rerun native restore or enable backup while in work mode.
-- Domain4 Issue376 OPEN. Local metadata: gh HTTPS intended account PASS; SSH encrypted private 0600, public absent and passphrase still unknown; user MYPC rclone/token 0600, no personal client_id; historical root rclone missing locally (not needed for current MYPC); local age private identity matches private arch-credentials Git blob; private vault and arch-credentials repository origin PASS; WireGuard profile exists. These are local proofs only.
-- Domain4 independent-access checks still required: external Bitwarden and GitHub 2FA recovery from a different device, Google account recovery, an age opener outside the GitHub/Vault recovery dependency, and off-laptop LUKS passphrase. No private contents, login changes, token/client rotation or sync reset authorized. See docs/19-private-recovery.md.
-- Domain4 is not accepted until these external checkpoints are satisfied. Completion 3/5 accepted (60%); Domain5 awaits Domain4. Whole-system CURRENT remains non-GREEN due separate boot/kernel proof.
 
 ## Current execution checkpoint — 10Nov2026
 
