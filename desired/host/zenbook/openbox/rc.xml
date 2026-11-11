@@ -570,6 +570,9 @@
     <action name="Execute"><command>~/bin/zenbook-shortcut vpn</command></action>
   </keybind>
   <!-- Native capability additions; existing operator bindings stay authoritative. -->
+  <keybind key="W-h">
+    <action name="Execute"><command>~/bin/ai dikte toggle</command></action>
+  </keybind>
   <keybind key="W-u">
     <action name="Execute"><command>xfce4-accessibility-settings</command></action>
   </keybind>
