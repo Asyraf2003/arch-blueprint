@@ -2,11 +2,14 @@
 Description=Adaptive flow fairness for the Zenbook Wi-Fi uplink
 After=NetworkManager.service
 Wants=NetworkManager.service
+StartLimitIntervalSec=60
+StartLimitBurst=3
 
 [Service]
 Type=simple
 ExecStartPre=/usr/bin/modprobe ifb numifbs=0
 ExecStartPre=/usr/bin/modprobe sch_cake
+ExecStartPre=/usr/bin/python -B /usr/local/libexec/arch-blueprint-taskfirst/helper recover
 ExecStart=/usr/bin/python -B /usr/local/libexec/arch-blueprint-taskfirst/helper run
 ExecStopPost=/usr/bin/python -B /usr/local/libexec/arch-blueprint-taskfirst/helper recover
 RuntimeDirectory=arch-blueprint-taskfirst
@@ -14,7 +17,8 @@ RuntimeDirectoryMode=0700
 RuntimeDirectoryPreserve=yes
 UMask=0077
 TimeoutStopSec=15
-Restart=no
+Restart=on-failure
+RestartSec=5
 ProtectHome=true
 ProtectSystem=strict
 PrivateTmp=true
