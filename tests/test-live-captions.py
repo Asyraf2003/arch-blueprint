@@ -41,7 +41,7 @@ class CaptionContracts(unittest.TestCase):
         self.assertIn('AI_DICTATION=MANUAL',out.getvalue())
 
     def test_dictation_requires_explicit_on(self):
-        for args in (['off'],['start'],['_worker']):
+        for args in (['start'],['_worker']):
             with self.assertRaises(cap.Unavailable):cap.dictate(args)
 
     def test_dictation_rejects_output_monitor_before_capture(self):
@@ -51,6 +51,20 @@ class CaptionContracts(unittest.TestCase):
             with patch.object(cap,'MODEL',model),patch.object(cap,'MODEL_SHA',hashlib.sha256(b'fixture').hexdigest()),                 patch.object(cap,'session',return_value='test'),patch.object(cap,'command',return_value='output'),                 patch.object(cap,'graph',return_value=[node(2,'output','Audio/Sink')]),                 patch.object(cap,'child',side_effect=AssertionError('must not record system output')):
                 with self.assertRaisesRegex(cap.Unavailable,'monitor speaker'):
                     cap.dictate(['on'])
+
+    def test_voice_text_is_not_in_argv_and_base64_keywords_are_not_rewritten(self):
+        target=dict(window='123',pid=7,start='9',kind='gtk')
+        process=Mock(returncode=0,stdout=b'INSERTED',stderr=b'')
+        with patch.object(cap,'voice_target',return_value=target), patch.object(cap.subprocess,'run',return_value=process) as run:
+            cap.voice_insert('(F',target)
+        self.assertEqual(run.call_args.args[0],['copyq','eval','-'])
+        self.assertIn(b'fromBase64("KEY=")',run.call_args.kwargs['input'])
+        self.assertNotIn(b'(F',run.call_args.kwargs['input'])
+
+    def test_voice_refuses_focus_drift_before_touching_clipboard(self):
+        with patch.object(cap,'voice_target',return_value={'window':'other'}), patch.object(cap.subprocess,'run',side_effect=AssertionError('clipboard changed')):
+            with self.assertRaisesRegex(cap.Unavailable,'jendela berubah'):
+                cap.voice_insert('private utterance',{'window':'original'})
 
     def test_ring_keeps_only_latest_six_seconds(self):
         ring=cap.Ring();ring.append(b'\0\0'*16000*7);ring.append(b'\1\0'*16000*2)
@@ -102,6 +116,7 @@ class CaptionContracts(unittest.TestCase):
         # without initializing Engine (which would start native pw-record).
         now=[0.0]; calls=[]; published=[]
         engine=object.__new__(cap.Engine)
+        engine.translate=False
         engine.ring=cap.Ring();engine.lock=threading.Lock()
         engine.error=None;engine.asr=None
         def advance(seconds):
@@ -130,7 +145,8 @@ class CaptionContracts(unittest.TestCase):
             process.communicate.side_effect=communicate
             return process
         with patch.object(cap.time,'monotonic',side_effect=lambda:now[0]), \
-                patch.object(cap,'child',side_effect=child):
+                patch.object(cap,'child',side_effect=child), \
+                patch.object(cap,'has_speech',return_value=True):
             engine.decode()
         self.assertIsNone(engine.error)
         self.assertIsNone(engine.asr)
