@@ -223,10 +223,17 @@ def usage():
     print('hp on/off : tampilkan/kendalikan Android lewat USB; bawaan OFF\n'
           'Contoh: hp on. Izinkan USB debugging pada HP, satu HP USB saja.\n'
           'hp off atau tutup jendela: berhenti. Audio tetap di HP.\n'
+          'hp hub: pairing, notifikasi, clipboard, transfer dan plugin KDE Connect.\n'
+          'hp sms: buka aplikasi SMS; pengiriman tetap tindakan pengguna.\n'
+          'Internet: USB tethering dari HP, atau hotspot on/off untuk berbagi dari Arch.\n'
           'Tanpa argumen: keadaan dan petunjuk; tidak mengakses HP.')
 
 
 def run(args):
+    if args in (['hub'], ['sms']):
+        provider = 'kdeconnect-app' if args == ['hub'] else 'kdeconnect-sms'
+        if not shutil.which(provider): raise Unavailable('KDE Connect belum tersedia dari Blueprint.')
+        return subprocess.run([provider], check=False).returncode
     if args in (['--help'], ['-h']): usage(); return 0
     if args not in ([], ['on'], ['off']): usage(); return 2
     value = os.environ.get('XDG_RUNTIME_DIR', '')
