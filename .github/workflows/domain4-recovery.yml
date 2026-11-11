@@ -1,0 +1,25 @@
+name: Domain4 recovery contract
+on:
+  pull_request:
+    paths:
+      - scripts/domain4-recovery.py
+      - tests/test-domain4-recovery.py
+      - .github/workflows/domain4-recovery.yml
+  push:
+    branches: [main]
+    paths:
+      - scripts/domain4-recovery.py
+      - tests/test-domain4-recovery.py
+      - .github/workflows/domain4-recovery.yml
+permissions:
+  contents: read
+jobs:
+  isolated-recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python syntax and isolated safety fixtures
+        run: |
+          python3 -m py_compile scripts/domain4-recovery.py tests/test-domain4-recovery.py
+          python3 tests/test-domain4-recovery.py
+          git diff --check
