@@ -34,6 +34,20 @@ APPS
   SUPER + W
     Buka WhatsApp Web.
 
+  SUPER + Space
+    Launcher aplikasi.
+
+  SUPER + V
+    Riwayat clipboard CopyQ.
+
+VOICE / CAPTIONS
+  SUPER + H
+    Mulai/selesaikan dikte lokal ke aplikasi aktif. Esc membatalkan.
+    Pilih kolom teks dahulu; tunggu jeda ucapan. Tidak menekan Enter otomatis.
+
+  ai teks on / ai teks off
+    Caption lokal dari audio aplikasi.
+
 WINDOW
   Alt + F4
     Tutup window aktif.
