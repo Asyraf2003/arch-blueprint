@@ -2,7 +2,7 @@
 Description=Watch native Vaultwarden database changes for encrypted backup
 RequiresMountsFor=/home/asyraf/vaultwarden-data
 # Check for changes missed while the machine or watcher was stopped.
-Wants=vaultwarden-backup.service
+Wants=vaultwarden-backup.service vaultwarden-backup-check.timer
 
 [Path]
 PathModified=/home/asyraf/vaultwarden-data/db.sqlite3
