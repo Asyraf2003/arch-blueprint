@@ -106,7 +106,8 @@ def synchronize(home, state, initial=False, dry=False):
         # Native compare-dest skips unchanged files; remote edits/new files are
         # also retained. No custom bisync listing parser or pair reset is needed.
         archive = ['rclone', 'copy', f'MYPC:{name}', str(backups / stamp / 'drive'),
-                   '--compare-dest', str(local), '--drive-skip-gdocs', '--log-level', 'NOTICE']
+                   '--compare-dest', str(local), '--no-update-dir-modtime',
+                   '--drive-skip-gdocs', '--log-level', 'NOTICE']
         if dry:
             archive += ['--dry-run']
         run(archive)
