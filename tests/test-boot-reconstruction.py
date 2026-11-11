@@ -15,6 +15,65 @@ G = N['stage'].__globals__
 
 
 class BootSafety(unittest.TestCase):
+    def priority_fixture(self,root,fail_auto=False):
+        before=dict(keyslots={'0':{'password':'retained'},'1':{},'2':{}},tokens={
+            '0':dict(type='systemd-tpm2',keyslots=['1']),
+            '1':dict(type='systemd-tpm2',keyslots=['2'])})
+        meta=json.loads(json.dumps(before));calls=[];saved=[]
+        data=dict(identity={'device':'/dev/fixture'},token='1',recovery_slots=['0'],state='ACTIVE')
+        def command(*args,**kwargs):
+            calls.append(args)
+            if args[:2]==('cryptsetup','luksHeaderBackup'):
+                Path(args[-1]).write_bytes(b'private fixture header')
+            if args[:2]==('cryptsetup','config'):
+                self.assertEqual(args[4],'2')
+                if args[-1]=='prefer':meta['keyslots']['2']['priority']=2
+                else:meta['keyslots']['2'].pop('priority',None)
+            if fail_auto and args[:2]==('cryptsetup','open') and '--token-id' not in args:
+                raise subprocess.CalledProcessError(1,args)
+        return before,meta,calls,saved,data,command
+
+    def test_preference_changes_only_owned_slot_and_tests_automatic_unseal(self):
+        with tempfile.TemporaryDirectory() as temp:
+            before,meta,calls,saved,data,command=self.priority_fixture(Path(temp))
+            with patch.dict(G,STATE=Path(temp),receipt=lambda:data,verify=lambda:None,
+                            metadata=lambda _:json.loads(json.dumps(meta)),run=command,save=saved.append):
+                N['prefer_owned_token']()
+            expected=json.loads(json.dumps(before));expected['keyslots']['2']['priority']=2
+            self.assertEqual(meta,expected)
+            self.assertEqual(saved[0]['preferred_token_slot'],'2')
+            self.assertTrue(any('--token-id' in c for c in calls))
+            self.assertTrue(any(c[:2]==('cryptsetup','open') and '--token-id' not in c for c in calls))
+            self.assertFalse(any('wipe' in a or 'restore' in a for c in calls for a in c))
+
+    def test_failed_automatic_unseal_restores_priority_without_restoring_header(self):
+        with tempfile.TemporaryDirectory() as temp:
+            before,meta,calls,saved,data,command=self.priority_fixture(Path(temp),fail_auto=True)
+            with patch.dict(G,STATE=Path(temp),receipt=lambda:data,verify=lambda:None,
+                            metadata=lambda _:json.loads(json.dumps(meta)),run=command,save=saved.append):
+                with self.assertRaises(subprocess.CalledProcessError):N['prefer_owned_token']()
+            self.assertEqual(meta,before)
+            self.assertFalse(saved)
+            self.assertEqual([c[-1] for c in calls if c[:2]==('cryptsetup','config')],['prefer','normal'])
+
+    def test_preference_refuses_password_slot_or_unknown_ownership_before_mutation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            before,meta,calls,saved,data,command=self.priority_fixture(Path(temp))
+            meta['tokens']['1']['keyslots']=['0']
+            with patch.dict(G,STATE=Path(temp),receipt=lambda:data,verify=lambda:None,
+                            metadata=lambda _:meta,run=command):
+                with self.assertRaisesRegex(RuntimeError,'preserve password'):N['prefer_owned_token']()
+            self.assertFalse(calls)
+
+    def test_preference_is_idempotent_and_rechecks_automatic_unseal(self):
+        with tempfile.TemporaryDirectory() as temp:
+            before,meta,calls,saved,data,command=self.priority_fixture(Path(temp))
+            meta['keyslots']['2']['priority']=2
+            with patch.dict(G,STATE=Path(temp),receipt=lambda:data,verify=lambda:None,
+                            metadata=lambda _:meta,run=command,save=saved.append):N['prefer_owned_token']()
+            self.assertFalse(any(c[:2]==('cryptsetup','config') for c in calls))
+            self.assertFalse(list(Path(temp).glob('token-priority-*')))
+
     def enrollment_fixture(self, root):
         identity = dict(device='/dev/fixture', mapper='fixture', uuid='fixture')
         data = dict(identity=identity, state='ACTIVE', token='0', recovery_slots=['0'])
