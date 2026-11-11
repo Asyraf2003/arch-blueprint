@@ -29,6 +29,9 @@ execution and communication; do not turn routine installations into research.
 - Report actual installed capabilities separately from critical/optional items,
   external limitations and the final manual checks. Keep progress concise; never
   substitute estimated percentages or test counts for delivered behavior.
+- For ordinary LAN routing/DNS/portal logic, use official documentation, current
+  configuration and fixtures when sufficient. Do not require a physical LAN cable
+  as an acceptance gate unless the missing hardware observation is truly necessary.
 - Continue authorized work autonomously. Preserve working features, privacy,
   rollback and explicit safety boundaries; those remain in force.
 - Keep the active goal locked. Record unrelated requests for after that goal;
