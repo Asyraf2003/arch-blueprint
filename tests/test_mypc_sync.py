@@ -135,6 +135,18 @@ class RealBisync(unittest.TestCase):
         self.assertTrue((right/'keep').exists())
         self.assertFalse(list((self.home/'.history/mypc/documents').glob('*/drive/keep')))
 
+    def test_unchanged_nested_directories_do_not_break_prearchive(self):
+        left,right=self.home/'documents',self.cloud/'documents'
+        for name in ('nested/deep/unchanged','website/index.html','deleted'):
+            p=left/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('recoverable')
+        self.sync(initial=True)
+        self.sync()
+        (left/'deleted').unlink();self.sync()
+        copies=list((self.home/'.history/mypc/documents').glob('*/drive/deleted'))
+        self.assertTrue(copies);self.assertEqual(copies[-1].read_text(),'recoverable')
+        self.assertFalse((right/'deleted').exists())
+        self.assertFalse(list((self.home/'.history/mypc/documents').glob('*/drive/nested/deep/unchanged')))
+
     def test_existing_pair_and_legacy_histories_survive_policy_upgrade(self):
         command=mypc.bisync_command
         def legacy(local,remote,state,backups,stamp,**kwargs):
