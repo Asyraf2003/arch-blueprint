@@ -1,6 +1,6 @@
 # CURRENT_STATE — Personal Arch v2
 
-## ACTIVE recovery programme — Domain3 inspection, 11 November 2026
+## ACTIVE recovery programme — Domain4 independent account recovery, 11 November 2026
 
 - Goal: the operator's five ordered domains: ext4 two-generation recovery,
   seven-folder mypc sync, encrypted Vaultwarden changes backup, account recovery,
@@ -70,9 +70,14 @@
   Deployment helper ~/projects/deploy-vaultwarden-374.py is prepared; requires
   exact merged main/tree release pin first. No repeated fixture/network checks.
   Do not auto-GREEN the whole PC: new-kernel boot proof remains outside this slice.
-- Completion remains2/5 accepted (40%); Domains3–5 pending. Keep goal locked,
+- Completion now 3/5 accepted (60%); Domain4 external independence unverified, Domain5 pending. Keep goal locked,
   batch independent diagnostics and retain useful sanitized errors. Shortcut/F8
   and independent portal work remain deferred behind this five-domain programme.
+
+- Domain3 Issue374 is now CLOSED: PR375 merged to main at 7410a2ff9bfdb7a93b06bbb5bea559215468b5b3. Native operator proof: released unit hashes match synthetic fixture; missing release pin generated and rollback restored; `VAULT_CHANGE_BACKUP_DEPLOYMENT=PASS`, `DOMAIN3_LOCAL_DEPLOY=PASS`, PC mode default, backup automatic OFF per policy, old ciphertext/data untouched, PREVIOUS-GREEN hash remains protected. Do not rerun native restore or enable backup while in work mode.
+- Domain4 Issue376 OPEN. Local metadata: gh HTTPS intended account PASS; SSH encrypted private 0600, public absent and passphrase still unknown; user MYPC rclone/token 0600, no personal client_id; historical root rclone missing locally (not needed for current MYPC); local age private identity matches private arch-credentials Git blob; private vault and arch-credentials repository origin PASS; WireGuard profile exists. These are local proofs only.
+- Domain4 independent-access checks still required: external Bitwarden and GitHub 2FA recovery from a different device, Google account recovery, an age opener outside the GitHub/Vault recovery dependency, and off-laptop LUKS passphrase. No private contents, login changes, token/client rotation or sync reset authorized. See docs/19-private-recovery.md.
+- Domain4 is not accepted until these external checkpoints are satisfied. Completion 3/5 accepted (60%); Domain5 awaits Domain4. Whole-system CURRENT remains non-GREEN due separate boot/kernel proof.
 
 ## Current execution checkpoint — 10Nov2026
 
