@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for Vaultwarden changes missed by non-recursive path watches
+PartOf=vaultwarden-backup.path
+
+[Timer]
+OnActiveSec=120s
+OnUnitInactiveSec=120s
+AccuracySec=5s
+Unit=vaultwarden-backup.service
