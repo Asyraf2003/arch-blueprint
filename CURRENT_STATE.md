@@ -1,70 +1,78 @@
 # CURRENT_STATE — Personal Arch v2
 
-## ACTIVE recovery programme — Domain2 proof complete, 11 November 2026
+## ACTIVE recovery programme — Domain3 inspection, 11 November 2026
 
-- Domain1 Issue367 is VERIFIED/ACCEPTED/MERGED/DEPLOYED and closed. Native main
-  6a99a73 is clean; tree dc83beae matches tested source. PR368/369 recovery and
-  permission fix, existing owner prerequisite365, and approved priority fix370
-  are merged. Authentic Liya development + Asyraf co-author; Asyraf review/merge.
-- Operator reports the actual reboot no longer requests the SSD passphrase.
-  Final native gate PASS: current firmware entry/boot owner, explicit owned AND
-  automatic token unseal, all10 selected helper bytes, update-pc repo preflight.
-  CURRENT199b542 is GREEN; private proof hash matches. State dir0700/file0600.
-  Full proof: ~/.local/state/arch-blueprint/recovery-trial-367/baseline-green-proof.json.
-- Exact cause/fix: retained incompatible RSA3072 token raises fatal0x2c4 and stops
-  iteration before working RSA2048 token. The final fix changes ONLY the new
-  owned keyslot priority to prefer, with backup and exact metadata validation.
-  Old tokens/password unchanged; no new rotation, enrollment, UKI or boot change.
-  Corrected native fixture reproduces fatal error, automatic unseal after priority,
-  tamper rejection and password recovery. Boot16/recovery12/update9 tests PASS.
-- CURRENT is the FIRST verified baseline; PREVIOUS-GREEN is legitimately NONE
-  until the next real state change/update protects that baseline. Do not invent
-  a second historical GREEN or run a package update only to populate the slot.
-  Prior916 missing archives prevent full offline-package claims. Those limits
-  remain explicit in Issue367/docs/helpme; no full filesystem copy is introduced.
-- update-pc/helpme own receipts match; helpme status instruction executed against
-  real GREEN. Rollback retained; private root header/receipt/key backups outside
-  Git. No production package update, partition/storage migration or data cleanup.
-- Preserve the selected goal: next is short evidence inspection for Domain2
-  local↔Drive mypc, only seven lowercase folders and existing root ID/pair.
-  Do not reset/resync production. Prove changed deletion recovery/Drive Trash
-  directions in isolated fixtures before production changes. One Issue/PR at a time.
-- Copilot wallpaper/F8 and Wi-Fi browser-trigger requests stay deferred; do not
-  switch into those while this recovery/sync/encrypted-state programme is active.
-  Broader capability matrix and known unrecovered SSH key are separate; no claim
-  of their completion and no unauthorized credential rotation.
-
-- Domain2 Issue371, branch fix/mypc-local-history: source fix uses rclone copy
-  with compare-dest to save differing/remote-only Drive versions locally before
-  bisync; backup-dir1 is local .history and remote backup-dir2 is removed, with
-  explicit Drive Trash. ROOT_ID, all7 pair paths/listings, timer/watcher/ds unchanged.
-  All14 isolated real-rclone tests PASS. Native actual-Drive fixture PASS after
-  correcting its directory-ID read and resuming the same fixture: create/edit/
-  rename both ways, archive-before-local-delete, both deletion directions with
-  real Trash, local history exclusion, original root ID unchanged. No production
-  installation yet. Publish one focused PR as Liya+Asyraf, review/merge as Asyraf,
-  PR372 is now APPROVED/merged as Asyraf to59cdd40 (six Liya commits with
-  Asyraf co-author). Bounded native rollout is prepared in
-  ~/projects/deploy-mypc-371.py: protect PREVIOUS-GREEN, fetch/ff-only, hold prior
-  scheduler policy, helper-only install + helpme owner/retained rollback, 7-pair
-  dry-run/normal run, receipt/root/byte checks, restore prior timer/watch policy,
-  and GREEN only if previous boot/packages match. No production init or resync.
-  Native proof: ~/.local/state/arch-blueprint/mypc-fixtures/latest-proof.json.
-
-- Domain2 rollout: dry-run7/7 PASS, but normal run failed in Downloads archive.
-  Initial50% guard on pictures correctly stopped2/3 deletions. Operator reviewed
-  and approved exactly those2: local recovery copies verified against Drive MD5,
-  scoped one-time pictures threshold67 completed; normal helper remains50 and
-  that approval is consumed. No force/resync/listing reset was used.
-- The separate archive-only probe isolated Downloads chtimes ENOENT. Exact local
-  reproduction: nested directories whose unchanged files are all skipped by
-  compare-dest do not exist in the archive; rclone1.76 still sets their timestamps.
-  One-flag fix --no-update-dir-modtime is restricted to prearchive copy. All15
-  real-rclone tests PASS, including nested unchanged paths and deletion recovery.
-  Native archive-only validation of all7 with the flag PASS; helper rollback
-  and prior timer/watch policy are restored. PREVIOUS-GREEN remains protected;
-  CURRENT unverified. Source fix needs focused follow-up because PR372 is merged.
-  Do not lower normal guard or repeat the already consumed pictures exception.
+- Goal: the operator's five ordered domains: ext4 two-generation recovery,
+  seven-folder mypc sync, encrypted Vaultwarden changes backup, account recovery,
+  then private-repository consolidation evaluation. No unrelated shortcut/Wi-Fi
+  work. One domain/Issue at a time; no next domain before prior acceptance.
+- Domain1 Issue367 CLOSED: implementation/fixtures/native deployment and actual
+  automatic SSD unlock boot passed. PR368/369 and approved prerequisite/fixes
+  365/370 merged. Liya development + Asyraf co-author; Asyraf review/merge.
+  First GREEN199b542 remains retained as PREVIOUS-GREEN with valid proof hash.
+  Full offline package recovery remains unavailable where exact archives are
+  missing. Preserve ext4/storage and all old password/token rollback materials.
+- Domain2 Issue371 CLOSED: PR372 and explicitly approved follow-up373 merged to
+  clean native main4232ba5821bbcfe7f395fd7bc9f574adad64e372; tested tree
+  4330769878f905c6b732eff5e352c6a18b142b39. Liya authored with Asyraf co-author;
+  authentic Asyraf reviewed/merged. All15 isolated real-rclone tests, actual Drive
+  bidirectional/delete/Trash fixture, native archive7/7 and final production
+  normal sync7/7 PASS. Engine/watcher/ds/helpme and3 units match main. Root ID,
+  initialized receipts, listings and existing histories retained; no reset,
+  init/resync/force or history pruning. Approved2 Pictures removals completed
+  once after MD5-verified recovery copies; approval consumed, never repeat it.
+- Domain2 archive fix is ONLY --no-update-dir-modtime on the prearchive copy:
+  unchanged nested directories skipped by compare-dest caused rclone1.76
+  chtimes ENOENT. Exact reproduction/regression/native proof passed. Reuse these
+  proofs; do not rerun diagnostics or production sync to re-close the domain.
+- Current PC mode is default (work mode), so timer/watcher are intentionally OFF;
+  native restore assertions passed. Keep existing PC-mode activation policy.
+  Helpme instructions and retained rollback are deployed. Acceptance proof pointer:
+  ~/.local/state/arch-blueprint/mypc-domain2/domain2-acceptance.json.
+- Whole-system CURRENT is NOT GREEN:127 packages changed after initial GREEN,
+  including linux7.2.14→7.2.15 and linux-lts6.18.60→6.18.62; running kernel is
+  still7.2.14. Final sync rollout correctly refused old boot-proof reuse. This is
+  outside Domain2; no package/boot changes or automatic GREEN were performed.
+  PREVIOUS-GREEN199b542 and its immutable proof remain safe. New-kernel boot
+  verification is pending and must not be claimed from sync success.
+- Domain3 Issue374, branch fix/vaultwarden-change-coverage, isolated worktree
+  ~/projects/arch-blueprint-vaultwarden-changes. Existing worker/service/path
+  MATCH; vault owner source remains unchanged from reviewed pin173e218 except
+  encrypted backup history. GitHub owner API verifies Asyraf2003/vault private.
+- Real gap: non-recursive parent path watches miss durable nested file edits.
+  Minimal native fix adds a120s metadata-check timer wanted by and PartOf the
+  existing path; existing worker batches120s, skips unchanged and reuses pending
+  ciphertext on network failures. Existing PC-mode switch controls both units.
+  No new encryption, key rotation, backup repository move or live server change.
+- Proof:4 worker tests PASS,3 real age/SQLite WAL/native-restore/inotify fixtures
+  PASS. Full synthetic restore includes attachments/sends/signing key; encryption
+  failure retains last ciphertext and removes only disposable staging. Native
+  user-unit fixture PASS: exact source unit syntax, startup worker+timer, nested
+  attachment/Send edits batched once, unchanged checks produce no ciphertext,
+  stopping path stops timer/worker. Source hashes match private proof pointer
+  ~/.local/state/arch-blueprint/vaultwarden-domain3/latest-unit-proof.json.
+- User requested relevant captive-Wi-Fi/Tailscale/Vault routing-history check.
+  Native readonly batch PASS: NM per-device IPv4 FULL, checker enabled, NeverSSL
+  HTTP200 over Wi-Fi, physical Internet route Wi-Fi, Tailscale-managed resolver
+  with MagicDNS, own-domain resolves expected tail address, exact private Serve
+  proxy to127.0.0.1:8222, loopback and verified HTTPS /alive PASS, Funnel OFF.
+  Old docs dns=none/static8.8.8.8 are historical and must not be reapplied.
+  Existing canonical portal already uses NeverSSL/per-device detection. Legacy
+  wifi-auto-portal.service is enabled/active and uses aggregate connectivity;
+  potential missed/duplicate portal behavior is a separate Wi-Fi ownership note,
+  not a demonstrated vault routing failure; no Wi-Fi/VPN/DNS mutation performed.
+- Operator explicitly does NOT require physical LAN cable testing for routine
+  route/DNS/per-device logic: primary docs + config/fixture proof suffice here.
+  References: NetworkManager Device Ip4Connectivity/Ip6Connectivity docs and
+  https://tailscale.com/docs/reference/dns-in-tailscale. Do not add a LAN gate.
+- NEXT: publish one Domain3 PR as Liya+Asyraf, Asyraf review/merge, then bounded
+  native units/helpme deployment with retained rollback and prior PC policy.
+  Deployment helper ~/projects/deploy-vaultwarden-374.py is prepared; requires
+  exact merged main/tree release pin first. No repeated fixture/network checks.
+  Do not auto-GREEN the whole PC: new-kernel boot proof remains outside this slice.
+- Completion remains2/5 accepted (40%); Domains3–5 pending. Keep goal locked,
+  batch independent diagnostics and retain useful sanitized errors. Shortcut/F8
+  and independent portal work remain deferred behind this five-domain programme.
 
 ## Current execution checkpoint — 10Nov2026
 
