@@ -1,0 +1,19 @@
+# Upstream validation data only; no firmware, driver, tuning or boot changes.
+pkgname=amdxdna-vtd-blueprint
+pkgver=20261109.2e3c5ce
+pkgrel=2
+pkgdesc='AMD Strix validation data selected by the native XDNA XRT runtime'
+arch=('x86_64')
+url='https://github.com/Xilinx/VTD'
+license=('custom:AMD-VTD')
+depends=('xrt' 'xrt-plugin-amdxdna')
+provides=('amdxdna-vtd')
+options=('!strip' '!debug')
+noextract=('xrt_smi_strx.a')
+source=('xrt_smi_strx.a::https://raw.githubusercontent.com/Xilinx/VTD/2e3c5ce2cc7c1d3801df837b8b1089142783c2f1/archive/strx/xrt_smi_strx.a'
+        'LICENSE.vtd::https://raw.githubusercontent.com/Xilinx/VTD/2e3c5ce2cc7c1d3801df837b8b1089142783c2f1/LICENSE.vtd')
+sha256sums=('1d3a9b2195619c40e5e9303d61a0c399385ba178cff29482d8d3aa861f4af35d' 'de9addc2ce528b7c2b8f9dd4edb7c029cc1a55f2f221aaf15179dd3a22251d41')
+package() {
+    install -Dm0644 "$srcdir/xrt_smi_strx.a" "$pkgdir/usr/share/xrt/amdxdna/bins/xrt_smi_strx.a"
+    install -Dm0644 "$srcdir/LICENSE.vtd" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.vtd"
+}
