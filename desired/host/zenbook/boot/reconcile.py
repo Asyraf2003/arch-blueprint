@@ -364,6 +364,51 @@ def repair_policy():
     print('POLICY_REPAIR=PASS; OLD_TOKEN_AND_PASSWORD_RETAINED; REBOOT_PROOF=PENDING')
 
 
+def prefer_owned_token():
+    """Prioritize the proven owned slot; never delete or re-enroll any token."""
+    verify()
+    data = receipt()
+    device = data['identity']['device']
+    before = metadata(device)
+    token = before['tokens'].get(str(data.get('token')), {})
+    slots = token.get('keyslots', [])
+    if token.get('type') != 'systemd-tpm2' or len(slots) != 1:
+        raise RuntimeError('owned TPM token must identify exactly one keyslot')
+    slot = str(slots[0])
+    if slot not in before['keyslots'] or slot in data['recovery_slots']:
+        raise RuntimeError('preserve password recovery and unknown keyslots')
+    run('cryptsetup', 'open', '--test-passphrase', '--token-only', '--token-id', str(data['token']), device,
+        stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+    if before['keyslots'][slot].get('priority', 1) == 2:
+        run('cryptsetup', 'open', '--test-passphrase', '--token-only', device,
+            stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+        print('OWNED_TOKEN_PRIORITY=PASS; ALREADY_PREFERRED; AUTOMATIC_UNSEAL=PASS')
+        return
+    if before['keyslots'][slot].get('priority', 1) != 1:
+        raise RuntimeError('preserve explicitly ignored owned keyslot for review')
+    backup = Path(tempfile.mkdtemp(prefix='token-priority-', dir=STATE))
+    backup.chmod(0o700)
+    run('cryptsetup', 'luksHeaderBackup', device, '--header-backup-file', str(backup/'luks.header'))
+    (backup/'luks.header').chmod(0o600)
+    atomic(backup/'receipt.json', json.dumps(data, indent=2).encode(), 0o600)
+    expected = json.loads(json.dumps(before))
+    expected['keyslots'][slot]['priority'] = 2
+    run('cryptsetup', 'config', device, '--key-slot', slot, '--priority', 'prefer')
+    if metadata(device) != expected:
+        raise RuntimeError('unexpected metadata change; preserve header backup: '+str(backup))
+    try:
+        run('cryptsetup', 'open', '--test-passphrase', '--token-only', device,
+            stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+    except Exception:
+        run('cryptsetup', 'config', device, '--key-slot', slot, '--priority', 'normal')
+        if metadata(device) != before:
+            raise RuntimeError('priority rollback differs; preserve header backup: '+str(backup))
+        raise
+    data.update(preferred_token_slot=slot, token_priority_backup=str(backup))
+    save(data)
+    print('OWNED_TOKEN_PRIORITY=PASS; AUTOMATIC_UNSEAL=PASS; OLD_TOKENS_AND_PASSWORD_UNCHANGED')
+
+
 def activate():
     data = receipt()
     verify_images(data['identity'])
@@ -466,6 +511,10 @@ def verify():
     token = meta['tokens'].get(str(data.get('token')), {})
     if token.get('type') != 'systemd-tpm2' or token.get('tpm2-pcrs') != [7, 12] or token.get('tpm2_pubkey_pcrs') != [11]:
         raise RuntimeError('TPM policy does not match intended boot boundary')
+    if data.get('preferred_token_slot') and (
+            token.get('keyslots') != [data['preferred_token_slot']] or
+            meta['keyslots'].get(data['preferred_token_slot'], {}).get('priority', 1) != 2):
+        raise RuntimeError('owned TPM keyslot preference differs')
     if data['state'] == 'ACTIVE':
         entries = output('efibootmgr', '-v')
         first = re.search(r'^BootOrder: ([0-9A-F]{4})', entries, re.M)[1]
@@ -491,7 +540,7 @@ def reconstruct():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('stage', 'enroll', 'activate', 'verify', 'reconstruct', 'rollback', 'repair-policy'))
+    parser.add_argument('action', choices=('stage', 'enroll', 'activate', 'verify', 'reconstruct', 'rollback', 'repair-policy', 'prefer-owned-token'))
     args = parser.parse_args()
     if os.geteuid() != 0:
         raise RuntimeError('requires native root access for explicit boot reconstruction')
