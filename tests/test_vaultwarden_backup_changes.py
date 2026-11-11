@@ -69,6 +69,23 @@ class ChangeBackup(unittest.TestCase):
         self.invoke(self.transport)
         self.assertEqual(self.calls, [])
 
+    def test_fallback_check_detects_nested_files_and_keys_without_a_database_write(self):
+        paths = [self.data / name for name in
+                 ('attachments/item/file', 'sends/item/file', 'rsa_key.pem')]
+        for path in paths:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'fictional original')
+        self.invoke(self.transport)
+        for path in paths:
+            with self.subTest(component=path.relative_to(self.data).parts[0]):
+                self.calls.clear()
+                path.write_bytes(b'fictional modified durable file')
+                self.invoke(self.transport)
+                self.assertEqual(self.calls, ['encrypt', 'push'])
+                self.calls.clear()
+                self.invoke(self.transport)
+                self.assertEqual(self.calls, [])
+
 
 if __name__ == '__main__':
     unittest.main()
