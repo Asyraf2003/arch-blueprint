@@ -374,7 +374,8 @@ ai mata on/off: koreksi arah mata pada Camera AI (CPU), bawaan OFF.
 ai speaker on/off: redam noise audio yang didengar (CPU RNNoise; bisa memengaruhi musik).
 ai speaker tanpa argumen: keadaan dan petunjuk.
 ai teks on/off: teks lokal dari audio aplikasi, bahasa otomatis, awal OFF (CPU).
-ai dikte on: rekam satu ucapan 8 detik ke clipboard lokal; Ctrl+C membatalkan.\nWorkload NPU belum diimplementasikan.''')
+Win+H / ai dikte toggle: dikte lokal ke aplikasi aktif; jeda ucapan untuk memasukkan teks. Esc membatalkan.
+ai dikte on: rekam satu ucapan 8 detik ke clipboard lokal; Ctrl+C membatalkan.\nDikte, captions, kamera dan RNNoise ini memakai CPU; diagnostik NPU terpisah.''')
 
 
 def speaker_config(target):
@@ -618,7 +619,7 @@ def run(args):
         raise Unavailable('pemulihan perangkat belum selesai; gunakan pc ai off atau pc ai.')
 
     if args[:1] == ['dikte']:
-        if args[1:] not in ([], ['on']):
+        if args[1:] not in ([], ['on'], ['toggle'], ['off']):
             usage(); return 2
         if not CAPTIONS.is_file() or not os.access(CAPTIONS, os.X_OK):
             raise Unavailable('provider dikte lokal belum tersedia.')
