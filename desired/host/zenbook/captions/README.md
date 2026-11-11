@@ -4,8 +4,7 @@ Operator control: `ai teks on/off`; `ai teks` reads state and shows usage.
 Default OFF at boot/startx. No autostart, enabled preference, new service or
 cloud API. The optional popup stays near the bottom, above application windows,
 without taking keyboard focus. Close × or `ai teks off` stops the whole feature.
-This is speech-to-text in the original detected language, not translation,
-speaker separation or a promise of Windows transcription accuracy.
+The deployed baseline detects and preserves the source language automatically.
 
 ## Native ownership and privacy
 
@@ -36,12 +35,13 @@ Audio is PCM16mono16kHz, in one bounded6second in-memory ring, continuously
 drained. No WAV/audio/transcript file, terminal transcription log or network
 inference. One inference at a time reads a memory WAV through stdin; stdout
 must be explicitly `-otxt -of -` because stdin-only CLI did not print results.
-Silence below the small RMS threshold skips inference. The first analysis needs
+Silence below the small RMS threshold and WebRTC VAD (libfvad) skip inference
+when no speech is detected. The first analysis needs
 3seconds; next analysis is no more often than1second. The latest6seconds are
 revisable text, not appended transcript history. If processing is slower than
 capture, the ring drops old data rather than queueing old chunks. An8second
 ASR timeout reports failure and closes the feature. Quiet speech, music and
-language switches can still produce omissions/errors; RMS is not a speech VAD.
+language switches can still produce omissions/errors; VAD is not speaker identity.
 The decoder uses Whisper's standard audio context (`-ac 0`), rather than
 truncating it to512 encoder frames. This internal context includes padding;
 the captured speech ring remains6seconds. A longer inference still delays the
