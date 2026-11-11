@@ -59,13 +59,98 @@ class RealBisync(unittest.TestCase):
         (left / 'from-drive').unlink()
         self.sync()
         self.assertFalse((right / 'from-drive').exists())
-        backups = list((self.cloud / '.history/documents').rglob('from-drive'))
+        backups = list((self.home / '.history/mypc/documents').glob('*/drive/from-drive'))
         self.assertTrue(backups)
         self.assertEqual(backups[0].read_text(), 'edited in cloud')
         (right / 'from-pc').unlink()
         self.sync()
         self.assertFalse((left / 'from-pc').exists())
-        self.assertTrue(list((self.state / 'history/documents').rglob('from-pc')))
+        self.assertTrue(list((self.home / '.history/mypc/documents').glob('*/local/from-pc')))
+        self.assertFalse((self.cloud / '.history').exists())
+
+    def test_local_delete_is_archived_before_bisync_and_failed_archive_stops_delete(self):
+        left,right=self.home/'documents',self.cloud/'documents'
+        (left/'keep').write_text('recover this');self.sync(initial=True)
+        (left/'keep').unlink()
+        original=mypc.run;seen=[]
+        def guarded(args,**kwargs):
+            if args[1]=='bisync' and args[2]==str(left):
+                copies=list((self.home/'.history/mypc/documents').glob('*/drive/keep'))
+                self.assertTrue(copies)
+                self.assertEqual(copies[-1].read_text(),'recover this')
+                self.assertTrue((right/'keep').exists())
+                seen.append(True)
+            return original(args,**kwargs)
+        with patch.object(mypc,'run',side_effect=guarded):self.sync()
+        self.assertTrue(seen)
+        (left/'second').write_text('retained remotely');self.sync()
+        (left/'second').unlink()
+        def fail_archive(args,**kwargs):
+            if args[1]=='copy' and args[2]=='MYPC:documents':
+                raise subprocess.CalledProcessError(1,args)
+            return original(args,**kwargs)
+        with patch.object(mypc,'run',side_effect=fail_archive):
+            with self.assertRaises(subprocess.CalledProcessError):self.sync()
+        self.assertEqual((right/'second').read_text(),'retained remotely')
+
+    def test_renames_both_directions_and_history_is_not_uploaded(self):
+        left,right=self.home/'documents',self.cloud/'documents'
+        for name in ('local-old','drive-old','stable'):(left/name).write_text(name)
+        self.sync(initial=True)
+        (left/'local-old').rename(left/'local-new');self.sync()
+        self.assertFalse((right/'local-old').exists());self.assertTrue((right/'local-new').exists())
+        (right/'drive-old').rename(right/'drive-new');self.sync()
+        self.assertFalse((left/'drive-old').exists());self.assertTrue((left/'drive-new').exists())
+        (self.home/'.history/private-fixture').write_text('never upload')
+        self.sync();self.assertFalse((self.cloud/'.history').exists())
+
+    def test_nested_and_history_symlinks_are_refused_without_remote_changes(self):
+        self.sync(initial=True)
+        outside=Path(self.tmp.name)/'outside';outside.mkdir();(outside/'private').write_text('private fixture')
+        (self.home/'documents/link').symlink_to(outside,target_is_directory=True)
+        with self.assertRaises(RuntimeError):self.sync()
+        self.assertFalse((self.cloud/'documents/link').exists())
+        (self.home/'documents/link').unlink()
+        # Retain the existing archive; a replaced history root must not redirect writes.
+        (self.home/'.history').rename(self.home/'.history-retained')
+        (self.home/'.history').symlink_to(outside,target_is_directory=True)
+        with self.assertRaises(RuntimeError):self.sync()
+        self.assertFalse((outside/'mypc').exists())
+
+    def test_corrupt_listing_refuses_run_without_resync(self):
+        self.sync(initial=True)
+        left,right=self.home/'documents',self.cloud/'documents'
+        (left/'keep').write_text('keep');self.sync()
+        listings=list((self.state/'documents').glob('*.path1.lst'))
+        self.assertEqual(len(listings),1)
+        listings[0].write_text('broken fixture listing\n')
+        with self.assertRaises(subprocess.CalledProcessError):self.sync()
+        self.assertEqual((right/'keep').read_text(),'keep')
+
+    def test_dry_run_does_not_archive_or_propagate_local_delete(self):
+        left,right=self.home/'documents',self.cloud/'documents'
+        (left/'keep').write_text('keep');self.sync(initial=True)
+        (left/'keep').unlink()
+        mypc.synchronize(self.home,self.state,dry=True)
+        self.assertTrue((right/'keep').exists())
+        self.assertFalse(list((self.home/'.history/mypc/documents').glob('*/drive/keep')))
+
+    def test_existing_pair_and_legacy_histories_survive_policy_upgrade(self):
+        command=mypc.bisync_command
+        def legacy(local,remote,state,backups,stamp,**kwargs):
+            args=command(local,remote,state,backups,stamp,**kwargs)
+            args[args.index('--backup-dir1')+1]=str(self.state/'history'/local.name/stamp)
+            args+=['--backup-dir2','MYPC:.history/'+local.name+'/'+stamp]
+            return args
+        (self.home/'documents/keep').write_text('recover')
+        with patch.object(mypc,'bisync_command',side_effect=legacy):self.sync(initial=True)
+        legacy_dir=self.cloud/'.history';legacy_dir.mkdir(exist_ok=True)
+        (legacy_dir/'retained').write_text('old history')
+        listing_names={p.name for p in (self.state/'documents').glob('*.lst')}
+        (self.home/'documents/keep').unlink();self.sync()
+        self.assertEqual({p.name for p in (self.state/'documents').glob('*.lst')},listing_names)
+        self.assertEqual((legacy_dir/'retained').read_text(),'old history')
+        self.assertTrue(list((self.home/'.history/mypc/documents').glob('*/drive/keep')))
 
     def test_exact_seven_lowercase_pairs_and_excluded_home_data(self):
         expected = {'media', 'music', 'pictures', 'documents', 'videos', 'downloads', 'templates'}
