@@ -43,8 +43,28 @@
   rename both ways, archive-before-local-delete, both deletion directions with
   real Trash, local history exclusion, original root ID unchanged. No production
   installation yet. Publish one focused PR as Liya+Asyraf, review/merge as Asyraf,
-  then bounded native deployment/rollback/readback; no production init or resync.
+  PR372 is now APPROVED/merged as Asyraf to59cdd40 (six Liya commits with
+  Asyraf co-author). Bounded native rollout is prepared in
+  ~/projects/deploy-mypc-371.py: protect PREVIOUS-GREEN, fetch/ff-only, hold prior
+  scheduler policy, helper-only install + helpme owner/retained rollback, 7-pair
+  dry-run/normal run, receipt/root/byte checks, restore prior timer/watch policy,
+  and GREEN only if previous boot/packages match. No production init or resync.
   Native proof: ~/.local/state/arch-blueprint/mypc-fixtures/latest-proof.json.
+
+- Domain2 rollout: dry-run7/7 PASS, but normal run failed in Downloads archive.
+  Initial50% guard on pictures correctly stopped2/3 deletions. Operator reviewed
+  and approved exactly those2: local recovery copies verified against Drive MD5,
+  scoped one-time pictures threshold67 completed; normal helper remains50 and
+  that approval is consumed. No force/resync/listing reset was used.
+- The separate archive-only probe isolated Downloads chtimes ENOENT. Exact local
+  reproduction: nested directories whose unchanged files are all skipped by
+  compare-dest do not exist in the archive; rclone1.76 still sets their timestamps.
+  One-flag fix --no-update-dir-modtime is restricted to prearchive copy. All15
+  real-rclone tests PASS, including nested unchanged paths and deletion recovery.
+  Native archive-only validation of all7 with the flag PASS; helper rollback
+  and prior timer/watch policy are restored. PREVIOUS-GREEN remains protected;
+  CURRENT unverified. Source fix needs focused follow-up because PR372 is merged.
+  Do not lower normal guard or repeat the already consumed pictures exception.
 
 ## Current execution checkpoint — 10Nov2026
 
