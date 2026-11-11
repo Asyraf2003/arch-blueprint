@@ -54,10 +54,14 @@ def session(display):
     try:
         # SO_PEERCRED identifies the actual local server, including servers
         # started with -displayfd (which intentionally have no X lock file).
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
-            peer.settimeout(1)
-            peer.connect(f'/tmp/.X11-unix/X{m[1]}')
-            pid, _, _ = struct.unpack('3i', peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+        for address in ('\0/tmp/.X11-unix/X'+m[1], '/tmp/.X11-unix/X'+m[1]):
+            try:
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+                    peer.settimeout(1); peer.connect(address)
+                    pid, _, _ = struct.unpack('3i', peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+                break
+            except (FileNotFoundError, ConnectionRefusedError):continue
+        else:raise Unavailable('server X11 lokal tidak dapat dihubungi.')
         stat = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()
         if stat[0] == 'Z':
             raise ValueError('server zombie')
