@@ -447,6 +447,15 @@ WI-FI SMARTCONNECT
   Tidak ada CLI baru: wifi status, wifi list dan wifi connect tetap berlaku.
   Berpindah Wi-Fi bisa memutus panggilan sesaat; hotspot harus mendukung kanal baru.
 
+DRIVE MYPC — RIWAYAT PEMULIHAN
+  mypc-sync status        status tujuh pair; init bukan bukti transfer terakhir.
+  ds now                 minta satu sync normal; timer juga memeriksa perubahan Drive.
+  ls -lt "$HOME/.history/mypc/documents"
+    Versi Drive sebelum perubahan/penghapusan ada di <waktu>/drive/.
+    Salinan lokal yang diganti/dihapus sync ada di <waktu>/local/.
+    Pulihkan salinan yang dipilih; untuk penghapusan Drive gunakan Trash Drive.
+    Jangan init ulang/resync pair yang sudah bekerja atau menghapus listing lama.
+
 RECOVERY EXT4
   Dari checkout Blueprint yang sudah memuat fitur recovery:
     python3 desired/host/zenbook/recovery/generations.py status
