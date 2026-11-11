@@ -49,8 +49,7 @@ def bisync_command(local, remote, state, backups, stamp, initial=False, dry=Fals
             '--resilient', '--recover', '--max-lock', '2m',
             '--conflict-resolve', 'newer', '--conflict-loser', 'num',
             '--max-delete', '50', '--create-empty-src-dirs', '--drive-skip-gdocs',
-            '--backup-dir1', str(backups / stamp),
-            '--backup-dir2', f'MYPC:.history/{local.name}/{stamp}',
+            '--backup-dir1', str(backups / stamp / 'local'), '--drive-use-trash=true',
             '--stats', '30s', '--stats-one-line', '--log-level', 'NOTICE']
     if initial:
         args += ['--resync', '--resync-mode', 'newer']
@@ -65,6 +64,14 @@ def synchronize(home, state, initial=False, dry=False):
         local = home / name
         if local.is_symlink() or not local.is_dir():
             raise RuntimeError(f'folder lokal hilang/symlink: {local}; sinkronisasi ditahan.')
+        # compare-dest must never treat a symlink target as a retained local copy.
+        def unreadable(_):
+            raise RuntimeError(f'{name}: listing lokal tidak terbaca; sinkronisasi ditahan.')
+        for directory, dirs, files in os.walk(local, followlinks=False, onerror=unreadable):
+            if any((Path(directory) / item).is_symlink() for item in dirs + files):
+                raise RuntimeError(f'{name}: symlink lokal ditolak; sinkronisasi ditahan.')
+    for path in (home / '.history', home / '.history/mypc'):
+        private_dir(path)
     for name in FOLDERS:
         local = home / name
         pair_state = state / name
@@ -91,9 +98,18 @@ def synchronize(home, state, initial=False, dry=False):
             run(['rclone', 'copyto', str(marker), f'MYPC:{name}/{MARKER}'])
         elif not (local / MARKER).is_file() or (local / MARKER).is_symlink():
             raise RuntimeError(f'access marker hilang: {local}; tidak dibuat ulang otomatis.')
-        backups = state / 'history' / name
+        backups = home / '.history/mypc' / name
         private_dir(backups)
         stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
+        # A locally deleted file still has its last synchronized version on
+        # Drive. Retain it locally BEFORE bisync may delete that counterpart.
+        # Native compare-dest skips unchanged files; remote edits/new files are
+        # also retained. No custom bisync listing parser or pair reset is needed.
+        archive = ['rclone', 'copy', f'MYPC:{name}', str(backups / stamp / 'drive'),
+                   '--compare-dest', str(local), '--drive-skip-gdocs', '--log-level', 'NOTICE']
+        if dry:
+            archive += ['--dry-run']
+        run(archive)
         run(bisync_command(local, f'MYPC:{name}', pair_state, backups, stamp,
                            initial=initial, dry=dry))
         if initial and not dry:
