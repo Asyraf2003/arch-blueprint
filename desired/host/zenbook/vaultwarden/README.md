@@ -109,6 +109,14 @@ bash scripts/setup-vaultwarden-backup.sh
 ```
 
 Native `vaultwarden-backup.path` watches the database and its SQLite WAL.
+Its child `vaultwarden-backup-check.timer` checks the existing worker every120s
+after it becomes inactive. Native path watches are not recursive: a nested
+attachment or Send edit can leave the watched parent directory unchanged.
+The worker's recursive metadata fingerprint detects those edits and key changes;
+an unchanged check creates no archive or commit. The timer is wanted by and
+PartOf the path, so the existing PC-mode switch controls both without a new
+daily-backup policy. Path events remain the normal trigger. Fallback detection
+can take120s plus the existing120s batch and transfer time; it is not instant.
 The worker batches changes for120seconds, then reuses the reviewed native
 `~/projects/vault/scripts/backup.sh` to take a consistent online SQLite snapshot,
 include attachments/keys, verify integrity and encrypt with age. Plaintext
@@ -122,7 +130,7 @@ The worker records successful publication privately and skips an unchanged
 vault. Changes during upload get another batch. Failed uploads preserve the
 ciphertext and retry after120seconds, without generating another archive for
 each network failure. Watcher startup also checks for changes missed while off.
-There is no calendar schedule. `tailscaled`/Docker run at boot; this backup path
+There is no unconditional calendar backup. `tailscaled`/Docker run at boot; this backup path
 is enabled at boot in the daily `ai` mode. Existing `pc ai off` disables the path
 and stops its pending automatic job; `pc ai` enables it. A manual backup remains:
 
@@ -130,6 +138,27 @@ and stops its pending automatic job; `pc ai` enables it. A manual backup remains
 sudo systemctl start vaultwarden-backup.service
 sudo journalctl -u vaultwarden-backup.service -n 30 --no-pager
 ```
+
+Inspect the native owner without displaying vault contents:
+
+```bash
+systemctl is-active vaultwarden-backup.path vaultwarden-backup-check.timer
+systemctl show vaultwarden-backup.service -p ActiveState -p Result
+```
+
+The existing backup owner includes sends and signing keys along with attachments;
+its SQLite snapshot excludes the live WAL/SHM files. Exercise encryption,
+committed WAL recovery, complete file restore and failed-encryption retention
+using only disposable synthetic data:
+
+```bash
+python3 tests/native-vaultwarden-backup.py --vault-repo "$HOME/projects/vault"
+```
+
+Use the existing native `scripts/restore.py` from the vault repository for a
+reviewed real restore, with the server stopped and an independent age identity.
+Keep the existing data/last backup for rollback. This fixture never restores over
+the running vault or reads its database, keys or age identity.
 
 The encrypted native backup history may advance beyond the reviewed source pin;
 restore preparation retains such data-only descendants and refuses tracked
