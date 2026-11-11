@@ -3,6 +3,8 @@
 
 stage backs up native inputs/header and builds UKIs; enroll requests the SSD
 passphrase in a local masked dialog; activate selects the verified direct UKI.
+repair-policy explicitly replaces an incompatible owned PCR signer, retaining
+the former TPM token and all password slots. It is never run by reconstruct.
 Generated keys, headers, machine identities and receipts stay outside Git.
 """
 import argparse
@@ -208,7 +210,7 @@ def stage():
         run('cryptsetup', 'luksHeaderBackup', identity['device'], '--header-backup-file', str(backup/'luks.header'))
         (backup/'luks.header').chmod(0o600)
         Path('/etc/kernel').mkdir(exist_ok=True)
-        run('openssl', 'genpkey', '-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:3072',
+        run('openssl', 'genpkey', '-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:2048',
             '-out', str(PRIVATE), stderr=subprocess.DEVNULL)
         PRIVATE.chmod(0o600)
         run('openssl', 'pkey', '-in', str(PRIVATE), '-pubout', '-out', str(PUBLIC))
@@ -229,7 +231,7 @@ def stage():
     print('BOOT_STAGED=PASS; FALLBACK_ENTRIES_UNCHANGED; BACKUP='+current['backup'])
 
 
-def enroll():
+def enroll(replace_owned=False, signature=Path('/run/systemd/tpm2-pcr-signature.json')):
     data = receipt()
     if data['identity'] != root_identity() or data['state'] not in ('STAGED', 'ENROLLED', 'ACTIVE'):
         raise RuntimeError('stage native boot inputs first')
@@ -239,8 +241,13 @@ def enroll():
     if matches:
         if not data.get('token') or str(data['token']) not in before['tokens']:
             raise RuntimeError('preserve previously enrolled TPM token; review ownership first')
-        print('TPM_TOKEN=REUSED')
-        return
+        if not replace_owned:
+            print('TPM_TOKEN=REUSED')
+            return
+        if len(matches) != 1 or before['tokens'][str(data['token'])].get('type') != 'systemd-tpm2':
+            raise RuntimeError('preserve foreign TPM enrollments')
+    if not signature.is_file() or signature.is_symlink():
+        raise RuntimeError('a current-boot PCR signature is required before enrollment')
     uid = int(os.environ['SUDO_UID'])
     import pwd
     account = pwd.getpwuid(uid)
@@ -248,7 +255,7 @@ def enroll():
             'XAUTHORITY='+account.pw_dir+'/.Xauthority', 'XDG_RUNTIME_DIR=/run/user/'+str(uid),
             'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/'+str(uid)+'/bus',
             'zenity', '--password', '--title=Arch Blueprint — Auto-unlock SSD',
-            '--text=Masukkan PASSPHRASE SSD yang Anda ketik saat BOOT sebelum login Linux. Bukan password akun Linux. Input sebelumnya belum cocok dengan LUKS. Slot recovery tetap dipertahankan; jangan kirim passphrase di chat.']
+            '--text=Masukkan passphrase SSD yang dipakai saat boot. Slot recovery tetap dipertahankan; jangan kirim passphrase di chat.']
     prompt = subprocess.run(args, capture_output=True, timeout=600)
     if prompt.returncode:
         raise RuntimeError('local SSD passphrase entry canceled/unavailable; nothing enrolled')
@@ -266,22 +273,95 @@ def enroll():
         # Prove that the existing recovery password still works before adding.
         run('cryptsetup', 'open', '--test-passphrase', '--key-slot', data['recovery_slots'][0],
             '--key-file', key, data['identity']['device'], pass_fds=(fd,))
-        # Direct UEFI UKI has no external command line/credential measurements:
-        # PCR12 must be zero. Pin it explicitly, not to today's bootloader value.
+        # Observe this boot's PCR7+12. Never guess that PCR12 must be zero.
+        # cryptenroll verifies the signature/unseal before writing a new slot.
         run('systemd-cryptenroll', data['identity']['device'], '--unlock-key-file='+key,
-            '--tpm2-device=auto', '--tpm2-with-pin=no', '--tpm2-pcrs=7:sha256+12:sha256='+'0'*64,
-            '--tpm2-public-key='+str(PUBLIC), '--tpm2-public-key-pcrs=11', pass_fds=(fd,))
+            '--tpm2-device=auto', '--tpm2-with-pin=no', '--tpm2-pcrs=7:sha256+12:sha256',
+            '--tpm2-public-key='+str(PUBLIC), '--tpm2-public-key-pcrs=11',
+            '--tpm2-signature='+str(signature), pass_fds=(fd,))
     finally:
         os.close(fd)
     after = metadata(data['identity']['device'])
+    if any(after['keyslots'].get(s) != value for s, value in before['keyslots'].items()) or any(
+            after['tokens'].get(t) != value for t, value in before['tokens'].items()):
+        raise RuntimeError('existing keyslot/token changed unexpectedly; preserve repair artifacts')
     if not set(data['recovery_slots']) <= password_slots(after):
         raise RuntimeError('recovery slot changed unexpectedly')
     new = set(after['tokens'])-set(before['tokens'])
     if len(new) != 1 or after['tokens'][next(iter(new))].get('type') != 'systemd-tpm2':
         raise RuntimeError('new TPM token not uniquely identified')
-    data.update(token=next(iter(new)), state='ENROLLED')
+    if replace_owned:
+        data['previous_token'] = data['token']
+    data.update(token=next(iter(new)), state=data['state'] if replace_owned else 'ENROLLED')
     save(data)
     print('TPM_ENROLLMENT=PASS; RECOVERY_PASSWORD_RETAINED; NATIVE_REBOOT_PROOF=PENDING')
+
+
+def repair_policy():
+    """Explicit, operator-approved repair of the proven RSA3072/PCR12 defect."""
+    from cryptography.hazmat.primitives import serialization
+    data = receipt()
+    if data['state'] != 'ACTIVE' or data.get('policy_repair'):
+        raise RuntimeError('repair requires an active, not previously repaired owned setup')
+    verify()
+    current = re.search(r'^BootCurrent: ([0-9A-F]{4})$', output('efibootmgr', '-v'), re.M)
+    if not current or current[1] != data['firmware_entry']:
+        raise RuntimeError('boot the owned direct UKI before binding current PCRs')
+    public = serialization.load_pem_public_key(PUBLIC.read_bytes())
+    if getattr(public, 'key_size', None) != 3072:
+        raise RuntimeError('this repair only replaces the proven incompatible RSA3072 policy key')
+    device = data['identity']['device']
+    before = metadata(device)
+    tpm = {t for t, v in before['tokens'].items() if v.get('type') == 'systemd-tpm2'}
+    if tpm != {str(data['token'])}:
+        raise RuntimeError('preserve foreign TPM enrollments')
+    backup = Path(tempfile.mkdtemp(prefix='policy-repair-', dir=STATE))
+    backup.chmod(0o700)
+    paths = [PRIVATE, PUBLIC, STATE/'current.json']
+    paths += [Path('/boot/EFI/Linux')/n for n in IMAGES]
+    paths += [Path('/boot')/('initramfs-'+k+'.img') for k in ('linux', 'linux-lts')]
+    old = {}
+    for i, path in enumerate(paths):
+        if path.is_symlink() or not path.is_file():
+            raise RuntimeError('preserve missing/symlinked repair input: '+str(path))
+        old[str(path)] = dict(content=str(i), mode=path.stat().st_mode & 0o777)
+        atomic(backup/str(i), path.read_bytes(), 0o600)
+    atomic(backup/'before.json', json.dumps(old, indent=2).encode(), 0o600)
+    run('cryptsetup', 'luksHeaderBackup', device, '--header-backup-file', str(backup/'luks.header'))
+    (backup/'luks.header').chmod(0o600)
+    try:
+        new_private, new_public = backup/'new-private.pem', backup/'new-public.pem'
+        run('openssl', 'genpkey', '-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:2048',
+            '-out', str(new_private), stderr=subprocess.DEVNULL)
+        new_private.chmod(0o600)
+        run('openssl', 'pkey', '-in', str(new_private), '-pubout', '-out', str(new_public))
+        signature = backup/'current-session-signature.json'
+        signed = run('/usr/lib/systemd/systemd-measure', 'sign', '--current', '--phase=:', '--bank=sha256',
+                     '--private-key='+str(new_private), '--public-key='+str(new_public), capture_output=True)
+        atomic(signature, signed.stdout, 0o600)
+        atomic(PRIVATE, new_private.read_bytes(), 0o600)
+        atomic(PUBLIC, new_public.read_bytes(), 0o644)
+        run('mkinitcpio', '-p', 'linux', '-p', 'linux-lts')
+        verify_images(data['identity'])
+        data.update(public_sha256=sha(PUBLIC.read_bytes()), policy_repair=str(backup))
+        save(data)
+        enroll(replace_owned=True, signature=signature)
+        data = receipt()
+        tracked = json.loads((Path(data['backup'])/'before.json').read_text())
+        data['deployed'] = {p:sha(Path(p).read_bytes()) if Path(p).exists() else None for p in tracked}
+        save(data)
+        verify()
+    except Exception:
+        # Files can be restored automatically only if the header is unchanged.
+        # Never restore a header over a possibly successful new enrollment.
+        if metadata(device) == before:
+            for name, saved in old.items():
+                atomic(Path(name), (backup/saved['content']).read_bytes(), saved['mode'])
+            print('POLICY_REPAIR_FILES_RESTORED; LUKS_HEADER_UNCHANGED; BACKUP='+str(backup))
+        else:
+            print('POLICY_REPAIR_STOPPED; PRESERVE_KEYS_IMAGES_AND_HEADER_BACKUP='+str(backup))
+        raise
+    print('POLICY_REPAIR=PASS; OLD_TOKEN_AND_PASSWORD_RETAINED; REBOOT_PROOF=PENDING')
 
 
 def activate():
@@ -411,7 +491,7 @@ def reconstruct():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('stage', 'enroll', 'activate', 'verify', 'reconstruct', 'rollback'))
+    parser.add_argument('action', choices=('stage', 'enroll', 'activate', 'verify', 'reconstruct', 'rollback', 'repair-policy'))
     args = parser.parse_args()
     if os.geteuid() != 0:
         raise RuntimeError('requires native root access for explicit boot reconstruction')
@@ -420,7 +500,7 @@ def main():
     STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
     with (STATE/'lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        globals()[args.action]()
+        globals()[args.action.replace('-', '_')]()
 
 
 if __name__ == '__main__':
