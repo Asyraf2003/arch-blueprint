@@ -13,11 +13,12 @@ explicitly rejects i3lock. Earlier pre-reinstall boot proof is historical.
   the running root. Never copy an old machine's UUID or rename its active mapper.
 - Kernel command line requests `tpm2-device=auto` for that LUKS root.
 - TPM enrollment adds a slot and preserves the existing password recovery slot.
-- The policy binds PCR7 to the enrolled firmware security state, PCR12 to zero
-  (direct UKI with no external command line/credentials), and PCR11 to policies
+- The intended policy binds PCR7 and PCR12 to the observed, accepted boot,
+  and PCR11 to policies
   signed for the actual kernel/initramfs/embedded command line. Native ukify
   signs four boot phases with a private key on the encrypted root. Kernel
   updates can use the same policy key without enrolling a password every time.
+  Do not infer that direct firmware loading makes PCR12 zero.
 - Firmware and fallback systemd-boot timeouts are zero. The fallback loader has
   Blueprint and LTS UKI entries; original kernel/initramfs entries remain intact.
   Holding Space while entering systemd-boot reveals its recovery menu. The
@@ -33,21 +34,41 @@ signing keys. Do not claim the old signed Secure Boot chain is GREEN. Enabling
 it later requires the firmware enrollment step and a corresponding PCR7 policy
 update, with password recovery retained.
 
-Both UKIs pass actual kernel/initramfs content, encrypted-root dependencies,
-PCR policy digest recomputation and RSA signature verification. The native TPM
-fixture proves signed-policy enrollment/unseal, tampered-signature refusal and
-retained password recovery on a temporary regular-file volume. Five recovery/
-ownership regression tests pass. This is not a substitute for the next actual
-boot: direct firmware selection and automatic root unlock remain pending until
-that boot is observed. Do not force a reboot only to complete proof.
+Both UKIs passed software content/signature checks, but the operator's next
+boot still requested the SSD passphrase. Read-only native evidence confirmed
+the owned direct UKI was both BootCurrent and first in firmware order. Actual
+TPM tests on temporary LUKS images then proved RSA3072 fails with 0x000002c4,
+RSA2048 with current PCR7+12 unseals, and forcing PCR12 to zero does not unseal.
+Tampered signatures were rejected and password recovery remained valid.
+The former RSA2048-only fixture did not validate the deployed RSA3072 signer.
+
+The repair source has twelve ownership/recovery tests, including failure before
+and after header mutation. The expanded native fixture now proves automatic
+token selection with the former failed token retained, tamper rejection and
+password recovery. The specifically approved repair is deployed: independent
+native readback confirms ACTIVE/RSA2048, matching signer/token/enrollment and
+deployment receipts, owner verification, and unchanged former slots/tokens.
+The original runner exited with failure after enrollment; its exception was not
+retained. These claims rely on independent final readback, not that exit status.
+Do not retry signer rotation when final readback is already consistent.
+Automatic SSD unlock remains unverified until an actual boot
+without the SSD passphrase. Never force a reboot to complete proof.
 
 ## Canonical inputs and recovery
 
 `desired/host/zenbook/boot/` contains the native configuration templates and the
-bounded maintenance reconciler. First reconstruction is explicit:
+bounded maintenance reconciler. Staging and enrollment are separate:
 
 ```sh
 sudo python3 desired/host/zenbook/boot/reconcile.py stage
+```
+
+Enrollment now requires a signature for the current boot and policy key; it
+refuses an untested future-PCR assumption. On first reconstruction, boot the
+staged UKI using the retained recovery/firmware path before enrolling. Do not
+treat the following as an unattended sequence from an unrelated boot:
+
+```sh
 sudo env DISPLAY=:0 python3 desired/host/zenbook/boot/reconcile.py enroll
 sudo python3 desired/host/zenbook/boot/reconcile.py activate
 sudo python3 desired/host/zenbook/boot/reconcile.py verify
@@ -58,6 +79,34 @@ chat message, command argument, repository file or plaintext key on the ESP.
 The host reconciler reuses an existing owned boot deployment; it does not
 silently enroll a fresh volume. Its `reconstruct` path verifies unchanged inputs
 without rewriting UKIs and rebuilds changed canonical native inputs explicitly.
+
+## Explicit repair of the incompatible deployed policy
+
+`repair-policy` is a separate operator-approved action, never an update hook or
+part of `reconstruct`. It accepts only the active owned RSA3072 deployment while
+booted through its owned firmware entry, and refuses foreign TPM enrollments.
+It backs up the existing keys, receipt, UKIs, initramfs images and LUKS header
+under a new root-only `/var/lib/arch-blueprint/boot/policy-repair-*` directory.
+The existing password slot and former TPM token remain unchanged.
+
+After specific approval it generates an RSA2048 PCR policy signer, rebuilds the
+two UKIs with native mkinitcpio/ukify, and adds a TPM token bound to current
+PCR7+12 and signed PCR11. An explicit current-session signature lets native
+cryptenroll test the new policy before writing its slot; future UKI signatures
+are generated separately by ukify. The temporary-image fixture must pass first:
+
+```sh
+sudo python3 -B tests/native-boot-tpm.py --temporary-image-only
+# Only after the specific policy-key repair approval and a passing fixture:
+sudo env DISPLAY=:0 python3 desired/host/zenbook/boot/reconcile.py repair-policy
+```
+
+This replaces a policy signing key, not the SSD volume key or password. It does
+not change partitions, boot order, Secure Boot, or clear the TPM. If preparation
+fails and LUKS metadata is unchanged, backed-up files are restored. If metadata
+has changed, all repair artifacts are retained and execution stops; no LUKS
+header is restored automatically. The existing explicit boot rollback below
+still selects the retained original boot path and preserves password recovery.
 
 Generated/machine-private state stays outside Git:
 
