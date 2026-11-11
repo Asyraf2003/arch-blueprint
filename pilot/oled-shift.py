@@ -60,6 +60,7 @@ def assets():
         *[(REPO / 'desired/host/zenbook/oled' / name,
            config / 'systemd/user' / name, 0o644)
           for name in ('blueprint-oled-shift.service', 'blueprint-oled-shift-probe.service')],
+        (REPO / 'desired/host/zenbook/oled/picom.desktop', config / 'autostart/picom.desktop', 0o644),
     ]
 
 
@@ -146,8 +147,9 @@ def load_receipt():
         return None
     receipt = json.loads(path.read_text())
     paths = {str(target) for _, target, _ in assets()}
-    legacy = paths - {str(Path.home() / '.local/libexec/arch-blueprint/oled-render.so')}
-    if receipt.get('schema') != 1 or set(receipt.get('files', {})) not in (paths, legacy):
+    old = paths - {str(Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'autostart/picom.desktop')}
+    legacy = old - {str(Path.home() / '.local/libexec/arch-blueprint/oled-render.so')}
+    if receipt.get('schema') != 1 or set(receipt.get('files', {})) not in (paths, old, legacy, paths - {str(Path.home() / '.local/libexec/arch-blueprint/oled-render.so')}):
         raise ValueError('installation receipt has unexpected paths/schema')
     return receipt['files']
 
@@ -224,7 +226,7 @@ def install():
         else:
             atomic(receipt_file, previous_receipt, 0o600)
         raise
-    print('OLED_INSTALL=PASS\nFILES=5\nSERVICES_NOT_STARTED=YES\nSTARTUP=OPENBOX\nPC_MODES=INDEPENDENT')
+    print(f'OLED_INSTALL=PASS\nFILES={len(expected)}\nSERVICES_NOT_STARTED=YES\nSTARTUP=OPENBOX\nPC_MODES=INDEPENDENT')
 
 
 def reconstruct():
@@ -271,8 +273,8 @@ def main():
         elif args.action == 'reconstruct':
             reconstruct()
         elif args.action == 'verify':
-            verify()
-            print('OLED_FILES=PASS (5/5 plus independent Openbox startup)')
+            expected = verify()
+            print(f'OLED_FILES=PASS ({len(expected)}/{len(expected)} plus independent Openbox startup)')
         else:
             native()
     except (OSError, ValueError, subprocess.SubprocessError) as error:
