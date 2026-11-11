@@ -26,6 +26,10 @@ execution and communication; do not turn routine installations into research.
   substitute estimated percentages or test counts for delivered behavior.
 - Continue authorized work autonomously. Preserve working features, privacy,
   rollback and explicit safety boundaries; those remain in force.
+- Keep the active goal locked. Record unrelated requests for after that goal;
+  if a new request conflicts with the current goal, confirm priority before
+  switching or expanding work. Copilot shortcuts/F8/Wi-Fi web-trigger requests
+  are explicitly deferred until the current recovery baseline GREEN closes.
 
 ## Mandatory operating rules
 
