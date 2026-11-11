@@ -28,8 +28,8 @@ PHASES = {'DISCONNECTED':'PILIH_PENERIMA', 'ENSURE_FIREWALL':'MENGHUBUNGKAN',
 class Unavailable(Exception): pass
 
 
-def command(*args):
-    result = subprocess.run(args, capture_output=True, text=True, timeout=4)
+def command(*args, timeout=4):
+    result = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
     if result.returncode: raise Unavailable('provider tidak dapat dibaca: '+args[0])
     return result.stdout.strip()
 
@@ -182,7 +182,8 @@ def preflight():
     if not any(line.startswith('wifi-p2p:') and 'unmanaged' not in line for line in devices):
         raise Unavailable('Wi-Fi Direct yang dikelola NetworkManager tidak tersedia.')
     for codec in ('ximagesrc','x264enc','faac'):
-        command('gst-inspect-1.0',codec)
+        # First use after package/plugin updates rebuilds GStreamer's registry.
+        command('gst-inspect-1.0',codec, timeout=30)
 
 
 def worker(root,token):
