@@ -172,12 +172,31 @@ set_profile() {
 
     initialize_boot_defaults
     if [[ -f "$profile_path" ]]; then
-        printf '%s\n' "$target" | sudo tee "$profile_path" >/dev/null
-        printf 'PROFILE=%s\n' "$(cat "$profile_path")"
+        printf '%s\n' "$target" | sudo tee "$profile_path" >/dev/null || return 1
+        [[ $(cat "$profile_path") == "$target" ]] || { echo 'UNAVAILABLE: platform profile readback tidak cocok.' >&2; return 1; }
+        printf 'PROFILE=%s\n' "$target"
     else
         echo "Error: platform_profile tidak didukung di mesin ini." >&2
         return 1
     fi
+}
+
+# An explicit combined action; the existing independent controls keep their
+# current semantics. EPP owns its own multi-policy transaction and rollback.
+set_power_mode() {
+    local previous
+    [[ -r "$profile_path" && -x "$HOME/bin/epp" ]] || { echo 'UNAVAILABLE: platform/EPP provider belum tersedia.' >&2; return 1; }
+    previous=$(cat "$profile_path") || return 1
+    set_profile "$1" || return 1
+    if ! "$HOME/bin/epp" "$1"; then
+        if printf '%s\n' "$previous" | sudo -n tee "$profile_path" >/dev/null && [[ $(cat "$profile_path") == "$previous" ]]; then
+            echo 'POWER_RECOVERY=RESTORED' >&2
+        else
+            echo 'RECOVERY_FAILED: platform profile belum pulih.' >&2
+        fi
+        return 1
+    fi
+    printf 'POWER_MODE=%s (thermal + CPU EPP)\n' "$1"
 }
 
 REQUESTED_OFF=""
@@ -240,6 +259,7 @@ usage() {
 Usage:
   bat                       status battery + power idle
   bat {1|2|3}               1=quiet, 2=balanced, 3=performance
+  bat power{1|2|3}          profil + CPU EPP hemat/seimbang/performa
   bat {40..100}             set battery charge limit
   bat {desk|mobile|full}    aliases 60%, 80%, 100%
   bat .N | N.               display off after N idle minutes
@@ -255,6 +275,9 @@ EOF
 parse_arg() {
     local arg="$1"
     case "$arg" in
+        power[123])
+            set_power_mode "${arg#power}"
+            ;;
         1|2|3)
             set_profile "$arg"
             ;;
