@@ -190,8 +190,9 @@ def verify_native_age(snapshot, identity):
     run(["age", "-d", "-i", identity, "-o", "/dev/null", snapshot], timeout=300)
 
 def state_root():
-    return private_dir(private_dir(private_dir(Path.home() / ".local")
-                    / "state") / "arch-blueprint") / "domain4-recovery")
+    # Parent XDG directories may normally be 0755; only recovery state is
+    # secret-bearing and must be owned/0700. Never chmod shared ancestors.
+    return private_dir(Path.home() / ".local/state/arch-blueprint/domain4-recovery")
 
 def enroll():
     if os.geteuid() == 0:
@@ -343,7 +344,8 @@ def recover(folder):
     target = home / "vaultwarden-recovered-domain4"
     if target.exists() or target.is_symlink():
         raise Refused("isolated restore destination exists; preserved")
-    private_dir(target.parent)
+    if target.parent.is_symlink() or not target.parent.is_dir() or target.parent.stat().st_uid != os.getuid():
+        raise Refused("restore parent must be existing operator-owned directory")
     access = state_root() / "recovered-vault-login.json"
     if access.exists() or access.is_symlink():
         raise Refused("recovered vault credential file exists; preserved")
