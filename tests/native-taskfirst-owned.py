@@ -65,6 +65,22 @@ class Ownership(unittest.TestCase):
         self.owner.close();self.owner=m.Owned(self.state)
         self.owner.cleanup();self.assertEqual(m.Owned.qdiscs(self.iface),self.before)
 
+    def test_restart_recovers_completed_cleanup_command_before_receipt_readback(self):
+        # Reassociation interrupted the real worker at this exact boundary:
+        # native noqueue is restored, but the journal still says cleanup pending.
+        self.owner.start(self.iface);original=m.run
+        def interrupt(*args):
+            value=original(*args)
+            if args==('/usr/bin/tc','qdisc','del','dev',self.iface,'root'):
+                raise m.Unavailable('simulated link transition after root deletion')
+            return value
+        with patch.object(m,'run',side_effect=interrupt):
+            with self.assertRaises(m.Unavailable):self.owner.cleanup()
+        ifb=self.owner.record['ifb'];self.owner.close();self.owner=m.Owned(self.state)
+        self.owner.cleanup()
+        self.assertFalse(self.owner.path.exists());self.assertIsNone(m.Owned.link(ifb))
+        self.assertEqual(m.Owned.qdiscs(self.iface),self.before)
+
     def test_foreign_qdisc_before_apply_is_preserved(self):
         m.run('/usr/bin/tc','qdisc','add','dev',self.iface,'root','pfifo','limit','50')
         before=m.Owned.qdiscs(self.iface)
