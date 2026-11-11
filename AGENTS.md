@@ -5,6 +5,32 @@ Read `PROJECT_DOCTRINE.md` and `CURRENT_STATE.md` before doing any project work.
 This file is the operational entry point for AI agents and future sessions.
 If chat history conflicts with current live evidence or the doctrine, stop and classify the conflict instead of guessing.
 
+## Mandatory operator workflow — 10 November 2026
+
+Operator instruction: work simply, precisely and quickly. This governs task
+execution and communication; do not turn routine installations into research.
+
+- Reuse existing inventory, evidence and accepted implementations. For a common
+  feature, choose the standard Linux provider, install/integrate it, check basic
+  operation and move on. Prefer the existing Blueprint owner and native tools.
+- Ask only for a real preference conflict (including occupied shortcuts), needed
+  external data/device/account, or an actual safety boundary. Use standard Linux
+  defaults for routine choices. Ask early, clearly and only for the missing input.
+- Keep testing proportional: one relevant basic check for ordinary packages;
+  focused regression/runtime checks for custom behavior or material risks.
+  Reuse valid proof; avoid repeated audits, speculative analysis and test inflation.
+- Tune subjective camera/audio/UX results from operator feedback. If the issue is
+  unclear, request the minimum useful screenshot/sample/error, then fix and deploy.
+- Report actual installed capabilities separately from critical/optional items,
+  external limitations and the final manual checks. Keep progress concise; never
+  substitute estimated percentages or test counts for delivered behavior.
+- Continue authorized work autonomously. Preserve working features, privacy,
+  rollback and explicit safety boundaries; those remain in force.
+- Keep the active goal locked. Record unrelated requests for after that goal;
+  if a new request conflicts with the current goal, confirm priority before
+  switching or expanding work. Copilot shortcuts/F8/Wi-Fi web-trigger requests
+  are explicitly deferred until the current recovery baseline GREEN closes.
+
 ## Mandatory operating rules
 
 1. Preserve the project goal. Do not optimize for generic "best practice" at the expense of operator intent.

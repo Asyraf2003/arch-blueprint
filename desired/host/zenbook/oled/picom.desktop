@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Picom
+Hidden=true
+# OLED's existing native renderer owns the compositor for this session.

@@ -48,10 +48,18 @@ def display_number():
 
 def session():
     number = display_number()
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
-        peer.settimeout(2)
-        peer.connect(f'/tmp/.X11-unix/X{number}')
-        pid, _, _ = struct.unpack('3i', peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+    # Linux Xorg remains reachable through its abstract socket if its pathname
+    # disappears. Authenticate the actual peer rather than trusting a lock file.
+    for address in ('\0/tmp/.X11-unix/X'+number, '/tmp/.X11-unix/X'+number):
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+                peer.settimeout(2); peer.connect(address)
+                pid, _, _ = struct.unpack('3i', peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+            break
+        except (FileNotFoundError, ConnectionRefusedError):
+            continue
+    else:
+        raise Unavailable('server X11 lokal tidak dapat dihubungi.')
     start = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()[19]
     return f':{number}:{pid}:{start}'
 
@@ -160,6 +168,19 @@ def parse_xrandr(text):
 
 def snapshot():
     return parse_xrandr(command('xrandr', '--current', '--verbose'))
+
+
+def initial_snapshot():
+    # Xorg may expose the connected panel before all EDID/CRTC properties are
+    # populated. Wait only at startup, never substitute guessed panel identity.
+    deadline = time.monotonic()+12
+    while True:
+        try:
+            return snapshot()
+        except Unavailable as exc:
+            if 'identitas/transform/filter' not in str(exc) or time.monotonic() >= deadline:
+                raise
+            time.sleep(.25)
 
 
 def identity(view):
@@ -374,7 +395,7 @@ def execute(probe=False):
     with lock():
         if lease_path().exists():
             recover()
-        view = snapshot()
+        view = initial_snapshot()
         baseline(view)
         if probe and not screen_on():
             raise Unavailable('layar harus menyala untuk memulai uji.')

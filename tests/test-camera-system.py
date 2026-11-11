@@ -70,6 +70,21 @@ class CameraSystem(unittest.TestCase):
             system.rollback(self.backup)
         self.unchanged()
 
+    def test_ai_off_policy_preserves_native_camera_during_reconstruction(self):
+        config=self.root/'config';policy=config/'arch-blueprint/pc-mode'
+        policy.parent.mkdir(parents=True);policy.write_text('off\n')
+        with patch.dict(os.environ,XDG_CONFIG_HOME=str(config)),patch.object(system,'verify') as verify,patch.object(system,'preflight',side_effect=AssertionError('must not enable AI')):
+            system.apply()
+        verify.assert_called_once_with();self.unchanged()
+
+    def test_ai_off_verify_uses_native_rule_and_never_runs_ai_preflight(self):
+        config=self.root/'config';policy=config/'arch-blueprint/pc-mode'
+        policy.parent.mkdir(parents=True);policy.write_text('off\n')
+        native=self.root/'canonical/pc/camera-default.rules';native.parent.mkdir(parents=True);native.write_bytes(self.rule.read_bytes())
+        with patch.dict(os.environ,XDG_CONFIG_HOME=str(config)),patch.object(system,'BIN',self.root/'canonical/bin'),patch.object(system.os,'access',return_value=True),patch.object(system,'preflight',side_effect=AssertionError('AI preflight')):
+            system.verify()
+        self.unchanged()
+
     def test_rule_drift_is_never_overwritten_by_rollback(self):
         self.rule.write_text('later operator change')
         with self.assertRaisesRegex(RuntimeError, 'rule berubah'):
@@ -143,7 +158,7 @@ class CameraSystem(unittest.TestCase):
     def test_apply_rule_failure_invokes_bounded_recovery(self):
         here = self.root / 'canonical'
         here.mkdir()
-        for name in ('selfie_segmenter_landscape.tflite', 'model.json', 'LICENSE.model', system.RULE_NAME):
+        for name in (*system.ASSET_NAMES, system.RULE_NAME):
             (here / name).write_text('fixture payload')
         self.patch('HERE', here)
         self.patch('ASSETS', self.root / 'bin/.ai')

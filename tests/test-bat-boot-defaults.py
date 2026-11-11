@@ -120,6 +120,32 @@ exec "$@"
             self.run_bat(arg)
             self.assertEqual(self.profile.read_text(), expected)
 
+    def epp_provider(self, code=0):
+        folder=self.home/'bin';folder.mkdir(exist_ok=True)
+        p=folder/'epp';p.write_text('#!/bin/bash\nprintf "%s\\n" "$1" >> "'+str(self.root/'epp.log')+'"\nexit '+str(code)+'\n');p.chmod(0o755)
+
+    def test_combined_power_mode_selects_both_existing_owners(self):
+        self.run_bat('status');self.epp_provider()
+        for value,expected in [('1','quiet'),('2','balanced'),('3','performance')]:
+            result=self.run_bat('power'+value)
+            self.assertIn('POWER_MODE='+value,result.stdout)
+            self.assertEqual(self.profile.read_text().strip(),expected)
+        self.assertEqual((self.root/'epp.log').read_text().splitlines(),['1','2','3'])
+
+    def test_epp_failure_restores_platform_profile_and_never_reports_power_success(self):
+        self.run_bat('status');self.epp_provider(1)
+        result=self.run_bat('power1',code=1)
+        self.assertEqual(self.profile.read_text().strip(),'balanced')
+        self.assertIn('POWER_RECOVERY=RESTORED',result.stderr)
+        self.assertNotIn('POWER_MODE=',result.stdout)
+
+    def test_profile_failure_does_not_call_epp(self):
+        self.run_bat('status');self.epp_provider()
+        result=self.run_bat('power1',code=1,extra={'BAT_FAIL_PROFILE':'1'})
+        self.assertEqual(self.profile.read_text().strip(),'balanced')
+        self.assertFalse((self.root/'epp.log').exists())
+        self.assertNotIn('POWER_MODE=',result.stdout)
+
     def test_dot_directions_and_normalization_are_preserved(self):
         self.run_bat('7.', '45..')
         self.assertEqual(self.config.read_text(), 'OFF_MINUTES=7\nSUSPEND_MINUTES=45\n')

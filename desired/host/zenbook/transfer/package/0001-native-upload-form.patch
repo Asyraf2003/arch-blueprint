@@ -1,0 +1,11 @@
+--- a/pages/pages.go
++++ b/pages/pages.go
+@@ -173,7 +173,7 @@
+             </svg>
+         </div>
+         <div class="row">
+-            <form id="upload-form" onsubmit="submit.value = 'Transferring file, please wait.';
++            <form id="upload-form" method="post" action="{{.Route}}" enctype="multipart/form-data" onsubmit="submit.value = 'Transferring file, please wait.';
+                 submit.disabled = true; return true;">
+                 <h3>Send files or text</h3>
+                 <div class="form-group">

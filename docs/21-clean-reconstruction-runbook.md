@@ -88,6 +88,10 @@ Install native packages from:
 Then bootstrap `yay` through the native AUR source-build path and install the remaining five entries from:
 - `desired/host/zenbook/packages/foreign.txt`.
 
+Then build the five repository-owned provider recipes with
+`bash desired/host/zenbook/reconcile.sh packages` and run `verify-packages`.
+These names are not AUR targets; use their canonical PKGBUILDs and pacman.
+
 Follow:
 - `docs/12-package-reconstruction.md`.
 

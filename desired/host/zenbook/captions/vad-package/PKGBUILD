@@ -1,0 +1,32 @@
+# Small native WebRTC speech gate; no model service or persistent capture.
+pkgname=libfvad-blueprint
+pkgver=1.0
+pkgrel=1
+pkgdesc='WebRTC voice activity detection for Blueprint dictation and captions'
+arch=('x86_64')
+url='https://github.com/dpirch/libfvad'
+license=('BSD-3-Clause')
+depends=('glibc')
+makedepends=('autoconf' 'automake' 'libtool' 'pkgconf')
+provides=('libfvad' 'libfvad.so')
+conflicts=('libfvad')
+_commit=99fd86bbb8093a8d0433db3da1d8959c1682adcc
+source=("libfvad-1.0.tar.gz::https://codeload.github.com/dpirch/libfvad/tar.gz/${_commit}")
+sha256sums=('b62df9d1e1dac51b64f508f259952a6430808c095766d3d0bb650c8425763cf5')
+build() {
+    cd "libfvad-$_commit"
+    autoreconf -fi
+    ./configure --prefix=/usr --disable-static --disable-examples
+    make
+}
+check() {
+    cd "libfvad-$_commit"
+    make check
+}
+package() {
+    cd "libfvad-$_commit"
+    make DESTDIR="$pkgdir" install
+    for file in LICENSE PATENTS AUTHORS; do
+        install -Dm0644 "$file" "$pkgdir/usr/share/licenses/$pkgname/$file"
+    done
+}

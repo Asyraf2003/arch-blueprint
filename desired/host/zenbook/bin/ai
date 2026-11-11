@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
+import selectors
 import signal
 import subprocess
 import sys
@@ -15,6 +17,9 @@ CAPTURE = 'blueprint_mic_ai_capture'
 BASE = Path('/usr/share/pipewire/filter-chain.conf')
 PLUGIN = Path('/usr/lib/ladspa/librnnoise_ladspa.so')
 CAMERA = Path(__file__).resolve().with_name('zenbook-camera')
+CAPTIONS = Path(__file__).resolve().with_name('zenbook-captions')
+SPEAKER_INPUT = 'blueprint_speaker_ai'
+SPEAKER_OUTPUT = 'blueprint_speaker_ai_output'
 MIC_CONTROLS = {
     'rnnoise:VAD Threshold (%)': 50.0,
     'rnnoise:VAD Grace Period (ms)': 150.0,
@@ -364,17 +369,277 @@ OBS: pilih perangkat Default; matikan filter noise suppression OBS untuk A/B.
 Mic AI mengikuti headset Bluetooth saat mic dipakai; tanpa headset kembali ke input native.
 ai kamera on/off: blur/gambar normal pada input Camera AI (CPU).
 ai kamera tanpa argumen: keadaan kamera dan petunjuk.
-Speaker AI dan workload NPU belum diimplementasikan.''')
+ai bingkai on/off: crop/pan mengikuti wajah pada Camera AI (CPU).
+ai mata on/off: koreksi arah mata pada Camera AI (CPU), bawaan OFF.
+ai speaker on/off: redam noise audio yang didengar (CPU RNNoise; bisa memengaruhi musik).
+ai speaker tanpa argumen: keadaan dan petunjuk.
+ai teks on/off: teks lokal dari audio aplikasi, bahasa otomatis, awal OFF (CPU).
+Win+H / ai dikte toggle: dikte lokal ke aplikasi aktif; jeda ucapan untuk memasukkan teks. Esc membatalkan.
+ai dikte on: rekam satu ucapan 8 detik ke clipboard lokal; Ctrl+C membatalkan.\nDikte, captions, kamera dan RNNoise ini memakai CPU; diagnostik NPU terpisah.''')
+
+
+def speaker_config(target):
+    # Native default-target smart policy follows output selection, without
+    # persisting a virtual default or writing physical gain/mute.
+    base = BASE.read_text()
+    closing = list(re.finditer(r'(?m)^]\s*$', base))
+    if base.count('context.modules = [') != 1 or len(closing) != 1:
+        raise Unavailable('struktur filter-chain berubah.')
+    module = '''
+    { name = libpipewire-module-filter-chain args = {
+      node.description = "Speaker AI (RNNoise CPU)"
+      audio.rate = 48000
+      audio.position = [ FL FR ]
+      filter.graph = { nodes = [ { type = ladspa name = rnnoise
+        plugin = "librnnoise_ladspa" label = noise_suppressor_stereo
+        control = { "VAD Threshold (%)" = 0.0 "VAD Grace Period (ms)" = 150.0
+          "Retroactive VAD Grace (ms)" = 0.0 "Dry Mix" = 0.0 }
+      } ] }
+      capture.props = {
+        node.name = "blueprint_speaker_ai" media.class = Audio/Sink
+        node.description = "Speaker AI (RNNoise CPU)"
+        node.link-group = "blueprint_speaker_ai"
+        filter.smart = true filter.smart.name = "blueprint_speaker_ai"
+        filter.smart.before = [ "blueprint_audio" ]
+        filter.smart.target = __SPEAKER_TARGET__
+        filter.smart.targetable = false
+        node.virtual = true priority.session = -20000
+      }
+      playback.props = {
+        node.name = "blueprint_speaker_ai_output"
+        node.link-group = "blueprint_speaker_ai" node.passive = true
+      }
+    } }
+'''
+    module = module.replace('__SPEAKER_TARGET__', '{ node.name = '+json.dumps(target)+' }')
+    return base[:closing[0].start()] + module + base[closing[0].start():]
+
+
+def speaker_owned(items, record):
+    if not alive(record) or not speaker_worker_alive(record) or cookie(items) != record['cookie']:
+        raise Unavailable('owner/sesi Speaker AI berubah; ai speaker off untuk recovery.')
+    clients = {n['id'] for n in items if n['type'].endswith(':Client')
+               and str(props(n).get('application.process.id')) == str(record['pid'])}
+    nodes = [node_named(items, name) for name in (SPEAKER_INPUT, SPEAKER_OUTPUT)]
+    if any(not n or props(n).get('client.id') not in clients for n in nodes):
+        raise Unavailable('node Speaker AI bukan milik proses yang tercatat.')
+    return nodes
+
+
+def speaker_conflicts(items):
+    for n in items:
+        p = props(n)
+        if p.get('media.class') != 'Audio/Sink' or p.get('node.name') == SPEAKER_INPUT:
+            continue
+        if p.get('filter.smart') not in (True, 'true') and not p.get('node.name', '').startswith('easyeffects'):
+            continue
+        if p.get('node.name') == 'blueprint_audio_input' and p.get('filter.smart.name') == 'blueprint_audio':
+            root = Path(os.environ['XDG_RUNTIME_DIR'])/'arch-blueprint/audio'
+            try:
+                if any(x.is_symlink() for x in (root, root/'owner.json', root/'status.json')):
+                    raise Unavailable('state OEM berupa symlink.')
+                owner = json.loads((root/'owner.json').read_text())
+                status = json.loads((root/'status.json').read_text())
+                worker = process_identity(owner['pid'])
+                child = process_identity(status['filter_pid'])
+                argv = owner['argv']
+                clients = {x['id'] for x in items if x['type'].endswith(':Client')
+                           and str(props(x).get('application.process.id')) == str(status['filter_pid'])}
+                if (worker and worker == (owner['start'], argv) and len(argv) == 5
+                        and argv[1] == str(Path(__file__).resolve().with_name('audio'))
+                        and argv[2:4] == ['--worker', str(root)]
+                        and child and child[1][-2:] == ['-c', str(root/'filter.conf')]
+                        and status.get('core') == cookie(items) and p.get('client.id') in clients):
+                    continue
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        raise Unavailable('filter output lain/versi OEM belum kompatibel; jangan menumpuk pemrosesan asing.')
+
+
+def speaker_worker_alive(record):
+    argv = record.get('worker_argv', [])
+    if (not isinstance(argv, list) or len(argv) != 5 or argv[1] != str(Path(__file__).resolve())
+            or argv[2] != '--speaker-worker' or not re.fullmatch('[0-9a-f]{32}', str(argv[4]))):
+        return False
+    identity = process_identity(record.get('worker_pid', -1))
+    return bool(identity and identity == (record.get('worker_start'), argv))
+
+
+def speaker_stop(record):
+    if speaker_worker_alive(record):
+        os.kill(record['worker_pid'], signal.SIGTERM)
+        for _ in range(160):
+            if not speaker_worker_alive(record): break
+            time.sleep(.025)
+        else: raise Unavailable('worker Speaker AI belum berhenti; receipt disimpan.')
+    # Recovery after worker death signals only the exact recorded child.
+    stop(record)
+
+
+def speaker_target(items):
+    name = command('pactl', 'get-default-sink')
+    n = node_named(items, name)
+    if not n or props(n).get('media.class') != 'Audio/Sink' or props(n).get('filter.smart') in (True, 'true'):
+        raise Unavailable('output default native tidak tersedia; tidak memaksa target.')
+    return n
+
+
+def speaker_worker(root):
+    stopping = False
+    def interrupted(signum, frame):
+        nonlocal stopping
+        stopping = True
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP): signal.signal(sig, interrupted)
+    children = []
+    owner = root/'owner.json'
+    record = None
+    try:
+        items = graph(); speaker_conflicts(items)
+        target = speaker_target(items)
+        original_core = cookie(items)
+        cfg = root/'filter.conf'; cfg.write_text(speaker_config(props(target)['node.name'])); cfg.chmod(0o600)
+        # Subscribe before DSP creation; real server/sink events trigger target
+        # readback. No periodic scanning or gain/default/source writes.
+        subscriber = subprocess.Popen(['setpriv', '--pdeathsig', 'TERM', 'pactl', 'subscribe'],
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        children.append(subscriber); os.set_blocking(subscriber.stdout.fileno(), False)
+        with (root/'filter.log').open('w') as log:
+            child = subprocess.Popen(['setpriv', '--pdeathsig', 'TERM', 'pipewire', '-c', str(cfg)],
+                                     stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+        children.append(child)
+        for _ in range(80):
+            identity = process_identity(child.pid)
+            if identity and Path(identity[1][0]).name == 'pipewire': break
+            if child.poll() is not None: raise Unavailable('provider Speaker AI gagal start.')
+            time.sleep(.025)
+        else: raise Unavailable('identitas child Speaker AI belum siap.')
+        worker = process_identity(os.getpid())
+        record = dict(pid=child.pid, start=identity[0], boot=boot_id(), cookie=original_core, config=str(cfg),
+                      worker_pid=os.getpid(), worker_start=worker[0], worker_argv=worker[1])
+        for _ in range(80):
+            if stopping: return 0
+            try:
+                speaker_owned(graph(), record); break
+            except Unavailable: time.sleep(.025)
+        else: raise Unavailable('node Speaker AI belum siap.')
+        save(owner, record)
+        selector = selectors.DefaultSelector(); selector.register(subscriber.stdout, selectors.EVENT_READ)
+        buffer = b''; changed = True
+        while not stopping:
+            if child.poll() is not None or subscriber.poll() is not None:
+                raise Unavailable('child/subscription Speaker AI berhenti; tidak restart otomatis.')
+            if changed:
+                items = graph(); nodes = speaker_owned(items, record); speaker_conflicts(items)
+                target = speaker_target(items)
+                command('pw-metadata', '-n', 'filters', str(nodes[0]['id']), 'filter.smart.target',
+                        json.dumps({'node.name': props(target)['node.name']}), 'Spa:String:JSON')
+                changed = False
+            for key, mask in selector.select(.5):
+                data = os.read(key.fd, 65536)
+                if not data: raise Unavailable('subscription Speaker AI ditutup.')
+                buffer += data; lines = buffer.split(b'\n'); buffer = lines.pop()
+                if any(b' on sink ' in line or b' on server ' in line or b' on card ' in line for line in lines): changed = True
+        return 0
+    finally:
+        for child in reversed(children):
+            if child.poll() is None:
+                child.terminate()
+                try: child.wait(timeout=3)
+                except subprocess.TimeoutExpired: raise Unavailable('RECOVERY_FAILED: child Speaker AI belum berhenti.')
+
+
+def speaker_run(args):
+    if args not in ([], ['on'], ['off']):
+        print('Gunakan ai speaker on/off; tanpa argumen menampilkan keadaan.'); return 2
+    value = os.environ.get('XDG_RUNTIME_DIR', '')
+    if not Path(value).is_absolute(): raise Unavailable('XDG_RUNTIME_DIR tidak tersedia.')
+    root = Path(value)/'arch-blueprint/ai-speaker'
+    for p in (Path(value), root.parent, root):
+        if p.is_symlink() or (p.exists() and (not p.is_dir() or p.stat().st_uid != os.getuid())):
+            raise Unavailable('runtime Speaker AI tidak valid.')
+    owner = root/'owner.json'
+    if not args and not owner.exists():
+        items = graph()
+        if any(node_named(items, n) for n in (SPEAKER_INPUT, SPEAKER_OUTPUT)):
+            raise Unavailable('Speaker AI ada tanpa receipt pemilik.')
+        print('AI_SPEAKER=OFF (CPU RNNoise)\nai speaker on/off : redam noise audio yang didengar')
+        return 0
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if root.stat().st_mode & 0o077: raise Unavailable('runtime Speaker AI harus privat0700.')
+    for name in ('lock', 'owner.json', 'owner.tmp', 'filter.conf', 'filter.log', 'worker.log'):
+        if (root/name).is_symlink(): raise Unavailable('runtime Speaker AI berupa symlink.')
+    with (root/'lock').open('w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        record = json.loads(owner.read_text()) if owner.exists() else None
+        action = args[0] if args else None
+        if action == 'off':
+            if record: speaker_stop(record)
+            items = graph()
+            if any(node_named(items, n) for n in (SPEAKER_INPUT, SPEAKER_OUTPUT)):
+                raise Unavailable('node Speaker AI masih ada/asing; receipt tidak dihapus.')
+            owner.unlink(missing_ok=True)
+            print('AI_SPEAKER=OFF (filter dilepas; output/gain/mute tetap native)'); return 0
+        if record:
+            items = graph(); speaker_owned(items, record); speaker_conflicts(items)
+            print('AI_SPEAKER=ON (CPU RNNoise; output default native; tidak ditumpuk)')
+            if not args: print('ai speaker on/off : redam noise audio yang didengar; OFF saat musik bila perlu')
+            return 0
+        if not args: print('AI_SPEAKER=OFF (CPU RNNoise)'); return 0
+        if not BASE.is_file() or not PLUGIN.is_file(): raise Unavailable('provider RNNoise/PipeWire tidak tersedia.')
+        items = graph(); speaker_conflicts(items); speaker_target(items)
+        if any(node_named(items, n) for n in (SPEAKER_INPUT, SPEAKER_OUTPUT)):
+            raise Unavailable('nama Speaker AI sudah dipakai tanpa receipt.')
+        child = None
+        try:
+            argv = [sys.executable, str(Path(__file__).resolve()), '--speaker-worker', str(root), secrets.token_hex(16)]
+            with (root/'worker.log').open('w') as log:
+                child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            for _ in range(100):
+                if child.poll() is not None:
+                    raise Unavailable('worker Speaker AI gagal: '+(root/'worker.log').read_text()[-1200:])
+                if owner.exists():
+                    record = json.loads(owner.read_text())
+                    if record.get('worker_pid') == child.pid:
+                        speaker_owned(graph(), record)
+                        print('AI_SPEAKER=ON (CPU RNNoise; mengikuti output native, bukan NPU)'); return 0
+                time.sleep(.04)
+            raise Unavailable('worker Speaker AI belum siap dalam batas startup.')
+        except BaseException:
+            if child is not None and child.poll() is None:
+                child.terminate()
+                try: child.wait(timeout=5)
+                except subprocess.TimeoutExpired: raise Unavailable('RECOVERY_FAILED: worker Speaker AI belum berhenti.')
+            owner.unlink(missing_ok=True)
+            raise
 
 
 def run(args):
-    if args[:1] == ['kamera']:
+    policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
+    if len(args)==2 and args[1]=='on' and policy.exists() and policy.read_text().strip() not in ('ai','off'):
+        raise Unavailable('pemulihan perangkat belum selesai; gunakan pc ai off atau pc ai.')
+
+    if args[:1] == ['dikte']:
+        if args[1:] not in ([], ['on'], ['toggle'], ['off']):
+            usage(); return 2
+        if not CAPTIONS.is_file() or not os.access(CAPTIONS, os.X_OK):
+            raise Unavailable('provider dikte lokal belum tersedia.')
+        return subprocess.run([str(CAPTIONS), *args], check=False).returncode
+    if args[:1] == ['teks']:
+        if args[1:] not in ([], ['on'], ['off']):
+            usage(); return 2
+        if not CAPTIONS.is_file() or not os.access(CAPTIONS, os.X_OK):
+            raise Unavailable('provider Live Captions belum tersedia: ' + str(CAPTIONS))
+        return subprocess.run([str(CAPTIONS), *args[1:]], check=False).returncode
+    if args[:1] == ['speaker']:
+        return speaker_run(args[1:])
+    if args[:1] in (['kamera'], ['bingkai'], ['mata']):
         if args[1:] not in ([], ['on'], ['off']):
             usage()
             return 2
         if not CAMERA.is_file() or not os.access(CAMERA, os.X_OK):
             raise Unavailable('provider Camera AI belum tersedia: ' + str(CAMERA))
-        return subprocess.run([str(CAMERA), *args[1:]], check=False).returncode
+        camera_args = args if args[0] != 'kamera' else args[1:]
+        return subprocess.run([str(CAMERA), *camera_args], check=False).returncode
     if args and args[0] != 'mic':
         raise Unavailable('domain AI ini belum diimplementasikan. Gunakan ai mic on/off.')
     if len(args) > 2 or (len(args) == 2 and args[1] not in ('on', 'off')):
@@ -523,6 +788,8 @@ def run(args):
 
 def main():
     try:
+        if len(sys.argv) == 4 and sys.argv[1] == '--speaker-worker':
+            return speaker_worker(Path(sys.argv[2]))
         return run(sys.argv[1:])
     except (Unavailable, OSError, ValueError, KeyError, StopIteration, subprocess.TimeoutExpired) as exc:
         print(f'UNAVAILABLE: {exc}', file=sys.stderr)

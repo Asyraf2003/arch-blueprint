@@ -20,3 +20,8 @@ if command -v xmodmap >/dev/null 2>&1 && command -v openbox >/dev/null 2>&1; the
     fi
     openbox --reconfigure
 fi
+
+# Native local clipboard history; automatic locking awaits validated unlock.
+if command -v copyq >/dev/null 2>&1 && ! pgrep -u "$USER" -x copyq >/dev/null; then
+    copyq >/dev/null 2>&1 &
+fi

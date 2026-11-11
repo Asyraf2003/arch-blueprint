@@ -1,0 +1,31 @@
+# Bounded native source build: qrcp0.11.7 with HTML multipart fallback.
+pkgname=qrcp-blueprint
+pkgver=0.11.7
+pkgrel=2
+pkgdesc='Temporary LAN file transfer with native HTML upload fallback'
+arch=('x86_64')
+url='https://github.com/claudiodangelis/qrcp'
+license=('MIT')
+depends=('glibc')
+makedepends=('go')
+provides=("qrcp=$pkgver")
+conflicts=('qrcp' 'qrcp-bin' 'qrcp-git')
+options=('!debug')
+source=("qrcp-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+        '0001-native-upload-form.patch')
+sha256sums=('e3dcc23b85e2f37f378cf95b41a7a7c2ee5cd9941e3935a3325e3a0c8c770a06'
+            '9f84a18e0819b0e96875ba6625e74ee34a284d84469a70f28d77ec2f7221277b')
+prepare() {
+    cd "$srcdir/qrcp-$pkgver"
+    patch -p1 < "$srcdir/0001-native-upload-form.patch"
+}
+build() {
+    cd "$srcdir/qrcp-$pkgver"
+    CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -mod=readonly -o qrcp .
+}
+package() {
+    cd "$srcdir/qrcp-$pkgver"
+    install -Dm755 qrcp "$pkgdir/usr/bin/qrcp"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

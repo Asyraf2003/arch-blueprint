@@ -1,71 +1,394 @@
 # CURRENT_STATE — Personal Arch v2
 
-## Active recovery task — Domain 1, 10 November 2026
+## ACTIVE Domain 1 baseline GREEN — 10 November 2026
 
-Latest deployment checkpoint (supersedes the earlier pending-fetch details below):
+- Operator selected finishing a real baseline GREEN before Domain 2; this
+  explicitly includes canonicalizing the already-running feature sources through
+  their existing Issue #364 / PR #365. Keep existing functionality and ownership.
+- Recovery Issue #367: PR #368 and explicitly authorized follow-up #369 merged;
+  clean maintenance main at 041e3f6. update-pc is deployed with its own receipt
+  MATCH and rollback Z8LwEi; recovery helpme block matches main with unrelated
+  runtime bytes retained, own receipt PASS, rollback Z3u004. Whole-batch receipt
+  was not falsely refreshed over unrelated drift. Native repo-preflight PASS.
+- Native capture: 1148 packages, 17 boot hashes, 0 unreadable, clean source;
+  CURRENT remains unverified, PREVIOUS-GREEN absent on initialization. 21 tests
+  PASS including native isolated package/Git restoration. No real package update
+  or sync mutation was performed; the later specifically approved TPM policy
+  repair below is the only new boot/key change in this slice.
+- Liya authenticates development; co-author trailers now credit Asyraf. Native
+  GitHub GraphQL confirms both Asyraf2003 and enliani01 linked on the checked
+  commit. Preference retained in AGENTS.md. No badge award is presumed.
+- Operator voluntarily rebooted; current boot starts 2026-11-10 22:25:15.
+  Operator confirms SSD still requested its passphrase and explicitly requires
+  automatic SSD unlock as part of this baseline goal. Preserve password recovery;
+  read-only native probes confirm owned BootCurrent/first/direct UKI and TPM
+  command line are correct. The TPM fails Esys_LoadExternal with 0x000002c4 for
+  the deployed RSA3072 signer; PCR12 is nonzero. Isolated native LUKS fixtures
+  prove RSA3072 failure, RSA2048/current-PCR success, zero-PCR12 unseal failure,
+  signature tamper rejection and intact password recovery. Real SSD untouched.
+  This is SSD unlock, not desktop/account autologin. Co-authorship is primary.
+- Explicit policy repair source is prepared on integrate/recovery-baseline:
+  RSA2048 signer/current PCR7+12/signed PCR11, mandatory signature validation,
+  previous token/password retention, private rollback and unchanged-header-only
+  file restoration. Twelve boot regressions plus twelve recovery and nine
+  update tests PASS. Native retained-token fixture now PASS: automatic selection
+  unseals with the failed prior token retained; tampering rejected; password valid.
+  Operator approved the policy repair and ran ~/projects/repair-ssd-367.py.
+  Initial runner returned failure after the new token was written; the original
+  exception was not retained. Independent read-only native proof then confirmed
+  ACTIVE, RSA2048, exactly one token matching that signer and the committed
+  enrollment receipt, deployed hashes MATCH, owner verify PASS, old slots/tokens
+  unchanged. Treat this as independent deployment proof, not a successful exit
+  from the initial runner. Never retry key rotation to fix a reporting result.
+  No automatic key rotation in reconstruct/update. Actual reboot proof PENDING.
+  NEXT: publish/review baseline sources in existing PR365, verify a voluntary
+  no-passphrase SSD boot; canonicalize existing inputs, preserve
+  new main recovery/Flameshot changes, focused regression and target readback,
+  then explicit verified baseline capture/attestation. Do not start Domain 2 yet.
+- Operator corrected scope: keep recovery baseline GREEN as the sole active goal.
+  DEFER until it closes: Copilot+X wallpaper, existing +W issue, F8 emoji and
+  opening NeverSSL/equivalent for Wi-Fi web triggers. No shortcut/portal behavior
+  change is part of this recovery work. Ask priority first if future requests
+  conflict with the active goal; retain these requests without implementing them.
+- Earlier 916 missing archives still prevent a full offline-package claim.
+  Private deployment/capture proofs: ~/.local/state/arch-blueprint/recovery{,-trial-367}.
 
-- PR #368 merged as main `f6ae537`; all 7 published files match tested source.
-  Operator native fetch succeeded; clean maintenance main now exists at
-  `~/projects/arch-blueprint-main`. The dirty capability checkout is preserved.
-- Target /boot is root-only 0700. Initial Path.is_file probes incorrectly hid
-  denied access as absence. Follow-up PR #369 in the SAME Issue #367 is explicitly
-  authorized by the operator as a one-time exception to one PR per domain.
-- Fix uses lstat plus a fixed read-only sudo boot hash probe. Failed privilege
-  access remains `unreadable` and refuses GREEN; boot permissions/storage are
-  unchanged. 12 recovery + 9 update-pc tests PASS; operator native probe confirms
-  17 boot hashes, 0 unreadable, private result mode0600. This is metadata proof,
-  not a boot or configuration acceptance claim.
-- New commits authenticate as Liya and credit Asyraf through a Co-authored-by
-  trailer; the preference is retained in AGENTS.md. No old history is rewritten.
-- Runtime helper deployment is prepared with existing owner rollback. Preserve
-  unrelated helpme bytes and do not refresh a whole-batch receipt across unrelated
-  local drift. No real package transaction or boot write has been performed.
-- NEXT: review/integrate #369 as Asyraf2003, native fetch/ff-only main, bounded
-  helper apply and read-only preflight/capture proof. Initial GREEN still needs
-  actual target boot/config evidence; a clean maintenance checkout alone does
-  not prove that it represents the dirty capability checkout's live settings.
-  Keep Domain 2 pending until Domain 1 is accepted. Full offline package recovery
-  remains unproven (916 archives missing in the earlier fresh plan).
+## Current execution checkpoint — 10Nov2026
 
-- Operator selected sequential recovery/sync/encrypted-state work. Only Domain 1
-  is active: ext4 CURRENT/PREVIOUS-GREEN, preserving existing boot/storage and
-  all working implementations. Domains 2–5 wait for this domain's acceptance.
-- Issue #367; branch `feat/recovery-two-generations-20261110`, based on main
-  `8c4f77d`. Worktree `~/projects/arch-blueprint-recovery`; the dirty Windows
-  capability checkout and existing unrelated PRs remain untouched.
-- Implemented: private atomic two-slot manifests, explicit GREEN attestation,
-  exact-version local-archive planning with missing-artifact reporting; update-pc
-  pre/post/failed-transaction capture and cache preservation. No auto-restore,
-  package removal, secret capture or boot mutation. Contract: docs/74-ext4-recovery.md.
-- Tested: 10 recovery cases including native pacman/libalpm synthetic downgrade
-  1.0→2.0→1.0 and selected Git configuration restore; 9 update-pc cases including
-  all 5 existing preflight regressions and failed-capture/failed-update behavior.
-  Asyraf review caught the power-loss/SIGKILL gap: --before-update now protects
-  the last GREEN durably before package mutation, without depending on EXIT.
-- Target observation: read-only capture of 1148 installed packages (1131 native,
-  6 AUR-intent, 11 foreign-unclassified), ext4 root, 6 boot-file hashes. Private
-  trial state: `~/.local/state/arch-blueprint/recovery-trial-367`. No GREEN
-  invented: current is unverified and PREVIOUS-GREEN is absent on initialization.
-  Fresh-package plan found 916 missing archives in native/yay caches, so complete
-  offline recovery is NOT proven. No private package listing or boot data published.
-- PR #368 is published as authenticated Liya (author/committer enliani01), with
-  one file per commit. Both six-file source revisions matched local tested hashes.
-  Asyraf2003 requested and then accepted the interruption fix after 19 tests PASS.
-  Source acceptance does not attest the running PC GREEN. Operator instructions
-  were added to helpme after source acceptance, preserving main's new screenshot
-  instructions. Integration state is tracked by PR #368; never infer deployment.
-  Newer main b7708ef contains only screenshot changes outside these six paths.
-- Runtime deployment and initial target GREEN remain pending. No real package transaction or boot write
-  performed. `~/bin/update-pc` remains unchanged. No full-system GREEN claim;
-  target boot/config behavior must be proven before first GREEN attestation.
-- Native git fetch is blocked by github.com DNS in this execution environment;
-  connected GitHub tools still provide authenticated publication/review. Do not
-  change networking or claim the PC has fetched/deployed the remote commits.
-- NEXT: finish PR integration as Asyraf2003, verify remote main identity/content,
-  then fetch main and perform bounded runtime deployment once native access works.
-  Preserve the dirty feature checkout. Do not start Domain 2 until this domain's
-  target verification/deployment gap is closed or the operator explicitly accepts
-  that limitation. Do not mark the initial PC manifest GREEN without its proof.
+- Operator mandates simple/precise/fast work: standard Linux providers first,
+  install/integrate/basic-check/move on; early questions only for actual preference
+  conflicts, external inputs or safety boundaries. Rule persisted in AGENTS.md.
+  Avoid re-auditing known facts or excessive tests for ordinary package installs.
+- Progress ledger BEFORE evidence reconciliation:645 classified rows;452 marked
+  implemented/tested (70.1%),444 deployed (68.8%),361 verified (56.0%). Earlier65%
+  was an engineering estimate, not a measured final percentage. Several new
+  native proofs are not mapped yet. Never label this READY or user-accepted.
+- TaskFirst repaired/deployed: pending cleanup graph exactly matched the allowed
+  post-delete journal state, so existing strict recover succeeded. Added guarded
+  ExecStartPre recover and bounded Restart=on-failure (3/60s,5s delay). Ownership
+  checks unchanged.9 native namespace cases PASS including interrupted cleanup;
+  native active/readback/systemd-analyze PASS. Backup taskfirst/deploy/backup.50mvtaer.
+- Wi-Fi Smart repaired using native NM property: ConnectivityCheckAvailable=true
+  but ConnectivityCheckEnabled=false in NM internal state dated9Nov. Existing
+  accepted baseline required the checker enabled. Held the optimizer, restored
+  native property, refreshed per-device validation FULL, then restored the gate.
+  All8 assets/receipt match, user timer ACTIVE, native worker SETTLING.74 V2 tests
+  PASS. No connection activation/forced handover. Private rollback property record
+  ~/.local/state/arch-blueprint/capability-delivery/wifi-connectivity-before.json.
+  Read-only proof /tmp/wifi-native-proof-4l6ac94x/proof.json; no eligible cached
+  alternative observed, so real handover is not proven on this network.
+- OLED verify reporting corrected to6/6; runtime and6 owned assets PASS.
+- Aggregate host verify: boot content/TPM policy,5 source packages and input PASS;
+  stops at KNOWN unrecovered encrypted SSH key, not a newly discovered regression.
+  Operator previously does not know its passphrase. Preserve key and disabled
+  autoload; native GitHub HTTPS works. Do not repeat credential recovery probes
+  or rotate credentials. Independent gesture/fokus/audio/camera/OCR/captions/
+  TaskFirst verify all PASS (/var/tmp/blueprint-priority-components.json).
+- Bluetooth native controller enabled for operator-requested device pairing.
+  First numeric-comparison attempt timed out waiting for chat; no pairing PASS.
+  A temporary local confirmation probe was stopped during workflow discussion.
+  No phone payload/content read; KDE/phone integration remains deferred. Actual
+  pairing/stream proof is external/manual, not a blocker for installing defaults.
+- NEXT: finish standard utility/security support, reconcile new proof and scope
+  into the existing matrix, publish focused one-file commits, then finish only
+  actual remaining feasible engineering. One final operator checklist; no forced
+  reboot, no locker and no AI chat/search/image-edit integration.
+
+Earlier sections below are dated evidence/history; this checkpoint and latest
+explicit operator decisions supersede stale pending/next-step statements.
+
+## Operator optional-feature decisions — 10Nov2026
+
+- Printer/scanner: optional/noncritical, prepare standard native support only.
+- PC voice control: interesting, EXPERIMENTAL and OFF by default; not a stable
+  foundation acceptance blocker. Never interpret arbitrary dictation as commands.
+- AI image editing: explicitly EXCLUDED, alongside AI chat and AI search.
+- VM/RDP and screen reader were unfamiliar to operator; explained briefly.
+  Standard native tools may stay optional; no guest OS or remote-access server
+  rollout requested. Do not spend foundation time building these subsystems.
+- Continue foundation first, then daily AI; phone integration deferred explicitly.
+
+
+## ACTIVE foundation priority — 2026-11-10
+
+- Latest operator instruction: first Wi-Fi Smart, Bluetooth connection, battery/
+  power and OLED; next daily AI (Win+H/camera/mic/speaker); phone integration and
+  uncommon extras later. User explicitly says defer KDE/phone preparation now.
+  Do not request USB/phone steps again during foundation work. Optional-feature
+  preferences are answered in the section above.
+- Efficiency instruction remains: direct bounded execution/testing for simple
+  reversible work, early requests only for actual external inputs or real
+  preferences. No per-feature acceptance; one final report/checklist.
+- Win+H is now DEPLOYED after17 private native tests including real speech,
+  stationary noise rejection, focus guard, Escape cancel, SIGKILL cleanup and
+  binary/text clipboard/history preservation;26 units PASS. CPU WebRTC VAD+
+  Whisper, local memory only. No automatic microphone listener. Six guarded CLI
+  updates (captions/ai/hp/baca/fokus/cast) and RC Win+H applied through existing
+  owners; canonical/live/workflow receipt MATCH592bbd614c9372c6ce909713e97fb55688a7cb82366a79682f2491f7bf410644.
+  Backup before-voice-hub-neqdjrvr; RC rollback.pending.r0ntHX. Sources still need
+  one-file commits/publication. Physical dictation quality acceptance pending.
+- Phone native pairing is saved (D-Bus isPaired=true, type=phone), reachability
+  became false after earlier reachable observation. No phone data/content read.
+  hp hub/sms source and native UI available,15 regressions PASS. android-udev
+  installed; add native manifest. Peer setup/testing is explicitly deferred now.
+- Foundation probe: OLED live renderer ACTIVE and source/receipt matches6 assets
+  (verify output still hardcodes5/5, correct report only). Battery native boot
+  default is100%/balanced, display-off3min/suspend30min, EPP balance_performance;
+  current42% discharging and limit100 is consistent with that existing per-boot
+  rule. Prior80% was manual previous-session choice, never blindly restore it.
+  Bluetooth daemon active, AutoEnable=false by accepted intent, radio OFF and
+  no paired accessories; platform/adapter rfkill entries are separate. No device
+  connection can be claimed without an actual accessory.
+- Wi-Fi initial inactive result used WRONG SYSTEM manager; canonical units are
+  USER units. Correct user-unit/feature query next, no force activation based on
+  that false alarm. NM connected:full, current network outside configured home
+  pair; preserve scoped/trusted connection intent and avoid forced handover.
+- Real defect: root blueprint-taskfirst.service failed07:04 after route churn,
+  reason foreign/drifted qdisc/filter/interface; recover also refused takeover.
+  Read actual ownership/state/qdiscs before repairing. Never delete foreign TC
+  state or restart in a loop. This is now the next foundation causal boundary.
+
+
+## ACTIVE capability delivery scope — 2026-11-10 06:04+07
+
+- Latest operator steering: continue autonomously to finished delivery/report,
+  then operator tests camera/mic/etc individually. No per-feature acceptance
+  requests during engineering. Keep full original mission except explicit
+  exclusions: no AI chat and no AI search. Focus AI on Win+H-like voice typing
+  into the current application, camera effects, microphone/speaker noise
+  processing, captions and practical integrated capabilities.
+- Workflow correction requested by operator: execute straightforward reversible
+  changes/tests directly, ask early for actual external data/actions, reserve
+  analysis for decision-bearing risk/behavior. Avoid long hypothetical branches.
+  External KDE Connect install/pairing was requested asynchronously; official Play
+  link/instructions sent, native PC hub opened. Pairing now reachable1 on10Nov;
+  no notification/SMS/clipboard content was read or sent by the agent. Phone model/
+  Android version remains unknown; obtain it when needed for actual debugging.
+- Voice noise defect: a deterministic16s stationary noise input caused raw
+  Whisper to hallucinate words. Added native WebRTC gate via libfvad-blueprint
+  1.0-1, pinned99fd86bbb8093a8d0433db3da1d8959c1682adcc, source SHA256
+  b62df9d1e1dac51b64f508f259952a6430808c095766d3d0bb650c8425763cf5.
+  Native upstream make-check PASS, installed30KiB. Real gate sees only7/1600
+  voiced10ms noise frames (reject), accepts public JFK speech; require200ms
+  speech before ASR. Same gate covers captions, legacy8s clipboard and global
+  voice. Added as fifth local PKGBUILD in existing source package coordinator.
+- Global voice pre-VAD native suite16 checks PASS, source not yet deployed.
+  Found/fixed a Finish shutdown pipe deadlock: pw-record reader must keep draining
+  while shutdown/finish discards new audio. Added base64 placeholder safety
+  regression and real Unicode/multi-MIME paste proof PASS;26 unit tests PASS.
+  Post-VAD full native suite is rerunning under private DBus activation env and
+  X11/PipeWire. A failed negative fixture contained JFK speech because default
+  sink changes also moved the earlier public player; corrected fixture pauses
+  ALL its own ffmpeg players and drains buffered speech before testing noise.
+  Current log /var/tmp/blueprint-global-voice-vad-native.log. Do not claim post-VAD
+  global voice deployed/PASS until this finishes. No physical mic was recorded.
+- Phone hub source now adds hp hub / hp sms to open native KDE Connect UI only,
+  no automatic pairing or send action.15 regression tests PASS. Native cast with
+  corrected private /tmp isolation PASS6 lifecycle checks, proof
+  /var/tmp/cast-native-03rlawm2. No host socket/capture/network change.
+- Additional steering: operator emphasizes Windows-like Android integration:
+  notifications, clipboard, screen/control and internet sharing. Keep one final
+  pairing/phone-permissions checklist after host software is ready. KDE Connect
+  native daemon/CLI available, current device count0 (no trusted pair). Provider
+  plugins include notifications/clipboard/share/SMS/telephony/SFTP/remote input.
+  Never send a test SMS/message/notification to a real contact or trust unknown
+  LAN devices automatically. No phone content has been read.
+  Existing hp on/off is USB scrcpy with private adb server, native clipboard
+  autosync disabled to avoid competing with KDE Connect, audio stays on phone.
+  Complete native hub/workflow integration and classify real peer constraints.
+- Do not implement local chat/semantic search or Recall/search-timeline agent
+  merely to increase coverage. Preserve existing accepted browser/Codex workflow;
+  excluding new chat/search is not permission to remove existing working tools.
+  Qwen/Nomic downloads are unused task cache, not deployed user features.
+- Current dictation is only a foreground8s-to-clipboard path. It does NOT yet
+  satisfy global Win+H typing. Implement a bounded on-demand session with a
+  nonfocus-stealing UI/hotkey, chosen native/AI mic, guarded focused-app output,
+  explicit stop/cancel, no auto-enter, no persistent audio/transcript, and native
+  tests against public audio in private X11/PipeWire. Preserve clipboard/defaults.
+- Known baseline issue remains OLED startup: Picom package XDG autostart starts
+  an ordinary compositor after Openbox, conflicting with the existing canonical
+  OLED renderer. Fresh probe also reports incomplete eDP identity/transform/
+  filter; distinguish transient snapshot parsing from compositor ownership.
+  Repair accepted OLED lifecycle using native autostart ownership, not a new
+  compositor or desktop. Abstract-socket source fixes await guarded deployment.
+- NPU examine after fresh login PASS with installed memory limits. Actual NPU
+  workload remains unproven; source package contains unused wrong NPU3 archive.
+  Correct provider artifact/path, or classify genuine driver/model constraints.
+- New proof06:22: corrected amdxdna-vtd-blueprint to20261109.2e3c5ce-2,
+  exact Strix archive66826978bytes at pinned public VTD2e3c5ce. Git blob
+  94b91299a6a8896d49716594f3a29ece56d3e7d5, SHA256
+  1d3a9b2195619c40e5e9303d61a0c399385ba178cff29482d8d3aa861f4af35d.
+  Installed at native XRT-selected /usr/share/xrt/amdxdna/bins/xrt_smi_strx.a;
+  old wrong NPU3 file removed by native package upgrade. Real UID1000 GEMM PASS,
+  vendor report51.0TOPS, Default power mode unchanged. Trace proves /dev/accel
+  I/O. Logs in ~/.local/state/arch-blueprint/capability-delivery/proof/npu-gemm-strx.*.
+  This proves a diagnostic accelerator workload, not NPU-backed ASR/RNNoise.
+- OLED live repair deployed: canonical native Picom autostart Hidden override
+  prevents a duplicate compositor; initial missing driver metadata is retried
+  for at most12sec without guessing identity. Old ordinary Picom stopped by
+  exact pidfd, existing OLED renderer restarted through its native owner.
+  _session ACTIVE, same eDP geometry/DPMS/preferences.55 regressions PASS.
+  Installation receipt now owns6 assets; old receipt shapes remain accepted.
+- Global voice source implemented but NOT DEPLOYED/VERIFIED yet: Win+H toggle,
+  on-demand nonfocus GTK indicator, VAD-separated utterances/local Whisper,
+  Escape cancel, focus/source/session guards and native CopyQ MIME restore.
+  First native paste proof PASS with GTK and binary/text clipboard preservation.
+  Full private caption/global-voice suite is currently running; log
+  /var/tmp/blueprint-global-voice-native.log. Do not claim this Win+H flow READY.
+- Retired only newly installed llama-cpp (no reverse dependencies). ggml remains
+  owned by Whisper and optional Vulkan backend. Added python-xlib for scoped
+  Escape handling; no new input daemon/uinput permission. Qwen/Nomic unused cache
+  remains outside runtime; no local AI chat/search implementation is planned.
+- NEXT: deploy global voice typing and repair OLED lifecycle, then reconcile
+  capability inventory/exclusions and finish in-scope implementation/runtime/
+  regression proof before the one final operator report. Boot actual proof
+  waits for the next voluntary reboot; do not force one or reintroduce a locker.
+
+
+## ACTIVE boot/lock recovery — 2026-11-10 05:22+07
+
+- Operator explicitly rejects i3lock and authorizes all changes necessary for
+  Blueprint boot and SSD automatic unlock. This supersedes the prior boot/LUKS/
+  TPM approval block for this repair. Do not ask for that authorization again.
+  Do not add another screen locker/autolock substitute. Existing password
+  recovery must remain. No disk formatting, TPM clearing or credential rotation.
+- i3lock and xss-lock REMOVED through pacman; packages no longer present.
+  Removed Win+L binding in canonical/live RC via existing pilot, apply/post-apply
+  PASS; Openbox reconfigured without ending the session. The earlier xss-lock
+  startup was already rolled back in canonical/live shared startup. No replacement
+  locker added. RC removal rollback.pending.kb1WT6 is private deployment state.
+  Mission inventory marks the rejected lock feature OPERATOR_EXCLUDED.
+- Deployed explicit native boot owner: desired/host/zenbook/boot/reconcile.py and
+  native mkinitcpio/ukify templates. Current root identity was discovered, mapper
+  frankenstein-root preserved. No user data/root mapping/partition changed.
+  Both native initramfs images and UKIs built successfully for linux7.2.14 and
+  linux-lts6.18.60. Actual PE kernel/initramfs bytes, root/TPM command line,
+  cryptsetup+TPM+PCR-phase dependencies, four signed PCR policies and recomputed
+  policy digests PASS. TPM CRB is built into both kernels, not a missing module.
+- Real SSD passphrase validated against original slot0 (first local input failed
+  before mutation; second succeeded). New systemd TPM2 token0 / keyslot1 enrolled;
+  original password slot0 retained. Passphrase only traversed a local masked
+  dialog and anonymous memory file; never command arguments, disk keyfile or Git.
+  Policy: static SHA256 PCR7 plus future PCR12=zeros for direct UEFI/no external
+  arguments, signed SHA256 PCR11 for actual UKI boot phases. Root private policy
+  key /etc/kernel/pcr-private-key.pem0600; public key/signatures embedded by ukify.
+- BOOT PROMOTED: firmware entry0000 named Arch Blueprint directly loads
+  /EFI/Linux/arch-linux.efi. BootOrder0000,0003,0002,0004,0005,0006; timeout0.
+  Existing UEFI OS0003, Windows residual entry and native recovery entries kept.
+  Fallback systemd-boot selects arch-blueprint.conf with timeout0 and LTS entry.
+  Main/LTS direct UKIs and ordinary native initramfs recovery coexist.
+- Native boot verify and unchanged-input reconstruct PASS (read-only replay,
+  no image rewrite). Five recovery/ownership regressions PASS. Real TPM fixture
+  four checks PASS on a TEMPORARY REGULAR-FILE volume: signed enrollment/unseal,
+  tampered signature refusal and original password recovery. No real-root format
+  or PCR reset/extension. Root policy enrollment configured for the NEXT boot;
+  actual direct boot / automatic root unlock remains UNVERIFIED until that boot.
+  No forced reboot. Do not report that a real unattended boot already passed.
+- Secure Boot remains OFF as inherited, firmware Setup Mode OFF, no sbctl keys.
+  TPM policy signatures are not a restored Secure Boot chain. Earlier pre-install
+  signed UKI/Secure Boot claims are historical; docs60/42 now distinguish this.
+  Do not enroll/replace firmware trust keys blindly or pretend Secure Boot ON.
+- Native private rollback: /var/lib/arch-blueprint/boot/before-1r0wrk3d includes
+  original config/firmware listing and root0600 LUKS header backup. Existing owner
+  receipt /var/lib/arch-blueprint/boot/current.json. Explicit boot rollback refuses
+  drift and restores files/firmware selection without overwriting a header or
+  wiping the password slot; its contract retains the added TPM token explicitly.
+- Earlier desktop additions are LIVE: launcher/clipboard/settings/notification/
+  accessibility/remote keys and CopyQ. Accepted direct-Mod3 Copilot bindings kept;
+  old nested keychain regression rejected. Lock startup/binding exceptions above
+  supersede prior prepared/live statements. No app preference acceptance claimed.
+- Remaining mission is NOT READY: NPU actual GEMM, local Qwen/Nomic integration,
+  feasible AI/accessibility/security/utility gaps, inventory reconciliation and
+  baseline lifecycle proof. Operator has rebooted twice since earlier evidence;
+  temporary logs/source clones under /tmp may be gone. Reuse permanent receipts.
+- Known baseline issue pending repair: old native cast test shared filesystem
+  /tmp across net/PID namespaces, unlinked an X pathname and interrupted OLED.
+  Openbox stayed usable through abstract socket; operator reboot superseded that
+  path issue. Test now mounts private /tmp and keeps proof in /var/tmp (rerun
+  pending). OLED/baca/fokus source abstract-peer fallback has52 OLED regressions
+  PASS but is not yet deployed. OLED fresh-session compositor conflict also needs
+  causal verification; never claim it GREEN from the earlier restoration alone.
+- NEXT: publish canonical boot/lock repair and its exact proof/limits; continue
+  authorized safe baseline repairs and capability mission. Actual boot proof is
+  the next voluntary operator reboot, not a new approval/acceptance round.
+
+
+## ACTIVE Windows capability delivery — 2026-11-09 23:42+07
+
+- Mission: all feasible w11 seven-domain capabilities in this running Blueprint,
+  preserving Openbox/X11, preferences and native owners. Routine reversible
+  implementation/deployment is authorized; no disruptive reboot or disk/boot/
+  LUKS/Secure Boot/TPM/credential changes. Final operator acceptance only.
+- Source: w11 commit509c37ac441434cafa44e6e37e9abdbb63ba9171,
+  /tmp/blueprint-w11-reference. Blueprint base8c4f77d, branch
+  feat/windows-capability-delivery-20261109, Issue364 and draft PR365.
+  Explicit relevant ports only; main pc/OLED/wallpaper/MYPC/backup retained.
+- This checkpoint supersedes earlier in-progress package/deployment statements.
+  Native manifest175/175 installed; core27 and utility163-package transactions
+  completed. scrcpy5, Whisper1.9.5, OCR, XRT, accessibility, KDE Connect, CopyQ,
+  Remmina, QEMU, CUPS/scanning, Recoll, fwupd and Vulkan llama.cpp are installed.
+  Native source-built qrcp, MediaPipe and patched GNOME Network Displays are
+  installed. foreign.txt retains six genuine AUR packages; local PKGBUILDs are
+  coordinated by the existing host reconciler (source_packages), not AUR names.
+- Twelve capability CLIs plus bat are materialized with guarded before hashes;
+  canonical/live receipt refreshed after deployment. Accepted Proton shortcut
+  implementation was matched to its source branch and ported with19 PASS tests.
+  Existing private VPN profile/credentials unchanged. Battery80%, balanced,
+  EPP balance_performance retained; bat power1/2/3 adds coordinated transitions,
+  13 regression tests and native no-op power2 readback PASS.
+- Native proof PASS: OCR6 private-X11 plus6 scene checks; OEM audio9 private
+  PipeWire checks; Android13 private-X11 lifecycle plus isolated real adb/scrcpy;
+  qrcp13 loopback/QR/HTTP checks; captions/dictation12 private PipeWire/X11 checks
+  using public JFK sample; MediaPipe eye5 public-portrait checks (median12.42ms,
+  p9513.02ms). No user media or physical quality acceptance is claimed.
+  ai speaker ON/status/OFF preserves native defaults; CPU RNNoise only.
+- Owned Picom/OLED restoration ACTIVE, camera broker restored with blur ON/IDLE,
+  framing/eye OFF. No image saved. TaskFirst enabled/active; native ownership8,
+  controlled congestion5 and focused feedback/worker18 tests PASS. Retry deadline
+  defect fixed/deployed. WAN ICMP outages cause bounded bypass/retry; no real-WAN
+  performance improvement claimed. User/system failed units were zero.
+- Radeon VA-API real encode/decode30 synthetic frames PASS. Vulkan0 reports
+  AMD Radeon840M/RADV GFX1153. Local Qwen download is resumable/in progress:
+  ~/.cache/arch-blueprint/local-ai/Qwen3-0.6B-Q8_0.gguf, pinned upstream revision
+  and hash in /tmp/blueprint-local-model.json; do not restart partial blindly.
+- NPU: native device0000:64:00.1, XRT Gorgon Point3, firmware1.1.2.64. Default
+  memlock8MiB caused mmap64MiB/EAGAIN; bounded256MiB still-UID1000 examine PASS.
+  Canonical PAM memlock and user@1000.service limit installed/readback PASS;
+  existing processes retain old limits until future login or per-process update.
+  GEMM has NOT passed. Runtime trace selects xrt_smi_strx.a under
+  /usr/share/xrt/amdxdna/bins. Initial NPU3 data package was the wrong artifact/
+  location and is unused; replace it with exact pinned Strix runtime archive,
+  then prove actual workload. Selective VTD checkout currently fetching archive/
+  strx at2e3c5ce2cc7c1d3801df837b8b1089142783c2f1. Never claim driver=acceleration.
+- Utility firmware package hooks regenerated linux/linux-lts initramfs and ran
+  sbctl hook, contrary to the earlier pre-transaction expectation. Both builds
+  succeeded; dm-crypt and systemd-cryptsetup/generator are included. Active
+  frankenstein.conf and LTS recovery entries, kernel files and bootloader configs
+  unchanged; /boot/EFI/Linux remains empty. No boot/LUKS/Secure Boot/TPM config
+  changed. Actual reboot remains final operator acceptance, never force it.
+- Inventory docs/34-windows-capability-delivery.json:645 defined source table
+  rows,645 classified, contexts/duplicates are not unique achievements. Mapping
+  remains interim (90 IMPLEMENTABLE_PENDING after one operator exclusion).
+  Earlier user percentage~56% was provisional verification coverage, NOT READY.
+  USER ACCEPTED remains false for this mission.
+- Prepared but NOT LIVE: nonconflicting launcher/clipboard/lock/settings/capture/
+  display/notification bindings and xss-lock/CopyQ startup. Native GUI proof and
+  guarded deployment remain. Current native cast test uses private namespaces.
+- Remaining engineering: finish NPU artifacts/workload, local AI/semantic and
+  other feasible AI/accessibility/utility gaps, desktop integration, matrix,
+  regression/lifecycle/review/publication. SSH encrypted key/passphrase and login
+  keyring remain external credential boundaries; do not change auth or silently
+  enable unverified autoload. Peer pairing/receiver, proprietary licensing,
+  hardware limits and hibernation/boot safety boundaries must stay explicit.
+- Rollback: ~/.local/state/arch-blueprint/capability-delivery/current-backup
+  points to private before snapshot with hashes/modes/absence. Camera/OCR/captions/
+  TaskFirst have existing owner backups. Original mirrorlist restored exactly;
+  bounded HTTP1 pacman downloader exists only in a private task config. Test logs
+  /tmp/blueprint-capability-tests. No raw private evidence belongs in public Git.
+- NEXT: correct NPU archive and run real GEMM, finish native cast proof, deploy
+  desktop after isolated GUI validation, finish local AI and reconcile pending
+  rows. Do not stop at audit/PR or report READY while feasible work remains.
+
 
 ## ACTIVE recovery checkpoint — 2026-11-09 (post-Windows reinstall)
 

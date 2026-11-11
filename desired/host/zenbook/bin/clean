@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Manual cleanup of the existing update-pc cache scope, with local confirmation."""
+import fcntl
+import os
+from pathlib import Path
+import shutil
+import stat
+import subprocess
+import sys
+
+PACCACHE = '/usr/bin/paccache'
+SUDO = '/usr/bin/sudo'
+PACMAN_LOCK = Path('/var/lib/pacman/db.lck')
+
+
+class Unavailable(Exception):
+    pass
+
+
+def human(size):
+    for unit in ('B', 'KiB', 'MiB', 'GiB'):
+        if size < 1024 or unit == 'GiB':
+            return f'{size:.1f} {unit}'
+        size /= 1024
+
+
+def identity(path):
+    s = path.lstat()
+    return s.st_dev, s.st_ino
+
+
+def check_root(path):
+    if not path.is_absolute() or path == Path.home() or path == Path('/'):
+        raise Unavailable('cache root tidak aman: ' + str(path))
+    if any(p.is_symlink() for p in (path, *path.parents)):
+        raise Unavailable('cache root/parent symlink; tidak menebak tujuan: ' + str(path))
+    if path.exists() and (not path.is_dir() or path.stat().st_uid != os.getuid()):
+        raise Unavailable('cache root bukan direktori milik pengguna: ' + str(path))
+
+
+def user_candidates():
+    base = Path(os.environ.get('XDG_CACHE_HOME', str(Path.home()/'.cache')))
+    if base != Path.home()/'.cache':
+        raise Unavailable('XDG_CACHE_HOME di luar baseline ~/.cache; perlu review scope sebelum menghapus')
+    check_root(base)
+    result = []
+    for name, label in [('thumbnails', 'Thumbnail'), ('mesa_shader_cache', 'Shader Mesa')]:
+        path = base/name
+        if path.is_symlink():
+            raise Unavailable('target symlink; tidak dibersihkan: ' + str(path))
+        if not path.exists():
+            result.append((label, path, None, 0))
+            continue
+        if not path.is_dir() or path.stat().st_uid != os.getuid():
+            raise Unavailable('target bukan direktori cache milik pengguna: ' + str(path))
+        size = 0
+        def fail(error):
+            raise error
+        for root, dirs, files in os.walk(path, followlinks=False, onerror=fail):
+            for item in files:
+                info = (Path(root)/item).lstat()
+                if stat.S_ISREG(info.st_mode):
+                    size += info.st_size
+        result.append((label, path, identity(path), size))
+    return result
+
+
+def package_preview():
+    r = subprocess.run([PACCACHE, '-d', '-k0', '--nocolor'],
+                       text=True, capture_output=True, timeout=30)
+    if r.returncode:
+        raise Unavailable('preview paccache gagal: ' + (r.stderr or r.stdout).strip())
+    return ' '.join(r.stdout.split())
+
+
+def usage():
+    print('clean : preview cache dan petunjuk; tanpa penghapusan')
+    print('clean system : preview cache, lalu konfirmasi untuk membersihkan')
+
+
+def run(args):
+    if args in (['-h'], ['--help']):
+        usage()
+        return 0
+    if args not in ([], ['system']):
+        usage()
+        return 2
+    if os.geteuid() == 0:
+        raise Unavailable('jalankan sebagai pengguna biasa; hanya paccache memakai sudo')
+    if not shutil.rmtree.avoids_symlink_attacks:
+        raise Unavailable('platform tidak menyediakan rmtree dengan perlindungan symlink')
+    candidates = user_candidates()
+    packages = package_preview()
+    print('CACHE SISTEM')
+    for label, path, expected, size in candidates:
+        print(f'{label} : {human(size)} | {path}' + (' (belum ada)' if expected is None else ''))
+    print('Paket pacman : ' + packages)
+    print('Kebijakan : seluruh salinan cache paket, thumbnail, dan shader Mesa di atas.')
+    print('Paket terpasang, dokumen, Downloads, dan profil browser tidak dihapus.')
+    print('Cache dapat dibuat/diunduh lagi; salinan paket untuk rollback tidak disimpan.')
+    if not args:
+        usage()
+        return 0
+    if not sys.stdin.isatty():
+        raise Unavailable('konfirmasi harus dari terminal interaktif; belum ada penghapusan')
+    try:
+        answer = input('Bersihkan cache di atas? [y/N] ').strip().lower()
+    except EOFError:
+        answer = ''
+    if answer not in ('y', 'ya'):
+        print('CLEAN=CANCELLED (tidak ada penghapusan)')
+        return 0
+    runtime = Path(os.environ.get('XDG_RUNTIME_DIR', '/tmp'))
+    lock_path = runtime/f'personal-arch-v2-update-pc-{os.getuid()}.lock'
+    flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
+    fd = os.open(lock_path, flags, 0o600)
+    with os.fdopen(fd, 'w') as lock:
+        s = os.fstat(lock.fileno())
+        if not stat.S_ISREG(s.st_mode) or s.st_uid != os.getuid():
+            raise Unavailable('maintenance lock bukan file milik pengguna')
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise Unavailable('maintenance lain masih berjalan; belum ada penghapusan') from exc
+        if PACMAN_LOCK.exists():
+            raise Unavailable('pacman sedang berjalan; belum ada penghapusan')
+        for label, path, expected, size in candidates:
+            check_root(path.parent)
+            if path.is_symlink() or (expected is not None and (not path.exists() or identity(path) != expected)):
+                raise Unavailable('target berubah setelah preview; ulangi clean system: ' + str(path))
+            if expected is None and path.exists():
+                raise Unavailable('cache baru muncul setelah preview; ulangi clean system: ' + str(path))
+        r = subprocess.run([SUDO, '-n', PACCACHE, '-r', '-k0', '--nocolor'], timeout=60)
+        if r.returncode:
+            raise Unavailable('paccache gagal; cache pengguna belum dihapus, cache paket mungkin sudah sebagian')
+        for label, path, expected, size in candidates:
+            if expected is None:
+                continue
+            check_root(path.parent)
+            if path.is_symlink() or identity(path) != expected:
+                raise Unavailable('target berubah; hentikan cleanup pengguna: ' + str(path))
+            shutil.rmtree(path)
+            print(f'{label} : dibersihkan')
+    print('CLEAN=PASS (cache yang disetujui; tidak melakukan update/diagnosis)')
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(run(sys.argv[1:]))
+    except (Unavailable, OSError, ValueError, subprocess.SubprocessError) as exc:
+        print('UNAVAILABLE: ' + str(exc), file=sys.stderr)
+        sys.exit(1)

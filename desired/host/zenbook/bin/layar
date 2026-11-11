@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""Four native RandR layouts; no daemon, saved mode or scale/DPI policy."""
+import fcntl
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+MODES = ('laptop', 'duplikat', 'perluas', 'eksternal')
+LABELS = dict(laptop='Laptop saja', duplikat='Duplikat',
+              perluas='Perluas ke kanan', eksternal='Eksternal saja')
+
+
+class Unavailable(Exception): pass
+
+
+def native(*args):
+    result = subprocess.run(args, capture_output=True, text=True, timeout=8,
+                            env={**os.environ, 'LC_ALL': 'C'})
+    if result.returncode:
+        raise Unavailable((result.stderr or result.stdout or 'provider gagal').strip()[:500])
+    return result.stdout
+
+
+def notify(message):
+    try:
+        subprocess.run(['notify-send', '-a', 'layar', '-t', '1800',
+                        '-h', 'string:x-dunst-stack-tag:zenbook-display', message],
+                       capture_output=True, timeout=2, check=False)
+    except (OSError, subprocess.SubprocessError): pass
+
+
+def parse(query):
+    outputs = {}
+    current = None
+    for line in query.splitlines():
+        header = re.match(r'^(\S+) (connected|disconnected)\b(.*)$', line)
+        if header:
+            name, connected, rest = header.groups()
+            geometry = re.search(r'\b(\d+)x(\d+)([+-]\d+)([+-]\d+)', rest)
+            current = dict(name=name, connected=connected == 'connected',
+                           primary='primary' in rest.split(), modes={},
+                           geometry=tuple(map(int, geometry.groups())) if geometry else None,
+                           current=None, preferred=None, rate=None)
+            outputs[name] = current
+            # A custom rotation/reflection belongs to the user's explicit layout.
+            if geometry and rest[geometry.end():].split('(', 1)[0].strip():
+                current['custom'] = True
+        elif current and re.match(r'^\s+\d+x\d+\s', line):
+            name, *rates = line.split()
+            current['modes'][name] = tuple(map(int, name.split('x')))
+            if any('*' in rate for rate in rates):
+                current['current'] = name
+                current['rate'] = next(rate.rstrip('*+') for rate in rates if '*' in rate)
+            if any('+' in rate for rate in rates) and current['preferred'] is None:
+                current['preferred'] = name
+    if not outputs: raise Unavailable('output RandR tidak terbaca.')
+    return outputs
+
+
+def snapshot():
+    return parse(native('xrandr', '--query'))
+
+
+def pair(outputs):
+    panels = [o for o in outputs.values() if o['connected'] and re.match(r'^eDP[-0-9]', o['name'])]
+    if len(panels) != 1: raise Unavailable('perlu satu panel eDP laptop yang jelas.')
+    panel = panels[0]
+    external = [o for o in outputs.values() if o['connected'] and o is not panel]
+    if len(external) > 1:
+        raise Unavailable('lebih dari satu layar eksternal; atur layout secara manual dahulu.')
+    if any(o['geometry'] and not o['connected'] for o in outputs.values()):
+        raise Unavailable('output terputus masih aktif; review layout native dahulu.')
+    return panel, external[0] if external else None
+
+
+def layout(panel, external):
+    p, e = panel['geometry'], external['geometry'] if external else None
+    if p and not e: return 'laptop'
+    if e and not p: return 'eksternal'
+    if p and e:
+        if p == e and panel['current'] == external['current']: return 'duplikat'
+        pw, ph, px, py = p; ew, eh, ex, ey = e
+        if ex >= px+pw or px >= ex+ew or ey >= py+ph or py >= ey+eh: return 'perluas'
+    return 'custom'
+
+
+def standard(outputs):
+    # Do not overwrite rotations or an existing RandR scale/panning transform.
+    verbose = native('xrandr', '--verbose')
+    for name, output in outputs.items():
+        if not output['connected']: continue
+        if output.get('custom'): raise Unavailable('rotasi/refleksi khusus aktif; gunakan layout manual.')
+        block = re.search(r'^'+re.escape(name)+r' (?:connected|disconnected)\b.*?(?=^\S|\Z)', verbose, re.M | re.S)
+        matrix = re.search(r'Transform:\s+([\d.eE+ -]+)\n\s+([\d.eE+ -]+)\n\s+([\d.eE+ -]+)', block[0]) if block else None
+        if not matrix or tuple(float(x) for row in matrix.groups() for x in row.split()) != (1.,0.,0.,0.,1.,0.,0.,0.,1.):
+            raise Unavailable('transform/skala RandR khusus; dipertahankan, gunakan layout manual.')
+        panning = re.search(r'Panning:\s+(\d+)x(\d+)', block[0], re.I)
+        if panning and any(int(x) for x in panning.groups()):
+            raise Unavailable('panning RandR khusus aktif; gunakan layout manual.')
+
+
+def plan(panel, external, target):
+    def preferred(output):
+        value = output['preferred'] or output['current'] or next(iter(output['modes']), None)
+        if not value: raise Unavailable('mode layar tidak tersedia: '+output['name'])
+        return value
+    pm, em = preferred(panel), preferred(external)
+    if target == 'duplikat':
+        common = set(panel['modes']) & set(external['modes'])
+        if not common: raise Unavailable('tidak ada resolusi bersama untuk duplikat tanpa mengubah skala.')
+        pm = em = max(common, key=lambda m: (panel['modes'][m][0]*panel['modes'][m][1], panel['modes'][m]))
+    p = dict(mode=pm, position=(0,0), primary=True) if target != 'eksternal' else None
+    e = dict(mode=em, position=(panel['modes'][pm][0],0) if target == 'perluas' else (0,0),
+             primary=target == 'eksternal') if target != 'laptop' else None
+    return {panel['name']: p, external['name']: e}
+
+
+def arguments(desired, active):
+    args = []
+    for name, output in desired.items():
+        if bool(output) != active: continue
+        args.extend(['--output', name])
+        if not output: args.append('--off'); continue
+        args.extend(['--mode', output['mode'], '--pos', '%dx%d' % output['position']])
+        if output.get('rate'): args.extend(['--rate', output['rate']])
+        if output['primary']: args.append('--primary')
+    return args
+
+
+def matches(outputs, desired, enabled_only=False):
+    for name, wanted in desired.items():
+        actual = outputs.get(name)
+        if wanted:
+            if not actual or not actual['connected'] or not actual['geometry']: return False
+            if actual['current'] != wanted['mode'] or actual['geometry'][2:] != wanted['position']: return False
+            if actual['geometry'][:2] != actual['modes'].get(wanted['mode']): return False
+            if wanted['primary'] and not actual['primary']: return False
+        elif not enabled_only and actual and actual['geometry']: return False
+    return True
+
+
+def apply(desired):
+    enabled, disabled = arguments(desired, True), arguments(desired, False)
+    # Prove destination is ON before disabling the source.
+    native('xrandr', *enabled)
+    if not matches(snapshot(), desired, enabled_only=True):
+        raise Unavailable('layar tujuan belum aktif; sumber belum dimatikan.')
+    if disabled: native('xrandr', *disabled)
+    if not matches(snapshot(), desired): raise Unavailable('layout readback tidak cocok.')
+
+
+def change(outputs, panel, external, target):
+    standard(outputs)
+    desired = plan(panel, external, target)
+    if snapshot() != outputs: raise Unavailable('topologi/layout berubah; tekan lagi setelah stabil.')
+    previous = {o['name']: dict(mode=o['current'], position=o['geometry'][2:],
+                 primary=o['primary'], rate=o['rate']) if o['geometry'] else None
+                for o in (panel, external)}
+    if not any(previous.values()): raise Unavailable('tidak ada sumber aktif untuk recovery.')
+    # Reject unsupported layouts without mutating even for recovery.
+    native('xrandr', '--dryrun', *arguments(desired, True), *arguments(desired, False))
+    try:
+        apply(desired)
+    except (Unavailable, OSError, subprocess.SubprocessError) as original:
+        try:
+            apply(previous)
+            recovery = 'layout sebelumnya dipulihkan'
+        except (Unavailable, OSError, subprocess.SubprocessError):
+            # An unplugged external cannot be restored; recover the laptop first.
+            try:
+                native('xrandr', '--output', panel['name'], '--auto', '--pos', '0x0', '--primary')
+                current = snapshot().get(panel['name'], {})
+                if not current.get('connected') or not current.get('geometry'): raise Unavailable('panel belum aktif')
+                recovery = 'panel laptop aktif; layout sebelumnya belum pulih lengkap'
+            except (Unavailable, OSError, subprocess.SubprocessError) as failure:
+                raise Unavailable(f'{original}; RECOVERY_FAILED: {failure}') from original
+        raise Unavailable(f'{original}; {recovery}') from original
+
+
+def run(args):
+    if args in (['-h'], ['--help']):
+        print('layar: status layout native\nlayar next: laptop → duplikat → perluas → eksternal → laptop\n'
+              'F7 / tombol display: mode berikutnya, satu layar eksternal HDMI/DP.\n'
+              'Duplikat memakai resolusi bersama; perluas/layar tunggal memakai resolusi pilihan layar.\n'
+              'Tidak mengatur DPI/skala; Cast nirkabel tetap cast on/off.')
+        return 0
+    if args not in ([], ['next']): raise Unavailable('gunakan layar atau layar next.')
+    if not re.fullmatch(r':\d+(?:\.\d+)?', os.environ.get('DISPLAY', '')):
+        raise Unavailable('perlu sesi X11 lokal.')
+    if not args:
+        panel, external = pair(snapshot())
+        print('LAYAR='+layout(panel, external).upper()); return 0
+    runtime = os.environ.get('XDG_RUNTIME_DIR', '')
+    if not runtime.startswith('/'): raise Unavailable('XDG_RUNTIME_DIR tidak tersedia.')
+    root = Path(runtime)/'arch-blueprint/display'
+    for path in (Path(runtime), root.parent, root, root/'lock'):
+        if path.is_symlink() or path.exists() and path.stat().st_uid != os.getuid():
+            raise Unavailable('pemilik runtime tidak cocok.')
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with (root/'lock').open('a') as lock:
+        try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print('LAYAR=BUSY'); return 0  # Never queue repeats through several layouts.
+        outputs = snapshot(); panel, external = pair(outputs)
+        if external is None:
+            print('LAYAR='+layout(panel, external).upper())
+            notify('Layar eksternal belum terhubung'); return 0
+        current = layout(panel, external)
+        target = MODES[(MODES.index(current)+1) % len(MODES)] if current in MODES else 'laptop'
+        change(outputs, panel, external, target)
+        print('LAYAR='+target.upper()); notify(LABELS[target]); return 0
+
+
+if __name__ == '__main__':
+    try: sys.exit(run(sys.argv[1:]))
+    except (Unavailable, OSError, ValueError, subprocess.SubprocessError) as exc:
+        message = 'UNAVAILABLE: '+str(exc)
+        print(message, file=sys.stderr); notify(message); sys.exit(1)

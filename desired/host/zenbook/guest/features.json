@@ -18,6 +18,15 @@
     "vpn": "Operator network administration"
   },
   "private_scripts": {
+    "cast": "Owner display sharing and receiver discovery",
+    "clean": "Owner package and user-cache maintenance",
+    "hp": "Owner phone integration and private USB transport",
+    "kirim": "Owner file transfer",
+    "layar": "Owner display configuration",
+    "ocr": "Owner screen capture and recognition",
+    "terima": "Owner file transfer receiver",
+    "vpn": "Owner network administration",
+    "zenbook-captions": "Owner audio capture and dictation",
     "pc": "Owner aggregate and privileged AI services",
     "copilot-mode-watch": "Owner PC mode keyboard watcher",
     "ds": "Personal Drive",
