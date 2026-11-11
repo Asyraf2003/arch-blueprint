@@ -398,3 +398,19 @@ Historical FACT: AUR `chatgpt-desktop` was replaced by the official signed `chat
 The operator requested removal. Retire locally using `scripts/retire-chatgpt-desktop.sh`, with nonrecursive `pacman -R chatgpt-bin`; preserve profile/login data and reconcile Openbox/helpme through the existing rollback pilots. The active Codex installer feature branch must not be modified.
 
 Do not rewrite the point-in-time raw snapshots in `core/packages/`. Chronological upstream and failure evidence is retained in `docs/29-chatgpt-official-arch.md`, explicitly marked historical. Vendor repo config warning `openai-chatgpt` is separately open pending exact filesystem config proof.
+
+## Blueprint source packages
+
+The camera MediaPipe runtime, libfvad dictation support, qrcp upload fix,
+Network Displays shutdown fix and AMD VTD validation archive use the reviewed
+PKGBUILDs in this repository.
+They are not AUR package names and are not listed in `foreign.txt`.
+`bash desired/host/zenbook/reconcile.sh packages` builds missing/older recipes
+as the operator with makepkg and installs their exact package through pacman;
+`verify-packages` checks the installed recipe versions. The normal host apply
+and verify delegate to these paths. A newer or foreign provider is never
+silently downgraded. Build directories remain in the user's ordinary
+`~/.cache/arch-blueprint/package-builds` for inspection/rollback; installed
+package files retain pacman's ownership. Models and private runtime state are
+not source package substitutes. VTD data is unmodified public AMD validation
+material, not firmware and not a proprietary OEM evidence export.
