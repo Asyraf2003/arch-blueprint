@@ -36,9 +36,13 @@ if sys.argv[1:]==['--isolated']:
     assert os.geteuid()==0
     for name in ('mnt','net','pid'):assert os.readlink('/proc/self/ns/'+name)!=os.readlink('/proc/1/ns/'+name)
     uid=int(os.environ['SUDO_UID']);gid=int(os.environ['SUDO_GID'])
-    cmd('mount','--make-rprivate','/');cmd('mount','-t','proc','proc','/proc');cmd('ip','link','set','lo','up')
+    cmd('mount','--make-rprivate','/');cmd('mount','-t','proc','proc','/proc')
+    # Network/PID namespaces alone do not isolate filesystem X11 sockets/locks.
+    # A private /tmp prevents Xvfb from unlinking the running host's socket.
+    cmd('mount','-t','tmpfs','-o','mode=1777,size=128m','none','/tmp')
+    cmd('ip','link','set','lo','up')
     os.setgroups([]);os.setgid(gid);os.setuid(uid)
-    proof=Path(tempfile.mkdtemp(prefix='cast-native-'));proof.chmod(0o700)
+    proof=Path(tempfile.mkdtemp(prefix='cast-native-',dir='/var/tmp'));proof.chmod(0o700)
     runtime=proof/'run';runtime.mkdir(mode=0o700);config=proof/'config';config.mkdir()
     wp=config/'wireplumber/wireplumber.conf.d';wp.mkdir(parents=True)
     (wp/'10-isolated.conf').write_text('wireplumber.profiles = { main = { monitor.alsa = disabled monitor.bluez = disabled monitor.libcamera = disabled monitor.v4l2 = disabled monitor.bluez-midi = disabled } }')
