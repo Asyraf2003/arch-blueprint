@@ -51,8 +51,17 @@ deployment receipts, owner verification, and unchanged former slots/tokens.
 The original runner exited with failure after enrollment; its exception was not
 retained. These claims rely on independent final readback, not that exit status.
 Do not retry signer rotation when final readback is already consistent.
-Automatic SSD unlock remains unverified until an actual boot
-without the SSD passphrase. Never force a reboot to complete proof.
+The next real boot still requested the SSD passphrase. Direct native testing
+then isolated the remaining failure: the owned RSA2048 token unseals, but
+automatic selection stops on the retained RSA3072 token with 0x000002c4.
+The earlier retained-token fixture covered a retryable policy failure rather
+than this fatal key-import error. That fixture was insufficient for this case.
+
+The expanded fixture now reproduces the fatal error on a temporary volume and
+proves that preferring the new token's keyslot restores automatic selection.
+This priority fix is also deployed and its automatic SSD unseal test passes;
+old tokens and password slots remain unchanged. Sixteen ownership/rollback
+tests pass. Actual no-passphrase boot remains pending; never force a reboot.
 
 ## Canonical inputs and recovery
 
@@ -107,6 +116,34 @@ fails and LUKS metadata is unchanged, backed-up files are restored. If metadata
 has changed, all repair artifacts are retained and execution stops; no LUKS
 header is restored automatically. The existing explicit boot rollback below
 still selects the retained original boot path and preserves password recovery.
+
+## Retained fatal token and slot priority
+
+systemd/cryptsetup can stop token iteration on a fatal error instead of trying
+the next token. A retained incompatible RSA3072 token therefore blocked this
+machine's working RSA2048 token. This differs from a retryable PCR mismatch.
+
+The explicit action below first verifies the existing owned deployment and
+tests that its token can unseal. It backs up the header and receipt privately,
+then changes only that owned keyslot's priority from normal to prefer. It
+checks the complete metadata against that single allowed change and tests
+automatic token selection without an explicit token ID. Failure restores only
+the former priority, never a LUKS header. An ignored slot or a password slot is
+refused. Repeating an already preferred setup only tests unseal.
+
+```sh
+sudo python3 desired/host/zenbook/boot/reconcile.py prefer-owned-token
+sudo python3 desired/host/zenbook/boot/reconcile.py verify
+```
+
+The successful receipt records the preferred slot and private backup under
+`/var/lib/arch-blueprint/boot/token-priority-*`; subsequent verification detects
+preference drift. No token deletion, enrollment, signer rotation, UKI rebuild,
+firmware change or partition operation is part of this action. Prefer is a
+native LUKS2 keyslot setting; both the old token and password fallback remain.
+
+See the installed-version [systemd selection logic](https://github.com/systemd/systemd/blob/v262.1/src/cryptsetup/cryptsetup.c)
+and [cryptsetup priority iteration](https://gitlab.com/cryptsetup/cryptsetup/-/blob/v2.8.8/lib/luks2/luks2_token.c).
 
 Generated/machine-private state stays outside Git:
 
