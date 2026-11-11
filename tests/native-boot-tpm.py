@@ -47,19 +47,42 @@ with tempfile.TemporaryDirectory(prefix='blueprint-tpm-fixture-', dir='/var/tmp'
         key = '/proc/self/fd/'+str(fd)
         run('cryptsetup', 'luksFormat', '--batch-mode', '--type', 'luks2', '--pbkdf', 'pbkdf2',
             '--pbkdf-force-iterations', '1000', '--key-file', key, str(image), pass_fds=(fd,))
+        # Reproduce the failed older policy in this image only, with a distinct
+        # signer. Prove automatic token selection can retain that failed slot.
+        old_private, old_public, old_signature = root/'old-key.pem', root/'old-public.pem', root/'old-signature.json'
+        run('openssl', 'genpkey', '-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:2048', '-out', str(old_private))
+        run('openssl', 'pkey', '-in', str(old_private), '-pubout', '-out', str(old_public))
+        old_signature.write_bytes(run('/usr/lib/systemd/systemd-measure', 'sign', '--current', '--phase=:',
+                                      '--bank=sha256', '--private-key='+str(old_private),
+                                      '--public-key='+str(old_public)).stdout)
         run('systemd-cryptenroll', str(image), '--unlock-key-file='+key,
-            '--tpm2-device=auto', '--tpm2-with-pin=no', '--tpm2-pcrs=7+12',
+            '--tpm2-device=auto', '--tpm2-with-pin=no', '--tpm2-pcrs=7:sha256+12:sha256='+'0'*64,
+            '--tpm2-public-key='+str(old_public), '--tpm2-public-key-pcrs=11',
+            '--tpm2-signature='+str(old_signature), pass_fds=(fd,))
+        old_options = 'tpm2-device=auto,tpm2-signature='+str(old_signature)+',headless,readonly'
+        failed = subprocess.run(['/usr/lib/systemd/systemd-cryptsetup', 'attach', mapper,
+                                 str(image), '-', old_options], capture_output=True, timeout=30)
+        attached = Path('/dev/mapper', mapper).exists()
+        assert failed.returncode != 0 and not attached, 'requires the proven nonzero-PCR12 boot'
+        checks.append('older_zero_PCR12_token_cannot_unseal')
+        before = json.loads(run('cryptsetup', 'luksDump', '--dump-json-metadata', str(image)).stdout)
+        run('systemd-cryptenroll', str(image), '--unlock-key-file='+key,
+            '--tpm2-device=auto', '--tpm2-with-pin=no', '--tpm2-pcrs=7:sha256+12:sha256',
             '--tpm2-public-key='+str(public), '--tpm2-public-key-pcrs=11',
             '--tpm2-signature='+str(signature), pass_fds=(fd,))
         checks.append('real_TPM_signed_PCR11_policy_enrollment')
         metadata = json.loads(run('cryptsetup', 'luksDump', '--dump-json-metadata', str(image)).stdout)
-        token = next(t for t in metadata['tokens'].values() if t.get('type') == 'systemd-tpm2')
+        assert all(metadata['keyslots'][s]==v for s,v in before['keyslots'].items())
+        assert all(metadata['tokens'][t]==v for t,v in before['tokens'].items())
+        assert len(metadata['tokens'])==len(before['tokens'])+1
+        checks.append('old_token_and_all_original_keyslots_unchanged')
+        token = metadata['tokens'][next(iter(set(metadata['tokens'])-set(before['tokens'])))]
         print('POLICY_FIELDS='+json.dumps({k:v for k,v in token.items() if 'pcr' in k and 'blob' not in k}))
         options = 'tpm2-device=auto,tpm2-signature='+str(signature)+',headless,readonly'
         run('/usr/lib/systemd/systemd-cryptsetup', 'attach', mapper, str(image), '-', options, timeout=30)
         attached = True
         assert Path('/dev/mapper', mapper).exists()
-        checks.append('real_TPM_unseal_without_password')
+        checks.append('automatic_token_selection_unseals_with_old_failed_token_retained')
         run('/usr/lib/systemd/systemd-cryptsetup', 'detach', mapper)
         attached = False
         policy = json.loads(signature.read_text())
@@ -67,7 +90,8 @@ with tempfile.TemporaryDirectory(prefix='blueprint-tpm-fixture-', dir='/var/tmp'
         signature.write_text(json.dumps(policy))
         bad = subprocess.run(['/usr/lib/systemd/systemd-cryptsetup', 'attach', mapper,
                               str(image), '-', options], capture_output=True, timeout=30)
-        assert bad.returncode != 0 and not Path('/dev/mapper', mapper).exists()
+        attached = Path('/dev/mapper', mapper).exists()
+        assert bad.returncode != 0 and not attached
         checks.append('tampered_PCR_signature_rejected')
         run('cryptsetup', 'open', '--test-passphrase', '--key-slot', '0', '--key-file', key,
             str(image), pass_fds=(fd,))
