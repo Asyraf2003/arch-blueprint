@@ -100,6 +100,12 @@ Thus a locally deleted file's available Drive copy is present locally before
 the deletion propagates. Remote edits/new files are also archived; this does
 not recover an unsynchronized local edit that disappeared before reaching Drive.
 An archive failure prevents that pair's bisync. A dry run only previews both steps.
+The archive copy uses `--no-update-dir-modtime`: rclone1.76 otherwise attempts
+to set timestamps on missing archive directories when every nested file was
+skipped through compare-dest. The nested unchanged-directory case reproduces
+`chtimes: no such file or directory` without this flag and passes with it.
+This affects archive directory metadata only; file times and bisync keep their
+normal behavior. Fifteen isolated real-rclone tests now cover this regression.
 
 There is no remote backup-dir2 in the new policy: rclone explicitly uses
 `--drive-use-trash=true`. Local deletions therefore reach Drive Trash after the
