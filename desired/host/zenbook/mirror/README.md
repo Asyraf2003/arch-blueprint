@@ -151,3 +151,44 @@ Proceed one step at a time:
 - [ADB native client manual](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/docs/user/adb.1.md)
 - [ADB client daemon startup](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/client/adb_client.cpp)
 - [ADB loopback/socket classification](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/socket_spec.cpp)
+
+## Wireless Copilot+H (Android 11+)
+
+The USB-only \`hp on/off\` remains a separate, working provider. Copilot+H
+uses \`~/bin/hp-wireless toggle\`, with native Android Platform Tools (\`adb\`)
+for authentication/connection and native scrcpy for rendering, input and
+\`--turn-screen-off\`. KDE Connect pairing is independent and cannot replace
+ADB wireless authorization.
+
+One-time interactive onboarding, only when ADB cannot discover a paired phone:
+
+1. On Android, open Developer options → Wireless debugging (ON) and read
+   the main page's **IP address & Port** (the connection port).
+2. Run \`hp-wireless setup\` in the Zenbook's desktop terminal. It first
+   attempts native \`adb connect IP:port\`.
+3. Only if native ADB is not already authorized, select **Pair device with
+   pairing code** on the phone. Enter its distinct pairing IP:port and
+   six-digit code when prompted. The one-time code is passed to \`adb pair\`
+   on stdin, not saved or included in process arguments. \`adb connect\`
+   and \`adb -s ... get-state\` verify trust before saving configuration.
+4. Once \`HP_WIRELESS_CONFIG=READY\` is shown, Copilot+H toggles native scrcpy
+   mirroring ON/OFF. No USB cable, KDE Connect panel or repeated permission
+   prompt is part of the normal path.
+
+Only the verified connection IP:port is stored with mode 0600 in
+\`~/.config/arch-blueprint/hp-wireless.json\` (or XDG_CONFIG_HOME).
+ADB owns its persistent pairing keys; no keys or pairing codes enter Git.
+If the port or network changes, the native ADB/mDNS discovery may refresh
+the transport. When multicast is blocked and the phone's endpoint changes,
+rerun \`hp-wireless setup\` with the new connection port; stored pairing trust
+can still be reused. Android can disable wireless debugging after a reboot
+or network-trust change. Neither the script nor KDE Connect bypasses this
+Android policy. The phone must be reachable on the network; guest Wi-Fi
+client isolation can block direct TCP even when both devices share one SSID.
+
+The controller reports SETUP_REQUIRED (no saved endpoint and mDNS absent),
+SAVED_ENDPOINT_UNREACHABLE (saved endpoint inaccessible), or
+ADB_NOT_AUTHORIZED (mDNS found but ADB did not authenticate). Status does
+not contact the phone. Deployment must use source-diff comparison/backup,
+not \`hp\` USB status, and acceptance is actual phone screen/control plus
+physical screen-off and Copilot+H OFF.
