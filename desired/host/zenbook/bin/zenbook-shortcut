@@ -9,6 +9,7 @@ import pwd
 from pathlib import Path
 import re
 import secrets
+import shutil
 import signal
 import subprocess
 import sys
@@ -235,6 +236,17 @@ def toggle(domain):
     if domain=='teks':
         # Feature deferred by operator; never start or change the captions provider.
         message='Fitur ditunda'
+        print(message); notify(message)
+        return
+    if domain=='hp':
+        # Wireless phone hub; USB scrcpy stays available via explicit hp on/off.
+        provider=shutil.which('kdeconnect-app')
+        if not provider:
+            raise Unavailable('KDE Connect belum tersedia; periksa paket kdeconnect.')
+        subprocess.Popen([provider], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+        message='HP Wireless: panel KDE Connect dibuka'
         print(message); notify(message)
         return
     if domain=='vpn':
