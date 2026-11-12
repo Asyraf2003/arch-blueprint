@@ -159,6 +159,16 @@ class BaselineTests(unittest.TestCase):
         self.assertIn('--password-store=gnome-libsecret', text)
         self.assertLess(text.index('pamtester browser-auth'), text.index('rofi -dmenu'))
 
+    def test_browser_keyring_bypass_keeps_face_first_and_single_line_fallback(self):
+        launcher = (manage.HOST / 'bin/secure-launch').read_text()
+        self.assertEqual(launcher.count('--password-store=basic'), 3)
+        self.assertNotIn('--password-store=gnome-libsecret', launcher)
+        self.assertIn('pamtester browser-auth "$USER" authenticate', launcher)
+        self.assertIn('pamtester system-auth "$USER" authenticate', launcher)
+        self.assertIn('$(hostname -s):~$ Face ID failed, Input password : ', launcher)
+        self.assertIn('children: [inputbar]', launcher)
+        self.assertLess(launcher.index('pamtester browser-auth'), launcher.index('rofi -dmenu'))
+
     def test_password_gate_preserves_owner_password_and_root_rotation(self):
         text = 'account required pam_unix.so\n-password [success=1 default=ignore] pam_systemd_home.so\npassword required pam_unix.so\n'
         after = manage.system_auth_candidate(text)
