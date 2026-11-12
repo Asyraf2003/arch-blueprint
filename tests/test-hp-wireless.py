@@ -105,16 +105,16 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
         def adb(*args):
             calls.append(args)
             if args==('devices','-l'):
-                return target+' device\\n' if connected[0] else 'List of devices attached\\n'
+                return target+' device\n' if connected[0] else 'List of devices attached\n'
             if args==('mdns','services'):
                 browses[0]+=1
-                return ('adb-C _adb-tls-connect._tcp '+target+'\\n'
-                        if browses[0]>=3 else 'List of discovered mdns services\\n')
+                return ('adb-C _adb-tls-connect._tcp '+target+'\n'
+                        if browses[0]>=3 else 'List of discovered mdns services\n')
             if args==('connect',target):
                 connected[0]=True
                 return 'connected'
             if args==('-s',target,'get-state'):
-                return 'device\\n'
+                return 'device\n'
             self.fail('unexpected ADB command: '+repr(args))
         with patch.dict(MODULE['select_trusted_wireless'].__globals__,run_adb=adb):
             serial=MODULE['select_trusted_wireless'](
@@ -131,9 +131,9 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
         def adb(*args):
             calls.append(args)
             if args==('devices','-l'):
-                return 'List of devices attached\\n'
+                return 'List of devices attached\n'
             if args==('mdns','services'):
-                return 'adb-C _adb-tls-connect._tcp '+target+'\\n'
+                return 'adb-C _adb-tls-connect._tcp '+target+'\n'
             if args==('connect',target):
                 raise UNAVAILABLE('ADB failed to authenticate')
             self.fail('unexpected ADB command: '+repr(args))
