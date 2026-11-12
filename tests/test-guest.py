@@ -131,17 +131,20 @@ class BaselineTests(unittest.TestCase):
             with patch.object(os, 'geteuid', return_value=0), self.assertRaisesRegex(RuntimeError, 'local TTY'):
                 session.main()
 
-    def test_shared_launcher_avoids_extra_auth_and_libsecret_for_all_users(self):
+    def test_shared_launcher_keeps_face_first_and_password_fallback_without_browser_keyring(self):
         text = (manage.HOST / 'bin/secure-launch').read_text()
+        self.assertIn('$(id -un) == guest', text)
         self.assertIn('--use-angle=vulkan', text)
         self.assertEqual(text.count('--password-store=basic'), 3)
         self.assertNotIn('--password-store=gnome-libsecret', text)
-        self.assertNotIn('pamtester', text)
-        self.assertNotIn('rofi -dmenu', text)
-        self.assertNotIn('sudo -n', text)
-        self.assertIn('exec "${cmd[@]}"', text)
+        self.assertIn('/usr/bin/sudo -n /usr/bin/pamtester browser-auth', text)
+        self.assertIn('pamtester system-auth "$USER" authenticate', text)
+        self.assertIn('rofi -dmenu', text)
+        self.assertIn('-password', text)
+        self.assertLess(text.index('$(id -un) == guest'), text.index('# Face first'))
+        self.assertLess(text.index('pamtester browser-auth'), text.index('rofi -dmenu'))
         for app in ('brave', 'chromium', 'telegram', 'whatsapp', 'chatgpt'):
-            self.assertIn(f'  {app})', text)
+            self.assertIn(f'{app})', text)
 
     def test_password_gate_preserves_owner_password_and_root_rotation(self):
         text = 'account required pam_unix.so\n-password [success=1 default=ignore] pam_systemd_home.so\npassword required pam_unix.so\n'
