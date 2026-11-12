@@ -146,6 +146,12 @@ class Hotspot(unittest.TestCase):
         self.assertEqual(result['phase'], 'ON')
         self.assertEqual(self.native.changes, ['verify'])
 
+    def test_wired_5ghz_channel_selection(self):
+        caps = CAPS.replace(' (no IR)', '')
+        self.assertEqual(h.wired_channel(caps,'a'),('a',36))
+        with self.assertRaises(h.Unavailable):
+            h.wired_channel(CAPS,'a')
+
     def test_terminal_hotspot_without_args_opens_wizard(self):
         with patch.object(sys.stdin,'isatty',return_value=True), \
                 patch.object(h,'Native') as native, patch.object(h,'Store') as store, \
