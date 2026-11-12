@@ -137,3 +137,12 @@ Reopen only for:
 - camera-device identity changes;
 - an explicit authentication-policy change;
 - or contradictory live evidence.
+
+## Ordinary application launch change (12 November 2026)
+
+The browser-auth PAM service remains installed as a separate optional/manual
+capability, but `secure-launch` no longer invokes it for ordinary operator
+applications. This **does not** disable Howdy's existing PAM integration for
+login or sudo, or bypass any system permission check. The previous accepted
+face-gate policy for desktop applications was superseded by the operator's
+explicit request to eliminate repeated per-app face/password prompts.
