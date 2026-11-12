@@ -138,11 +138,13 @@ Reopen only for:
 - an explicit authentication-policy change;
 - or contradictory live evidence.
 
-## Ordinary application launch change (12 November 2026)
+## App-launch policy clarification (12 November 2026)
 
-The browser-auth PAM service remains installed as a separate optional/manual
-capability, but `secure-launch` no longer invokes it for ordinary operator
-applications. This **does not** disable Howdy's existing PAM integration for
-login or sudo, or bypass any system permission check. The previous accepted
-face-gate policy for desktop applications was superseded by the operator's
-explicit request to eliminate repeated per-app face/password prompts.
+The operator re-confirmed that browser/app launch **must** continue to scan
+the face via `browser-auth` and offer a password fallback when Howdy fails.
+`secure-launch` preserves these PAM flows unchanged, including the operator
+account auth used by the Rofi password fallback. Only Chromium-compatible
+apps' `--password-store` selection is changed to avoid the separate
+GNOME Keyring collection-creation prompt. Howdy in login/sudo stays intact.
+The existing code authenticates `$USER` on fallback, not the root account;
+changing that identity requires a separate security decision.
