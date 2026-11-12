@@ -13,12 +13,24 @@ if [ -x "$HOME/bin/zenbook-kbd-osd-watch" ]; then
 fi
 thunar --daemon &
 
-# UM3406GA Copilot letter shortcuts use Mod3 in both desktop profiles.
+# UM3406GA Copilot keycode 201 must be assigned to Mod3 for Openbox chords.
 if command -v xmodmap >/dev/null 2>&1 && command -v openbox >/dev/null 2>&1; then
-    # Keycode 201 exposes XF86Assistant / XF86TouchpadOff on this Zenbook,
-    # not F23. Check numeric keycode rather than the display keysym.
     if ! xmodmap -pm | grep -Eq '^mod3[[:space:]].*\(0xc9\)'; then
-        xmodmap -e 'add mod3 = XF86Assistant'
+        # Resolve the actual keysym on keycode 201; it can be XF86TouchpadOff.
+        copilot_keysym=$(xmodmap -pke | awk '
+            $1 == "keycode" && $2 == "201" && $3 == "=" {
+                for (i = 4; i <= NF; i++) {
+                    if ($i == "XF86TouchpadOff" || $i == "XF86Assistant") {
+                        print $i
+                        exit
+                    }
+                }
+            }')
+        if [ -n "$copilot_keysym" ]; then
+            xmodmap -e "add mod3 = $copilot_keysym"
+        else
+            printf '%s\n' 'Copilot keycode 201 has no expected keysym; Mod3 unchanged' >&2
+        fi
     fi
     openbox --reconfigure
 fi
