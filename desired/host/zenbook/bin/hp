@@ -174,8 +174,11 @@ def worker(root, token):
                 time.sleep(.1)
             usb_ready(result)
             if stopping: return
-            argv = ['scrcpy', '--select-usb', '--no-audio', '--max-size=1600', '--max-fps=30',
-                    '--video-buffer=0', '--window-title='+TITLE, '--no-clipboard-autosync']
+            # Keep the physical Android screen off while its image remains
+            # interactive in the PC window; no global display policy is saved.
+            argv = ['scrcpy', '--select-usb', '--turn-screen-off', '--no-audio',
+                    '--max-size=1600', '--max-fps=30', '--video-buffer=0',
+                    '--window-title='+TITLE, '--no-clipboard-autosync']
             stream = subprocess.Popen(['setpriv', '--pdeathsig', 'KILL', '--', *argv], env=env,
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             processes.append(stream); os.set_blocking(stream.stdout.fileno(), False)
