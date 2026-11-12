@@ -265,3 +265,21 @@ labeled as such. Guest shortcuts remain direct. This UI-only patch does not
 modify browser password stores, Secret Service, polkit, sudo, or system login.
 
 Runtime visual verification must occur in the actual Openbox X11 session.
+
+## Scoped GNOME Keyring avoidance for Chromium apps (12 November 2026)
+
+The source-controlled `secure-launch` uses `--password-store=basic` instead
+of `gnome-libsecret` on its three Chromium launch paths: Brave, Chromium,
+and Brave's WhatsApp app window. This avoids the missing-default-keyring
+Secret Service collection creation prompt. The existing Howdy-first scan,
+operator password fallback via PAM, terminal-style single-line Rofi dialog,
+guest behavior and native login/sudo/polkit are completely unchanged.
+
+**Security/recovery decision:** Chromium basic storage weakens at-rest
+protection of stored passwords and the cookie encryption key; switching an
+existing browser profile from libsecret may make earlier encrypted browser
+data inaccessible. Do not deploy before backing up existing browser profiles
+and accepting this security tradeoff. Never delete profiles/keyrings to make
+this work. This PR is a browser-specific fix, not a system-wide override.
+Spotify's independent `--password-store=basic` config already fixed its
+observed `CreateCollection` call.
