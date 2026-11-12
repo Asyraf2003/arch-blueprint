@@ -246,47 +246,45 @@ followed by receipt reconciliation. Do not delete or reset the installer branch.
 Tests: `python3 tests/test-update-pc-worktree.py`. These operate only on
 temporary Git repositories and invoke the read-only preflight.
 
-## App-specific keyring prompt fix (12 November 2026)
+## Centered terminal-style secure-launch fallback (12 November 2026)
 
-Preserve the original `secure-launch` face-first security contract: operator
-launches authenticate using `sudo -n pamtester browser-auth` (Howdy), and on
-failure prompt with Rofi and authenticate the operator's account via
-`pamtester system-auth "$USER"`. Guest launches retain their original
-pass-through. Neither PAM/Howdy nor the password fallback is removed.
+When the existing Howdy-first browser/app gate fails, `secure-launch`
+renders a single centered, one-line 850px black Rofi input row with monospace
+text, using a shell-style prompt:
+`<user>@<hostname>:~$ Face ID failed, Input password :` immediately followed
+by the masked password entry. No second message line, search results, action
+list, or window decorations are shown. The input uses `-password`; Esc
+cancels app opening. Rofi's inline `-theme-str` is scoped to this prompt,
+not the ordinary launcher or desktop theme.
 
-The browser-specific problem is separate: three `secure-launch` Chromium
-paths (Brave, Chromium, and Brave's WhatsApp app-window) forced
-`--password-store=gnome-libsecret`, which can trigger the missing
-default GNOME Keyring collection's creation prompt. Only those flags are
-changed to `--password-store=basic`. Telegram and native ChatGPT app paths
-are unchanged.
+Authentication is **unchanged**: face check via elevated
+`pamtester browser-auth "$USER"`; fallback verifies operator account
+`$USER` with `pamtester system-auth`. Despite the privileged face helper,
+the fallback does not verify the root-account password and should not be
+labeled as such. Guest shortcuts remain direct. This UI-only patch does not
+modify browser password stores, Secret Service, polkit, sudo, or system login.
 
-**Tradeoff:** Chromium `basic` is not equivalent to encrypted GNOME Keyring
-storage; it weakens credentials and the browser cookie encryption key at rest.
-Existing profiles may not decode libsecret-encrypted material after switching
-backends. Back up existing profiles and verify logged-in sessions before
-live deployment, with the operator's explicit acceptance of this risk.
+Runtime visual verification must occur in the actual Openbox X11 session.
 
-Spotify was independently captured via D-Bus `CreateCollection` and its
-`spotify-launcher.conf` setting `--password-store=basic` stopped the
-reported prompt. It is a separate application configuration and is not
-modified by this change.
+## App-specific browser Secret Service avoidance (12 November 2026)
 
-This is an application-specific Secret Service bypass, **not** a bypass of
-application-launch authentication or root/login/sudo/polkit protection.
-Only the keyboard/app paths that actually use this wrapper are in scope.
+Preserve the operator's face-first `secure-launch`: Howdy checks via
+`pamtester browser-auth`, followed on failure by the same masked terminal-style
+Rofi password prompt and `pamtester system-auth "$USER"`. Three Chromium-based
+launcher cases (Brave, Chromium and Brave's WhatsApp app window) select
+`--password-store=basic` instead of `gnome-libsecret` to avoid triggering
+GNOME Keyring's missing-default-vault creation prompt. Telegram and ChatGPT
+launcher paths, native login/sudo PAM, and polkit are unchanged.
 
-### Terminal-style password fallback
+**Security warning:** `basic` provides materially weaker at-rest protection
+for browser passwords and the Chromium cookie encryption key, and switching
+an existing profile can make previously libsecret-encrypted passwords/cookies
+unavailable. Back up browser profiles before live activation. Only three
+launcher flags change; do not touch the browser profile, default keyring,
+login secrets, or system auth. This PR is pending the operator's explicit
+acceptance of browser storage risk and production popup-free verification.
 
-The existing `secure-launch` owner flow still attempts Howdy first and then
-verifies the operator's account password through `pamtester system-auth`.
-The only Rofi UX change is a centered 480px near-black monospace password
-dialog with two visible elements: `Face ID failed` and `Input password:`,
-with masked input and no selection list. Esc still cancels the application
-launch. This is *not* a root-account-password check; the password belongs to
-the authenticated operator (`$USER`). The actual root account/PAM/sudo policy
-is unchanged.
-
-Theme overrides are passed inline through Rofi `-theme-str`, so they do not
-alter the global launcher/theme. GUI rendering and password/face runtime
-behavior require Zenbook verification; CI guards the source contract only.
+Spotify's earlier D-Bus-traced `CreateCollection` prompt was resolved with
+its own `spotify-launcher.conf` `--password-store=basic` setting, outside
+this launcher change. Each other application's keyring interaction must be
+verified before a separate bypass.
