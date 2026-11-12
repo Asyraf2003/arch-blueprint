@@ -265,3 +265,43 @@ labeled as such. Guest shortcuts remain direct. This UI-only patch does not
 modify browser password stores, Secret Service, polkit, sudo, or system login.
 
 Runtime visual verification must occur in the actual Openbox X11 session.
+
+## Retire GNOME Keyring without altering desktop authentication (12 Nov 2026)
+
+Operator intent is **Howdy face scan, then operator-account PAM password fallback**,
+with no GNOME Keyring creation popup and no KDE-wide desktop behavior changes.
+
+Canonical launcher keeps the entire face-first `pamtester browser-auth` path and
+the centered one-line Rofi fallback, and changes only Brave, Chromium and the
+Brave WhatsApp app window from `gnome-libsecret` to `basic`. Spotify has its
+own user `spotify-launcher.conf` override previously verified on host. The
+`basic` store is less protected at rest than GNOME Keyring, so the host
+retirement script backs up browser credential/cookie/encryption metadata to a
+private `~/.local/state/arch-blueprint/keyring-retire.*/browser` path before
+changing the running machine. Do not store that backup in Git.
+
+Manual host migration (once only, from a terminal with Brave/Chromium closed):
+`bash scripts/retire-gnome-keyring.sh`. It validates the exact observed set
+of five removable packages: `gnome-keyring`, `seahorse`,
+`python-proton-keyring-linux`, `proton-vpn-cli` and
+`proton-vpn-daemon`; checks live Howdy/PAM, SSH socket, KDE Connect/KIO/
+KWallet/CopyQ and `proton-wg` before changing anything; checks pacman's
+planned removal set; and backs up the launcher. It never deletes the KDE
+provider, KIO, `libsecret`, `gcr-4`, the SSH key, or TPM credential.
+The only current `~/.local/share/keyrings` metadata was a 7-byte
+`default` alias; the script refuses unknown additional keyring data and moves
+the directory into its private backup rather than deleting it.
+
+The rollback proof point is the printed BACKUP directory. Restore
+`secure-launch.before` with the recorded mode and reinstall removed packages
+if needed. `pacman -R` does not automatically remove their dependencies.
+On first restart of the desktop, test the app shortcuts, SSH agent, CopyQ,
+KDE Connect, and `vpn on/off`. KWallet remains installed solely because
+KIO and KDE Connect require it, but is not wired into desktop login. GNOME
+Keyring's old D-Bus process may remain resident until a new session.
+
+A package transaction PASS does **not** prove that unrelated Secret Service
+clients (notably chatgpt-bin or direct browser desktop entries) will never
+request KWallet. Those paths require runtime evidence before declaring the
+no-popup criterion fully verified. Don't globally block D-Bus just to hide
+such a prompt.
