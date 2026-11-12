@@ -502,10 +502,14 @@ def setup(native, store, state, ask=prompt, choose=prompt_band):
 
 
 def run(args):
-    if args not in ([], ['setup'], ['on'], ['off'], ['_shortcut_on']):
-        print('hotspot setup | hotspot on | hotspot off; tanpa argumen: status.'); return 2
+    # Interactive `hotspot` is the setup wizard; noninteractive is status for
+    # the Copilot dispatcher. Explicit `hotspot status` always reads state.
+    if not args and sys.stdin.isatty():
+        args = ['setup']
+    if args not in ([], ['status'], ['setup'], ['on'], ['off'], ['_shortcut_on']):
+        print('hotspot [setup|status|on|off]; tanpa argumen di terminal: setup.'); return 2
     store = Store(); native = Native()
-    if not args:
+    if args in ([], ['status']):
         state = store.load(); conn = native.profile(state)
         active = bool(owned(native, state) and native.active(state))
         if native.interface() is not None and not active:
