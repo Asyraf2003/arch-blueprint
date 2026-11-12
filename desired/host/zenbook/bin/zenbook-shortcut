@@ -239,14 +239,15 @@ def toggle(domain):
         print(message); notify(message)
         return
     if domain=='hp':
-        # Screen mirroring, not KDE Connect's notification/clipboard hub.
-        # Reuse the existing owner-verified USB scrcpy lifecycle unchanged.
-        target=not any(states('hp'))
-        action='on' if target else 'off'
-        call(BIN/'hp', action, limit=40 if target else 20)
-        if states('hp') != [target]:
-            raise Unavailable('status mirroring Android belum sesuai setelah '+action+'.')
-        message='Layar HP '+('ON' if target else 'OFF')+' (USB)'
+        # Copilot+H controls Wi-Fi scrcpy; the USB-only hp CLI stays unchanged.
+        result=call(BIN/'hp-wireless','toggle',limit=45)
+        match=re.fullmatch(r'HP_WIRELESS=(ON|OFF)',result)
+        if not match:
+            raise Unavailable('hasil toggle mirroring wireless tidak dikenali.')
+        check=call(BIN/'hp-wireless','status',query=True)
+        if check.strip() != result:
+            raise Unavailable('status mirroring wireless berbeda setelah toggle.')
+        message='Layar HP '+match[1]+' (Wi-Fi)'
         print(message); notify(message)
         return
     if domain=='vpn':
