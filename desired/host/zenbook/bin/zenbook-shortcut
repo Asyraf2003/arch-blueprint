@@ -237,7 +237,7 @@ def toggle(domain):
         values=re.findall(r'^VPN=(ON|OFF)$',result,re.M)
         if len(values)!=1 or proton_connected()!=(values[0]=='ON'):
             raise Unavailable('perubahan Proton VPN belum terverifikasi.')
-        message='Proton VPN '+values[0]
+        message='VPN '+values[0]
         print(message); notify(message)
         return
     if domain=='wallpaper':
@@ -258,7 +258,13 @@ def toggle(domain):
                 # Existing ON needs a terminal for saved/new credentials. Its
                 # own lock and readback remain authoritative; no secret argv.
                 call('alacritty','-e',BIN/'hotspot','on')
-            else: call(BIN/command[0],*command[1:],action,limit=15 if domain=='bluetooth' else None)
+            elif domain=='sync':
+                # MYPC installs ds under ~/.local/bin, not the shared ~/bin.
+                call(Path.home()/'.local/bin/ds',action)
+            else:
+                provider_action = ('start' if target else 'stop') if domain=='server' else action
+                call(BIN/command[0],*command[1:],provider_action,
+                     limit=15 if domain=='bluetooth' else None)
         except (Unavailable,OSError,subprocess.SubprocessError) as exc: errors.append(str(exc))
         if errors and target: break
     if errors: raise Unavailable('; '.join(errors))
