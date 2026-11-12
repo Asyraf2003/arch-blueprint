@@ -56,6 +56,7 @@ class BaselineTests(unittest.TestCase):
             self.assertNotIn('/home/asyraf', rc)
             self.assertIn('zenbook-osd volume', rc)
             self.assertIn('secure-launch brave', rc)
+            self.assertIn('secure-launch spotify', rc)
             self.assertIn('zenbook-shortcut wallpaper', rc)
             self.assertIn('flameshot full --path ~/pictures', rc)
             self.assertIn('flameshot gui', rc)
@@ -137,6 +138,16 @@ class BaselineTests(unittest.TestCase):
         self.assertIn('--use-angle=vulkan', text)
         self.assertIn('/usr/bin/sudo -n /usr/bin/pamtester browser-auth', text)
         self.assertLess(text.index('$(id -un) == guest'), text.index('# Face first'))
+
+    def test_spotify_shortcut_uses_existing_howdy_gate(self):
+        rc = (manage.HOST / 'openbox/rc.xml').read_text()
+        launcher = (manage.HOST / 'bin/secure-launch').read_text()
+        self.assertIn('<command>~/.local/bin/secure-launch spotify</command>', rc)
+        self.assertNotIn('<command>spotify-launcher</command>', rc)
+        self.assertIn('spotify)\n    cmd=(/usr/bin/spotify-launcher)', launcher)
+        self.assertLess(launcher.index('spotify)'), launcher.index('pamtester browser-auth'))
+        self.assertIn('pamtester system-auth "$USER" authenticate', launcher)
+        self.assertIn('--password-store=basic', launcher)
 
     def test_operator_password_fallback_uses_minimal_centered_cli_ui(self):
         text = (manage.HOST / 'bin/secure-launch').read_text()
