@@ -138,13 +138,10 @@ Reopen only for:
 - an explicit authentication-policy change;
 - or contradictory live evidence.
 
-## App-launch policy clarification (12 November 2026)
+## Desktop-launch keyring distinction (12 November 2026)
 
-The operator re-confirmed that browser/app launch **must** continue to scan
-the face via `browser-auth` and offer a password fallback when Howdy fails.
-`secure-launch` preserves these PAM flows unchanged, including the operator
-account auth used by the Rofi password fallback. Only Chromium-compatible
-apps' `--password-store` selection is changed to avoid the separate
-GNOME Keyring collection-creation prompt. Howdy in login/sudo stays intact.
-The existing code authenticates `$USER` on fallback, not the root account;
-changing that identity requires a separate security decision.
+App-launch Howdy and password fallback are deliberately retained in
+`secure-launch`. The Chromium `--password-store` argument is independent
+of this authentication gate. The source change in PR #387 only targets GNOME
+Keyring collection-creation prompts; it does not weaken existing login/sudo
+PAM, change the account authenticated by `pamtester`, or skip face scanning.
