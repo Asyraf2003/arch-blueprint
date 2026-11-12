@@ -7,6 +7,7 @@ on:
       - tests/native-mypc-history.py
       - tests/test-pc-mypc-mode.py
       - desired/host/zenbook/bin/pc
+      - desired/host/zenbook/openbox/autostart
       - .github/workflows/mypc-archive.yml
   push:
     branches: [main]
@@ -16,6 +17,7 @@ on:
       - tests/native-mypc-history.py
       - tests/test-pc-mypc-mode.py
       - desired/host/zenbook/bin/pc
+      - desired/host/zenbook/openbox/autostart
       - .github/workflows/mypc-archive.yml
 permissions:
   contents: read
@@ -41,5 +43,6 @@ jobs:
           set -euo pipefail
           python3 -m py_compile desired/host/zenbook/drive-sync/mypc-sync tests/test_mypc_sync.py tests/native-mypc-history.py
           python3 tests/test-pc-mypc-mode.py -v
+          bash -n desired/host/zenbook/openbox/autostart
           python3 -m unittest discover -s tests -p test_mypc_sync.py -v
           git diff --check
