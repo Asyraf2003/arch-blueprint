@@ -32,7 +32,7 @@ class ModeIndependentMYPC(unittest.TestCase):
         self.verify_work_mode(True)
 
     def test_openbox_starts_sync_in_every_saved_mode(self):
-        autostart = (SOURCE.parents[2] / 'openbox/autostart').read_text()
+        autostart = (SOURCE.parents[1] / 'openbox/autostart').read_text()
         self.assertIn('ai|off|default) "$HOME/.local/bin/ds" on ;;', autostart)
         self.assertNotIn('off|default) "$HOME/.local/bin/ds" off ;;', autostart)
 
