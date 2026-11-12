@@ -275,3 +275,18 @@ modified by this change.
 This is an application-specific Secret Service bypass, **not** a bypass of
 application-launch authentication or root/login/sudo/polkit protection.
 Only the keyboard/app paths that actually use this wrapper are in scope.
+
+### Terminal-style password fallback
+
+The existing `secure-launch` owner flow still attempts Howdy first and then
+verifies the operator's account password through `pamtester system-auth`.
+The only Rofi UX change is a centered 480px near-black monospace password
+dialog with two visible elements: `Face ID failed` and `Input password:`,
+with masked input and no selection list. Esc still cancels the application
+launch. This is *not* a root-account-password check; the password belongs to
+the authenticated operator (`$USER`). The actual root account/PAM/sudo policy
+is unchanged.
+
+Theme overrides are passed inline through Rofi `-theme-str`, so they do not
+alter the global launcher/theme. GUI rendering and password/face runtime
+behavior require Zenbook verification; CI guards the source contract only.
