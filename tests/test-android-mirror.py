@@ -44,8 +44,9 @@ import ctypes as C,os,signal,sys,time
 signal.signal(signal.SIGUSR1,lambda *_:sys.exit(0))
 with open(os.environ['MIRROR_CALLS'],'a') as log:log.write('scrcpy '+repr(sys.argv[1:])+'\\n')
 assert '--select-usb' in sys.argv and '--no-audio' in sys.argv
+assert '--turn-screen-off' in sys.argv
 assert '--video-buffer=0' in sys.argv and '--no-clipboard-autosync' in sys.argv
-assert not any(x.startswith(('--tcpip','--record','--turn-screen-off','--stay-awake')) for x in sys.argv)
+assert not any(x.startswith(('--tcpip','--record','--stay-awake')) for x in sys.argv)
 x=C.CDLL('libX11.so.6');x.XOpenDisplay.restype=C.c_void_p
 x.XOpenDisplay.argtypes=[C.c_char_p];d=x.XOpenDisplay(None)
 assert d
@@ -146,6 +147,17 @@ class Lifecycle(unittest.TestCase):
         for args in [(),('off',),('--help',)]:
             result=self.cmd(*args);self.assertIn('hp',result.stdout.lower())
         self.assertFalse(self.state.parent.exists());self.assertFalse((self.root/'calls').exists())
+
+    def test_pc_mirroring_requests_physical_screen_off(self):
+        self.cmd('on')
+        logs=(self.root/'calls').read_text().splitlines()
+        scrcpy=[line for line in logs if line.startswith('scrcpy ')]
+        self.assertEqual(len(scrcpy),1)
+        self.assertIn("'--turn-screen-off'",scrcpy[0])
+        self.assertIn("'--select-usb'",scrcpy[0])
+        record=self.record()
+        self.cmd('off')
+        self.no_children(record)
 
     def test_on_idempotent_status_readonly_and_off_cleans_owned_children(self):
         self.cmd('on');before=self.record();self.assertEqual(before['phase'],'READY')
