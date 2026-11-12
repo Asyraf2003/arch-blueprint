@@ -245,3 +245,33 @@ followed by receipt reconciliation. Do not delete or reset the installer branch.
 
 Tests: `python3 tests/test-update-pc-worktree.py`. These operate only on
 temporary Git repositories and invoke the read-only preflight.
+
+## Operator desktop prompt policy (12 November 2026)
+
+The operator requested ordinary application launchers to stop forcing a second
+face scan or password prompt. `desired/host/zenbook/bin/secure-launch` now
+executes the selected application directly; it no longer calls `pamtester`,
+`sudo`, or `rofi` on the launch path. This does **not** alter the installed
+Howdy PAM modules for real login, sudo, or other protected operations.
+
+For Brave, Chromium, and the Brave WhatsApp app-window, the app-specific
+`--password-store=basic` flag avoids the unnecessary GNOME Secret Service
+`CreateCollection` prompt when there is no persistent login keyring.
+The explicit cost is weaker secret-at-rest protection for browser cookies,
+stored passwords, and related encryption keys. Saved credentials from a prior
+libsecret-backed profile may not decrypt under the changed backend. Back up
+browser profiles before live deployment, and do not delete or migrate them
+as part of this launcher change. The system Secret Service provider stays
+available for unrelated applications.
+
+The earlier Spotify prompt was proven to originate from its own
+`CreateCollection` call; its user-local `spotify-launcher.conf`
+`extra_arguments = ["--password-store=basic"]` resolved that incident. It
+is a separate user configuration and must not be replaced wholesale during
+reconstruction.
+
+This patch governs calls routed through `~/.local/bin/secure-launch`, not
+all desktop entries, arbitrary application launches, or mandatory system auth.
+Future popup incidents need their own recorded sender/process before changing
+another application's policy. The native browser migration and popup-free UX
+must be proven on the host; GitHub CI only tests source contracts.
