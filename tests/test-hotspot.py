@@ -32,7 +32,14 @@ class Fake:
                         band='bg', channel=1, route={'dev': 'wlan0', 'gateway': '192.0.2.1'})
 
     def profile(self, state): return self.conn
-    def uplink(self): return copy.deepcopy(self.net)
+    def uplink(self, preferred_band=None):
+        data = copy.deepcopy(self.net)
+        if preferred_band and preferred_band != data['band']:
+            if data['device'] != 'eth0':
+                raise h.Unavailable('Band hotspot harus sama dengan Wi-Fi uplink')
+            data['band'] = preferred_band
+            data['channel'] = 36 if preferred_band == 'a' else 1
+        return data
     def credentials(self, conn): return self.secret
     def configure(self, conn, state, name, password, band, ch):
         self.changes.append('configure'); self.conn = object(); self.secret = name, password
@@ -41,7 +48,7 @@ class Fake:
     def active(self, state): return self.running
     def create(self, state, uplink):
         self.changes.append('create')
-        self.nic = dict(phy='0', mac=state['mac'], origin='wlx'+state['mac'].replace(':',''),kind='AP', index=99, channel=1)
+        self.nic = dict(phy='0', mac=state['mac'], origin='wlx'+state['mac'].replace(':',''),kind='AP', index=99, channel=uplink['channel'])
         if self.fail == 'create-partial': raise h.Unavailable('reply lost after creation')
         if self.fail == 'create-foreign':
             self.nic['mac'] = 'foreign'; self.nic['origin']='foreign'; raise h.Unavailable('foreign interface appeared')
@@ -138,6 +145,71 @@ class Hotspot(unittest.TestCase):
         result = h.start(self.native, self.store, state, reuse=True)
         self.assertEqual(result['phase'], 'ON')
         self.assertEqual(self.native.changes, ['verify'])
+
+    def test_cli_setup_creates_profile_without_activating_radio(self):
+        def chosen(name, password):
+            self.assertEqual(name, 'zenbook')
+            return 'Asyraf-AP', 'unique-test-pass'
+        with patch('builtins.print') as output:
+            h.setup(self.native, self.store, None, ask=chosen, choose=lambda default: 'bg')
+        state = self.store.load()
+        self.assertEqual(state['phase'], 'OFF')
+        self.assertEqual(state['band'], 'bg')
+        self.assertEqual(state['channel'], 1)
+        self.assertEqual(self.native.secret, ('Asyraf-AP', 'unique-test-pass'))
+        self.assertEqual(self.native.changes, ['configure'])
+        self.assertIsNone(self.native.nic)
+        self.assertFalse(self.native.running)
+        self.assertNotIn('unique-test-pass', self.store.path.read_text())
+        self.assertTrue(any(call.args[0]=='CONFIG=READY; ON/OFF lewat Copilot+J'
+                            for call in output.call_args_list))
+
+    def test_cli_setup_refuses_wrong_band_without_writes(self):
+        with self.assertRaisesRegex(h.Unavailable, 'Band hotspot harus sama'):
+            h.setup(self.native, self.store, None, ask=lambda n,p:('AP','test-pass123'),
+                    choose=lambda default: 'a')
+        self.assertEqual(self.native.changes, [])
+        self.assertIsNone(self.store.load())
+
+    def test_cli_setup_accepts_5ghz_with_wired_uplink(self):
+        self.native.net['device'] = 'eth0'
+        h.setup(self.native, self.store, None, ask=lambda n,p:('AP-5G','test-pass123'),
+                choose=lambda default: 'a')
+        state = self.store.load()
+        self.assertEqual((state['band'],state['channel'],state['phase']), ('a',36,'OFF'))
+        self.assertFalse(self.native.running)
+        self.native.changes.clear()
+        h.start(self.native,self.store,state,reuse=True)
+        self.assertEqual(self.native.changes, ['create','up','verify'])
+        self.assertEqual(self.native.nic['channel'],36)
+
+    def test_cli_setup_updates_only_saved_profile(self):
+        state=self.start()
+        h.stop(self.native,self.store,state)
+        self.native.changes.clear()
+        h.setup(self.native,self.store,state,
+                ask=lambda name,password:('New-Name',password),
+                choose=lambda default: default)
+        self.assertEqual(self.native.changes,['configure'])
+        self.assertEqual(self.native.secret,('New-Name','test-only-pass'))
+        self.assertEqual(self.store.load()['phase'],'OFF')
+
+    def test_cli_setup_rejects_if_ap_interface_exists(self):
+        state=self.start()
+        self.native.changes.clear()
+        with self.assertRaisesRegex(h.Unavailable, 'Copilot'):
+            h.setup(self.native,self.store,state,
+                    ask=lambda n,p:('Changed','another-pass'),
+                    choose=lambda default:'bg')
+        self.assertEqual(self.native.changes,[])
+
+    def test_band_prompt_enter_keeps_and_5_selects(self):
+        with patch.object(sys.stdin,'isatty',return_value=True):
+            for selected,expected in [('', 'bg'),('5','a'),('2.4','bg')]:
+                with patch('builtins.input',return_value=selected):
+                    self.assertEqual(h.prompt_band('bg'), expected)
+            with patch('builtins.input',return_value='6'):
+                with self.assertRaises(h.Unavailable): h.prompt_band('bg')
 
     def test_partial_creation_activation_verify_failure_cleans_owned_only(self):
         for failure in ('create-partial', 'up-partial', 'verify','udev'):
