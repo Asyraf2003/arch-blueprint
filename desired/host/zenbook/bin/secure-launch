@@ -9,6 +9,9 @@ case "$app" in
   chromium)
     cmd=(/usr/bin/chromium --password-store=basic)
     ;;
+  spotify)
+    cmd=(/usr/bin/spotify-launcher)
+    ;;
   telegram)
     cmd=(/usr/bin/Telegram)
     ;;
