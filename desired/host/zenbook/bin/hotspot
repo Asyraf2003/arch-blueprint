@@ -80,6 +80,34 @@ def prompt(name, password):
     return new_name, new_password
 
 
+def prompt_band(default):
+    if not sys.stdin.isatty():
+        raise Unavailable('jalankan hotspot setup dari terminal interaktif.')
+    label = '2.4' if default == 'bg' else '5'
+    print('Frekuensi: 2.4 GHz (kompatibel) / 5 GHz (lebih cepat).')
+    text = input(f'Band Wi-Fi [2.4/5; Enter = {label} GHz]: ').strip().lower()
+    options = {'': default, '2': 'bg', '2.4': 'bg', '5': 'a', '5.0': 'a'}
+    if text not in options:
+        raise Unavailable('pilihan band harus 2.4 atau 5.')
+    return options[text]
+
+
+def wired_channel(caps, band):
+    if band == 'bg':
+        return channel('channel 1 (2412 MHz)', caps)
+    if band != 'a':
+        raise Unavailable('band tidak dikenal.')
+    # Choose the first non-DFS, active-AP-capable 5 GHz channel.
+    for match in re.finditer(r'(?m)^\\s*\\*\\s*(\\d+(?:\\.\\d+)?) MHz \\[(\\d+)\\]', caps):
+        frequency = float(match[1])
+        if 5000 < frequency < 5900:
+            try:
+                return channel(f'channel {match[2]} ({int(frequency)} MHz)', caps)
+            except Unavailable:
+                continue
+    raise Unavailable('kanal AP 5 GHz yang diizinkan tidak tersedia di adaptor/regulasi ini.')
+
+
 def channel(info, phy):
     match = re.search(r'channel (\d+) \((\d+)(?:\.0)? MHz\)', info)
     if not match:
@@ -240,7 +268,7 @@ class Native:
             raise Unavailable('antarmuka dipakai koneksi lain; tidak mengganggunya.')
         return active == state['uuid']
 
-    def uplink(self):
+    def uplink(self, preferred_band=None):
         if command(['nmcli', 'radio', 'wifi']) != 'enabled':
             raise Unavailable('Wi-Fi OFF; gunakan wifi on sendiri.')
         routes = json.loads(command(['ip', '-j', 'route', 'get', '1.1.1.1']))
@@ -265,7 +293,13 @@ class Native:
         if not phy: raise Unavailable('phy adaptor tidak terbaca.')
         caps = command(['iw', 'phy', 'phy'+phy[1], 'info'])
         # A wired uplink can use channel1; a Wi-Fi uplink must share its channel.
-        band, ch = channel(info if kind == 'wifi' else 'channel 1 (2412 MHz)', caps)
+        if kind == 'wifi':
+            band, ch = channel(info, caps)
+            if preferred_band is not None and preferred_band != band:
+                raise Unavailable('Band hotspot harus sama dengan Wi-Fi uplink saat ini; '
+                                  'pilih band itu di hotspot setup atau gunakan uplink kabel.')
+        else:
+            band, ch = wired_channel(caps, preferred_band or 'bg')
         ident = command(['nmcli', '-g', 'GENERAL.CON-UUID', 'device', 'show', device])
         if ident in ('', '--'): raise Unavailable('uplink belum punya koneksi NetworkManager aktif.')
         return dict(device=device, uuid=ident, station=station, phy=phy[1], band=band,
@@ -300,7 +334,7 @@ class Native:
         if not self.active(state): raise Unavailable('profil AP belum aktif.')
         if state['channel'] != uplink['channel'] or state['band'] != uplink['band'] or self.interface()['channel'] != uplink['channel']:
             raise Unavailable('kanal AP berbeda dari uplink; jalankan OFF lalu ON untuk kanal baru.')
-        now = self.uplink()
+        now = self.uplink(state['band'])
         if any(now[k] != uplink[k] for k in ('uuid', 'device', 'route', 'channel', 'band')):
             raise Unavailable('uplink/kanal berubah saat aktivasi; hotspot tidak dinyatakan berhasil.')
         addresses = json.loads(command(['ip', '-j', '-4', 'address', 'show', 'dev', IFACE]))
@@ -385,7 +419,7 @@ def start(native, store, state, ask=prompt, reuse=False):
     conn = native.profile(state)
     if reuse and (not state or conn is None or state.get('phase') not in ('ON', 'OFF')):
         raise Unavailable('Hotspot belum dikonfigurasi; jalankan hotspot on lewat CLI lebih dahulu.')
-    uplink = native.uplink()
+    uplink = native.uplink(state['band'] if state else None)
     name, password = native.credentials(conn)
     if reuse:
         # Hotkey only reuses the authorized profile; no prompt or config writes.
@@ -434,9 +468,42 @@ def start(native, store, state, ask=prompt, reuse=False):
         raise
 
 
+def setup(native, store, state, ask=prompt, choose=prompt_band):
+    """Configure only the owned NetworkManager AP; leave radio and AP OFF."""
+    if native.interface() is not None:
+        raise Unavailable('Hotspot sedang berjalan/antarmuka ada; matikan via Copilot+J sebelum setup.')
+    if state and state.get('phase') not in ('OFF', 'ON', 'PREPARED'):
+        raise Unavailable('State hotspot belum pulih; jangan mengganti profil sebelum recovery.')
+    conn = native.profile(state)
+    before = native.uplink()
+    old_name, old_password = native.credentials(conn)
+    new_name, new_password = ask(old_name, old_password)
+    valid_credentials(new_name, new_password)
+    preferred = choose(state.get('band', before['band']) if state else before['band'])
+    desired = native.uplink(preferred)
+    if any(before[k] != desired[k] for k in ('device','uuid','station','phy','route')):
+        raise Unavailable('Uplink berubah ketika setup; belum ada konfigurasi yang ditulis.')
+    if state is None:
+        state = dict(uuid=str(uuid.uuid4()), token=secrets.token_hex(20),
+                     mac='02:'+':'.join(f'{n:02x}' for n in secrets.token_bytes(5)))
+    # Save ownership before writing profile; an interrupted setup stays fail-closed.
+    state['phase'] = 'PREPARED'
+    store.save(state)
+    native.configure(conn, state, new_name, new_password, desired['band'], desired['channel'])
+    saved = native.profile(state)
+    if saved is None or native.credentials(saved) != (new_name, new_password):
+        raise Unavailable('Profil hotspot belum sesuai setelah penyimpanan.')
+    state.update(phase='OFF', band=desired['band'], channel=desired['channel'], ifindex=None)
+    store.save(state)
+    print('HOTSPOT=OFF')
+    print('NAMA='+new_name)
+    print('BAND='+('2.4' if desired['band']=='bg' else '5')+' GHz')
+    print('CONFIG=READY; ON/OFF lewat Copilot+J')
+
+
 def run(args):
-    if args not in ([], ['on'], ['off'], ['_shortcut_on']):
-        print('hotspot on | hotspot off; tanpa argumen: keadaan dan petunjuk.'); return 2
+    if args not in ([], ['setup'], ['on'], ['off'], ['_shortcut_on']):
+        print('hotspot setup | hotspot on | hotspot off; tanpa argumen: status.'); return 2
     store = Store(); native = Native()
     if not args:
         state = store.load(); conn = native.profile(state)
@@ -447,10 +514,15 @@ def run(args):
             native.verify(state, native.uplink())
         print('HOTSPOT='+('ON' if active else 'OFF'))
         if conn: print('NAMA='+bytes(conn.get_setting_wireless().get_ssid().get_data()).decode())
-        print('hotspot on   tanya nama/password; Enter mempertahankan nilai tersimpan\n'
+        if state and state.get('band') in ('bg','a'):
+            print('BAND='+('2.4' if state['band']=='bg' else '5')+' GHz')
+        print('hotspot setup   ubah nama/password/band tanpa menyalakan hotspot\n'
+              'hotspot on   tanya nama/password; Enter mempertahankan nilai tersimpan\n'
               'hotspot off  matikan hotspot saja\nTidak otomatis ON saat boot. Password tidak ditampilkan.'); return 0
     with store.lock():
         state = store.load(); native.profile(state)
+        if args == ['setup']:
+            setup(native, store, state); return 0
         if args == ['off']:
             stop(native, store, state); print('HOTSPOT=OFF')
         else:
