@@ -130,27 +130,60 @@ def mdns(text):
     return list(dict.fromkeys(addresses))
 
 
-def select_trusted_wireless():
-    candidates = devices(run_adb('devices', '-l'))
-    if len(candidates) > 1:
-        raise Unavailable('lebih dari satu Android wireless terotorisasi; pilih satu perangkat.')
-    if not candidates:
+def select_trusted_wireless(timeout=3.0, sleep=time.sleep, clock=time.monotonic):
+    """Bounded discovery: starting an ADB server and mDNS browse is asynchronous.
+
+    Discovery proves presence, not TLS trust. ADB alone authenticates a
+    previously paired device; this routine never pairs or guesses a target.
+    """
+    deadline = clock() + timeout
+    saw_mdns = False
+    attempted = set()
+    last_connect_failure = None
+
+    while True:
+        candidates = devices(run_adb('devices', '-l'))
+        if len(candidates) > 1:
+            raise Unavailable('ADB_MULTIPLE: lebih dari satu Android wireless aktif.')
+        if len(candidates) == 1:
+            serial = candidates[0]
+            if run_adb('-s', serial, 'get-state').strip() == 'device':
+                return serial
+
         visible = mdns(run_adb('mdns', 'services'))
         if len(visible) > 1:
-            raise Unavailable('lebih dari satu Android wireless ditemukan; pemilihan belum aman.')
-        if len(visible) == 1:
-            # ADB enforces existing TLS pairing here; never send pairing codes.
-            try:
-                run_adb('connect', visible[0])
-            except Unavailable:
-                pass
+            raise Unavailable('MDNS_MULTIPLE: lebih dari satu HP terdeteksi; pilih manual.')
+        if visible:
+            saw_mdns = True
+            address = visible[0]
+            if address not in attempted:
+                attempted.add(address)
+                # TLS pairing/trust is enforced by ADB itself.
+                try:
+                    run_adb('connect', address)
+                except Unavailable as exc:
+                    last_connect_failure = str(exc)
             candidates = devices(run_adb('devices', '-l'))
-    if len(candidates) != 1:
-        raise Unavailable('HP wireless belum terhubung/terotorisasi. Aktifkan Wireless debugging; pairing ADB hanya bila belum pernah.')
-    serial = candidates[0]
-    if run_adb('-s', serial, 'get-state').strip() != 'device':
-        raise Unavailable('otorisasi ADB wireless belum siap.')
-    return serial
+            if len(candidates) > 1:
+                raise Unavailable('ADB_MULTIPLE: lebih dari satu Android wireless aktif.')
+            if len(candidates) == 1:
+                serial = candidates[0]
+                if run_adb('-s', serial, 'get-state').strip() == 'device':
+                    return serial
+
+        remaining = deadline - clock()
+        if remaining <= 0:
+            break
+        sleep(min(.3, remaining))
+
+    if not saw_mdns:
+        raise Unavailable('MDNS_NOT_FOUND: Wireless Debugging tidak terdeteksi dari PC. '
+                          'Periksa kedua perangkat pada LAN yang sama dan isolasi klien Wi-Fi; '
+                          'status pairing belum dapat ditentukan.')
+    raise Unavailable('ADB_NOT_AUTHORIZED: HP terlihat melalui mDNS tetapi koneksi ADB '
+                      'belum terotorisasi/terjangkau. '
+                      + (last_connect_failure or
+                          'Pairing ADB sekali mungkin diperlukan; izin KDE Connect berbeda.'))
 
 
 def visible(pid):
