@@ -245,3 +245,20 @@ followed by receipt reconciliation. Do not delete or reset the installer branch.
 
 Tests: `python3 tests/test-update-pc-worktree.py`. These operate only on
 temporary Git repositories and invoke the read-only preflight.
+
+## Centered terminal-style secure-launch fallback (12 November 2026)
+
+When the existing Howdy-first browser/app gate fails, `secure-launch`
+presents a small, centered, near-black Rofi password panel with monospace
+text and only `Face ID failed` and `Input password:`. The input is masked
+using `-password`; Esc cancels app opening. Rofi's `-theme-str` override is
+local to this prompt, not the ordinary launcher or desktop theme.
+
+Authentication is **unchanged**: face check via elevated
+`pamtester browser-auth "$USER"`; fallback verifies operator account
+`$USER` with `pamtester system-auth`. Despite the privileged face helper,
+the fallback does not verify the root-account password and should not be
+labeled as such. Guest shortcuts remain direct. This UI-only patch does not
+modify browser password stores, Secret Service, polkit, sudo, or system login.
+
+Runtime visual verification must occur in the actual Openbox X11 session.
