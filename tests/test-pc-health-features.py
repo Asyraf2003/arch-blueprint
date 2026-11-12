@@ -23,8 +23,7 @@ elif name=='bluetoothctl':
 elif name=='busctl':
     assert args[:2]==['--user','--auto-start=no']
     assert not any(x in args for x in ['Unlock','Lock','GetSecret','GetSecrets','CreateCollection'])
-    print('o "/org/freedesktop/secrets/collection/login"' if 'ReadAlias' in args else
-          'b true' if os.environ.get('KEYRING_LOCKED')=='1' else 'b false')
+    print('o "/"')
 elif name in ('sudo','bat'):
     raise SystemExit('FORBIDDEN: mutating/privileged initializer called')
 elif name=='ai':
@@ -44,20 +43,17 @@ else:
 
 
 class FeatureStatus(unittest.TestCase):
-    def run_health(self, broken='', malformed='', keyring_locked=False):
+    def run_health(self, broken='', malformed=''):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);bin_dir=root/'bin';bin_dir.mkdir()
             for name in ['systemctl','nmcli','bluetoothctl','busctl','sudo','bat','ai','kbd','malam','baca','fokus','audio','hotspot','vram','hp','ocr','cast']:
                 p=bin_dir/name;p.write_text(STUB);p.chmod(0o755)
             cfg=root/'.config/arch-blueprint';cfg.mkdir(parents=True)
             (cfg/'power-idle.conf').write_text('OFF_MINUTES=3\nSUSPEND_MINUTES=30\n')
-            dropin=root/'.config/systemd/user/gnome-keyring-daemon.service.d'
-            dropin.mkdir(parents=True)
-            (dropin/'10-blueprint-tpm.conf').write_text('ExecStart=%h/bin/.keyring/helper daemon\n')
             env=dict(os.environ,HOME=str(root),XDG_CONFIG_HOME=str(root/'.config'),
                      XDG_RUNTIME_DIR=str(root/'run'),DISPLAY=':99999',
                      PATH=str(bin_dir)+':/usr/bin',QUERY_LOG=str(root/'queries'),BROKEN=broken,MALFORMED=malformed,
-                     KEYRING_LOCKED='1' if keyring_locked else '0')
+                     )
             r=subprocess.run(['bash',str(SOURCE),'--features'],text=True,capture_output=True,env=env,timeout=20)
             calls=[json.loads(x) for x in (root/'queries').read_text().splitlines()]
             return r,calls
@@ -80,6 +76,13 @@ class FeatureStatus(unittest.TestCase):
         for name,args in calls:
             if name not in ('systemctl','nmcli','bluetoothctl','busctl'):
                 self.assertIn(args,([],['mic'],['kamera'],['speaker'],['bingkai'],['mata'],['teks']))
+
+    def test_package_manifest_does_not_reintroduce_keyring_or_remove_phone_capability(self):
+        manifest = (SOURCE.parent.parent/'packages/native.txt').read_text().splitlines()
+        self.assertNotIn('gnome-keyring', manifest)
+        self.assertNotIn('seahorse', manifest)
+        for name in ('kdeconnect', 'copyq', 'chromium'):
+            self.assertIn(name, manifest)
 
     def test_retired_keyring_is_not_queried_or_reported(self):
         r,calls=self.run_health()
