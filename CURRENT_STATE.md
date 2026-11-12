@@ -1076,3 +1076,15 @@ Until then:
 FIRST FRESH RECONSTRUCTION IN PROGRESS
 FINAL CLEAN RECONSTRUCTION PROOF PENDING
 ```
+
+- 12 Nov credential architecture decision: keep Howdy-first `secure-launch`,
+  one-line PAM password fallback for the operator account, KWallet/KIO/KDE
+  Connect/CopyQ, libsecret/GCR, TPM-backed SSH agent and NetworkManager
+  `proton-wg`. Remove GNOME Keyring, Seahorse and the official Proton CLI
+  dependency chain from desired intent. Browser launcher flags use the
+  `basic` store to avoid Secret Service creation prompts, accepting weaker
+  at-rest browser password/cookie-key protection; host migration first
+  backs up browser metadata and refuses unknown keyring data. The canonical
+  guarded one-time migration is `scripts/retire-gnome-keyring.sh`.
+  Repo changes alone do NOT prove packages were removed or that every app
+  remains popup-free after relogin.
