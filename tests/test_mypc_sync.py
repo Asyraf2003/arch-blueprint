@@ -90,7 +90,7 @@ class RealBisync(unittest.TestCase):
                 raise subprocess.CalledProcessError(1,args)
             return original(args,**kwargs)
         with patch.object(mypc,'run',side_effect=fail_archive):
-            with self.assertRaises(subprocess.CalledProcessError):self.sync()
+            with self.assertRaises(RuntimeError):self.sync()
         self.assertEqual((right/'second').read_text(),'retained remotely')
 
     def test_renames_both_directions_and_history_is_not_uploaded(self):
@@ -124,7 +124,7 @@ class RealBisync(unittest.TestCase):
         listings=list((self.state/'documents').glob('*.path1.lst'))
         self.assertEqual(len(listings),1)
         listings[0].write_text('broken fixture listing\n')
-        with self.assertRaises(subprocess.CalledProcessError):self.sync()
+        with self.assertRaises(RuntimeError):self.sync()
         self.assertEqual((right/'keep').read_text(),'keep')
 
     def test_dry_run_does_not_archive_or_propagate_local_delete(self):
@@ -206,7 +206,7 @@ class RealBisync(unittest.TestCase):
         left, right = self.home / 'documents', self.cloud / 'documents'
         (left / 'keep').write_text('local only')
         (right / mypc.MARKER).unlink()
-        with self.assertRaises(subprocess.CalledProcessError):
+        with self.assertRaises(RuntimeError):
             self.sync()
         self.assertEqual((left / 'keep').read_text(), 'local only')
         self.assertFalse((right / mypc.MARKER).exists())
