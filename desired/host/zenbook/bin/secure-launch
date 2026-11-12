@@ -35,12 +35,65 @@ if /usr/bin/sudo -n /usr/bin/pamtester browser-auth "$USER" authenticate </dev/n
   exec "${cmd[@]}"
 fi
 
-# Face gagal -> password user
+# Face failed: keep the same user-account PAM password fallback.
+# Render a focused terminal-like dialog; never expose the password in the UI.
 password="$(
   rofi -dmenu \
     -password \
-    -p "Password $USER" \
-    -mesg "Face authentication failed"
+    -p "Input password:" \
+    -mesg "Face ID failed" \
+    -theme-str '
+      * {
+        font: "monospace 13";
+        background-color: #0a0a0a;
+        text-color: #e8e8e8;
+        border-color: #3a3a3a;
+      }
+      window {
+        location: center;
+        anchor: center;
+        width: 480px;
+        padding: 20px;
+        border: 1px;
+        border-radius: 6px;
+        background-color: #0a0a0a;
+      }
+      mainbox {
+        children: [message, inputbar];
+        spacing: 12px;
+        padding: 0px;
+        background-color: transparent;
+      }
+      message {
+        padding: 0px;
+        background-color: transparent;
+      }
+      textbox {
+        text-color: #ff7777;
+        background-color: transparent;
+      }
+      inputbar {
+        children: [prompt, entry];
+        spacing: 10px;
+        padding: 0px;
+        background-color: transparent;
+      }
+      prompt {
+        text-color: #e8e8e8;
+        background-color: transparent;
+      }
+      entry {
+        text-color: #e8e8e8;
+        background-color: transparent;
+      }
+      listview {
+        enabled: false;
+      }
+      mode-switcher {
+        enabled: false;
+      }
+    ' \
+    </dev/null
 )" || exit 1
 
 [ -n "$password" ] || exit 1
