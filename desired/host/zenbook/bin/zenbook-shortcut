@@ -239,14 +239,14 @@ def toggle(domain):
         print(message); notify(message)
         return
     if domain=='hp':
-        # Wireless phone hub; USB scrcpy stays available via explicit hp on/off.
-        provider=shutil.which('kdeconnect-app')
-        if not provider:
-            raise Unavailable('KDE Connect belum tersedia; periksa paket kdeconnect.')
-        subprocess.Popen([provider], stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         start_new_session=True)
-        message='HP Wireless: panel KDE Connect dibuka'
+        # Screen mirroring, not KDE Connect's notification/clipboard hub.
+        # Reuse the existing owner-verified USB scrcpy lifecycle unchanged.
+        target=not any(states('hp'))
+        action='on' if target else 'off'
+        call(BIN/'hp', action, limit=40 if target else 20)
+        if states('hp') != [target]:
+            raise Unavailable('status mirroring Android belum sesuai setelah '+action+'.')
+        message='Layar HP '+('ON' if target else 'OFF')+' (USB)'
         print(message); notify(message)
         return
     if domain=='vpn':
