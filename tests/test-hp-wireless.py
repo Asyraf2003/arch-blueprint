@@ -99,7 +99,7 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
             self.fail('unexpected ADB operation: '+repr(args))
         with patch.dict(MODULE['select_trusted_wireless'].__globals__,
                         {'run_adb':adb, 'read_endpoint':lambda:None}):
-            with self.assertRaisesRegex(UNAVAILABLE, 'MDNS_NOT_FOUND'):
+            with self.assertRaisesRegex(UNAVAILABLE, 'SETUP_REQUIRED'):
                 MODULE['select_trusted_wireless'](timeout=0)
         self.assertEqual([x[0] for x in calls],['devices','mdns'])
 
