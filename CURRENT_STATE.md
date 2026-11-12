@@ -1078,3 +1078,5 @@ FINAL CLEAN RECONSTRUCTION PROOF PENDING
 ```
 
 - 12 Nov app-prompt decision (corrected operator instruction): preserve face-first `secure-launch` using `pamtester browser-auth` and its existing `$USER` Rofi password fallback. Only bypass Secret Service prompts from app password storage. Browser paths Brave/Chromium/WhatsApp in draft PR #387 switch `gnome-libsecret` to `basic`; Spotify's already-working per-app `basic` configuration was verified separately. Browser `basic` weakens password/cookie encryption and can make old libsecret-backed secrets inaccessible; do NOT deploy without profile backups and approval. No claim that auth, PAM, sudo, or polkit were changed.
+
+- 12 Nov Rofi fallback UX (PR #387 draft): after Howdy fails during `secure-launch`, Rofi shows a centered near-black monospace panel with `Face ID failed` above `Input password:`, a masked entry, no list; the existing PAM password check targets `$USER`, not root. Rofi flags/theme do not alter global theme. Not deployed or visually verified on Zenbook yet.
