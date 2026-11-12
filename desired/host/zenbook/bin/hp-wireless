@@ -164,8 +164,8 @@ def visible(pid):
 
 
 def ready(record):
-        # Visibility is proved by the worker on first frame. A minimized window
-    # is still an active session and must toggle OFF, not restart a capture.
+    # Visibility is proved by the worker on first frame. A minimized window
+    # is still active and must toggle OFF, not restart a capture.
     return bool(owner(record) and record.get('phase') == 'READY'
                 and same(record.get('child', {})))
 
