@@ -95,52 +95,43 @@ class OtherShortcutDomainTests(unittest.TestCase):
         self.assertEqual(output.getvalue().strip(), 'Fitur ditunda')
         self.assertEqual(messages, ['Fitur ditunda'])
 
-    def test_hp_shortcut_toggles_scrcpy_usb_screen(self):
-        for initial in (False, True):
-            with self.subTest(initial=initial):
-                state={'on': initial}
-                actions=[]
-                messages=[]
-                def observed(domain):
-                    self.assertEqual(domain, 'hp')
-                    return [state['on']]
+    def test_hp_shortcut_toggles_wireless_and_confirms_status(self):
+        for target in ('ON','OFF'):
+            with self.subTest(target=target):
+                calls=[]
+                notes=[]
                 def provider(*args, query=False, limit=None):
-                    self.assertEqual(Path(args[0]).name, 'hp')
-                    self.assertEqual(args[1], 'off' if initial else 'on')
-                    self.assertEqual(limit, 20 if initial else 40)
-                    actions.append(args[1])
-                    state['on']=not state['on']
-                    return 'HP=OFF' if initial else 'HP=ON (USB)'
-                with patch.dict(TOGGLE.__globals__, {'call':provider,
-                        'states':observed, 'notify':messages.append}):
-                    with contextlib.redirect_stdout(io.StringIO()) as output:
+                    self.assertEqual(Path(args[0]).name,'hp-wireless')
+                    calls.append((args[1], query, limit))
+                    return 'HP_WIRELESS='+target
+                with patch.dict(TOGGLE.__globals__, {
+                        'call': provider, 'notify':notes.append,
+                        'states':lambda domain:self.fail('USB state must not be read')}):
+                    with contextlib.redirect_stdout(io.StringIO()) as out:
                         TOGGLE('hp')
-                self.assertEqual(actions, ['off' if initial else 'on'])
-                expected='Layar HP '+('OFF' if initial else 'ON')+' (USB)'
-                self.assertEqual(messages, [expected])
-                self.assertEqual(output.getvalue().strip(), expected)
+                self.assertEqual(calls,[('toggle',False,45),('status',True,None)])
+                self.assertEqual(notes,['Layar HP '+target+' (Wi-Fi)'])
+                self.assertEqual(out.getvalue().strip(),notes[0])
 
-    def test_hp_shortcut_rejects_unverified_scrcpy(self):
+    def test_hp_shortcut_rejects_status_mismatch_without_notification(self):
         notes=[]
         with patch.dict(TOGGLE.__globals__, {
-                'call':lambda *args,**kwargs: 'HP=ON (USB)',
-                'states':lambda domain:[False],
+                'call':lambda *args,**kw:'HP_WIRELESS=ON' if args[1]=='toggle' else 'HP_WIRELESS=OFF',
                 'notify':notes.append}):
-            with self.assertRaisesRegex(UNAVAILABLE, 'mirroring Android belum sesuai'):
+            with self.assertRaisesRegex(UNAVAILABLE,'berbeda'):
                 TOGGLE('hp')
         self.assertEqual(notes, [])
 
-    def test_hp_shortcut_never_opens_kde_connect(self):
-        with patch.object(TOGGLE.__globals__['subprocess'], 'Popen') as spawn, \
-             patch.dict(TOGGLE.__globals__, {
-                'call':lambda *args,**kwargs:'HP=ON (USB)',
-                'states':lambda domain:[True],
-                'notify':lambda msg:None}):
+    def test_hp_shortcut_does_not_fallback_to_usb_or_kde(self):
+        calls=[]
+        def provider(*args, **kw):
+            calls.append(args)
+            return 'HP_WIRELESS=OFF'
+        with patch.dict(TOGGLE.__globals__, {
+                'call':provider, 'notify':lambda *_:None}):
             with contextlib.redirect_stdout(io.StringIO()):
-                # state ON triggers hp off, with a verification result ON mocked
-                with self.assertRaises(UNAVAILABLE):
-                    TOGGLE('hp')
-        spawn.assert_not_called()
+                TOGGLE('hp')
+        self.assertEqual([Path(args[0]).name for args in calls],['hp-wireless','hp-wireless'])
 
     def test_hotspot_key_only_toggles_without_terminal(self):
         for initial in (False, True):
