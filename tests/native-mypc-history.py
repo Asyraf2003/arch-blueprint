@@ -107,6 +107,32 @@ try:
     assert not (home/'documents/drive-renamed').exists() and 'drive-renamed' in names(trashed=True)
     assert any(p.read_text()=='drive edit' for p in (home/'.history/mypc/documents').glob('*/local/drive-renamed'))
     report['checks'].append('drive_delete_stays_in_trash_and_deletes_local_counterpart')
+    # All user files may be removed in one pass; the hidden access marker stays.
+    # Only isolated synthetic cloud paths under .history/.domain2-fixtures are used.
+    bulk = tuple(f'bulk-{number}' for number in range(7))
+    for number, item in enumerate(bulk):
+        (home/'documents'/item).write_text(f'local-bulk-{number}')
+    sync()
+    for item in bulk:
+        (home/'documents'/item).unlink()
+    expect_archive = False
+    sync()
+    assert not (set(bulk) & names())
+    for number, item in enumerate(bulk):
+        copies=list((home/'.history/mypc/documents').glob(f'*/drive/{item}'))
+        assert any(p.read_text()==f'local-bulk-{number}' for p in copies)
+    report['checks'].append('full_local_delete_archived_before_drive_propagation')
+    for number, item in enumerate(bulk):
+        (home/'documents'/item).write_text(f'drive-bulk-{number}')
+    sync()
+    for item in bulk:
+        command(['rclone','deletefile',remote('documents/'+item),'--drive-use-trash=true'])
+    sync()
+    for number,item in enumerate(bulk):
+        assert not (home/'documents'/item).exists()
+        copies=list((home/'.history/mypc/documents').glob(f'*/local/{item}'))
+        assert any(p.read_text()==f'drive-bulk-{number}' for p in copies)
+    report['checks'].append('full_drive_delete_archived_before_local_propagation')
     assert '.history' not in names()
     report['checks'].append('local_history_outside_synced_folder')
     mypc.remote_ready(config)
