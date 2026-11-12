@@ -42,7 +42,6 @@ gimp
 git
 github-cli
 gnome-clocks
-gnome-keyring
 gnome-sound-recorder
 go
 go-tools
@@ -125,7 +124,6 @@ rofimoji
 satty
 sbctl
 scrcpy
-seahorse
 simple-scan
 socat
 speedtest-cli
