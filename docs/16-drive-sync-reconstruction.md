@@ -33,7 +33,7 @@ archives and other roots are not moved, merged, renamed or erased.
 `~/.local/bin/mypc-sync`. The existing `drive-sync.service`, `drive-sync.timer`
 and `ds` interface remain the lifecycle boundary; the service now runs as the
 operator, without root. Native systemd owns scheduling. The existing one-minute
-timer and PC/session on/off policy are preserved. A recursive inotify watcher
+timer is preserved. The later 12 November operator decision supersedes the PC-mode on/off coupling: MYPC sync runs in both AI and default; other automatic owners, including Vaultwarden backups, remain mode-controlled. A recursive inotify watcher
 additionally requests sync after about5 quiet seconds of local file changes;
 Drive-origin changes are discovered by the one-minute timer. Transfer duration
 and provider latency still apply. `inotify-tools` is a native dependency.
@@ -241,3 +241,15 @@ only the prior active units. Do not run `mypc-sync init`, clear any rclone
 listings or force a resync. A native test deleting all synthetic user files
 in both directions and verifying `.history` is the release gate before
 enabling automatic retries against the real seven pairs.
+
+## PC-mode independence (later 12 November 2026 decision)
+
+`pc` starts `drive-sync.timer` in both `ai` and `default` modes without
+changing the Vaultwarden backup policy. The seven local directories remain
+available offline and reconcile over Google Drive after connectivity returns.
+The existing one-minute polling and five-second local-event debounce remain;
+neither guarantees instant remote visibility. Manual `ds off` is still
+available for maintenance, but starting PC-mode setup again reenables sync.
+Deploy the reviewed `pc` and MYPC helper together only after the real-rclone CI
+and isolated native Google Drive archive/trash fixture pass. Never reinitialize,
+clear historical listings, or force resync established production pairs.
