@@ -119,7 +119,7 @@ def work_mode(enabled):
     actions=[('wallpaper',lambda:call(BIN/'wp','on' if enabled else 'off')),
              ('Night Light',lambda:call(BIN/'malam','auto' if enabled else 'off')),
              ('idle',lambda:call(BIN/'bat','.3' if enabled else '.1','..30' if enabled else '..10')),
-             ('Drive Sync',lambda:sync_mode(enabled)),
+             ('Drive Sync',lambda:sync_mode(True)),  # local-first MYPC independent of PC/AI mode
              ('Smart Wi-Fi',lambda:smart_wifi(enabled)),
              ('TaskFirst',lambda:automatic_unit('blueprint-taskfirst.service',enabled)),
              ('backup otomatis',lambda:automatic_unit('vaultwarden-backup.path',enabled))]
@@ -127,8 +127,8 @@ def work_mode(enabled):
         try:action()
         except Exception as exc:errors.append(label+': '+str(exc))
     if errors:raise Unavailable('mode kerja belum lengkap; '+'; '.join(errors))
-    print('MODE_HARIAN=ON | wp ON, malam AUTO, sync/Smart Wi-Fi/TaskFirst/backup otomatis ON; idle 3/30 menit' if enabled else
-          'MODE_KERJA=ON | wp/malam/sync/Smart Wi-Fi/TaskFirst/backup otomatis OFF; idle 1/10 menit')
+    print('MODE_HARIAN=ON | wp ON, malam AUTO, MYPC sync ON, Smart Wi-Fi/TaskFirst/backup otomatis ON; idle 3/30 menit' if enabled else
+          'MODE_KERJA=ON | MYPC sync ON; wp/malam/Smart Wi-Fi/TaskFirst/backup otomatis OFF; idle 1/10 menit')
 
 def pulse(kind):return json.loads(call('pactl','-f','json','list',kind))
 
@@ -344,7 +344,7 @@ def show_status():
             if failed:gaps.append(line)
     print('Awal mode AI : keyboard AUTO; Camera AI sesuai pemakai (blur ON); efek AI manual OFF; tuning OEM ON.')
     if selected=='off':print('Otomatis kritikal OFF; fitur individual tetap boleh dinyalakan manual.')
-    print('SUPER + Copilot : berganti mode harian AI / mode kerja non-AI\nMode kerja : otomatisasi tambahan OFF, idle 1/10 menit, tuning OEM tetap ON\nMode harian : otomatisasi normal ON, idle 3/30 menit, efek AI manual OFF\nMode tersimpan melewati startx/reboot; tanpa marker bawaan AI.\nBackup manual tetap tersedia; Wi-Fi/native audio/gesture/SSH/Tailscale/Vaultwarden tetap.\nFitur lainnya : pc-health --features')
+    print('SUPER + Copilot : berganti mode harian AI / mode kerja non-AI\nMode kerja : MYPC sync ON; AI/backup otomatis lain OFF, idle 1/10 menit, tuning OEM tetap ON\nMode harian : MYPC sync ON; AI/backup otomatis lain ON, idle 3/30 menit, efek AI manual OFF\nMode tersimpan melewati startx/reboot; tanpa marker bawaan AI.\nBackup manual tetap tersedia; Wi-Fi/native audio/gesture/SSH/Tailscale/Vaultwarden tetap.\nFitur lainnya : pc-health --features')
     if gaps:raise Unavailable('status belum lengkap; lihat rincian di atas.')
 
 def default_mode(announce=True):
