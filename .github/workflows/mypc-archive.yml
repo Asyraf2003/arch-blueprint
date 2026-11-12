@@ -4,12 +4,14 @@ on:
     paths:
       - desired/host/zenbook/drive-sync/mypc-sync
       - tests/test_mypc_sync.py
+      - tests/native-mypc-history.py
       - .github/workflows/mypc-archive.yml
   push:
     branches: [main]
     paths:
       - desired/host/zenbook/drive-sync/mypc-sync
       - tests/test_mypc_sync.py
+      - tests/native-mypc-history.py
       - .github/workflows/mypc-archive.yml
 permissions:
   contents: read
@@ -33,6 +35,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m py_compile desired/host/zenbook/drive-sync/mypc-sync tests/test_mypc_sync.py
+          python3 -m py_compile desired/host/zenbook/drive-sync/mypc-sync tests/test_mypc_sync.py tests/native-mypc-history.py
           python3 -m unittest discover -s tests -p test_mypc_sync.py -v
           git diff --check
