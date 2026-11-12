@@ -131,12 +131,17 @@ class BaselineTests(unittest.TestCase):
             with patch.object(os, 'geteuid', return_value=0), self.assertRaisesRegex(RuntimeError, 'local TTY'):
                 session.main()
 
-    def test_shared_launcher_keeps_operator_auth_and_uses_real_identity(self):
+    def test_shared_launcher_avoids_extra_auth_and_libsecret_for_all_users(self):
         text = (manage.HOST / 'bin/secure-launch').read_text()
-        self.assertIn('$(id -un) == guest', text)
         self.assertIn('--use-angle=vulkan', text)
-        self.assertIn('/usr/bin/sudo -n /usr/bin/pamtester browser-auth', text)
-        self.assertLess(text.index('$(id -un) == guest'), text.index('# Face first'))
+        self.assertEqual(text.count('--password-store=basic'), 3)
+        self.assertNotIn('--password-store=gnome-libsecret', text)
+        self.assertNotIn('pamtester', text)
+        self.assertNotIn('rofi -dmenu', text)
+        self.assertNotIn('sudo -n', text)
+        self.assertIn('exec "${cmd[@]}"', text)
+        for app in ('brave', 'chromium', 'telegram', 'whatsapp', 'chatgpt'):
+            self.assertIn(f'  {app})', text)
 
     def test_password_gate_preserves_owner_password_and_root_rotation(self):
         text = 'account required pam_unix.so\n-password [success=1 default=ignore] pam_systemd_home.so\npassword required pam_unix.so\n'
