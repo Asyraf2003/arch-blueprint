@@ -381,11 +381,20 @@ def stop(native, store, state):
         state.update(phase='OFF', ifindex=None); store.save(state)
 
 
-def start(native, store, state, ask=prompt):
+def start(native, store, state, ask=prompt, reuse=False):
     conn = native.profile(state)
+    if reuse and (not state or conn is None or state.get('phase') not in ('ON', 'OFF')):
+        raise Unavailable('Hotspot belum dikonfigurasi; jalankan hotspot on lewat CLI lebih dahulu.')
     uplink = native.uplink()
     name, password = native.credentials(conn)
-    new_name, new_password = ask(name, password); valid_credentials(new_name, new_password)
+    if reuse:
+        # Hotkey only reuses the authorized profile; no prompt or config writes.
+        if (state['band'], state['channel']) != (uplink['band'], uplink['channel']):
+            raise Unavailable('Kanal Wi-Fi berubah; sesuaikan lewat hotspot on di CLI.')
+        new_name, new_password = name, password
+    else:
+        new_name, new_password = ask(name, password)
+    valid_credentials(new_name, new_password)
     if state and owned(native, state) and native.active(state):
         if (new_name, new_password, uplink['band'], uplink['channel']) == (name, password, state['band'], state['channel']):
             try:
@@ -404,7 +413,8 @@ def start(native, store, state, ask=prompt):
                      mac='02:'+':'.join(f'{n:02x}' for n in secrets.token_bytes(5)), phase='PREPARED')
         store.save(state)
     try:
-        native.configure(conn, state, new_name, new_password, uplink['band'], uplink['channel'])
+        if not reuse:
+            native.configure(conn, state, new_name, new_password, uplink['band'], uplink['channel'])
         if native.uplink() != uplink:
             raise Unavailable('uplink berubah sebelum AP dibuat; tidak memaksakan aktivasi.')
         state.update(phase='CREATING', boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
@@ -425,7 +435,7 @@ def start(native, store, state, ask=prompt):
 
 
 def run(args):
-    if args not in ([], ['on'], ['off']):
+    if args not in ([], ['on'], ['off'], ['_shortcut_on']):
         print('hotspot on | hotspot off; tanpa argumen: keadaan dan petunjuk.'); return 2
     store = Store(); native = Native()
     if not args:
@@ -444,7 +454,8 @@ def run(args):
         if args == ['off']:
             stop(native, store, state); print('HOTSPOT=OFF')
         else:
-            start(native, store, state); print('HOTSPOT=ON (AP aktif; internet perangkat klien perlu diuji)')
+            start(native, store, state, reuse=args==['_shortcut_on'])
+            print('HOTSPOT=ON (AP aktif; internet perangkat klien perlu diuji)')
     return 0
 
 
