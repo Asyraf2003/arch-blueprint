@@ -232,6 +232,11 @@ def states(domain):
 
 
 def toggle(domain):
+    if domain=='teks':
+        # Feature deferred by operator; never start or change the captions provider.
+        message='Fitur ditunda'
+        print(message); notify(message)
+        return
     if domain=='vpn':
         result=call(BIN/'vpn','toggle',limit=140)
         values=re.findall(r'^VPN=(ON|OFF)$',result,re.M)
