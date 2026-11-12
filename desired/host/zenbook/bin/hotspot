@@ -98,7 +98,7 @@ def wired_channel(caps, band):
     if band != 'a':
         raise Unavailable('band tidak dikenal.')
     # Choose the first non-DFS, active-AP-capable 5 GHz channel.
-    for match in re.finditer(r'(?m)^\\s*\\*\\s*(\\d+(?:\\.\\d+)?) MHz \\[(\\d+)\\]', caps):
+    for match in re.finditer(r'(?m)^\s*\*\s*(\d+(?:\.\d+)?) MHz \[(\d+)\]', caps):
         frequency = float(match[1])
         if 5000 < frequency < 5900:
             try:
@@ -515,7 +515,7 @@ def run(args):
         if native.interface() is not None and not active:
             raise Unavailable('antarmuka AP ada tetapi profil tidak aktif; jalankan hotspot off untuk cleanup.')
         if active:
-            native.verify(state, native.uplink())
+            native.verify(state, native.uplink(state['band']))
         print('HOTSPOT='+('ON' if active else 'OFF'))
         if conn: print('NAMA='+bytes(conn.get_setting_wireless().get_ssid().get_data()).decode())
         if state and state.get('band') in ('bg','a'):
