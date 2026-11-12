@@ -104,6 +104,14 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
                 MODULE['main'](['status'])
         self.assertEqual(out.getvalue().strip(),'HP_WIRELESS=OFF')
 
+    def test_minimized_active_window_still_counts_as_on(self):
+        record = {'phase':'READY','child':{'pid':234, 'start':'5'}}
+        with patch.dict(MODULE['ready'].__globals__, {
+                'owner':lambda rec:True,
+                'same':lambda rec:True,
+                'visible':lambda pid:self.fail('must not require a visible window for active status')}):
+            self.assertTrue(MODULE['ready'](record))
+
     def test_mirroring_preserves_original_usb_and_requests_screen_off(self):
         text=SOURCE.read_text()
         self.assertIn("'--serial=' + serial",text)
