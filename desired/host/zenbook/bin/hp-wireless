@@ -103,7 +103,8 @@ def endpoint(value):
         return False
     try:
         address = ipaddress.ip_address(match[1])
-        return address.is_private and 1 <= int(match[2]) <= 65535
+        return (address.is_private and not address.is_loopback and
+                not address.is_unspecified and 1 <= int(match[2]) <= 65535)
     except ValueError:
         return False
 
@@ -163,9 +164,10 @@ def visible(pid):
 
 
 def ready(record):
+        # Visibility is proved by the worker on first frame. A minimized window
+    # is still an active session and must toggle OFF, not restart a capture.
     return bool(owner(record) and record.get('phase') == 'READY'
-                and same(record.get('child', {}))
-                and visible(record['child']['pid']))
+                and same(record.get('child', {})))
 
 
 def worker(root, token):
@@ -290,6 +292,9 @@ def main(args):
             if process.poll() is not None:
                 raise Unavailable(rec.get('reason', 'worker wireless berhenti.'))
             time.sleep(.1)
+        rec = read(root)
+        if rec.get('token') == token:
+            stop_owned(rec)
         raise Unavailable('startup mirroring wireless timeout.')
 
 
