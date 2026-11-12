@@ -30,8 +30,12 @@ pairing, root/remount/reboot, wireless discovery or recording command is issued.
 The initial viewing budget is longest edge1600px, at most30fps, zero added video
 buffer. Aspect ratio remains native. `--no-audio` preserves phone audio; this is
 not audio forwarding. Clipboard auto-sync is disabled; explicit native clipboard
-shortcuts remain available. No phone screen-off/stay-awake/screensaver policy is
-changed. A visible X11 window with the exact title and launched scrcpy PID is
+shortcuts remain available. For PC-centric use, scrcpy starts with
+`--turn-screen-off` so the physical Android panel stays dark while the
+mirroring window remains interactive. No persistent Android screen setting
+is changed; `--stay-awake` remains disabled. Device/OEM behavior still needs
+real-device verification. A visible X11 window with the exact title and
+launched scrcpy PID is
 required before ON is acknowledged. Native scrcpy creates its video window
 hidden and shows it after the first video frame; see upstream v5.0.1 `screen.c`
 below. X search explicitly combines all criteria. The additional legacy
