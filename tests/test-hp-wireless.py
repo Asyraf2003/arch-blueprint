@@ -92,9 +92,55 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
                 return 'List of discovered mdns services\n'
             self.fail('unexpected ADB operation: '+repr(args))
         with patch.dict(MODULE['select_trusted_wireless'].__globals__,run_adb=adb):
-            with self.assertRaisesRegex(UNAVAILABLE, 'otorisasi'):
-                MODULE['select_trusted_wireless']()
+            with self.assertRaisesRegex(UNAVAILABLE, 'MDNS_NOT_FOUND'):
+                MODULE['select_trusted_wireless'](timeout=0)
         self.assertEqual([x[0] for x in calls],['devices','mdns'])
+
+    def test_delayed_mdns_discovery_during_adb_startup(self):
+        times=[0.0]
+        browses=[0]
+        connected=[False]
+        calls=[]
+        target='192.168.1.42:37815'
+        def adb(*args):
+            calls.append(args)
+            if args==('devices','-l'):
+                return target+' device\\n' if connected[0] else 'List of devices attached\\n'
+            if args==('mdns','services'):
+                browses[0]+=1
+                return ('adb-C _adb-tls-connect._tcp '+target+'\\n'
+                        if browses[0]>=3 else 'List of discovered mdns services\\n')
+            if args==('connect',target):
+                connected[0]=True
+                return 'connected'
+            if args==('-s',target,'get-state'):
+                return 'device\\n'
+            self.fail('unexpected ADB command: '+repr(args))
+        with patch.dict(MODULE['select_trusted_wireless'].__globals__,run_adb=adb):
+            serial=MODULE['select_trusted_wireless'](
+                timeout=2.0,
+                sleep=lambda seconds:times.__setitem__(0,times[0]+seconds),
+                clock=lambda:times[0])
+        self.assertEqual(serial,target)
+        self.assertEqual(browses[0],3)
+        self.assertEqual(calls.count(('connect',target)),1)
+
+    def test_discovered_but_unpaired_is_not_reported_as_debugging_off(self):
+        calls=[]
+        target='192.168.1.42:37815'
+        def adb(*args):
+            calls.append(args)
+            if args==('devices','-l'):
+                return 'List of devices attached\\n'
+            if args==('mdns','services'):
+                return 'adb-C _adb-tls-connect._tcp '+target+'\\n'
+            if args==('connect',target):
+                raise UNAVAILABLE('ADB failed to authenticate')
+            self.fail('unexpected ADB command: '+repr(args))
+        with patch.dict(MODULE['select_trusted_wireless'].__globals__,run_adb=adb):
+            with self.assertRaisesRegex(UNAVAILABLE,'ADB_NOT_AUTHORIZED'):
+                MODULE['select_trusted_wireless'](timeout=0)
+        self.assertEqual(calls.count(('connect',target)),1)
 
     def test_status_without_runtime_never_contacts_phone(self):
         with patch.dict(MODULE['main'].__globals__,{
