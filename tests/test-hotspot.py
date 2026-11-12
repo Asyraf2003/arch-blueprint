@@ -146,6 +146,25 @@ class Hotspot(unittest.TestCase):
         self.assertEqual(result['phase'], 'ON')
         self.assertEqual(self.native.changes, ['verify'])
 
+    def test_terminal_hotspot_without_args_opens_wizard(self):
+        with patch.object(sys.stdin,'isatty',return_value=True), \
+                patch.object(h,'Native') as native, patch.object(h,'Store') as store, \
+                patch.object(h,'setup') as wizard:
+            store.return_value.load.return_value = None
+            self.assertEqual(h.run([]), 0)
+        wizard.assert_called_once_with(native.return_value,store.return_value,None)
+
+    def test_noninteractive_hotspot_without_args_is_status(self):
+        with patch.object(sys.stdin,'isatty',return_value=False), \
+                patch.object(h,'Native') as native, patch.object(h,'Store') as store, \
+                patch.object(h,'setup') as wizard, patch('builtins.print') as output:
+            store.return_value.load.return_value = None
+            native.return_value.profile.return_value = None
+            native.return_value.interface.return_value = None
+            self.assertEqual(h.run([]), 0)
+        wizard.assert_not_called()
+        self.assertTrue(any(c.args[0]=='HOTSPOT=OFF' for c in output.call_args_list))
+
     def test_cli_setup_creates_profile_without_activating_radio(self):
         def chosen(name, password):
             self.assertEqual(name, 'zenbook')
