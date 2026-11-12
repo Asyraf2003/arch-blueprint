@@ -272,9 +272,8 @@ def toggle(domain):
     for command in GROUPS[domain]:
         try:
             if domain=='hotspot' and target:
-                # Existing ON needs a terminal for saved/new credentials. Its
-                # own lock and readback remain authoritative; no secret argv.
-                call('alacritty','-e',BIN/'hotspot','on')
+                # Shortcut reuses CLI-provisioned settings; never prompts or rewrites credentials.
+                call(BIN/'hotspot','_shortcut_on',limit=95)
             elif domain=='sync':
                 # MYPC installs ds under ~/.local/bin, not the shared ~/bin.
                 call(Path.home()/'.local/bin/ds',action)
