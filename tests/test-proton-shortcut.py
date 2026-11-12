@@ -95,6 +95,29 @@ class OtherShortcutDomainTests(unittest.TestCase):
         self.assertEqual(output.getvalue().strip(), 'Fitur ditunda')
         self.assertEqual(messages, ['Fitur ditunda'])
 
+    def test_hp_opens_wireless_hub_without_usb(self):
+        messages=[]
+        with patch.object(TOGGLE.__globals__['shutil'], 'which', return_value='/usr/bin/kdeconnect-app') as which, \
+                patch.object(TOGGLE.__globals__['subprocess'], 'Popen') as spawn, \
+                patch.dict(TOGGLE.__globals__, {
+                    'call': lambda *a, **kw: self.fail('USB/provider must not run'),
+                    'states': lambda *a: self.fail('USB state must not be queried'),
+                    'notify': messages.append}):
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                TOGGLE('hp')
+        which.assert_called_once_with('kdeconnect-app')
+        self.assertEqual(spawn.call_args.args[0], ['/usr/bin/kdeconnect-app'])
+        self.assertTrue(spawn.call_args.kwargs['start_new_session'])
+        self.assertIn('HP Wireless', output.getvalue())
+        self.assertEqual(messages, ['HP Wireless: panel KDE Connect dibuka'])
+
+    def test_hp_refuses_missing_wireless_provider(self):
+        with patch.object(TOGGLE.__globals__['shutil'], 'which', return_value=None), \
+                patch.object(TOGGLE.__globals__['subprocess'], 'Popen') as spawn:
+            with self.assertRaisesRegex(UNAVAILABLE, 'KDE Connect'):
+                TOGGLE('hp')
+        spawn.assert_not_called()
+
     def test_server_uses_maria_start_stop(self):
         for initial in (False, True):
             with self.subTest(initial=initial):
