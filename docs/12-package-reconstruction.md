@@ -414,3 +414,16 @@ silently downgraded. Build directories remain in the user's ordinary
 package files retain pacman's ownership. Models and private runtime state are
 not source package substitutes. VTD data is unmodified public AMD validation
 material, not firmware and not a proprietary OEM evidence export.
+
+## Retired credential packages (12 November 2026)
+
+The package lists and historical baseline in the earlier sections reflect
+their observation dates. The active Zenbook native desired manifest now
+explicitly excludes `gnome-keyring` and `seahorse`; the host retirement
+procedure also removes `proton-vpn-cli`, `proton-vpn-daemon` and
+`python-proton-keyring-linux`. The retained WireGuard connection `proton-wg`
+is NetworkManager-owned, not Proton CLI-owned. Retain KWallet and KIO as
+package dependencies of KDE Connect, CopyQ/qtkeychain, libsecret, GCR,
+Howdy/PAM, and the separate TPM-backed SSH agent. Avoid recursive pacman
+removal: `pacman -R` targets only the known removable packages.
+See `scripts/retire-gnome-keyring.sh` for guarded migration.
