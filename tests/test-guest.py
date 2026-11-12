@@ -156,7 +156,8 @@ class BaselineTests(unittest.TestCase):
         self.assertNotIn('children: [message, inputbar]', text)
         self.assertIn('expand: false;', text)
         self.assertIn('</dev/null', text)
-        self.assertIn('--password-store=gnome-libsecret', text)
+        self.assertEqual(text.count('--password-store=basic'), 3)
+        self.assertNotIn('--password-store=gnome-libsecret', text)
         self.assertLess(text.index('pamtester browser-auth'), text.index('rofi -dmenu'))
 
     def test_password_gate_preserves_owner_password_and_root_rotation(self):
