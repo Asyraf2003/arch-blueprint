@@ -184,8 +184,13 @@ class OtherShortcutDomainTests(unittest.TestCase):
 
     def test_mod3_startup_uses_real_keycode(self):
         script = (REPO / 'desired/host/zenbook/openbox/autostart-shared').read_text()
-        self.assertIn("add mod3 = XF86Assistant", script)
-        self.assertIn('0xc9', script)
+        self.assertIn('xmodmap -pke', script)
+        self.assertIn('$2 == "201"', script)
+        self.assertIn('"XF86TouchpadOff"', script)
+        self.assertIn('"XF86Assistant"', script)
+        self.assertIn('xmodmap -e "add mod3 = $copilot_keysym"', script)
+        self.assertIn('\\(0xc9\\)', script)
+        self.assertNotIn("add mod3 = XF86Assistant'", script)
         self.assertNotIn("add mod3 = F23", script)
 
 if __name__ == '__main__':
