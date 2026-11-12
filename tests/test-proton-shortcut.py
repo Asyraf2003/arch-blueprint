@@ -84,6 +84,17 @@ class ProtonShortcutTests(unittest.TestCase):
 
 
 class OtherShortcutDomainTests(unittest.TestCase):
+    def test_teks_is_notification_only(self):
+        messages=[]
+        with patch.dict(TOGGLE.__globals__, {
+                'call': lambda *a, **k: self.fail('provider must not run'),
+                'states': lambda *a: self.fail('state must not be queried'),
+                'notify': messages.append}):
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                TOGGLE('teks')
+        self.assertEqual(output.getvalue().strip(), 'Fitur ditunda')
+        self.assertEqual(messages, ['Fitur ditunda'])
+
     def test_server_uses_maria_start_stop(self):
         for initial in (False, True):
             with self.subTest(initial=initial):
