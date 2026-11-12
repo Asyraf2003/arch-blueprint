@@ -364,7 +364,7 @@
   </keybind>
 
   <keybind key="W-s">
-    <action name="Execute"><command>spotify-launcher</command></action>
+    <action name="Execute"><command>~/.local/bin/secure-launch spotify</command></action>
   </keybind>
 
   <keybind key="W-t">
