@@ -449,7 +449,7 @@ def start(native, store, state, ask=prompt, reuse=False):
     try:
         if not reuse:
             native.configure(conn, state, new_name, new_password, uplink['band'], uplink['channel'])
-        if native.uplink() != uplink:
+        if native.uplink(state['band'] if state else None) != uplink:
             raise Unavailable('uplink berubah sebelum AP dibuat; tidak memaksakan aktivasi.')
         state.update(phase='CREATING', boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
                      phy=uplink['phy'], band=uplink['band'], channel=uplink['channel'], ifindex=None)
