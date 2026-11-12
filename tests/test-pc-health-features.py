@@ -81,15 +81,12 @@ class FeatureStatus(unittest.TestCase):
             if name not in ('systemctl','nmcli','bluetoothctl','busctl'):
                 self.assertIn(args,([],['mic'],['kamera'],['speaker'],['bingkai'],['mata'],['teks']))
 
-    def test_keyring_reports_actual_lock_without_unlock_or_secret_access(self):
+    def test_retired_keyring_is_not_queried_or_reported(self):
         r,calls=self.run_health()
-        self.assertIn('Keyring : AUTO | vault=UNLOCKED',r.stdout)
-        r,calls=self.run_health(keyring_locked=True)
-        self.assertIn('Keyring : AUTO | vault=LOCKED',r.stdout)
-        for name,args in calls:
-            if name=='busctl':
-                self.assertIn('--auto-start=no',args)
-                self.assertTrue('ReadAlias' in args or 'Locked' in args)
+        self.assertNotIn('Keyring :',r.stdout)
+        self.assertNotIn('busctl',[name for name,args in calls])
+        self.assertIn('IR/Howdy',r.stdout)
+
 
     def test_stale_provider_reports_reason_and_continues(self):
         r,calls=self.run_health(broken='kbd')
