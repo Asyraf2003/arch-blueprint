@@ -42,8 +42,8 @@ class ProtonShortcutTests(unittest.TestCase):
         self.assertEqual([x[0] for x in events], ['toggle', 'status'])
         self.assertEqual(events[0][2], 140)
         self.assertTrue(events[1][1])
-        self.assertEqual(result.getvalue().strip(), 'Proton VPN '+('ON' if expected else 'OFF'))
-        self.assertEqual(notes, ['Proton VPN '+('ON' if expected else 'OFF')])
+        self.assertEqual(result.getvalue().strip(), 'VPN '+('ON' if expected else 'OFF'))
+        self.assertEqual(notes, ['VPN '+('ON' if expected else 'OFF')])
 
     def test_connect_from_off(self):
         self.check_toggle(False, True)
@@ -81,6 +81,55 @@ class ProtonShortcutTests(unittest.TestCase):
                 TOGGLE('vpn')
         self.assertEqual(notes, [])
 
+
+
+class OtherShortcutDomainTests(unittest.TestCase):
+    def test_server_uses_maria_start_stop(self):
+        for initial in (False, True):
+            with self.subTest(initial=initial):
+                state = {'on': initial}
+                calls = []
+                messages = []
+                def mock(*args, query=False, limit=None):
+                    calls.append(args)
+                    self.assertEqual(Path(args[0]).name, 'maria')
+                    self.assertEqual(args[1], 'stop' if initial else 'start')
+                    state['on'] = not initial
+                    return 'STACK_STOP=PASS' if initial else 'STACK_START=PASS'
+                def observed(domain):
+                    self.assertEqual(domain, 'server')
+                    return [state['on']]
+                with patch.dict(TOGGLE.__globals__, {'call': mock,
+                        'states': observed, 'notify': messages.append}):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        TOGGLE('server')
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(messages, ['Server web '+('OFF' if initial else 'ON')])
+
+    def test_sync_uses_mypc_installed_path(self):
+        for initial in (False, True):
+            with self.subTest(initial=initial):
+                state = {'on': initial}
+                messages = []
+                def mock(*args, query=False, limit=None):
+                    self.assertEqual(args[0], Path.home()/'.local/bin/ds')
+                    self.assertEqual(args[1], 'off' if initial else 'on')
+                    state['on'] = not initial
+                    return 'Drive Sync: OFF' if initial else 'Drive Sync: ON'
+                def observed(domain):
+                    self.assertEqual(domain, 'sync')
+                    return [state['on']]
+                with patch.dict(TOGGLE.__globals__, {'call': mock,
+                        'states': observed, 'notify': messages.append}):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        TOGGLE('sync')
+                self.assertEqual(messages, ['Drive Sync '+('OFF' if initial else 'ON')])
+
+    def test_mod3_startup_uses_real_keycode(self):
+        script = (REPO / 'desired/host/zenbook/openbox/autostart-shared').read_text()
+        self.assertIn("add mod3 = XF86Assistant", script)
+        self.assertIn('0xc9', script)
+        self.assertNotIn("add mod3 = F23", script)
 
 if __name__ == '__main__':
     unittest.main()
