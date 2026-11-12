@@ -48,7 +48,7 @@ def bisync_command(local, remote, state, backups, stamp, initial=False, dry=Fals
             '--workdir', str(state), '--check-access', '--check-filename', MARKER,
             '--resilient', '--recover', '--max-lock', '2m',
             '--conflict-resolve', 'newer', '--conflict-loser', 'num',
-            '--max-delete', '50', '--create-empty-src-dirs', '--drive-skip-gdocs',
+            '--max-delete', '100', '--create-empty-src-dirs', '--drive-skip-gdocs',
             '--backup-dir1', str(backups / stamp / 'local'), '--drive-use-trash=true',
             '--stats', '30s', '--stats-one-line', '--log-level', 'NOTICE']
     if initial:
@@ -58,65 +58,87 @@ def bisync_command(local, remote, state, backups, stamp, initial=False, dry=Fals
     return args
 
 
+def validate_local(home, name):
+    """Reject missing/unreadable paths independently, before touching a pair."""
+    local = home / name
+    if local.is_symlink() or not local.is_dir():
+        raise RuntimeError(f'folder lokal hilang/symlink: {local}; sinkronisasi ditahan.')
+    def unreadable(_):
+        raise RuntimeError(f'{name}: listing lokal tidak terbaca; sinkronisasi ditahan.')
+    for directory, dirs, files in os.walk(local, followlinks=False, onerror=unreadable):
+        if any((Path(directory) / item).is_symlink() for item in dirs + files):
+            raise RuntimeError(f'{name}: symlink lokal ditolak; sinkronisasi ditahan.')
+
+
+def synchronize_pair(home, state, name, initial=False, dry=False):
+    local = home / name
+    pair_state = state / name
+    private_dir(pair_state)
+    initialized = pair_state / 'initialized.json'
+    if initialized.exists():
+        try:
+            receipt = json.loads(initialized.read_text())
+        except (ValueError, OSError):
+            raise RuntimeError(f'{name}: receipt rusak; perlu review, bukan resync otomatis.') from None
+        if receipt != {'root_id': ROOT_ID, 'folder': name}:
+            raise RuntimeError(f'{name}: identitas state berbeda; tidak digunakan ulang.')
+    if initial and initialized.exists():
+        # Never automatically resync an established pair or hide a broken listing.
+        print(f'MYPC_{name}=ALREADY_INITIALIZED')
+        return
+    if not initial and not initialized.is_file():
+        raise RuntimeError(f'{name} belum diinisialisasi; jalankan mypc-sync init.')
+    if initial:
+        marker = local / MARKER
+        if marker.is_symlink():
+            raise RuntimeError(f'symlink refused: {marker}')
+        marker.touch(exist_ok=True)
+        run(['rclone', 'copyto', str(marker), f'MYPC:{name}/{MARKER}'])
+    elif not (local / MARKER).is_file() or (local / MARKER).is_symlink():
+        raise RuntimeError(f'access marker hilang: {local}; tidak dibuat ulang otomatis.')
+    backups = home / '.history/mypc' / name
+    private_dir(backups)
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
+    # Preserve the remote version before a local delete/overwrite is propagated.
+    # A failing/partial archive must never be followed by bisync for this pair.
+    archive = ['rclone', 'copy', f'MYPC:{name}', str(backups / stamp / 'drive'),
+               '--compare-dest', str(local), '--no-update-dir-modtime',
+               '--drive-skip-gdocs', '--log-level', 'NOTICE']
+    if dry:
+        archive += ['--dry-run']
+    run(archive)
+    # For remote-side deletes/overwrites, bisync's --backup-dir1 keeps the
+    # displaced local version in the same external .history tree.
+    run(bisync_command(local, f'MYPC:{name}', pair_state, backups, stamp,
+                       initial=initial, dry=dry))
+    if initial and not dry:
+        initialized.write_text(json.dumps({'root_id': ROOT_ID, 'folder': name}) + '\n')
+        initialized.chmod(0o600)
+    print(f'MYPC_{name}=' + ('DRY_RUN_PASS' if dry else 'PASS'))
+
+
 def synchronize(home, state, initial=False, dry=False):
-    # Every selected path must exist before any pair can propagate deletes.
-    for name in FOLDERS:
-        local = home / name
-        if local.is_symlink() or not local.is_dir():
-            raise RuntimeError(f'folder lokal hilang/symlink: {local}; sinkronisasi ditahan.')
-        # compare-dest must never treat a symlink target as a retained local copy.
-        def unreadable(_):
-            raise RuntimeError(f'{name}: listing lokal tidak terbaca; sinkronisasi ditahan.')
-        for directory, dirs, files in os.walk(local, followlinks=False, onerror=unreadable):
-            if any((Path(directory) / item).is_symlink() for item in dirs + files):
-                raise RuntimeError(f'{name}: symlink lokal ditolak; sinkronisasi ditahan.')
+    # Initial bootstrapping remains all-or-nothing preflight across seven pairs.
+    if initial:
+        for name in FOLDERS:
+            validate_local(home, name)
+    # An untrusted history root must halt everything before touching Drive.
     for path in (home / '.history', home / '.history/mypc'):
         private_dir(path)
+    failures = []
     for name in FOLDERS:
-        local = home / name
-        pair_state = state / name
-        private_dir(pair_state)
-        initialized = pair_state / 'initialized.json'
-        if initialized.exists():
-            try:
-                receipt = json.loads(initialized.read_text())
-            except (ValueError, OSError):
-                raise RuntimeError(f'{name}: receipt rusak; perlu review, bukan resync otomatis.') from None
-            if receipt != {'root_id': ROOT_ID, 'folder': name}:
-                raise RuntimeError(f'{name}: identitas state berbeda; tidak digunakan ulang.')
-        if initial and initialized.exists():
-            # Never automatically resync an established pair or hide a broken listing.
-            print(f'MYPC_{name}=ALREADY_INITIALIZED')
-            continue
-        if not initial and not initialized.is_file():
-            raise RuntimeError(f'{name} belum diinisialisasi; jalankan mypc-sync init.')
-        if initial:
-            marker = local / MARKER
-            if marker.is_symlink():
-                raise RuntimeError(f'symlink refused: {marker}')
-            marker.touch(exist_ok=True)
-            run(['rclone', 'copyto', str(marker), f'MYPC:{name}/{MARKER}'])
-        elif not (local / MARKER).is_file() or (local / MARKER).is_symlink():
-            raise RuntimeError(f'access marker hilang: {local}; tidak dibuat ulang otomatis.')
-        backups = home / '.history/mypc' / name
-        private_dir(backups)
-        stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
-        # A locally deleted file still has its last synchronized version on
-        # Drive. Retain it locally BEFORE bisync may delete that counterpart.
-        # Native compare-dest skips unchanged files; remote edits/new files are
-        # also retained. No custom bisync listing parser or pair reset is needed.
-        archive = ['rclone', 'copy', f'MYPC:{name}', str(backups / stamp / 'drive'),
-                   '--compare-dest', str(local), '--no-update-dir-modtime',
-                   '--drive-skip-gdocs', '--log-level', 'NOTICE']
-        if dry:
-            archive += ['--dry-run']
-        run(archive)
-        run(bisync_command(local, f'MYPC:{name}', pair_state, backups, stamp,
-                           initial=initial, dry=dry))
-        if initial and not dry:
-            initialized.write_text(json.dumps({'root_id': ROOT_ID, 'folder': name}) + '\n')
-            initialized.chmod(0o600)
-        print(f'MYPC_{name}=' + ('DRY_RUN_PASS' if dry else 'PASS'))
+        try:
+            if not initial:
+                validate_local(home, name)
+            synchronize_pair(home, state, name, initial=initial, dry=dry)
+        except (RuntimeError, subprocess.CalledProcessError, OSError) as exc:
+            if initial:
+                raise
+            failures.append(name)
+            print(f'MYPC_{name}=BLOCKED: {exc}', file=sys.stderr)
+            # Continue other independent folder pairs, never reset/reseed state.
+    if failures:
+        raise RuntimeError('pair(s) blocked: ' + ', '.join(failures))
 
 
 def main():
