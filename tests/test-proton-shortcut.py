@@ -95,27 +95,51 @@ class OtherShortcutDomainTests(unittest.TestCase):
         self.assertEqual(output.getvalue().strip(), 'Fitur ditunda')
         self.assertEqual(messages, ['Fitur ditunda'])
 
-    def test_hp_opens_wireless_hub_without_usb(self):
-        messages=[]
-        with patch.object(TOGGLE.__globals__['shutil'], 'which', return_value='/usr/bin/kdeconnect-app') as which, \
-                patch.object(TOGGLE.__globals__['subprocess'], 'Popen') as spawn, \
-                patch.dict(TOGGLE.__globals__, {
-                    'call': lambda *a, **kw: self.fail('USB/provider must not run'),
-                    'states': lambda *a: self.fail('USB state must not be queried'),
-                    'notify': messages.append}):
-            with contextlib.redirect_stdout(io.StringIO()) as output:
-                TOGGLE('hp')
-        which.assert_called_once_with('kdeconnect-app')
-        self.assertEqual(spawn.call_args.args[0], ['/usr/bin/kdeconnect-app'])
-        self.assertTrue(spawn.call_args.kwargs['start_new_session'])
-        self.assertIn('HP Wireless', output.getvalue())
-        self.assertEqual(messages, ['HP Wireless: panel KDE Connect dibuka'])
+    def test_hp_shortcut_toggles_scrcpy_usb_screen(self):
+        for initial in (False, True):
+            with self.subTest(initial=initial):
+                state={'on': initial}
+                actions=[]
+                messages=[]
+                def observed(domain):
+                    self.assertEqual(domain, 'hp')
+                    return [state['on']]
+                def provider(*args, query=False, limit=None):
+                    self.assertEqual(Path(args[0]).name, 'hp')
+                    self.assertEqual(args[1], 'off' if initial else 'on')
+                    self.assertEqual(limit, 20 if initial else 40)
+                    actions.append(args[1])
+                    state['on']=not state['on']
+                    return 'HP=OFF' if initial else 'HP=ON (USB)'
+                with patch.dict(TOGGLE.__globals__, {'call':provider,
+                        'states':observed, 'notify':messages.append}):
+                    with contextlib.redirect_stdout(io.StringIO()) as output:
+                        TOGGLE('hp')
+                self.assertEqual(actions, ['off' if initial else 'on'])
+                expected='Layar HP '+('OFF' if initial else 'ON')+' (USB)'
+                self.assertEqual(messages, [expected])
+                self.assertEqual(output.getvalue().strip(), expected)
 
-    def test_hp_refuses_missing_wireless_provider(self):
-        with patch.object(TOGGLE.__globals__['shutil'], 'which', return_value=None), \
-                patch.object(TOGGLE.__globals__['subprocess'], 'Popen') as spawn:
-            with self.assertRaisesRegex(UNAVAILABLE, 'KDE Connect'):
+    def test_hp_shortcut_rejects_unverified_scrcpy(self):
+        notes=[]
+        with patch.dict(TOGGLE.__globals__, {
+                'call':lambda *args,**kwargs: 'HP=ON (USB)',
+                'states':lambda domain:[False],
+                'notify':notes.append}):
+            with self.assertRaisesRegex(UNAVAILABLE, 'mirroring Android belum sesuai'):
                 TOGGLE('hp')
+        self.assertEqual(notes, [])
+
+    def test_hp_shortcut_never_opens_kde_connect(self):
+        with patch.object(TOGGLE.__globals__['subprocess'], 'Popen') as spawn, \
+             patch.dict(TOGGLE.__globals__, {
+                'call':lambda *args,**kwargs:'HP=ON (USB)',
+                'states':lambda domain:[True],
+                'notify':lambda msg:None}):
+            with contextlib.redirect_stdout(io.StringIO()):
+                # state ON triggers hp off, with a verification result ON mocked
+                with self.assertRaises(UNAVAILABLE):
+                    TOGGLE('hp')
         spawn.assert_not_called()
 
     def test_hotspot_key_only_toggles_without_terminal(self):
