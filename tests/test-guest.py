@@ -131,33 +131,44 @@ class BaselineTests(unittest.TestCase):
             with patch.object(os, 'geteuid', return_value=0), self.assertRaisesRegex(RuntimeError, 'local TTY'):
                 session.main()
 
-    def test_shared_launcher_keeps_face_first_and_password_fallback_without_browser_keyring(self):
+    def test_shared_launcher_keeps_operator_auth_and_uses_real_identity(self):
         text = (manage.HOST / 'bin/secure-launch').read_text()
         self.assertIn('$(id -un) == guest', text)
         self.assertIn('--use-angle=vulkan', text)
-        self.assertEqual(text.count('--password-store=basic'), 3)
-        self.assertNotIn('--password-store=gnome-libsecret', text)
+        self.assertIn('/usr/bin/sudo -n /usr/bin/pamtester browser-auth', text)
+        self.assertLess(text.index('$(id -un) == guest'), text.index('# Face first'))
+
+    def test_operator_password_fallback_uses_minimal_centered_cli_ui(self):
+        text = (manage.HOST / 'bin/secure-launch').read_text()
         self.assertIn('/usr/bin/sudo -n /usr/bin/pamtester browser-auth', text)
         self.assertIn('pamtester system-auth "$USER" authenticate', text)
-        self.assertIn('rofi -dmenu', text)
         self.assertIn('-password', text)
-        self.assertIn('-p "Input password:"', text)
-        self.assertIn('-mesg "Face ID failed"', text)
+        self.assertIn('$(hostname -s):~$ Face ID failed, Input password : ', text)
+        self.assertNotIn('-mesg "Face ID failed"', text)
         self.assertIn('-theme-str', text)
         self.assertIn('font: "monospace 13"', text)
         self.assertIn('location: center', text)
         self.assertIn('anchor: center', text)
-        self.assertIn('background-color: #0a0a0a', text)
-        self.assertIn('children: [message, inputbar]', text)
+        self.assertIn('width: 850px', text)
+        self.assertIn('background-color: #000000', text)
+        self.assertIn('children: [inputbar]', text)
         self.assertIn('children: [prompt, entry]', text)
-        self.assertIn('listview {', text)
-        self.assertIn('enabled: false', text)
+        self.assertNotIn('children: [message, inputbar]', text)
+        self.assertIn('expand: false;', text)
         self.assertIn('</dev/null', text)
-        self.assertNotIn('Input root password', text)
-        self.assertLess(text.index('$(id -un) == guest'), text.index('# Face first'))
+        self.assertIn('--password-store=basic', text)
         self.assertLess(text.index('pamtester browser-auth'), text.index('rofi -dmenu'))
-        for app in ('brave', 'chromium', 'telegram', 'whatsapp', 'chatgpt'):
-            self.assertIn(f'{app})', text)
+
+    def test_browser_keyring_bypass_preserves_face_first_and_terminal_fallback(self):
+        script = (manage.HOST / 'bin/secure-launch').read_text()
+        self.assertEqual(script.count('--password-store=basic'), 3)
+        self.assertNotIn('--password-store=gnome-libsecret', script)
+        self.assertIn('/usr/bin/sudo -n /usr/bin/pamtester browser-auth', script)
+        self.assertIn('pamtester system-auth "$USER" authenticate', script)
+        self.assertIn('$(hostname -s):~$ Face ID failed, Input password : ', script)
+        self.assertIn('-password', script)
+        self.assertIn('children: [inputbar]', script)
+        self.assertLess(script.index('pamtester browser-auth'), script.index('rofi -dmenu'))
 
     def test_password_gate_preserves_owner_password_and_root_rotation(self):
         text = 'account required pam_unix.so\n-password [success=1 default=ignore] pam_systemd_home.so\npassword required pam_unix.so\n'
