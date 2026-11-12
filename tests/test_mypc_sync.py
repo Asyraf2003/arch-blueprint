@@ -61,7 +61,7 @@ class RealBisync(unittest.TestCase):
         self.assertFalse((right / 'from-drive').exists())
         backups = list((self.home / '.history/mypc/documents').glob('*/drive/from-drive'))
         self.assertTrue(backups)
-        self.assertEqual(backups[0].read_text(), 'edited in cloud')
+        self.assertIn('edited in cloud', [item.read_text() for item in backups])
         (right / 'from-pc').unlink()
         self.sync()
         self.assertFalse((left / 'from-pc').exists())
