@@ -31,6 +31,11 @@ class ModeIndependentMYPC(unittest.TestCase):
     def test_ai_keeps_drive_on_and_backup_on(self):
         self.verify_work_mode(True)
 
+    def test_openbox_starts_sync_in_every_saved_mode(self):
+        autostart = (SOURCE.parents[2] / 'openbox/autostart').read_text()
+        self.assertIn('ai|off|default) "$HOME/.local/bin/ds" on ;;', autostart)
+        self.assertNotIn('off|default) "$HOME/.local/bin/ds" off ;;', autostart)
+
     def test_drive_on_starts_timer_and_verifies_state(self):
         with (patch.object(pc, 'call', return_value='') as subprocess_call,
               patch.object(pc, 'unit_state', return_value={'ActiveState': 'active'})):
