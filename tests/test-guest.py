@@ -138,6 +138,25 @@ class BaselineTests(unittest.TestCase):
         self.assertIn('/usr/bin/sudo -n /usr/bin/pamtester browser-auth', text)
         self.assertLess(text.index('$(id -un) == guest'), text.index('# Face first'))
 
+    def test_operator_password_fallback_uses_minimal_centered_cli_ui(self):
+        text = (manage.HOST / 'bin/secure-launch').read_text()
+        self.assertIn('/usr/bin/sudo -n /usr/bin/pamtester browser-auth', text)
+        self.assertIn('pamtester system-auth "$USER" authenticate', text)
+        self.assertIn('-password', text)
+        self.assertIn('-p "Input password:"', text)
+        self.assertIn('-mesg "Face ID failed"', text)
+        self.assertIn('-theme-str', text)
+        self.assertIn('font: "monospace 13"', text)
+        self.assertIn('location: center', text)
+        self.assertIn('anchor: center', text)
+        self.assertIn('background-color: #0a0a0a', text)
+        self.assertIn('children: [message, inputbar]', text)
+        self.assertIn('children: [prompt, entry]', text)
+        self.assertIn('enabled: false', text)
+        self.assertIn('</dev/null', text)
+        self.assertIn('--password-store=gnome-libsecret', text)
+        self.assertLess(text.index('pamtester browser-auth'), text.index('rofi -dmenu'))
+
     def test_password_gate_preserves_owner_password_and_root_rotation(self):
         text = 'account required pam_unix.so\n-password [success=1 default=ignore] pam_systemd_home.so\npassword required pam_unix.so\n'
         after = manage.system_auth_candidate(text)
