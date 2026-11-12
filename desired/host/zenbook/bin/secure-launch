@@ -4,16 +4,16 @@ app="${1:-}"
 
 case "$app" in
   brave)
-    cmd=(/usr/bin/brave --password-store=gnome-libsecret --use-angle=vulkan)
+    cmd=(/usr/bin/brave --password-store=basic --use-angle=vulkan)
     ;;
   chromium)
-    cmd=(/usr/bin/chromium --password-store=gnome-libsecret)
+    cmd=(/usr/bin/chromium --password-store=basic)
     ;;
   telegram)
     cmd=(/usr/bin/Telegram)
     ;;
   whatsapp)
-    cmd=(/usr/bin/brave --password-store=gnome-libsecret --app=https://web.whatsapp.com/)
+    cmd=(/usr/bin/brave --password-store=basic --app=https://web.whatsapp.com/)
     ;;
 chatgpt)
 cmd=(/usr/bin/chatgpt)
