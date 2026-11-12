@@ -1076,3 +1076,5 @@ Until then:
 FIRST FRESH RECONSTRUCTION IN PROGRESS
 FINAL CLEAN RECONSTRUCTION PROOF PENDING
 ```
+
+- 12 Nov desktop prompt change: live D-Bus trace identified Spotify PID 594612 as the Secret Service `CreateCollection` caller; the operator confirmed `spotify-launcher.conf` with `--password-store=basic` stopped its popup. Newer operator decision: ordinary browser/Telegram/WhatsApp/ChatGPT launches should not force another Howdy/password gate. Canonical secure-launch patch switches Brave/Chromium/WhatsApp Chromium backends to `basic` (weaker credential/cookie encryption), leaves system PAM/login/sudo/polkit unchanged. Repository patch is NOT proof of deployment or user acceptance of weaker browser storage. Existing libsecret-backed browser profiles must be backed up before host activation.
