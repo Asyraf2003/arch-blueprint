@@ -249,10 +249,13 @@ temporary Git repositories and invoke the read-only preflight.
 ## Centered terminal-style secure-launch fallback (12 November 2026)
 
 When the existing Howdy-first browser/app gate fails, `secure-launch`
-presents a small, centered, near-black Rofi password panel with monospace
-text and only `Face ID failed` and `Input password:`. The input is masked
-using `-password`; Esc cancels app opening. Rofi's `-theme-str` override is
-local to this prompt, not the ordinary launcher or desktop theme.
+renders a single centered, one-line 850px black Rofi input row with monospace
+text, using a shell-style prompt:
+`<user>@<hostname>:~$ Face ID failed, Input password :` immediately followed
+by the masked password entry. No second message line, search results, action
+list, or window decorations are shown. The input uses `-password`; Esc
+cancels app opening. Rofi's inline `-theme-str` is scoped to this prompt,
+not the ordinary launcher or desktop theme.
 
 Authentication is **unchanged**: face check via elevated
 `pamtester browser-auth "$USER"`; fallback verifies operator account
