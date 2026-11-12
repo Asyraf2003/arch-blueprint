@@ -15,6 +15,7 @@ jobs:
         run: |
           python3 tests/test-guest.py
           python3 tests/test-pc-health-features.py
+          python3 tests/test-spotify-keyring.py
           python3 tests/test-zenbook-cli.py
           python3 tests/test-wallpaper-deploy.py
           python3 tests/test-zenbook-osd.py
@@ -30,6 +31,7 @@ jobs:
           bash -n scripts/setup-guest.sh
           bash -n desired/host/zenbook/bin/secure-launch
           bash -n scripts/retire-gnome-keyring.sh
+          python3 -m py_compile scripts/finish-spotify-keyring.py
           bash -n desired/host/zenbook/bin/bt
           bash -n pilot/local-workflow-scripts.sh
           bash -n desired/host/zenbook/guest/bluetooth-device
