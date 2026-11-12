@@ -246,32 +246,32 @@ followed by receipt reconciliation. Do not delete or reset the installer branch.
 Tests: `python3 tests/test-update-pc-worktree.py`. These operate only on
 temporary Git repositories and invoke the read-only preflight.
 
-## Operator desktop prompt policy (12 November 2026)
+## App-specific keyring prompt fix (12 November 2026)
 
-The operator requested ordinary application launchers to stop forcing a second
-face scan or password prompt. `desired/host/zenbook/bin/secure-launch` now
-executes the selected application directly; it no longer calls `pamtester`,
-`sudo`, or `rofi` on the launch path. This does **not** alter the installed
-Howdy PAM modules for real login, sudo, or other protected operations.
+Preserve the original `secure-launch` face-first security contract: operator
+launches authenticate using `sudo -n pamtester browser-auth` (Howdy), and on
+failure prompt with Rofi and authenticate the operator's account via
+`pamtester system-auth "$USER"`. Guest launches retain their original
+pass-through. Neither PAM/Howdy nor the password fallback is removed.
 
-For Brave, Chromium, and the Brave WhatsApp app-window, the app-specific
-`--password-store=basic` flag avoids the unnecessary GNOME Secret Service
-`CreateCollection` prompt when there is no persistent login keyring.
-The explicit cost is weaker secret-at-rest protection for browser cookies,
-stored passwords, and related encryption keys. Saved credentials from a prior
-libsecret-backed profile may not decrypt under the changed backend. Back up
-browser profiles before live deployment, and do not delete or migrate them
-as part of this launcher change. The system Secret Service provider stays
-available for unrelated applications.
+The browser-specific problem is separate: three `secure-launch` Chromium
+paths (Brave, Chromium, and Brave's WhatsApp app-window) forced
+`--password-store=gnome-libsecret`, which can trigger the missing
+default GNOME Keyring collection's creation prompt. Only those flags are
+changed to `--password-store=basic`. Telegram and native ChatGPT app paths
+are unchanged.
 
-The earlier Spotify prompt was proven to originate from its own
-`CreateCollection` call; its user-local `spotify-launcher.conf`
-`extra_arguments = ["--password-store=basic"]` resolved that incident. It
-is a separate user configuration and must not be replaced wholesale during
-reconstruction.
+**Tradeoff:** Chromium `basic` is not equivalent to encrypted GNOME Keyring
+storage; it weakens credentials and the browser cookie encryption key at rest.
+Existing profiles may not decode libsecret-encrypted material after switching
+backends. Back up existing profiles and verify logged-in sessions before
+live deployment, with the operator's explicit acceptance of this risk.
 
-This patch governs calls routed through `~/.local/bin/secure-launch`, not
-all desktop entries, arbitrary application launches, or mandatory system auth.
-Future popup incidents need their own recorded sender/process before changing
-another application's policy. The native browser migration and popup-free UX
-must be proven on the host; GitHub CI only tests source contracts.
+Spotify was independently captured via D-Bus `CreateCollection` and its
+`spotify-launcher.conf` setting `--password-store=basic` stopped the
+reported prompt. It is a separate application configuration and is not
+modified by this change.
+
+This is an application-specific Secret Service bypass, **not** a bypass of
+application-launch authentication or root/login/sudo/polkit protection.
+Only the keyboard/app paths that actually use this wrapper are in scope.
