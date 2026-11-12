@@ -103,6 +103,42 @@ class Hotspot(unittest.TestCase):
             with self.assertRaises(h.Unavailable): h.start(self.native,self.store,None)
         self.assertEqual(self.native.changes, [])
 
+    def test_shortcut_requires_prior_cli_configuration(self):
+        with self.assertRaisesRegex(h.Unavailable, 'hotspot on'):
+            h.start(self.native, self.store, None, reuse=True)
+        self.assertEqual(self.native.changes, [])
+        self.assertIsNone(self.store.load())
+
+    def test_shortcut_reuses_profile_without_configuration_or_prompt(self):
+        state = self.start()
+        h.stop(self.native, self.store, state)
+        before = copy.deepcopy(self.native.secret)
+        self.native.changes.clear()
+        def forbidden_prompt(*_):
+            self.fail('shortcut must not request credentials')
+        result = h.start(self.native, self.store, state, ask=forbidden_prompt, reuse=True)
+        self.assertEqual(result['phase'], 'ON')
+        self.assertEqual(self.native.secret, before)
+        self.assertEqual(self.native.changes, ['create', 'up', 'verify'])
+        self.assertNotIn(before[1], self.store.path.read_text())
+
+    def test_shortcut_refuses_channel_drift_without_network_mutation(self):
+        state = self.start()
+        h.stop(self.native, self.store, state)
+        self.native.changes.clear()
+        self.native.net['channel'] = 6
+        with self.assertRaisesRegex(h.Unavailable, 'Kanal Wi-Fi'):
+            h.start(self.native, self.store, state, reuse=True)
+        self.assertEqual(self.native.changes, [])
+        self.assertEqual(self.store.load()['phase'], 'OFF')
+
+    def test_shortcut_active_state_does_not_restart_hotspot(self):
+        state = self.start()
+        self.native.changes.clear()
+        result = h.start(self.native, self.store, state, reuse=True)
+        self.assertEqual(result['phase'], 'ON')
+        self.assertEqual(self.native.changes, ['verify'])
+
     def test_partial_creation_activation_verify_failure_cleans_owned_only(self):
         for failure in ('create-partial', 'up-partial', 'verify','udev'):
             with self.subTest(failure=failure):
