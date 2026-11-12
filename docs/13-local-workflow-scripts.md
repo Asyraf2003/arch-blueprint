@@ -305,3 +305,35 @@ clients (notably chatgpt-bin or direct browser desktop entries) will never
 request KWallet. Those paths require runtime evidence before declaring the
 no-popup criterion fully verified. Don't globally block D-Bus just to hide
 such a prompt.
+
+
+## Spotify face-first shortcut and keyring-job backup closure (12 November 2026)
+
+The operator's Super+S shortcut previously started spotify-launcher directly,
+bypassing the established secure-launch face-first PAM path. Canonical
+Openbox Super+S now invokes ~/.local/bin/secure-launch spotify. The spotify
+case executes /usr/bin/spotify-launcher after the same pamtester browser-auth
+Howdy attempt and system-auth operator-account password fallback. No PAM or
+password UI changes were made. Direct invocation of spotify-launcher remains
+outside the wrapper, just as direct browser binary invocation does.
+
+Spotify's upstream-supported per-user config
+~/.config/spotify-launcher.conf must contain [spotify]
+extra_arguments with --password-store=basic, which keeps Spotify independent
+of GNOME Keyring. The idempotent scripts/finish-spotify-keyring.py updates
+only this argument (preserving all other TOML settings), the existing Spotify
+shortcut, and the Spotify case in the live wrapper. It syntax-checks the
+wrapper, reloads Openbox, and opens Spotify via the wrapper for the operator
+to test. It aborts before mutation on unexpected settings or missing Howdy.
+
+The operator must verify Spotify face/password behavior, absence of keyring
+popup, and that the browser login still works before typing PASS.
+Only after that explicit runtime acceptance does the script delete
+~/.local/state/arch-blueprint/keyring-retire.* directories with the exact
+previous migration package manifest and expected backup structure. Other
+backups, such as secure-ui.* and older secure-launch.bak-* files, are excluded.
+No backup with unexpected content, symlinks, mounted paths or foreign
+ownership is deleted. If tests fail, the old keyring-job browser backup stays.
+
+Host usage: run the exact script from the merged main commit with the local
+desktop session active. Do not remove browser auth data before testing.
