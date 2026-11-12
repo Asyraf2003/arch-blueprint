@@ -15,8 +15,10 @@ thunar --daemon &
 
 # UM3406GA Copilot letter shortcuts use Mod3 in both desktop profiles.
 if command -v xmodmap >/dev/null 2>&1 && command -v openbox >/dev/null 2>&1; then
-    if ! xmodmap -pm | grep -Fq 'F23 (0xc9)'; then
-        xmodmap -e 'add mod3 = F23'
+    # Keycode 201 exposes XF86Assistant / XF86TouchpadOff on this Zenbook,
+    # not F23. Check numeric keycode rather than the display keysym.
+    if ! xmodmap -pm | grep -Eq '^mod3[[:space:]].*\(0xc9\)'; then
+        xmodmap -e 'add mod3 = XF86Assistant'
     fi
     openbox --reconfigure
 fi
