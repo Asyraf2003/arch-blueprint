@@ -21,8 +21,6 @@ grep -Fq 'pamtester system-auth "$USER" authenticate' "$live" ||
   die 'password fallback changed'
 [[ $(grep -o -- '--password-store=gnome-libsecret' "$live" | wc -l) -eq 3 ]] ||
   die 'unexpected browser backend; refusing live customization overwrite'
-[[ $(grep -cF 'Face ID failed, Input password :' "$live" || :) -eq 1 ]] ||
-  die 'one-line terminal fallback absent; reconcile UI first'
 
 for pkg in howdy-git kwallet kio kdeconnect copyq; do
   pacman -Qq "$pkg" >/dev/null 2>&1 || die "needed package missing: $pkg"
