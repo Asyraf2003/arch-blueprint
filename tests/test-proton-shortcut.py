@@ -118,6 +118,29 @@ class OtherShortcutDomainTests(unittest.TestCase):
                 TOGGLE('hp')
         spawn.assert_not_called()
 
+    def test_hotspot_key_only_toggles_without_terminal(self):
+        for initial in (False, True):
+            with self.subTest(initial=initial):
+                state = {'on': initial}
+                calls = []
+                notes = []
+                def provider(*args, query=False, limit=None):
+                    calls.append((args, limit))
+                    self.assertEqual(Path(args[0]).name, 'hotspot')
+                    self.assertEqual(args[1], 'off' if initial else '_shortcut_on')
+                    self.assertEqual(limit, None if initial else 95)
+                    state['on'] = not initial
+                    return 'HOTSPOT=OFF' if initial else 'HOTSPOT=ON'
+                def observed(domain):
+                    self.assertEqual(domain, 'hotspot')
+                    return [state['on']]
+                with patch.dict(TOGGLE.__globals__, {'call': provider,
+                        'states': observed, 'notify': notes.append}):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        TOGGLE('hotspot')
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(notes, ['Hotspot '+('OFF' if initial else 'ON')])
+
     def test_server_uses_maria_start_stop(self):
         for initial in (False, True):
             with self.subTest(initial=initial):
