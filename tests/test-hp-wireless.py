@@ -2,10 +2,13 @@
 """Pure/mock tests for Copilot+H wireless Android mirroring; never contacts a phone."""
 import contextlib
 import io
+import os
 from pathlib import Path
 import runpy
 import subprocess
+import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 SOURCE = Path(__file__).resolve().parents[1] / 'desired/host/zenbook/bin/hp-wireless'
@@ -51,7 +54,8 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
             if args == ('-s','192.168.1.42:37815','get-state'):
                 return 'device\n'
             self.fail('unexpected ADB command: '+repr(args))
-        with patch.dict(MODULE['select_trusted_wireless'].__globals__,run_adb=adb):
+        with patch.dict(MODULE['select_trusted_wireless'].__globals__,
+                        {'run_adb':adb, 'read_endpoint':lambda:None}):
             serial=MODULE['select_trusted_wireless']()
         self.assertEqual(serial,'192.168.1.42:37815')
         self.assertEqual(len(calls),2)
@@ -71,14 +75,16 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
             if args == ('-s','192.168.1.42:37815','get-state'):
                 return 'device\n'
             self.fail('unexpected ADB command: '+repr(args))
-        with patch.dict(MODULE['select_trusted_wireless'].__globals__,run_adb=adb):
+        with patch.dict(MODULE['select_trusted_wireless'].__globals__,
+                        {'run_adb':adb, 'read_endpoint':lambda:None}):
             self.assertEqual(MODULE['select_trusted_wireless'](), '192.168.1.42:37815')
         self.assertNotIn('pair',[call[0] for call in calls])
 
     def test_multiple_authorized_devices_fail_closed(self):
         with patch.dict(MODULE['select_trusted_wireless'].__globals__,
                         run_adb=lambda *args:
-                            '192.168.1.42:37815 device\n192.168.1.43:37816 device\n'):
+                            '192.168.1.42:37815 device\n192.168.1.43:37816 device\n',
+                        read_endpoint=lambda:None):
             with self.assertRaisesRegex(UNAVAILABLE, 'lebih dari satu'):
                 MODULE['select_trusted_wireless']()
 
@@ -91,7 +97,8 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
             if args == ('mdns','services'):
                 return 'List of discovered mdns services\n'
             self.fail('unexpected ADB operation: '+repr(args))
-        with patch.dict(MODULE['select_trusted_wireless'].__globals__,run_adb=adb):
+        with patch.dict(MODULE['select_trusted_wireless'].__globals__,
+                        {'run_adb':adb, 'read_endpoint':lambda:None}):
             with self.assertRaisesRegex(UNAVAILABLE, 'MDNS_NOT_FOUND'):
                 MODULE['select_trusted_wireless'](timeout=0)
         self.assertEqual([x[0] for x in calls],['devices','mdns'])
@@ -116,7 +123,8 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
             if args==('-s',target,'get-state'):
                 return 'device\n'
             self.fail('unexpected ADB command: '+repr(args))
-        with patch.dict(MODULE['select_trusted_wireless'].__globals__,run_adb=adb):
+        with patch.dict(MODULE['select_trusted_wireless'].__globals__,
+                        {'run_adb':adb, 'read_endpoint':lambda:None}):
             serial=MODULE['select_trusted_wireless'](
                 timeout=2.0,
                 sleep=lambda seconds:times.__setitem__(0,times[0]+seconds),
@@ -137,10 +145,97 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
             if args==('connect',target):
                 raise UNAVAILABLE('ADB failed to authenticate')
             self.fail('unexpected ADB command: '+repr(args))
-        with patch.dict(MODULE['select_trusted_wireless'].__globals__,run_adb=adb):
+        with patch.dict(MODULE['select_trusted_wireless'].__globals__,
+                        {'run_adb':adb, 'read_endpoint':lambda:None}):
             with self.assertRaisesRegex(UNAVAILABLE,'ADB_NOT_AUTHORIZED'):
                 MODULE['select_trusted_wireless'](timeout=0)
         self.assertEqual(calls.count(('connect',target)),1)
+
+    def test_saved_endpoint_bypasses_mdns_with_native_adb_trust(self):
+        address='192.168.1.42:37815'
+        with patch.dict(MODULE['select_trusted_wireless'].__globals__, {
+                'read_endpoint':lambda:address,
+                'connected':lambda endpoint:endpoint==address,
+                'run_adb':lambda *args:self.fail('direct reconnect must not need mDNS')}):
+            self.assertEqual(MODULE['select_trusted_wireless'](),address)
+
+    def test_saved_endpoint_unreachable_has_targeted_error(self):
+        address='192.168.1.42:37815'
+        def adb(*args):
+            if args == ('devices','-l'):
+                return 'List of devices attached\n'
+            if args == ('mdns','services'):
+                return 'List of discovered mdns services\n'
+            self.fail('unexpected ADB command: '+repr(args))
+        with patch.dict(MODULE['select_trusted_wireless'].__globals__, {
+                'read_endpoint':lambda:address,
+                'connected':lambda addr:False,
+                'run_adb':adb}):
+            with self.assertRaisesRegex(UNAVAILABLE,'SAVED_ENDPOINT_UNREACHABLE'):
+                MODULE['select_trusted_wireless'](timeout=0)
+
+    def test_setup_connects_without_pair_when_already_authorized(self):
+        address='192.168.1.42:37815'
+        stored=[]
+        calls=[]
+        globals_={
+            'sys':SimpleNamespace(stdin=SimpleNamespace(isatty=lambda:True)),
+            'secure_root':lambda create:Path('/nonexistent-wireless-setup-test-only'),
+            'input':lambda message:address,
+            'connected':lambda value:calls.append(value) or True,
+            'save_endpoint':stored.append,
+            'pair_device':lambda *args:self.fail('already paired; must not prompt'),
+        }
+        with patch.dict(MODULE['setup'].__globals__,globals_):
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                MODULE['setup']()
+        self.assertEqual(calls,[address])
+        self.assertEqual(stored,[address])
+        self.assertIn('ADB_TRUST=VERIFIED',output.getvalue())
+
+    def test_setup_pairs_only_after_trust_check_and_never_saves_code(self):
+        address='192.168.1.42:37815'
+        pairing='192.168.1.42:43512'
+        answers=iter((address,pairing))
+        states=iter((False,True))
+        stored=[]
+        pair_calls=[]
+        globals_={
+            'sys':SimpleNamespace(stdin=SimpleNamespace(isatty=lambda:True)),
+            'secure_root':lambda create:Path('/nonexistent-wireless-setup-test-only'),
+            'input':lambda prompt:next(answers),
+            'connected':lambda addr:next(states),
+            'getpass':SimpleNamespace(getpass=lambda prompt:'123456'),
+            'pair_device':lambda addr,code:pair_calls.append((addr,code)),
+            'save_endpoint':stored.append,
+        }
+        with patch.dict(MODULE['setup'].__globals__,globals_):
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                MODULE['setup']()
+        self.assertEqual(pair_calls,[(pairing,'123456')])
+        self.assertEqual(stored,[address])
+        self.assertNotIn('123456',output.getvalue())
+
+    def test_pair_invocation_sends_code_only_via_stdin(self):
+        calls=[]
+        def adb(args,**kwargs):
+            calls.append((args,kwargs))
+            return subprocess.CompletedProcess(args,0,'Successfully paired to device\n','')
+        with patch.object(subprocess,'run',side_effect=adb):
+            MODULE['pair_device']('192.168.1.42:43512','123456')
+        args,kwargs=calls[0]
+        self.assertEqual(args,['adb','pair','192.168.1.42:43512'])
+        self.assertEqual(kwargs['input'],'123456\n')
+        self.assertNotIn('123456',repr(args))
+
+    def test_saved_endpoint_uses_private_file_and_no_pairing_secret(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ,{'XDG_CONFIG_HOME':tmp}):
+                MODULE['save_endpoint']('192.168.1.42:37815')
+                path=Path(tmp)/'arch-blueprint/hp-wireless.json'
+                self.assertEqual(path.stat().st_mode & 0o777,0o600)
+                self.assertEqual(MODULE['read_endpoint'](),'192.168.1.42:37815')
+                self.assertNotIn('123456',path.read_text())
 
     def test_status_without_runtime_never_contacts_phone(self):
         with patch.dict(MODULE['main'].__globals__,{
