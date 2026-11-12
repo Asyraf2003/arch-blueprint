@@ -207,3 +207,37 @@ above; inspect versions with `ls -lt "$HOME/.history/mypc/documents"`. Select th
 desired `drive/` or `local/` version and copy it back deliberately, without
 overwriting a newer file. For a Drive deletion, restore the file from Google
 Drive Trash, then let the existing timer discover it or request `ds now`.
+
+## Archive-first full-delete policy (12 November 2026)
+
+The previous `--max-delete 50` blocked legitimate changes such as removing six of
+seven pictures. Normal incremental bisync now uses `--max-delete 100` **without**
+`--force` or `--resync`, while preserving the existing access marker,
+receipt/listing identity, symlink/permission checks, and previous history.
+
+Each pair must complete the pre-change remote archive to
+`~/.history/mypc/<folder>/<timestamp>/drive/` **before** bisync begins.
+Bisync's `--backup-dir1` archives displaced local files under
+`.../<timestamp>/local/` when the deletion/overwrite originates in Drive.
+No archive, no destructive propagation for that pair. The Drive Trash policy
+remains unchanged. A failed pair reports BLOCKED; other healthy folder pairs
+continue, and the job exits nonzero overall to remain observable.
+
+This supports deleting 100% of **user files** on either side while retaining
+the access marker. The marker is an integrity sentinel: intentionally deleting
+it, a missing source root, an unreadable remote, corrupt pair receipts/listings,
+or an archive failure still fails closed. Restoring a failed marker/receipt is
+not an automatic resync operation.
+
+Recovery guarantee is **last observable/synchronized versions**, not arbitrary
+local writes created and destroyed between watcher polls. Concurrent edits,
+history disk exhaustion, remote access failures, and cloud API behavior cannot
+be treated as an unconditional snapshot service. The design does not claim
+zero-latency or comprehensive filesystem-version history.
+
+Upgrade an existing pair by validating isolated real-rclone tests first, then
+deploying the single MYPC helper with a protected old-binary copy and starting
+only the prior active units. Do not run `mypc-sync init`, clear any rclone
+listings or force a resync. A native test deleting all synthetic user files
+in both directions and verifying `.history` is the release gate before
+enabling automatic retries against the real seven pairs.

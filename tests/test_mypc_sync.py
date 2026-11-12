@@ -61,7 +61,7 @@ class RealBisync(unittest.TestCase):
         self.assertFalse((right / 'from-drive').exists())
         backups = list((self.home / '.history/mypc/documents').glob('*/drive/from-drive'))
         self.assertTrue(backups)
-        self.assertEqual(backups[0].read_text(), 'edited in cloud')
+        self.assertIn('edited in cloud', [item.read_text() for item in backups])
         (right / 'from-pc').unlink()
         self.sync()
         self.assertFalse((left / 'from-pc').exists())
@@ -90,7 +90,7 @@ class RealBisync(unittest.TestCase):
                 raise subprocess.CalledProcessError(1,args)
             return original(args,**kwargs)
         with patch.object(mypc,'run',side_effect=fail_archive):
-            with self.assertRaises(subprocess.CalledProcessError):self.sync()
+            with self.assertRaises(RuntimeError):self.sync()
         self.assertEqual((right/'second').read_text(),'retained remotely')
 
     def test_renames_both_directions_and_history_is_not_uploaded(self):
@@ -124,7 +124,7 @@ class RealBisync(unittest.TestCase):
         listings=list((self.state/'documents').glob('*.path1.lst'))
         self.assertEqual(len(listings),1)
         listings[0].write_text('broken fixture listing\n')
-        with self.assertRaises(subprocess.CalledProcessError):self.sync()
+        with self.assertRaises(RuntimeError):self.sync()
         self.assertEqual((right/'keep').read_text(),'keep')
 
     def test_dry_run_does_not_archive_or_propagate_local_delete(self):
@@ -206,21 +206,69 @@ class RealBisync(unittest.TestCase):
         left, right = self.home / 'documents', self.cloud / 'documents'
         (left / 'keep').write_text('local only')
         (right / mypc.MARKER).unlink()
-        with self.assertRaises(subprocess.CalledProcessError):
+        with self.assertRaises(RuntimeError):
             self.sync()
         self.assertEqual((left / 'keep').read_text(), 'local only')
         self.assertFalse((right / mypc.MARKER).exists())
 
-    def test_mass_deletion_guard_preserves_cloud_data(self):
-        left, right = self.home / 'documents', self.cloud / 'documents'
-        for number in range(5):
-            (left / f'file{number}').write_text(str(number))
+    def test_mass_local_delete_is_archived_then_propagated(self):
+        left, right = self.home / 'pictures', self.cloud / 'pictures'
+        for number in range(7):
+            (left / f'photo{number}').write_text(f'unique-{number}')
         self.sync(initial=True)
-        for number in range(4):
-            (left / f'file{number}').unlink()
-        with self.assertRaises(subprocess.CalledProcessError):
+        for number in range(7):
+            (left / f'photo{number}').unlink()
+        self.sync()
+        for number in range(7):
+            self.assertFalse((right / f'photo{number}').exists())
+            backups = list((self.home / '.history/mypc/pictures').glob(
+                f'*/drive/photo{number}'))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_text(), f'unique-{number}')
+        self.assertTrue((right / mypc.MARKER).is_file())
+
+    def test_mass_drive_delete_is_archived_locally_then_propagated(self):
+        left, right = self.home / 'pictures', self.cloud / 'pictures'
+        for number in range(7):
+            (left / f'photo{number}').write_text(f'unique-{number}')
+        self.sync(initial=True)
+        for number in range(7):
+            (right / f'photo{number}').unlink()
+        self.sync()
+        for number in range(7):
+            self.assertFalse((left / f'photo{number}').exists())
+            backups = list((self.home / '.history/mypc/pictures').glob(
+                f'*/local/photo{number}'))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_text(), f'unique-{number}')
+
+    def test_one_pair_archive_failure_does_not_block_other_pairs(self):
+        self.sync(initial=True)
+        (self.home / 'pictures' / 'blocked').write_text('must stay local')
+        (self.home / 'documents' / 'independent').write_text('must sync')
+        original = mypc.run
+        def fail_pictures(args, **kwargs):
+            if args[1] == 'copy' and args[2] == 'MYPC:pictures':
+                raise subprocess.CalledProcessError(1, args)
+            return original(args, **kwargs)
+        with patch.object(mypc, 'run', side_effect=fail_pictures):
+            with self.assertRaisesRegex(RuntimeError, 'pictures'):
+                self.sync()
+        self.assertFalse((self.cloud / 'pictures' / 'blocked').exists())
+        self.assertEqual((self.cloud / 'documents' / 'independent').read_text(),
+                         'must sync')
+        self.sync()
+        self.assertEqual((self.cloud / 'pictures' / 'blocked').read_text(),
+                         'must stay local')
+
+    def test_one_invalid_local_pair_does_not_block_healthy_pairs(self):
+        self.sync(initial=True)
+        (self.home / 'templates').rename(self.home / 'templates-hidden')
+        (self.home / 'documents' / 'good').write_text('kept')
+        with self.assertRaisesRegex(RuntimeError, 'templates'):
             self.sync()
-        self.assertTrue(all((right / f'file{number}').exists() for number in range(5)))
+        self.assertEqual((self.cloud / 'documents' / 'good').read_text(), 'kept')
+        self.assertTrue((self.cloud / 'templates' / mypc.MARKER).exists())
 
     def test_init_is_not_an_automatic_resync_for_established_pairs(self):
         self.sync(initial=True)
