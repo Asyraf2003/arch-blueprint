@@ -1,57 +1,30 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-app="${1:-}"
-
-case "$app" in
+# Ordinary desktop app launches do not require a separate PAM/Howdy gate.
+# Login, sudo, PAM and polkit authentication remain unchanged.
+# Chromium/Brave basic storage avoids triggering GNOME Secret Service creation,
+# but stores browser encryption material without keyring protection.
+[[ $# == 1 ]] || exit 2
+case "$1" in
   brave)
-    cmd=(/usr/bin/brave --password-store=gnome-libsecret --use-angle=vulkan)
+    cmd=(/usr/bin/brave --password-store=basic --use-angle=vulkan)
     ;;
   chromium)
-    cmd=(/usr/bin/chromium --password-store=gnome-libsecret)
+    cmd=(/usr/bin/chromium --password-store=basic)
     ;;
   telegram)
     cmd=(/usr/bin/Telegram)
     ;;
   whatsapp)
-    cmd=(/usr/bin/brave --password-store=gnome-libsecret --app=https://web.whatsapp.com/)
+    cmd=(/usr/bin/brave --password-store=basic --app=https://web.whatsapp.com/)
     ;;
-chatgpt)
-cmd=(/usr/bin/chatgpt)
-;;
+  chatgpt)
+    cmd=(/usr/bin/chatgpt)
+    ;;
   *)
     exit 2
     ;;
 esac
 
-# A fresh guest profile belongs to the borrower; operator biometric gating and
-# credentials have no role here. Resolve the real account, never trust $USER.
-if [[ $(id -un) == guest ]]; then
-  exec "${cmd[@]}"
-fi
-
-# Face first. IR is root-only; elevate authentication, never the application.
-# The existing canonical NOPASSWD policy permits this exact native subprocess.
-if /usr/bin/sudo -n /usr/bin/pamtester browser-auth "$USER" authenticate </dev/null >/dev/null 2>&1; then
-  exec "${cmd[@]}"
-fi
-
-# Face gagal -> password user
-password="$(
-  rofi -dmenu \
-    -password \
-    -p "Password $USER" \
-    -mesg "Face authentication failed"
-)" || exit 1
-
-[ -n "$password" ] || exit 1
-
-if printf '%s\n' "$password" |
-   pamtester system-auth "$USER" authenticate >/dev/null 2>&1
-then
-  unset password
-  exec "${cmd[@]}"
-fi
-
-unset password
-rofi -e "Authentication failed"
-exit 1
+exec "${cmd[@]}"
