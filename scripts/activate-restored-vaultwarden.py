@@ -33,7 +33,7 @@ def main():
     vault = home / 'projects/vault'
     private = home / 'projects/arch-credentials'
     state = home / '.local/state/vaultwarden-recovery'
-    target = home / 'vaultwarden-data'
+    target = home / 'projects/infrastructure/vaultwarden/data'
     env_file = home / '.config/arch-blueprint/vaultwarden/tailscale.env'
     record = json.loads((state / 'restore.json').read_text())
     if (record.get('phase') not in ('RESTORED', 'ACTIVATED') or
