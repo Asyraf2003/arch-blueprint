@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """Session-scoped ALS keyboard light; firmware F4 always takes precedence."""
+
+# Help exits before initializing a provider or accessing hardware.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('kbd on   aktifkan lampu otomatis: gelap level 3, terang mati\nkbd off  hentikan otomatis, pertahankan level lampu saat ini\nF4: hentikan auto dan pertahankan level manual.\nAuto mati setelah 30 detik tidak mengetik; mengetik lagi mengikuti cahaya.\nSetiap startx memulai auto lagi. Contoh: kbd on')
+    raise SystemExit(0)
 import errno
 import ctypes
 import fcntl
