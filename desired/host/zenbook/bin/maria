@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
+case "${1:-}" in
+  -h|--help|help) cat <<'BLUEPRINT_HELP'
+maria {start|stop|restart|stackstatus|status|phpstatus|nginxstatus}
+Mengendalikan stack MariaDB/PHP-FPM/Nginx native lewat systemd. start/stop/restart membutuhkan sudo.
+BLUEPRINT_HELP
+    exit 0 ;;
+esac
 set -euo pipefail
 
 status_unit() {
