@@ -1,4 +1,16 @@
 #!/usr/bin/env bash
+case "${1:-}" in
+  -h|--help|help) cat <<'BLUEPRINT_HELP'
+bat
+bat {1|2|3}              profil quiet/balanced/performance
+bat power{1|2|3}         profil + CPU EPP
+bat {40..100|desk|mobile|full}  batas pengisian baterai
+bat .N | N.             matikan layar setelah N menit idle
+bat ..N | N..           suspend setelah N menit idle
+Tanpa argumen: status baterai dan pengaturan idle.
+BLUEPRINT_HELP
+    exit 0 ;;
+esac
 set -euo pipefail
 
 bat="/sys/class/power_supply/BAT0"
