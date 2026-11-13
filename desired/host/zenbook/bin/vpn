@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """Proton WireGuard through NetworkManager; no Proton CLI or keyring required."""
+
+# Help exits before initializing a provider or accessing hardware.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('vpn {on|off|status|toggle}\nMengendalikan tepat satu profil NetworkManager WireGuard bernama proton-wg.\nProfil/kunci diurus NetworkManager; on/off/toggle mengubah koneksi, status hanya membaca.')
+    raise SystemExit(0)
 import fcntl
 import os
 from pathlib import Path
