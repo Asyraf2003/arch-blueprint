@@ -206,6 +206,10 @@ import sys
 canonical = Path(sys.argv[1]).read_text()
 live_path = Path(sys.argv[2])
 live = live_path.read_text()
+if live_path.is_symlink():
+    if live_path.resolve() != Path(sys.argv[1]).resolve():
+        raise SystemExit("foreign Openbox autostart link")
+    raise SystemExit(0)
 start = "# BEGIN arch-blueprint Zenbook NumberPad lifecycle"
 end = "# END arch-blueprint Zenbook NumberPad lifecycle"
 match = re.search(re.escape(start) + r".*?" + re.escape(end), canonical, re.S)
