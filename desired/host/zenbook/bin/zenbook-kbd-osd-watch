@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
+case "${1:-}" in
+  -h|--help|help) cat <<'BLUEPRINT_HELP'
+zenbook-kbd-osd-watch
+Watcher internal perubahan LED keyboard firmware untuk OSD. Dimulai oleh Openbox; tidak perlu dijalankan manual.
+BLUEPRINT_HELP
+    exit 0 ;;
+esac
 # Zenbook UM3406GA: show OSD when firmware changes keyboard LED without an X11 event.
 set -euo pipefail
 
