@@ -35,6 +35,13 @@ def graph(kind='Audio/Sink', serial=33):
 
 
 class CaptionContracts(unittest.TestCase):
+    def test_translation_is_explicit_and_forwarded_without_changing_dictation(self):
+        self.assertNotIn('-tr',cap.asr_args())
+        self.assertIn('-tr',cap.asr_args(True))
+        with patch.object(ai.subprocess,'run',return_value=Mock(returncode=0)) as run:
+            self.assertEqual(ai.run(['teks','on','en']),0)
+        self.assertEqual(run.call_args.args[0],[str(ai.CAPTIONS),'on','en'])
+
     def test_dictation_query_is_read_only_and_never_opens_input(self):
         with patch.object(cap,'graph',side_effect=AssertionError('query must not capture')),             patch.object(cap,'child',side_effect=AssertionError('query must not spawn')),             contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(cap.run(['dikte']),0)
