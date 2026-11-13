@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """Explicit local playback captions: bounded in-memory audio, no mic/history."""
+
+# Help exits before initializing a provider or accessing hardware.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('ai teks on/off : teks lokal dari audio aplikasi, bukan mic\nai teks on en : terjemahkan ucapan ke bahasa Inggris\nTanpa argumen: keadaan dan petunjuk. Bawaan OFF, tanpa autostart.\nBahasa sumber otomatis. Jendela 6 detik terakhir dapat direvisi.\nTidak menyimpan audio/transkrip; CPU 4 thread, bukan NPU.')
+    raise SystemExit(0)
 import array
 import base64
 from collections import deque
@@ -109,10 +115,10 @@ def monitor(items, pid):
                   for i in sources)
 
 
-def asr_args():
+def asr_args(translate=False):
     return ['whisper-cli', '-m', str(MODEL), '-f', '-', '-ng', '-t', '4', '-l', 'auto',
             '-nt', '-np', '-nf', '-bo', '1', '-bs', '1', '-mc', '0', '-sns', '-ac', '0',
-            '-otxt', '-of', '-']
+            '-otxt', '-of', '-'] + (['-tr'] if translate else [])
 
 
 def wav_bytes(audio):
@@ -190,7 +196,8 @@ def terminate(process):
 
 
 class Engine:
-    def __init__(self):
+    def __init__(self, translate=False):
+        self.translate = translate
         self.ring = Ring(); self.halt = threading.Event(); self.lock = threading.Lock()
         self.pending = ('Menunggu suara aplikasi…', 'Siap · lokal · bahasa otomatis')
         self.error = None; self.asr = None
@@ -230,7 +237,7 @@ class Engine:
                 if not audible(audio) or not has_speech(audio):
                     self.publish('Menunggu suara aplikasi…', 'Senyap · tidak menjalankan ASR'); continue
                 started = time.monotonic()
-                process = child(asr_args())
+                process = child(asr_args(self.translate))
                 with self.lock:
                     self.asr = process
                     if self.halt.is_set(): terminate(process); return
@@ -242,7 +249,7 @@ class Engine:
                     text = ' '.join(output.decode('utf-8').split())
                     # Display a revisable recent window; no transcript history.
                     self.publish(text[-360:] if text else 'Belum ada ucapan yang dikenali…',
-                                 f'Lokal · bahasa otomatis · proses {time.monotonic()-started:.1f} dtk')
+                                 f'Lokal · {"terjemahan Inggris" if self.translate else "bahasa otomatis"} · proses {time.monotonic()-started:.1f} dtk')
                 except subprocess.TimeoutExpired:
                     terminate(process); raise Unavailable('ASR melewati batas 8 detik; tidak menumpuk antrean.')
                 finally:
@@ -271,6 +278,7 @@ def worker(root, token):
     sid = request['session']; engine = None; stopping = False
     record = dict(pid=os.getpid(), start=identity(os.getpid())[0], token=token,
                   argv=[sys.executable, SCRIPT, '_worker', str(root), token], session=sid,
+                  translate=bool(request.get('translate', False)),
                   phase='STARTING', script_sha=hashlib.sha256(Path(SCRIPT).read_bytes()).hexdigest())
     def stop(*_):
         nonlocal stopping
@@ -280,7 +288,7 @@ def worker(root, token):
         fcntl.flock(lock, fcntl.LOCK_EX|fcntl.LOCK_NB)
         try:
             if session() != sid: raise Unavailable('sesi X11 berubah.')
-            engine = Engine()
+            engine = Engine(record['translate'])
             deadline = time.monotonic()+5
             while True:
                 if engine.error: raise Unavailable(engine.error)
@@ -288,7 +296,7 @@ def worker(root, token):
                 except Unavailable:
                     if time.monotonic() >= deadline: raise
                     time.sleep(.1)
-            window = Gtk.Window(title='Live Captions')
+            window = Gtk.Window(title='Live Captions' + (' · English' if record['translate'] else ''))
             window.set_wmclass('blueprint-live-captions', 'BlueprintLiveCaptions')
             window.set_decorated(False); window.set_keep_above(True); window.set_accept_focus(False)
             window.set_skip_taskbar_hint(True); window.set_skip_pager_hint(True)
@@ -350,7 +358,17 @@ def worker(root, token):
 
 
 def usage():
-    print('ai teks on/off : teks lokal dari audio aplikasi, bukan mic\nTanpa argumen: keadaan dan petunjuk. Bawaan OFF, tanpa autostart.\nBahasa otomatis, bukan terjemahan. Jendela 6 detik terakhir dapat direvisi.\nTidak menyimpan audio/transkrip; CPU 4 thread, bukan NPU.')
+    print('ai teks on/off : teks lokal dari audio aplikasi, bukan mic\nai teks on en : terjemahkan ucapan ke bahasa Inggris\nTanpa argumen: keadaan dan petunjuk. Bawaan OFF, tanpa autostart.\nBahasa sumber otomatis. Jendela 6 detik terakhir dapat direvisi.\nTidak menyimpan audio/transkrip; CPU 4 thread, bukan NPU.')
+
+
+
+
+
+
+
+
+
+
 
 
 def voice_target():
@@ -721,17 +739,19 @@ def dictate(args):
 
 def run(args):
     if args[:1]==['dikte']: return dictate(args[1:])
+    starting = args in (['on'], ['on', 'en'])
+    translating = args == ['on', 'en']
     policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
-    if args==['on'] and policy.exists() and policy.read_text().strip() not in ('ai','off'):
+    if starting and policy.exists() and policy.read_text().strip() not in ('ai','off'):
         raise Unavailable('pemulihan perangkat belum selesai; gunakan pc ai off atau pc ai.')
 
-    if args not in ([], ['on'], ['off']): usage(); return 2
+    if args not in ([], ['on'], ['on', 'en'], ['off']): usage(); return 2
     value = os.environ.get('XDG_RUNTIME_DIR', '')
     if not value.startswith('/'): raise Unavailable('XDG_RUNTIME_DIR tidak tersedia.')
     root = Path(value)/'arch-blueprint/ai-teks'
     for path in (Path(value), root.parent, root):
         if path.is_symlink() or path.exists() and path.stat().st_uid != os.getuid(): raise Unavailable('runtime bukan milik operator.')
-    if not root.exists() and args != ['on']:
+    if not root.exists() and not starting:
         print('AI_CAPTIONS=OFF'); usage(); return 0
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     if root.stat().st_mode & 0o077: raise Unavailable('runtime harus privat0700.')
@@ -763,9 +783,11 @@ def run(args):
             if record.get('session') != session(): raise Unavailable('worker milik sesi X11 lain; ai teks off dahulu.')
             if record.get('phase') != 'READY' or time.monotonic()-record.get('updated',0) > 5:
                 raise Unavailable(record.get('reason','worker belum siap/tidak merespons.'))
-            if args == ['on'] and record.get('script_sha') != hashlib.sha256(Path(SCRIPT).read_bytes()).hexdigest():
+            if starting and record.get('script_sha') != hashlib.sha256(Path(SCRIPT).read_bytes()).hexdigest():
                 raise Unavailable('versi worker berbeda; ai teks off dahulu.')
-            print('AI_CAPTIONS=ON (CPU; monitor output; bahasa otomatis)')
+            if starting and bool(record.get('translate')) != translating:
+                raise Unavailable('mode bahasa berbeda; ai teks off dahulu.')
+            print('AI_CAPTIONS=ON (CPU; monitor output; '+('terjemahan Inggris' if record.get('translate') else 'bahasa otomatis')+')')
             if not args: usage()
             return 0
         if not args:
@@ -777,13 +799,13 @@ def run(args):
         command('whisper-cli','--version'); command('pw-record','--version')
         if any(n.get('info', {}).get('props', {}).get('node.name') == NODE for n in graph()):
             raise Unavailable('stream bernama sama sudah ada; tidak mengadopsinya.')
-        token = os.urandom(16).hex(); save(root/'request.json', dict(token=token, session=session()))
+        token = os.urandom(16).hex(); save(root/'request.json', dict(token=token, session=session(), translate=translating))
         process = subprocess.Popen([sys.executable,SCRIPT,'_worker',str(root),token],
             stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
         for _ in range(100):
             current = read(root/'owner.json')
             if current.get('token') == token and alive(current) and current.get('phase') == 'READY':
-                print('AI_CAPTIONS=ON (CPU; monitor output; bahasa otomatis)'); return 0
+                print('AI_CAPTIONS=ON (CPU; monitor output; '+('terjemahan Inggris' if translating else 'bahasa otomatis')+')'); return 0
             if process.poll() is not None: raise Unavailable(current.get('reason','worker caption gagal mulai.'))
             time.sleep(.1)
         process.terminate(); process.wait(timeout=5)
