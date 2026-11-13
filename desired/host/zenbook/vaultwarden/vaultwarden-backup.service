@@ -2,7 +2,7 @@
 Description=Encrypt changed Vaultwarden data and publish private GitHub backup
 Wants=network-online.target
 After=network-online.target
-RequiresMountsFor=/home/asyraf/vaultwarden-data /home/asyraf/projects/vault
+RequiresMountsFor=/home/asyraf/projects/infrastructure/vaultwarden/data /home/asyraf/projects/vault
 PartOf=vaultwarden-backup.path
 
 [Service]
