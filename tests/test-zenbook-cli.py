@@ -277,8 +277,8 @@ class BashHygieneTests(MockEnvironment):
         self.assertEqual(self.calls(), [])
 
     def test_essential_shell_integrations(self):
-        nvm = self.home / ".nvm"
-        nvm.mkdir()
+        nvm = self.home / "projects/development/nvm"
+        nvm.mkdir(parents=True)
         (nvm / "nvm.sh").write_text("export MOCK_NVM_READY=1\n")
         (nvm / "bash_completion").write_text("export MOCK_NVM_COMPLETION_READY=1\n")
         result = self.run_shell(
@@ -288,7 +288,7 @@ class BashHygieneTests(MockEnvironment):
         self.assertEqual(result.returncode, 0, result.stderr)
         lines = result.stdout.splitlines()
         self.assertEqual(lines[:4], [
-            f"{self.home}/.local/bin:{self.home}/bin:{self.tools}",
+            f"{self.home}/projects/development/go/bin:{self.home}/.local/bin:{self.home}/bin:{self.tools}",
             f'{self.env["XDG_RUNTIME_DIR"]}/ssh-agent.socket', str(nvm), "1:1:1:1"])
         self.assertIn("--color=auto", lines[4])
         self.assertIn("--color=auto", lines[5])
@@ -365,11 +365,10 @@ class BashHygieneTests(MockEnvironment):
         result = subprocess.run([str(BIN / "helpme")], text=True, capture_output=True,
                                 timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for text in ("vol [0..100 | mute | unmute | status]",
-                     "mic [0..100 | mute | unmute | status]", "light [0..100 | status]",
-                     "amdgpu_bl1", "bukan pengukuran nits", "update pc",
-                     "git DD MM - DD MM"):
+        for text in ("vol --help", "mic --help", "light --help", "update pc", "info pc", "clean pc", "SHORTCUT AKTIF"):
             self.assertIn(text, result.stdout)
+        self.assertNotIn("bukan pengukuran nits", result.stdout)
+
 
 
 if __name__ == "__main__":
