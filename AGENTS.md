@@ -1,5 +1,11 @@
 # AGENTS.md — Personal Arch v2
 
+## Operator maintenance instruction — 14 November 2026
+
+The current operator authorizes explicit `update pc` capture of approved live script/style/configuration intent into Blueprint, followed by native package updates. This supersedes old exclusions of that explicit capture; unattended continuous reconciliation remains out of scope. Use the existing component owners and registered maintenance map. Publish meaningful changes one file per commit to main as authenticated Asyraf, with `Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>`. Liya is co-author for this delivery. Preserve existing published history.
+
+Report delivered milestones with approximate goal progress as requested by the operator. When access fails, identify the boundary and provide the minimum host command; continue independent authorized work. Never infer that all-access consent removes a sandbox restriction. Remove temporary work backups after successful verification, but retain rollback for an unfinished or failed live cutover and preserve actual recovery generations. `helpme` navigates shortcuts; details belong to each script's `--help`.
+
 Read `PROJECT_DOCTRINE.md` and `CURRENT_STATE.md` before doing any project work.
 
 This file is the operational entry point for AI agents and future sessions.
