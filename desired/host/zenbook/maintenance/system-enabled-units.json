@@ -1,0 +1,18 @@
+[
+  "NetworkManager-dispatcher.service",
+  "NetworkManager-wait-online.service",
+  "NetworkManager.service",
+  "blueprint-taskfirst.service",
+  "bluetooth.service",
+  "clamav-freshclam.service",
+  "cups.socket",
+  "docker.service",
+  "fstrim.timer",
+  "getty@.service",
+  "remote-fs.target",
+  "systemd-timesyncd.service",
+  "systemd-userdbd.socket",
+  "tailscaled.service",
+  "touchegg.service",
+  "vaultwarden-backup.path"
+]
