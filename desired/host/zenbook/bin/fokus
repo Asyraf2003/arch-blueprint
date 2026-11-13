@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """Explicit on/off for a native, click-through X11 Target Mode overlay."""
+
+# Help exits before initializing a provider or accessing hardware.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('fokus on    jendela aktif normal; area lain di layar utama diredupkan\nfokus off   lepas efek dan compositor yang dimulai fitur ini\nTanpa argumen: keadaan dan petunjuk. Default OFF, tanpa autostart.\nKlik tetap menembus overlay; light/malam tidak diubah.')
+    raise SystemExit(0)
 import fcntl
 import hashlib
 import json
