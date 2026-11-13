@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """Terminal selector: arrows/Enter; escape to close; GUI detached on launch."""
+
+# Help exits before initializing a provider or accessing hardware.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('ai-launcher [--chatgpt]\nPilih aplikasi AI memakai panah dan Enter; Esc membatalkan. Tidak menyimpan kredensial.')
+    raise SystemExit(0)
 import curses
 import os
 from pathlib import Path
