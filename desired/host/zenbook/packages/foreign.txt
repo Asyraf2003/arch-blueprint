@@ -1,4 +1,6 @@
+antigravity
 brave-bin
+claude-desktop
 debtap
 howdy-git
 pamtester
