@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """Small Openbox controller for Redshift's native clock and gamma lifecycle."""
+
+# Help exits before initializing a provider or accessing hardware.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('malam on    hangat manual (4500 K)\nmalam off   hentikan efek, pulihkan warna awal\nmalam auto  hangat 19.00–05.00; normal di luar jam itu\nTanpa argumen: mode saat ini dan pilihan.\nStartx memulai auto; on/off menimpa jadwal sampai command/sesi berikutnya.')
+    raise SystemExit(0)
 import fcntl
 import hashlib
 import json
