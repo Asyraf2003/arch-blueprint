@@ -1,0 +1,95 @@
+/* Native Rofimoji grid: black panel, dark square tiles, search above. */
+@theme "default"
+* {
+    font: "Noto Sans 12";
+    background: #080a0f;
+    foreground: #e9edf5;
+    normal-background: #080a0f;
+    normal-foreground: #e9edf5;
+    alternate-normal-background: #242832;
+    alternate-normal-foreground: #e9edf5;
+    selected-normal-background: #465978;
+    selected-normal-foreground: #ffffff;
+    background-color: #080a0f;
+    text-color: #e9edf5;
+    border-color: #343b49;
+    separatorcolor: #080a0f;
+}
+window {
+    location: center;
+    anchor: center;
+    /* 672 - 2*(18+1) = 10*58 + 9*6: no leftover pixels.
+     * Rofi 2.0 horizontal flow adds the remainder to its final row. */
+    width: 672px;
+    padding: 18px;
+    border: 1px;
+    border-radius: 12px;
+    background-color: #080a0f;
+}
+mainbox {
+    expand: true;
+    children: [ inputbar, listview ];
+    spacing: 14px;
+    background-color: #080a0f;
+}
+inputbar {
+    children: [ entry ];
+    padding: 12px 14px;
+    spacing: 0px;
+    border: 1px;
+    border-color: #343b49;
+    border-radius: 8px;
+    background-color: #171b23;
+    text-color: #e9edf5;
+}
+prompt { padding: 0px; vertical-align: 0.5; background-color: transparent; text-color: #aab7cf; }
+entry {
+    padding: 0px;
+    vertical-align: 0.5;
+    placeholder: "Cari emoji...";
+    placeholder-color: #8e9aaf;
+    cursor-width: 1px;
+    background-color: transparent;
+    text-color: #e9edf5;
+}
+listview {
+    expand: true;
+    columns: 10;
+    lines: 10;
+    cycle: true;
+    dynamic: false;
+    flow: horizontal;
+    layout: vertical;
+    fixed-height: true;
+    fixed-columns: true;
+    scrollbar: false;
+    spacing: 6px;
+    background-color: #080a0f;
+    border: 0px;
+    padding: 0px;
+}
+element {
+    font: "Noto Sans 22";
+    children: [ element-text ];
+    padding: 11px 4px;
+    border: 0px;
+    border-radius: 7px;
+    background-color: #242832;
+    text-color: #e9edf5;
+}
+element normal.normal { background-color: #242832; text-color: #e9edf5; }
+element alternate.normal { background-color: #242832; text-color: #e9edf5; }
+element selected.normal { background-color: #465978; text-color: #ffffff; }
+element-text {
+    font: "Noto Sans 22";
+    horizontal-align: 0.5;
+    vertical-align: 0.5;
+    background-color: transparent;
+    text-color: #e9edf5;
+}
+
+/* Named tiles: preserve the canonical palette and layout identity. */
+window { width: 880px; }
+listview { columns: 4; lines: 8; }
+element { font: "Noto Sans 13"; padding: 10px 7px; }
+element-text { font: "Noto Sans 13"; horizontal-align: 0.0; }
