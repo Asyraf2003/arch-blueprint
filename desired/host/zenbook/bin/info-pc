@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source_file=$(readlink -f -- "${BASH_SOURCE[0]}")
+repo=${ARCH_BLUEPRINT_REPO:-$(cd -- "$(dirname -- "$source_file")/../../../.." && pwd -P)}
+exec python3 -B "$repo/desired/host/zenbook/maintenance/manage.py" info "$@"
