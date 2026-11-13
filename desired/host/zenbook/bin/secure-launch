@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+case "${1:-}" in
+  -h|--help|help) cat <<'BLUEPRINT_HELP'
+secure-launch {brave|chromium|spotify|telegram|whatsapp|chatgpt}
+Launcher aplikasi dengan autentikasi native. Guest memakai profil sendiri; operator memakai PAM/IR dengan fallback password.
+Jalankan hanya nama aplikasi yang tersedia pada PC.
+BLUEPRINT_HELP
+    exit 0 ;;
+esac
 
 app="${1:-}"
 
