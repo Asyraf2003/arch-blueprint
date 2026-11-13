@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+case "${1:-}" in
+  -h|--help|help) cat <<'BLUEPRINT_HELP'
+zenbook-f10
+Handler internal F10/Copilot yang meneruskan kontrol native.
+Daftar binding sebenarnya: helpme shortcuts.
+BLUEPRINT_HELP
+    exit 0 ;;
+esac
 set -euo pipefail
 
 ai="$HOME/bin/ai"
