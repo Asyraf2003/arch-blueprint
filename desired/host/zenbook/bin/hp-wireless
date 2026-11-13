@@ -1,0 +1,595 @@
+#!/usr/bin/env python3
+"""PC-initiated, authenticated Android Wi-Fi mirroring; USB hp remains separate.
+
+No pairing bypass, network scan, ADB server shutdown, or saved ON preference.
+"""
+import fcntl
+import getpass
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import tempfile
+import uuid
+
+SCRIPT = str(Path(__file__).resolve())
+TITLE = 'HP Android (Wireless)'
+
+
+class Unavailable(Exception):
+    pass
+
+
+def proc(pid):
+    try:
+        path = Path('/proc') / str(int(pid))
+        fields = (path / 'stat').read_text().rsplit(')', 1)[1].split()
+        if path.stat().st_uid != os.getuid() or fields[0] == 'Z':
+            return None
+        return {'pid': int(pid), 'start': fields[19]}
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def same(record):
+    return bool(record and proc(record.get('pid', -1)) == {
+        'pid': record.get('pid'), 'start': record.get('start')})
+
+
+def owner(record):
+    pid = record.get('pid', -1)
+    if not same(record):
+        return False
+    try:
+        argv = (Path('/proc') / str(pid) / 'cmdline').read_bytes().decode().strip('\0').split('\0')
+        return len(argv) == 5 and argv[1:] == [SCRIPT, '_worker',
+            record.get('root'), record.get('token')]
+    except (OSError, ValueError):
+        return False
+
+
+def secure_root(create):
+    base = os.environ.get('XDG_RUNTIME_DIR', '')
+    if not base.startswith('/') or not re.fullmatch(r':\d+(?:\.\d+)?', os.environ.get('DISPLAY', '')):
+        raise Unavailable('butuh sesi desktop X11 dan XDG_RUNTIME_DIR.')
+    root = Path(base) / 'arch-blueprint' / 'hp-wireless'
+    for part in (Path(base), root.parent, root):
+        if part.is_symlink() or (part.exists() and part.stat().st_uid != os.getuid()):
+            raise Unavailable('runtime Android wireless bukan milik operator.')
+    if create:
+        root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if root.exists():
+        if root.stat().st_mode & 0o077:
+            raise Unavailable('runtime harus privat (0700).')
+        for path in ('owner.json', 'owner.tmp', 'api.lock'):
+            if (root / path).is_symlink():
+                raise Unavailable('runtime symlink ditolak.')
+    return root
+
+
+def read(root):
+    path = root / 'owner.json'
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def save(root, data):
+    path = root / 'owner.tmp'
+    with path.open('w') as fd:
+        os.fchmod(fd.fileno(), 0o600)
+        json.dump(data, fd)
+    path.replace(root / 'owner.json')
+
+
+def run_adb(*args):
+    env = {k: v for k, v in os.environ.items() if k not in ('ADB_SERVER_SOCKET', 'ANDROID_SERIAL')}
+    try:
+        result = subprocess.run(['adb', *args], env=env,
+                                capture_output=True, text=True, timeout=8)
+    except subprocess.TimeoutExpired as exc:
+        raise Unavailable('ADB wireless tidak merespons.') from exc
+    if result.returncode:
+        raise Unavailable('ADB gagal: ' + (result.stderr or result.stdout).strip()[:160])
+    return result.stdout
+
+
+def config_file():
+    """Only the phone's nonsecret IP:connection-port is persisted; adb owns trust."""
+    base = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
+    if not base.is_absolute():
+        raise Unavailable('XDG_CONFIG_HOME harus absolute.')
+    return base / 'arch-blueprint' / 'hp-wireless.json'
+
+
+def read_config():
+    path = config_file()
+    if not path.exists() and not path.is_symlink():
+        return {}
+    if any(p.is_symlink() for p in (path.parent.parent, path.parent, path)) \
+            or path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o077:
+        raise Unavailable('konfigurasi endpoint bukan file privat milik operator.')
+    data = json.loads(path.read_text())
+    if not isinstance(data, dict):
+        raise Unavailable('konfigurasi Android wireless invalid.')
+    return data
+
+
+def read_endpoint():
+    config = read_config()
+    if not config:
+        return None
+    address = config.get('endpoint')
+    if not isinstance(address, str) or not endpoint(address):
+        raise Unavailable('endpoint tersimpan invalid; gunakan hp-wireless adopt.')
+    return address
+
+
+def read_kde_id():
+    value = read_config().get('kde_device_id')
+    if value is None:
+        return None
+    if not isinstance(value, str) or not re.fullmatch(r'[0-9a-fA-F]{32}', value):
+        raise Unavailable('KDE Connect device ID tersimpan invalid.')
+    return value.lower()
+
+
+def save_endpoint(address, kde_device_id=None):
+    if not endpoint(address):
+        raise Unavailable('format endpoint harus IP privat:port.')
+    if kde_device_id is not None and not re.fullmatch(r'[0-9a-fA-F]{32}', kde_device_id):
+        raise Unavailable('KDE Connect device ID invalid.')
+    path = config_file()
+    folder = path.parent
+    for candidate in (folder.parent, folder, path):
+        if candidate.is_symlink() or (candidate.exists() and candidate.stat().st_uid != os.getuid()):
+            raise Unavailable('config path tidak aman; tidak menyimpan endpoint.')
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if path.exists() and path.stat().st_mode & 0o077:
+        raise Unavailable('endpoint tersimpan memiliki permission tidak privat.')
+    data = read_config()
+    data.update({'version': 2, 'endpoint': address})
+    if kde_device_id is not None:
+        data['kde_device_id'] = kde_device_id.lower()
+    fd, temp = tempfile.mkstemp(prefix='.hp-wireless.', dir=folder)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, 'w') as stream:
+            json.dump(data, stream)
+            stream.write('\n')
+        os.replace(temp, path)
+    finally:
+        Path(temp).unlink(missing_ok=True)
+
+
+def connected(address):
+    """Restore only this ADB TCP transport when the host holds it offline.
+
+    'adb connect' can say 'already connected' for a stale offline transport.
+    Disconnect that *specific* endpoint first; do not restart the shared
+    ADB server, touch USB, or change pairing/trust on the phone.
+    """
+    try:
+        listing = run_adb('devices', '-l')
+        state = None
+        for line in listing.splitlines():
+            fields = line.split()
+            if len(fields) >= 2 and fields[0] == address:
+                state = fields[1]
+                break
+        if state == 'device':
+            return run_adb('-s', address, 'get-state').strip() == 'device'
+        if state == 'unauthorized':
+            return False
+        if state == 'offline':
+            run_adb('disconnect', address)
+        run_adb('connect', address)
+        # ADB may complete its handshake shortly after the connect command.
+        for attempt in range(5):
+            try:
+                if run_adb('-s', address, 'get-state').strip() == 'device':
+                    return True
+            except Unavailable:
+                pass
+            if attempt < 4:
+                time.sleep(.2)
+        return False
+    except Unavailable:
+        return False
+
+
+def kde_devices(output):
+    """Parse paired+reachable KDE Connect LAN devices, never guess from MAC or name."""
+    found = {}
+    for line in output.splitlines():
+        match = re.fullmatch(
+            r'\s*-\s*.+?:\s*([0-9a-fA-F]{32})\s+on\s+'
+            r'(\d{1,3}(?:\.\d{1,3}){3})\s+via LAN\s+'
+            r'\(paired and reachable\)\s*', line)
+        if match and endpoint(match[2] + ':5555'):
+            key = match[1].lower()
+            if key in found and found[key] != match[2]:
+                raise Unavailable('KDE Connect melaporkan IP perangkat yang ambigu.')
+            found[key] = match[2]
+    return found
+
+
+def kde_ip(device_id):
+    if not shutil.which('kdeconnect-cli'):
+        return None
+    try:
+        result = subprocess.run(
+            ['kdeconnect-cli', '-a'], capture_output=True, text=True, timeout=4)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode:
+        return None
+    return kde_devices(result.stdout).get(device_id.lower())
+
+
+def bind_kde(device_id):
+    """Bind a unique KDE identity only after proving it matches our ADB phone."""
+    if not re.fullmatch(r'[0-9a-fA-F]{32}', device_id):
+        raise Unavailable('KDE Connect device ID invalid.')
+    address = read_endpoint()
+    if not address:
+        raise Unavailable('ADB endpoint belum terverifikasi; jalankan hp-wireless adopt.')
+    visible_ip = kde_ip(device_id)
+    if not visible_ip:
+        raise Unavailable('KDE Connect device tidak paired/reachable saat binding.')
+    if address.rsplit(':', 1)[0] != visible_ip:
+        raise Unavailable('IP KDE Connect tidak sama dengan endpoint ADB; binding ditolak.')
+    if run_adb('-s', address, 'get-state').strip() != 'device':
+        raise Unavailable('transport ADB belum siap; binding ditolak.')
+    save_endpoint(address, kde_device_id=device_id)
+    if read_kde_id() != device_id.lower():
+        raise Unavailable('penyimpanan KDE Connect device ID gagal.')
+    print('KDE_CONNECT_BIND=VERIFIED')
+    print('ANDROID_DISCOVERY=BY_KDE_DEVICE_ID')
+
+
+def pair_device(address, code):
+    if not endpoint(address) or not re.fullmatch(r'\d{6}', code):
+        raise Unavailable('alamat pairing atau kode 6 digit tidak valid.')
+    env = {k: v for k, v in os.environ.items()
+           if k not in ('ADB_SERVER_SOCKET', 'ANDROID_SERIAL')}
+    # Pass the one-time code on stdin, never in argv, logs or a saved file.
+    try:
+        process = subprocess.run(['adb', 'pair', address], input=code + '\n',
+                                 capture_output=True, text=True, timeout=20, env=env)
+    except subprocess.TimeoutExpired as exc:
+        raise Unavailable('ADB pairing timeout.') from exc
+    if process.returncode:
+        raise Unavailable('ADB pairing gagal; pastikan kode/port dari Pair device with pairing code.')
+    # ADB reconnect below is the actual trust verification, not CLI prose.
+
+
+def adopt(address):
+    """Record only an already-authorized native ADB TCP device.
+
+    Bootstrap happens through upstream scrcpy --tcpip, not our own pairing or
+    mDNS implementation. Never adopt an endpoint from network discovery alone.
+    """
+    if not endpoint(address):
+        raise Unavailable('alamat harus IP privat:port dari koneksi scrcpy yang berhasil.')
+    root = secure_root(create=False)
+    if root.exists() and ready(read(root)):
+        raise Unavailable('mirroring Copilot+H sedang ON; matikan sebelum mengganti endpoint.')
+    try:
+        state = run_adb('-s', address, 'get-state').strip()
+    except Unavailable as exc:
+        raise Unavailable('ADB_ENDPOINT_NOT_READY: jalankan scrcpy --tcpip melalui USB '
+                          'sekali sampai koneksi Wi-Fi berhasil.') from exc
+    if state != 'device':
+        raise Unavailable('ADB_ENDPOINT_NOT_READY: device belum terotorisasi melalui TCP/IP.')
+    save_endpoint(address)
+    if read_endpoint() != address:
+        raise Unavailable('endpoint tersimpan tidak sesuai.')
+    print('HP_WIRELESS_CONFIG=READY')
+    print('ADB_TRUST=VERIFIED')
+    print('ON/OFF=Copilot+H')
+
+
+def setup():
+    if not sys.stdin.isatty():
+        raise Unavailable('setup perlu terminal interaktif untuk otorisasi awal.')
+    root = secure_root(create=False)
+    if root.exists() and ready(read(root)):
+        raise Unavailable('mirroring masih ON; matikan via Copilot+H sebelum setup.')
+    print('Buka Wireless debugging di HP. Gunakan IP address & Port pada halaman utamanya.')
+    address = input('Alamat koneksi HP (IP:port): ').strip()
+    if not endpoint(address):
+        raise Unavailable('alamat koneksi harus IPv4 privat:port dari Wireless debugging.')
+    if not connected(address):
+        print('ADB wireless belum paired. Di HP pilih Pair device with pairing code.')
+        pairing = input('Alamat pairing (IP:port, berbeda dari port koneksi): ').strip()
+        code = getpass.getpass('Kode pairing 6 digit (disembunyikan): ')
+        pair_device(pairing, code)
+        del code
+        if not connected(address):
+            raise Unavailable('pairing berhasil tetapi koneksi gagal; periksa IP:port koneksi '
+                              'di halaman Wireless debugging, bukan port pairing.')
+    save_endpoint(address)
+    print('HP_WIRELESS_CONFIG=READY')
+    print('ADB_TRUST=VERIFIED')
+    print('ON/OFF=Copilot+H')
+
+
+def endpoint(value):
+    match = re.fullmatch(r'(\d{1,3}(?:\.\d{1,3}){3}):(\d{2,5})', value)
+    if not match:
+        return False
+    try:
+        address = ipaddress.ip_address(match[1])
+        return (address.is_private and not address.is_loopback and
+                not address.is_unspecified and 1 <= int(match[2]) <= 65535)
+    except ValueError:
+        return False
+
+
+def devices(text):
+    rows = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) < 2 or parts[1] != 'device':
+            continue
+        serial = parts[0]
+        if endpoint(serial) or '_adb-tls-connect._tcp' in serial:
+            rows.append(serial)
+    return list(dict.fromkeys(rows))
+
+
+def mdns(text):
+    addresses = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[1] == '_adb-tls-connect._tcp' and endpoint(parts[2]):
+            addresses.append(parts[2])
+    return list(dict.fromkeys(addresses))
+
+
+def select_trusted_wireless(timeout=3.0, sleep=time.sleep, clock=time.monotonic):
+    """Bounded discovery: starting an ADB server and mDNS browse is asynchronous.
+
+    Discovery proves presence, not TLS trust. ADB alone authenticates a
+    previously paired device; this routine never pairs or guesses a target.
+    """
+    deadline = clock() + timeout
+    saw_mdns = False
+    attempted = set()
+    last_connect_failure = None
+    configured = read_endpoint()
+    kde_device_id = read_kde_id()
+    if kde_device_id:
+        address = kde_ip(kde_device_id)
+        if not address:
+            raise Unavailable('KDE_NOT_REACHABLE: POCO tidak ditemukan via KDE Connect; '
+                              'endpoint lama tidak digunakan karena identitas HP belum terverifikasi.')
+        port = configured.rsplit(':', 1)[1] if configured else '5555'
+        candidate = address + ':' + port
+        if connected(candidate):
+            if candidate != configured:
+                save_endpoint(candidate)
+            return candidate
+        raise Unavailable('KDE_ADB_UNAVAILABLE: POCO ditemukan via KDE Connect '
+                          'tetapi ADB TCP tidak siap pada ' + candidate
+                          + '; tidak menjalankan mirroring perangkat lain.')
+    if configured and connected(configured):
+        return configured
+
+    while True:
+        candidates = devices(run_adb('devices', '-l'))
+        if len(candidates) > 1:
+            raise Unavailable('ADB_MULTIPLE: lebih dari satu Android wireless aktif.')
+        if len(candidates) == 1:
+            serial = candidates[0]
+            if run_adb('-s', serial, 'get-state').strip() == 'device':
+                return serial
+
+        visible = mdns(run_adb('mdns', 'services'))
+        if len(visible) > 1:
+            raise Unavailable('MDNS_MULTIPLE: lebih dari satu HP terdeteksi; pilih manual.')
+        if visible:
+            saw_mdns = True
+            address = visible[0]
+            if address not in attempted:
+                attempted.add(address)
+                # TLS pairing/trust is enforced by ADB itself.
+                try:
+                    run_adb('connect', address)
+                except Unavailable as exc:
+                    last_connect_failure = str(exc)
+            candidates = devices(run_adb('devices', '-l'))
+            if len(candidates) > 1:
+                raise Unavailable('ADB_MULTIPLE: lebih dari satu Android wireless aktif.')
+            if len(candidates) == 1:
+                serial = candidates[0]
+                if run_adb('-s', serial, 'get-state').strip() == 'device':
+                    return serial
+
+        remaining = deadline - clock()
+        if remaining <= 0:
+            break
+        sleep(min(.3, remaining))
+
+    if not saw_mdns:
+        if configured:
+            raise Unavailable('SAVED_ENDPOINT_UNREACHABLE: alamat HP tersimpan tidak dapat '
+                              'dihubungi; periksa jaringan/port atau jalankan hp-wireless setup.')
+        raise Unavailable('SETUP_REQUIRED: mDNS tidak menemukan HP; jalankan '
+                          'hp-wireless setup sekali memakai IP:port dari Wireless debugging.')
+    raise Unavailable('ADB_NOT_AUTHORIZED: HP terlihat melalui mDNS tetapi koneksi ADB '
+                      'belum terotorisasi/terjangkau. '
+                      + (last_connect_failure or
+                          'Pairing ADB sekali mungkin diperlukan; izin KDE Connect berbeda.'))
+
+
+def visible(pid):
+    try:
+        result = subprocess.run(['xdotool', 'search', '--all', '--onlyvisible', '--pid',
+            str(pid), '--name', '^' + re.escape(TITLE) + '$'],
+            capture_output=True, text=True, timeout=2)
+        return result.returncode == 0 and bool(result.stdout.strip())
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def ready(record):
+    # Visibility is proved by the worker on first frame. A minimized window
+    # is still active and must toggle OFF, not restart a capture.
+    return bool(owner(record) and record.get('phase') == 'READY'
+                and same(record.get('child', {})))
+
+
+def worker(root, token):
+    rec = dict(proc(os.getpid()), root=str(root), token=token, phase='STARTING')
+    save(root, rec)
+    child = None
+    stop = False
+
+    def terminate(*_):
+        nonlocal stop
+        stop = True
+
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, terminate)
+    try:
+        serial = select_trusted_wireless()
+        if stop:
+            return
+        args = ['setpriv', '--pdeathsig', 'KILL', '--', 'scrcpy',
+                '--serial=' + serial, '--turn-screen-off', '--no-audio',
+                '--max-size=1600', '--max-fps=30', '--video-buffer=0',
+                '--window-title=' + TITLE, '--no-clipboard-autosync']
+        env = {k: v for k, v in os.environ.items() if k not in ('ADB_SERVER_SOCKET', 'ANDROID_SERIAL')}
+        env['SDL_VIDEODRIVER'] = 'x11'
+        child = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        rec['child'] = proc(child.pid)
+        save(root, rec)
+        deadline = time.monotonic() + 12
+        while not stop:
+            if child.poll() is not None:
+                if rec['phase'] == 'STARTING' or child.returncode:
+                    raise Unavailable('scrcpy wireless berhenti sebelum layar siap.')
+                break
+            if select.select([child.stdout], [], [], .1)[0]:
+                os.read(child.stdout.fileno(), 16384)
+            if rec['phase'] == 'STARTING':
+                if visible(child.pid):
+                    rec['phase'] = 'READY'
+                    save(root, rec)
+                elif time.monotonic() > deadline:
+                    raise Unavailable('layar Android wireless belum siap dalam 12 detik.')
+        rec['phase'] = 'STOPPED'
+    except (Unavailable, OSError, subprocess.SubprocessError) as exc:
+        rec.update(phase='UNAVAILABLE', reason=str(exc))
+    finally:
+        if child:
+            if child.poll() is None:
+                child.terminate()
+                try:
+                    child.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait(timeout=2)
+            child.stdout.close()
+        save(root, rec)
+
+
+def stop_owned(rec):
+    if not owner(rec):
+        if same(rec):
+            raise Unavailable('proses Android wireless hidup tetapi identitasnya tidak cocok.')
+        if same(rec.get('child', {})):
+            raise Unavailable('worker mati namun scrcpy masih hidup; tidak membunuh proses asing.')
+        return
+    os.kill(rec['pid'], signal.SIGTERM)
+    end = time.monotonic() + 5
+    while owner(rec) and time.monotonic() < end:
+        time.sleep(.05)
+    if owner(rec):
+        raise Unavailable('worker belum berhenti; tidak mematikan proses secara paksa.')
+    if same(rec.get('child', {})):
+        raise Unavailable('scrcpy masih hidup setelah worker berhenti.')
+
+
+def main(args):
+    if len(args) == 2 and args[0] == 'bind-kde':
+        bind_kde(args[1])
+        return
+    if len(args) == 2 and args[0] == 'adopt':
+        adopt(args[1])
+        return
+    if args == ['setup']:
+        setup()
+        return
+    if args not in ([], ['status'], ['on'], ['off'], ['toggle']):
+        raise Unavailable('gunakan hp-wireless [bind-kde ID|adopt IP:port|setup|status|on|off|toggle].')
+    root = secure_root(create=args in (['on'], ['toggle']))
+    if not root.exists():
+        print('HP_WIRELESS=OFF')
+        return
+    if args in ([], ['status']):
+        rec = read(root)
+        if ready(rec):
+            print('HP_WIRELESS=ON')
+        elif not owner(rec) and rec.get('phase') in (None, 'STOPPED'):
+            print('HP_WIRELESS=OFF')
+        elif not owner(rec) and not same(rec.get('child', {})):
+            print('HP_WIRELESS=OFF')
+        else:
+            raise Unavailable(rec.get('reason', 'sesi wireless belum siap.'))
+        return
+    with (root / 'api.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        rec = read(root)
+        if args == ['off'] or args == ['toggle'] and ready(rec):
+            stop_owned(rec)
+            save(root, {'phase': 'STOPPED'})
+            print('HP_WIRELESS=OFF')
+            return
+        if ready(rec):
+            print('HP_WIRELESS=ON')
+            return
+        stop_owned(rec)
+        for provider in ('adb', 'scrcpy', 'xdotool', 'setpriv'):
+            if not shutil.which(provider):
+                raise Unavailable('provider belum tersedia: ' + provider)
+        token = uuid.uuid4().hex
+        process = subprocess.Popen([sys.executable, SCRIPT, '_worker', str(root), token],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, start_new_session=True)
+        end = time.monotonic() + 20
+        while time.monotonic() < end:
+            rec = read(root)
+            if rec.get('token') == token:
+                if ready(rec):
+                    print('HP_WIRELESS=ON')
+                    return
+                if rec.get('phase') == 'UNAVAILABLE':
+                    raise Unavailable(rec.get('reason', 'gagal membuka layar wireless.'))
+            if process.poll() is not None:
+                raise Unavailable(rec.get('reason', 'worker wireless berhenti.'))
+            time.sleep(.1)
+        rec = read(root)
+        if rec.get('token') == token:
+            stop_owned(rec)
+        raise Unavailable('startup mirroring wireless timeout.')
+
+
+if __name__ == '__main__':
+    try:
+        if len(sys.argv) == 4 and sys.argv[1] == '_worker':
+            worker(Path(sys.argv[2]), sys.argv[3])
+        else:
+            main(sys.argv[1:])
+    except (Unavailable, OSError, ValueError, KeyError, json.JSONDecodeError,
+            subprocess.SubprocessError) as exc:
+        print('UNAVAILABLE: ' + str(exc), file=sys.stderr)
+        sys.exit(1)
