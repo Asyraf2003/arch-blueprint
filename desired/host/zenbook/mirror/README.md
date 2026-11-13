@@ -152,6 +152,38 @@ Proceed one step at a time:
 - [ADB client daemon startup](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/client/adb_client.cpp)
 - [ADB loopback/socket classification](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/socket_spec.cpp)
 
+## Stable-device wireless discovery (POCO F6 / KDE Connect)
+
+On 13 Nov 2026, the PC changed networks from `192.168.11.x` to
+`172.30.20.x`. The already-paired KDE Connect device ID
+`d3ff6f8a73ad439f9aabea4b14a8efab` reported the POCO at
+`172.30.20.21`. Native ADB connection to `172.30.20.21:5555` succeeded,
+`hp-wireless adopt 172.30.20.21:5555` verified trust, and
+`hp-wireless on` returned `HP_WIRELESS=ON` with no USB.
+
+After adopting the active endpoint, bind the persistent identity **once**:
+
+```sh
+hp-wireless bind-kde d3ff6f8a73ad439f9aabea4b14a8efab
+```
+
+Binding checks that the paired/reachable KDE Connect LAN IP **matches** the
+verified ADB endpoint, then saves the KDE device ID privately with mode 0600.
+For each subsequent Copilot+H ON, the controller resolves that specific device
+ID with native `kdeconnect-cli -a`, attempts authenticated ADB on its **current**
+IP with the saved port, and updates the cached endpoint only after successful
+authorization. A stale endpoint is never attempted if the bound identity is
+missing; it fails closed rather than connecting to a different phone. OFF
+does not require KDE or ADB; it stops the owned mirroring session.
+
+KDE Connect provides **discovery only**. It cannot enable the Android
+`adbd` TCP listener; after phone reboot, developer option changes, or
+certain network resets, the port 5555 listener might need native scrcpy
+USB bootstrap again. This is an Android platform limitation, not a reason to
+hardcode IPs or use Bluetooth MAC as a scrcpy transport. USB `hp` stays
+independent. End-to-end physical-keyboard acceptance still requires Copilot+H
+ON/OFF and mouse, keyboard and physical-screen-off checks on the actual phone.
+
 ## Proven native POCO F6 bootstrap (13 Nov 2026)
 
 On POCO F6 (Android 16), native `scrcpy --tcpip --turn-screen-off`
