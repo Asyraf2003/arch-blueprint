@@ -55,7 +55,7 @@ def runtime_environment(previous, home, dns):
     if set(values) - {'VAULTWARDEN_DOMAIN', 'VAULTWARDEN_DATA_DIR', 'VAULTWARDEN_IMAGE'}:
         raise RuntimeError('Runtime environment punya field lain; dipertahankan.')
     data = values.get('VAULTWARDEN_DATA_DIR')
-    if data is not None and data != str(home / 'vaultwarden-data'):
+    if data is not None and data != str(home / 'projects/infrastructure/vaultwarden/data'):
         raise RuntimeError('Data mount bukan target restore yang dimiliki; dipertahankan.')
     image = values.get('VAULTWARDEN_IMAGE')
     if image not in (None, 'vaultwarden/server@sha256:efb3cde962015fcc036b2ea625242248611943b27212ebf4392841fb30fad055'):
