@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+case "${1:-}" in
+  -h|--help|help) cat <<'BLUEPRINT_HELP'
+emoji-sticky
+Provider internal mode pencarian emoji; dipanggil shortcut Openbox. Esc menutup.
+Shortcut aktif: helpme shortcuts.
+BLUEPRINT_HELP
+    exit 0 ;;
+esac
 set -Eeuo pipefail
 
 if [[ ${1:-} == --mode ]]; then
