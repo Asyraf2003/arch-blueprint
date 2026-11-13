@@ -112,6 +112,25 @@ def capture_native_state():
     target.write_text(json.dumps(snapshot, indent=2, sort_keys=True) + '\n')
     native = sorted(set(snapshot['explicit']).intersection(snapshot['native']))
     (target.parent / 'native.txt').write_text('\n'.join(native) + '\n')
+    provider_file = target.parent / 'providers.json'
+    providers = json.loads(provider_file.read_text())
+    aur_names = {line.strip() for line in (target.parent / 'foreign.txt').read_text().splitlines()
+                 if line.strip() and not line.startswith('#')}
+    for name in snapshot['foreign']:
+        cache = HOME / '.cache/yay' / name
+        if not (cache / '.git').exists() or cache.is_symlink():
+            continue
+        origin = run(['git', '-C', cache, 'remote', 'get-url', 'origin'], check=False)
+        expected = 'https://aur.archlinux.org/' + name + '.git'
+        if origin.returncode == 0 and origin.stdout.strip() == expected:
+            revision = run(['git', '-C', cache, 'rev-parse', 'HEAD']).stdout.strip()
+            if re.fullmatch('[0-9a-f]{40}', revision):
+                providers[name] = {'kind': 'aur', 'source': expected, 'captured_commit': revision,
+                                   'observed_package_version': snapshot['packages'][name]}
+                if name in snapshot['explicit']:
+                    aur_names.add(name)
+    provider_file.write_text(json.dumps(providers, indent=2, sort_keys=True) + '\n')
+    (target.parent / 'foreign.txt').write_text('\n'.join(sorted(aur_names)) + '\n')
     failures = []
     # /etc intent already has explicit component owners. Capture those exact files,
     # but let their native installer materialize them (never symlink /etc wholesale).
@@ -133,6 +152,11 @@ def capture_native_state():
             raise Refused('invalid capture registry source')
         live = HOME / live_relative if not live_relative.startswith('/') else Path(live_relative)
         target = REPO / canonical
+        if (canonical.startswith('desired/host/zenbook/vaultwarden/vaultwarden-backup')
+                and (HOME / 'vaultwarden-data').exists()
+                and not (HOME / 'projects/infrastructure/vaultwarden/data').exists()):
+            failures.append('vault-data-migration-pending')
+            continue  # Do not overwrite the approved new destination with the old live path.
         if live.is_symlink():
             if live.resolve() != target.resolve():
                 raise Refused('unclassified capture link: ' + str(live))
@@ -153,6 +177,7 @@ def capture_native_state():
         units = sorted(line.split()[0] for line in result.stdout.splitlines() if line.strip())
         dest = REPO / f'desired/host/zenbook/maintenance/{scope}-enabled-units.json'
         dest.write_text(json.dumps(units, indent=2) + '\n')
+    failures = sorted(set(failures))
     print('NATIVE_CAPTURE=' + ('PARTIAL ' + ','.join(failures) if failures else 'PASS'))
     return failures
 
@@ -442,8 +467,16 @@ def info(args):
     path = STATE / 'recovery/state.json'
     try:
         state = recovery_module().load(path.parent)
-        report['recovery'] = {slot: {'id': item['id'], 'green': item['green']} if item else None
-                              for slot, item in state.items() if slot != 'schema'}
+        current_head = probe('git', '-C', REPO, 'rev-parse', 'HEAD')
+        current_packages = dict(line.split() for line in report['installed_packages'].splitlines()
+                                if len(line.split()) == 2)
+        report['recovery'] = {
+            slot: {'id': item['id'], 'recorded_green': item['green'],
+                   'captured_at': item.get('captured_at'),
+                   'blueprint_commit': item['snapshot']['blueprint']['commit'],
+                   'matches_live_source': item['snapshot']['blueprint']['commit'] == current_head,
+                   'matches_live_packages': item['snapshot']['packages'] == current_packages}
+            if item else None for slot, item in state.items() if slot != 'schema'}
     except (OSError, ValueError, KeyError):
         report['recovery'] = 'UNAVAILABLE'
     if args.features or args.full:
@@ -468,11 +501,12 @@ def update(args):
         branch = git('branch', '--show-current').stdout.strip()
         rows = link_status()
         print(f'MAINTENANCE_REPO={REPO}\nMAINTENANCE_BRANCH={branch}')
-        print('BLUEPRINT_STATUS=' + ('DIRTY' if git('status', '--porcelain').stdout else 'CLEAN'))
+        dirty = bool(git('status', '--porcelain').stdout)
+        print('BLUEPRINT_STATUS=' + ('DIRTY' if dirty else 'CLEAN'))
         for row in rows:
             if row['status'] != 'LINKED':
                 print(row['status'] + '=' + row['target'])
-        return 0 if branch == 'main' and all(r['status'] in ('LINKED', 'COPY_MATCH') for r in rows) else 1
+        return 0 if not dirty and branch == 'main' and all(r['status'] in ('LINKED', 'COPY_MATCH') for r in rows) else 1
     failures = []
     try:
         failures.extend(synchronize())
@@ -496,6 +530,15 @@ def update(args):
             result = run(['bash', script, action], check=False, capture=False, timeout=120)
             if result.returncode:
                 failures.append(component + ':' + action)
+    if Path('/etc/arch-blueprint/guest-features.json').exists():
+        result = run(['sudo', '/usr/bin/python3', REPO / 'desired/host/zenbook/guest/manage.py', 'apply'],
+                     check=False, capture=False, timeout=120)
+        if result.returncode:
+            failures.append('guest-reconcile')
+    result = run(['sudo', 'install', '-Dm0755', REPO / 'desired/host/zenbook/openbox/autostart-shared',
+                  '/usr/local/libexec/arch-blueprint-openbox-shared'], check=False, capture=False)
+    if result.returncode:
+        failures.append('shared-startup')
     # Capture the NEW versions and adapter changes after their native owners finish.
     try:
         failures.extend(synchronize())
@@ -506,29 +549,51 @@ def update(args):
     audit = run(['python3', '-B', REPO / 'scripts/audit-workstation-capture.py'], check=False, capture=False, timeout=120)
     if audit.returncode:
         failures.append('reconstruction-input-coverage')
+    if args.journal_days:
+        result = run(['sudo', 'journalctl', '--vacuum-time=' + str(args.journal_days) + 'd'],
+                     check=False, capture=False, timeout=120)
+        if result.returncode:
+            failures.append('journal-cleanup')
     print('RECOVERY_POLICY=PREVIOUS-GREEN preserved; CURRENT never auto-attested GREEN')
     print('UPDATE_PC=' + ('PARTIAL ' + ','.join(failures) if failures else 'PASS'))
     return 1 if failures else 0
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog='pc-maintenance', description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
-    p = sub.add_parser('update', help='push managed source per file, then update pacman/AUR and preserve recovery')
+    p = sub.add_parser('update', prog='update pc',
+        help='capture/push source, then update native packages',
+        description='Catat script bin, tampilan, konfigurasi terdaftar dan versi paket ke Blueprint main; '
+        'commit/push satu file setiap langkah dengan Liya sebagai co-author. Jalankan pacman/AUR melalui yay, '
+        'verifikasi adapter native, lalu catat versi baru. Recovery dipertahankan; GREEN tidak ditetapkan otomatis. '
+        'Kegagalan pencatatan dilaporkan PARTIAL, sementara pembaruan paket tetap memiliki tahap recovery sendiri.')
     p.add_argument('--check', '--repo-preflight', dest='check', action='store_true', help='read-only Git/link preflight')
     p.set_defaults(repo_preflight=False)
     p.add_argument('--git-only', action='store_true', help='sync source without changing packages')
-    p = sub.add_parser('info', help='current hardware, software, services, Git, links and recovery; read-only')
+    p.add_argument('--journal-days', type=int, metavar='N', help='optional journal cleanup; retain the last N days')
+    p = sub.add_parser('info', prog='info pc',
+        help='read current hardware, software and recovery state',
+        description='Laporan PC saat ini: CPU/GPU, RAM, disk, suhu, perangkat, paket, layanan, Blueprint, symlink '
+        'dan recovery. Tidak mengubah konfigurasi. Probe yang tidak dapat diakses tetap ditampilkan sebagai '
+        'UNAVAILABLE/PARTIAL. Daftar update memakai database lokal pacman yang sudah tersedia.')
     p.add_argument('--json', action='store_true')
     p.add_argument('--full', action='store_true', help='include all package names and native feature status')
     p.add_argument('--features', action='store_true', help='include native feature status')
-    p = sub.add_parser('clean', help='delete disposable caches, preserving installed/CURRENT/PREVIOUS-GREEN packages')
+    p = sub.add_parser('clean', prog='clean pc',
+        help='remove disposable caches while preserving recovery',
+        description='Tampilkan cakupan lalu minta konfirmasi sebelum menghapus cache aplikasi/build yang terdaftar. '
+        'Simpan arsip paket versi terpasang, CURRENT dan PREVIOUS-GREEN beserta signature. '
+        'Model/runtime AI, profil aplikasi, dokumen dan state recovery tetap disimpan. '
+        'Manifest recovery tidak valid atau transaksi paket aktif membatalkan pembersihan.')
     p.add_argument('--preview', action='store_true', help='show scope without deleting')
     p.add_argument('--yes', action='store_true', help='apply the displayed fixed cleanup policy without a prompt')
     sub.add_parser('links', help='link identical live scripts/styles to the canonical repository')
     p = sub.add_parser('_clean-packages', help=argparse.SUPPRESS)
     p.add_argument('--home', required=True, type=Path)
     args = parser.parse_args(argv)
+    if args.command == 'update' and args.journal_days is not None and args.journal_days <= 0:
+        parser.error('--journal-days requires an integer greater than zero')
     try:
         if args.command == 'info':
             return info(args)
