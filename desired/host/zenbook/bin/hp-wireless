@@ -3,6 +3,12 @@
 
 No pairing bypass, network scan, ADB server shutdown, or saved ON preference.
 """
+
+# Help exits before initializing a provider or accessing hardware.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('hp-wireless [status|on|off|toggle]\nhp-wireless setup\nhp-wireless bind-kde ID\nhp-wireless adopt IP:port\nMirror Android Wi-Fi memakai ADB/scrcpy dan identitas tersimpan. setup memerlukan pairing pada Android.\nTanpa argumen: status. off menghentikan sesi yang dimiliki provider ini.')
+    raise SystemExit(0)
 import fcntl
 import getpass
 import ipaddress
