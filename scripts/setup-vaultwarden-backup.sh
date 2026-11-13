@@ -21,8 +21,8 @@ fi
 git -C "$vault" merge-base --is-ancestor "$pin" HEAD
 git -C "$vault" diff --quiet "$pin" HEAD -- . ':(exclude)backups'
 [[ $(gh repo view Asyraf2003/vault --json visibility --jq .visibility) == PRIVATE ]]
-[[ -f "$HOME/vaultwarden-data/db.sqlite3" && -f "$private/inputs/vault/identity.txt" ]]
-for path in "$vault" "$private" "$HOME/vaultwarden-data" \
+[[ -f "$HOME/projects/infrastructure/vaultwarden/data/db.sqlite3" && -f "$private/inputs/vault/identity.txt" ]]
+for path in "$vault" "$private" "$HOME/projects/infrastructure/vaultwarden/data" \
             "$HOME/.config/vaultwarden-backup" "$HOME/.config/arch-blueprint/vaultwarden" \
             "$HOME/bin/pc" \
             /etc/systemd/system/vaultwarden-backup.service \
@@ -61,7 +61,7 @@ for path in /etc/systemd/system/vaultwarden-backup.service \
 done
 cat >"$config" <<EOF
 VAULT_REPO=$vault
-VAULT_DATA_DIR=$HOME/vaultwarden-data
+VAULT_DATA_DIR=$HOME/projects/infrastructure/vaultwarden/data
 VAULT_RECIPIENT=$HOME/.config/vaultwarden-backup/recipient.txt
 VAULT_BACKUPS_DIR=$vault/backups
 VAULT_CREDENTIALS_DIR=$private
