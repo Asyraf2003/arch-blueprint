@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """One owned AP interface; NetworkManager owns credentials, DHCP and NAT."""
+
+# Help exits before initializing a provider or accessing hardware.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('hotspot\nOne owned AP interface; NetworkManager owns credentials, DHCP and NAT.\nKontrol utama: helpme commands.')
+    raise SystemExit(0)
 import fcntl
 import getpass
 import ipaddress
