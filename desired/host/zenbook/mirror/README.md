@@ -152,6 +152,26 @@ Proceed one step at a time:
 - [ADB client daemon startup](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/client/adb_client.cpp)
 - [ADB loopback/socket classification](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/socket_spec.cpp)
 
+## Proven native POCO F6 bootstrap (13 Nov 2026)
+
+On POCO F6 (Android 16), native `scrcpy --tcpip --turn-screen-off`
+successfully switched an authorized USB connection to Wi-Fi
+`192.168.11.79:5555`, displayed 1220x2712 video in the Zenbook OpenGL
+window, and turned off the physical phone display. This proof is for the
+native scrcpy path, not yet an end-to-end acceptance of Copilot+H.
+
+To preserve the same verified wireless endpoint, while native scrcpy is still
+running: `hp-wireless adopt 192.168.11.79:5555`. The command checks
+`adb -s 192.168.11.79:5555 get-state` equals `device` before storing the
+address privately. It does not pair or reconnect through mDNS. Close the
+original native scrcpy window before testing Copilot+H ON/OFF, to avoid two
+independent mirrors.
+
+After changing Wi-Fi networks or an Android reboot, the IP/ADB TCP listener
+may change; reconnect with native scrcpy and adopt the new authorized address.
+Existing ADB authorization and a running ADB TCP listener are separate
+requirements. No claim of permanent Android-side TCP/IP enablement is made.
+
 ## Wireless Copilot+H (Android 11+)
 
 The USB-only `hp on/off` remains a separate, working provider. Copilot+H
