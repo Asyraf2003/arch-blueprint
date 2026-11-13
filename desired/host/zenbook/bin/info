@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+case "${1:-}" in
+    pc) shift; exec "$HOME/bin/info-pc" "$@" ;;
+    -h|--help|help) printf '%s\n' 'Usage: info pc [options]' 'Details: info-pc --help'; exit 0 ;;
+    *) printf '%s\n' 'Usage: info pc [options]' >&2; exit 2 ;;
+esac
