@@ -71,8 +71,8 @@ print('SELECTED_BACKUP=2026-11-07T02:52:50Z')
 print('ENCRYPTED_ARCHIVE_HASH=PASS')
 PY
 python3 "$vault/scripts/restore.py" restore "$archive" "$private/inputs/vault/identity.txt" \
-    "$HOME/vaultwarden-data" "$state/restore.json"
-python3 - "$HOME/vaultwarden-data/db.sqlite3" "$state/restore.json" <<'PY'
+    "$HOME/projects/infrastructure/vaultwarden/data" "$state/restore.json"
+python3 - "$HOME/projects/infrastructure/vaultwarden/data/db.sqlite3" "$state/restore.json" <<'PY'
 import json,sqlite3,sys
 from pathlib import Path
 if json.loads(Path(sys.argv[2]).read_text()).get('phase')=='ACTIVATED':
