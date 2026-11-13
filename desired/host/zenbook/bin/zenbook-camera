@@ -4,6 +4,12 @@
 A private native group permits only the broker's capture process to read RGB.
 Physical permissions are deployed separately, after the broker is proven.
 """
+
+# Help exits before initializing a provider or accessing hardware.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('ai kamera on   blur latar (CPU), satu kontrol untuk Camera AI\nai kamera off  gambar normal di input Camera AI yang sama\nBawaan ON saat startx dalam mode pc ai; pc ai off memakai RGB native.\nai mata on/off : koreksi arah mata CPU; bawaan OFF, bukan NPU\nai bingkai on/off : ikuti wajah dengan crop/pan CPU; bawaan OFF\nContoh: ai kamera on; ai bingkai on; ai bingkai off')
+    raise SystemExit(0)
 import ctypes
 import errno
 import fcntl
