@@ -1,2 +1,10 @@
 #!/usr/bin/env bash
+case "${1:-}" in
+  -h|--help|help) cat <<'BLUEPRINT_HELP'
+terima
+Petunjuk provider: terima tanpa argumen.
+Daftar shortcut aktif: helpme shortcuts.
+BLUEPRINT_HELP
+    exit 0 ;;
+esac
 exec "$HOME/bin/kirim" --receive "$@"
