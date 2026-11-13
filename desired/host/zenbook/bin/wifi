@@ -1,4 +1,15 @@
 #!/usr/bin/env bash
+case "${1:-}" in
+  -h|--help|help) cat <<'BLUEPRINT_HELP'
+wifi {status|on|off|list|saved|disconnect}
+wifi connect "SSID" [PASSWORD]
+wifi portal [open|skip]
+wifi forget "PROFILE"
+wifi pass "PROFILE"
+Kontrol Wi-Fi melalui NetworkManager. pass menampilkan password tersimpan; jangan bagikan hasilnya.
+BLUEPRINT_HELP
+    exit 0 ;;
+esac
 set -euo pipefail
 
 cmd="${1:-status}"
