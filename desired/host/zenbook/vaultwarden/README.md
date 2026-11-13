@@ -8,7 +8,7 @@ Bitwarden client / browser on an authorized Tailscale device
   → HTTPS https://<actual-node>.<tailnet>.ts.net
   → native Tailscale Serve443
   → http://127.0.0.1:8222
-  → Docker Vaultwarden / restored ~/vaultwarden-data
+  → Docker Vaultwarden / restored ~/projects/infrastructure/vaultwarden/data
 ```
 
 Arch/pacman owns `tailscale`; systemd owns `tailscaled.service`; Tailscale owns
@@ -59,7 +59,7 @@ python3 scripts/activate-restored-vaultwarden.py
 
 Preparation clones the two private sources using native GitHub authentication,
 verifies the selected ciphertext hash, and delegates age/archive/SQLite recovery
-to the existing native owner. It restores to `~/vaultwarden-data` before changing
+to the existing native owner. It restores to `~/projects/infrastructure/vaultwarden/data` before changing
 the running server. Activation binds that restored directory and selects the
 archive's observed server image digest through private runtime fields. The
 previous `arch-vaultwarden_data` volume remains available for rollback. Runtime
