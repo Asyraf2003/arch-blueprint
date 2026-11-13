@@ -2,11 +2,19 @@
   "antigravity": {
     "captured_commit": "4c20588bf19ae01d3d80a6c287045e86eef75daf",
     "kind": "aur",
+    "observed_package_version": "2.31.0-1",
     "source": "https://aur.archlinux.org/antigravity.git"
+  },
+  "brave-bin": {
+    "captured_commit": "62caba7bf015ce1c53986cfab86b177625743fb4",
+    "kind": "aur",
+    "observed_package_version": "1:1.99.56-1",
+    "source": "https://aur.archlinux.org/brave-bin.git"
   },
   "claude-desktop": {
     "captured_commit": "a31772fc7a7869fd1d28e8d525aa507ae0da5c3a",
     "kind": "aur",
+    "observed_package_version": "5.11492.0-1",
     "source": "https://aur.archlinux.org/claude-desktop.git"
   },
   "frankenstein-core": {
@@ -26,6 +34,12 @@
   "howdy-git-debug": {
     "build_package": "howdy-git",
     "kind": "split-debug"
+  },
+  "pamtester": {
+    "captured_commit": "58e83bedd2a45892fe9103e16f271f6a04f0c6ba",
+    "kind": "aur",
+    "observed_package_version": "0.1.2-4",
+    "source": "https://aur.archlinux.org/pamtester.git"
   },
   "python-dlib-debug": {
     "build_package": "python-dlib",
