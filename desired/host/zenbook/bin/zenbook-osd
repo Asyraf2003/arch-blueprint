@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
+case "${1:-}" in
+  -h|--help|help) cat <<'BLUEPRINT_HELP'
+zenbook-osd {volume|mic|screen|keyboard} {up|down|toggle|status}
+Handler internal tombol media. up/down/toggle mengubah perangkat terkait; status hanya menampilkan nilai OSD.
+BLUEPRINT_HELP
+    exit 0 ;;
+esac
 # Zenbook UM3406GA: one-cell OSD for Openbox media keys.
 set -euo pipefail
 
