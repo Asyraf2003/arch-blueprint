@@ -141,6 +141,13 @@ try:
     cmd('wmctrl','-ic',window)
     wait(lambda:not running(pid) and not capture_present())
     assert 'AI_CAPTIONS=OFF' in cmd(str(cli)).stdout;results.append('window close stops media')
+    cmd(str(cli),'on','en');translation=record()
+    assert translation['translate'] is True
+    assert 'terjemahan Inggris' in cmd(str(cli)).stdout
+    assert cmd(str(cli),'on',ok=False).returncode!=0
+    assert record()['pid']==translation['pid']
+    cmd(str(cli),'off');assert not capture_present()
+    results.append('explicit English translation; mode conflict preserves worker; OFF cleanup')
     # Dictation shares the real ASR while selecting an input explicitly.
     # This remapped test source contains only the public speech fixture.
     cmd('pactl','load-module','module-remap-source','master=caption-b.monitor','source_name=voice-fixture')
