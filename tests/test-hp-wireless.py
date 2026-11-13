@@ -151,6 +151,44 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
                 MODULE['select_trusted_wireless'](timeout=0)
         self.assertEqual(calls.count(('connect',target)),1)
 
+    def test_adopt_uses_verified_native_adb_without_pairing_or_mdns(self):
+        address='192.168.11.79:5555'
+        calls=[]
+        stored=[]
+        def native(*args):
+            calls.append(args)
+            if args == ('-s',address,'get-state'):
+                return 'device\n'
+            self.fail('unexpected ADB: '+repr(args))
+        with patch.dict(MODULE['adopt'].__globals__, {
+                'secure_root':lambda create:Path('/nonexistent-wireless-adopt-only'),
+                'run_adb':native,
+                'save_endpoint':stored.append,
+                'read_endpoint':lambda:address,
+                'pair_device':lambda *args:self.fail('must not pair')}):
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                MODULE['adopt'](address)
+        self.assertEqual(calls,[('-s',address,'get-state')])
+        self.assertEqual(stored,[address])
+        self.assertIn('HP_WIRELESS_CONFIG=READY',output.getvalue())
+
+    def test_adopt_rejects_missing_trust_without_persisting(self):
+        address='192.168.11.79:5555'
+        stored=[]
+        with patch.dict(MODULE['adopt'].__globals__, {
+                'secure_root':lambda create:Path('/nonexistent-wireless-adopt-only'),
+                'run_adb':lambda *args:'unauthorized\n',
+                'save_endpoint':stored.append}):
+            with self.assertRaisesRegex(UNAVAILABLE,'ADB_ENDPOINT_NOT_READY'):
+                MODULE['adopt'](address)
+        self.assertEqual(stored,[])
+
+    def test_adopt_rejects_untrusted_external_address_before_contact(self):
+        with patch.dict(MODULE['adopt'].__globals__, {
+                'run_adb':lambda *args:self.fail('invalid address contacted')}):
+            with self.assertRaisesRegex(UNAVAILABLE,'alamat'):
+                MODULE['adopt']('8.8.8.8:5555')
+
     def test_saved_endpoint_bypasses_mdns_with_native_adb_trust(self):
         address='192.168.1.42:37815'
         with patch.dict(MODULE['select_trusted_wireless'].__globals__, {
