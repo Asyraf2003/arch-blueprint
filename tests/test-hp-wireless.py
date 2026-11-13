@@ -189,6 +189,77 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
             with self.assertRaisesRegex(UNAVAILABLE,'alamat'):
                 MODULE['adopt']('8.8.8.8:5555')
 
+    def test_stale_offline_adb_is_disconnected_only_by_exact_endpoint(self):
+        address='192.168.11.79:5555'
+        calls=[]
+        def adb(*args):
+            calls.append(args)
+            if args == ('devices','-l'):
+                return ('List of devices attached\n'
+                        '596a2e8 device\n'
+                        +address+' offline\n'
+                        '192.168.11.88:5555 offline\n')
+            if args == ('disconnect',address):
+                return 'disconnected '+address+'\n'
+            if args == ('connect',address):
+                return 'connected to '+address+'\n'
+            if args == ('-s',address,'get-state'):
+                return 'device\n'
+            self.fail('unexpected ADB call '+repr(args))
+        with patch.dict(MODULE['connected'].__globals__,{'run_adb':adb}):
+            self.assertTrue(MODULE['connected'](address))
+        self.assertEqual(calls,[
+            ('devices','-l'),('disconnect',address),
+            ('connect',address),('-s',address,'get-state')])
+        self.assertNotIn(('disconnect',),calls)
+
+    def test_healthy_adb_never_disconnects_or_reconnects(self):
+        address='192.168.11.79:5555'
+        calls=[]
+        def adb(*args):
+            calls.append(args)
+            if args == ('devices','-l'):
+                return address+' device product:peridot\n'
+            if args == ('-s',address,'get-state'):
+                return 'device\n'
+            self.fail('unexpected ADB call '+repr(args))
+        with patch.dict(MODULE['connected'].__globals__,{'run_adb':adb}):
+            self.assertTrue(MODULE['connected'](address))
+        self.assertEqual(calls,[('devices','-l'),('-s',address,'get-state')])
+
+    def test_unauthorized_adb_is_not_reconnected_or_bypassed(self):
+        address='192.168.11.79:5555'
+        calls=[]
+        def adb(*args):
+            calls.append(args)
+            if args == ('devices','-l'):
+                return address+' unauthorized\n'
+            self.fail('must not attempt reconnect or pairing: '+repr(args))
+        with patch.dict(MODULE['connected'].__globals__,{'run_adb':adb}):
+            self.assertFalse(MODULE['connected'](address))
+        self.assertEqual(calls,[('devices','-l')])
+
+    def test_stale_transport_reconnect_must_verify_state(self):
+        address='192.168.11.79:5555'
+        calls=[]
+        def adb(*args):
+            calls.append(args)
+            if args == ('devices','-l'):
+                return address+' offline\n'
+            if args == ('disconnect',address):
+                return 'disconnected\n'
+            if args == ('connect',address):
+                return 'already connected to '+address+'\n'
+            if args == ('-s',address,'get-state'):
+                raise UNAVAILABLE('error: device offline')
+            self.fail('unexpected ADB call '+repr(args))
+        with patch.dict(MODULE['connected'].__globals__, {
+                'run_adb':adb, 'time':SimpleNamespace(sleep=lambda delay:None)}):
+            self.assertFalse(MODULE['connected'](address))
+        self.assertEqual(calls.count(('disconnect',address)),1)
+        self.assertEqual(calls.count(('connect',address)),1)
+        self.assertEqual(calls.count(('-s',address,'get-state')),5)
+
     def test_saved_endpoint_bypasses_mdns_with_native_adb_trust(self):
         address='192.168.1.42:37815'
         with patch.dict(MODULE['select_trusted_wireless'].__globals__, {
