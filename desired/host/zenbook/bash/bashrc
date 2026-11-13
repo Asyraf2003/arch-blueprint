@@ -7,7 +7,7 @@
 
 alias ls='ls --color=auto'
 alias grep='grep --color=auto'
-PS1='\u@zenbook\$ '
+PS1='\u@\h:\w\$ '
 
 export PATH="$HOME/bin:$PATH"
 
@@ -20,7 +20,7 @@ command -v fzf >/dev/null 2>&1 && eval "$(fzf --bash)"
 # GCR SSH agent
 export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
 
-export NVM_DIR="$HOME/.nvm"
+export NVM_DIR="$HOME/projects/development/nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
@@ -50,3 +50,18 @@ git() {
     command git "$@"
   fi
 }
+
+# ASYRAFCLI NVIM HELP
+nvim() {
+    if [[ $# -eq 1 && $1 == help ]]; then
+        "$HOME/bin/nvim-help" | less -R
+    else
+        command nvim "$@"
+    fi
+}
+
+# Canonical developer toolchains; compatibility links serve older applications.
+export GOPATH="$HOME/projects/development/go"
+export GOBIN="$GOPATH/bin"
+export GOMODCACHE="$GOPATH/pkg/mod"
+export PATH="$GOBIN:$PATH"
