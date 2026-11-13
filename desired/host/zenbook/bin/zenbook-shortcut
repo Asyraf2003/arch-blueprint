@@ -9,6 +9,7 @@ import pwd
 from pathlib import Path
 import re
 import secrets
+import shutil
 import signal
 import subprocess
 import sys
@@ -232,12 +233,29 @@ def states(domain):
 
 
 def toggle(domain):
+    if domain=='teks':
+        # Feature deferred by operator; never start or change the captions provider.
+        message='Fitur ditunda'
+        print(message); notify(message)
+        return
+    if domain=='hp':
+        # Copilot+H controls Wi-Fi scrcpy; the USB-only hp CLI stays unchanged.
+        result=call(BIN/'hp-wireless','toggle',limit=45)
+        match=re.fullmatch(r'HP_WIRELESS=(ON|OFF)',result)
+        if not match:
+            raise Unavailable('hasil toggle mirroring wireless tidak dikenali.')
+        check=call(BIN/'hp-wireless','status',query=True)
+        if check.strip() != result:
+            raise Unavailable('status mirroring wireless berbeda setelah toggle.')
+        message='Layar HP '+match[1]+' (Wi-Fi)'
+        print(message); notify(message)
+        return
     if domain=='vpn':
         result=call(BIN/'vpn','toggle',limit=140)
         values=re.findall(r'^VPN=(ON|OFF)$',result,re.M)
         if len(values)!=1 or proton_connected()!=(values[0]=='ON'):
             raise Unavailable('perubahan Proton VPN belum terverifikasi.')
-        message='Proton VPN '+values[0]
+        message='VPN '+values[0]
         print(message); notify(message)
         return
     if domain=='wallpaper':
@@ -255,10 +273,15 @@ def toggle(domain):
     for command in GROUPS[domain]:
         try:
             if domain=='hotspot' and target:
-                # Existing ON needs a terminal for saved/new credentials. Its
-                # own lock and readback remain authoritative; no secret argv.
-                call('alacritty','-e',BIN/'hotspot','on')
-            else: call(BIN/command[0],*command[1:],action,limit=15 if domain=='bluetooth' else None)
+                # Shortcut reuses CLI-provisioned settings; never prompts or rewrites credentials.
+                call(BIN/'hotspot','_shortcut_on',limit=95)
+            elif domain=='sync':
+                # MYPC installs ds under ~/.local/bin, not the shared ~/bin.
+                call(Path.home()/'.local/bin/ds',action)
+            else:
+                provider_action = ('start' if target else 'stop') if domain=='server' else action
+                call(BIN/command[0],*command[1:],provider_action,
+                     limit=15 if domain=='bluetooth' else None)
         except (Unavailable,OSError,subprocess.SubprocessError) as exc: errors.append(str(exc))
         if errors and target: break
     if errors: raise Unavailable('; '.join(errors))
