@@ -42,10 +42,12 @@ sha() {
 
 require_regular() {
     local path=$1 label=$2
-    [[ -f "$path" && ! -L "$path" ]] || {
-        printf 'ERROR: %s must be a regular non-symlink file: %s\n' "$label" "$path" >&2
-        exit 2
-    }
+    [[ -f "$path" ]] || { printf 'ERROR: missing file: %s\n' "$path" >&2; exit 2; }
+    if [[ -L "$path" ]]; then
+        [[ "$path" == "$TARGET_DIR/"* && $(readlink -f "$path") == "$CANONICAL_DIR/${path##*/}" ]] || {
+            printf 'ERROR: foreign symlink: %s\n' "$path" >&2; exit 2;
+        }
+    fi
 }
 
 validate_payload() {
@@ -69,7 +71,7 @@ manifest_stream() {
     for name in "${NAMES[@]}"; do
         path="$root/$name"
         require_regular "$path" "$name"
-        mode=$(stat -c '%a' -- "$path")
+        mode=$(stat -Lc '%a' -- "$path")
         printf '%s\tsha256:%s\t%s\n' "$name" "$(sha "$path")" "$mode"
     done
 }
@@ -89,7 +91,7 @@ validate_candidate() {
     for name in "${NAMES[@]}"; do
         path="$CANONICAL_DIR/$name"
         require_regular "$path" "canonical:$name"
-        mode=$(stat -c '%a' -- "$path")
+        mode=$(stat -Lc '%a' -- "$path")
         [[ $mode == "$DESIRED_MODE" ]] || {
             printf 'ERROR: canonical mode for %s is %s, expected %s\n' "$name" "$mode" "$DESIRED_MODE" >&2
             exit 4
@@ -186,7 +188,7 @@ capture_rollback() {
 
     for name in "${NAMES[@]}"; do
         path="$TARGET_DIR/$name"
-        mode=$(stat -c '%a' -- "$path")
+        mode=$(stat -Lc '%a' -- "$path")
         install -m 0600 -- "$path" "$rollback_dir/$name"
         printf '%s\tsha256:%s\t%s\n' "$name" "$(sha "$rollback_dir/$name")" "$mode" >> "$rollback_dir/manifest.tsv"
     done
@@ -369,7 +371,7 @@ apply_candidate() {
     done
 
     for name in "${NAMES[@]}"; do
-        mode=$(stat -c '%a' -- "$TARGET_DIR/$name")
+        mode=$(stat -Lc '%a' -- "$TARGET_DIR/$name")
         if [[ "$(sha "$TARGET_DIR/$name")" != "$(sha "$CANONICAL_DIR/$name")" ]] \
             || [[ $mode != "$DESIRED_MODE" ]] \
             || ! validate_payload "$TARGET_DIR/$name"; then
