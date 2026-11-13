@@ -1,0 +1,17 @@
+{
+  "desired/host/zenbook/gesture/touchegg.conf": ".config/touchegg/touchegg.conf",
+  "desired/host/zenbook/oled/blueprint-oled-shift-probe.service": ".config/systemd/user/blueprint-oled-shift-probe.service",
+  "desired/host/zenbook/oled/blueprint-oled-shift.service": ".config/systemd/user/blueprint-oled-shift.service",
+  "desired/host/zenbook/systemd/user/drive-sync-watch.service": ".config/systemd/user/drive-sync-watch.service",
+  "desired/host/zenbook/systemd/user/drive-sync.service": ".config/systemd/user/drive-sync.service",
+  "desired/host/zenbook/systemd/user/drive-sync.timer": ".config/systemd/user/drive-sync.timer",
+  "desired/host/zenbook/systemd/user/ssh-key-autoload.service": ".config/systemd/user/ssh-key-autoload.service",
+  "desired/host/zenbook/taskfirst/blueprint-taskfirst.service": "/etc/systemd/system/blueprint-taskfirst.service",
+  "desired/host/zenbook/vaultwarden/vaultwarden-backup-check.timer": "/etc/systemd/system/vaultwarden-backup-check.timer",
+  "desired/host/zenbook/vaultwarden/vaultwarden-backup.path": "/etc/systemd/system/vaultwarden-backup.path",
+  "desired/host/zenbook/vaultwarden/vaultwarden-backup.service": "/etc/systemd/system/vaultwarden-backup.service",
+  "desired/host/zenbook/wifi-smart/blueprint-wifi-portal.service": ".config/systemd/user/blueprint-wifi-portal.service",
+  "desired/host/zenbook/wifi-smart/blueprint-wifi-smart-gate.service": ".config/systemd/user/blueprint-wifi-smart-gate.service",
+  "desired/host/zenbook/wifi-smart/blueprint-wifi-smart.service": ".config/systemd/user/blueprint-wifi-smart.service",
+  "desired/host/zenbook/wifi-smart/blueprint-wifi-smart.timer": ".config/systemd/user/blueprint-wifi-smart.timer"
+}
