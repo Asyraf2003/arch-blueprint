@@ -367,16 +367,18 @@ def select_trusted_wireless(timeout=3.0, sleep=time.sleep, clock=time.monotonic)
     kde_device_id = read_kde_id()
     if kde_device_id:
         address = kde_ip(kde_device_id)
-        if address:
-            port = configured.rsplit(':', 1)[1] if configured else '5555'
-            candidate = address + ':' + port
-            if connected(candidate):
-                if candidate != configured:
-                    save_endpoint(candidate)
-                return candidate
-            raise Unavailable('KDE_ADB_UNAVAILABLE: POCO ditemukan via KDE Connect '
-                              'tetapi ADB TCP tidak siap pada ' + candidate
-                              + '; tidak menjalankan mirroring perangkat lain.')
+        if not address:
+            raise Unavailable('KDE_NOT_REACHABLE: POCO tidak ditemukan via KDE Connect; '
+                              'endpoint lama tidak digunakan karena identitas HP belum terverifikasi.')
+        port = configured.rsplit(':', 1)[1] if configured else '5555'
+        candidate = address + ':' + port
+        if connected(candidate):
+            if candidate != configured:
+                save_endpoint(candidate)
+            return candidate
+        raise Unavailable('KDE_ADB_UNAVAILABLE: POCO ditemukan via KDE Connect '
+                          'tetapi ADB TCP tidak siap pada ' + candidate
+                          + '; tidak menjalankan mirroring perangkat lain.')
     if configured and connected(configured):
         return configured
 
