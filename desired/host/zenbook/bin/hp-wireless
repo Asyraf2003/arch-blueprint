@@ -168,6 +168,32 @@ def pair_device(address, code):
     # ADB reconnect below is the actual trust verification, not CLI prose.
 
 
+def adopt(address):
+    """Record only an already-authorized native ADB TCP device.
+
+    Bootstrap happens through upstream scrcpy --tcpip, not our own pairing or
+    mDNS implementation. Never adopt an endpoint from network discovery alone.
+    """
+    if not endpoint(address):
+        raise Unavailable('alamat harus IP privat:port dari koneksi scrcpy yang berhasil.')
+    root = secure_root(create=False)
+    if root.exists() and ready(read(root)):
+        raise Unavailable('mirroring Copilot+H sedang ON; matikan sebelum mengganti endpoint.')
+    try:
+        state = run_adb('-s', address, 'get-state').strip()
+    except Unavailable as exc:
+        raise Unavailable('ADB_ENDPOINT_NOT_READY: jalankan scrcpy --tcpip melalui USB '
+                          'sekali sampai koneksi Wi-Fi berhasil.') from exc
+    if state != 'device':
+        raise Unavailable('ADB_ENDPOINT_NOT_READY: device belum terotorisasi melalui TCP/IP.')
+    save_endpoint(address)
+    if read_endpoint() != address:
+        raise Unavailable('endpoint tersimpan tidak sesuai.')
+    print('HP_WIRELESS_CONFIG=READY')
+    print('ADB_TRUST=VERIFIED')
+    print('ON/OFF=Copilot+H')
+
+
 def setup():
     if not sys.stdin.isatty():
         raise Unavailable('setup perlu terminal interaktif untuk otorisasi awal.')
@@ -378,11 +404,14 @@ def stop_owned(rec):
 
 
 def main(args):
+    if len(args) == 2 and args[0] == 'adopt':
+        adopt(args[1])
+        return
     if args == ['setup']:
         setup()
         return
     if args not in ([], ['status'], ['on'], ['off'], ['toggle']):
-        raise Unavailable('gunakan hp-wireless [setup|status|on|off|toggle].')
+        raise Unavailable('gunakan hp-wireless [adopt IP:port|setup|status|on|off|toggle].')
     root = secure_root(create=args in (['on'], ['toggle']))
     if not root.exists():
         print('HP_WIRELESS=OFF')
