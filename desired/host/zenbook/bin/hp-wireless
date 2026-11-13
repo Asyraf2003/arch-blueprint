@@ -144,10 +144,37 @@ def save_endpoint(address):
 
 
 def connected(address):
-    """A connection attempt never grants trust; adb only accepts paired keys."""
+    """Restore only this ADB TCP transport when the host holds it offline.
+
+    'adb connect' can say 'already connected' for a stale offline transport.
+    Disconnect that *specific* endpoint first; do not restart the shared
+    ADB server, touch USB, or change pairing/trust on the phone.
+    """
     try:
+        listing = run_adb('devices', '-l')
+        state = None
+        for line in listing.splitlines():
+            fields = line.split()
+            if len(fields) >= 2 and fields[0] == address:
+                state = fields[1]
+                break
+        if state == 'device':
+            return run_adb('-s', address, 'get-state').strip() == 'device'
+        if state == 'unauthorized':
+            return False
+        if state == 'offline':
+            run_adb('disconnect', address)
         run_adb('connect', address)
-        return run_adb('-s', address, 'get-state').strip() == 'device'
+        # ADB may complete its handshake shortly after the connect command.
+        for attempt in range(5):
+            try:
+                if run_adb('-s', address, 'get-state').strip() == 'device':
+                    return True
+            except Unavailable:
+                pass
+            if attempt < 4:
+                time.sleep(.2)
+        return False
     except Unavailable:
         return False
 
