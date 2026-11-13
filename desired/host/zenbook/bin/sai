@@ -1,4 +1,13 @@
 #!/usr/bin/env bash
+case "${1:-}" in
+  -h|--help|help) cat <<'BLUEPRINT_HELP'
+sai pull
+sai push [pesan commit]
+Jalankan di dalam repo. push melakukan git add -A, membuat satu commit lalu git push.
+Untuk Blueprint gunakan update pc agar commit dipisah per file.
+BLUEPRINT_HELP
+    exit 0 ;;
+esac
 set -euo pipefail
 
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
