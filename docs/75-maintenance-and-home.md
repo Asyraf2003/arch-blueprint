@@ -1,0 +1,129 @@
+# Workstation maintenance and home layout
+
+Operator decision, 14 November 2026: `update pc` explicitly captures current
+operator source/configuration before updating native packages, and captures the
+new package versions afterwards. This supersedes the old rule excluding an
+explicit live-to-canonical maintenance capture. There is no background reconciler.
+
+## Commands
+
+- `update pc`: validate/capture registered configuration and all visible executable
+  files in `~/bin`; record every installed package/version; commit and push one
+  file at a time to main as Asyraf with Liya's Enliani co-author trailer; update
+  official packages and AUR/devel through `yay -Syu --devel`; let input/gesture
+  native owners apply/verify; recapture the resulting package state.
+- `update pc --check`: read-only branch and managed-link check.
+- `update pc --git-only`: capture/publish configuration without a package update.
+- `update pc --journal-days N`: also retain only the last N days of journal logs; optional, never the default.
+- `info pc`: current hardware, storage, memory, packages, services, links and recovery.
+  `--full` includes all package names and native feature status; `--json` exports
+  the report to stdout. Update availability uses the existing pacman database;
+  unavailable probes are reported explicitly, never treated as healthy.
+- `clean pc`: preview the fixed cleanup policy and ask before deleting.
+  `--preview` never deletes; `--yes` applies without prompting.
+- `helpme`: navigation to actual Openbox shortcuts and `SCRIPT --help`.
+  `helpme shortcuts`, `helpme commands`, `helpme pc` narrow the list.
+
+Git failure does not silently disable package maintenance: it is reported as
+PARTIAL, while the recovery capture must succeed before package changes. No
+force-push, reset, implicit stash, orphan removal, automatic GREEN attestation,
+Drive initialization/resync, boot changes or key rotation occurs in update.
+A GitHub co-author trailer records attribution; a badge is not guaranteed.
+
+## Home ownership
+
+| Path | Contents and owner |
+| --- | --- |
+| `documents`, `downloads`, `media` | Personal files, existing MYPC/Drive ownership and history |
+| `projects/arch-blueprint` | Single active canonical Blueprint main checkout |
+| `projects/ai/ai-thinking` | AI development repository |
+| `projects/development/go` | Go workspace/module cache/tools; GOPATH/GOBIN/GOMODCACHE agree |
+| `projects/development/nvm` | Node versions and nvm installation; `.nvm` is compatibility only |
+| `projects/infrastructure/vaultwarden/data` | Private live database/attachments; never committed to Blueprint |
+| `projects/vault`, `projects/arch-credentials` | Existing separate private recovery repositories; retain their ownership |
+| `projects/maintenance/legacy` | Existing local diagnostic/deployment helpers kept outside home root |
+| `bin` | Stable command entry points linked individually to canonical source; hidden runtime assets are excluded from Git capture |
+| `.config` | Native application configuration and private authentication; only registered non-secret files are captured |
+| `.local/share`, `.local/state` | Native app installations, durable application/runtime/recovery state |
+| `.codex`, `.claude`, `.gemini`, `.agents` | Native AI agent configuration, sessions, credentials and skills; retain vendor paths |
+| `.ssh`, `.aws`, `.android`, `.Xauthority` | Native security/device identities; retain native paths and privacy |
+| `.cache` | Disposable caches plus explicitly classified installed runtimes/model source artifacts |
+| `.npm` | Compatibility link to `.cache/npm`; cache roots are recreated after cleaning |
+
+Hidden vendor folders are not repositories. Moving authentication/session folders
+just to hide them elsewhere can break running tools. They remain native; project
+source and toolchains live under projects. Never import these folders wholesale.
+
+## Capturing and rebuilding
+
+The maintenance static map owns scripts, shell, Openbox, Alacritty, Neovim, Rofi,
+Dunst and XDG paths. Changes made through a symlink immediately edit the canonical
+file. New executable files in bin are imported, validated and linked. Unknown
+visible directories, foreign links, merge conflicts and possible secrets stop
+publication of that boundary. Existing custom capability implementations remain
+under their established native adapter/component owners. Experiment in a separate
+checkout; promote reviewed files into main explicitly. Do not switch the linked
+canonical checkout to an experimental branch.
+
+`maintenance/capture-map.json` registers additional non-secret configuration and
+native units. `desired/host/zenbook/etc` retains its existing explicit owner.
+Register an added feature's configuration and its reconstruction owner together;
+placing an unclassified app's profile somewhere on disk cannot make it
+reconstructable automatically. Package-installed defaults, secrets, generated
+native state and personal data do not become publishable intent merely by existing.
+
+`packages/installed.json` records all 1,150 installed packages at initial capture,
+including dependency/explicit/native/foreign classifications and exact versions.
+It is refreshed by update. Existing native/AUR manifests and repository PKGBUILDs
+remain the installer/provider recipes. The provider registry additionally classifies the observed Antigravity/Claude AUR
+recipes, split debug packages and Frankenstein native release. Missing package
+archives and unavailable native-manager captures remain real reconstruction gaps.
+The existing clean reconstruction runbook is `docs/21-clean-reconstruction-runbook.md`;
+run `scripts/bootstrap-main-maintenance.sh` after its canonical user files are
+materialized to establish the links. `scripts/audit-workstation-capture.py` reports
+provider/version/archive/manager gaps without changing the machine.
+
+The goal is reconstruction of current accepted behavior from Blueprint plus its
+private recovery inputs. Exact reproduction is not certified by an update: test
+a fresh environment, restore private inputs through the existing encrypted
+recovery path, and adapt hardware-specific drivers before claiming parity.
+
+## Cleanup and recovery
+
+The initial `.cache` inventory was about 12 GiB: Spotify 4 GiB, Brave 1.9 GiB,
+Codex runtimes 1.7 GiB, yay 1.6 GiB, Blueprint model/build inputs 988 MiB, Go build
+717 MiB, Codex UI cache 257 MiB and Chromium 177 MiB. These are point-in-time sizes.
+
+Cleanup removes allowlisted ordinary app/build caches and yay src/pkg build trees.
+It preserves Codex runtimes/UI cache, Blueprint models/source artifacts, app
+profiles, sessions, documents and all recovery state. Unknown cache entries are
+retained. Never run `rm -rf ~/.cache` or `paccache -k0` as the workstation policy.
+
+Package archives are parsed with `pacman -Qp`, never guessed from filenames.
+Keep every archive matching an installed version, CURRENT, or PREVIOUS-GREEN,
+including signatures. Invalid/unrecognized/symlink/partial archives are retained.
+Only other exact parsed versions are candidates. A missing/malformed recovery
+manifest refuses cleanup before deleting user caches. The shared maintenance lock
+and pacman lock check prevent ordinary overlapping maintenance.
+
+## One-time host finishing step
+
+Run as the owner from the actual host terminal:
+
+```bash
+bash ~/projects/arch-blueprint/scripts/finish-pc-maintenance.sh
+```
+
+The host step verifies sudo, user systemd and GitHub HTTPS before changing live
+services. It stops Vaultwarden writers, moves data, updates private env paths and
+system units, recreates the same Compose project, verifies mount and health, and
+restores the previous backup activation policy. Failure attempts rollback and
+retains its private backup; success deletes that temporary migration backup.
+It then runs update, cleanup and current reporting. No Drive resync or key changes.
+
+Native deployment checkpoint: the sandbox completed the user-writable moves,
+65 canonical links and cleanup of8,153,509,888 bytes. Only the Vault data path
+remains at its old home location until the host finishing step can stop its
+writers. Six matching yay package archives were retained. The historical
+recovery GREEN flag is reported together with current source/package matching;
+it is never reused as proof of this changed live generation.
