@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+if [[ ${1:-} == --mode ]]; then
+  shift
+  if [[ ${ROFI_RETV:-0} == 0 ]]; then
+    rofimoji \
+      --selector rofi \
+      --action copy \
+      --clipboarder xclip \
+      --max-recent 0 \
+      --hidden-descriptions \
+      "$@" > "$EMOJI_ROWS_CACHE"
+    cat -- "$EMOJI_ROWS_CACHE"
+    exit 0
+  fi
+  output=$(mktemp)
+  trap 'rm -f "$output"' EXIT
+
+  rofimoji \
+    --selector rofi \
+    --action copy \
+    --clipboarder xclip \
+    --max-recent 0 \
+    --hidden-descriptions \
+    "$@" > "$output"
+
+  if [[ ${ROFI_RETV:-0} == 1 && ! -s "$output" ]]; then
+    target=${EMOJI_TARGET_WINDOW:-}
+    current=$(xdotool getwindowfocus 2>/dev/null || true)
+
+    if [[ $target =~ ^[0-9]+$ &&
+          $current =~ ^[0-9]+$ &&
+          $target != "$current" ]]; then
+      # Tunggu semua physical key dan mouse button dilepas.
+      if python3 - <<'KEYUP'
+import ctypes as C
+import sys
+import time
+
+x = C.CDLL("libX11.so.6")
+x.XOpenDisplay.argtypes = [C.c_char_p]
+x.XOpenDisplay.restype = C.c_void_p
+x.XDefaultRootWindow.argtypes = [C.c_void_p]
+x.XDefaultRootWindow.restype = C.c_ulong
+x.XQueryKeymap.argtypes = [C.c_void_p, C.c_void_p]
+x.XQueryPointer.argtypes = [
+    C.c_void_p, C.c_ulong,
+    C.POINTER(C.c_ulong), C.POINTER(C.c_ulong),
+    C.POINTER(C.c_int), C.POINTER(C.c_int),
+    C.POINTER(C.c_int), C.POINTER(C.c_int),
+    C.POINTER(C.c_uint),
+]
+x.XQueryPointer.restype = C.c_int
+x.XCloseDisplay.argtypes = [C.c_void_p]
+
+d = x.XOpenDisplay(None)
+if not d:
+    sys.exit(1)
+
+root = x.XDefaultRootWindow(d)
+rw, child = C.c_ulong(), C.c_ulong()
+rx, ry, wx, wy = C.c_int(), C.c_int(), C.c_int(), C.c_int()
+mask = C.c_uint()
+keys = C.create_string_buffer(32)
+deadline = time.monotonic() + 1.5
+ready = False
+
+while time.monotonic() < deadline:
+    x.XQueryKeymap(d, keys)
+    ok = x.XQueryPointer(
+        d, root, C.byref(rw), C.byref(child),
+        C.byref(rx), C.byref(ry),
+        C.byref(wx), C.byref(wy), C.byref(mask))
+    if ok and not any(keys.raw) and not (mask.value & 0x1F00):
+        ready = True
+        break
+    time.sleep(0.005)
+
+x.XCloseDisplay(d)
+sys.exit(0 if ready else 1)
+KEYUP
+      then
+        if timeout 3s xdotool windowfocus --sync "$target"; then
+          xdotool key --delay 0 ctrl+v
+        fi
+        for attempt in 1 2 3; do
+          timeout 3s xdotool windowfocus --sync "$current" || true
+          [[ $(xdotool getwindowfocus 2>/dev/null || true) == "$current" ]] && break
+          sleep 0.02
+        done
+      else
+        echo "EMOJI_INPUT_RELEASE_TIMEOUT" >&2
+      fi
+    fi
+
+    # Reset rofimoji state without rebuilding its visible data.
+    python3 - <<'STATE'
+from picker.mode import State, Step
+State(step=Step.SHORTCUTS, actions=[], processed_characters="",
+      unprocessed_characters=[], return_code=0).save_to_cache()
+STATE
+    printf '\0keep-selection\x1ftrue\n'
+    cat -- "$EMOJI_ROWS_CACHE"
+  else
+    # Preserve rofimoji's original intermediate selections.
+    cat -- "$output"
+  fi
+
+  exit 0
+fi
+
+export EMOJI_TARGET_WINDOW
+EMOJI_TARGET_WINDOW=$(xdotool getactivewindow)
+
+theme="$HOME/.config/rofi/emoji-grid.rasi"
+[[ -f "$theme" ]] || exit 1
+
+export EMOJI_ROWS_CACHE
+EMOJI_ROWS_CACHE=$(mktemp)
+trap 'rm -f "$EMOJI_ROWS_CACHE"' EXIT
+
+rofi \
+  -normal-window \
+  -hover-select \
+  -show emoji \
+  -modes "emoji:$HOME/bin/emoji-sticky --mode" \
+  -theme "$theme" \
+  -me-select-entry '' \
+  -me-accept-entry MousePrimary \
+  -kb-row-left Left \
+  -kb-row-right Right \
+  -kb-move-char-back Control+b \
+  -kb-move-char-forward Control+f &
+pid=$!
+
+wait "$pid" || {
+  result=$?
+  [[ "$result" == 1 ]] && exit 0
+  exit "$result"
+}
