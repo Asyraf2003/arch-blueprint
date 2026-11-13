@@ -1,0 +1,38 @@
+{
+  "antigravity": {
+    "captured_commit": "4c20588bf19ae01d3d80a6c287045e86eef75daf",
+    "kind": "aur",
+    "source": "https://aur.archlinux.org/antigravity.git"
+  },
+  "claude-desktop": {
+    "captured_commit": "a31772fc7a7869fd1d28e8d525aa507ae0da5c3a",
+    "kind": "aur",
+    "source": "https://aur.archlinux.org/claude-desktop.git"
+  },
+  "frankenstein-core": {
+    "kind": "native-release",
+    "release": "v0.2.0",
+    "repository": "Asyraf2003/frankenstein",
+    "restore": "Use the native signed/attested release owner; never assume this is an AUR target.",
+    "version": "0.2.0-1"
+  },
+  "frankenstein-openbox": {
+    "kind": "native-release",
+    "release": "v0.2.0",
+    "repository": "Asyraf2003/frankenstein",
+    "restore": "Use the native signed/attested release owner; never assume this is an AUR target.",
+    "version": "0.2.0-1"
+  },
+  "howdy-git-debug": {
+    "build_package": "howdy-git",
+    "kind": "split-debug"
+  },
+  "python-dlib-debug": {
+    "build_package": "python-dlib",
+    "kind": "split-debug"
+  },
+  "yay-debug": {
+    "build_package": "yay",
+    "kind": "split-debug"
+  }
+}
