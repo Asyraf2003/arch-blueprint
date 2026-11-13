@@ -29,6 +29,8 @@ print('EXPLICIT_NATIVE_WITHOUT_RECIPE='+','.join(missing_native))
 print('FOREIGN_WITHOUT_CLASSIFIED_PROVIDER='+','.join(unknown_foreign))
 manager_missing=[scope for scope in ('system','user') if not (host/f'maintenance/{scope}-enabled-units.json').is_file()]
 print('NATIVE_MANAGER_CAPTURE_MISSING='+','.join(manager_missing))
+pin_mismatch=sorted(name for name,value in providers.items() if value.get('kind')=='native-release' and name in snapshot['packages'] and value.get('version')!=snapshot['packages'][name])
+print('NATIVE_PROVIDER_PIN_MISMATCH='+','.join(pin_mismatch))
 print('PRIVATE_INPUTS=existing encrypted recovery and personal Drive; not imported into Blueprint')
 if a.archives:
     spec=importlib.util.spec_from_file_location('generations',host/'recovery/generations.py')
@@ -39,6 +41,6 @@ if a.archives:
         if item:
             plan=g.plan(item,g.packages(),[Path('/var/cache/pacman/pkg'),Path.home()/'.cache/yay'],REPO,fresh=True)
             print(slot+'_MISSING_ARCHIVES='+str(len(plan['missing'])))
-print('RECONSTRUCTION_COVERAGE='+('PARTIAL' if missing_native or unknown_foreign or manager_missing else 'REGISTERED_INPUTS_CAPTURED'))
+print('RECONSTRUCTION_COVERAGE='+('PARTIAL' if missing_native or unknown_foreign or manager_missing or pin_mismatch else 'REGISTERED_INPUTS_CAPTURED'))
 print('FRESH_MACHINE_PARITY=REQUIRES_INDEPENDENT_RESTORE_PROOF')
-sys.exit(1 if missing_native or unknown_foreign or manager_missing else 0)
+sys.exit(1 if missing_native or unknown_foreign or manager_missing or pin_mismatch else 0)
