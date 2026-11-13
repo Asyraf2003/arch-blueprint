@@ -32,5 +32,7 @@ if (( update_rc || clean_rc )); then
 fi
 # Only this task's work backup; real recovery generations are permanent.
 rm -f -- "$HOME/.local/state/arch-blueprint/maintenance/20261114/pending-worktrees.tar.gz" \
-    "$HOME/.local/state/arch-blueprint/maintenance/20261114/before.bundle"
+    "$HOME/.local/state/arch-blueprint/maintenance/20261114/before.bundle" \
+    "$HOME/.local/state/arch-blueprint/maintenance/20261114/live-before.tar.gz"
+rm -rf -- "$HOME/.local/state/arch-blueprint/maintenance/20261114/pending-final-files"
 printf '%s\n' 'NATIVE_MAINTENANCE=PASS' 'Recovery retained. Fresh-machine restore still requires its own proof.'
