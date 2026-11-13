@@ -20,7 +20,7 @@ if set(values)-{'VAULTWARDEN_DOMAIN','VAULTWARDEN_DATA_DIR','VAULTWARDEN_IMAGE'}
 s=values.get('VAULTWARDEN_DOMAIN','')
 if not re.fullmatch(r'https://[a-z0-9-]+\.[a-z0-9.-]+\.ts\.net',s):
     raise SystemExit('Invalid Tailscale server URL')
-if values.get('VAULTWARDEN_DATA_DIR') not in (None,str(Path.home()/'vaultwarden-data')):
+if values.get('VAULTWARDEN_DATA_DIR') not in (None,str(Path.home()/'projects/infrastructure/vaultwarden/data')):
     raise SystemExit('Unreviewed vault data path; preserved')
 if values.get('VAULTWARDEN_IMAGE') not in (None,'vaultwarden/server@sha256:efb3cde962015fcc036b2ea625242248611943b27212ebf4392841fb30fad055'):
     raise SystemExit('Unreviewed archive image; preserved')
