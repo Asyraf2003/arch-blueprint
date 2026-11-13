@@ -100,7 +100,7 @@ DESKTOPS
 
 SCREENSHOT
   Print
-    Flameshot: langsung simpan screenshot seluruh layar ke ~/pictures (tanpa dialog).
+    Flameshot: langsung simpan screenshot seluruh layar ke ~/media/pictures (tanpa dialog).
 
   Shift + Print
     Flameshot GUI: pilih area, anotasi, lalu copy atau simpan.
