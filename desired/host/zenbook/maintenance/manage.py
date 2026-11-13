@@ -25,6 +25,8 @@ HOME = Path.home()
 STATE = Path(os.environ.get('XDG_STATE_HOME', HOME / '.local/state')) / 'arch-blueprint'
 COAUTHOR = 'Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>'
 STATIC = {
+    'desired/host/zenbook/drive-sync/mypc-sync': '.local/bin/mypc-sync',
+    'desired/host/zenbook/drive-sync/mypc-watch': '.local/bin/mypc-watch',
     'desired/host/zenbook/bash/bashrc': 'bin/.bashrc',
     'desired/portable/bash/bash_profile': '.bash_profile',
     'desired/portable/openbox/xinitrc': '.xinitrc',
