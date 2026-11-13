@@ -31,7 +31,10 @@ startup = Path(sys.argv[2]).read_text()
 assert "touchegg --client" in startup, "shared startup missing Touchégg client"
 PY
     bash -n -- "$AUTOSTART_CANONICAL" || fail "canonical Openbox autostart syntax invalid"
-    [[ -f "$AUTOSTART_LIVE" && ! -L "$AUTOSTART_LIVE" ]] || fail "Openbox live autostart missing"
+    [[ -f "$AUTOSTART_LIVE" ]] || fail "Openbox live autostart missing"
+    if [[ -L "$AUTOSTART_LIVE" ]]; then
+        [[ $(readlink -f "$AUTOSTART_LIVE") == "$REPO_ROOT/desired/host/zenbook/openbox/autostart" ]] || fail "foreign Openbox autostart link"
+    fi
 }
 
 
