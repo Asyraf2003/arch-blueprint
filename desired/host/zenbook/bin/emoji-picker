@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """Zenbook emoji picker: canonical grid, ranked usage, X11 paste."""
+
+# Help exits before initializing a provider or accessing hardware.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('emoji-picker\nPilih emoji dengan pencarian, panah, dan Enter. Esc menutup; emoji diteruskan ke aplikasi aktif.\nShortcut: F8 atau Win+Period.')
+    raise SystemExit(0)
 import fcntl
 import glob
 import json
