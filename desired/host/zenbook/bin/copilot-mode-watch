@@ -5,6 +5,12 @@ Copilot alone produces Shift+Super+F23. Physical Super held before that
 is distinguished by onset time. Rapid genuine chord falls back to checking
 for physical Super after the Copilot firmware releases Shift+F23.
 """
+
+# Help exits before initializing a provider or accessing hardware.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('copilot-mode-watch\nWatcher internal tombol Copilot/X11. Dijalankan oleh startup Openbox; hindari menjalankan instance kedua.\nPilihan shortcut: helpme shortcuts.')
+    raise SystemExit(0)
 import ctypes as C
 import fcntl
 import os
