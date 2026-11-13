@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """On-demand OEM speaker DSP using PipeWire/WirePlumber native smart linking."""
+
+# Help exits before initializing a provider or accessing hardware.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('audio on    tuning speaker OEM UM3406GA (port parameter Dolby ke DSP Linux)\naudio off   lepas tuning, gunakan jalur audio asli\nTanpa argumen: keadaan dan petunjuk. Tuning bawaan kedua mode pc ai/pc ai off.\nKhusus speaker laptop; headset kabel/BT/HDMI tidak memakai koreksi speaker.\nVolume tetap vol/F1–F3. Ini bukan renderer Dolby Atmos Windows.')
+    raise SystemExit(0)
 import ctypes
 import fcntl
 import hashlib
