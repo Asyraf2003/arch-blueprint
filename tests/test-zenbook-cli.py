@@ -362,8 +362,11 @@ class BashHygieneTests(MockEnvironment):
         self.assert_call("git", ["status"])
 
     def test_helpme_documents_controls_and_preserved_shell_commands(self):
+        config = self.home / ".config/openbox/rc.xml"
+        config.parent.mkdir(parents=True)
+        shutil.copyfile(BIN.parent / "openbox/rc.xml", config)
         result = subprocess.run([str(BIN / "helpme")], text=True, capture_output=True,
-                                timeout=10)
+                                env={**os.environ, "HOME": str(self.home)}, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
         for text in ("vol --help", "mic --help", "light --help", "update pc", "info pc", "clean pc", "SHORTCUT AKTIF"):
             self.assertIn(text, result.stdout)
