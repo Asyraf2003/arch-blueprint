@@ -55,7 +55,7 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
                 return 'device\n'
             self.fail('unexpected ADB command: '+repr(args))
         with patch.dict(MODULE['select_trusted_wireless'].__globals__,
-                        {'run_adb':adb, 'read_endpoint':lambda:None}):
+                        {'run_adb':adb, 'read_endpoint':lambda:None, 'read_kde_id':lambda:None}):
             serial=MODULE['select_trusted_wireless']()
         self.assertEqual(serial,'192.168.1.42:37815')
         self.assertEqual(len(calls),2)
@@ -76,7 +76,7 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
                 return 'device\n'
             self.fail('unexpected ADB command: '+repr(args))
         with patch.dict(MODULE['select_trusted_wireless'].__globals__,
-                        {'run_adb':adb, 'read_endpoint':lambda:None}):
+                        {'run_adb':adb, 'read_endpoint':lambda:None, 'read_kde_id':lambda:None}):
             self.assertEqual(MODULE['select_trusted_wireless'](), '192.168.1.42:37815')
         self.assertNotIn('pair',[call[0] for call in calls])
 
@@ -84,7 +84,8 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
         with patch.dict(MODULE['select_trusted_wireless'].__globals__,
                         run_adb=lambda *args:
                             '192.168.1.42:37815 device\n192.168.1.43:37816 device\n',
-                        read_endpoint=lambda:None):
+                        read_endpoint=lambda:None,
+                        read_kde_id=lambda:None):
             with self.assertRaisesRegex(UNAVAILABLE, 'lebih dari satu'):
                 MODULE['select_trusted_wireless']()
 
@@ -98,7 +99,7 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
                 return 'List of discovered mdns services\n'
             self.fail('unexpected ADB operation: '+repr(args))
         with patch.dict(MODULE['select_trusted_wireless'].__globals__,
-                        {'run_adb':adb, 'read_endpoint':lambda:None}):
+                        {'run_adb':adb, 'read_endpoint':lambda:None, 'read_kde_id':lambda:None}):
             with self.assertRaisesRegex(UNAVAILABLE, 'SETUP_REQUIRED'):
                 MODULE['select_trusted_wireless'](timeout=0)
         self.assertEqual([x[0] for x in calls],['devices','mdns'])
@@ -124,7 +125,7 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
                 return 'device\n'
             self.fail('unexpected ADB command: '+repr(args))
         with patch.dict(MODULE['select_trusted_wireless'].__globals__,
-                        {'run_adb':adb, 'read_endpoint':lambda:None}):
+                        {'run_adb':adb, 'read_endpoint':lambda:None, 'read_kde_id':lambda:None}):
             serial=MODULE['select_trusted_wireless'](
                 timeout=2.0,
                 sleep=lambda seconds:times.__setitem__(0,times[0]+seconds),
@@ -146,7 +147,7 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
                 raise UNAVAILABLE('ADB failed to authenticate')
             self.fail('unexpected ADB command: '+repr(args))
         with patch.dict(MODULE['select_trusted_wireless'].__globals__,
-                        {'run_adb':adb, 'read_endpoint':lambda:None}):
+                        {'run_adb':adb, 'read_endpoint':lambda:None, 'read_kde_id':lambda:None}):
             with self.assertRaisesRegex(UNAVAILABLE,'ADB_NOT_AUTHORIZED'):
                 MODULE['select_trusted_wireless'](timeout=0)
         self.assertEqual(calls.count(('connect',target)),1)
@@ -264,6 +265,7 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
         address='192.168.1.42:37815'
         with patch.dict(MODULE['select_trusted_wireless'].__globals__, {
                 'read_endpoint':lambda:address,
+                'read_kde_id':lambda:None,
                 'connected':lambda endpoint:endpoint==address,
                 'run_adb':lambda *args:self.fail('direct reconnect must not need mDNS')}):
             self.assertEqual(MODULE['select_trusted_wireless'](),address)
@@ -278,6 +280,7 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
             self.fail('unexpected ADB command: '+repr(args))
         with patch.dict(MODULE['select_trusted_wireless'].__globals__, {
                 'read_endpoint':lambda:address,
+                'read_kde_id':lambda:None,
                 'connected':lambda addr:False,
                 'run_adb':adb}):
             with self.assertRaisesRegex(UNAVAILABLE,'SAVED_ENDPOINT_UNREACHABLE'):
@@ -345,6 +348,94 @@ adb-C _adb-tls-connect._tcp 192.168.1.5:33666
                 self.assertEqual(path.stat().st_mode & 0o777,0o600)
                 self.assertEqual(MODULE['read_endpoint'](),'192.168.1.42:37815')
                 self.assertNotIn('123456',path.read_text())
+
+    def test_kde_connect_parser_binds_exact_paired_device_id(self):
+        device='d3ff6f8a73ad439f9aabea4b14a8efab'
+        other='0123456789abcdef0123456789abcdef'
+        output=(
+            '- POCO F6: '+device+' on 172.30.20.21 via LAN (paired and reachable)\n'
+            '- Random Device: '+other+' on 172.30.20.39 via LAN (unpaired)\n'
+            '1 device found\n')
+        self.assertEqual(MODULE['kde_devices'](output),{device:'172.30.20.21'})
+        self.assertNotIn(other,MODULE['kde_devices'](output))
+
+    def test_kde_connect_follows_new_ip_before_using_stale_endpoint(self):
+        device='d3ff6f8a73ad439f9aabea4b14a8efab'
+        before='192.168.11.79:5555'
+        after='172.30.20.21:5555'
+        calls=[]
+        writes=[]
+        with patch.dict(MODULE['select_trusted_wireless'].__globals__,{
+                'read_endpoint':lambda:before,
+                'read_kde_id':lambda:device,
+                'kde_ip':lambda seen:'172.30.20.21' if seen==device else None,
+                'connected':lambda ep:calls.append(ep) or ep==after,
+                'save_endpoint':lambda ep:writes.append(ep),
+                'run_adb':lambda *args:self.fail('must not run legacy mDNS')
+            }):
+            self.assertEqual(MODULE['select_trusted_wireless'](),after)
+        self.assertEqual(calls,[after])
+        self.assertEqual(writes,[after])
+        self.assertNotIn(before,calls)
+
+    def test_bound_kde_phone_unavailable_never_tries_stale_endpoint(self):
+        device='d3ff6f8a73ad439f9aabea4b14a8efab'
+        with patch.dict(MODULE['select_trusted_wireless'].__globals__,{
+                'read_endpoint':lambda:'192.168.11.79:5555',
+                'read_kde_id':lambda:device,
+                'kde_ip':lambda seen:None,
+                'connected':lambda ep:self.fail('stale ADB endpoint must not be contacted'),
+                'run_adb':lambda *args:self.fail('unrelated ADB scan forbidden'),
+            }):
+            with self.assertRaisesRegex(UNAVAILABLE,'KDE_NOT_REACHABLE'):
+                MODULE['select_trusted_wireless']()
+
+    def test_bound_kde_detected_but_adb_unavailable_fails_closed(self):
+        device='d3ff6f8a73ad439f9aabea4b14a8efab'
+        with patch.dict(MODULE['select_trusted_wireless'].__globals__,{
+                'read_endpoint':lambda:'192.168.11.79:5555',
+                'read_kde_id':lambda:device,
+                'kde_ip':lambda seen:'172.30.20.21',
+                'connected':lambda ep:False,
+                'save_endpoint':lambda ep:self.fail('must not save unverified IP')
+            }):
+            with self.assertRaisesRegex(UNAVAILABLE,'KDE_ADB_UNAVAILABLE'):
+                MODULE['select_trusted_wireless']()
+
+    def test_binding_requires_kde_ip_match_and_native_adb_authorization(self):
+        device='d3ff6f8a73ad439f9aabea4b14a8efab'
+        address='172.30.20.21:5555'
+        writes=[]
+        valid={
+            'read_endpoint':lambda:address,
+            'kde_ip':lambda observed:'172.30.20.21',
+            'run_adb':lambda *args:'device\n',
+            'save_endpoint':lambda value,**kwargs:writes.append((value,kwargs)),
+            'read_kde_id':lambda:device
+        }
+        with patch.dict(MODULE['bind_kde'].__globals__,valid):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                MODULE['bind_kde'](device)
+        self.assertEqual(writes,[(address,{'kde_device_id':device})])
+        self.assertIn('KDE_CONNECT_BIND=VERIFIED',out.getvalue())
+
+        with patch.dict(MODULE['bind_kde'].__globals__,{
+                **valid,'kde_ip':lambda observed:'172.30.20.99',
+                'save_endpoint':lambda *a,**k:self.fail('no bind on wrong IP')
+            }):
+            with self.assertRaisesRegex(UNAVAILABLE,'binding ditolak'):
+                MODULE['bind_kde'](device)
+
+    def test_private_config_keeps_kde_id_after_endpoint_update(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            device='d3ff6f8a73ad439f9aabea4b14a8efab'
+            with patch.dict(os.environ,{'XDG_CONFIG_HOME':tmp}):
+                MODULE['save_endpoint']('172.30.20.21:5555',kde_device_id=device)
+                MODULE['save_endpoint']('172.30.22.25:5555')
+                self.assertEqual(MODULE['read_endpoint'](),'172.30.22.25:5555')
+                self.assertEqual(MODULE['read_kde_id'](),device)
+                saved=Path(tmp)/'arch-blueprint/hp-wireless.json'
+                self.assertEqual(saved.stat().st_mode & 0o777,0o600)
 
     def test_status_without_runtime_never_contacts_phone(self):
         with patch.dict(MODULE['main'].__globals__,{
