@@ -19,3 +19,9 @@ services:
         max-file: "3"
 volumes:
   data:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.253.240.0/24
