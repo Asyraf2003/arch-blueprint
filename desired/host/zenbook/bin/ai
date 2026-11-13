@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """On-demand native RNNoise client; no audio daemon or policy replacement."""
+
+# Help exits before initializing a provider or accessing hardware.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('ai mic on   RNNoise CPU, jadikan Mic AI input default\nai mic off  pulihkan input sebelumnya dan hentikan filter\nai / ai mic: nilai saat ini, pilihan dan contoh.\nContoh: ai mic on; mic status; ai mic off\nOBS: pilih perangkat Default; matikan filter noise suppression OBS untuk A/B.\nMic AI mengikuti headset Bluetooth saat mic dipakai; tanpa headset kembali ke input native.\nai kamera on/off: blur/gambar normal pada input Camera AI (CPU).\nai kamera tanpa argumen: keadaan kamera dan petunjuk.\nai bingkai on/off: crop/pan mengikuti wajah pada Camera AI (CPU).\nai mata on/off: koreksi arah mata pada Camera AI (CPU), bawaan OFF.\nai speaker on/off: redam noise audio yang didengar (CPU RNNoise; bisa memengaruhi musik).\nai speaker tanpa argumen: keadaan dan petunjuk.\nai teks on/off: teks lokal dari audio aplikasi; ai teks on en: terjemahan Inggris. Awal OFF (CPU).\nWin+H / ai dikte toggle: dikte lokal ke aplikasi aktif; jeda ucapan untuk memasukkan teks. Esc membatalkan.\nai dikte on: rekam satu ucapan 8 detik ke clipboard lokal; Ctrl+C membatalkan.\nDikte, captions, kamera dan RNNoise ini memakai CPU; diagnostik NPU terpisah.')
+    raise SystemExit(0)
 import fcntl
 import json
 import os
@@ -373,7 +379,7 @@ ai bingkai on/off: crop/pan mengikuti wajah pada Camera AI (CPU).
 ai mata on/off: koreksi arah mata pada Camera AI (CPU), bawaan OFF.
 ai speaker on/off: redam noise audio yang didengar (CPU RNNoise; bisa memengaruhi musik).
 ai speaker tanpa argumen: keadaan dan petunjuk.
-ai teks on/off: teks lokal dari audio aplikasi, bahasa otomatis, awal OFF (CPU).
+ai teks on/off: teks lokal dari audio aplikasi; ai teks on en: terjemahan Inggris. Awal OFF (CPU).
 Win+H / ai dikte toggle: dikte lokal ke aplikasi aktif; jeda ucapan untuk memasukkan teks. Esc membatalkan.
 ai dikte on: rekam satu ucapan 8 detik ke clipboard lokal; Ctrl+C membatalkan.\nDikte, captions, kamera dan RNNoise ini memakai CPU; diagnostik NPU terpisah.''')
 
@@ -625,7 +631,7 @@ def run(args):
             raise Unavailable('provider dikte lokal belum tersedia.')
         return subprocess.run([str(CAPTIONS), *args], check=False).returncode
     if args[:1] == ['teks']:
-        if args[1:] not in ([], ['on'], ['off']):
+        if args[1:] not in ([], ['on'], ['on', 'en'], ['off']):
             usage(); return 2
         if not CAPTIONS.is_file() or not os.access(CAPTIONS, os.X_OK):
             raise Unavailable('provider Live Captions belum tersedia: ' + str(CAPTIONS))
