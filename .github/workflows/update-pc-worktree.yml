@@ -2,16 +2,24 @@ name: Update PC Worktree Checks
 on:
   pull_request:
     paths:
-      - "desired/host/zenbook/bin/update-pc"
+      - "desired/host/zenbook/bin/**"
+      - "desired/host/zenbook/maintenance/**"
       - "scripts/bootstrap-main-maintenance.sh"
       - "tests/test-update-pc-worktree.py"
+      - "tests/test-clean-system.py"
+      - "scripts/finish-pc-maintenance.sh"
+      - "scripts/migrate-vaultwarden-home.py"
       - ".github/workflows/update-pc-worktree.yml"
   push:
     branches: [main]
     paths:
-      - "desired/host/zenbook/bin/update-pc"
+      - "desired/host/zenbook/bin/**"
+      - "desired/host/zenbook/maintenance/**"
       - "scripts/bootstrap-main-maintenance.sh"
       - "tests/test-update-pc-worktree.py"
+      - "tests/test-clean-system.py"
+      - "scripts/finish-pc-maintenance.sh"
+      - "scripts/migrate-vaultwarden-home.py"
       - ".github/workflows/update-pc-worktree.yml"
 
 jobs:
@@ -23,5 +31,8 @@ jobs:
         run: |
           bash -n desired/host/zenbook/bin/update-pc
           bash -n scripts/bootstrap-main-maintenance.sh
-      - name: Git worktree regression
-        run: python3 tests/test-update-pc-worktree.py
+      - name: Maintenance regression
+        run: |
+          python3 -B tests/test-update-pc-worktree.py
+          python3 -B tests/test-clean-system.py
+          python3 -B tests/test-recovery-generations.py
