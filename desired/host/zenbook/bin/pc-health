@@ -191,7 +191,7 @@ features() {
     else
         feature_unavailable 'IR/Howdy' 'konfigurasi tidak dapat dibaca/dikenali'
     fi
-    feature_keyring
+    if command -v gnome-keyring-daemon >/dev/null 2>&1; then feature_keyring; fi
     printf 'FEATURE_UNAVAILABLE_COUNT=%s\n' "$feature_gaps"
 }
 
