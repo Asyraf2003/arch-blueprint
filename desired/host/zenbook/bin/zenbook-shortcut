@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """One-shot Openbox controls; actual key assignments remain in rc.xml."""
+
+# Help exits before initializing a provider or accessing hardware.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('zenbook-shortcut {kamera|audio|teks|wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc}\nBuka menu pengaturan capability yang dipilih. Perubahan diteruskan ke provider native.\nBinding keyboard aktif: helpme shortcuts.')
+    raise SystemExit(0)
 import ctypes as C
 import fcntl
 import hashlib
