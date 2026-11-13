@@ -116,3 +116,5 @@ Read [CURRENT_STATE.md](CURRENT_STATE.md) for the single current operational che
 If README wording, old docs, historical dotfiles, or Git history disagree with `CURRENT_STATE.md`, classify the conflict and prefer current live evidence plus explicit operator decisions.
 
 The current architecture direction is defined in `PROJECT_DOCTRINE.md`; do not infer it from stale phase text here.
+
+Workstation commands, home ownership and capture/recovery limits: [maintenance and home](docs/75-maintenance-and-home.md).
