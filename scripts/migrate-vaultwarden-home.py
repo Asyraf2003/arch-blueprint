@@ -41,6 +41,10 @@ def main():
         if not (NEW/'db.sqlite3').is_file() or not alive():raise RuntimeError('New path is not healthy')
         print('VAULTWARDEN_MIGRATION=ALREADY_DONE');return
     if OLD.is_symlink() or NEW.exists() or not (OLD/'db.sqlite3').is_file():raise RuntimeError('Ambiguous Vault data paths')
+    for name in ('vaultwarden-backup.path','vaultwarden-backup.service'):
+        source=(REPO/'desired/host/zenbook/vaultwarden'/name).read_text()
+        if str(NEW) not in source or str(OLD) in source:
+            raise RuntimeError('Canonical backup units no longer match the reviewed new data path; left unchanged')
     for parent in (NEW.parent,NEW.parent.parent,NEW.parent.parent.parent):
         if parent.is_symlink():raise RuntimeError('Symlink destination parent refused')
     engine=['docker'] if run('docker','info',check=False).returncode==0 else ['sudo','-n','docker']
