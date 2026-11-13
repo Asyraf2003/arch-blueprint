@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+case "${1:-}" in
+  -h|--help|help) cat <<'BLUEPRINT_HELP'
+ds [on|off|now|status]
+on/off mengendalikan timer Drive Sync; now menjalankan sync saat ini; status hanya membaca.
+Tanpa argumen: status. Data tetap memakai engine MYPC dan recovery yang sudah terinisialisasi.
+BLUEPRINT_HELP
+    exit 0 ;;
+esac
 set -euo pipefail
 
 case "${1:-status}" in
