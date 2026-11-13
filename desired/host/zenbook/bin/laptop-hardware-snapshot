@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+case "${1:-}" in
+  -h|--help|help) cat <<'BLUEPRINT_HELP'
+laptop-hardware-snapshot
+Cetak inventaris hardware saat ini ke terminal; tidak mengubah perangkat.
+Laporan PC lengkap: info pc --full.
+BLUEPRINT_HELP
+    exit 0 ;;
+esac
 set -u
 
 STAMP="$(date '+%Y-%m-%d_%H-%M-%S')"
