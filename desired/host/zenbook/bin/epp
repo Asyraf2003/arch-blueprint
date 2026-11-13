@@ -1,4 +1,15 @@
 #!/usr/bin/env bash
+case "${1:-}" in
+  -h|--help|help) cat <<'BLUEPRINT_HELP'
+epp 1  hemat      (power)
+epp 2  seimbang   (balance_performance)
+epp 3  performa   (performance)
+Tanpa argumen: nilai saat ini dan pilihan.
+Berlaku runtime; tidak menyimpan pilihan untuk boot berikutnya.
+Contoh: epp 1; epp 2
+BLUEPRINT_HELP
+    exit 0 ;;
+esac
 set -euo pipefail
 
 cpufreq=/sys/devices/system/cpu/cpufreq
