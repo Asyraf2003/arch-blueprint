@@ -191,7 +191,7 @@ features() {
     else
         feature_unavailable 'IR/Howdy' 'konfigurasi tidak dapat dibaca/dikenali'
     fi
-    if command -v gnome-keyring-daemon >/dev/null 2>&1; then feature_keyring; fi
+    # GNOME keyring is retired from this baseline; do not query its secret service.
     printf 'FEATURE_UNAVAILABLE_COUNT=%s\n' "$feature_gaps"
 }
 
