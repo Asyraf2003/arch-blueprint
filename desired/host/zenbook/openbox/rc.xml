@@ -459,6 +459,12 @@
   </keybind>
 
   <!-- Media -->
+  <keybind key="F9">
+    <action name="Execute"><command>~/bin/zenbook-osd mic toggle</command></action>
+  </keybind>
+  <keybind key="F10">
+    <action name="Execute"><command>~/bin/zenbook-f10</command></action>
+  </keybind>
   <keybind key="XF86AudioMicMute">
     <action name="Execute">
       <command>~/bin/zenbook-osd mic toggle</command>
@@ -608,9 +614,6 @@
   </keybind>
   <keybind key="C-S-Escape">
     <action name="Execute"><command>alacritty -e htop</command></action>
-  </keybind>
-  <keybind key="W-S-s">
-    <action name="Execute"><command>flameshot gui</command></action>
   </keybind>
   <keybind key="W-k">
     <action name="Execute"><command>~/bin/cast on</command></action>
