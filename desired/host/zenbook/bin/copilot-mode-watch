@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """X11 key-state watcher for genuine Super+Copilot on ASUS UM3406GA.
 
-Copilot alone produces Shift+Super+F23. Physical Super held before that
+Copilot firmware produces Shift+Super+keycode 201. The key must use the
+XKB modifier symbol Hyper_L on every level. The upstream key type selects
+level 2 under firmware Shift+Super, so changing only level 1 leaves it inert. Physical Super held before that
 is distinguished by onset time. Rapid genuine chord falls back to checking
 for physical Super after the Copilot firmware releases Shift+F23.
 """
@@ -9,7 +11,7 @@ for physical Super after the Copilot firmware releases Shift+F23.
 # Help exits before initializing a provider or accessing hardware.
 import sys as _help_sys
 if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
-    print('copilot-mode-watch\nWatcher internal tombol Copilot/X11. Dijalankan oleh startup Openbox; hindari menjalankan instance kedua.\nPilihan shortcut: helpme shortcuts.')
+    print('copilot-mode-watch [--setup|--available]\nPengendali internal Copilot. Memulihkan pemetaan saat layout keyboard berubah; dikelola layanan sesi Openbox.\n--setup memperbaiki pemetaan sesi ini; --available hanya memeriksa akses X11. Shortcut: helpme.')
     raise SystemExit(0)
 import ctypes as C
 import fcntl
@@ -27,6 +29,12 @@ MODIFIERS={50,62,133,134,201}
 BIN=Path.home()/'bin'
 RUNTIME=Path(os.environ.get('XDG_RUNTIME_DIR','/run/user/'+str(os.getuid()))) / 'arch-blueprint'
 JOBS=queue.Queue(maxsize=8)
+
+class ModifierMap(C.Structure):
+    _fields_=[('max_keypermod',C.c_int),('modifiermap',C.POINTER(C.c_ubyte))]
+
+class XEvent(C.Union):
+    _fields_=[('type',C.c_int),('pad',C.c_long*24)]
 
 def report(message):
     print(message,flush=True)
@@ -79,8 +87,27 @@ class XKeys:
         self.lib.XQueryKeymap.restype=C.c_int
         self.lib.XCloseDisplay.argtypes=[C.c_void_p]
         self.lib.XCloseDisplay.restype=C.c_int
+        self.lib.XGetKeyboardMapping.argtypes=[C.c_void_p,C.c_ubyte,C.c_int,C.POINTER(C.c_int)]
+        self.lib.XGetKeyboardMapping.restype=C.POINTER(C.c_ulong)
+        self.lib.XGetModifierMapping.argtypes=[C.c_void_p]
+        self.lib.XGetModifierMapping.restype=C.POINTER(ModifierMap)
+        self.lib.XFreeModifiermap.argtypes=[C.POINTER(ModifierMap)]
+        self.lib.XStringToKeysym.argtypes=[C.c_char_p]
+        self.lib.XStringToKeysym.restype=C.c_ulong
+        self.lib.XFree.argtypes=[C.c_void_p]
+        self.lib.XPending.argtypes=[C.c_void_p]
+        self.lib.XNextEvent.argtypes=[C.c_void_p,C.POINTER(XEvent)]
+        self.lib.XkbQueryExtension.argtypes=[C.c_void_p,*([C.POINTER(C.c_int)]*5)]
+        self.lib.XkbSelectEvents.argtypes=[C.c_void_p,C.c_uint,C.c_uint,C.c_uint]
         self.handle=self.lib.XOpenDisplay(None)
         if not self.handle:raise RuntimeError('X11 display tidak ada')
+        opcode=C.c_int();event=C.c_int();error=C.c_int();major=C.c_int(1);minor=C.c_int(0)
+        available=self.lib.XkbQueryExtension(self.handle,*[C.byref(v) for v in (opcode,event,error,major,minor)])
+        if not available:raise RuntimeError('XKB extension tidak tersedia')
+        self.xkb_event=event.value
+        # setxkbmap emits XKB NewKeyboard/Map events, not always core MappingNotify.
+        if not self.lib.XkbSelectEvents(self.handle,0x0100,3,3):
+            raise RuntimeError('gagal mengikuti perubahan layout XKB')
 
     def down(self):
         bits=(C.c_ubyte*32)()
@@ -89,6 +116,38 @@ class XKeys:
 
     def close(self):
         self.lib.XCloseDisplay(self.handle)
+
+    def mapping(self):
+        count=C.c_int()
+        symbols=self.lib.XGetKeyboardMapping(self.handle,F23,1,C.byref(count))
+        try: symbol_ok=bool(symbols and count.value >= 2 and all(symbols[i]==self.lib.XStringToKeysym(b'Hyper_L') for i in range(2)))
+        finally:
+            if symbols:self.lib.XFree(symbols)
+        mapping=self.lib.XGetModifierMapping(self.handle)
+        try:
+            width=mapping.contents.max_keypermod
+            modifiers={mapping.contents.modifiermap[i] for i in range(width*8)}-{0}
+            mod3={mapping.contents.modifiermap[5*width+i] for i in range(width)}
+            return symbol_ok and F23 in mod3,modifiers
+        finally:self.lib.XFreeModifiermap(mapping)
+
+    def repair_mapping(self):
+        ready,modifiers=self.mapping()
+        if ready:return True
+        if self.down() & (modifiers|{F23}):return False
+        result=subprocess.run(['xmodmap','-e','keycode 201 = Hyper_L Hyper_L Hyper_L Hyper_L','-e','add mod3 = Hyper_L'],
+                              capture_output=True,text=True,timeout=10)
+        if result.returncode:raise RuntimeError('pemetaan Copilot gagal: '+result.stderr.strip()[:200])
+        if not self.mapping()[0]:raise RuntimeError('pemetaan Copilot belum sesuai setelah diperbaiki')
+        report('COPILOT_KEYS=RESTORED')
+        return True
+
+    def mapping_changed(self):
+        changed=False;event=XEvent()
+        while self.lib.XPending(self.handle):
+            self.lib.XNextEvent(self.handle,C.byref(event))
+            changed |= event.type in (34,self.xkb_event)
+        return changed
 
 def queue_toggle(reason):
     try:
@@ -119,6 +178,7 @@ def loop():
             report('WATCHER=ALREADY_RUNNING')
             return
         keys=XKeys()
+        mapping_dirty=not keys.repair_mapping()
         prior=keys.down()
         super_active=bool(prior & SUPERS)
         super_since=time.monotonic()-1 if super_active else None
@@ -127,13 +187,15 @@ def loop():
         shift_first=bool(prior & {50,62})
         chord=F23 in prior
         tainted=False
-        fired=False
+        genuine_super=False
         fallback_at=None
         report('WATCHER=READY pid='+str(os.getpid()))
         threading.Thread(target=executor,daemon=True).start()
         try:
             while True:
                 now=time.monotonic()
+                mapping_dirty=keys.mapping_changed() or mapping_dirty
+                if mapping_dirty:mapping_dirty=not keys.repair_mapping()
                 down=keys.down()
                 super_down=bool(down & SUPERS)
                 f23_down=F23 in down
@@ -147,18 +209,21 @@ def loop():
                     fallback_at=None
                     # A genuine prior Super predates the firmware's synthetic
                     # Super+Shift+F23. Don't fire for a plain Copilot+letter.
-                    fired=bool(super_since is not None and not shift_first and now-super_since>=0.05)
-                    if fired:queue_toggle('Super already held at F23 press')
+                    genuine_super=bool(super_since is not None and not shift_first and now-super_since>=0.05)
                 elif chord and f23_down:
                     if down-MODIFIERS:tainted=True
                 elif chord and not f23_down:
                     chord=False
-                    if not fired and not tainted:
-                        fallback_at=now+0.03
+                    if not tainted:
+                        if genuine_super:queue_toggle('Super+Copilot released without letter')
+                        else:fallback_at=now+0.03
                 if fallback_at is not None and now>=fallback_at:
-                    if super_down and not (down & {50,62,201}):
+                    if down & {50,62,201}:
+                        fallback_at=now+0.008
+                        continue
+                    if super_down:
                         queue_toggle('Super remains after F23 release')
-                    elif not super_down and not (down & {50,62,201}):
+                    else:
                         queue_launcher('Copilot tap without letter')
                     fallback_at=None
                 super_active=super_down
@@ -167,7 +232,14 @@ def loop():
             keys.close()
 
 if __name__=='__main__':
-    try:loop()
+    try:
+        if _help_sys.argv[1:] in (['--available'],['--setup']):
+            keys=XKeys()
+            try:
+                if _help_sys.argv[1:]==['--setup'] and not keys.repair_mapping():
+                    raise RuntimeError('lepaskan tombol modifier, lalu ulangi')
+            finally:keys.close()
+        else:loop()
     except Exception as exc:
         report('WATCHER=FAIL '+str(exc))
         raise SystemExit(1)
