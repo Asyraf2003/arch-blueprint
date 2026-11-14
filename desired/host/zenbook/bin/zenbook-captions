@@ -40,6 +40,16 @@ MAX_BYTES = RATE*2*WINDOW
 class Unavailable(Exception): pass
 
 
+def _canonical_entry(value, name=None):
+    """Accept only this source or its exact managed legacy entry point."""
+    source = Path(__file__).resolve()
+    if name is not None:
+        source = source.with_name(name)
+    entry = Path.home() / 'bin' / source.name
+    return value == str(source) or (value == str(entry) and entry.is_symlink()
+                                   and entry.resolve() == source)
+
+
 def command(*args):
     result = subprocess.run(args, capture_output=True, text=True, timeout=5)
     if result.returncode: raise Unavailable('provider gagal: '+str(args[0]))
@@ -92,7 +102,7 @@ def save(path, data):
 def alive(record, kind='_worker'):
     info = identity(record.get('pid', -1))
     return bool(info and info[0] == record.get('start') and info[1] == record.get('argv')
-                and len(info[1]) == 5 and info[1][1:3] == [SCRIPT, kind]
+                and len(info[1]) == 5 and _canonical_entry(info[1][1]) and info[1][2] == kind
                 and re.fullmatch('[0-9a-f]{32}', str(record.get('token', '')))
                 and info[1][4] == record['token'])
 
