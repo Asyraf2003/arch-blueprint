@@ -122,6 +122,18 @@ class Maintenance(unittest.TestCase):
         live.unlink();m.capture_live()
         self.assertFalse(source.exists())
 
+    def test_hidden_native_settings_are_captured_but_models_and_cache_are_not(self):
+        settings=self.home/'bin/.provider/policy.conf';settings.parent.mkdir()
+        settings.write_text('setting=operator\n')
+        (settings.parent/'model.onnx').write_bytes(b'installed model fixture')
+        cache=settings.parent/'.cache';cache.mkdir();(cache/'state.json').write_text('{"runtime":true}')
+        m.capture_live()
+        root=self.repo/'desired/host/zenbook/home/bin/.provider'
+        self.assertEqual((root/'policy.conf').read_text(),'setting=operator\n')
+        self.assertFalse((root/'model.onnx').exists())
+        self.assertFalse((root/'.cache').exists())
+        self.assertFalse(settings.is_symlink())
+
     def test_live_file_mode_changes_are_captured_even_when_bytes_are_identical(self):
         self.live.write_bytes(self.src.read_bytes());self.live.chmod(0o644)
         m.capture_live()
