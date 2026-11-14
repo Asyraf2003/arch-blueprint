@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 case "${1:-}" in
   -h|--help|help) cat <<'BLUEPRINT_HELP'
-zenbook-osd {volume|mic|screen|keyboard} {up|down|toggle|status}
-Handler internal tombol media. up/down/toggle mengubah perangkat terkait; status hanya menampilkan nilai OSD.
+zenbook-osd {volume|mic|screen|keyboard} {up|down|toggle|mute|unmute|status}
+Handler tombol media. Mic: mute/unmute deterministik (F9/F10); status membaca nilai OSD.
 BLUEPRINT_HELP
     exit 0 ;;
 esac
@@ -10,7 +10,7 @@ esac
 set -euo pipefail
 
 usage() {
-    printf 'Usage: zenbook-osd {volume|mic|screen|keyboard} {up|down|toggle|status}\n' >&2
+    printf 'Usage: zenbook-osd {volume|mic|screen|keyboard} {up|down|toggle|mute|unmute|status}\n' >&2
     exit 2
 }
 
@@ -45,17 +45,25 @@ audio_percent() {
 }
 
 audio() {
-    local node=$1 op=$2 response symbol
+    local node=$1 op=$2 response symbol value
     require wpctl
     case "$op" in
         up)    wpctl set-volume -l 1.0 "$node" 5%+ ;;
         down)  wpctl set-volume -l 1.0 "$node" 5%- ;;
         toggle) wpctl set-mute "$node" toggle ;;
+        mute|unmute)
+            if [[ $node == @DEFAULT_AUDIO_SOURCE@ && -x "$HOME/bin/mic" ]]; then
+                "$HOME/bin/mic" "$op"
+            else
+                value=1; [[ $op == unmute ]] && value=0
+                wpctl set-mute "$node" "$value"
+            fi
+            ;;
         status) ;;
         *) usage ;;
     esac
     response=$(wpctl get-volume "$node") || return
-    if [[ $op == toggle ]]; then
+    if [[ $op == toggle || $op == mute || $op == unmute ]]; then
         if [[ $response == *'[MUTED]'* ]]; then symbol='×'; else symbol='○'; fi
     elif [[ $response == *'[MUTED]'* ]]; then
         symbol='×'
@@ -112,7 +120,7 @@ keyboard() {
 case "$kind" in
     volume) audio '@DEFAULT_AUDIO_SINK@' "$action" ;;
     mic)
-        case "$action" in toggle|status) audio '@DEFAULT_AUDIO_SOURCE@' "$action" ;; *) usage ;; esac ;;
+        case "$action" in toggle|mute|unmute|status) audio '@DEFAULT_AUDIO_SOURCE@' "$action" ;; *) usage ;; esac ;;
     screen) screen "$action" ;;
     keyboard) keyboard "$action" ;;
     *) usage ;;
