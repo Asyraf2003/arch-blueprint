@@ -4,6 +4,7 @@ import importlib.util
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -163,6 +164,38 @@ class RealBisync(unittest.TestCase):
         self.assertEqual({p.name for p in (self.state/'documents').glob('*.lst')},listing_names)
         self.assertEqual((legacy_dir/'retained').read_text(),'old history')
         self.assertTrue(list((self.home/'.history/mypc/documents').glob('*/drive/keep')))
+
+    def test_nested_home_move_keeps_pair_history_and_never_resyncs(self):
+        for name in mypc.FOLDERS:
+            (self.home/name/'original').write_text(name)
+        self.sync(initial=True)
+        old = {name: {p.name: p.read_bytes() for p in (self.state/name).glob('*.lst')}
+               for name in mypc.LOCAL_PATHS}
+        for name, relative in mypc.LOCAL_PATHS.items():
+            (self.home/name).rename(self.home/relative)
+        for name in mypc.FOLDERS:
+            (mypc.local_path(self.home,name)/'added').write_text(name+' added')
+        (self.home/'documents/templates/original').unlink()
+        (self.cloud/'music/original').write_text('changed on Drive')
+        commands=[];native=mypc.run
+        def observed(args,**kwargs):
+            commands.append(args)
+            return native(args,**kwargs)
+        with patch.object(mypc,'run',side_effect=observed):
+            self.sync()
+        self.assertTrue(commands)
+        self.assertFalse(any('--resync' in args for args in commands))
+        for name in mypc.FOLDERS:
+            self.assertEqual((self.cloud/name/'added').read_text(),name+' added')
+        self.assertEqual((self.home/'media/music/original').read_text(),'changed on Drive')
+        self.assertFalse((self.cloud/'templates/original').exists())
+        self.assertTrue(list((self.home/'.history/mypc/templates').glob('*/drive/original')))
+        for name in ('music','pictures','videos'):
+            self.assertFalse((self.cloud/'media'/name).exists())
+        self.assertFalse((self.cloud/'documents/templates').exists())
+        for name,files in old.items():
+            for file,data in files.items():
+                self.assertEqual((self.state/name/file).read_bytes(),data)
 
     def test_exact_seven_lowercase_pairs_and_excluded_home_data(self):
         expected = {'media', 'music', 'pictures', 'documents', 'videos', 'downloads', 'templates'}
