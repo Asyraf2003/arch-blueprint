@@ -32,7 +32,10 @@ class Fake:
                         band='bg', channel=1, route={'dev': 'wlan0', 'gateway': '192.0.2.1'})
 
     def profile(self, state): return self.conn
-    def uplink(self): return copy.deepcopy(self.net)
+    def uplink(self, preferred_band=None):
+        if preferred_band not in (None, self.net['band']):
+            raise h.Unavailable('fixture uplink does not support requested band')
+        return copy.deepcopy(self.net)
     def credentials(self, conn): return self.secret
     def configure(self, conn, state, name, password, band, ch):
         self.changes.append('configure'); self.conn = object(); self.secret = name, password
