@@ -24,7 +24,8 @@ def sha(path):
 
 
 def safe(path):
-    if any(p.is_symlink() for p in [path, *path.parents]):
+    if (any(p.is_symlink() for p in path.parents) or
+            path.is_symlink() and not (path == TARGETS[0] and path.resolve() == CLI.resolve())):
         raise RuntimeError(f'symlink ditolak: {path}')
     if path.exists() and not path.is_file():
         raise RuntimeError(f'target bukan file: {path}')
@@ -61,6 +62,8 @@ def verify():
 
 def materialize(source, target, mode):
     target.parent.mkdir(parents=True, exist_ok=True)
+    if target.is_symlink() and target.resolve() == source.resolve():
+        return
     temp = target.with_name(target.name+'.deploy-tmp')
     safe(temp)
     shutil.copyfile(source, temp)
@@ -86,7 +89,10 @@ def apply():
     latest = STATE/'latest.json'
     known = json.loads(latest.read_text()) if latest.exists() else None
     if any(p.exists() for p in TARGETS):
-        if not known or any(not p.exists() or sha(p) != h for p,h in zip(TARGETS, known['after'])):
+        if (not known or len(known.get('after',[])) != len(TARGETS) or
+                any(not p.exists() or (sha(p) != h and not
+                    (p == TARGETS[0] and p.is_symlink() and p.resolve() == CLI.resolve()))
+                    for p,h in zip(TARGETS, known['after']))):
             raise RuntimeError('target existing/drift belum direview; tidak menimpanya.')
     with tempfile.TemporaryDirectory(prefix='fokus-build-') as tempdir:
         temp = Path(tempdir)
