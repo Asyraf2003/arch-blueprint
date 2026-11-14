@@ -1,46 +1,6 @@
 #!/usr/bin/env bash
-case "${1:-}" in
-  -h|--help|help) cat <<'BLUEPRINT_HELP'
-zenbook-f10
-Handler internal F10/Copilot yang meneruskan kontrol native.
-Daftar binding sebenarnya: helpme shortcuts.
-BLUEPRINT_HELP
-    exit 0 ;;
-esac
 set -euo pipefail
-
-ai="$HOME/bin/ai"
-notify() {
-  command -v notify-send >/dev/null &&
-    notify-send -a zenbook-osd -t 1800 "F10 · Mic AI" "$1" || true
-}
-
-if [[ ! -x "$ai" ]]; then
-  notify "Provider ai tidak tersedia"
-  echo "F10_ERROR=AI_NOT_FOUND" >&2
-  exit 1
-fi
-
-if ! state=$("$ai" mic 2>&1); then
-  notify "Status RNNoise tidak tersedia"
-  printf 'F10_ERROR=%s\n' "$state" >&2
-  exit 1
-fi
-
-case "$state" in
-  *AI_MIC=ON*) next=off ;;
-  *AI_MIC=OFF*) next=on ;;
-  *)
-    notify "Status tidak dikenal"
-    exit 1
-    ;;
+case "${1:-}" in
+  -h|--help|help) printf '%s\n' 'zenbook-f10: F10 menyalakan/unmute mic yang dipilih, termasuk Mic AI.' 'Idempotent: tidak men-toggle mute atau mengubah mode peredam.'; exit 0 ;;
 esac
-
-if result=$("$ai" mic "$next" 2>&1); then
-  notify "RNNoise $next (CPU)"
-  printf '%s\n' "$result"
-else
-  notify "Perubahan gagal"
-  printf '%s\n' "$result" >&2
-  exit 1
-fi
+exec "$HOME/bin/zenbook-osd" mic unmute
