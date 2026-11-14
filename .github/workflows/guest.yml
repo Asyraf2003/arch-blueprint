@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y shellcheck nftables iproute2 acl dbus-bin dbus-tests
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck nftables iproute2 acl dbus-bin dbus-tests python3-cryptography
       - name: Guest contracts and operator regressions
         run: |
           python3 tests/test-guest.py
@@ -25,6 +25,7 @@ jobs:
           python3 tests/test-zenbook-kbd-osd-watcher.py
           python3 tests/test-chatgpt-desktop-excluded.py
           python3 tests/test-update-pc-worktree.py
+          python3 tests/test-boot-reconstruction.py
           python3 tests/test_local_dev_db_web.py
           bash pilot/local-workflow-scripts.sh validate
       - name: Real tmpfs, PAM password login, UID permissions, reboot simulation and nft
