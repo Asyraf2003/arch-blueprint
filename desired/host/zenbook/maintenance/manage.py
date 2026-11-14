@@ -75,7 +75,8 @@ PRIVATE_FILES = {'shadow', 'gshadow', 'passwd', 'opasswd', 'group', 'machine-id'
                  '.netrc', '.git-credentials', '.gitcookies', '.pgpass', '.pypirc'}
 PRIVATE_SUFFIXES = {'.env', '.pem', '.key', '.p12', '.pfx', '.kdbx', '.cred'}
 RUNTIME_SUFFIXES = {'.lock', '.log', '.sqlite', '.sqlite3', '.db', '.pyc', '.pma', '.pid',
-                    '.swp', '.swo', '.bak', '.part', '.journal', '.old', '.so', '.cache', '.pacnew', '.pacsave'}
+                    '.swp', '.swo', '.bak', '.part', '.journal', '.old', '.so', '.cache', '.pacnew', '.pacsave',
+                    '.onnx', '.tflite', '.task', '.bin', '.a'}
 GENERATED_PREFIXES = ('etc/howdy/models', 'etc/ca-certificates/extracted',
                       'etc/ca-certificates/trust-source', 'etc/resolv.conf', 'etc/printcap')
 ASSET_SUFFIXES = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.ico', '.ttf', '.otf', '.woff', '.woff2', '.irs'}
@@ -86,14 +87,13 @@ SECRET_FIELD = re.compile(r'(?im)^\s*["\']?(?:[a-z0-9_]*_)?(?:password|passwd|se
 def private_or_runtime(relative):
     parts = [part.lower() for part in Path(relative).parts]
     name = parts[-1] if parts else ''
-    return (any(part in PRIVATE_PARTS or part in RUNTIME_PARTS for part in parts)
+    return (any(part in PRIVATE_PARTS or part in RUNTIME_PARTS
+                or part.lstrip('.') in PRIVATE_PARTS | RUNTIME_PARTS for part in parts)
             or name.rstrip('-') in PRIVATE_FILES or name.startswith(('.env', '.private-', '.bash_history', '.zsh_history'))
             or re.search(r'(?:^|[-_.])(?:credentials?|secrets?|tokens?)(?:$|[-_.])', name)
             or any(str(relative).startswith(prefix) for prefix in GENERATED_PREFIXES)
             or Path(name).suffix in PRIVATE_SUFFIXES | RUNTIME_SUFFIXES
-            or name.endswith(('~', '-wal', '-shm', '-journal')) or '.bak' in name or '-backup' in name
-            or any(part.startswith('.') and part not in ('.config', '.local', '.share')
-                   for part in parts[:-1]))
+            or name.endswith(('~', '-wal', '-shm', '-journal')) or '.bak' in name or '-backup' in name)
 
 
 def has_secret(content):
@@ -193,7 +193,12 @@ def configuration_pairs():
         pairs[reverse.get(str(path), canonical)] = path
     for live_root, canonical_root in HOME_TREES:
         for path in walk_configuration(HOME / live_root):
-            add(path, canonical_root + '/' + str(path.relative_to(HOME / live_root)))
+            relative = path.relative_to(HOME / live_root)
+            # Native hidden helper/asset directories keep ordinary files, as their
+            # component owners require; capture them without turning them into links.
+            destination = ('desired/host/zenbook/home/bin' if live_root == 'bin'
+                           and any(part.startswith('.') for part in relative.parts[:-1]) else canonical_root)
+            add(path, destination + '/' + str(relative))
     # Native shell/X11 dotfiles are configuration; histories/security identities are not.
     for path in sorted(HOME.glob('.*')):
         if path.is_file() and not private_or_runtime(path.name) and (path.name.endswith(('rc', 'profile', '.conf'))
@@ -434,6 +439,13 @@ def capture_live():
                 if has_secret(content):
                     excluded += 1
                     continue
+                try:
+                    metadata = json.loads(content)
+                except ValueError:
+                    metadata = None
+                if isinstance(metadata, dict) and set(metadata) == {'source_sha256', 'helper_sha256'}:
+                    excluded += 1
+                    continue  # Native build receipt; regenerate with its provider.
                 validate(live, content)
             mode = stat.S_IMODE(live.stat().st_mode)
             if source != live.resolve() and (not source.exists() or source.read_bytes() != data
