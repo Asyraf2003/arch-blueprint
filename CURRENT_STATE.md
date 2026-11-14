@@ -25,15 +25,24 @@ repeated approval. Working live configuration is latest intent; actual credentia
 profiles, cache and runtime stay outside publication. Existing component aliases
 are preserved; newly discovered files use mirrored home/etc/usr-local paths.
 
-Implementation is in the existing maintenance owner: centralized root discovery,
-pacman mtree default comparison, fixed read-only root discovery, new/nested files,
-mode preservation, observed-deletion receipt and one-file Git publication. Removed
-packages are removed from foreign/provider intent. Native capture now includes
-operator's non-executable bash-init.bash and the source-based bashrc entrypoint;
-no working shell setting was reverted. Source/input validity and real conflicts
-remain explicit, not repeated operator approval gates. Regression and native
-update pc --git-only publication are the current closure proof; do not call done
-before their actual exit0/remote readback.
+Implemented in the existing maintenance owner: centralized root discovery,
+pacman mtree default comparison, fixed read-only root discovery, new/nested and
+non-executable files, modes and observed deletions, package removals and one-file
+publication. Existing native hidden helper/settings directories are captured as
+ordinary-file snapshots; their providers' symlink contracts remain intact. Model
+binaries, build receipts and private/runtime state stay excluded. Original owner
+aliases remain compatible; no new file requires registration.
+
+Native `source ~/bin/.bashrc; update pc --git-only` completed exit0 with
+`CONFIGURATION_DISCOVERY=PASS files=173`, `NATIVE_CAPTURE=PASS`,78 managed links
+and `UPDATE_PC_GIT_ONLY=PASS`; it published the actual operator's bash-init.bash
+(mode0644), source-based bashrc, current audio/configuration and implementation,
+one file per commit as Asyraf with Enliani co-author. Hidden-provider coverage is
+being included in the final native incremental pass. Relevant proof:19 maintenance
+regressions (new app/nested/non-executable/hidden config, mode/delete, removed
+packages, credentials/runtime separation and local-remote per-file authorship),
+22 CLI,3 presentation and4 native-entry tests PASS. No package update or live
+service/boot change was performed by the git-only command.
 
 ## Current proof and closed boundaries
 
