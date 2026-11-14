@@ -34,34 +34,16 @@ signing keys. Do not claim the old signed Secure Boot chain is GREEN. Enabling
 it later requires the firmware enrollment step and a corresponding PCR7 policy
 update, with password recovery retained.
 
-Both UKIs passed software content/signature checks, but the operator's next
-boot still requested the SSD passphrase. Read-only native evidence confirmed
-the owned direct UKI was both BootCurrent and first in firmware order. Actual
-TPM tests on temporary LUKS images then proved RSA3072 fails with 0x000002c4,
-RSA2048 with current PCR7+12 unseals, and forcing PCR12 to zero does not unseal.
-Tampered signatures were rejected and password recovery remained valid.
-The former RSA2048-only fixture did not validate the deployed RSA3072 signer.
+The retained incompatible RSA3072 token caused a fatal 0x000002c4 import
+failure during automatic token selection. The accepted repair uses RSA2048,
+current PCR7+12 and signed PCR11, with the owned LUKS keyslot preferred. Original
+tokens and password recovery slots are retained. Native temporary-volume proof
+covers the fatal retained-token case, tamper refusal and recovery preservation.
 
-The repair source has twelve ownership/recovery tests, including failure before
-and after header mutation. The expanded native fixture now proves automatic
-token selection with the former failed token retained, tamper rejection and
-password recovery. The specifically approved repair is deployed: independent
-native readback confirms ACTIVE/RSA2048, matching signer/token/enrollment and
-deployment receipts, owner verification, and unchanged former slots/tokens.
-The original runner exited with failure after enrollment; its exception was not
-retained. These claims rely on independent final readback, not that exit status.
-Do not retry signer rotation when final readback is already consistent.
-The next real boot still requested the SSD passphrase. Direct native testing
-then isolated the remaining failure: the owned RSA2048 token unseals, but
-automatic selection stops on the retained RSA3072 token with 0x000002c4.
-The earlier retained-token fixture covered a retryable policy failure rather
-than this fatal key-import error. That fixture was insufficient for this case.
-
-The expanded fixture now reproduces the fatal error on a temporary volume and
-proves that preferring the new token's keyslot restores automatic selection.
-This priority fix is also deployed and its automatic SSD unseal test passes;
-old tokens and password slots remain unchanged. Sixteen ownership/rollback
-tests pass. Actual no-passphrase boot remains pending; never force a reboot.
+Actual boot acceptance and kernel-specific proof belong in
+[CURRENT_STATE.md](../CURRENT_STATE.md). Do not repeat enrollment, signer repair
+or slot-priority changes when the existing owner verification already passes.
+A PCR policy signature alone never establishes Secure Boot acceptance.
 
 ## Canonical inputs and recovery
 
@@ -152,7 +134,7 @@ Generated/machine-private state stays outside Git:
 - `/var/lib/arch-blueprint/boot/current.json` and its private before snapshot;
 - encrypted LUKS header backup (root0600), password and TPM token state.
 
-The current before snapshot is `/var/lib/arch-blueprint/boot/before-1r0wrk3d`.
+The private current receipt selects its exact before snapshot.
 Boot rollback refuses changed inputs/firmware order, restores the previous native
 files and firmware selection, and never overwrites a LUKS header or removes the
 password slot:
