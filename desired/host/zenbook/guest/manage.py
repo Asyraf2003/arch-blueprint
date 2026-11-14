@@ -42,8 +42,13 @@ def features():
     policy = json.loads((HERE / 'features.json').read_text())
     scripts = {p.name for p in (HOST / 'bin').iterdir() if p.is_file()}
     shared, private = set(policy['shared_scripts']), set(policy['private_scripts'])
-    if shared & private or scripts != shared | private:
-        raise ValueError(f'classify every script SHARED/PRIVATE: {sorted(scripts ^ (shared | private))}')
+    missing = (shared | private) - scripts
+    if shared & private or missing:
+        raise ValueError(f'invalid guest script policy: overlap={sorted(shared & private)}, missing={sorted(missing)}')
+    # Capturing operator files must not require guest-policy enrollment. Only
+    # explicitly shared files enter the guest; every new companion stays private.
+    for name in sorted(scripts - shared - private):
+        policy['private_scripts'][name] = 'Operator file; not explicitly shared with guest'
     return policy
 
 
