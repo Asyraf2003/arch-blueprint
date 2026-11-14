@@ -65,3 +65,12 @@ export GOPATH="$HOME/projects/development/go"
 export GOBIN="$GOPATH/bin"
 export GOMODCACHE="$GOPATH/pkg/mod"
 export PATH="$GOBIN:$PATH"
+
+# A home-launched Codex CLI works in projects; explicit project working roots stay intact.
+codex() {
+    if [[ $PWD == "$HOME" ]]; then
+        command codex --cd "$HOME/projects" --add-dir "$HOME" "$@"
+    else
+        command codex "$@"
+    fi
+}
