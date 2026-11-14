@@ -1,4 +1,6 @@
 {
+  "desired/host/zenbook/drive-sync/mypc-sync": ".local/bin/mypc-sync",
+  "desired/host/zenbook/drive-sync/mypc-watch": ".local/bin/mypc-watch",
   "desired/host/zenbook/gesture/touchegg.conf": ".config/touchegg/touchegg.conf",
   "desired/host/zenbook/oled/blueprint-oled-shift-probe.service": ".config/systemd/user/blueprint-oled-shift-probe.service",
   "desired/host/zenbook/oled/blueprint-oled-shift.service": ".config/systemd/user/blueprint-oled-shift.service",
