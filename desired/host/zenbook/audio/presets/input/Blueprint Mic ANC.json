@@ -1,0 +1,19 @@
+{
+  "input": {
+    "plugins_order": [
+      "rnnoise#0"
+    ],
+    "blocklist": [],
+    "rnnoise#0": {
+      "bypass": false,
+      "input-gain": 0.0,
+      "output-gain": 0.0,
+      "model-name": "",
+      "use-standard-model": true,
+      "enable-vad": false,
+      "vad-thres": 50.0,
+      "wet": -3.741732867142888,
+      "release": 20.0
+    }
+  }
+}
