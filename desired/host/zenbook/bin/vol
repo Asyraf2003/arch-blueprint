@@ -13,7 +13,7 @@ case "$action" in
     status) args=(get-volume "$node") ;;
     mute) args=(set-mute "$node" 1) ;;
     unmute) args=(set-mute "$node" 0) ;;
-    -h|--help) usage; exit 0 ;;
+    -h|--help|help) usage; exit 0 ;;
     *)
         # Bound the digit count before arithmetic; interpret leading zeros as decimal.
         [[ $action =~ ^[0-9]{1,3}$ ]] || { usage >&2; exit 2; }
