@@ -16,7 +16,7 @@ class WallpaperDeployment(unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name);host=self.root/'desired/host/zenbook'
         for name in ('bin/wp','bin/helpme','openbox/autostart','wallpaper/mountain.jpg','wallpaper/black.ppm','wallpaper/nakal.png'):
-            target=host/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(HOST/name,target)
+            target=host/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(HOST/name,target)
         self.script=host/'wallpaper/reconcile.sh'
         # Redirect the copied fixture's references, without redefining HOME or
         # executing a setter against the operator's desktop/session.
@@ -43,6 +43,18 @@ class WallpaperDeployment(unittest.TestCase):
         snapshot=self.apply();result=self.invoke('rollback',str(snapshot))
         self.assertEqual(result.returncode,0,result.stderr)
         for name in ('mountain.jpg','black.ppm','nakal.png'):self.assertFalse((self.target/'bin/.wp'/name).exists())
+
+    def test_managed_cli_links_verify_and_rollback_never_change_canonical_source(self):
+        snapshot=self.apply()
+        sources=[]
+        for name in ('bin/wp','bin/helpme','openbox/autostart'):
+            source=self.root/'desired/host/zenbook'/name
+            target=self.target/name if name.startswith('bin/') else self.target/'.config/openbox/autostart'
+            sources.append((source,source.read_bytes()))
+            target.unlink();target.symlink_to(source)
+        result=self.invoke('verify');self.assertEqual(result.returncode,0,result.stderr)
+        result=self.invoke('rollback',str(snapshot));self.assertEqual(result.returncode,0,result.stderr)
+        for source,content in sources:self.assertEqual(source.read_bytes(),content)
 
     def test_legacy_five_asset_receipt_preserves_independent_extra_artwork(self):
         snapshot=self.apply()
