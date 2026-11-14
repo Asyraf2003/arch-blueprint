@@ -49,8 +49,12 @@ STATIC = {
 # Models, installed runtimes, recovery evidence and application profiles are not disposable.
 CACHES = ('thumbnails', 'mesa_shader_cache', 'mesa_shader_cache_db', 'radv_builtin_shaders',
           'go-build', 'composer', 'matplotlib', 'nvim', 'spotify', 'npm',
-          'BraveSoftware', 'chromium', 'TelegramDesktop', 'gh', 'glycin', 'flameshot',
-          'openbox', 'Proton', 'claude', 'kdeconnect.app', 'kdeconnect.daemon', 'kdeconnect.sms')
+          'TelegramDesktop', 'gh', 'glycin', 'flameshot',
+          'openbox', 'kdeconnect.app', 'kdeconnect.daemon', 'kdeconnect.sms',
+          'pip', 'gstreamer-1.0', 'fontconfig')
+WEB_CACHES = {'Cache', 'Code Cache', 'GPUCache', 'ShaderCache', 'GrShaderCache',
+              'DawnGraphiteCache', 'DawnWebGPUCache', 'Media Cache', 'cache2', 'startupCache'}
+WEB_CACHE_ROOTS = ('BraveSoftware', 'chromium', 'google-chrome', 'Codex', 'Proton', 'claude', 'mozilla')
 
 
 class Refused(RuntimeError):
@@ -421,7 +425,48 @@ def user_cache_candidates():
         if not path.is_dir() or path.stat().st_uid != os.getuid():
             raise Refused('foreign cache: ' + str(path))
         result.append(path)
-    return result
+    # Codex's cache tree mixes browser caches with other app-owned state.
+    # Select cache leaves only; cookie/session/storage/profile trees never qualify.
+    for browser in (cache / name for name in WEB_CACHE_ROOTS):
+        if not browser.is_dir() or browser.is_symlink():
+            continue
+        for directory, names, _ in os.walk(browser, followlinks=False):
+            parent = Path(directory)
+            if parent.stat().st_uid != os.getuid():
+                names[:] = []
+                continue
+            names[:] = [name for name in names if not (parent / name).is_symlink()]
+            if parent.name in WEB_CACHES:
+                result.append(parent)
+                names[:] = []
+            else:
+                names[:] = [name for name in names if name not in
+                            {'Local Storage', 'Session Storage', 'IndexedDB', 'Network', 'Service Worker'}]
+    for directory in build_cache_roots(cache):
+        for name in ('src', 'pkg'):
+            path = directory / name
+            if path.is_dir() and not path.is_symlink() and path.stat().st_uid == os.getuid():
+                result.append(path)
+    return sorted(set(result))
+
+
+def build_cache_roots(cache):
+    """Known native package build workspaces; preserve recipes, sources and archives."""
+    candidates = [cache / 'arch-blueprint/npu-vtd/package', cache / 'arch-blueprint/voice-vad/package']
+    for parent in (cache / 'yay', cache / 'arch-blueprint/package-builds'):
+        if parent.is_dir() and not parent.is_symlink():
+            candidates.extend(parent.iterdir())
+    candidates.extend(p / 'yay' for p in cache.glob('yay-bootstrap.*'))
+    result = []
+    for path in candidates:
+        # Check absolute ancestors through the cache root; no parent symlink traversal.
+        chain = [path, *[parent for parent in path.parents if parent.is_relative_to(cache)]]
+        if any(p.is_symlink() or not p.is_dir() or p.stat().st_uid != os.getuid() for p in chain):
+            continue
+        recipe = path / 'PKGBUILD'
+        if recipe.is_file() and not recipe.is_symlink():
+            result.append(path)
+    return sorted(set(result))
 
 
 def yay_source_candidates():
@@ -451,25 +496,25 @@ def yay_source_candidates():
     return sorted(set(result))
 
 
-def human_bytes(value):
+def human_bytes(value, digits=1):
     if value is None:
         return 'belum dapat dibaca'
     for unit in ('B', 'KiB', 'MiB', 'GiB', 'TiB'):
         if abs(value) < 1024 or unit == 'TiB':
-            return (f'{value:.1f}'.replace('.', ',') + ' ' + unit)
+            return (f'{value:.{digits}f}'.replace('.', ',') + ' ' + unit)
         value /= 1024
 
 
 def measure_caches():
     roots = [Path(os.environ.get('XDG_CACHE_HOME', HOME / '.cache')), Path('/var/cache/pacman/pkg')]
-    measured = []; complete = True
+    measured = []; complete = True; breakdown = []
     for root in roots:
         if root.is_symlink():
             complete = False
             continue
         if not root.exists():
             continue
-        command = ['du', '-s', '-B1', '--', root]
+        command = ['du', '-x', '--max-depth=1', '-B1', '--', root]
         try:
             result = run(command, check=False, timeout=45)
         except (OSError, subprocess.SubprocessError):
@@ -484,28 +529,45 @@ def measure_caches():
             except (OSError, subprocess.SubprocessError):
                 pass
         complete &= result.returncode == 0
-        fields = result.stdout.split()
-        if fields and fields[0].isdigit():
-            measured.append(int(fields[0]))
+        sizes = {}
+        for line in result.stdout.splitlines():
+            fields = line.split('\t', 1)
+            if len(fields) == 2 and fields[0].isdigit():
+                sizes[fields[1]] = int(fields[0])
+        if str(root) in sizes:
+            measured.append(sizes[str(root)])
+            entries = {str(root): sizes[str(root)]} if root == Path('/var/cache/pacman/pkg') else {p: n for p, n in sizes.items() if p != str(root)}
+            breakdown.extend({'path': p, 'bytes': n} for p, n in entries.items())
         else:
             complete = False
-    return {'bytes': sum(measured) if measured else None, 'complete': complete}
+    return {'bytes': sum(measured) if measured else None, 'complete': complete,
+            'breakdown': sorted(breakdown, key=lambda item: item['bytes'], reverse=True)}
 
 
 def print_cleanup_summary(before, after, free_before, free_after):
     partial = '' if before['complete'] and after['complete'] else ' (ukuran sebagian)'
     print('\nPEMBERSIHAN SELESAI')
-    print('Cache sebelum' + partial + ': ' + human_bytes(before['bytes']))
-    print('Cache sesudah' + partial + ': ' + human_bytes(after['bytes']))
+    print('Cache sebelum' + partial + ': ' + human_bytes(before['bytes'], 2))
+    print('Cache sesudah' + partial + ': ' + human_bytes(after['bytes'], 2))
     if before['bytes'] is not None and after['bytes'] is not None:
         difference = before['bytes'] - after['bytes']
         if difference >= 0:
             print('Cache berkurang: ' + human_bytes(difference))
         else:
             print('Cache aktif tumbuh kembali: ' + human_bytes(-difference))
-    print('Ruang kosong partisi home: ' + human_bytes(free_before) + ' → ' + human_bytes(free_after))
+    print('Ruang kosong partisi home: ' + human_bytes(free_before, 2) + ' → ' + human_bytes(free_after, 2))
     print('Tetap disimpan: versi paket terpasang dan recovery, model, runtime, profil, serta data pribadi.')
+    print('Login browser: cookie, token, penyimpanan situs, profil dan keyring tetap disimpan.')
     print('Efek: file cache aplikasi/build yang dapat dibuat ulang sudah dibersihkan; cache dapat muncul lagi saat dipakai.')
+    print('Total di atas mencakup cache buangan serta aset terlindungi yang berada di lokasi cache.')
+    reasons = {'yay': 'arsip paket terpasang/recovery dan recipe', 'pkg': 'arsip paket terpasang/recovery',
+               'codex-runtimes': 'runtime aplikasi yang masih dipakai',
+               'arch-blueprint': 'model, sumber dan arsip paket Blueprint',
+               'Codex': 'state aplikasi selain cache web', 'uv': 'cache yang dikelola uv'}
+    for entry in after.get('breakdown', [])[:5]:
+        if entry['bytes'] >= 16 * 1024**2:
+            name = Path(entry['path']).name
+            print('Sisa ' + entry['path'] + ': ' + human_bytes(entry['bytes']) + ' • ' + reasons.get(name, 'belum terdaftar sebagai cache buangan'))
 
 
 def clean(args):
@@ -513,18 +575,28 @@ def clean(args):
         raise Refused('pacman transaction active; retry later')
     if run(['pgrep', '-x', 'yay'], check=False).returncode == 0:
         raise Refused('yay is running; cache cleanup postponed')
+    if run(['pgrep', '-x', 'makepkg'], check=False).returncode == 0:
+        raise Refused('makepkg is running; build cache cleanup postponed')
     protected = protected_packages()  # Fail before ANY deletion on malformed recovery state.
     user = user_cache_candidates()
     identities = {p: (p.stat().st_dev, p.stat().st_ino) for p in user}
-    roots = [Path('/var/cache/pacman/pkg'), HOME / '.cache/yay']
+    cache = Path(os.environ.get('XDG_CACHE_HOME', HOME / '.cache'))
+    roots = [Path('/var/cache/pacman/pkg'), cache / 'yay', *build_cache_roots(cache)]
+    # De-duplicate nested yay builds already covered by their parent package cache.
+    roots = [root for i, root in enumerate(roots) if not any(root.is_relative_to(parent) for parent in roots[:i])]
+    uv_cache = cache / 'uv'
+    if uv_cache.exists() and not uv_cache.is_symlink() and uv_cache.stat().st_uid != os.getuid():
+        raise Refused('foreign uv cache owner')
+    uv = shutil.which('uv') if uv_cache.is_dir() and not uv_cache.is_symlink() else None
     packages = []
     sources = yay_source_candidates()
     for root in roots:
         old, keep = package_candidates(root, protected)
         packages.extend(old)
         print(f'PACKAGE_CACHE={root} removable={len(old)} retained={len(keep)}')
-    print('USER_CACHES=' + ', '.join(p.name for p in user))
+    print('USER_CACHES=' + ', '.join(str(p.relative_to(cache)) for p in user))
     print('YAY_DOWNLOADED_SOURCES=' + str(len(sources)))
+    print('UV_CACHE=' + ('native uv cache clean' if uv else 'not present / native provider unavailable'))
     print('PRESERVED=installed + CURRENT + PREVIOUS-GREEN archives; models; runtimes; profiles; recovery')
     if args.preview:
         print('CLEAN_PC=PREVIEW; gunakan clean pc --yes untuk menerapkan')
@@ -547,6 +619,9 @@ def clean(args):
     if root_old:
         run(['sudo', '/usr/bin/python3', Path(__file__).resolve(), '_clean-packages', '--home', HOME],
             capture=False, timeout=None)
+    if uv:
+        # The native owner locks its cache and refuses in-use removal; never use --force.
+        run([uv, 'cache', 'clean', '--cache-dir', uv_cache, '--no-progress'], capture=False, timeout=120)
     for path in packages:
         if not path.is_relative_to(roots[0]):
             remove_regular(path)
@@ -559,15 +634,6 @@ def clean(args):
         shutil.rmtree(path)
         path.mkdir(mode=mode)  # Preserve cache roots used by native applications/compatibility links.
         print('REMOVED=' + str(path), flush=True)
-    # yay build trees: remove only disposable src/pkg directories. Keep archives and build recipes.
-    yay = HOME / '.cache/yay'
-    if yay.is_dir() and not yay.is_symlink():
-        for project in yay.iterdir():
-            if project.is_dir() and not project.is_symlink():
-                for name in ('src', 'pkg'):
-                    path = project / name
-                    if path.is_dir() and not path.is_symlink():
-                        shutil.rmtree(path)
     print('CLEAN_PC=PASS')
     print_cleanup_summary(before, measure_caches(), free_before, shutil.disk_usage(HOME).free)
     return 0
@@ -866,7 +932,8 @@ def main(argv=None):
         help='remove disposable caches while preserving recovery',
         description='Tampilkan cakupan lalu minta konfirmasi sebelum menghapus cache aplikasi/build yang terdaftar. '
         'Simpan arsip paket versi terpasang, CURRENT dan PREVIOUS-GREEN beserta signature. '
-        'Model/runtime AI, profil aplikasi, dokumen dan state recovery tetap disimpan. '
+        'Bersihkan juga cache web terpilih, unduhan uv lewat owner native dan src/pkg build paket lama. '
+        'Cookie/token/penyimpanan situs, model/runtime AI, profil, dokumen dan recovery tetap disimpan. '
         'Setelah penghapusan, tampilkan ukuran cache sebelum/sesudah, selisih, ruang kosong dan efeknya. '
         'Manifest recovery tidak valid atau transaksi paket aktif membatalkan pembersihan.')
     p.add_argument('--preview', action='store_true', help='show scope without deleting')
