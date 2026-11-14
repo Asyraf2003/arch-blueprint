@@ -180,7 +180,7 @@ def change(outputs, panel, external, target):
 
 
 def run(args):
-    if args in (['-h'], ['--help']):
+    if args in (['-h'], ['--help'], ['help']):
         print('layar: status layout native\nlayar next: laptop → duplikat → perluas → eksternal → laptop\n'
               'F7 / tombol display: mode berikutnya, satu layar eksternal HDMI/DP.\n'
               'Duplikat memakai resolusi bersama; perluas/layar tunggal memakai resolusi pilihan layar.\n'
