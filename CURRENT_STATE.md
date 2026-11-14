@@ -37,8 +37,14 @@ Native `source ~/bin/.bashrc; update pc --git-only` completed exit0 with
 `CONFIGURATION_DISCOVERY=PASS files=173`, `NATIVE_CAPTURE=PASS`,78 managed links
 and `UPDATE_PC_GIT_ONLY=PASS`; it published the actual operator's bash-init.bash
 (mode0644), source-based bashrc, current audio/configuration and implementation,
-one file per commit as Asyraf with Enliani co-author. Hidden-provider coverage is
-being included in the final native incremental pass. Relevant proof:19 maintenance
+one file per commit as Asyraf with Enliani co-author. The final resumed native pass also
+covered hidden-provider settings:207 captured files, NATIVE_CAPTURE/78links/PASS,
+remote main equals7723825b3a0aa35c4a041f0ef89f740bfe02e5e6 and worktree clean.
+An externally terminated intermediate run left one unpublished commit; exact
+commit-order resume preserved it and completed publication without reset.
+Final privacy projection also keeps non-secret settings from mixed JSON/INI files
+while omitting actual credential fields; live files and external-credential
+references are preserved. Its native incremental publish/readback is the last check. Relevant proof:20 maintenance
 regressions (new app/nested/non-executable/hidden config, mode/delete, removed
 packages, credentials/runtime separation and local-remote per-file authorship),
 22 CLI,3 presentation and4 native-entry tests PASS. No package update or live
