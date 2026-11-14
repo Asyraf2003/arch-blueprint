@@ -30,8 +30,10 @@ explicit live-to-canonical maintenance capture. There is no background reconcile
   size before/after, reduction, free space and the effect of rebuilding caches.
   Protected cache content is included in those totals; concurrent applications
   can recreate cache or consume space during the operation.
-- `helpme`: explanations of actual Openbox shortcuts only.
-  `helpme shortcuts` lists the same active shortcut map. Detailed explanations live in each command help.
+- `helpme`: navigation to actual Openbox shortcuts and each command's help.
+  `helpme shortcuts` lists only the active shortcut map; `helpme commands` lists
+  help entry points. Detailed explanations live in each command help and the
+  [command reference](76-command-reference.md).
   Labels use Super and physical keyboard names. Copilot's firmware modifiers are
   hidden: the list shows Copilot + letter, Copilot alone and Super + Copilot.
   Laptop key legends follow the [ASUS UM3406GA E26502 manual, p40](https://dlcdnets.asus.com/pub/ASUS/nb/UM3406GA/0409_E26502_UM3406GA_A.pdf),
@@ -125,10 +127,15 @@ The initial `.cache` inventory was about 12 GiB: Spotify 4 GiB, Brave 1.9 GiB,
 Codex runtimes 1.7 GiB, yay 1.6 GiB, Blueprint model/build inputs 988 MiB, Go build
 717 MiB, Codex UI cache 257 MiB and Chromium 177 MiB. These are point-in-time sizes.
 
-Cleanup removes allowlisted ordinary app/build caches, yay src/pkg build trees, and declared Git-ignored downloaded AUR source files. Git-tracked recipes, symlinks, unknown inputs and every .pkg.tar archive stay under their separate retention rules.
-It preserves Codex runtimes/UI cache, Blueprint models/source artifacts, app
+Cleanup removes allowlisted ordinary app/build caches, recognized package src/pkg build trees (including legacy bootstrap and local Blueprint builds), and declared Git-ignored downloaded AUR source files. uv owns clearing its cache through `uv cache clean`, with native locks and no force flag. Browser/Electron cleanup selects HTTP/code/GPU cache leaves; cookie databases, site storage, sessions and authentication remain intact. Git-tracked recipes, symlinks, unknown inputs and every .pkg.tar archive stay under their separate retention rules.
+It preserves Codex runtimes and durable UI state, Blueprint models/source artifacts, app
 profiles, sessions, documents and all recovery state. Unknown cache entries are
 retained. Never run `rm -rf ~/.cache` or `paccache -k0` as the workstation policy.
+The final size report includes retained assets living in cache locations, lists
+the largest remaining directories and explains their ownership. Use it manually
+when space is needed; the policy does not add a scheduled cleanup or clear RAM.
+See [uv cache safety](https://docs.astral.sh/uv/concepts/cache/) and
+[Chromium user data/cache locations](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/docs/user_data_dir.md).
 
 Package archives are parsed with `pacman -Qp`, never guessed from filenames.
 Keep every archive matching an installed version, CURRENT, or PREVIOUS-GREEN,
