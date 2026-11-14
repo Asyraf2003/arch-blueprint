@@ -143,9 +143,9 @@ features() {
     if [[ -x $HOME/bin/pc ]]; then
         feature_cli 'Mode perangkat kritikal' '' 'PC_MODE=' "$HOME/bin/pc"
     fi
-    feature_cli 'Speaker OEM' 'BAWAAN KEDUA MODE | ' 'AUDIO=' "$HOME/bin/audio"
-    feature_cli 'Mic AI' 'MANUAL | ' 'AI_MIC=' "$HOME/bin/ai" mic
-    feature_cli 'Audio diterima AI' 'MANUAL | ' 'AI_SPEAKER=' "$HOME/bin/ai" speaker
+    feature_cli 'Tuning / Flat' 'EasyEffects | ' 'AUDIO=' "$HOME/bin/audio"
+    feature_cli 'Mic AI sendiri' 'ANC RINGAN | ' 'AI_MIC=' "$HOME/bin/ai" mic
+    feature_cli 'Mic AI lawan bicara' 'ANC RINGAN | ' 'AI_SPEAKER=' "$HOME/bin/ai" speaker
     feature_cli 'Kamera AI' 'saat dipakai | ' 'AI_CAMERA=' "$HOME/bin/ai" kamera
     feature_cli 'Kontak mata kamera' 'MANUAL | ' 'AI_EYE=' "$HOME/bin/ai" mata
     feature_cli 'Bingkai kamera' 'MANUAL | ' 'AI_FRAMING=' "$HOME/bin/ai" bingkai
@@ -197,7 +197,7 @@ features() {
 
 case "${1:-}" in
     --features) (( $# == 1 )) || exit 2; features; ((feature_gaps == 0)); exit ;;
-    -h|--help) printf 'pc-health : kesehatan RAM/storage/NVMe dan status fitur\npc-health --features : status fitur saja, tanpa pemeriksaan NVMe\n'; exit 0 ;;
+    -h|--help|help) printf 'pc-health : kesehatan RAM/storage/NVMe dan status fitur\npc-health --features : status fitur saja, tanpa pemeriksaan NVMe\n'; exit 0 ;;
     '') ;;
     *) printf 'UNAVAILABLE: argumen tidak dikenal; gunakan pc-health --help\n' >&2; exit 2 ;;
 esac
