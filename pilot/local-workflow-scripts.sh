@@ -7,7 +7,6 @@ CANONICAL_DIR="$REPO_ROOT/desired/host/zenbook/bin"
 TARGET_DIR="$HOME/bin"
 STATE_ROOT="${XDG_STATE_HOME:-$HOME/.local/state}/personal-arch-v2/local-workflow-scripts"
 RECEIPT="$STATE_ROOT/latest-successful.sha256"
-DESIRED_MODE=755
 SPECIAL_TARGETS=(ds secure-launch)
 
 in_list() {
@@ -21,9 +20,10 @@ in_list() {
 
 canonical_names() {
     local path name
-    for path in "$CANONICAL_DIR"/*; do
-        [[ -e "$path" ]] || continue
-        name=${path##*/}
+    shopt -s globstar dotglob nullglob
+    for path in "$CANONICAL_DIR"/**/*; do
+        [[ -f "$path" || -L "$path" ]] || continue
+        name=${path#"$CANONICAL_DIR/"}
         in_list "$name" "${SPECIAL_TARGETS[@]}" && continue
         printf '%s\n' "$name"
     done
@@ -44,7 +44,7 @@ require_regular() {
     local path=$1 label=$2
     [[ -f "$path" ]] || { printf 'ERROR: missing file: %s\n' "$path" >&2; exit 2; }
     if [[ -L "$path" ]]; then
-        [[ "$path" == "$TARGET_DIR/"* && $(readlink -f "$path") == "$CANONICAL_DIR/${path##*/}" ]] || {
+        [[ "$path" == "$TARGET_DIR/"* && $(readlink -f "$path") == "$CANONICAL_DIR/${path#"$TARGET_DIR/"}" ]] || {
             printf 'ERROR: foreign symlink: %s\n' "$path" >&2; exit 2;
         }
     fi
@@ -82,7 +82,7 @@ batch_identity() {
 }
 
 validate_candidate() {
-    local name path mode
+    local name path
     command -v bash >/dev/null 2>&1 || {
         printf 'ERROR: bash is not available in PATH\n' >&2
         exit 3
@@ -91,11 +91,6 @@ validate_candidate() {
     for name in "${NAMES[@]}"; do
         path="$CANONICAL_DIR/$name"
         require_regular "$path" "canonical:$name"
-        mode=$(stat -Lc '%a' -- "$path")
-        [[ $mode == "$DESIRED_MODE" ]] || {
-            printf 'ERROR: canonical mode for %s is %s, expected %s\n' "$name" "$mode" "$DESIRED_MODE" >&2
-            exit 4
-        }
         validate_payload "$path"
     done
 }
@@ -154,7 +149,7 @@ preflight() {
     printf 'candidate_validation=PASS\n'
     printf 'canonical_batch=sha256:%s\n' "$canonical"
     printf 'apply_precondition_live_batch=sha256:%s\n' "$live"
-    printf 'desired_mode=%s\n' "$DESIRED_MODE"
+    printf 'desired_mode=per-file canonical mode\n'
     printf 'rollback_root=%s\nreceipt_path=%s\n' "$STATE_ROOT" "$RECEIPT"
 
     printf '\n=== CANONICAL MANIFEST ===\n'
@@ -189,7 +184,7 @@ capture_rollback() {
     for name in "${NAMES[@]}"; do
         path="$TARGET_DIR/$name"
         mode=$(stat -Lc '%a' -- "$path")
-        install -m 0600 -- "$path" "$rollback_dir/$name"
+        install -D -m 0600 -- "$path" "$rollback_dir/$name"
         printf '%s\tsha256:%s\t%s\n' "$name" "$(sha "$rollback_dir/$name")" "$mode" >> "$rollback_dir/manifest.tsv"
     done
 
@@ -250,7 +245,7 @@ restore_all() {
 
     for name in "${NAMES[@]}"; do
         IFS=$'\t' read -r ident mode < <(manifest_meta "$dir/manifest.tsv" "$name") || return 1
-        tmp=$(mktemp -- "$TARGET_DIR/.$name.rollback.XXXXXX")
+        tmp=$(mktemp -- "$(dirname -- "$TARGET_DIR/$name")/.${name##*/}.rollback.XXXXXX")
         install -m "$mode" -- "$dir/$name" "$tmp" || { rm -f -- "$tmp"; return 1; }
         [[ "sha256:$(sha "$tmp")" == "$ident" ]] || { rm -f -- "$tmp"; return 1; }
         mv -fT -- "$tmp" "$TARGET_DIR/$name" || { rm -f -- "$tmp"; return 1; }
@@ -332,9 +327,10 @@ apply_candidate() {
     }
 
     for name in "${NAMES[@]}"; do
-        staged=$(mktemp -- "$TARGET_DIR/.$name.candidate.XXXXXX")
+        staged=$(mktemp -- "$(dirname -- "$TARGET_DIR/$name")/.${name##*/}.candidate.XXXXXX")
         STAGED[$name]="$staged"
-        install -m "$DESIRED_MODE" -- "$CANONICAL_DIR/$name" "$staged"
+        mode=$(stat -Lc '%a' -- "$CANONICAL_DIR/$name")
+        install -m "$mode" -- "$CANONICAL_DIR/$name" "$staged"
         [[ "$(sha "$staged")" == "$(sha "$CANONICAL_DIR/$name")" ]] || {
             cleanup_staged
             printf 'ERROR: staged candidate mismatch for %s\n' "$name" >&2
@@ -373,7 +369,7 @@ apply_candidate() {
     for name in "${NAMES[@]}"; do
         mode=$(stat -Lc '%a' -- "$TARGET_DIR/$name")
         if [[ "$(sha "$TARGET_DIR/$name")" != "$(sha "$CANONICAL_DIR/$name")" ]] \
-            || [[ $mode != "$DESIRED_MODE" ]] \
+            || [[ $mode != "$(stat -Lc '%a' -- "$CANONICAL_DIR/$name")" ]] \
             || ! validate_payload "$TARGET_DIR/$name"; then
             printf 'ERROR: post-apply proof failed at %s; attempting batch rollback\n' "$name" >&2
             if restore_all "$rollback_dir"; then
