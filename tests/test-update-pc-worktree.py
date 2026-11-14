@@ -145,6 +145,9 @@ class Maintenance(unittest.TestCase):
             self.assertTrue(m.private_or_runtime(name),name)
         self.assertTrue(m.has_secret("$cfg['blowfish_secret'] = 'private fixture';\n"))
         self.assertFalse(m.has_secret('access_token=${PROVIDER_TOKEN}\n'))
+        self.assertFalse(m.private_or_runtime('.config/vaultwarden-backup/recipient.txt'))
+        self.assertFalse(m.has_secret('#!/usr/bin/python3\npassword = provider.read_secret()\n'))
+        self.assertTrue(m.has_secret('#!/usr/bin/python3\npassword = "private fixture"\n'))
 
     def test_failed_npm_inventory_preserves_tools_and_still_captures_units(self):
         import json
@@ -229,6 +232,23 @@ class Maintenance(unittest.TestCase):
         self.assertEqual(helper.read_text(),'export SETTING=live\n')
         self.assertEqual(helper.stat().st_mode&0o777,0o644)
         self.assertEqual(config.read_text(),'setting=live \n')
+        # Resume an interrupted publication before creating another commit.
+        helper.write_text('export SETTING=pending\n')
+        git('add','--','desired/host/zenbook/bin/bash-init.bash')
+        git('commit','-qm','pending one-file operator commit')
+        pending=git('rev-parse','HEAD')
+        config.write_text('setting=next\n')
+        original=m.git;events=[]
+        def observed(*args,**kwargs):
+            events.append(args)
+            return original(*args,**kwargs)
+        with patch.object(m,'capture_native_state',return_value=[]),patch.object(m,'git',side_effect=observed):
+            self.assertEqual(m.synchronize(),[])
+        first_push=next(i for i,event in enumerate(events) if event[0]=='push')
+        first_commit=next(i for i,event in enumerate(events) if 'commit' in event)
+        self.assertLess(first_push,first_commit)
+        self.assertEqual(events[first_push],('push','origin',pending+':main'))
+        self.assertEqual(git('rev-parse','HEAD'),git('ls-remote','origin','refs/heads/main').split()[0])
 
     def test_help_of_all_scripts_exits_without_providers(self):
         env = dict(os.environ, HOME=str(self.home), ARCH_BLUEPRINT_REPO=str(ROOT))
