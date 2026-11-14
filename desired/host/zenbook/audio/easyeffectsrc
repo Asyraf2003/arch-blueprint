@@ -1,0 +1,14 @@
+[Window]
+enableServiceMode=true
+noWindowAfterStarting=true
+outputAutoloadingUsesFallback=true
+outputAutoloadingFallbackPreset=Blueprint Output Fallback
+inputAutoloadingUsesFallback=true
+inputAutoloadingFallbackPreset=Blueprint Input Fallback
+
+[EffectsPipelines]
+bypass=false
+resetBypassOnDeviceChange=false
+processAllInputs=true
+processAllOutputs=true
+
