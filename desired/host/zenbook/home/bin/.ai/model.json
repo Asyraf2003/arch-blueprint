@@ -1,0 +1,14 @@
+{
+  "provider": "Google MediaPipe Selfie Segmenter landscape",
+  "version": "float16/1",
+  "filename": "selfie_segmenter_landscape.tflite",
+  "url": "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter_landscape/float16/1/selfie_segmenter_landscape.tflite",
+  "sha256": "490e9ea734313e0de10fa0cd9e3c6133e36ea4db2b7a49bde9ef019f72796b8e",
+  "size": 250177,
+  "license": "Apache-2.0",
+  "model_card": "https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Selfie%20Segmentation.pdf",
+  "source": "https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/modules/selfie_segmentation/selfie_segmentation_cpu.pbtxt",
+  "input": "RGB [0,1], 256x144; OpenCV blob NCHW",
+  "output": "single person probability 1x1x144x256",
+  "engine": "OpenCV classic CPU"
+}
