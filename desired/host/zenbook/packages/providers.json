@@ -11,6 +11,14 @@
     "observed_package_version": "1:1.99.56-1",
     "source": "https://aur.archlinux.org/brave-bin.git"
   },
+  "chatgpt-bin": {
+    "bootstrap": "https://persistent.oaistatic.com/codex-app-prod/linux/install-arch.sh",
+    "configuration": "desired/host/zenbook/etc/pacman.d/openai-chatgpt.conf",
+    "kind": "pacman-vendor",
+    "operator_decision": "14Nov current workstation capture supersedes historical package exclusion; historical hotkeys stay retired.",
+    "repository": "openai-chatgpt",
+    "signature_policy": "Required DatabaseRequired TrustedOnly"
+  },
   "claude-desktop": {
     "captured_commit": "a31772fc7a7869fd1d28e8d525aa507ae0da5c3a",
     "kind": "aur",
