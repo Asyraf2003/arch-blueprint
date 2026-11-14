@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zenbook desktop ChatGPT retirement contract (no runtime mutations)."""
+"""Current vendor capture preserves historical shortcut/retired-AUR boundaries."""
 import subprocess
 import unittest
 import xml.etree.ElementTree as ET
@@ -10,12 +10,16 @@ HOST = ROOT / "desired/host/zenbook"
 
 
 class ChatGPTDesktopExcludedTests(unittest.TestCase):
-    def test_package_intent_excludes_both_desktop_providers(self):
+    def test_current_capture_keeps_official_vendor_and_excludes_retired_aur(self):
         native = (HOST / "packages/native.txt").read_text().splitlines()
         foreign = (HOST / "packages/foreign.txt").read_text().splitlines()
+        self.assertIn("chatgpt-bin", native)
+        self.assertNotIn("chatgpt-bin", foreign)
         for names in (native, foreign):
-            self.assertNotIn("chatgpt-bin", names)
             self.assertNotIn("chatgpt-desktop", names)
+        config=(HOST / 'etc/pacman.d/openai-chatgpt.conf').read_text()
+        self.assertIn('[openai-chatgpt]',config)
+        self.assertIn('SigLevel = Required DatabaseRequired TrustedOnly',config)
         self.assertFalse((HOST / "packages/openai.txt").exists())
 
     def test_no_chatgpt_openbox_binding(self):
