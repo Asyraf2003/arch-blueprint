@@ -23,7 +23,7 @@ unavailable() {
 
 (( $# <= 1 )) || { usage >&2; exit 2; }
 case "${1:-}" in
-    ''|-h|--help) usage; exit 0 ;;
+    ''|-h|--help|help) usage; exit 0 ;;
     on|off|nakal|cycle) mode=$1 ;;
     *) usage >&2; exit 2 ;;
 esac
