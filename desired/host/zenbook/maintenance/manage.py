@@ -25,6 +25,9 @@ HOME = Path.home()
 STATE = Path(os.environ.get('XDG_STATE_HOME', HOME / '.local/state')) / 'arch-blueprint'
 COAUTHOR = 'Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>'
 STATIC = {
+    'desired/host/zenbook/audio/audio-settings.json': '.config/arch-blueprint/audio-settings.json',
+    'desired/host/zenbook/audio/blueprint-easyeffects.service': '.config/systemd/user/blueprint-easyeffects.service',
+    'desired/host/zenbook/audio/easyeffectsrc': '.config/easyeffects/db/easyeffectsrc',
     'desired/host/zenbook/drive-sync/mypc-sync': '.local/bin/mypc-sync',
     'desired/host/zenbook/drive-sync/mypc-watch': '.local/bin/mypc-watch',
     'desired/host/zenbook/bash/bashrc': 'bin/.bashrc',
@@ -86,11 +89,31 @@ def maps():
         if path.is_file() and not path.name.startswith('.'):
             result[str(path.relative_to(REPO))] = ('.local/bin/' if path.name in
                                                     ('ds', 'secure-launch') else 'bin/') + path.name
+    for source in (REPO/'desired/host/zenbook/audio/presets').rglob('*.json'):
+        result[str(source.relative_to(REPO))]='.local/share/easyeffects/'+str(source.relative_to(REPO/'desired/host/zenbook/audio/presets'))
     return result
 
 
+def registered_audio_ir(path):
+    directory = REPO / 'desired/host/zenbook/audio/irs'
+    if path.parent != directory or path.suffix != '.irs':
+        return False
+    manifest = directory / 'manifest.json'
+    expected = json.loads(manifest.read_text()).get('files', {}).get(path.name) if manifest.is_file() else None
+    data = path.read_bytes()
+    if (not expected or hashlib.sha256(data).hexdigest() != expected or len(data) > 16 * 1024 * 1024
+            or data[:4] != b'RIFF' or data[8:12] != b'WAVE'):
+        raise Refused('unreviewed/corrupt audio impulse: ' + str(path))
+    return True
+
+
 def validate(path):
-    content = path.read_text()
+    if registered_audio_ir(path):
+        return
+    try:
+        content = path.read_text()
+    except UnicodeDecodeError as exc:
+        raise Refused('unclassified binary input: ' + str(path)) from exc
     if content.startswith('#!') and 'python' in content.splitlines()[0]:
         ast.parse(content, filename=str(path))
     elif content.startswith('#!') and ('bash' in content.splitlines()[0] or
@@ -110,6 +133,21 @@ def capture_native_state():
                 'native': sorted(module.packages('-n')), 'foreign': sorted(module.packages('-m'))}
     target = REPO / 'desired/host/zenbook/packages/installed.json'
     target.write_text(json.dumps(snapshot, indent=2, sort_keys=True) + '\n')
+    if shutil.which('npm') and shutil.which('node'):
+        result = run(['npm', 'list', '--global', '--depth=0', '--json'], check=False)
+        if result.returncode == 0:
+            npm = json.loads(result.stdout)
+            tools = {'node': run(['node', '--version']).stdout.strip(),
+                     'npm_global': {name: info.get('version') for name, info in npm.get('dependencies', {}).items()},
+                     'restore': 'Use the recorded Node version through nvm, then npm install -g NAME@VERSION; authentication remains private.'}
+            nvm = HOME / 'projects/development/nvm'
+            if (nvm / '.git').exists():
+                tools['nvm_commit'] = run(['git', '-C', nvm, 'rev-parse', 'HEAD']).stdout.strip()
+            if shutil.which('go'):
+                tools['go'] = run(['go', 'version']).stdout.strip()
+            (target.parent / 'toolchains.json').write_text(json.dumps(tools, indent=2, sort_keys=True) + '\n')
+        else:
+            failures.append('npm-global-tool-inventory')
     native = sorted(set(snapshot['explicit']).intersection(snapshot['native']))
     (target.parent / 'native.txt').write_text('\n'.join(native) + '\n')
     provider_file = target.parent / 'providers.json'
@@ -229,6 +267,18 @@ def capture_live():
         if not path.is_file() or not os.access(path, os.X_OK):
             raise Refused('unclassified non-executable bin entry: ' + path.name)
         mapping.setdefault('desired/host/zenbook/bin/' + path.name, 'bin/' + path.name)
+    # Saved native presets are operator intent. Generated fallback copies are
+    # rebuilt from audio policy and never become a second source of truth.
+    for pipeline in ('input', 'output'):
+        live_root = HOME / '.local/share/easyeffects' / pipeline
+        for path in sorted(live_root.glob('*.json')):
+            if path.name in ('Blueprint Input Fallback.json', 'Blueprint Output Fallback.json'):
+                continue
+            value = json.loads(path.read_text())
+            if pipeline not in value or not isinstance(value[pipeline].get('plugins_order'), list):
+                raise Refused('unclassified EasyEffects preset: ' + path.name)
+            mapping.setdefault('desired/host/zenbook/audio/presets/' + pipeline + '/' + path.name,
+                               '.local/share/easyeffects/' + pipeline + '/' + path.name)
     for canonical, target in mapping.items():
         src, live = REPO / canonical, HOME / target
         if live.is_symlink():
@@ -263,7 +313,7 @@ def changed_files():
             raise Refused('private/runtime path cannot be auto-published: ' + path)
         if (REPO / path).is_file():
             validate(REPO / path)
-            if re.search(r'(?:gh[pousr]_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{25,}|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)',
+            if not registered_audio_ir(REPO / path) and re.search(r'(?:gh[pousr]_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{25,}|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)',
                          (REPO / path).read_text()):
                 raise Refused('possible secret; review before publication: ' + path)
         if Path(path).suffix in ('.env', '.pem', '.key', '.sqlite', '.sqlite3'):
@@ -275,6 +325,8 @@ def changed_files():
 def synchronize():
     if git('branch', '--show-current').stdout.strip() != 'main':
         raise Refused('maintenance requires canonical main; feature checkout was left unchanged')
+    if git('diff', '--cached', '--name-only').stdout.strip():
+        raise Refused('review the existing Git index before one-file publication')
     capture_live()
     coverage = capture_native_state()
     paths = changed_files()
@@ -496,7 +548,35 @@ def info(args):
     return 0
 
 
+def refresh_features():
+    """Refresh only owned active effects; re-read keys without enabling an OFF effect."""
+    failures = []
+    for command in (('ai', 'mic', 'refresh'), ('ai', 'speaker', 'refresh'), ('audio', 'refresh')):
+        try:
+            result = run([HOME / 'bin' / command[0], *command[1:]],
+                         check=False, capture=False, timeout=45)
+            if result.returncode:
+                failures.append(':'.join(command[:-1]))
+        except (OSError, subprocess.SubprocessError) as exc:
+            print('FEATURE_REFRESH=PARTIAL ' + ':'.join(command) + ': ' + str(exc), file=sys.stderr)
+            failures.append(':'.join(command[:-1]))
+    if os.environ.get('DISPLAY'):
+        try:
+            result = run(['openbox', '--reconfigure'], check=False, capture=False, timeout=10)
+            if result.returncode:
+                failures.append('openbox-keys')
+        except (OSError, subprocess.SubprocessError) as exc:
+            print('OPENBOX_KEYS=PARTIAL: ' + str(exc), file=sys.stderr)
+            failures.append('openbox-keys')
+    else:
+        print('OPENBOX_KEYS=DEFERRED until the next X11 session')
+    print('USER_FEATURES=' + ('PARTIAL ' + ','.join(failures) if failures else 'PASS'))
+    return failures
+
+
 def update(args):
+    if args.features_only:
+        return 1 if refresh_features() else 0
     if args.repo_preflight or args.check:
         branch = git('branch', '--show-current').stdout.strip()
         rows = link_status()
@@ -539,6 +619,7 @@ def update(args):
                   '/usr/local/libexec/arch-blueprint-openbox-shared'], check=False, capture=False)
     if result.returncode:
         failures.append('shared-startup')
+    failures.extend(refresh_features())
     # Capture the NEW versions and adapter changes after their native owners finish.
     try:
         failures.extend(synchronize())
@@ -560,6 +641,8 @@ def update(args):
 
 
 def main(argv=None):
+    argv=list(sys.argv[1:] if argv is None else argv)
+    if len(argv)==2 and argv[1]=='help':argv[1]='--help'
     parser = argparse.ArgumentParser(prog='pc-maintenance', description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('update', prog='update pc',
@@ -571,6 +654,7 @@ def main(argv=None):
     p.add_argument('--check', '--repo-preflight', dest='check', action='store_true', help='read-only Git/link preflight')
     p.set_defaults(repo_preflight=False)
     p.add_argument('--git-only', action='store_true', help='sync source without changing packages')
+    p.add_argument('--features-only', action='store_true', help='refresh active owned audio and reload X11 keys; no packages or Git writes')
     p.add_argument('--journal-days', type=int, metavar='N', help='optional journal cleanup; retain the last N days')
     p = sub.add_parser('info', prog='info pc',
         help='read current hardware, software and recovery state',
