@@ -194,7 +194,7 @@ def run(args):
     receive = bool(args and args[0] == '--receive')
     if receive:
         args = args[1:]
-    if not args or args in (['-h'], ['--help']):
+    if not args or args in (['-h'], ['--help'], ['help']):
         usage(receive); return 0
     if len(args) != 1:
         usage(receive); return 2
