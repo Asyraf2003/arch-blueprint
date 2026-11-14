@@ -2,13 +2,13 @@
   "antigravity": {
     "captured_commit": "1fd36ea60439b1b789407487e3d2b5ecc412dc07",
     "kind": "aur",
-    "observed_package_version": "2.31.0-1",
+    "observed_package_version": "2.32.0-1",
     "source": "https://aur.archlinux.org/antigravity.git"
   },
   "brave-bin": {
     "captured_commit": "e1ee9e0fafa3a8783745fa582570d0165cca04ad",
     "kind": "aur",
-    "observed_package_version": "1:1.99.56-1",
+    "observed_package_version": "1:1.99.57-1",
     "source": "https://aur.archlinux.org/brave-bin.git"
   },
   "chatgpt-bin": {
@@ -22,7 +22,7 @@
   "claude-desktop": {
     "captured_commit": "a9fbe98930a96b59f3bf164b6cd51f53a68af04c",
     "kind": "aur",
-    "observed_package_version": "5.11492.0-1",
+    "observed_package_version": "5.11492.5-1",
     "source": "https://aur.archlinux.org/claude-desktop.git"
   },
   "frankenstein-core": {
