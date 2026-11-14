@@ -1,0 +1,6 @@
+{
+  "device": "alsa_input.pci-0000_63_00.6.analog-stereo",
+  "device-description": "Blueprint native input",
+  "device-profile": "Microphone",
+  "preset-name": "Blueprint Mic Flat"
+}
