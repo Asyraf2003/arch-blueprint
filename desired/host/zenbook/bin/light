@@ -3,6 +3,9 @@ set -euo pipefail
 
 usage() {
     echo 'Usage: light [0..100 | status]'
+    echo 'Kecerahan layar: light 50 mengatur 50%; light status hanya membaca.'
+    echo 'Tanpa argumen: status. Angka mengikuti rentang driver layar; bukan pengukuran nits.'
+    echo 'Tombol layar: F5/F6. Panduan fitur: helpme commands.'
 }
 
 (( $# <= 1 )) || { usage >&2; exit 2; }
