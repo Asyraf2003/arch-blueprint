@@ -329,7 +329,8 @@ def run(args):
     with (path/'action.lock').open('a') as lock:
         try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:
-            notify('Kontrol sebelumnya masih berjalan'); return 0
+            notify('Shortcut menunggu aksi sebelumnya selesai')
+            fcntl.flock(lock,fcntl.LOCK_EX)
         if domain=='pc':
             text=call(BIN/'pc','_toggle')
             values=re.findall(r'^PC_SHORTCUT_MODE=(ai|off)\s*$',text,re.M)
