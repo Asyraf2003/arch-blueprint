@@ -7,5 +7,6 @@ if [[ ${1:-} == --help ]]; then
     exit 0
 fi
 [[ $(git -C "$repo" branch --show-current) == main ]] || { echo 'Expected canonical main' >&2; exit 1; }
+python3 -B "$repo/scripts/relocate-development-home.py"
 python3 -B "$repo/desired/host/zenbook/maintenance/manage.py" links
 "$HOME/bin/update-pc" --check
