@@ -1,0 +1,25 @@
+{
+  "dataset": "/usr/share/libmysofa/MIT_KEMAR_normal_pinna.sofa",
+  "source_sha256": "2768ac841213a7ae11d1ea7fd0f25a69b39216102dc5dd913ea6ba0f0dc57e28",
+  "directions_degrees": [
+    30,
+    -30
+  ],
+  "rate": 48000,
+  "frames": 558,
+  "channels": [
+    "LL",
+    "LR",
+    "RL",
+    "RR"
+  ],
+  "extra_delays_seconds": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "output_sha256": "5cd4594719cc50f8966689015cb7f8d6131d7dd508da9003e300044fd97723f3",
+  "personalized": false,
+  "reference": "https://github.com/hoene/libmysofa/tree/main/share"
+}
