@@ -4,7 +4,7 @@
 # Help exits before initializing a provider or accessing hardware.
 import sys as _help_sys
 if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
-    print('zenbook-shortcut {kamera|audio|teks|wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc}\nBuka menu pengaturan capability yang dipilih. Perubahan diteruskan ke provider native.\nBinding keyboard aktif: helpme shortcuts.')
+    print('zenbook-shortcut {kamera|audio|mic|teks|wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc}\nAudio: fitur AI ANC percakapan. Tuning: playback/spatial EasyEffects.\nBinding keyboard aktif: helpme shortcuts.')
     raise SystemExit(0)
 import ctypes as C
 import fcntl
@@ -23,19 +23,22 @@ import tempfile
 import time
 
 BIN = Path(__file__).resolve().parent
-LABELS = dict(kamera='Kamera AI', audio='Audio AI', teks='Teks audio',
+LABELS = dict(kamera='Kamera AI', audio='Audio AI (ANC)', mic='Mic AI', tuning='Tuning audio', teks='Teks audio',
               wallpaper='Wallpaper', bluetooth='Bluetooth', baca='Baca',
               hp='HP USB', hotspot='Hotspot', server='Server web', malam='Night Light',
               kbd='Keyboard AUTO', fokus='Fokus', sync='Drive Sync', vpn='VPN', pc='Mode PC')
 GROUPS = {
     'kamera': [('ai', 'kamera'), ('ai', 'bingkai'), ('ai', 'mata')],
     'audio': [('ai', 'mic'), ('ai', 'speaker')],
+    'tuning': [('audio',)],
+    'mic': [('ai', 'mic'), ('ai', 'speaker')],
     **{name: [(command,)] for name, command in [('teks','ai'), ('wallpaper','wp'),
        ('bluetooth','bt'), ('baca','baca'), ('hp','hp'), ('hotspot','hotspot'),
        ('server','maria'), ('malam','malam'), ('kbd','kbd'), ('fokus','fokus'), ('sync','ds')]},
 }
 GROUPS['teks'] = [('ai', 'teks')]
 PREFIXES = {('ai','kamera'):'AI_CAMERA', ('ai','bingkai'):'AI_FRAMING', ('ai','mata'):'AI_EYE',
+            ('audio',):'AUDIO', ('ai','voice'):'MIC_AI',
             ('ai','mic'):'AI_MIC', ('ai','speaker'):'AI_SPEAKER', ('ai','teks'):'AI_CAPTIONS',
             ('baca',):'BACA', ('hp',):'HP', ('hotspot',):'HOTSPOT', ('fokus',):'FOKUS',
             ('kbd',):'KBD', ('malam',):'MALAM'}
