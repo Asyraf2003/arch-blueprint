@@ -98,8 +98,10 @@ conflict or invalid source is reported with its cause; working live files remain
 
 Credential stores, private keys, biometric enrollment, browser/Electron profiles,
 cache/history/databases, native package defaults and generated runtime are outside
-publication. Mixed files containing literal authentication secrets remain private;
-references to external credentials remain configuration. Ordinary file discovery
+publication. Mixed JSON/INI-style settings keep their non-secret configuration while literal
+authentication fields are omitted from the Git snapshot. The live file stays
+byte-identical. Primary authentication stores and source containing actual keys
+remain private; references to external credentials remain configuration. Ordinary file discovery
 never uploads personal documents or broad application-data directories. This is
 an explicit command, not continuous live-to-Git reconciliation. Git history is
 the rollback source; no per-run configuration backup tree is created.
