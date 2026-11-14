@@ -15,8 +15,10 @@ thunar --daemon &
 
 # UM3406GA Copilot letter shortcuts use Mod3 in both desktop profiles.
 if command -v xmodmap >/dev/null 2>&1 && command -v openbox >/dev/null 2>&1; then
-    if ! xmodmap -pm | grep -Fq 'F23 (0xc9)'; then
-        xmodmap -e 'add mod3 = F23'
+    if [ -x "$HOME/bin/copilot-mode-watch" ]; then
+        "$HOME/bin/copilot-mode-watch" --setup
+    else
+        xmodmap -e 'keycode 201 = Hyper_L Hyper_L Hyper_L Hyper_L' -e 'add mod3 = Hyper_L'
     fi
     openbox --reconfigure
 fi
