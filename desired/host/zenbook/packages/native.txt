@@ -187,6 +187,7 @@ xclip
 xdg-desktop-portal-gtk
 xdg-user-dirs
 xdotool
+xfce4-screenshooter
 xfce4-settings
 xorg-server
 xorg-server-xvfb
