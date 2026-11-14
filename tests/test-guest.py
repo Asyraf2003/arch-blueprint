@@ -102,6 +102,36 @@ class BaselineTests(unittest.TestCase):
         policy['shared_scripts'].append('new-script')
         self.assertTrue(manage.allowed('~/bin/new-script status', policy))
 
+    def test_new_operator_files_default_private_without_guest_registration(self):
+        with tempfile.TemporaryDirectory() as temp:
+            host = Path(temp)
+            (host / 'bin').mkdir()
+            guest = host / 'guest'
+            guest.mkdir()
+            policy = {'shared_scripts': ['shared-tool'], 'private_scripts': {'owner-tool': 'Operator'}}
+            (guest / 'features.json').write_text(json.dumps(policy))
+            for name, mode in [('shared-tool', 0o755), ('owner-tool', 0o755),
+                               ('new-tool', 0o755), ('new-helper.bash', 0o644),
+                               ('.new-settings', 0o644)]:
+                source = host / 'bin' / name
+                source.write_text('operator intent\n')
+                source.chmod(mode)
+            with patch.object(manage, 'HOST', host), patch.object(manage, 'HERE', guest):
+                actual = manage.features()
+                self.assertEqual(actual, manage.features())
+                self.assertEqual(actual['shared_scripts'], ['shared-tool'])
+                for name in ('new-tool', 'new-helper.bash', '.new-settings'):
+                    self.assertIn(name, actual['private_scripts'])
+                    self.assertFalse(manage.allowed('~/bin/' + name, actual))
+                for invalid in (
+                        {'shared_scripts': ['missing'], 'private_scripts': {}},
+                        {'shared_scripts': [], 'private_scripts': {'missing': 'Operator'}},
+                        {'shared_scripts': ['shared-tool'], 'private_scripts': {'shared-tool': 'Operator'}}):
+                    with self.subTest(invalid=invalid):
+                        (guest / 'features.json').write_text(json.dumps(invalid))
+                        with self.assertRaisesRegex(ValueError, 'invalid guest script policy'):
+                            manage.features()
+
     def test_unsafe_manifest_path_refused(self):
         for name in ('/etc/shadow', '../.ssh/id_ed25519', 'foo/../../bar'):
             with self.assertRaises(ValueError):
