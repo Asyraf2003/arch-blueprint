@@ -1,0 +1,15 @@
+[Unit]
+Description=Asus NumberPad Driver (Arch blueprint managed)
+StartLimitBurst=20
+StartLimitIntervalSec=300
+
+[Service]
+Type=simple
+ExecStart=/usr/share/asus-numberpad-driver/.env/bin/python3 /usr/share/asus-numberpad-driver/numberpad.py up5401ea /usr/share/asus-numberpad-driver/
+TimeoutSec=5
+Restart=on-failure
+RestartSec=1
+Environment="XDG_SESSION_TYPE=x11"
+
+# Deliberately no [Install] section.
+# Openbox starts this service only after the X11 environment is available.
