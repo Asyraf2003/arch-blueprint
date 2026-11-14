@@ -7,8 +7,8 @@ explicit live-to-canonical maintenance capture. There is no background reconcile
 
 ## Commands
 
-- `update pc`: validate/capture registered configuration and all visible executable
-  files in `~/bin`; record every installed package/version; commit and push one
+- `update pc`: discover/capture live operator configuration and scripts, including
+  new non-executable files and nested directories; record every installed package/version; commit and push one
   file at a time to main as Asyraf with Liya's Enliani co-author trailer; update
   official packages and AUR/devel through `yay -Syu --devel`; let input/gesture
   native owners apply/verify; recapture the resulting package state.
@@ -62,7 +62,7 @@ A GitHub co-author trailer records attribution; a badge is not guaranteed.
 | `projects/vault`, `projects/arch-credentials` | Existing separate private recovery repositories; retain their ownership |
 | `projects/maintenance/legacy` | Existing local diagnostic/deployment helpers kept outside home root |
 | `bin` | Stable command entry points linked individually to canonical source; hidden runtime assets are excluded from Git capture |
-| `.config` | Native application configuration and private authentication; only registered non-secret files are captured |
+| `.config` | Configuration discovered automatically; authentication, browser profiles and generated runtime remain private |
 | `.local/share`, `.local/state` | Native app installations, durable application/runtime/recovery state |
 | `projects/.tools` | Private native Codex/Claude/Gemini-Antigravity/agents/Android state; HOME names are compatibility aliases, not copied into Git |
 | `.ssh`, `.aws`, `.Xauthority` | Native security identities; retain native paths and privacy |
@@ -77,21 +77,38 @@ owners. Never import authentication, sessions or whole application profiles into
 
 ## Capturing and rebuilding
 
-The maintenance static map owns scripts, shell, Openbox, Alacritty, Neovim, Rofi,
-Dunst and XDG paths. Changes made through a symlink immediately edit the canonical
-file. New executable files in bin are imported, validated and linked. Unknown
-visible directories, foreign links, merge conflicts and possible secrets stop
-publication of that boundary. Existing custom capability implementations remain
-under their established native adapter/component owners. Experiment in a separate
-checkout; promote reviewed files into main explicitly. Do not switch the linked
-canonical checkout to an experimental branch.
+Explicit `update pc` treats operator-applied live configuration as the latest
+intent. Discovery is centralized in the maintenance owner, by native directory
+boundaries: `~/bin`, `~/.config`, `~/.local/bin`, `~/.local/libexec`, desktop/audio/
+theme/icon configuration under XDG data, shell/X11 dotfiles, `/etc` and
+`/usr/local`. New files and directories do **not** require source edits or per-file
+registration; non-executable shell companions such as `bash-init.bash` are captured
+with their existing mode. Installed pacman mtree hashes distinguish unchanged
+package defaults from operator changes. New unowned system configuration is
+captured too; fixed read-only sudo discovery handles root-owned directories.
 
-`maintenance/capture-map.json` registers additional non-secret configuration and
-native units. `desired/host/zenbook/etc` retains its existing explicit owner.
-Register an added feature's configuration and its reconstruction owner together;
-placing an unclassified app's profile somewhere on disk cannot make it
-reconstructable automatically. Package-installed defaults, secrets, generated
-native state and personal data do not become publishable intent merely by existing.
+Existing destination aliases retain component-owned paths. New user configuration
+uses `desired/host/zenbook/home/` with its original relative path; system files
+use `etc/` and `usr-local/`. Existing bin links stay compatible. A private local
+capture receipt distinguishes a later live deletion from a not-yet-deployed file;
+removed captured files are deleted from desired state while Git retains history.
+Live copies win without repeated approval. A real foreign-link collision, Git
+conflict or invalid source is reported with its cause; working live files remain.
+
+Credential stores, private keys, biometric enrollment, browser/Electron profiles,
+cache/history/databases, native package defaults and generated runtime are outside
+publication. Mixed files containing literal authentication secrets remain private;
+references to external credentials remain configuration. Ordinary file discovery
+never uploads personal documents or broad application-data directories. This is
+an explicit command, not continuous live-to-Git reconciliation. Git history is
+the rollback source; no per-run configuration backup tree is created.
+
+One file is committed/pushed at a time as Asyraf with Enliani co-author. A normal
+configuration file's meaningful whitespace is not a Git-style approval gate.
+`--git-only` performs this real capture/publication without package upgrades,
+service refresh, boot writes or reboots. It prints `UPDATE_PC_GIT_ONLY=PASS` only
+when capture and publication completed. Existing `capture-map.json` is a legacy
+owner-alias map, not an enrollment list for future files.
 
 `packages/installed.json` records all 1,150 installed packages at initial capture,
 including dependency/explicit/native/foreign classifications and exact versions.
