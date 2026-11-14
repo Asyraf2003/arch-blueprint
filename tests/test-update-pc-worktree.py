@@ -98,6 +98,18 @@ class Maintenance(unittest.TestCase):
         imported='\n'.join(p.read_text() for p in self.repo.rglob('*') if p.is_file())
         self.assertNotIn('private fixture',imported)
 
+    def test_mixed_settings_keep_configuration_and_omit_credentials_without_live_writes(self):
+        for relative,text in [('app/ui.pref','[settings]\ntheme=dark\nsecret=private fixture\napi_key=${PROVIDER_KEY}\n'),
+                              ('app/mixed.json','{"theme":"dark","access_token":"private fixture","api_key":"${PROVIDER_KEY}"}')]:
+            live=self.home/'.config'/relative;live.parent.mkdir(parents=True,exist_ok=True)
+            live.write_text(text)
+            m.capture_live()
+            source=self.repo/'desired/host/zenbook/home/.config'/relative
+            self.assertIn('dark',source.read_text())
+            self.assertNotIn('private fixture',source.read_text())
+            self.assertIn('${PROVIDER_KEY}',source.read_text())
+            self.assertEqual(live.read_text(),text)
+
     def test_pacman_metadata_selects_modified_and_unowned_system_config(self):
         import gzip,hashlib
         etc=m.SYSTEM_ROOT/'etc';etc.mkdir(parents=True)
