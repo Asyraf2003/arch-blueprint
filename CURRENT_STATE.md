@@ -42,6 +42,20 @@ An externally terminated intermediate push left an unpublished commit; exact
 sequential resume completed without reset/rewrite. Native transient proof units
 avoid losing this task's process during chat steering; they are not product daemons.
 
+Guest integration exposed an obsolete exhaustive script-registration gate after
+the new non-executable shell companion was captured (CI43585710373). The guest
+owner now keeps every unlisted operator file private automatically; only explicit
+shared intent enters its baseline. Missing/overlapping declared entries still
+fail.40 guest regressions PASS, including new executable/non-executable/hidden
+files and invalid sharing policy. Fix/test commits d908efa/416d883 were published
+by the actual operator shell `update pc --git-only`, exit0,208 captured files,
+78 links PASS. Full guest CI43586124643 then passed these regressions but exposed
+the legacy script pilot's fixed0755 assumption. The pilot now discovers nested/
+hidden companion files and preserves each canonical file mode throughout native
+staging, rollback capture and verification. Its real temporary-HOME materialization
+regression and all21 maintenance tests PASS; canonical pilot validation PASS.
+The next full guest CI is pending; failed predecessors are not GREEN proof.
+
 ## Current proof and closed boundaries
 
 - **Latest physical boot accepted:** running `linux 7.3.4-arch1-1` matches installed
@@ -157,11 +171,19 @@ avoid losing this task's process during chat steering; they are not product daem
   check has0 errors. Same disk/private OVMF and still-running vTPM resumed under
   native transient `blueprint-fresh-reconstruction-20261114.service`; current QEMU
   PID355465 and QMP running are verified. The same verified ISO reached its
-  automatic root console again. Guest bootstrap/resume is in progress; never
+  automatic root console again. Guest bootstrap succeeded and the existing
+  encrypted root/ESP were unlocked/mounted without formatting. Native guest unit
+  `blueprint-native-base-resume.service` is running pacstrap, reusing its package
+  cache;512MiB present at the current checkpoint. Never
   rerun the formatting script or substitute another disk. Logs/argv/journal stay
-  under the original target. No original failure cause is inferred. Source frozen at
-  `2f4ff464a80125f3fce361fab9694fbc2d6fcdb1` in the readonly shallow Git source;
-  do not silently replace it or recreate/format this target. Native ISO lacks Git;
+  under the original target. No original failure cause is inferred. Before the
+  first target source clone, the source pin was explicitly advanced from
+  `2f4ff464a80125f3fce361fab9694fbc2d6fcdb1` to
+  `298d7f69195e747784d88d2eefa48ecbcde8ba8f` to include the completed operator
+  capture. Original journal/source are retained; exact provenance is in private
+  `proof/source-transition.json` and `selected-source-revision`. The later guest
+  policy repair remains a subsequent revision, not silently part of that pin.
+  Do not recreate/format this target. Native ISO lacks Git;
   target Git will clone the source after pacstrap via arch-chroot and verify SHA.
   QEMU/swtpm exact PIDs are in `run/qemu.pid`/`run/swtpm.pid`, actual argv and
   `target.json` retained. Native QMP/prelaunch proof is in `proof/prelaunch.json`.
