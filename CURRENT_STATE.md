@@ -120,13 +120,24 @@ This supersedes older Liya-publisher wording. Do not rewrite published history.
   Selected-screen OCR provider repair is now CLOSED: native xfce4-screenshooter
   is declared/installed; existing six-case private-Xvfb/public-fixture proof PASS
   (real region, file, cancel, blank/invalid preservation, query). No private capture.
-- #393 P0: independent fresh Arch reconstruction end to end. The new isolated QEMU target
-  exists at `~/projects/maintenance/blueprint-fresh-20261114`: NEW64GiB qcow2, private
-  OVMF/vTPM,2vCPU/4GiB, only loopback SSH forward and readonly prepared source share.
-  Native QMP confirms PRELAUNCH/CPU paused; no guest boot/partition yet. QEMU and
-  swtpm are live; retain their exact disk/NVRAM/vTPM/processes for continuation.
-  Official ISO download/signature preparation remains in progress. A VM only proves
-  software flow; it cannot certify physical peripherals or a second physical PC.
+- #393 P0: independent fresh Arch reconstruction remains OPEN. Exact target:
+  `~/projects/maintenance/blueprint-fresh-20261114`,64GiB qcow2/private OVMF/vTPM,
+  2vCPU/4GiB; only loopback SSH22293 and readonly native9p source share. Verified
+  official Arch2026.11.01 ISO SHA256/signature (Pierre key3E80CA...54449A5C);
+  installed ASCII-armored Arch keyring was dearmored only into a disposable file.
+  ISO booted through UEFI; native TPM firmware/driver/system/libraries, DNS and
+  exact disk serial `BPV2FRESH20261114` PASS. New1GiB ESP plus LUKS2/ext4 root
+  created. **ROOT_READY; native pacstrap226-package base installation is live**
+  (current exec session29375; log `proof/install-base.log`). Source frozen at
+  `2f4ff464a80125f3fce361fab9694fbc2d6fcdb1` in the readonly shallow Git source;
+  do not silently replace it or recreate/format this target. Native ISO lacks Git;
+  target Git will clone the source after pacstrap via arch-chroot and verify SHA.
+  QEMU/swtpm exact PIDs are in `run/qemu.pid`/`run/swtpm.pid`, actual argv and
+  `target.json` retained. Native QMP/prelaunch proof is in `proof/prelaunch.json`.
+  The HTTP bootstrap failed; direct readonly9p succeeded and HTTP was retired.
+  Private test inputs/SSH key are synthetic guest-only, never production credentials.
+  No installed-system boot, TPM automatic unlock or full parity is claimed yet.
+  This VM cannot certify physical peripherals or a second physical PC.
 - #394 P1: Secure Boot/sbctl finalization after independent recovery readiness,
   reviewed exact signing/enrollment/PCR7 transition and specific approval.
 - #395 P1: recovery from independent Google artifact into an isolated server/client,
@@ -143,15 +154,14 @@ remaining-gate rationale. GitHub now reports0 open PRs. This does not certify
 unperformed acceptance. All62 obsolete Issues were disposed with explicit evidence/remaining-owner
 links; seven active Issues above remain decided and concretely blocked or pending. Boot menu selection stays deferred.
 
-NEXT VALID STEP: finish verified official ISO preparation, then boot/install the
-new isolated target for #393 using native Arch/runbook/component owners. Reviewed target proposal is at
-`/tmp/arch-blueprint-fresh-target-review.txt`: new64GiB qcow2, private OVMF/vTPM,
-2vCPU/4GiB, NAT, no physical-device passthrough. The new disk and paused QEMU exist; no guest boot yet.
-Operator clarified routine isolated VM tests should proceed autonomously; this
-bounded guest install/UEFI/vTPM/boot scope is authorized. Physical host changes
-remain gated. The explicit workflow correction is persisted in AGENTS.md. Official ISO download is active in the confirmed native process; SHA256/signature
-verification is required before execution. No repeated operator approval
-is required for this exact routine isolated target after the workflow correction.
+NEXT VALID STEP: poll the confirmed live native installation for #393; if its
+handle expires, inspect the actual guest pacstrap/pacman and ROOT_READY journal
+before deciding resume. Never rerun the formatting script on this existing GPT.
+After base installation, use the existing native boot owner and portable payload
+owners, repair any actual failures and prove installed encrypted boots. Preserve
+exact disk/NVRAM/vTPM, journal, source identity and private rollback on failure.
+Routine isolated guest install/security/boots are authorized by operator correction
+(AGENTS.md); physical host security/storage and production cutover remain gated.
 
 Maintenance npm-inventory failure fix is deployed at ec1efa3: failure list now
 exists before provider calls, preserves prior toolchains and continues independent
@@ -160,7 +170,7 @@ unit capture. New regression49ee263 and all11 maintenance cases PASS.
 Recent relevant validation:13 VPN,8 shortcut,4 Domain4,11 maintenance,4 native
 entry,22 CLI,13 recovery-generation cases PASS; package/provider coverage PASS;
 changed Markdown relative links and diff whitespace PASS. Proof is scoped to
-these behaviors. Ephemeral guest CI43579615145 at21309bc PASS; package-exclusion and Wi-Fi
+these behaviors. Latest Ephemeral guest CI43580739367 at2f4ff46 PASS; package-exclusion and Wi-Fi
 CI43579612766/43579610413 PASS. Update PC CI43579607039 PASS (maintenance and
 native Copilot routing); obsolete canceled predecessors are not passing proof. Full independent reconstruction
 remains NOT_PROVEN.
@@ -168,7 +178,9 @@ remains NOT_PROVEN.
 Temporary work files may be removed after successful verification. Preserve
 unfinished-cutover rollback and actual recovery generations. Existing uncommitted
 EasyEffects application runtime state predates this task; preserve it, and do not
-attest a dirty current generation GREEN.
+attest a dirty current generation GREEN. A separate live bashrc change appeared
+during this task and is also preserved outside its commits. Host recovery CURRENT
+0271476b is non-GREEN; PREVIOUS-GREEN13285a4e remains intact.
 
 Detailed earlier evidence/identities are retained in Git history at
 [the pre-closure handoff](https://github.com/Asyraf2003/arch-blueprint/blob/0ca1a976e3ce845b1f829527b202e8456c1d391c/CURRENT_STATE.md).
