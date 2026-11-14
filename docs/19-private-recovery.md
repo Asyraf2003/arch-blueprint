@@ -127,6 +127,24 @@ Do not move recovered data over a live directory or delete the previous
 vault until the restored old-account client has been authenticated and
 the intended items are actually readable.
 
+### Fresh client acceptance
+
+Start a separate Vaultwarden instance against the recovered directory, using
+the reviewed native image/provider and a new client profile. Keep an isolated
+test bound to loopback; verify that its API, identity and vault URLs all point
+to that instance before authenticating. Current Bitwarden CLI requires HTTPS
+even for loopback. Use the native TLS endpoint with certificate verification;
+for an isolated fixture, a guest-local certificate can be trusted only by that
+client through `NODE_EXTRA_CA_CERTS`. Production keeps its existing TLS owner.
+
+Authenticate the old recovered account, unlock, sync, and prove an original
+item decrypts and can be retrieved. A database count, health endpoint or login
+alone does not prove item readability. Keep item contents, identifiers and
+session keys out of logs and Git. Lock the client after proof and remove the
+temporary plaintext `recovered-vault-login.json`; preserve the original encrypted
+kit and actual recovered generation. Current acceptance evidence belongs in
+[CURRENT_STATE.md](../CURRENT_STATE.md).
+
 ### Guarantees and remaining limits
 
 1. The one-time kit protects a **point-in-time snapshot**, not an
@@ -162,6 +180,7 @@ the intended items are actually readable.
 Domain 4 acceptance requires at minimum a native
 `DOMAIN4_CLOUD_KIT=PASS` (encrypted Google upload/readback and passphrase
 opening) and operator confirmation that Gmail login plus unused Google
-backup codes and passphrase are retained independently. Independent
-fresh-device restore is the strongest subsequent proof; source code and
-documentation alone do not establish deployment.
+backup codes and passphrase are retained independently. Independent fresh-client
+closure additionally requires the actual restore/login/item proof above; source
+code and documentation alone do not establish it. This remains separate from
+fresh workstation parity and physical boot/security/hardware acceptance.
