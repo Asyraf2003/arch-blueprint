@@ -30,4 +30,12 @@ class Layout(unittest.TestCase):
             home=Path(temp);foreign=home/'foreign';foreign.mkdir();(home/'.codex').symlink_to(foreign)
             with self.assertRaises(RuntimeError):m.relocate(home)
             self.assertEqual((home/'.codex').resolve(),foreign)
+    def test_moved_ai_project_repairs_the_known_old_skill_alias(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home=Path(temp);target=home/'projects/ai/ai-thinking/skills/objective-evaluation'
+            target.mkdir(parents=True);(target/'SKILL.md').write_text('fixture skill')
+            link=home/'.agents/skills/objective-evaluation';link.parent.mkdir(parents=True)
+            link.symlink_to(home/'projects/ai-thinking/skills/objective-evaluation')
+            m.relocate(home)
+            self.assertEqual(link.resolve(),target)
 if __name__=='__main__':unittest.main(verbosity=2)
