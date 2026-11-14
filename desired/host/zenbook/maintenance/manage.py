@@ -26,6 +26,7 @@ HOME = Path.home()
 STATE = Path(os.environ.get('XDG_STATE_HOME', HOME / '.local/state')) / 'arch-blueprint'
 COAUTHOR = 'Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>'
 STATIC = {
+    'desired/host/zenbook/openbox/blueprint-copilot.service': '.config/systemd/user/blueprint-copilot.service',
     'desired/host/zenbook/audio/audio-settings.json': '.config/arch-blueprint/audio-settings.json',
     'desired/host/zenbook/audio/blueprint-easyeffects.service': '.config/systemd/user/blueprint-easyeffects.service',
     'desired/host/zenbook/audio/easyeffectsrc': '.config/easyeffects/db/easyeffectsrc',
@@ -450,6 +451,63 @@ def yay_source_candidates():
     return sorted(set(result))
 
 
+def human_bytes(value):
+    if value is None:
+        return 'belum dapat dibaca'
+    for unit in ('B', 'KiB', 'MiB', 'GiB', 'TiB'):
+        if abs(value) < 1024 or unit == 'TiB':
+            return (f'{value:.1f}'.replace('.', ',') + ' ' + unit)
+        value /= 1024
+
+
+def measure_caches():
+    roots = [Path(os.environ.get('XDG_CACHE_HOME', HOME / '.cache')), Path('/var/cache/pacman/pkg')]
+    measured = []; complete = True
+    for root in roots:
+        if root.is_symlink():
+            complete = False
+            continue
+        if not root.exists():
+            continue
+        command = ['du', '-s', '-B1', '--', root]
+        try:
+            result = run(command, check=False, timeout=45)
+        except (OSError, subprocess.SubprocessError):
+            complete = False
+            continue
+        if result.returncode and root == Path('/var/cache/pacman/pkg'):
+            # Read-only and noninteractive; fall back to a clearly partial size.
+            try:
+                elevated = run(['sudo', '-n', *command], check=False, timeout=45)
+                if elevated.returncode == 0:
+                    result = elevated
+            except (OSError, subprocess.SubprocessError):
+                pass
+        complete &= result.returncode == 0
+        fields = result.stdout.split()
+        if fields and fields[0].isdigit():
+            measured.append(int(fields[0]))
+        else:
+            complete = False
+    return {'bytes': sum(measured) if measured else None, 'complete': complete}
+
+
+def print_cleanup_summary(before, after, free_before, free_after):
+    partial = '' if before['complete'] and after['complete'] else ' (ukuran sebagian)'
+    print('\nPEMBERSIHAN SELESAI')
+    print('Cache sebelum' + partial + ': ' + human_bytes(before['bytes']))
+    print('Cache sesudah' + partial + ': ' + human_bytes(after['bytes']))
+    if before['bytes'] is not None and after['bytes'] is not None:
+        difference = before['bytes'] - after['bytes']
+        if difference >= 0:
+            print('Cache berkurang: ' + human_bytes(difference))
+        else:
+            print('Cache aktif tumbuh kembali: ' + human_bytes(-difference))
+    print('Ruang kosong partisi home: ' + human_bytes(free_before) + ' → ' + human_bytes(free_after))
+    print('Tetap disimpan: versi paket terpasang dan recovery, model, runtime, profil, serta data pribadi.')
+    print('Efek: file cache aplikasi/build yang dapat dibuat ulang sudah dibersihkan; cache dapat muncul lagi saat dipakai.')
+
+
 def clean(args):
     if Path('/var/lib/pacman/db.lck').exists():
         raise Refused('pacman transaction active; retry later')
@@ -470,16 +528,20 @@ def clean(args):
     print('PRESERVED=installed + CURRENT + PREVIOUS-GREEN archives; models; runtimes; profiles; recovery')
     if args.preview:
         print('CLEAN_PC=PREVIEW; gunakan clean pc --yes untuk menerapkan')
+        print('Ini pratinjau. Belum ada file yang dihapus; versi recovery tetap dilindungi.')
         return 0
     if not args.yes:
         if not sys.stdin.isatty() or input('Bersihkan cache di atas? [y/N] ').lower() not in ('y', 'ya'):
             print('CLEAN_PC=CANCELLED')
+            print('Dibatalkan. Tidak ada cache yang dihapus.')
             return 0
     if Path('/var/lib/pacman/db.lck').exists():
         raise Refused('pacman started after preview')
     for path in user:
         if path.is_symlink() or (path.stat().st_dev, path.stat().st_ino) != identities[path]:
             raise Refused('cache replaced after preview: ' + str(path))
+    before = measure_caches()
+    free_before = shutil.disk_usage(HOME).free
     # Root pruning happens first. A sudo failure cannot be reported as a completed cleanup.
     root_old = [p for p in packages if p.is_relative_to(roots[0])]
     if root_old:
@@ -507,6 +569,7 @@ def clean(args):
                     if path.is_dir() and not path.is_symlink():
                         shutil.rmtree(path)
     print('CLEAN_PC=PASS')
+    print_cleanup_summary(before, measure_caches(), free_before, shutil.disk_usage(HOME).free)
     return 0
 
 
@@ -521,6 +584,87 @@ def root_clean(args):
         remove_regular(path)
     print(f'PACMAN_CACHE=PASS removed={len(candidates)} retained={len(keep)}')
     return 0
+
+
+def battery_snapshot(base=Path('/sys/class/power_supply')):
+    def read(path):
+        try: return path.read_text().strip()
+        except OSError: return None
+    def number(path):
+        try: return int(read(path))
+        except (TypeError, ValueError): return None
+    batteries = sorted(p for p in base.glob('*') if read(p / 'type') == 'Battery')
+    if not batteries:
+        return None
+    path = batteries[0]
+    online = [number(p / 'online') for p in base.glob('*') if read(p / 'type') != 'Battery']
+    online = [value for value in online if value is not None]
+    energy = [number(path / name) for name in ('energy_now', 'energy_full', 'energy_full_design')]
+    if any(value is None for value in energy):
+        voltage = number(path / 'voltage_now')
+        charges = [number(path / name) for name in ('charge_now', 'charge_full', 'charge_full_design')]
+        fallback = [charge * voltage / 1_000_000 if charge is not None and voltage else None for charge in charges]
+        energy = [value if value is not None else other for value, other in zip(energy, fallback)]
+    now, full, design = [value / 1_000_000 if value is not None else None for value in energy]
+    power = number(path / 'power_now')
+    watts = power / 1_000_000 if power is not None else None
+    status = read(path / 'status')
+    return {'name': path.name, 'percent': number(path / 'capacity'), 'status': status,
+            'ac_connected': bool(any(online)) if online else None,
+            'energy_wh': now, 'full_wh': full, 'design_wh': design,
+            'health_percent': full / design * 100 if full is not None and design else None,
+            'watts': watts, 'hours_remaining': now / watts if now is not None and watts and status == 'Discharging' else None,
+            'charge_limit_percent': number(path / 'charge_control_end_threshold'),
+            'cycles': number(path / 'cycle_count')}
+
+
+def memory_snapshot(path=Path('/proc/meminfo')):
+    values = {}
+    for line in path.read_text().splitlines():
+        match = re.match(r'^(\w+):\s+(\d+)\s+kB$', line)
+        if match:
+            values[match[1]] = int(match[2]) * 1024
+    total = values.get('MemTotal'); available = values.get('MemAvailable')
+    return {'total': total, 'available': available,
+            'used': total - available if total is not None and available is not None else None}
+
+
+def human_pc_summary(report, battery, memory, disk, processor):
+    summary = {}
+    if battery is None:
+        summary['Baterai'] = 'belum dapat dibaca'
+    else:
+        percent = battery['percent']
+        value = f'{percent}%' if percent is not None else 'persentase belum terbaca'
+        status = battery['status']; limit = battery['charge_limit_percent']
+        if status == 'Charging':
+            value += ' • sedang mengisi daya'
+        elif status == 'Discharging':
+            value += ' • memakai baterai'
+        elif battery['ac_connected']:
+            value += ' • listrik tersambung'
+            value += f', berhenti pada batas {limit}%' if status == 'Not charging' and limit is not None and percent is not None and percent >= limit else ', tidak sedang mengisi'
+        else:
+            value += ' • ' + {'Full': 'penuh', 'Not charging': 'tidak sedang mengisi'}.get(status, 'status belum terbaca')
+        summary['Baterai'] = value
+        if battery['health_percent'] is not None:
+            summary['Kapasitas baterai'] = (f"{battery['health_percent']:.1f}% dari desain • {battery['full_wh']:.1f}/{battery['design_wh']:.1f} Wh").replace('.', ',')
+        if battery['hours_remaining'] is not None:
+            minutes = round(battery['hours_remaining'] * 60)
+            summary['Perkiraan durasi'] = f'{minutes // 60} jam {minutes % 60} menit pada pemakaian saat ini'
+    summary['RAM'] = human_bytes(memory['used']) + ' terpakai dari ' + human_bytes(memory['total']) + ' • tersedia ' + human_bytes(memory['available'])
+    summary['Penyimpanan'] = human_bytes(disk.used) + ' terpakai dari ' + human_bytes(disk.total) + ' • ruang kosong ' + human_bytes(disk.free)
+    summary['Prosesor'] = processor
+    minutes = int(float(report['uptime_seconds']) / 60)
+    summary['Lama menyala'] = f'{minutes // 1440} hari {(minutes // 60) % 24} jam {minutes % 60} menit'
+    summary['Kernel aktif'] = report['kernel']
+    packages = dict(line.split() for line in report['installed_packages'].splitlines() if len(line.split()) == 2)
+    if 'linux' in packages:
+        summary['Kernel terpasang'] = packages['linux'] + ' (utama)' + (' • ' + packages['linux-lts'] + ' (LTS)' if 'linux-lts' in packages else '')
+    summary['Copilot'] = 'pengendali shortcut aktif' if report.get('copilot_service') == 'active' else 'pengendali belum aktif / belum tersedia'
+    counts = [re.search(r'(\d+) loaded units listed', report[name]) for name in ('system_failed_units', 'user_failed_units')]
+    summary['Layanan bermasalah'] = f'sistem {counts[0][1]}, pengguna {counts[1][1]}' if all(counts) else 'lihat rincian teknis layanan'
+    return summary
 
 
 def info(args):
@@ -541,6 +685,7 @@ def info(args):
               'gpu_devices': probe('lspci'), 'usb_devices': probe('lsusb'),
               'network': probe('nmcli', '-t', '-f', 'DEVICE,TYPE,STATE', 'device'),
               'audio': probe('wpctl', 'status'), 'sensors': probe('sensors'),
+              'copilot_service': probe('systemctl', '--user', 'is-active', 'blueprint-copilot.service'),
               'installed_packages': probe('pacman', '-Q'),
               'updates_from_local_database': probe('pacman', '-Qu'),
               'system_failed_units': probe('systemctl', '--failed', '--no-pager'),
@@ -548,6 +693,10 @@ def info(args):
               'blueprint_branch': probe('git', '-C', REPO, 'branch', '--show-current'),
               'blueprint_status': probe('git', '-C', REPO, 'status', '--short', '--branch'),
               'managed_links': link_status()}
+    report['battery'] = battery_snapshot()
+    memory = memory_snapshot()
+    processor = next((line.split(':', 1)[1].strip() for line in Path('/proc/cpuinfo').read_text().splitlines() if line.startswith('model name')), os.uname().machine)
+    report['summary'] = human_pc_summary(report, report['battery'], memory, shutil.disk_usage(HOME), processor)
     path = STATE / 'recovery/state.json'
     try:
         state = recovery_module().load(path.parent)
@@ -568,7 +717,13 @@ def info(args):
     if args.json:
         print(json.dumps(report, indent=2))
     else:
+        print('RINGKASAN PC')
+        for label, value in report['summary'].items():
+            print(label + ': ' + value)
+        print('\nDATA TEKNIS — rincian mentah untuk pemeriksaan')
         for key, value in report.items():
+            if key == 'summary':
+                continue
             if key == 'installed_packages' and not args.full:
                 print('INSTALLED_PACKAGES=' + str(len(value.splitlines())))
             elif key == 'managed_links':
@@ -594,6 +749,13 @@ def refresh_features():
             failures.append(':'.join(command[:-1]))
     if os.environ.get('DISPLAY'):
         try:
+            for command in ([HOME / 'bin/copilot-mode-watch', '--setup'],
+                            ['systemctl', '--user', 'import-environment', 'DISPLAY'],
+                            ['systemctl', '--user', 'daemon-reload'],
+                            ['systemctl', '--user', 'restart', 'blueprint-copilot.service']):
+                result = run(command, check=False, capture=False, timeout=15)
+                if result.returncode:
+                    failures.append('copilot-keys')
             result = run(['openbox', '--reconfigure'], check=False, capture=False, timeout=10)
             if result.returncode:
                 failures.append('openbox-keys')
@@ -693,7 +855,8 @@ def main(argv=None):
     p.add_argument('--journal-days', type=int, metavar='N', help='optional journal cleanup; retain the last N days')
     p = sub.add_parser('info', prog='info pc',
         help='read current hardware, software and recovery state',
-        description='Laporan PC saat ini: CPU/GPU, RAM, disk, suhu, perangkat, paket, layanan, Blueprint, symlink '
+        description='Ringkasan bahasa manusia tampil lebih dulu: baterai, RAM, penyimpanan, prosesor dan layanan. '
+        'Rincian teknis mentah menyusul di bawah: CPU/GPU, suhu, perangkat, paket, Blueprint, symlink '
         'dan recovery. Tidak mengubah konfigurasi. Probe yang tidak dapat diakses tetap ditampilkan sebagai '
         'UNAVAILABLE/PARTIAL. Daftar update memakai database lokal pacman yang sudah tersedia.')
     p.add_argument('--json', action='store_true')
@@ -704,6 +867,7 @@ def main(argv=None):
         description='Tampilkan cakupan lalu minta konfirmasi sebelum menghapus cache aplikasi/build yang terdaftar. '
         'Simpan arsip paket versi terpasang, CURRENT dan PREVIOUS-GREEN beserta signature. '
         'Model/runtime AI, profil aplikasi, dokumen dan state recovery tetap disimpan. '
+        'Setelah penghapusan, tampilkan ukuran cache sebelum/sesudah, selisih, ruang kosong dan efeknya. '
         'Manifest recovery tidak valid atau transaksi paket aktif membatalkan pembersihan.')
     p.add_argument('--preview', action='store_true', help='show scope without deleting')
     p.add_argument('--yes', action='store_true', help='apply the displayed fixed cleanup policy without a prompt')
