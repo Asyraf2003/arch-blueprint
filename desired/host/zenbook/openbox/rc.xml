@@ -197,12 +197,8 @@
     <action name="Execute"><command>~/bin/layar next</command></action>
   </keybind>
 
-  <!-- Retain the existing Super observer for PC mode arbitration.
-       Copilot + letter chords use direct Mod3 bindings below. Never add
-       W-S-0xc9 nested keychains: they trap shortcuts in a modal popup. -->
-  <keybind key="Super_L W-Super_L Super_R W-Super_R">
-    <action name="Execute"><command>~/bin/zenbook-shortcut _super</command></action>
-  </keybind>
+  <!-- One persistent session owner handles Copilot tap and Super+Copilot.
+       Letter chords use native direct Mod3 bindings below. -->
   <!-- Keybindings for desktop switching -->
   <keybind key="C-A-Left">
     <action name="GoToDesktop"><to>left</to><wrap>no</wrap></action>
