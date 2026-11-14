@@ -24,11 +24,16 @@ explicit live-to-canonical maintenance capture. There is no background reconcile
   `--preview` never deletes; `--yes` applies without prompting.
 - `helpme`: explanations of actual Openbox shortcuts only.
   `helpme shortcuts` lists the same active shortcut map. Detailed explanations live in each command help.
+  Labels use Super and physical keyboard names. Copilot's firmware modifiers are
+  hidden: the list shows Copilot + letter, Copilot alone and Super + Copilot.
+  Laptop key legends follow the [ASUS UM3406GA E26502 manual, p40](https://dlcdnets.asus.com/pub/ASUS/nb/UM3406GA/0409_E26502_UM3406GA_A.pdf),
+  with the operator's explicit F9 mute / F10 unmute override.
 
 Git failure does not silently disable package maintenance: it is reported as
 PARTIAL, while the recovery capture must succeed before package changes. No
 force-push, reset, implicit stash, orphan removal, automatic GREEN attestation,
-Drive initialization/resync, boot changes or key rotation occurs in update.
+Drive initialization/resync, boot-layout changes or key rotation occurs in update.
+Native kernel package hooks still regenerate their owned boot images.
 A GitHub co-author trailer records attribution; a badge is not guaranteed.
 
 ## Home ownership
@@ -47,13 +52,15 @@ A GitHub co-author trailer records attribution; a badge is not guaranteed.
 | `.config` | Native application configuration and private authentication; only registered non-secret files are captured |
 | `.local/share`, `.local/state` | Native app installations, durable application/runtime/recovery state |
 | `projects/.tools` | Private native Codex/Claude/Gemini-Antigravity/agents/Android state; HOME names are compatibility aliases, not copied into Git |
-| `.ssh`, `.aws`, `.android`, `.Xauthority` | Native security/device identities; retain native paths and privacy |
+| `.ssh`, `.aws`, `.Xauthority` | Native security identities; retain native paths and privacy |
 | `.cache` | Disposable caches plus explicitly classified installed runtimes/model source artifacts |
 | `.npm` | Compatibility link to `.cache/npm`; cache roots are recreated after cleaning |
 
-Hidden vendor folders are not repositories. Moving authentication/session folders
-just to hide them elsewhere can break running tools. They remain native; project
-source and toolchains live under projects. Never import these folders wholesale.
+Hidden vendor folders contain application state, not just repositories. The
+reviewed developer-state relocation keeps the same files and native HOME aliases
+for compatibility. These aliases still appear when hidden files are shown.
+Native configuration, caches and security directories retain their established
+owners. Never import authentication, sessions or whole application profiles into Git.
 
 ## Capturing and rebuilding
 
@@ -107,9 +114,14 @@ Only other exact parsed versions are candidates. A missing/malformed recovery
 manifest refuses cleanup before deleting user caches. The shared maintenance lock
 and pacman lock check prevent ordinary overlapping maintenance.
 
-## One-time host finishing step
+## Native deployment and repair
 
-Run as the owner from the actual host terminal:
+The live host has completed the Vaultwarden data migration and developer-state
+relocation. Both preserve private data outside Blueprint. Mount and service
+health checks passed; the successful migration's temporary backup was removed.
+
+For an interrupted deployment on this host, the finishing helper remains available
+as the owner from a terminal:
 
 ```bash
 bash ~/projects/arch-blueprint/scripts/finish-pc-maintenance.sh
@@ -125,11 +137,11 @@ It then runs update, cleanup and current reporting. Independent audio/migration
 failures are collected and reported PARTIAL; task backups remain until every
 stage succeeds. No Drive resync or key changes.
 
-Native deployment checkpoint: the sandbox completed the user-writable moves,
-76 canonical links (including EasyEffects presets and audio intent) and cleanup of8,153,509,888 bytes. Only the Vault data path
-was moved to projects/infrastructure/vaultwarden/data after stopping its writers; mount and health checks passed. Six matching yay package archives were retained. The historical
-recovery GREEN flag is reported together with current source/package matching;
-it is never reused as proof of this changed live generation.
+Deployment includes76 canonical links (including EasyEffects presets and audio
+intent). The first cleanup reclaimed8,153,509,888 bytes and retained six matching
+yay package archives. Later update and cleanup results are recorded by the native
+maintenance log and current info report. Historical recovery GREEN is reported
+with current source/package matching; it never certifies this changed generation.
 
 ## Audio and one manual check batch
 
@@ -142,11 +154,12 @@ owns playback and device/route autoload; operator choices are in audio/audio-set
 microphone and received audio. F9 always mutes, F10 always unmutes. Details and
 provenance are in `desired/host/zenbook/audio/README.md` and script `--help`.
 
-After the single host finishing command, check all items together:
+After delivery, check all items together:
 
 1. `update pc --check`, `info pc --features`, and `clean pc --preview`.
 2. `helpme` navigation, existing Copilot shortcuts and new F9/F10 behavior.
-3. Speaker/headset `audio ai` versus `audio flat` at the same comfortable volume.
+3. Speaker/headset `audio ai` versus `audio flat` at the same comfortable volume;
+   connect the jack or AZ15 and run `audio refresh` for its first registration.
 4. `mic ai on` during a call: own and received voice with mild background noise;
    F9 twice stays muted, F10 twice stays unmuted. `mic ai off` restores native input.
 5. Vaultwarden health and the simplified home after the data migration.
@@ -154,4 +167,8 @@ After the single host finishing command, check all items together:
 Only failed items need to be reported. Native source/DSP tests do not certify
 subjective audio quality, licensed Atmos rendering or fresh-machine parity.
 
-Developer state relocation uses scripts/relocate-development-home.py and atomic same-filesystem exchange, retaining inode identity. A Codex CLI launched from HOME defaults to projects while retaining HOME access; launching inside a project preserves that working directory. Native security/config/cache top-level folders remain native.
+Developer state relocation uses `scripts/relocate-development-home.py` and atomic
+same-filesystem exchange, retaining inode identity. A Codex CLI launched from HOME
+defaults to projects while retaining HOME access; launching inside a project
+preserves that working directory. Native security/config/cache folders keep their
+established locations.
