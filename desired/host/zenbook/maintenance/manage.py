@@ -93,10 +93,11 @@ def private_or_runtime(relative):
             or re.search(r'(?:^|[-_.])(?:credentials?|secrets?|tokens?)(?:$|[-_.])', name)
             or any(str(relative).startswith(prefix) for prefix in GENERATED_PREFIXES)
             or Path(name).suffix in PRIVATE_SUFFIXES | RUNTIME_SUFFIXES
-            or name.endswith(('~', '-wal', '-shm', '-journal')) or '.bak' in name or '-backup' in name)
+            or name.endswith(('~', '-wal', '-shm', '-journal')) or '.bak' in name
+            or re.search(r'\.pre-[^.]*backup\.', name))
 
 
-def has_secret(content):
+def has_secret(content, path=None):
     if SECRET_PATTERN.search(content):
         return True
     if re.search(r'https?://[^\s/:@]+:[^\s/@]+@', content):
@@ -113,6 +114,22 @@ def has_secret(content):
         return isinstance(value, list) and any(secret_value(item) for item in value)
     if secret_value(document):
         return True
+    first = content.splitlines()[0] if content else ''
+    if (path is not None and Path(path).suffix == '.py') or (first.startswith('#!') and 'python' in first):
+        try:
+            tree = ast.parse(content)
+        except SyntaxError:
+            return False  # Source validation reports its syntax error separately.
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if (isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+                        and node.value.value and not node.value.value.startswith(('$', '%', '<'))
+                        and any(isinstance(target, ast.Name) and re.fullmatch(
+                            r'(?:.*_)?(?:password|passwd|secret|api_key|access_token|refresh_token|oauth_token|client_secret|private_key)',
+                            target.id.lower()) for target in targets)):
+                    return True
+        return False
     if re.search(r'''(?im)^\s*\$[^\n]*\[["'][^"']*(?:secret|password|token)["']\]\s*=\s*["'][^"']+''', content):
         return True
     for match in SECRET_FIELD.finditer(content):
@@ -436,7 +453,7 @@ def capture_live():
                     excluded += 1
                     continue
             else:
-                if has_secret(content):
+                if has_secret(content, live):
                     excluded += 1
                     continue
                 try:
@@ -492,6 +509,7 @@ def capture_live():
 def changed_files():
     result = git('status', '--porcelain=v1', '-z', '--untracked-files=all').stdout
     paths = []
+    aliases = capture_aliases()
     for entry in result.split('\0'):
         if not entry:
             continue
@@ -501,12 +519,14 @@ def changed_files():
         if path not in maps() and not path.startswith(('desired/', 'scripts/', 'tests/', 'pilot/', 'docs/', '.github/')) and path not in (
                 'CURRENT_STATE.md', 'AGENTS.md', 'PROJECT_DOCTRINE.md', 'README.md'):
             raise Refused('unclassified repository change: ' + path)
-        if private_or_runtime(Path(path).relative_to('desired/host/zenbook/home') if path.startswith('desired/host/zenbook/home/') else path) or any(
+        mirrored = next((root for root in ('desired/host/zenbook/home/', 'desired/host/zenbook/etc/', 'desired/host/zenbook/usr-local/')
+                         if path.startswith(root)), None)
+        if (mirrored and private_or_runtime(Path(path).relative_to(mirrored))) or any(
                 part in ('data', 'secrets', 'credentials', '__pycache__') for part in Path(path).parts):
             raise Refused('private/runtime path cannot be auto-published: ' + path)
         if (REPO / path).is_file():
             validate(REPO / path)
-            if path.startswith(('desired/host/zenbook/home/', 'desired/host/zenbook/etc/', 'desired/host/zenbook/usr-local/')) and has_secret((REPO / path).read_text(errors='replace')):
+            if (mirrored or path in aliases) and has_secret((REPO / path).read_text(errors='replace'), REPO / path):
                 print('SKIPPED_PRIVATE=' + path)
                 continue
             if (REPO / path).suffix.lower() not in ASSET_SUFFIXES and SECRET_PATTERN.search(
@@ -536,7 +556,11 @@ def synchronize():
     if before != remote and paths and not remote_is_ancestor:
         raise Refused('remote advanced with local changes; merge/review before update pc')
     if before != remote:
-        git('merge', '--ff-only', 'origin/main')
+        if remote_is_ancestor:
+            for pending in git('rev-list', '--reverse', remote + '..HEAD').stdout.splitlines():
+                git('push', 'origin', pending + ':main', timeout=120)
+        else:
+            git('merge', '--ff-only', 'origin/main')
     for path in paths:
         git('add', '--', path)
         git('-c', 'user.name=Asyraf', '-c', 'user.email=177545839+Asyraf2003@users.noreply.github.com',
