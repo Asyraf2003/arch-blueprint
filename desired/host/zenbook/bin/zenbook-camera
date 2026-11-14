@@ -53,6 +53,16 @@ class Unavailable(Exception):
     pass
 
 
+def _canonical_entry(value, name=None):
+    """Accept only this source or its exact managed legacy entry point."""
+    source = Path(__file__).resolve()
+    if name is not None:
+        source = source.with_name(name)
+    entry = Path.home() / 'bin' / source.name
+    return value == str(source) or (value == str(entry) and entry.is_symlink()
+                                   and entry.resolve() == source)
+
+
 def command(*args):
     result = subprocess.run(args, capture_output=True, text=True, timeout=8)
     if result.returncode:
@@ -73,8 +83,8 @@ def identity(pid):
 
 def alive(record):
     info = identity(record.get('pid', -1))
-    return bool(info and info[0] == record.get('start') and record.get('script') == SCRIPT
-                and info[1][1:] == [SCRIPT, '_watch', record.get('token')])
+    return bool(info and info[0] == record.get('start') and _canonical_entry(record.get('script'))
+                and info[1][1:] == [record.get('script'), '_watch', record.get('token')])
 
 
 def session():
@@ -130,7 +140,7 @@ def recover_node():
     record = read(RECOVERY)
     if not record:
         return
-    if record.get('uid') != os.getuid() or record.get('script') != SCRIPT:
+    if record.get('uid') != os.getuid() or not _canonical_entry(record.get('script')):
         raise Unavailable('recovery node bukan milik controller ini.')
     if record.get('boot') != boot_id():
         RECOVERY.unlink()  # Kernel nodes cannot survive a reboot; do not use old IDs.
