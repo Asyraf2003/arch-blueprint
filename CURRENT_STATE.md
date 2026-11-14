@@ -16,7 +16,7 @@ Publication: authenticated **Asyraf2003**, one file per commit/push, with
 `Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>`.
 This supersedes older Liya-publisher wording. Do not rewrite published history.
 
-## Active operator correction — KWallet removal
+## Resolved operator correction — inactive KWallet dependency
 
 15Nov operator rejects KWallet as an unrequested feature and asks for removal;
 report apparently-unused features before enabling/promoting them. The explicit
@@ -24,7 +24,7 @@ KWallet choice was made only in the fresh VM from historical policy, not newly
 installed on the host by this work. That choice is withdrawn. The active guest
 package download was stopped before any ALPM transaction/installation; cache
 retained and KWallet not installed in VM. Independent reviewed AUR source
-prefetch remains active.
+prefetch subsequently completed successfully; do not repeat it.
 
 Host native dependency proof: `kwallet6.31.0-1` was already a transitive package,
 required by kio and qtkeychain-qt6. Ordinary removal is refused; native cascade
@@ -276,8 +276,11 @@ successfully, one file per commit with the required author/co-author.
   certify physical peripherals or second-PC hardware.
 - #394 P1: Secure Boot/sbctl finalization after independent recovery readiness,
   reviewed exact signing/enrollment/PCR7 transition and specific approval.
-- #396 P1: compatible second physical PC identity/access and native proof missing;
-  adapt host facts rather than copy Zenbook UUIDs/TPM/EDID/security state.
+- #396 P1 — HARDWARE BLOCKED: operator confirms15Nov that no second physical
+  PC is available. Do not ask for its identity/access again unless the operator
+  reports new hardware. VM portability checks cannot certify a second physical
+  PC; adapt host facts rather than copying Zenbook UUIDs/TPM/EDID/security state.
+  This external gate blocks only physical portability acceptance, not VM work.
 - #99 optional: Miracast needs an available compatible receiver; no receiver proof.
 - #397 P2: discriminate/reproduce OLED startup metadata failure on natural session.
 
