@@ -4,7 +4,16 @@
 # Help exits before initializing a provider or accessing hardware.
 import sys as _help_sys
 if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
-    print('hotspot\nOne owned AP interface; NetworkManager owns credentials, DHCP and NAT.\nKontrol utama: helpme commands.')
+    print('''hotspot [setup|status|on|off]
+Tanpa argumen di terminal: pengaturan nama/password/band; tidak langsung menyalakan.
+hotspot setup   simpan nama, password dan band 2.4/5 GHz tanpa menyalakan
+hotspot on      nyalakan; Enter mempertahankan nama/password tersimpan
+hotspot off     matikan hotspot dan lepas antarmuka miliknya
+hotspot status  baca keadaan; tidak mengubah koneksi
+Contoh: hotspot setup → hotspot on → hotspot status → hotspot off.
+Copilot + J memakai pengaturan tersimpan. Hotspot tidak otomatis ON saat boot.
+NetworkManager mengurus login, alamat dan berbagi koneksi; internet HP bergantung pada uplink PC.
+Panduan fitur: helpme commands.''')
     raise SystemExit(0)
 import fcntl
 import getpass
