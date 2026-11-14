@@ -133,6 +133,10 @@ try:
     if args.output:args.output.write_text(json.dumps(proof,indent=2)+'\n')
     print(json.dumps(proof));success=True
 finally:
+    if not success:
+        for name in ('watcher.log','openbox.log','xvfb.log'):
+            path=temp/name
+            if path.exists():print(name+':\n'+path.read_text()[-3000:],flush=True)
     if keys:keys.close()
     for process in reversed(children):
         if process.poll() is None:
