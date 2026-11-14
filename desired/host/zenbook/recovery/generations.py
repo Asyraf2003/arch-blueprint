@@ -69,9 +69,12 @@ def git_identity(repo):
 def boot_files(root=Path("/")):
     """Hash fixed boot inputs only; denied access must never look like absence."""
     paths = {root / path for path in BOOT_FILES}
-    paths.update((root / "boot/loader/entries").glob("*.conf"))
-    paths.update((root / "etc/mkinitcpio.d").glob("*.preset"))
     files = {}
+    for directory, pattern in (("boot/loader/entries", "*.conf"), ("etc/mkinitcpio.d", "*.preset")):
+        try:
+            paths.update((root / directory).glob(pattern))
+        except PermissionError:
+            files[directory] = "unreadable"
     for path in sorted(paths):
         key = str(path.relative_to(root))
         try:
