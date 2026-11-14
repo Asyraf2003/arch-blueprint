@@ -54,7 +54,11 @@ the legacy script pilot's fixed0755 assumption. The pilot now discovers nested/
 hidden companion files and preserves each canonical file mode throughout native
 staging, rollback capture and verification. Its real temporary-HOME materialization
 regression and all21 maintenance tests PASS; canonical pilot validation PASS.
-The next full guest CI is pending; failed predecessors are not GREEN proof.
+Full guest CI43586323574 at bd78dad PASS, including real Linux namespaces,
+tmpfs/PAM/UID/nft proof and operator regressions. Native pilot content/mode
+identity matches the actual workstation; generated receipt refreshed only after
+that equality proof. Operator shell `update pc --git-only` republished the fixes
+successfully, one file per commit with the required author/co-author.
 
 ## Current proof and closed boundaries
 
