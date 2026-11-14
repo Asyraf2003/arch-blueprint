@@ -4,6 +4,8 @@
 
 Operator implementation preference: discover installed native/upstream capabilities and usable examples first, inspect real user reports when relevant, and tune only for an observed deficiency. Conversation ANC belongs to the existing AI ecosystem; helpme explains shortcuts only and detailed manuals belong to PERINTAH help.
 
+Operator shortcut naming: use Super, Copilot and the physical keyboard labels in user-facing shortcut lists. Hide X11 names such as Super_L, XF86 and Mod3. Copilot's firmware-supplied Super/Shift modifiers are not additional keys the operator must press; show Copilot + letter. Include the standalone Copilot and Super + Copilot actions when configured.
+
 The current operator authorizes explicit `update pc` capture of approved live script/style/configuration intent into Blueprint, followed by native package updates. This supersedes old exclusions of that explicit capture; unattended continuous reconciliation remains out of scope. Use the existing component owners and registered maintenance map. Publish meaningful changes one file per commit to main as authenticated Asyraf, with `Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>`. Liya is co-author for this delivery. Preserve existing published history.
 
 Report delivered milestones with approximate goal progress as requested by the operator. When access fails, identify the boundary and provide the minimum host command; continue independent authorized work. Never infer that all-access consent removes a sandbox restriction. Remove temporary work backups after successful verification, but retain rollback for an unfinished or failed live cutover and preserve actual recovery generations. `helpme` navigates shortcuts; details belong to each script's `--help`.
