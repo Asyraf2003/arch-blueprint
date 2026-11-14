@@ -17,11 +17,19 @@ explicit live-to-canonical maintenance capture. There is no background reconcile
 - `update pc --features-only`: refresh active owned Mic AI/Audio AI and reload Openbox keys, without package/Git writes. OFF effects remain OFF.
 - `update pc --journal-days N`: also retain only the last N days of journal logs; optional, never the default.
 - `info pc`: current hardware, storage, memory, packages, services, links and recovery.
+  An Indonesian summary comes first: battery percentage, power/charge limit,
+  capacity health, RAM, storage, processor and services. Raw technical data follows
+  below. Remaining battery time is estimated only while discharging with a
+  measurable load; a charge limit is explained rather than reported as a fault.
   `--full` includes all package names and native feature status; `--json` exports
   the report to stdout. Update availability uses the existing pacman database;
   unavailable probes are reported explicitly, never treated as healthy.
 - `clean pc`: preview the fixed cleanup policy and ask before deleting.
   `--preview` never deletes; `--yes` applies without prompting.
+  After successful deletion, the final Indonesian summary reports allocated cache
+  size before/after, reduction, free space and the effect of rebuilding caches.
+  Protected cache content is included in those totals; concurrent applications
+  can recreate cache or consume space during the operation.
 - `helpme`: explanations of actual Openbox shortcuts only.
   `helpme shortcuts` lists the same active shortcut map. Detailed explanations live in each command help.
   Labels use Super and physical keyboard names. Copilot's firmware modifiers are
@@ -131,6 +139,18 @@ and pacman lock check prevent ordinary overlapping maintenance.
 
 ## Native deployment and repair
 
+Copilot mapping belongs to `blueprint-copilot.service`, started by the Openbox
+session and refreshed by `update pc`. The UM3406 firmware sends Shift+Super with
+keycode201. Its upstream XKB type selects a second level under those modifiers;
+mapping only the first level left letter chords inactive. The owner maps both
+levels to a genuine modifier, preserves ordinary Super bindings and repairs
+XKB layout resets after held modifiers are released. A single owner
+handles standalone Copilot and Super+Copilot, avoiding duplicate mode toggles.
+Serialized feature actions wait for the preceding action instead of discarding
+a shortcut while its lock is busy. The private-display native regression uses
+real X11/Openbox key events for all configured Copilot letters, two layout resets,
+ordinary Super, launcher tap and the PC-mode chord; it does not toggle live features.
+
 The live host has completed the Vaultwarden data migration and developer-state
 relocation. Both preserve private data outside Blueprint. Mount and service
 health checks passed; the successful migration's temporary backup was removed.
@@ -152,7 +172,7 @@ It then runs update, cleanup and current reporting. Independent audio/migration
 failures are collected and reported PARTIAL; task backups remain until every
 stage succeeds. No Drive resync or key changes.
 
-Deployment includes76 canonical links (including EasyEffects presets and audio
+Deployment includes77 canonical links (including EasyEffects presets and audio
 intent). The first cleanup reclaimed8,153,509,888 bytes and retained six matching
 yay package archives. Later update and cleanup results are recorded by the native
 maintenance log and current info report. Historical recovery GREEN is reported
