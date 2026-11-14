@@ -97,7 +97,10 @@ native state and personal data do not become publishable intent merely by existi
 including dependency/explicit/native/foreign classifications and exact versions.
 It is refreshed by update. Existing native/AUR manifests and repository PKGBUILDs
 remain the installer/provider recipes. The provider registry additionally classifies the observed Antigravity/Claude AUR
-recipes, split debug packages and Frankenstein native release. Missing package
+recipes and split debug packages. The retired Frankenstein packages are excluded
+from current intent; Arch/pacman and Blueprint's existing component owners supply
+the workstation. Historical recovery generations retain their original archives.
+Missing package
 archives and unavailable native-manager captures remain real reconstruction gaps.
 The existing clean reconstruction runbook is `docs/21-clean-reconstruction-runbook.md`;
 run `scripts/bootstrap-main-maintenance.sh` after its canonical user files are
