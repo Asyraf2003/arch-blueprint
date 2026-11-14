@@ -47,7 +47,11 @@ def old_wifi_source():
     new=SRC_WIFI.read_text()
     if new.count('link|open|skip)')!=1:
         raise RuntimeError('unexpected portal command definition')
-    if new.count('wifi portal [open|skip]')!=2:
+    # The provider-independent help banner adds one copy to the original
+    # portal-branch error and fallback usage. Keep body drift checks strict.
+    banner, separator, _ = new.partition('\nBLUEPRINT_HELP\n')
+    banner_copies = banner.count('wifi portal [open|skip]') if separator else 0
+    if banner_copies not in (0, 1) or new.count('wifi portal [open|skip]')!=2+banner_copies:
         raise RuntimeError('unexpected portal help definition')
     return (new.replace('link|open|skip)','link|open)',1)
                .replace('wifi portal [open|skip]','wifi portal [open]'))
