@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 case "${1:-}" in
   -h|--help|help) cat <<'BLUEPRINT_HELP'
-terima
-Petunjuk provider: terima tanpa argumen.
-Daftar shortcut aktif: helpme shortcuts.
+terima <folder> : terima file dari browser HP ke subfolder baru
+Contoh: terima ~/downloads
+QR dibuka di browser laptop; HP perlu berada pada jaringan Wi-Fi pribadi yang sama.
+HTTP lokal melalui qrcp, tanpa cloud. Buka QR di HP lalu pilih file untuk dikirim.
+Folder tujuan harus sudah ada; transfer selesai otomatis, Ctrl+C membatalkan.
+Kebalikannya: kirim <file>. Panduan fitur: helpme commands.
 BLUEPRINT_HELP
     exit 0 ;;
 esac
