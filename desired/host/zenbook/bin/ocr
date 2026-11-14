@@ -203,7 +203,7 @@ def copy(text):
 
 
 def run(args):
-    if args in (['--help'],['-h']): usage(); return 0
+    if args in (['--help'],['-h'],['help']): usage(); return 0
     if len(args)>1: usage(); return 2
     ready()
     if not args:
