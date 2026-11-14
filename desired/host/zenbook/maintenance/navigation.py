@@ -1,42 +1,140 @@
 #!/usr/bin/env python3
-"""Explain actual native shortcut bindings; command manuals stay with each script."""
+"""Show native shortcuts using the operator's physical keyboard labels."""
 import argparse
 from pathlib import Path
+import shlex
 import xml.etree.ElementTree as ET
 
-p=argparse.ArgumentParser(description='Daftar shortcut aktif. Detail fitur tersedia pada PERINTAH help.')
-p.add_argument('area',nargs='?',choices=('shortcuts',),default='shortcuts')
-a=p.parse_args()
-if a.area=='shortcuts':
+NS = {'o': 'http://openbox.org/3.4/rc'}
+NAMES = {'W': 'Super', 'C': 'Ctrl', 'A': 'Alt', 'S': 'Shift',
+         'Return': 'Enter', 'space': 'Space', 'period': '.', 'plus': '+',
+         'Left': '←', 'Right': '→', 'Up': '↑', 'Down': '↓',
+         'Escape': 'Esc', 'Print': 'PrtSc'}
+# UM3406GA E26502 p40: speaker, volume, keyboard light, display light, display.
+# F9/F10 below follow the operator's explicit mute/unmute override.
+LAPTOP = {'F21': 'F1 (speaker bisu)', 'XF86AudioMute': 'F1 (speaker bisu)',
+          'XF86AudioLowerVolume': 'F2 (volume −)', 'XF86AudioRaiseVolume': 'F3 (volume +)',
+          'XF86KbdBrightnessUp': 'F4 (lampu keyboard)',
+          'XF86KbdBrightnessDown': 'F4 (lampu keyboard)',
+          'XF86MonBrightnessDown': 'F5 (kecerahan −)',
+          'XF86MonBrightnessUp': 'F6 (kecerahan +)',
+          'XF86Display': 'F7', 'XF86AudioMicMute': 'F9',
+          'XF86AudioNext': 'Tombol lagu berikutnya',
+          'XF86AudioPrev': 'Tombol lagu sebelumnya',
+          'XF86AudioPlay': 'Tombol putar / jeda', 'XF86AudioPause': 'Tombol putar / jeda'}
+FEATURES = {'kamera': 'Kamera AI', 'audio': 'Mic AI: saya + lawan bicara',
+            'teks': 'Teks audio', 'wallpaper': 'Wallpaper', 'bluetooth': 'Bluetooth',
+            'baca': 'Mode baca', 'sync': 'Drive Sync', 'hp': 'Layar HP',
+            'hotspot': 'Hotspot', 'malam': 'Warna malam', 'server': 'Server lokal',
+            'kbd': 'Lampu keyboard otomatis', 'fokus': 'Fokus', 'vpn': 'VPN'}
+LABELS = {'alacritty': 'Terminal', 'thunar': 'File manager', 'obs': 'OBS',
+          'zenbook-f10': 'Mic: nyalakan/unmute', 'zenbook-osd mic mute': 'Mic: matikan/mute',
+          'zenbook-osd volume toggle': 'Speaker: bisukan / bunyikan',
+          'zenbook-osd volume down': 'Volume turun', 'zenbook-osd volume up': 'Volume naik',
+          'zenbook-osd screen down': 'Kecerahan turun', 'zenbook-osd screen up': 'Kecerahan naik',
+          'zenbook-osd keyboard up': 'Atur lampu keyboard',
+          'zenbook-osd keyboard down': 'Atur lampu keyboard',
+          'emoji-sticky': 'Pemilih emoji', 'layar next': 'Ganti mode layar',
+          'ai dikte toggle': 'Dikte: mulai / berhenti', 'cast on': 'Layar nirkabel',
+          'rofi -show drun': 'Buka aplikasi', 'copyq toggle': 'Riwayat clipboard',
+          'flameshot full --path ~/media/pictures': 'Screenshot layar penuh',
+          'flameshot gui': 'Screenshot area', 'dunstctl history-pop': 'Notifikasi terakhir',
+          'dunstctl set-paused toggle': 'Jeda / lanjutkan notifikasi',
+          'playerctl next': 'Lagu berikutnya', 'playerctl previous': 'Lagu sebelumnya',
+          'playerctl play-pause': 'Putar / jeda', 'systemctl reboot': 'Restart PC',
+          'systemctl poweroff': 'Matikan PC', 'systemctl suspend': 'Tidurkan PC',
+          'xfce4-accessibility-settings': 'Pengaturan aksesibilitas',
+          'xfce4-settings-manager': 'Pengaturan PC', 'orca --replace': 'Pembaca layar',
+          'onboard': 'Keyboard di layar', 'kmag': 'Kaca pembesar',
+          'remmina': 'Koneksi jarak jauh', 'alacritty -e htop': 'Monitor proses',
+          '~/.local/bin/AppFlowy.AppImage': 'AppFlowy'}
+APPS = {'brave': 'Brave', 'chromium': 'Chromium', 'spotify': 'Spotify',
+        'telegram': 'Telegram', 'whatsapp': 'WhatsApp', 'chatgpt': 'ChatGPT'}
+DIRECTIONS = {'left': 'kiri', 'right': 'kanan', 'up': 'atas', 'down': 'bawah'}
+ACTIONS = {'Close': 'Tutup jendela', 'ToggleMaximize': 'Maksimalkan / pulihkan jendela',
+           'NextWindow': 'Jendela berikutnya', 'PreviousWindow': 'Jendela sebelumnya',
+           'ToggleShowDesktop': 'Tampilkan / sembunyikan desktop',
+           'Lower': 'Jendela ke belakang', 'FocusToBottom': 'Fokus ke jendela belakang',
+           'Unfocus': 'Lepas fokus', 'ShowMenu': 'Menu jendela'}
+
+
+def key_label(alias):
+    parts = alias.split('-')
+    if 'Mod3' in parts:
+        # Copilot firmware supplies Super+Shift; the operator presses Copilot only.
+        parts = ['Copilot'] + [part for part in parts if part not in ('W', 'S', 'Mod3')]
+    return ' + '.join(LAPTOP.get(part, NAMES.get(part, part.upper() if len(part) == 1 else part))
+                      for part in parts)
+
+
+def command_label(command):
+    command = command.replace(str(Path.home()) + '/bin/', '').replace('~/bin/', '')
+    if command == 'zenbook-shortcut _super':
+        return None  # Internal observer, not a physical shortcut of its own.
+    if command.startswith('zenbook-shortcut '):
+        return FEATURES.get(command.split()[-1], 'Kontrol fitur')
+    if command in LABELS:
+        return LABELS[command]
+    args = shlex.split(command)
+    if args and Path(args[0]).name == 'secure-launch' and len(args) > 1:
+        return APPS.get(args[1], args[1])
+    return 'Buka ' + Path(args[0]).stem if args else 'Buka aplikasi'
+
+
+def action_label(action):
+    command = action.find('o:command', NS)
+    if command is not None and command.text:
+        return command_label(command.text.strip())
+    name = action.get('name')
+    if name in ('GoToDesktop', 'SendToDesktop'):
+        target = action.findtext('o:to', default='', namespaces=NS)
+        where = 'sebelah ' + DIRECTIONS[target] if target in DIRECTIONS else target
+        return ('Pindah desktop ' if name == 'GoToDesktop' else 'Kirim jendela ke desktop ') + where
+    if name == 'MoveResizeTo':
+        x = action.findtext('o:x', namespaces=NS)
+        y = action.findtext('o:y', namespaces=NS)
+        width = action.findtext('o:width', namespaces=NS)
+        height = action.findtext('o:height', namespaces=NS)
+        if width == height == '50%':
+            return 'Jendela seperempat ' + ('kanan' if x == '-0' else 'kiri') + (' bawah' if y == '-0' else ' atas')
+        return 'Jendela setengah ' + (('kanan' if x == '-0' else 'kiri') if width == '50%' else ('bawah' if y == '-0' else 'atas'))
+    return ACTIONS.get(name, 'Atur jendela')
+
+
+def main():
+    parser = argparse.ArgumentParser(prog='helpme', description='Daftar shortcut keyboard aktif.')
+    parser.add_argument('area', nargs='?', choices=('shortcuts',), default='shortcuts')
+    parser.parse_args()
+    config = Path.home() / '.config/openbox/rc.xml'
+    root = ET.parse(config).getroot()
+    groups = {name: [] for name in ('COPILOT', 'TOMBOL LAPTOP', 'APLIKASI DAN FITUR', 'JENDELA DAN DESKTOP')}
+    startup = config.with_name('autostart')
+    if startup.is_file() and 'copilot-mode-watch' in startup.read_text():
+        groups['COPILOT'].extend([('Copilot', 'Pilih aplikasi AI'),
+                                  ('Super + Copilot', 'Ganti mode PC: AI / Default')])
+    seen = set()
+    for binding in root.findall('.//o:keyboard/o:keybind', NS):
+        actions = [value for action in binding.findall('o:action', NS) if (value := action_label(action))]
+        if not actions:
+            continue
+        label = '; '.join(dict.fromkeys(actions))
+        raw = binding.get('key', '')
+        for alias in raw.split():
+            key = key_label(alias)
+            if (key, label) in seen:
+                continue
+            seen.add((key, label))
+            group = ('COPILOT' if 'Mod3' in alias else 'TOMBOL LAPTOP' if alias in LAPTOP or alias.startswith('F')
+                     else 'JENDELA DAN DESKTOP' if any(a.get('name') != 'Execute' for a in binding.findall('o:action', NS))
+                     else 'APLIKASI DAN FITUR')
+            groups[group].append((key, label))
     print('SHORTCUT AKTIF')
-    config=Path.home()/'.config/openbox/rc.xml'
-    root=ET.parse(config).getroot()
-    ns={'o':'http://openbox.org/3.4/rc'}
-    names={'W':'Win','C':'Ctrl','A':'Alt','S':'Shift','Mod3':'Copilot','Return':'Enter','space':'Space','period':'.'}
-    labels={'alacritty':'Terminal (projects saat Codex dibuka dari home)','thunar':'File manager','obs':'OBS',
-        'zenbook-f10':'Mic: nyalakan/unmute','zenbook-osd mic mute':'Mic: matikan/mute',
-        'zenbook-osd volume toggle':'Volume: mute/unmute','zenbook-osd volume down':'Volume turun',
-        'zenbook-osd volume up':'Volume naik','zenbook-osd screen down':'Kecerahan turun',
-        'zenbook-osd screen up':'Kecerahan naik','zenbook-osd keyboard up':'Lampu keyboard naik',
-        'zenbook-osd keyboard down':'Lampu keyboard turun','emoji-sticky':'Pemilih emoji',
-        'layar next':'Ganti mode layar','zenbook-shortcut _super':'Deteksi kombinasi Super/Copilot',
-        'ai dikte toggle':'Dikte: mulai/berhenti','cast on':'Layar nirkabel',
-        'rofi -show drun':'Buka aplikasi','copyq toggle':'Riwayat clipboard',
-        'flameshot full --path ~/media/pictures':'Screenshot layar penuh',
-        'flameshot gui':'Screenshot area','dunstctl history-pop':'Notifikasi terakhir',
-        'dunstctl set-paused toggle':'Jeda/lanjutkan notifikasi'}
-    features={'kamera':'Kamera AI','audio':'Audio AI: ANC percakapan','teks':'Teks audio (ditunda)',
-        'wallpaper':'Wallpaper','bluetooth':'Bluetooth','baca':'Mode baca','sync':'Drive Sync',
-        'hp':'Layar HP','hotspot':'Hotspot','malam':'Warna malam','server':'Server lokal',
-        'kbd':'Keyboard otomatis','fokus':'Fokus','vpn':'VPN'}
-    for binding in root.findall('.//o:keyboard/o:keybind',ns):
-        key=' / '.join('+'.join(names.get(part,part) for part in alias.split('-')) for alias in binding.get('key','').split())
-        actions=[]
-        for action in binding.findall('o:action',ns):
-            command=action.find('o:command',ns)
-            label=command.text.strip() if command is not None and command.text else action.get('name','')
-            label=label.replace(str(Path.home())+'/bin/','').replace('~/bin/','')
-            if label.startswith('zenbook-shortcut '):label=features.get(label.split()[-1],labels.get(label,label))
-            else:label=labels.get(label,label.replace('~/.local/bin/secure-launch ', 'Buka ').replace('systemctl ',''))
-            actions.append(label)
-        print(f'  {key:27} → '+ '; '.join(actions))
+    for group, entries in groups.items():
+        if entries:
+            print('\n' + group)
+            for key, label in entries:
+                print(f'  {key:30} → {label}')
+
+
+if __name__ == '__main__':
+    main()
