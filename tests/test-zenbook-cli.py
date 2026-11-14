@@ -380,6 +380,17 @@ class BashHygieneTests(MockEnvironment):
             self.assertNotIn(text, result.stdout)
         self.assertNotIn("MANUAL PERINTAH", result.stdout)
         self.assertNotIn("vol --help", result.stdout)
+        for route in ("audio help", "wifi help", "mic help", "clean pc --help", "helpme commands"):
+            self.assertIn(route, result.stdout)
+
+    def test_helpme_command_index_needs_no_desktop_and_starts_no_features(self):
+        result = subprocess.run([str(BIN / "helpme"), "commands"], text=True, capture_output=True,
+                                env={**os.environ, "HOME": str(self.home)}, timeout=5)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("wifi help", result.stdout)
+        self.assertIn("audio help", result.stdout)
+        self.assertIn("76-command-reference.md", result.stdout)
+        self.assertNotIn("SHORTCUT AKTIF", result.stdout)
 
 
 
