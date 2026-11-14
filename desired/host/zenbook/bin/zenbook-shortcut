@@ -4,7 +4,7 @@
 # Help exits before initializing a provider or accessing hardware.
 import sys as _help_sys
 if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
-    print('zenbook-shortcut {kamera|audio|mic|teks|wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc}\nAudio: fitur AI ANC percakapan. Tuning: playback/spatial EasyEffects.\nBinding keyboard aktif: helpme shortcuts.')
+    print('zenbook-shortcut {kamera|audio|mic|tuning|teks|wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc}\nMic AI: ANC percakapan. Audio AI: tuning/spatial EasyEffects.\nBinding keyboard aktif: helpme shortcuts.')
     raise SystemExit(0)
 import ctypes as C
 import fcntl
@@ -23,7 +23,7 @@ import tempfile
 import time
 
 BIN = Path(__file__).resolve().parent
-LABELS = dict(kamera='Kamera AI', audio='Audio AI (ANC)', mic='Mic AI', tuning='Tuning audio', teks='Teks audio',
+LABELS = dict(kamera='Kamera AI', audio='Mic AI', mic='Mic AI', tuning='Audio AI (tuning/spatial)', teks='Teks audio',
               wallpaper='Wallpaper', bluetooth='Bluetooth', baca='Baca',
               hp='HP USB', hotspot='Hotspot', server='Server web', malam='Night Light',
               kbd='Keyboard AUTO', fokus='Fokus', sync='Drive Sync', vpn='VPN', pc='Mode PC')
@@ -237,7 +237,9 @@ def states(domain):
     if domain=='wallpaper': return [wallpaper()]
     if domain=='bluetooth': return [bluetooth()]
     if domain=='server': return [units(('mariadb.service','php-fpm.service','nginx.service'))]
-    if domain=='sync': return [units(('drive-sync.timer','drive-sync.service'),True)]
+    # Toggle saved scheduling intent even if the last network run failed.
+    # Actual job health remains visible in ds status / info pc.
+    if domain=='sync': return [units(('drive-sync.timer',),True)]
     return [flag(command) for command in GROUPS[domain]]
 
 
