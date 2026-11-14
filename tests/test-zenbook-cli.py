@@ -375,6 +375,7 @@ class BashHygieneTests(MockEnvironment):
                      "F5 (kecerahan −)", "F6 (kecerahan +)"):
             self.assertIn(text, result.stdout)
         for text in ("Win", "Super_L", "Super_R", "XF86", "Mod3", "F21",
+                     "Tombol lagu", "Tombol putar",
                      "Super + Shift + Copilot", "GoToDesktop", "MoveResizeTo", "zenbook-shortcut"):
             self.assertNotIn(text, result.stdout)
         self.assertNotIn("MANUAL PERINTAH", result.stdout)
