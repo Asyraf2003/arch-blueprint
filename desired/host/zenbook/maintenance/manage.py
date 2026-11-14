@@ -133,6 +133,7 @@ def validate(path):
 
 def capture_native_state():
     """Record complete versions and native startup selections without exporting identities/secrets."""
+    failures = []
     module = recovery_module()
     snapshot = {'schema': 1, 'architecture': os.uname().machine,
                 'packages': module.packages(), 'explicit': sorted(module.packages('-e')),
@@ -175,7 +176,6 @@ def capture_native_state():
                     aur_names.add(name)
     provider_file.write_text(json.dumps(providers, indent=2, sort_keys=True) + '\n')
     (target.parent / 'foreign.txt').write_text('\n'.join(sorted(aur_names)) + '\n')
-    failures = []
     # /etc intent already has explicit component owners. Capture those exact files,
     # but let their native installer materialize them (never symlink /etc wholesale).
     etc_root = REPO / 'desired/host/zenbook/etc'
