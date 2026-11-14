@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mock-only Copilot VPN dispatcher tests; never changes routing."""
+"""Mock-only Copilot VPN/Drive dispatcher tests; never changes routing or sync."""
 import contextlib
 import io
 from pathlib import Path
@@ -42,8 +42,8 @@ class ProtonShortcutTests(unittest.TestCase):
         self.assertEqual([x[0] for x in events], ['toggle', 'status'])
         self.assertEqual(events[0][2], 140)
         self.assertTrue(events[1][1])
-        self.assertEqual(result.getvalue().strip(), 'Proton VPN '+('ON' if expected else 'OFF'))
-        self.assertEqual(notes, ['Proton VPN '+('ON' if expected else 'OFF')])
+        self.assertEqual(result.getvalue().strip(), 'VPN '+('ON' if expected else 'OFF'))
+        self.assertEqual(notes, ['VPN '+('ON' if expected else 'OFF')])
 
     def test_connect_from_off(self):
         self.check_toggle(False, True)
@@ -80,6 +80,23 @@ class ProtonShortcutTests(unittest.TestCase):
             with self.assertRaises(UNAVAILABLE):
                 TOGGLE('vpn')
         self.assertEqual(notes, [])
+
+    def test_drive_toggle_ignores_failed_last_job_and_preserves_timer_intent(self):
+        for initially_on in (False,True):
+            state={'on':initially_on};events=[]
+            def call(*args,**kwargs):
+                events.append(tuple(map(str,args)))
+                if args[0]=='systemctl':
+                    self.assertIn('drive-sync.timer',args)
+                    self.assertNotIn('drive-sync.service',args)
+                    return 'active' if state['on'] else 'inactive'
+                self.assertEqual(Path(args[0]).name,'ds')
+                state['on']=args[1]=='on'
+                return ''
+            with patch.dict(TOGGLE.__globals__,call=call,notify=lambda _:None):
+                TOGGLE('sync')
+            self.assertEqual(state['on'],not initially_on)
+            self.assertEqual(len(events),3)
 
 
 if __name__ == '__main__':
