@@ -38,6 +38,55 @@ class Cleanup(unittest.TestCase):
     def test_live_runtimes_models_profiles_and_recovery_are_excluded(self):
         self.assertEqual({p.name for p in m.user_cache_candidates()}, {'thumbnails', 'mesa_shader_cache'})
 
+    def test_deep_cleanup_preserves_login_packages_and_runtimes(self):
+        preserved = []
+        for browser in ('Codex', 'BraveSoftware'):
+            profile = self.home / '.cache' / browser / 'Default'
+            for name in ('Cache', 'Code Cache', 'Network', 'Local Storage', 'IndexedDB', 'Session Storage'):
+                folder = profile / name; folder.mkdir(parents=True)
+                item = folder / ('Cookies' if name == 'Network' else 'fixture')
+                item.write_text('keep' if name not in ('Cache', 'Code Cache') else 'disposable')
+                if name not in ('Cache', 'Code Cache'): preserved.append(item)
+            nested = profile / 'Local Storage/Cache'; nested.mkdir(); (nested / 'token').write_text('keep')
+            preserved.append(nested / 'token')
+        build = self.home / '.cache/arch-blueprint/npu-vtd/package'; build.mkdir(parents=True)
+        for name in ('PKGBUILD', 'source.tar.gz', 'installed.pkg.tar.zst'):
+            item = build / name; item.write_text('keep'); preserved.append(item)
+        for name in ('src', 'pkg'):
+            folder = build / name; folder.mkdir(); (folder / 'discard').write_text('build')
+        with patch.object(m, 'protected_packages', return_value=set()), \
+             patch.object(m, 'package_candidates', return_value=([], [])), \
+             patch.object(m, 'run', return_value=subprocess.CompletedProcess([], 1, '', '')):
+            self.assertEqual(m.clean(argparse.Namespace(preview=False, yes=True)), 0)
+        self.assertTrue(all(p.read_text() == 'keep' for p in preserved))
+        self.assertFalse((build / 'src/discard').exists())
+        self.assertFalse((self.home / '.cache/Codex/Default/Cache/fixture').exists())
+        self.assertTrue((self.home / '.cache/codex-runtimes/keep').exists())
+        self.assertTrue((self.home / '.config/browser/keep').exists())
+
+    def test_nested_cache_and_build_parent_symlinks_are_never_followed(self):
+        browser = self.home / '.cache/Codex/Default'; browser.mkdir()
+        (browser / 'Cache').symlink_to(self.home / 'documents')
+        (self.home / '.cache/arch-blueprint/npu-vtd').symlink_to(self.home / 'documents')
+        candidates = m.user_cache_candidates()
+        self.assertNotIn(browser / 'Cache', candidates)
+        self.assertFalse(any('npu-vtd' in str(p) for p in candidates))
+        self.assertTrue((self.home / 'documents/keep').exists())
+
+    def test_uv_uses_native_owner_without_force(self):
+        (self.home / '.cache/uv').mkdir()
+        calls = []
+        def fake(argv, **kwargs):
+            calls.append(list(map(str, argv)))
+            return subprocess.CompletedProcess(argv, 1 if argv[0] == 'pgrep' else 0, '', '')
+        with patch.object(m, 'protected_packages', return_value=set()), \
+             patch.object(m, 'package_candidates', return_value=([], [])), \
+             patch.object(m.shutil, 'which', return_value='/usr/bin/uv'), patch.object(m, 'run', side_effect=fake):
+            m.clean(argparse.Namespace(preview=False, yes=True))
+        uv = next(call for call in calls if call[0] == '/usr/bin/uv')
+        self.assertEqual(uv, ['/usr/bin/uv', 'cache', 'clean', '--cache-dir', str(self.home / '.cache/uv'), '--no-progress'])
+        self.assertNotIn('--force', uv)
+
     def test_bad_recovery_refuses_before_any_cache_deletion(self):
         with patch.object(m, 'protected_packages', side_effect=m.Refused('manifest invalid')):
             with self.assertRaises(m.Refused):
