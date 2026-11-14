@@ -53,6 +53,15 @@ ACTIONS = {'Close': 'Tutup jendela', 'ToggleMaximize': 'Maksimalkan / pulihkan j
            'ToggleShowDesktop': 'Tampilkan / sembunyikan desktop',
            'Lower': 'Jendela ke belakang', 'FocusToBottom': 'Fokus ke jendela belakang',
            'Unfocus': 'Lepas fokus', 'ShowMenu': 'Menu jendela'}
+GUIDES = {
+    'PERAWATAN PC': ('update pc --help', 'info pc --help', 'clean pc --help', 'pc help', 'pc-health help'),
+    'AUDIO DAN MIC': ('audio help', 'mic help', 'vol help', 'ai help'),
+    'JARINGAN': ('wifi help', 'bt help', 'hotspot help', 'vpn help', 'ds help'),
+    'LAYAR DAN DAYA': ('bat help', 'epp help', 'vram help', 'light help', 'layar help',
+                       'oled help', 'baca help', 'fokus help', 'kbd help', 'malam help', 'wp help'),
+    'HP DAN FILE': ('hp help', 'hp-wireless help', 'cast help', 'kirim help', 'terima help', 'ocr help'),
+    'DEVELOPER DAN APLIKASI': ('maria help', 'sai help', 'secure-launch help', 'ai-launcher help', 'nvim-help'),
+}
 
 
 def key_label(alias):
@@ -99,9 +108,12 @@ def action_label(action):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog='helpme', description='Daftar shortcut keyboard aktif.')
-    parser.add_argument('area', nargs='?', choices=('shortcuts',), default='shortcuts')
-    parser.parse_args()
+    parser = argparse.ArgumentParser(prog='helpme', description='Arah ke shortcut aktif dan bantuan tiap perintah. Penjelasan ada di perintah help masing-masing.')
+    parser.add_argument('area', nargs='?', choices=('shortcuts', 'commands'), help='tanpa argumen menampilkan keduanya')
+    args = parser.parse_args()
+    if args.area == 'commands':
+        print_guides()
+        return
     config = Path.home() / '.config/openbox/rc.xml'
     root = ET.parse(config).getroot()
     groups = {name: [] for name in ('COPILOT', 'TOMBOL LAPTOP', 'APLIKASI DAN FITUR', 'JENDELA DAN DESKTOP')}
@@ -135,6 +147,19 @@ def main():
             print('\n' + group)
             for key, label in entries:
                 print(f'  {key:30} → {label}')
+    if args.area is None:
+        print_guides()
+
+
+def print_guides():
+    print('\nBUKA PANDUAN — ketik perintah berikut')
+    for group, commands in GUIDES.items():
+        print('  ' + group)
+        for offset in range(0, len(commands), 2):
+            print('    ' + '  '.join(f'{command:25}' for command in commands[offset:offset+2]).rstrip())
+    reference = Path(__file__).resolve().parents[4] / 'docs/76-command-reference.md'
+    print('  Buku perintah: less ' + str(reference))
+    print('  helpme shortcuts → shortcut saja; helpme commands → daftar panduan saja')
 
 
 if __name__ == '__main__':
