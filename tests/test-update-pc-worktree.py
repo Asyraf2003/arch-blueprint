@@ -63,6 +63,25 @@ class Maintenance(unittest.TestCase):
         with self.assertRaises(SyntaxError): m.capture_live()
         self.assertIn('fixture', self.src.read_text())
 
+    def test_failed_npm_inventory_preserves_tools_and_still_captures_units(self):
+        import json
+        packages=self.repo/'desired/host/zenbook/packages';packages.mkdir(parents=True)
+        (packages/'providers.json').write_text('{}')
+        (packages/'foreign.txt').write_text('')
+        tools=packages/'toolchains.json';tools.write_text('{"previous":"keep"}')
+        maintenance=packages.parent/'maintenance';maintenance.mkdir()
+        (maintenance/'capture-map.json').write_text('{}')
+        def provider(argv,**kwargs):
+            if argv[0]=='npm':return subprocess.CompletedProcess(argv,1,'','native inventory failed')
+            self.assertEqual(argv[0],'systemctl')
+            return subprocess.CompletedProcess(argv,0,'fixture.service enabled enabled\n','')
+        with patch.object(m,'recovery_module',return_value=SimpleNamespace(packages=lambda *a:{})), \
+                patch.object(m.shutil,'which',return_value='/fixture/provider'),patch.object(m,'run',side_effect=provider):
+            self.assertEqual(m.capture_native_state(),['npm-global-tool-inventory'])
+        self.assertEqual(json.loads(tools.read_text()),{'previous':'keep'})
+        for scope in ('system','user'):
+            self.assertEqual(json.loads((maintenance/(scope+'-enabled-units.json')).read_text()),['fixture.service'])
+
     def test_only_registered_impulses_bypass_text_validation(self):
         import hashlib,json
         directory=self.repo/'desired/host/zenbook/audio/irs';directory.mkdir(parents=True)
