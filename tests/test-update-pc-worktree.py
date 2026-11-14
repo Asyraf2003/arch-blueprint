@@ -62,6 +62,18 @@ class Maintenance(unittest.TestCase):
         with self.assertRaises(SyntaxError): m.capture_live()
         self.assertIn('fixture', self.src.read_text())
 
+    def test_only_registered_impulses_bypass_text_validation(self):
+        import hashlib,json
+        directory=self.repo/'desired/host/zenbook/audio/irs';directory.mkdir(parents=True)
+        ir=directory/'fixture.irs';data=b'RIFF'+bytes(4)+b'WAVE'+bytes([255,0,128])
+        ir.write_bytes(data)
+        (directory/'manifest.json').write_text(json.dumps({'files':{'fixture.irs':hashlib.sha256(data).hexdigest()}}))
+        m.validate(ir)
+        ir.write_bytes(data+b'changed')
+        with self.assertRaises(m.Refused):m.validate(ir)
+        foreign=self.repo/'desired/private.bin';foreign.write_bytes(bytes([255,0,128]))
+        with self.assertRaises(m.Refused):m.validate(foreign)
+
     def test_local_origin_gets_one_file_per_commit_with_liya_attribution(self):
         def git(*args):
             return subprocess.check_output(['git', '-C', str(self.repo), *args], text=True).strip()
@@ -96,9 +108,25 @@ class Maintenance(unittest.TestCase):
         for file in sorted((ROOT / 'desired/host/zenbook/bin').iterdir()):
             if file.is_file() and not file.name.startswith('.'):
                 with self.subTest(script=file.name):
-                    result = subprocess.run([str(file), '--help'], env=env, text=True, capture_output=True, timeout=5)
+                    result = subprocess.run([str(file), 'help'], env=env, text=True, capture_output=True, timeout=5)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertTrue(result.stdout.strip())
         self.assertFalse((self.home / '.config').exists())
+
+    def test_user_refresh_only_reloads_existing_effects_and_keys(self):
+        with patch.object(m,'run',return_value=subprocess.CompletedProcess([],0)) as run, \
+                patch.dict(os.environ,DISPLAY=':99'):
+            self.assertEqual(m.refresh_features(),[])
+        self.assertEqual([tuple(map(str,c.args[0])) for c in run.call_args_list],[
+            (str(self.home/'bin/ai'),'mic','refresh'),
+            (str(self.home/'bin/ai'),'speaker','refresh'),
+            (str(self.home/'bin/audio'),'refresh'),('openbox','--reconfigure')])
+
+    def test_user_refresh_collects_failures_and_continues(self):
+        with patch.object(m,'run',side_effect=[OSError('blocked'),subprocess.CompletedProcess([],1),
+                subprocess.CompletedProcess([],0),subprocess.CompletedProcess([],0)]) as run, \
+                patch.dict(os.environ,DISPLAY=':99'):
+            self.assertEqual(m.refresh_features(),['ai:mic','ai:speaker'])
+        self.assertEqual(run.call_count,4)
 
 if __name__ == '__main__': unittest.main(verbosity=2)
