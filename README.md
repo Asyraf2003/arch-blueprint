@@ -19,21 +19,24 @@ Use this path when the current Arch installation is gone, the disk has been repl
 
 The recovery roots are intentionally independent of the old workstation:
 
-- GitHub repository `Asyraf2003/arch-blueprint` owns the canonical public/project reconstruction state;
-- Bitwarden owns the exact private recovery artifacts classified in [docs/19-private-recovery.md](docs/19-private-recovery.md);
+- `Asyraf2003/arch-blueprint` owns canonical project intent (the repository remains private; publication is a separate decision);
+- the independent Google Drive encrypted kit restores the old Vaultwarden data and account access as classified in [docs/19-private-recovery.md](docs/19-private-recovery.md);
 - provider-managed/generated state is re-authenticated or regenerated according to its owning document.
 
-A temporary Windows installation does not need to reproduce the Arch environment. It only needs to preserve independent access to GitHub, Bitwarden, and any required account/2FA recovery paths.
+A temporary Windows installation only needs the off-device Google login/2FA,
+recovery passphrase and bundled restoration tool. Recover the old vault in an
+isolated environment before using its private service credentials. GitHub access
+is not a prerequisite for decrypting that kit. Never overwrite the live vault.
 
 On the fresh Arch target:
 
-1. establish enough network/package capability to obtain Git and access GitHub;
-2. if GitHub access requires the existing SSH identity, restore `~/.ssh/id_ed25519` from its Bitwarden Secure Note and set mode `0600`;
+1. establish native Arch network/package capability and complete the independent recovery chain above;
+2. authenticate GitHub through HTTPS; the current legacy SSH passphrase is unrecovered and is not needed for this transport;
 3. obtain the canonical repository:
 
    ```sh
-   git clone git@github.com:Asyraf2003/arch-blueprint.git ~/projects/arch/arch-blueprint
-   cd ~/projects/arch/arch-blueprint
+   git clone https://github.com/Asyraf2003/arch-blueprint.git ~/projects/arch-blueprint
+   cd ~/projects/arch-blueprint
    ```
 
    Another authenticated GitHub transport is acceptable when SSH is not yet available; the repository identity, not the transport mechanism, is canonical.
@@ -52,7 +55,7 @@ On the fresh Arch target:
 Private-state rule:
 
 - never copy SSH private keys, rclone secrets, OAuth/session state, Wi-Fi PSKs, biometric models, or arbitrary application secrets into this repository;
-- the exact root/user rclone configs and SSH private key are recovered from Bitwarden as documented in `docs/19-private-recovery.md`;
+- root/user rclone configs and the preserved SSH identity retain their explicit private recovery owners; current Google-first restoration and the SSH blocker are documented in `docs/19-private-recovery.md`;
 - provider sessions are re-authenticated and generated state is regenerated;
 - project-specific `.env` files are **not** implicitly backed up by Personal Arch v2. Each project must have its own explicit recovery owner if its `.env` contains state that must survive a machine loss.
 
