@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('maintenance', ROOT / 'desired/host/zenbook/maintenance/manage.py')
@@ -128,5 +129,24 @@ class Maintenance(unittest.TestCase):
                 patch.dict(os.environ,DISPLAY=':99'):
             self.assertEqual(m.refresh_features(),['ai:mic','ai:speaker'])
         self.assertEqual(run.call_count,4)
+
+    def test_recovery_tracks_source_published_after_package_update(self):
+        revision = ['initial']
+        captures = []
+        def synchronize():
+            revision[0] = 'before-packages' if revision[0] == 'initial' else 'after-packages'
+            return []
+        def run(command, **kwargs):
+            if 'capture' in command:
+                captures.append((revision[0], '--before-update' in command))
+            return subprocess.CompletedProcess(command, 0, stdout='', stderr='')
+        args = SimpleNamespace(features_only=False, repo_preflight=False,
+                               check=False, git_only=False, journal_days=None)
+        with patch.object(m, 'synchronize', side_effect=synchronize), \
+                patch.object(m, 'run', side_effect=run), \
+                patch.object(m, 'refresh_features', return_value=[]):
+            self.assertEqual(m.update(args), 0)
+        self.assertEqual(captures, [('before-packages', True),
+                                    ('before-packages', False), ('after-packages', False)])
 
 if __name__ == '__main__': unittest.main(verbosity=2)
