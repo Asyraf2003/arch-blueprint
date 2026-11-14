@@ -1,6 +1,6 @@
 # CURRENT_STATE — Personal Arch v2
 
-## Active checkpoint — 14 November 2026
+## Active checkpoint — 15 November 2026
 
 GOAL: finish relevant Arch Blueprint work and close PR/Issue backlog until v2 is
 independently GREEN, stable, recoverable and reconstructable. PHASE: final
@@ -62,6 +62,15 @@ successfully, one file per commit with the required author/co-author.
 
 ## Current proof and closed boundaries
 
+- **Final workstation manual acceptance CLOSED (#364,15Nov):** operator answered
+  the consolidated speaker/microphone/ANC, camera/captions/dictation and relevant
+  Wi-Fi/Bluetooth/jack/AZ15 checklist with “sudah lulus semuaa”. Accepted as actual
+  operator use/quality proof, alongside already-persisted native component tests.
+  Previously accepted boot/Copilot checks were not repeated. No precise codec
+  value or unobserved external-network handover is invented. Separate OLED natural
+  startup, fresh reconstruction, physical Secure Boot and second-PC gates remain.
+
+
 - **Latest physical boot accepted:** running `linux 7.3.4-arch1-1` matches installed
   `linux 7.3.4.arch1-1`; installed LTS is `6.18.63-2`. Operator explicitly confirms
   this restart unlocked SSD automatically and reached normal desktop. Native boot
@@ -111,8 +120,8 @@ successfully, one file per commit with the required author/co-author.
   with final limiter, measured four-path KEMAR HRTF, native route descriptions,
   unknown endpoints flat. Conversation ANC stays in existing AI owners: RNNoise
   standard model, VAD off, wet65%, no added gate. Native synthetic DSP/routing,
-  AI audio lifecycle and F9/F10 dispatch PASS. Subjective quality, physical jack/
-  AZ15 spatial and codec observation are still operator acceptance, not inferred.
+  AI audio lifecycle and F9/F10 dispatch PASS. Operator accepted the manual
+  quality/use checklist15Nov (#364); no specific codec value is claimed.
 - **Drive/phone:** MYPC normal7/7 native sync and archive-before-delete/Trash
   proof accepted; timers/watchers run in AI AND default modes. Preserve seven
   remote IDs, listings, exclusions and histories; no resync/force/reset/pruning.
@@ -123,7 +132,7 @@ successfully, one file per commit with the required author/co-author.
   speech/noise rejection/focus guard/clipboard cleanup proven on private public
   fixtures. Source is deployed; no automatic listener or saved personal audio.
   Camera/IR/OCR/captions/TaskFirst/OLED have their existing native owners and
-  scoped proof. Subjective camera/caption/dictation acceptance stays #364.
+  scoped proof. Manual camera/caption/dictation acceptance CLOSED15Nov (#364).
 - **OLED interrupt:** this boot's probe failed11:41 after the12s bounded metadata
   wait: `identitas/transform/filter eDP-1 tidak lengkap`, no lease. Current
   status/ready and exact10Nov source/panel proof PASS. Existing `oled _session`
@@ -177,11 +186,6 @@ successfully, one file per commit with the required author/co-author.
 
 ## Remaining backlog and proof gates
 
-- #364 P0: final manual workstation acceptance and actual remaining hardware/audio
-  failures. One consolidated operator checklist is pending; fix reported failures.
-  Selected-screen OCR provider repair is now CLOSED: native xfce4-screenshooter
-  is declared/installed; existing six-case private-Xvfb/public-fixture proof PASS
-  (real region, file, cancel, blank/invalid preservation, query). No private capture.
 - #393 P0: fresh reconstruction remains OPEN on the SAME
   `~/projects/maintenance/blueprint-fresh-20261114`64GiB qcow2/private OVMF/vTPM,
   2vCPU/4GiB, loopback SSH22293 and readonly9p source. Official Arch2026.11.01
@@ -208,13 +212,27 @@ successfully, one file per commit with the required author/co-author.
   only exposes StubInfo. The owner now explicitly uses native `--variables=yes`
   for its fallback variables, including rollback;17 safety regressions PASS.
   Candidate deployed ONLY in VM, native activate/verify and token-only unseal PASS.
-  Actual reboot automatic unlock PASS: different boot ID, no agent password
-  input, linux7.3.4, root LUKS/ext4, owner verify PASS and no failed units.
+  BOTH native kernels now actually boot and automatically unlock: linux7.3.4
+  and LTS6.18.63-2-lts, changed boot IDs, no agent password input, encrypted ext4,
+  native owner verify/token-only unseal PASS and no failed units. LTS was a
+  one-shot firmware choice with the primary linux boot order preserved.
   `proof/automatic-unlock.json`, `first-boot-enrollment.json`, `boot-candidate.json`
   and fixture-repair evidence retain exact scope. Original password slots0/1 and
   new TPM slot2 remain. Host boot/security were not changed. The current VM unit
   is `blueprint-fresh-iso-recovery-second-20261114.service`; PID files identify it.
-  This VM cannot certify physical peripherals or second-PC hardware.
+  Signed vendor bootstrap PASS, chatgpt-bin26.1111.21308-1 installed with required
+  package/database signatures. Fresh canonical78 links and actual SSH/PAM/logind
+  login shell/update/non-executable companion PASS. Native manifest207 targets
+  resolved;570.7MiB/47 matching public native archives reused, not host configs.
+  First install refused a real Node conflict: temporary recovery CLI required
+  Node LTS. After completed recovery/locked-client proof, only that test CLI was
+  removed and native pacman switched to the manifest's Node, preserving semver.
+  Current safe resumed unit `blueprint-native-workstation-packages-resolved` is
+  installing the native manifest; explicit kwallet preserves the accepted secrets
+  provider, rather than the fresh resolver's unrelated chipass default. No failed
+  install is treated as GREEN. Eight foreign/AUR repos cloned as operator, exact
+  revisions recorded; PKGBUILD review/build remains pending. This VM cannot
+  certify physical peripherals or second-PC hardware.
 - #394 P1: Secure Boot/sbctl finalization after independent recovery readiness,
   reviewed exact signing/enrollment/PCR7 transition and specific approval.
 - #396 P1: compatible second physical PC identity/access and native proof missing;
@@ -226,19 +244,18 @@ All52 historical PRs were reviewed against current main and **closed as
 superseded**, with original body/history retained and explicit current-owner/
 remaining-gate rationale. GitHub now reports0 open PRs. This does not certify
 unperformed acceptance. All62 obsolete Issues were disposed with explicit evidence/remaining-owner
-links; six active Issues above remain decided and concretely blocked or pending. Boot menu selection stays deferred.
+links; five active Issues above remain decided and concretely blocked or pending. Boot menu selection stays deferred.
 
-NEXT VALID STEP: continue native portable package/workstation reconstruction and
-LTS automatic boot on the SAME VM. Vendor bootstrap is downloading its signed
-release under `blueprint-native-vendor-bootstrap.service`; inspect that unit before
-starting a dependent package transaction. Native Docker/Bitwarden/Xvfb proof tools
-installed successfully. Direct-UKI fix/runbook/regressions are published at65fc96e,
-one file per commit with Asyraf/Enliani attribution; actual guest source is clean
-and matches that revision. Recovery #395 is complete; do not repeat its credential
-entry or client proof.
+NEXT VALID STEP: monitor the existing native workstation install unit and resolve
+any actual native package failures, then build/replay the reviewed foreign/source
+providers and prove reconstructed desktop/workflows on this SAME VM. Both kernel
+UKI/TPM boots, independent recovery #395 and operator manual acceptance #364 are
+closed; do not repeat them. Vendor bootstrap completed successfully. The latest
+published native boot fix is at65fc96e; later docs/CI are925301c, and actual guest
+source remains clean at65fc96e until an explicit reviewed upgrade.
 Routine isolated guest operations are authorized; physical host boot/security/
 partitions and production cutover stay gated. No physical reboot is needed here.
-Workstation acceptance, physical Secure Boot and second-PC proof remain open;
+Physical Secure Boot, second-PC proof and the specific OLED startup defect remain;
 the whole project is NOT GREEN.
 
 Maintenance npm-inventory failure fix is deployed at ec1efa3: failure list now
