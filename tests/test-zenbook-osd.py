@@ -26,7 +26,7 @@ if name=='wpctl':
   delta=args[-1]
   assert delta in ('5%+','5%-')
   s[node]['v']=max(0,min(100,s[node]['v']+(5 if delta=='5%+' else -5)))
- elif args[0]=='set-mute': s[node]['mute']=not s[node]['mute']
+ elif args[0]=='set-mute': s[node]['mute']=(not s[node]['mute']) if args[-1]=='toggle' else args[-1]=='1'
  elif args[0]=='get-volume':
   print('Volume: %.2f'%(s[node]['v']/100)+(' [MUTED]' if s[node]['mute'] else ''))
 elif name=='brightnessctl':
@@ -64,7 +64,7 @@ class OSDTests(unittest.TestCase):
         }))
         self.env = os.environ.copy()
         self.env.update(PATH=str(mock_bin) + ":" + os.environ["PATH"],
-                        STATE=str(self.state))
+                        STATE=str(self.state), HOME=str(root))
 
     def osd(self, *args):
         return subprocess.run(["bash", str(SCRIPT), *args], env=self.env,
@@ -79,6 +79,25 @@ class OSDTests(unittest.TestCase):
         self.assertEqual(self.osd("volume", "toggle").stdout.strip(), "×")
         self.assertEqual(self.osd("volume", "toggle").stdout.strip(), "○")
         self.assertEqual(self.osd("mic", "toggle").stdout.strip(), "○")
+
+    def test_repeated_mute_and_unmute_are_deterministic(self):
+        for action,symbol in [('mute','×'),('mute','×'),('unmute','○'),('unmute','○')]:
+            result=self.osd('mic',action)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(result.stdout.strip(),symbol)
+        writes=[args[-1] for name,args in json.loads(self.state.read_text())['log']
+                if name=='wpctl' and args[0]=='set-mute']
+        self.assertEqual(writes,['1','1','0','0'])
+
+    def test_f9_and_f10_bind_explicit_mute_and_unmute(self):
+        import xml.etree.ElementTree as ET
+        root=ET.parse(SCRIPT.parents[1]/'openbox/rc.xml').getroot()
+        ns={'o':'http://openbox.org/3.4/rc'}
+        commands={x.attrib['key']: x.find('.//o:command',ns).text
+                  for x in root.findall('.//o:keybind',ns) if x.find('.//o:command',ns) is not None}
+        self.assertEqual(commands['F9'],'~/bin/zenbook-osd mic mute')
+        self.assertEqual(commands['F10'],'~/bin/zenbook-f10')
+        self.assertIn('mic unmute',SCRIPT.with_name('zenbook-f10').read_text())
 
     def test_screen_steps(self):
         self.assertEqual(self.osd("screen", "status").stdout.strip(), "40")
