@@ -164,42 +164,51 @@ successfully, one file per commit with the required author/co-author.
   Selected-screen OCR provider repair is now CLOSED: native xfce4-screenshooter
   is declared/installed; existing six-case private-Xvfb/public-fixture proof PASS
   (real region, file, cancel, blank/invalid preservation, query). No private capture.
-- #393 P0: independent fresh Arch reconstruction remains OPEN. Exact target:
-  `~/projects/maintenance/blueprint-fresh-20261114`,64GiB qcow2/private OVMF/vTPM,
-  2vCPU/4GiB; only loopback SSH22293 and readonly native9p source share. Verified
-  official Arch2026.11.01 ISO SHA256/signature (Pierre key3E80CA...54449A5C);
-  installed ASCII-armored Arch keyring was dearmored only into a disposable file.
-  ISO booted through UEFI; native TPM firmware/driver/system/libraries, DNS and
-  exact disk serial `BPV2FRESH20261114` PASS. New1GiB ESP plus LUKS2/ext4 root
-  created. **ROOT_READY; base installation was interrupted**. Exact qcow2 read-only
-  check has0 errors. Same disk/private OVMF and still-running vTPM resumed under
-  native transient `blueprint-fresh-reconstruction-20261114.service`; current QEMU
-  PID355465 and QMP running are verified. The same verified ISO reached its
-  automatic root console again. Guest bootstrap succeeded and the existing
-  encrypted root/ESP were unlocked/mounted without formatting. Native guest unit
-  `blueprint-native-base-resume.service` is running pacstrap, reusing its package
-  cache;512MiB present at the current checkpoint. Never
-  rerun the formatting script or substitute another disk. Logs/argv/journal stay
-  under the original target. No original failure cause is inferred. Before the
-  first target source clone, the source pin was explicitly advanced from
-  `2f4ff464a80125f3fce361fab9694fbc2d6fcdb1` to
-  `298d7f69195e747784d88d2eefa48ecbcde8ba8f` to include the completed operator
-  capture. Original journal/source are retained; exact provenance is in private
-  `proof/source-transition.json` and `selected-source-revision`. The later guest
-  policy repair remains a subsequent revision, not silently part of that pin.
-  Do not recreate/format this target. Native ISO lacks Git;
-  target Git will clone the source after pacstrap via arch-chroot and verify SHA.
-  QEMU/swtpm exact PIDs are in `run/qemu.pid`/`run/swtpm.pid`, actual argv and
-  `target.json` retained. Native QMP/prelaunch proof is in `proof/prelaunch.json`.
-  The HTTP bootstrap failed; direct readonly9p succeeded and HTTP was retired.
-  Private test inputs/SSH key are synthetic guest-only, never production credentials.
-  No installed-system boot, TPM automatic unlock or full parity is claimed yet.
-  This VM cannot certify physical peripherals or a second physical PC.
+- #393 P0: fresh reconstruction remains OPEN on the SAME
+  `~/projects/maintenance/blueprint-fresh-20261114`64GiB qcow2/private OVMF/vTPM,
+  2vCPU/4GiB, loopback SSH22293 and readonly9p source. Official Arch2026.11.01
+  ISO SHA256/signature proof retained. Existing1GiB ESP/LUKS2/ext4 were resumed
+  without formatting. Native base installation and source clone PASS. Original
+  source2f4ff46, capture revision298d7f6 and reviewed upgradee7e3999 retain exact
+  provenance in `proof/source-transition.json`/`source-upgrade-after-base.json`.
+  `arch-chroot` offline mode creates a PID namespace; its children report
+  container-other and TPM partial although ISO TPM is full. Native `arch-chroot -S`
+  preserves the real context: TPM/root/efivars PASS, both fresh UKIs' actual content
+  and PCR signatures PASS. No boot-owner guard was bypassed. Bootstrap umask077
+  left `/etc` and `/var/cache/pacman`0700; native package modes0755 restored,
+  operator read/sudo and native sandboxed age install PASS. Future fixture
+  bootstrap uses umask022; private synthetic inputs remain0600.
+  First native direct UKI boot now PASS on linux7.3.4 with real encrypted root,
+  fresh SSH identity, NetworkManager and full TPM support. Fixture keyfile's
+  newline issue was proven: original binary key works, trimmed input fails;
+  a second terminal-usable synthetic slot was added while original stayed intact.
+  Both recovery credentials PASS. Existing ISO recovery was actually exercised;
+  no reformat, TPM setup/clear or new target was used.
+  Real native owner enrollment PASS (only zenity input replaced by a synthetic
+  fixture response; all cryptsetup/cryptenroll/PCR checks real). Activation found
+  a fresh-install defect: bootctl requires LoaderInfo by default but direct UKI
+  only exposes StubInfo. The owner now explicitly uses native `--variables=yes`
+  for its fallback variables, including rollback;17 safety regressions PASS.
+  Candidate deployed ONLY in VM, native activate/verify and token-only unseal PASS.
+  Actual reboot automatic unlock PASS: different boot ID, no agent password
+  input, linux7.3.4, root LUKS/ext4, owner verify PASS and no failed units.
+  `proof/automatic-unlock.json`, `first-boot-enrollment.json`, `boot-candidate.json`
+  and fixture-repair evidence retain exact scope. Original password slots0/1 and
+  new TPM slot2 remain. Host boot/security were not changed. The current VM unit
+  is `blueprint-fresh-iso-recovery-second-20261114.service`; PID files identify it.
+  This VM cannot certify physical peripherals or second-PC hardware.
 - #394 P1: Secure Boot/sbctl finalization after independent recovery readiness,
   reviewed exact signing/enrollment/PCR7 transition and specific approval.
-- #395 P1: recovery from independent Google artifact into an isolated server/client,
-  with locally entered secrets and old-account readable-item proof. Never replace
-  the production data/server or print private vault content.
+- #395 P1: operator downloaded the complete Google kit independently to
+  `~/downloads/20261112T004757Z-7df34631ba1d-20261114T104545Z-1-001.zip`.
+  All six expected files and manifest hashes/sizes/COMPLETE marker PASS. Only
+  that inbound kit was copied into the isolated encrypted target; no host vault
+  data, key or existing credential session was used. Proof:
+  `proof/cloud-kit-inbound.json`. Browser access host is unavailable; operator
+  performed the download using retained off-device access. A local SSH terminal titled
+  `Blueprint — isolated Google recovery` is open for the operator masked
+  passphrase; native age recovery process is confirmed active. Actual restore/
+  old-account client/readable-item proof remains pending. Production server/data remain untouched.
 - #396 P1: compatible second physical PC identity/access and native proof missing;
   adapt host facts rather than copy Zenbook UUIDs/TPM/EDID/security state.
 - #99 optional: Miracast needs an available compatible receiver; no receiver proof.
@@ -211,14 +220,14 @@ remaining-gate rationale. GitHub now reports0 open PRs. This does not certify
 unperformed acceptance. All62 obsolete Issues were disposed with explicit evidence/remaining-owner
 links; seven active Issues above remain decided and concretely blocked or pending. Boot menu selection stays deferred.
 
-NEXT VALID STEP: continue #393 on the existing ROOT_READY target: native ISO
-bootstrap, unlock/mount its existing LUKS/ext4/ESP with synthetic local-only test
-inputs, resume native pacstrap without formatting, then prove installed UKI/TPM
-boots and portable workflows. Any source-pin transition before first source clone
-must retain original2f4ff46 and the exact reviewed new revision/provenance. Routine
-isolated guest operations are authorized; physical host changes/production cutover
-stay gated. Workstation manual acceptance, independent vault recovery and second-PC
-hardware proof remain open; do not mark the wider goal GREEN.
+NEXT VALID STEP: finish the active masked Google-kit recovery in the VM, then
+prove isolated old-account client/item decryption. Continue native portable package/
+workstation reconstruction and LTS automatic boot on this same target. Publish the
+proven direct-UKI activation fix one file per commit with Asyraf/Enliani attribution.
+Routine isolated guest operations are authorized; physical host boot/security/
+partitions and production cutover stay gated. No physical reboot is needed here.
+Workstation acceptance, physical Secure Boot and second-PC proof remain open;
+the whole project is NOT GREEN.
 
 Maintenance npm-inventory failure fix is deployed at ec1efa3: failure list now
 exists before provider calls, preserves prior toolchains and continues independent
