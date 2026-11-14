@@ -446,8 +446,11 @@ def activate():
             path = Path('/sys/firmware/efi/efivars')/(name+'-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f')
             data['loader_variables'][name] = path.read_bytes()[4:].decode('utf-16-le').rstrip('\0') if path.exists() else ''
         save(data)
-    run('bootctl', 'set-timeout', '0')
-    run('bootctl', 'set-default', 'arch-blueprint.conf')
+    # Direct UKI boots have systemd-stub but no LoaderInfo variable. We already
+    # verified the owned UEFI target; explicitly select native variable writes
+    # for the retained systemd-boot fallback instead of requiring a loader boot.
+    run('bootctl', '--variables=yes', 'set-timeout', '0')
+    run('bootctl', '--variables=yes', 'set-default', 'arch-blueprint.conf')
     data.update(state='ACTIVE', firmware_entry=existing[0])
     tracked = json.loads((Path(data['backup'])/'before.json').read_text())
     data['deployed'] = {p:sha(Path(p).read_bytes()) if Path(p).exists() else None for p in tracked}
@@ -484,7 +487,7 @@ def rollback():
         else:
             atomic(path, (backup/saved['content']).read_bytes(), saved['mode'])
     for name, command in (('LoaderEntryDefault', 'set-default'), ('LoaderConfigTimeout', 'set-timeout')):
-        run('bootctl', command, data['loader_variables'][name])
+        run('bootctl', '--variables=yes', command, data['loader_variables'][name])
     timeout = re.search(r'^Timeout: ([0-9]+) seconds$', original_efi, re.M)
     if timeout:
         run('efibootmgr', '--timeout', timeout[1])
