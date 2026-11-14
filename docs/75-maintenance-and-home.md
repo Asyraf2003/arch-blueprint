@@ -8,7 +8,7 @@ explicit live-to-canonical maintenance capture. There is no background reconcile
 ## Commands
 
 - `update pc`: discover/capture live operator configuration and scripts, including
-  new non-executable files and nested directories; record every installed package/version; commit and push one
+  new non-executable files and nested/hidden configuration directories; record every installed package/version; commit and push one
   file at a time to main as Asyraf with Liya's Enliani co-author trailer; update
   official packages and AUR/devel through `yay -Syu --devel`; let input/gesture
   native owners apply/verify; recapture the resulting package state.
@@ -83,7 +83,8 @@ boundaries: `~/bin`, `~/.config`, `~/.local/bin`, `~/.local/libexec`, desktop/au
 theme/icon configuration under XDG data, shell/X11 dotfiles, `/etc` and
 `/usr/local`. New files and directories do **not** require source edits or per-file
 registration; non-executable shell companions such as `bash-init.bash` are captured
-with their existing mode. Installed pacman mtree hashes distinguish unchanged
+with their existing mode. Hidden native helper/settings directories retain ordinary
+files; discovery does not turn those provider-owned assets into symlinks. Installed pacman mtree hashes distinguish unchanged
 package defaults from operator changes. New unowned system configuration is
 captured too; fixed read-only sudo discovery handles root-owned directories.
 
