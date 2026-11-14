@@ -133,6 +133,24 @@ successfully, one file per commit with the required author/co-author.
 
 ## Recovery facts and limits
 
+- **Independent Google recovery CLOSED (#395,14Nov):** operator independently
+  downloaded the COMPLETE12Nov kit and entered its off-device passphrase locally;
+  bundled restorer exit0 and operator Restore PASS. Manifest hashes/sizes and
+  SQLite integrity PASS in the new encrypted VM. A fresh native Arch
+  bitwarden-cli2026.2.0 profile authenticated the recovered OLD account against
+  Vaultwarden1.37.4 at the existing canonical image digest; native sync/list/get
+  decrypted a real original item. Client locked and locked state read back.
+  Temporary plaintext recovered login removed after success. Native Rocket TLS
+  with a guest-local trusted cert verified HTTPS; API/identity/vault only loopback.
+  No host vault/key/session or private GitHub login was used by the recovery chain;
+  no item values/IDs/passwords/session keys logged. Private scoped evidence:
+  `~/projects/maintenance/blueprint-fresh-20261114/proof/cloud-kit-inbound.json`,
+  `domain4-data-restore.json`, `domain4-client-complete.json`,
+  `vault-local-tls-proof.json`. Production unchanged; encrypted kit and actual
+  recovered generation retained. This is independent client recovery proof,
+  not fresh workstation parity or second-PC hardware acceptance.
+
+
 - Five original recovery domains were accepted12Nov; this is **not** whole-project
   or fresh-device parity. Ext4 CURRENT/PREVIOUS-GREEN manifests, immutable proofs,
   rollback history and exact prior kernel archive remain preserved. Current source/
@@ -141,8 +159,8 @@ successfully, one file per commit with the required author/co-author.
   passphrase seal and COMPLETE publication PASS. The operator independently saved
   Gmail/password/eight unused Google2FA backup codes/recovery passphrase without
   disclosing them. The restorer is bundled and needs no private GitHub access.
-  It is a **point-in-time snapshot**. Fresh-environment old-vault client login and
-  actual encrypted-item readability remain unverified (#395).
+  It is a **point-in-time snapshot**. Independent fresh client/item proof is now closed above; the kit remains
+  a point-in-time snapshot, not a continuously refreshed mirror.
 - Domain3 Vaultwarden automatic encrypted backups are AI-mode only; manual backup
   stays available. MYPC auto-sync is independent of that policy.
 - Keep `arch-blueprint`, `vault`, `arch-credentials` separate and private. Raw age
@@ -199,16 +217,6 @@ successfully, one file per commit with the required author/co-author.
   This VM cannot certify physical peripherals or second-PC hardware.
 - #394 P1: Secure Boot/sbctl finalization after independent recovery readiness,
   reviewed exact signing/enrollment/PCR7 transition and specific approval.
-- #395 P1: operator downloaded the complete Google kit independently to
-  `~/downloads/20261112T004757Z-7df34631ba1d-20261114T104545Z-1-001.zip`.
-  All six expected files and manifest hashes/sizes/COMPLETE marker PASS. Only
-  that inbound kit was copied into the isolated encrypted target; no host vault
-  data, key or existing credential session was used. Proof:
-  `proof/cloud-kit-inbound.json`. Browser access host is unavailable; operator
-  performed the download using retained off-device access. A local SSH terminal titled
-  `Blueprint — isolated Google recovery` is open for the operator masked
-  passphrase; native age recovery process is confirmed active. Actual restore/
-  old-account client/readable-item proof remains pending. Production server/data remain untouched.
 - #396 P1: compatible second physical PC identity/access and native proof missing;
   adapt host facts rather than copy Zenbook UUIDs/TPM/EDID/security state.
 - #99 optional: Miracast needs an available compatible receiver; no receiver proof.
@@ -218,12 +226,16 @@ All52 historical PRs were reviewed against current main and **closed as
 superseded**, with original body/history retained and explicit current-owner/
 remaining-gate rationale. GitHub now reports0 open PRs. This does not certify
 unperformed acceptance. All62 obsolete Issues were disposed with explicit evidence/remaining-owner
-links; seven active Issues above remain decided and concretely blocked or pending. Boot menu selection stays deferred.
+links; six active Issues above remain decided and concretely blocked or pending. Boot menu selection stays deferred.
 
-NEXT VALID STEP: finish the active masked Google-kit recovery in the VM, then
-prove isolated old-account client/item decryption. Continue native portable package/
-workstation reconstruction and LTS automatic boot on this same target. Publish the
-proven direct-UKI activation fix one file per commit with Asyraf/Enliani attribution.
+NEXT VALID STEP: continue native portable package/workstation reconstruction and
+LTS automatic boot on the SAME VM. Vendor bootstrap is downloading its signed
+release under `blueprint-native-vendor-bootstrap.service`; inspect that unit before
+starting a dependent package transaction. Native Docker/Bitwarden/Xvfb proof tools
+installed successfully. Direct-UKI fix/runbook/regressions are published at65fc96e,
+one file per commit with Asyraf/Enliani attribution; actual guest source is clean
+and matches that revision. Recovery #395 is complete; do not repeat its credential
+entry or client proof.
 Routine isolated guest operations are authorized; physical host boot/security/
 partitions and production cutover stay gated. No physical reboot is needed here.
 Workstation acceptance, physical Secure Boot and second-PC proof remain open;
