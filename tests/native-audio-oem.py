@@ -1,165 +1,111 @@
 #!/usr/bin/env python3
-"""Private PipeWire/WirePlumber graph + synthetic ports; no physical devices.
-
-Native host proof requires UM3406GA (the actual CLI's DMI guard stays enabled).
-Port changes are synthetic pactl events, not hardware jack/BT continuity proof.
-"""
-import importlib.machinery
-import importlib.util
-import json
-import os
+"""Isolated native EasyEffects/PipeWire proof with synthetic audio; no hardware."""
+import importlib.util,json,math,os,shutil,subprocess,sys,tempfile,time,array
 from pathlib import Path
-import shutil
-import signal
-import subprocess
-import sys
-import tempfile
-import time
-
-sys.dont_write_bytecode=True
-ROOT=Path(__file__).resolve().parents[1]
-loader=importlib.machinery.SourceFileLoader('audio',str(ROOT/'desired/host/zenbook/bin/audio'))
-spec=importlib.util.spec_from_loader(loader.name,loader);audio=importlib.util.module_from_spec(spec);loader.exec_module(audio)
-root=Path(tempfile.mkdtemp(prefix='audio-native-policy-'));root.chmod(0o700)
-children=[];env=None;cli=None
-
-def run(*args,ok=True):
-    assert env and env['PIPEWIRE_REMOTE']=='blueprint-oem-policy-proof'
-    r=subprocess.run(args,env=env,text=True,capture_output=True,stdin=subprocess.DEVNULL,timeout=10)
-    if ok and r.returncode:raise AssertionError((args,r.stdout,r.stderr))
-    return r
-
-def spawn(args,log):
-    p=subprocess.Popen(args,env=env,stdin=subprocess.DEVNULL,stdout=(root/log).open('w'),stderr=subprocess.STDOUT)
-    children.append(p);return p
-
-def wait(fn,timeout=8):
-    last=None;end=time.monotonic()+timeout
-    while time.monotonic()<end:
-        try:
-            v=fn()
-            if v:return v
-        except (ValueError,FileNotFoundError,AssertionError) as e:last=e
-        time.sleep(.04)
-    raise AssertionError(f'timeout: {last}')
-
-def graph():return json.loads(run('pw-dump').stdout)
-def nodes():return {audio.props(n).get('node.name'):n for n in graph() if n['type'].endswith(':Node')}
-def links():return [audio.props(n) for n in graph() if n['type'].endswith(':Link')]
-def status():return json.loads((runtime/'arch-blueprint/audio/status.json').read_text())
-def process(pid):return audio.process(pid) is not None
-
-results=[]
+if os.environ.get('BLUEPRINT_AUDIO_PROOF')!='1':
+ bus=Path(tempfile.mkdtemp(prefix='blueprint-audio-bus-'))/'bus.conf'
+ bus.write_text('<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><policy context="default"><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>')
+ os.execvp('dbus-run-session',['dbus-run-session','--config-file='+str(bus),'--','env','BLUEPRINT_AUDIO_PROOF=1',sys.executable,'-B',str(Path(__file__).resolve())])
+ROOT=Path(__file__).resolve().parents[1];HOST=ROOT/'desired/host/zenbook/audio'
+root=Path(tempfile.mkdtemp(prefix='blueprint-ee-proof-'));runtime=root/'runtime';runtime.mkdir(mode=0o700)
+config=root/'config';config.mkdir();data=root/'data/easyeffects';children=[]
+env=dict(os.environ,HOME=str(root),XDG_RUNTIME_DIR=str(runtime),PIPEWIRE_RUNTIME_DIR=str(runtime),
+ PIPEWIRE_REMOTE='blueprint-ee-proof',PULSE_SERVER='unix:'+str(runtime/'private-pulse'),
+ XDG_CONFIG_HOME=str(config),XDG_DATA_HOME=str(root/'data'),XDG_STATE_HOME=str(root/'state'),
+ WIREPLUMBER_CONFIG_DIR=str(config),QT_QPA_PLATFORM='offscreen')
+os.environ.update(env)
+s=importlib.util.spec_from_file_location('eeproof',HOST/'control.py');a=importlib.util.module_from_spec(s);s.loader.exec_module(a)
+def run(*args):
+ r=subprocess.run(args,env=env,text=True,capture_output=True,timeout=10)
+ if r.returncode:raise RuntimeError(str(args)+': '+r.stderr[-800:])
+ return r.stdout
+def spawn(args,name):
+ log=(root/name).open('w');p=subprocess.Popen(args,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT);log.close();children.append(p);return p
+def wait(fn):
+ end=time.monotonic()+12;last=None
+ while time.monotonic()<end:
+  try:
+   value=fn()
+   if value:return value
+  except (OSError,ValueError,RuntimeError) as e:last=e
+  time.sleep(.05)
+ raise RuntimeError('timeout: '+str(last))
+def graph():return json.loads(run('pw-dump'))
+def spa(value):
+ if isinstance(value,dict):return '{ '+' '.join(json.dumps(k)+' = '+spa(v) for k,v in value.items())+' }'
+ if isinstance(value,list):return '[ '+' '.join(spa(v) for v in value)+' ]'
+ return json.dumps(value)
+def props(n):return n.get('info',{}).get('props',{})
+def named():return {props(n).get('node.name'):n for n in graph() if n['type'].endswith(':Node')}
+def reachable(source,target):
+ ns=named()
+ if source not in ns or target not in ns:return False
+ edges={}
+ for n in graph():
+  if n['type'].endswith(':Link'):
+   p=props(n);edges.setdefault(p.get('link.output.node'),set()).add(p.get('link.input.node'))
+ seen=set();todo=[ns[source]['id']]
+ while todo:
+  node=todo.pop()
+  if node==ns[target]['id']:return True
+  if node in seen:continue
+  seen.add(node);todo.extend(edges.get(node,[]))
+ return False
 try:
-    runtime=root/'runtime';runtime.mkdir(mode=0o700)
-    config=root/'config';config.mkdir()
-    state=root/'state';state.mkdir()
-    wrappers=root/'wrappers';wrappers.mkdir()
-    binpath=root/'bin';binpath.mkdir();cli=binpath/'audio'
-    shutil.copyfile(ROOT/'desired/host/zenbook/bin/audio',cli);cli.chmod(0o755)
-    shutil.copytree(ROOT/'desired/host/zenbook/audio',binpath/'.audio',ignore=shutil.ignore_patterns('README.md','reconcile.py','__pycache__'))
-    port=root/'port';port.write_text('analog-output-speaker')
-    # Only pactl's port evidence/events are simulated. Graph, filter/plugin
-    # processes, WP linking, CLI identity/recovery and gain state are native.
-    wrapper=wrappers/'pactl'
-    wrapper.write_text(f'''#!{sys.executable}
-import json,sys,time
-from pathlib import Path
-p=Path({str(port)!r})
-if sys.argv[1:]==['subscribe']:
- last=None
- while True:
-  value=p.read_text()
-  if value!=last:print("Event 'change' on sink #57",flush=True);last=value
-  time.sleep(.03)
-elif sys.argv[1:]==['-f','json','list','sinks']:
- print(json.dumps([dict(name={audio.SINK!r},active_port=p.read_text())]))
-else:sys.exit('test refuses any pactl mutation')
-''');wrapper.chmod(0o755)
-    env=dict(os.environ,PIPEWIRE_RUNTIME_DIR=str(runtime),PIPEWIRE_REMOTE='blueprint-oem-policy-proof',
-             WIREPLUMBER_CONFIG_DIR=str(config),
-             XDG_RUNTIME_DIR=str(runtime),XDG_STATE_HOME=str(state),XDG_CONFIG_HOME=str(config),
-             WIREPLUMBER_DEBUG='3',PATH=str(wrappers)+os.pathsep+os.environ['PATH'])
-    server=json.loads(subprocess.check_output(['spa-json-dump','/usr/share/pipewire/pipewire.conf']))
-    server['context.properties'].update({'core.name':env['PIPEWIRE_REMOTE'],'default.clock.rate':48000})
-    server['context.exec']=[]
-    (config/'server.conf').write_text('\n'.join(k+' = '+audio.spa(v) for k,v in server.items()))
-    daemon=spawn(['pipewire','-c',str(config/'server.conf')],'server.log')
-    wait(lambda:(runtime/env['PIPEWIRE_REMOTE']).exists())
-    wp=Path('/usr/share/wireplumber/wireplumber.conf').read_text()
-    wp+='\nwireplumber.profiles = { proof = { inherits = [ base ] metadata.sm-settings = required metadata.sm-objects = required policy.standard = required hardware.audio = disabled hardware.bluetooth = disabled hardware.video-capture = disabled } }\n'
-    wp+='\ncontext.properties = { remote.name = blueprint-oem-policy-proof }\n'
-    (config/'wireplumber.conf').write_text(wp)
-    policy=spawn(['wireplumber','-c','wireplumber.conf','-p','proof'],'wireplumber.log')
-    wait(lambda:any(n['type'].endswith(':Client') and audio.props(n).get('wireplumber.daemon') in (True,'true') for n in graph()))
-    for name in [audio.SINK,'proof_other_output']:
-        props={'factory.name':'support.null-audio-sink','node.name':name,'node.description':'Synthetic proof only',
-               'media.class':'Audio/Sink','audio.position':['FL','FR'],'object.linger':True,
-               'alsa.components':audio.CODEC+',00100004','priority.session':-20000}
-        run('pw-cli','create-node','adapter',audio.spa(props))
-    wait(lambda:audio.SINK in nodes() and 'proof_other_output' in nodes())
-    before=nodes()[audio.SINK]['info']['params'].get('Props')
-    assert before, 'gain/mute proof requires actual bound Props'
-    assert 'AUDIO=OFF' in run(str(cli)).stdout
-    assert 'ACTIVE' in run(str(cli),'on').stdout
-    pid=json.loads((runtime/'arch-blueprint/audio/owner.json').read_text())['pid']
-    filter_pid=status()['filter_pid'];assert filter_pid and process(filter_pid)
-    run(str(cli),'on');assert status()['filter_pid']==filter_pid
-    results.append('native worker/filter start + repeated ON same owner PASS')
-    # A silent stream targeted to the physical-fixture sink must be intercepted
-    # by the smart filter. No device path exists in this private server.
-    silence=root/'silence.f32';silence.write_bytes(bytes(48000*2*4*20))
-    player=spawn(['pw-cat','--playback','--raw','--rate','48000','--channels','2','--format','f32',
-                  '--target',audio.SINK,'--properties','{ node.name = proof_app }',str(silence)],'player.log')
-    wait(lambda:'proof_app' in nodes())
-    def linked(outname,inname):
-        ns=nodes()
-        return outname in ns and inname in ns and any(l.get('link.output.node')==ns[outname]['id'] and l.get('link.input.node')==ns[inname]['id'] for l in links())
-    wait(lambda:linked('proof_app',audio.INPUT) and linked(audio.OUTPUT,audio.SINK))
-    results.append('native WP app -> DSP -> exact target, no explicit default move PASS')
-    port.write_text('analog-output-headphones')
-    wait(lambda:status()['phase']=='BYPASS' and audio.INPUT not in nodes())
-    wait(lambda:linked('proof_app',audio.SINK))
-    results.append('synthetic headphone port -> DSP gone + app native bypass PASS')
-    port.write_text('analog-output-speaker')
-    wait(lambda:status()['phase']=='ACTIVE' and linked('proof_app',audio.INPUT))
-    assert status()['filter_pid']!=filter_pid
-    results.append('speaker return -> fresh owned filter + app relink PASS')
-    player.terminate();player.wait(timeout=3)
-    other=spawn(['pw-cat','--playback','--raw','--rate','48000','--channels','2','--format','f32',
-                '--target','proof_other_output','--properties','{ node.name = proof_other_app }',str(silence)],'other-player.log')
-    wait(lambda:linked('proof_other_app','proof_other_output'))
-    assert not linked('proof_other_app',audio.INPUT)
-    results.append('other output bypasses speaker DSP PASS')
-    other.terminate();other.wait(timeout=3)
-    assert nodes()[audio.SINK]['info']['params'].get('Props')==before
-    run(str(cli),'off');wait(lambda:audio.INPUT not in nodes() and not process(pid))
-    results.append('OFF removes owned filter; target gain/mute Props unchanged PASS')
-    run(str(cli),'on');pid=json.loads((runtime/'arch-blueprint/audio/owner.json').read_text())['pid']
-    filter_pid=status()['filter_pid'];os.kill(filter_pid,signal.SIGTERM)
-    wait(lambda:not process(pid))
-    assert run(str(cli),ok=False).returncode!=0
-    run(str(cli),'off')
-    results.append('provider exit -> worker failure + honest UNAVAILABLE PASS')
-    run(str(cli),'on');pid=json.loads((runtime/'arch-blueprint/audio/owner.json').read_text())['pid'];filter_pid=status()['filter_pid']
-    os.kill(pid,signal.SIGKILL)
-    wait(lambda:not process(pid) and not process(filter_pid) and audio.INPUT not in nodes())
-    assert run(str(cli),ok=False).returncode!=0
-    run(str(cli),'off')
-    results.append('worker abrupt death -> filter parent-death cleanup PASS')
-    port.write_text('analog-output-headphones')
-    assert 'BYPASS' in run(str(cli),'on').stdout
-    assert audio.INPUT not in nodes()
-    run(str(cli),'off')
-    results.append('initial headphones -> no DSP spawned PASS')
-    (root/'proof.json').write_text(json.dumps(dict(results=results,target_props_before=before,
-        scope='private native graph, synthetic ports; no hardware continuity/voice proof'),indent=2)+'\n')
-    print('\n'.join(results));print('PROOF='+str(root))
+ server=json.loads(run('spa-json-dump','/usr/share/pipewire/pipewire.conf'))
+ server['context.properties'].update({'core.name':'blueprint-ee-proof','default.clock.rate':48000})
+ server['context.exec']=[]
+ # spa-json accepts JSON values after top-level assignment.
+ (config/'server.conf').write_text('\n'.join(k+' = '+spa(v) for k,v in server.items()))
+ daemon=spawn(['pipewire','-c',str(config/'server.conf')],'server.log')
+ wait(lambda:(runtime/'blueprint-ee-proof').exists())
+ wp=Path('/usr/share/wireplumber/wireplumber.conf').read_text()
+ wp+='\nwireplumber.profiles = { proof = { inherits = [ base ] metadata.sm-settings = required metadata.sm-objects = required policy.standard = required hardware.audio = disabled hardware.bluetooth = disabled hardware.video-capture = disabled } }\ncontext.properties = { remote.name = blueprint-ee-proof }\n'
+ (config/'wireplumber.conf').write_text(wp)
+ spawn(['wireplumber','-c','wireplumber.conf','-p','proof'],'wireplumber.log')
+ wait(lambda:any(n['type'].endswith(':Client') and props(n).get('wireplumber.daemon') in (True,'true') for n in graph()))
+ for name,kind in ((a.SINK,'Audio/Sink'),('proof_input','Audio/Source')):
+  run('pw-cli','create-node','adapter',spa({'factory.name':'support.null-audio-sink','node.name':name,
+   'media.class':kind,'audio.position':['FL','FR'],'object.linger':True,'priority.session':1000}))
+ wait(lambda:a.SINK in named() and 'proof_input' in named())
+ for area in ('input','output'):shutil.copytree(HOST/'presets'/area,data/area)
+ shutil.copytree(HOST/'irs',data/'irs')
+ cfg=config/'easyeffects/db/easyeffectsrc';cfg.parent.mkdir(parents=True)
+ cfg.write_text('[Window]\nenableServiceMode=true\nnoWindowAfterStarting=true\noutputAutoloadingUsesFallback=true\noutputAutoloadingFallbackPreset=Blueprint Speaker\ninputAutoloadingUsesFallback=true\ninputAutoloadingFallbackPreset=Blueprint Mic Flat\n[EffectsPipelines]\nprocessAllOutputs=true\nprocessAllInputs=true\noutputInactivityTimerEnable=false\ninputInactivityTimerEnable=false\n')
+ ee=spawn(['easyeffects','--service-mode','--hide-window'],'easyeffects.log')
+ wait(lambda:(runtime/'EasyEffectsServer').exists())
+ for pipeline,preset in [('input','Blueprint Mic ANC'),('output','Blueprint Headphones Spatial')]:
+  a.request('load_preset:'+pipeline+':'+preset,False)
+  wait(lambda:a.request('get_last_loaded_preset:'+pipeline)==preset)
+ wait(lambda:a.request('get_property:output:convolver:0:kernelName')=='Blueprint-KEMAR30')
+ assert a.request('get_property:input:rnnoise:0:enableVad')=='false'
+ assert abs(float(a.request('get_property:input:rnnoise:0:wet'))-20*math.log10(.65))<1e-4
+ samples=array.array('f',(0.003*math.sin(2*math.pi*(440 if c==0 else 880)*i/48000) for i in range(48000*8) for c in (0,1)))
+ tone=root/'tone.f32';tone.write_bytes(samples.tobytes())
+ rendered=root/'rendered.f32'
+ capture=spawn(['pw-cat','--record','--raw','--rate','48000','--channels','2','--format','f32','--target',a.SINK,
+  '--properties','{ stream.capture.sink = true node.name = proof_capture }',str(rendered)],'capture.log')
+ player=spawn(['pw-cat','--playback','--raw','--rate','48000','--channels','2','--format','f32','--target',a.SINK,
+  '--properties','{ node.name = proof_app }',str(tone)],'player.log')
+ wait(lambda:reachable('proof_app','easyeffects_sink') and reachable('easyeffects_sink',a.SINK))
+ wait(lambda:rendered.exists() and rendered.stat().st_size>=48000*2*4)
+ capture.terminate();capture.wait(timeout=3)
+ output=array.array('f');output.frombytes(rendered.read_bytes()[:rendered.stat().st_size//4*4])
+ assert output and all(math.isfinite(v) for v in output)
+ peak=max(map(abs,output));rms=math.sqrt(sum(v*v for v in output)/len(output))
+ assert 0<rms<.1 and peak<.892,(rms,peak)
+ # The kernel was loaded into the actual provider; no adapter mock or physical device.
+ assert ee.poll() is None
+ report={'provider':'EasyEffects 8.3.2 + private PipeWire/WirePlumber','headphones_kernel':'Blueprint-KEMAR30',
+  'input_vad':False,'input_wet':.65,'native_app_to_ee_to_synthetic_sink':True,'personal_audio':False,
+  'rendered_samples':len(output),'finite':True,'rms':rms,'peak':peak,
+  'scope':'synthetic signal and native graph only; listening, real jack/BT continuity and call quality separate'}
+ (root/'proof.json').write_text(json.dumps(report,indent=2)+'\n')
+ print('NATIVE_AUDIO=PASS; true-stereo HRTF loaded; RNNoise settings read back; real EE routing verified')
+ print('PROOF='+str(root/'proof.json'))
 finally:
-    if cli and cli.exists() and env:
-        subprocess.run([str(cli),'off'],env=env,stdin=subprocess.DEVNULL,capture_output=True,timeout=7)
-    for child in reversed(children):
-        if child.poll() is None:
-            child.terminate()
-            try:child.wait(timeout=4)
-            except subprocess.TimeoutExpired:child.kill();child.wait()
+ for p in reversed(children):
+  if p.poll() is None:
+   p.terminate()
+   try:p.wait(timeout=4)
+   except subprocess.TimeoutExpired:p.kill();p.wait()
