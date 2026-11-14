@@ -1,0 +1,15 @@
+{
+  "platform": "UM3406GA",
+  "endpoint": "speaker/internal ALC294 1043:1584",
+  "earphone": "KZ Zenith",
+  "cable": "CCA 784 Core Gold Silver Copper (operator description; no EQ derived)",
+  "bluetooth": "KZ AZ15 (operator corrected model; native paired alias AZ15)",
+  "preset_source_converter": "edfe4e0040cc41b2793581be1922fe79036e4f2c",
+  "eq_measurement_for_zenith": null,
+  "voice_provider": "EasyEffects built-in RNNoise; model standard; VAD off; wet 65%",
+  "user_reports": [
+    "https://github.com/wwmm/easyeffects/issues/2572",
+    "https://github.com/wwmm/easyeffects/issues/5154"
+  ],
+  "notes": "5154 concerns Deep Noise Remover, not proof of an RNNoise defect. No voice quality or end-to-end call certification."
+}
