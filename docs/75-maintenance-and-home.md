@@ -95,7 +95,7 @@ The initial `.cache` inventory was about 12 GiB: Spotify 4 GiB, Brave 1.9 GiB,
 Codex runtimes 1.7 GiB, yay 1.6 GiB, Blueprint model/build inputs 988 MiB, Go build
 717 MiB, Codex UI cache 257 MiB and Chromium 177 MiB. These are point-in-time sizes.
 
-Cleanup removes allowlisted ordinary app/build caches and yay src/pkg build trees.
+Cleanup removes allowlisted ordinary app/build caches, yay src/pkg build trees, and declared Git-ignored downloaded AUR source files. Git-tracked recipes, symlinks, unknown inputs and every .pkg.tar archive stay under their separate retention rules.
 It preserves Codex runtimes/UI cache, Blueprint models/source artifacts, app
 profiles, sessions, documents and all recovery state. Unknown cache entries are
 retained. Never run `rm -rf ~/.cache` or `paccache -k0` as the workstation policy.
