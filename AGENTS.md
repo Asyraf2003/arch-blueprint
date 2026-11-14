@@ -2,7 +2,7 @@
 
 ## Operator maintenance instruction — 14 November 2026
 
-Operator implementation preference: discover installed native/upstream capabilities and usable examples first, inspect real user reports when relevant, and tune only for an observed deficiency. Conversation ANC belongs to the existing AI ecosystem; helpme explains shortcuts only and detailed manuals belong to PERINTAH help.
+Operator implementation preference: discover installed native/upstream capabilities and usable examples first, inspect real user reports when relevant, and tune only for an observed deficiency. Conversation ANC belongs to the existing AI ecosystem; helpme navigates shortcuts and command-help entry points, while detailed explanations belong to PERINTAH help and the command reference. Later operator correction: clean pc should thoroughly clear disposable caches when manually needed while preserving browser login tokens/cookies/site storage, installed runtimes/models and actual recovery archives.
 
 Operator shortcut naming: use Super, Copilot and the physical keyboard labels in user-facing shortcut lists. Hide X11 names such as Super_L, XF86 and Mod3. Copilot's firmware-supplied Super/Shift modifiers are not additional keys the operator must press; show Copilot + letter. Include the standalone Copilot and Super + Copilot actions when configured. Do not invent physical buttons from generic X11 bindings: next/previous/play-pause media keys are absent from the UM3406 keyboard and must be omitted from its helpme list. Check printed legends in the actual model's manual when uncertain.
 
