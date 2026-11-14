@@ -16,6 +16,25 @@ Publication: authenticated **Asyraf2003**, one file per commit/push, with
 `Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>`.
 This supersedes older Liya-publisher wording. Do not rewrite published history.
 
+## Active update pc correction — Issue #398
+
+Operator-selected immediate priority: explicit update pc automatically discovers
+all operator-applied configuration/scripts/package intent in native configuration
+boundaries, including new non-executable files, without per-file enrollment or
+repeated approval. Working live configuration is latest intent; actual credentials,
+profiles, cache and runtime stay outside publication. Existing component aliases
+are preserved; newly discovered files use mirrored home/etc/usr-local paths.
+
+Implementation is in the existing maintenance owner: centralized root discovery,
+pacman mtree default comparison, fixed read-only root discovery, new/nested files,
+mode preservation, observed-deletion receipt and one-file Git publication. Removed
+packages are removed from foreign/provider intent. Native capture now includes
+operator's non-executable bash-init.bash and the source-based bashrc entrypoint;
+no working shell setting was reverted. Source/input validity and real conflicts
+remain explicit, not repeated operator approval gates. Regression and native
+update pc --git-only publication are the current closure proof; do not call done
+before their actual exit0/remote readback.
+
 ## Current proof and closed boundaries
 
 - **Latest physical boot accepted:** running `linux 7.3.4-arch1-1` matches installed
@@ -127,8 +146,10 @@ This supersedes older Liya-publisher wording. Do not rewrite published history.
   installed ASCII-armored Arch keyring was dearmored only into a disposable file.
   ISO booted through UEFI; native TPM firmware/driver/system/libraries, DNS and
   exact disk serial `BPV2FRESH20261114` PASS. New1GiB ESP plus LUKS2/ext4 root
-  created. **ROOT_READY; native pacstrap226-package base installation is live**
-  (current exec session29375; log `proof/install-base.log`). Source frozen at
+  created. **ROOT_READY; base installation was interrupted**. On the current native
+  observation QEMU PID is missing and SSH22293 is refused; vTPM process is still
+  alive. No guest failure cause is inferred. Retain exact disk/NVRAM/vTPM/journal
+  and `proof/install-base.log`; resume this target, never rerun its formatting step. Source frozen at
   `2f4ff464a80125f3fce361fab9694fbc2d6fcdb1` in the readonly shallow Git source;
   do not silently replace it or recreate/format this target. Native ISO lacks Git;
   target Git will clone the source after pacstrap via arch-chroot and verify SHA.
@@ -154,14 +175,12 @@ remaining-gate rationale. GitHub now reports0 open PRs. This does not certify
 unperformed acceptance. All62 obsolete Issues were disposed with explicit evidence/remaining-owner
 links; seven active Issues above remain decided and concretely blocked or pending. Boot menu selection stays deferred.
 
-NEXT VALID STEP: poll the confirmed live native installation for #393; if its
-handle expires, inspect the actual guest pacstrap/pacman and ROOT_READY journal
-before deciding resume. Never rerun the formatting script on this existing GPT.
-After base installation, use the existing native boot owner and portable payload
-owners, repair any actual failures and prove installed encrypted boots. Preserve
-exact disk/NVRAM/vTPM, journal, source identity and private rollback on failure.
-Routine isolated guest install/security/boots are authorized by operator correction
-(AGENTS.md); physical host security/storage and production cutover remain gated.
+NEXT VALID STEP: complete Issue #398 with focused regression and real native
+`update pc --git-only` publication/readback, one file per commit as Asyraf + Liya.
+Then return to #393: current QEMU PID is missing, not a live install; inspect/resume
+its same source-pinned ROOT_READY disk and vTPM without reformatting. Routine
+isolated guest install/security/boots remain authorized; physical host changes
+and production cutover stay gated.
 
 Maintenance npm-inventory failure fix is deployed at ec1efa3: failure list now
 exists before provider calls, preserves prior toolchains and continues independent
