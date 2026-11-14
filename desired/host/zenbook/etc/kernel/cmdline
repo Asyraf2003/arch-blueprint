@@ -1,0 +1,1 @@
+rd.luks.name=0cb4762e-78fc-4242-a1b9-1de1d73964dc=frankenstein-root root=/dev/mapper/frankenstein-root rw rd.luks.options=0cb4762e-78fc-4242-a1b9-1de1d73964dc=tpm2-device=auto
