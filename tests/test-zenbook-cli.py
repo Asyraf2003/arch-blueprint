@@ -361,15 +361,22 @@ class BashHygieneTests(MockEnvironment):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assert_call("git", ["status"])
 
-    def test_helpme_documents_controls_and_preserved_shell_commands(self):
+    def test_helpme_uses_physical_keys_and_collapses_copilot_firmware_modifiers(self):
         config = self.home / ".config/openbox/rc.xml"
         config.parent.mkdir(parents=True)
         shutil.copyfile(BIN.parent / "openbox/rc.xml", config)
+        shutil.copyfile(BIN.parent / "openbox/autostart", config.with_name("autostart"))
         result = subprocess.run([str(BIN / "helpme")], text=True, capture_output=True,
                                 env={**os.environ, "HOME": str(self.home)}, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for text in ("SHORTCUT AKTIF", "F9", "F10", "Mic: matikan/mute"):
+        for text in ("SHORTCUT AKTIF", "F9", "F10", "Mic: matikan/mute",
+                     "Super + Enter", "Super + Copilot", "Copilot + C", "Copilot + A",
+                     "Pilih aplikasi AI", "F1 (speaker bisu)", "F4 (lampu keyboard)",
+                     "F5 (kecerahan −)", "F6 (kecerahan +)"):
             self.assertIn(text, result.stdout)
+        for text in ("Win", "Super_L", "Super_R", "XF86", "Mod3", "F21",
+                     "Super + Shift + Copilot", "GoToDesktop", "MoveResizeTo", "zenbook-shortcut"):
+            self.assertNotIn(text, result.stdout)
         self.assertNotIn("MANUAL PERINTAH", result.stdout)
         self.assertNotIn("vol --help", result.stdout)
 
