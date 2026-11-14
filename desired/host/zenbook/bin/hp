@@ -22,6 +22,16 @@ TITLE = 'HP Android'
 class Unavailable(Exception): pass
 
 
+def _canonical_entry(value, name=None):
+    """Accept only this source or its exact managed legacy entry point."""
+    source = Path(__file__).resolve()
+    if name is not None:
+        source = source.with_name(name)
+    entry = Path.home() / 'bin' / source.name
+    return value == str(source) or (value == str(entry) and entry.is_symlink()
+                                   and entry.resolve() == source)
+
+
 def identity(pid):
     try:
         path = Path('/proc')/str(int(pid))
@@ -39,7 +49,7 @@ def alive(record):
 
 def owner(record):
     argv = record.get('argv', [])
-    return (alive(record) and len(argv) == 5 and argv[1:3] == [SCRIPT, '_worker']
+    return (alive(record) and len(argv) == 5 and _canonical_entry(argv[1]) and argv[2] == '_worker'
             and re.fullmatch('[0-9a-f]{32}', str(record.get('token', '')))
             and argv[4] == record['token'])
 
@@ -234,7 +244,7 @@ def run(args):
         provider = 'kdeconnect-app' if args == ['hub'] else 'kdeconnect-sms'
         if not shutil.which(provider): raise Unavailable('KDE Connect belum tersedia dari Blueprint.')
         return subprocess.run([provider], check=False).returncode
-    if args in (['--help'], ['-h']): usage(); return 0
+    if args in (['--help'], ['-h'], ['help']): usage(); return 0
     if args not in ([], ['on'], ['off']): usage(); return 2
     value = os.environ.get('XDG_RUNTIME_DIR', '')
     if not value.startswith('/'): raise Unavailable('XDG_RUNTIME_DIR tidak tersedia.')
