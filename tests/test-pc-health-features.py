@@ -37,7 +37,7 @@ else:
         print('not a status');raise SystemExit(0)
     values={'kbd':'KBD=AUTO level=0 cahaya=50 lux','malam':'MALAM=AUTO',
             'baca':'BACA=OFF','fokus':'FOKUS=ON','audio':'AUDIO=ON / BYPASS',
-            'hotspot':'HOTSPOT=OFF','hp':'HP=OFF','cast':'CAST=OFF','ocr':'OCR=READY (MANUAL; CPU; eng+ind)','vram':'VRAM_SETTING=2 (1024 MiB)\\nVRAM_ACTIVE=1024 MiB'}
+            'hotspot':'HOTSPOT=OFF','hp':'HP=OFF','hp-wireless':'HP_WIRELESS=OFF','cast':'CAST=OFF','ocr':'OCR=READY (MANUAL; CPU; eng+ind)','vram':'VRAM_SETTING=2 (1024 MiB)\\nVRAM_ACTIVE=1024 MiB'}
     print(values[name])
 '''
 
@@ -46,7 +46,7 @@ class FeatureStatus(unittest.TestCase):
     def run_health(self, broken='', malformed=''):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);bin_dir=root/'bin';bin_dir.mkdir()
-            for name in ['systemctl','nmcli','bluetoothctl','busctl','sudo','bat','ai','kbd','malam','baca','fokus','audio','hotspot','vram','hp','ocr','cast']:
+            for name in ['systemctl','nmcli','bluetoothctl','busctl','sudo','bat','ai','kbd','malam','baca','fokus','audio','hotspot','vram','hp','hp-wireless','ocr','cast']:
                 p=bin_dir/name;p.write_text(STUB);p.chmod(0o755)
             cfg=root/'.config/arch-blueprint';cfg.mkdir(parents=True)
             (cfg/'power-idle.conf').write_text('OFF_MINUTES=3\nSUSPEND_MINUTES=30\n')
@@ -63,7 +63,7 @@ class FeatureStatus(unittest.TestCase):
         for text in ['Lampu keyboard : AUTO level=0','Warna hangat : AUTO',
                      'Fokus : MANUAL | ON','Tuning / Flat : EasyEffects | ON / BYPASS',
                      'Mic AI sendiri : ANC RINGAN | OFF','Mic AI lawan bicara : ANC RINGAN | OFF','Kamera AI : saat dipakai | ON (CPU; IDLE)',
-                     'Kontak mata kamera : MANUAL | OFF','Bingkai kamera : MANUAL | OFF','Teks audio : MANUAL | OFF','Layar HP : MANUAL | OFF','Layar nirkabel : MANUAL | OFF',
+                     'Kontak mata kamera : MANUAL | OFF','Bingkai kamera : MANUAL | OFF','Teks audio : MANUAL | OFF','Layar HP USB : MANUAL | OFF','Layar HP Wi-Fi : MANUAL | OFF','Layar nirkabel : MANUAL | OFF',
                      'OCR : saat dipanggil | READY (MANUAL; CPU; eng+ind)',
                      'Wi-Fi : MANUAL | ON','Bluetooth : MANUAL | OFF']:
             self.assertIn(text,r.stdout)
