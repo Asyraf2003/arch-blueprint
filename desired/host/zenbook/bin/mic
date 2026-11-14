@@ -5,6 +5,9 @@ usage() {
     echo 'Usage: mic [0..100 | mute | unmute | status]'
     echo '       mic ai [on|off|status]  Mic AI untuk mic sendiri dan suara lawan (ANC digital adaptif ringan).'
     echo 'F9=mute, F10=unmute; tidak mengubah pilihan Audio AI/Flat.'
+    echo 'Contoh: mic 50 mengatur gain input terpilih; mic mute dan mic unmute aman diulang.'
+    echo 'Tanpa argumen: status. mic ai on mengaktifkan ANC percakapan, mic ai off memulihkannya.'
+    echo 'Tuning speaker/headset dan spatial memiliki kontrol sendiri: audio help.'
 }
 
 if [[ ${1:-} == ai ]]; then
