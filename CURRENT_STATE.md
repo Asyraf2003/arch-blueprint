@@ -1,5 +1,14 @@
 # CURRENT_STATE — Personal Arch v2
 
+## Copilot and readable maintenance repair — 14 November 2026
+
+- Operator reopened keyboard reliability and info/clean presentation after the earlier delivery. Prior H/G dispatcher checks did not prove actual Copilot letter routing; the old engineering-closure statement below is superseded by this follow-up.
+- Root cause verified on real X11/Openbox: upstream Copilot key type selects level2 under its firmware Shift+Super. The old first-level-only F23 mapping produced no Mod3 state, so letter bindings never fired. The session owner now maps all levels to a genuine modifier, subscribes to XKB map/new-keyboard events, repairs layout resets after modifiers are released, and runs under native user systemd restart supervision. Removed the duplicate legacy Super observer. Busy feature actions now wait instead of silently dropping a second shortcut.
+- Native private-display proof PASS: all14 configured Copilot letters over3 cycles,2 layout resets (one while Super was held), normal Super, standalone Copilot and Super+Copilot exactly once;48 expected actions. Actual desktop proof PASS: service crash/restart and two injected firmware Copilot+G chords toggled the existing Drive timer OFF/ON, restored initial ON and left PC mode unchanged. Physical key timing still awaits the operator's normal-use check; no unrelated live feature was toggled.
+- Readable info deployed/tested: Indonesian battery/RAM/storage/CPU/service summary first, raw technical details below, additive JSON preserved. Native battery80%, AC connected at its80% limit, full capacity67.0/75.0Wh (89.3%); no invented battery duration while not discharging. Native system/user failed services0/0.
+- Readable clean deployed/tested: successful deletion ends with allocated cache before/after, reduction, free space, retained recovery and rebuild effect. Native cleanup reclaimed13.2MiB; installed/CURRENT/PREVIOUS-GREEN archives and private/runtime/model state retained. Unit regressions3 presentation,10 maintenance,7 cleanup,8 shortcut/queue and21 CLI PASS. Native proof logs remain private outside Git.
+- Publication/CI: final one-file main publication and current-source recovery capture pending at this checkpoint; no package upgrade, reboot or automatic GREEN attestation in this repair.
+
 ## Delivered workstation maintenance — 14 November 2026 (operator acceptance pending)
 
 - GOAL: complete update pc/info pc/clean pc, compact home, single canonical Blueprint main, explicit capture of approved current intent, native package maintenance, recovery-safe cleanup and one-file main publication as authenticated Asyraf with Enliani/Liya co-author. User wants one final manual acceptance batch after implementation and technical testing.
