@@ -10,7 +10,7 @@ action=${1-status}
 
 case "$action" in
     status) args=(-d amdgpu_bl1 info) ;;
-    -h|--help) usage; exit 0 ;;
+    -h|--help|help) usage; exit 0 ;;
     *)
         # This percentage is the driver's backlight range, not measured nits.
         [[ $action =~ ^[0-9]{1,3}$ ]] || { usage >&2; exit 2; }
