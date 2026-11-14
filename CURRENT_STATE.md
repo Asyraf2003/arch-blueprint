@@ -231,7 +231,13 @@ successfully, one file per commit with the required author/co-author.
   installing the native manifest; explicit kwallet preserves the accepted secrets
   provider, rather than the fresh resolver's unrelated chipass default. No failed
   install is treated as GREEN. Eight foreign/AUR repos cloned as operator, exact
-  revisions recorded; PKGBUILD review/build remains pending. This VM cannot
+  revisions recorded. All eight PKGBUILDs/install/launcher files were reviewed;
+  three matching public AUR archives (440MiB) were verified/reused. Source
+  checksum prefetch for the remaining providers is active under
+  `blueprint-reviewed-aur-source-prefetch`. The upstream python-dlib CUDA split
+  switch is disabled for this AMD/CPU target; exact revision/one-flag change is
+  recorded in `proof/python-dlib-cpu-build-intent.json` and the canonical package
+  runbook. No NVIDIA/CUDA provider is part of the accepted baseline. This VM cannot
   certify physical peripherals or second-PC hardware.
 - #394 P1: Secure Boot/sbctl finalization after independent recovery readiness,
   reviewed exact signing/enrollment/PCR7 transition and specific approval.
@@ -261,6 +267,10 @@ the whole project is NOT GREEN.
 Maintenance npm-inventory failure fix is deployed at ec1efa3: failure list now
 exists before provider calls, preserves prior toolchains and continues independent
 unit capture. New regression49ee263 and all11 maintenance cases PASS.
+
+Latest native guest CI43651986888 atbf60c3f PASS, including operator regressions,
+17 boot reconstruction safety fixtures and real tmpfs/PAM/UID/nft integration.
+Older validation below is scoped evidence, not a competing active checkpoint.
 
 Recent relevant validation:13 VPN,8 shortcut,4 Domain4,11 maintenance,4 native
 entry,22 CLI,13 recovery-generation cases PASS; package/provider coverage PASS;
