@@ -37,6 +37,14 @@ class Upgrade(unittest.TestCase):
         self.assertIn('echo ready',changed)
         self.assertEqual(u.desired_openbox(changed),changed)
 
+    def test_additional_body_help_copy_still_refuses_unknown_drift(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source=Path(temp)/'wifi'
+            source.write_text(u.SRC_WIFI.read_text()+'\n# wifi portal [open|skip]\n')
+            with patch.object(u,'SRC_WIFI',source):
+                with self.assertRaisesRegex(RuntimeError,'unexpected portal help definition'):
+                    u.old_wifi_source()
+
     def test_noncanonical_openbox_hook_is_rejected(self):
         original=u.ANCHOR+'systemctl --user start blueprint-wifi-portal.service\n'
         with self.assertRaisesRegex(RuntimeError,'unknown portal hook'):
