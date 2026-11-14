@@ -3,6 +3,9 @@ set -euo pipefail
 
 usage() {
     echo 'Usage: vol [0..100 | mute | unmute | status]'
+    echo 'Volume perangkat keluaran yang sedang dipilih: vol 50, vol mute, vol unmute.'
+    echo 'Tanpa argumen: status. Mengubah angka volume mempertahankan status mute.'
+    echo 'Tombol: F1 bisu/bunyi, F2 turun, F3 naik. Tuning/spatial: audio help.'
 }
 
 (( $# <= 1 )) || { usage >&2; exit 2; }
