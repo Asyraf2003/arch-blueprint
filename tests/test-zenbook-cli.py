@@ -368,9 +368,10 @@ class BashHygieneTests(MockEnvironment):
         result = subprocess.run([str(BIN / "helpme")], text=True, capture_output=True,
                                 env={**os.environ, "HOME": str(self.home)}, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for text in ("vol --help", "mic --help", "light --help", "update pc", "info pc", "clean pc", "SHORTCUT AKTIF"):
+        for text in ("SHORTCUT AKTIF", "F9", "F10", "Mic: matikan/mute"):
             self.assertIn(text, result.stdout)
-        self.assertNotIn("bukan pengukuran nits", result.stdout)
+        self.assertNotIn("MANUAL PERINTAH", result.stdout)
+        self.assertNotIn("vol --help", result.stdout)
 
 
 
