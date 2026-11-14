@@ -49,7 +49,7 @@ class Routing(unittest.TestCase):
         for target, value in [('command', self.command), ('graph', self.graph),
                               ('process_identity', self.identity), ('BASE', base), ('PLUGIN', plugin)]:
             p = patch.object(ai, target, value); p.start(); self.addCleanup(p.stop)
-        for p in [patch.dict(os.environ, XDG_RUNTIME_DIR=str(self.root), XDG_STATE_HOME=str(self.root)),
+        for p in [patch.dict(os.environ, HOME=str(self.root), XDG_RUNTIME_DIR=str(self.root), XDG_STATE_HOME=str(self.root)),
                   patch.object(ai.subprocess, 'Popen', self.start),
                   patch.object(ai.os, 'kill', self.kill)]:
             p.start(); self.addCleanup(p.stop)
@@ -228,11 +228,42 @@ class Routing(unittest.TestCase):
             self.invoke('on')
         self.assertFalse(any(call[:2] == ('pw-cli', 'set-param') for call in self.calls[before:]))
 
-    def test_config_sets_zero_extra_lookahead_and_preserves_voice_threshold(self):
+    def test_config_sets_soft_anc_without_hard_vad_gate(self):
         config = ai.filter_config(RAW)
         self.assertIn('"Retroactive VAD Grace (ms)" = 0.0', config)
         self.assertIn('"VAD Grace Period (ms)" = 150.0', config)
-        self.assertIn('"VAD Threshold (%)" = 50.0', config)
+        self.assertIn('"VAD Threshold (%)" = 0.0', config)
+        self.assertIn('"Dry Mix" = 0.35', config)
+
+    def test_refresh_does_not_enable_off_mic(self):
+        self.assertIn('AI_MIC=OFF',self.invoke('refresh'))
+        self.assertFalse(self.running)
+        self.assertEqual(self.starts,0)
+
+    def test_explicit_mute_unmute_cover_physical_and_ai_without_restarting(self):
+        self.invoke('on')
+        for action, expected in [('mute',True),('mute',True),('unmute',False),('unmute',False)]:
+            self.invoke(action)
+            self.assertEqual(self.sources[RAW]['mute'],expected)
+            self.assertEqual(self.sources[ai.SOURCE]['mute'],expected)
+        self.assertEqual(self.starts,1)
+        self.assertEqual(self.sources[RAW]['volume'],{'L': {'value': 17990}})
+
+    def test_float32_dry_mix_readback_is_accepted_without_rewriting(self):
+        self.invoke('on')
+        self.controls['rnnoise:Dry Mix']=0.3499999940395355
+        self.calls.clear()
+        self.invoke('refresh')
+        self.assertFalse(any(call[:2]==('pw-cli','set-param') for call in self.calls))
+
+    def test_unmute_refuses_interrupted_setup_or_reused_pinned_input(self):
+        self.invoke('on');record=self.record();record['ready']=False
+        receipt=self.root/'arch-blueprint/ai-mic/owner.json'
+        receipt.write_text(json.dumps(record))
+        with self.assertRaisesRegex(ai.Unavailable,'belum selesai'):self.invoke('unmute')
+        record['ready']=True;record.pop('follow');receipt.write_text(json.dumps(record))
+        self.raw_serial=999
+        with self.assertRaisesRegex(ai.Unavailable,'identitas'):self.invoke('unmute')
 
     def test_lost_provider_recovery_mutes_before_restoring_default(self):
         self.invoke('on'); self.kill()
