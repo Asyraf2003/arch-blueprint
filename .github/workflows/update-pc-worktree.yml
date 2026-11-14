@@ -12,6 +12,7 @@ on:
       - "tests/test-zenbook-cli.py"
       - "tests/test-hp-wireless-discovery.py"
       - "tests/test-proton-shortcut.py"
+      - "tests/test-pc-health-features.py"
       - "desired/host/zenbook/recovery/generations.py"
       - "scripts/finish-pc-maintenance.sh"
       - "scripts/migrate-vaultwarden-home.py"
@@ -29,6 +30,7 @@ on:
       - "tests/test-zenbook-cli.py"
       - "tests/test-hp-wireless-discovery.py"
       - "tests/test-proton-shortcut.py"
+      - "tests/test-pc-health-features.py"
       - "desired/host/zenbook/recovery/generations.py"
       - "scripts/finish-pc-maintenance.sh"
       - "scripts/migrate-vaultwarden-home.py"
@@ -57,3 +59,4 @@ jobs:
           python3 -B tests/test-home-layout.py
           python3 -B tests/test-hp-wireless-discovery.py
           python3 -B tests/test-proton-shortcut.py
+          python3 -B tests/test-pc-health-features.py
