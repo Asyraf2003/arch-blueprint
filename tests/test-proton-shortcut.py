@@ -5,6 +5,9 @@ import io
 from pathlib import Path
 import runpy
 import unittest
+import tempfile
+import threading
+import time
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
@@ -97,6 +100,22 @@ class ProtonShortcutTests(unittest.TestCase):
                 TOGGLE('sync')
             self.assertEqual(state['on'],not initially_on)
             self.assertEqual(len(events),3)
+
+    def test_busy_action_is_queued_instead_of_discarding_the_next_shortcut(self):
+        entered=threading.Event();release=threading.Event();actions=[];errors=[]
+        def toggle(domain):
+            actions.append(domain)
+            if domain=='baca':entered.set();release.wait(3)
+        def invoke(domain):
+            try:MODULE['run']([domain])
+            except Exception as e:errors.append(str(e))
+        with tempfile.TemporaryDirectory() as temp, patch.dict(TOGGLE.__globals__,
+                root=lambda:Path(temp),toggle=toggle,notify=lambda _:None):
+            first=threading.Thread(target=invoke,args=('baca',));second=threading.Thread(target=invoke,args=('fokus',))
+            first.start();self.assertTrue(entered.wait(2));second.start();time.sleep(.05)
+            self.assertTrue(second.is_alive())
+            release.set();first.join(3);second.join(3)
+        self.assertEqual(errors,[]);self.assertEqual(actions,['baca','fokus'])
 
 
 if __name__ == '__main__':
