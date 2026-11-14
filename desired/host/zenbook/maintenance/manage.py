@@ -5,6 +5,7 @@ import ast
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import fcntl
+import gzip
 import hashlib
 import importlib.util
 import json
@@ -46,6 +47,180 @@ STATIC = {
     'desired/host/zenbook/dunst/dunstrc': '.config/dunst/dunstrc',
     'desired/host/zenbook/xdg/user-dirs.dirs': '.config/user-dirs.dirs',
 }
+# Discover by native directory boundaries, never by registering individual files.
+# Existing STATIC/capture-map entries are destination aliases for established owners.
+SYSTEM_ROOT = Path('/')
+HOME_TREES = (
+    ('bin', 'desired/host/zenbook/bin'),
+    ('.config', 'desired/host/zenbook/home/.config'),
+    ('.local/bin', 'desired/host/zenbook/home/.local/bin'),
+    ('.local/libexec', 'desired/host/zenbook/home/.local/libexec'),
+    ('.local/share/applications', 'desired/host/zenbook/home/.local/share/applications'),
+    ('.local/share/easyeffects', 'desired/host/zenbook/home/.local/share/easyeffects'),
+    ('.local/share/themes', 'desired/host/zenbook/home/.local/share/themes'),
+    ('.local/share/icons', 'desired/host/zenbook/home/.local/share/icons'),
+)
+SYSTEM_TREES = (('etc', 'desired/host/zenbook/etc'),
+                ('usr/local', 'desired/host/zenbook/usr-local'))
+PRIVATE_PARTS = {'secrets', 'credentials', 'keyrings', 'gnupg', '.ssh', '.aws',
+                 'rclone', 'wireguard', 'system-connections', 'kdeconnect', 'pulse',
+                 'proton', 'bitwarden cli', 'vaultwarden', 'pki', 'ssl', 'private'}
+RUNTIME_PARTS = {'__pycache__', 'cache', 'caches', 'logs', 'log', 'history', 'sessions',
+                 'session storage', 'local storage', 'indexeddb', 'service worker',
+                 'node_modules', '.git', 'gpucache', 'crash reports', 'browsermetrics',
+                 'telemetry', 'workspace', 'users'}
+PRIVATE_FILES = {'shadow', 'gshadow', 'passwd', 'opasswd', 'group', 'machine-id', '.xauthority',
+                 'cookie', 'cookies', 'login data', 'web data', 'trusted_devices',
+                 'install.json', '.updated', '.pwd.lock', 'subuid', 'subgid', 'hostid', 'hostnqn',
+                 '.netrc', '.git-credentials', '.gitcookies', '.pgpass', '.pypirc'}
+PRIVATE_SUFFIXES = {'.env', '.pem', '.key', '.p12', '.pfx', '.kdbx', '.cred'}
+RUNTIME_SUFFIXES = {'.lock', '.log', '.sqlite', '.sqlite3', '.db', '.pyc', '.pma', '.pid',
+                    '.swp', '.swo', '.bak', '.part', '.journal', '.old', '.so', '.cache', '.pacnew', '.pacsave'}
+GENERATED_PREFIXES = ('etc/howdy/models', 'etc/ca-certificates/extracted',
+                      'etc/ca-certificates/trust-source', 'etc/resolv.conf', 'etc/printcap')
+ASSET_SUFFIXES = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.ico', '.ttf', '.otf', '.woff', '.woff2', '.irs'}
+SECRET_PATTERN = re.compile(r'(?:gh[pousr]_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{25,}|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)')
+SECRET_FIELD = re.compile(r'(?im)^\s*["\']?(?:[a-z0-9_]*_)?(?:password|passwd|secret|api_key|access_token|refresh_token|oauth_token|client_secret|private_key)["\']?\s*[:=]\s*["\']?([^\n,}]+)')
+
+
+def private_or_runtime(relative):
+    parts = [part.lower() for part in Path(relative).parts]
+    name = parts[-1] if parts else ''
+    return (any(part in PRIVATE_PARTS or part in RUNTIME_PARTS for part in parts)
+            or name.rstrip('-') in PRIVATE_FILES or name.startswith(('.env', '.private-', '.bash_history', '.zsh_history'))
+            or re.search(r'(?:^|[-_.])(?:credentials?|secrets?|tokens?)(?:$|[-_.])', name)
+            or any(str(relative).startswith(prefix) for prefix in GENERATED_PREFIXES)
+            or Path(name).suffix in PRIVATE_SUFFIXES | RUNTIME_SUFFIXES
+            or name.endswith(('~', '-wal', '-shm', '-journal')) or '.bak' in name or '-backup' in name
+            or any(part.startswith('.') and part not in ('.config', '.local', '.share')
+                   for part in parts[:-1]))
+
+
+def has_secret(content):
+    if SECRET_PATTERN.search(content):
+        return True
+    if re.search(r'https?://[^\s/:@]+:[^\s/@]+@', content):
+        return True
+    try:
+        document = json.loads(content)
+    except (ValueError, TypeError):
+        document = None
+    def secret_value(value):
+        if isinstance(value, dict):
+            return any((re.fullmatch(r'(?:.*_)?(?:password|passwd|secret|token|api_key|access_token|refresh_token|oauth_token|client_secret|private_key)', key.lower())
+                        and isinstance(item, str) and item and not item.startswith(('$', '%', '<')))
+                       or secret_value(item) for key, item in value.items())
+        return isinstance(value, list) and any(secret_value(item) for item in value)
+    if secret_value(document):
+        return True
+    if re.search(r'''(?im)^\s*\$[^\n]*\[["'][^"']*(?:secret|password|token)["']\]\s*=\s*["'][^"']+''', content):
+        return True
+    for match in SECRET_FIELD.finditer(content):
+        value = match[1].strip().strip('"\' ;')
+        # References and empty/template fields are configuration, not secret values.
+        if value and not value.startswith(('$', '%', '<', '{', 'os.', 'self.', 'None', 'null', 'false', '#')):
+            return True
+    return False
+
+
+def walk_configuration(root):
+    if not root.is_dir() or root.is_symlink():
+        return
+    for directory, folders, files in os.walk(root, followlinks=False):
+        base = Path(directory)
+        # Browser/Electron profile stores are native private state, not settings trees.
+        profile = any((base / name).exists() for name in ('Cookies', 'Local State', 'Login Data', 'Users'))
+        folders[:] = sorted(name for name in folders if not profile
+                            and not private_or_runtime((base / name).relative_to(root))
+                            and not (base / name).is_symlink())
+        if profile:
+            continue
+        for name in sorted(files):
+            path = base / name
+            if not private_or_runtime(path.relative_to(root)) and (path.is_file() or path.is_symlink()):
+                yield path
+
+
+def package_configuration_hashes():
+    """Reuse pacman's installed file metadata; no re-audit or package-owner subprocess per file."""
+    hashes = {}
+    database = SYSTEM_ROOT / 'var/lib/pacman/local'
+    for mtree in database.glob('*/mtree'):
+        with gzip.open(mtree, 'rt', errors='replace') as stream:
+            for line in stream:
+                if not line.startswith(('./etc/', './usr/local/')):
+                    continue
+                name = re.sub(r'\\([0-7]{3})', lambda m: chr(int(m[1], 8)), line.split(' ', 1)[0][2:])
+                match = re.search(r'\bsha256digest=([0-9a-f]{64})', line)
+                if match:
+                    hashes[name] = match[1]
+    return hashes
+
+
+def capture_aliases():
+    aliases = dict(maps())
+    registry = REPO / 'desired/host/zenbook/maintenance/capture-map.json'
+    if registry.is_file():
+        aliases.update(json.loads(registry.read_text()))
+    return aliases
+
+
+def read_configuration(path):
+    try:
+        return path.read_bytes()
+    except PermissionError:
+        if SYSTEM_ROOT != Path('/') or not any(path.is_relative_to(SYSTEM_ROOT / root) for root, _ in SYSTEM_TREES):
+            raise
+        result = subprocess.run(['sudo', '-n', 'cat', '--', str(path)], capture_output=True)
+        if result.returncode:
+            raise Refused('cannot read system configuration: ' + str(path))
+        return result.stdout
+
+
+def configuration_pairs():
+    aliases = capture_aliases()
+    reverse = {str(HOME / live) if not Path(live).is_absolute() else str(SYSTEM_ROOT / live.lstrip('/')): canonical
+               for canonical, live in aliases.items()}
+    pairs = {canonical: HOME / live if not Path(live).is_absolute() else SYSTEM_ROOT / live.lstrip('/')
+             for canonical, live in aliases.items()}
+    def add(path, canonical):
+        if path.is_symlink():
+            resolved = path.resolve()
+            if resolved.is_relative_to(REPO) and resolved.is_file():
+                canonical = str(resolved.relative_to(REPO))
+            elif str(path) not in reverse:
+                return  # Native provider links/runtimes retain their lifecycle owner.
+        pairs[reverse.get(str(path), canonical)] = path
+    for live_root, canonical_root in HOME_TREES:
+        for path in walk_configuration(HOME / live_root):
+            add(path, canonical_root + '/' + str(path.relative_to(HOME / live_root)))
+    # Native shell/X11 dotfiles are configuration; histories/security identities are not.
+    for path in sorted(HOME.glob('.*')):
+        if path.is_file() and not private_or_runtime(path.name) and (path.name.endswith(('rc', 'profile', '.conf'))
+                or path.name in ('.gitconfig', '.Xresources', '.xinitrc', '.inputrc')):
+            add(path, 'desired/host/zenbook/home/' + path.name)
+    stock = package_configuration_hashes()
+    privileged = None
+    if SYSTEM_ROOT == Path('/') and os.geteuid() != 0:
+        privileged = [Path(name) for name in json.loads(run(
+            ['sudo', '-n', '/usr/bin/python3', Path(__file__).resolve(), '_discover-system']).stdout)]
+    for live_root, canonical_root in SYSTEM_TREES:
+        root = SYSTEM_ROOT / live_root
+        paths = (path for path in privileged if path.is_relative_to(root)) if privileged is not None else walk_configuration(root)
+        for path in paths:
+            if private_or_runtime(path.relative_to(SYSTEM_ROOT)):
+                continue
+            if path.is_symlink():
+                add(path, canonical_root + '/' + str(path.relative_to(root)))
+                continue
+            relative = str(path.relative_to(SYSTEM_ROOT))
+            if str(path) not in reverse and relative in stock:
+                if hashlib.sha256(read_configuration(path)).hexdigest() == stock[relative]:
+                    continue
+            add(path, canonical_root + '/' + str(path.relative_to(root)))
+    return dict(sorted(pairs.items()))
+
+
 # Models, installed runtimes, recovery evidence and application profiles are not disposable.
 CACHES = ('thumbnails', 'mesa_shader_cache', 'mesa_shader_cache_db', 'radv_builtin_shaders',
           'go-build', 'composer', 'matplotlib', 'nvim', 'spotify', 'npm',
@@ -90,11 +265,12 @@ def locked():
 
 
 def maps():
-    result = dict(STATIC)
-    for path in sorted((REPO / 'desired/host/zenbook/bin').iterdir()):
-        if path.is_file() and not path.name.startswith('.'):
-            result[str(path.relative_to(REPO))] = ('.local/bin/' if path.name in
-                                                    ('ds', 'secure-launch') else 'bin/') + path.name
+    result = {source: live for source, live in STATIC.items() if (REPO / source).is_file()}
+    for path in sorted((REPO / 'desired/host/zenbook/bin').rglob('*')):
+        if path.is_file() and not private_or_runtime(path.relative_to(REPO / 'desired/host/zenbook/bin')):
+            relative = str(path.relative_to(REPO / 'desired/host/zenbook/bin'))
+            result[str(path.relative_to(REPO))] = ('.local/bin/' if relative in
+                                                    ('ds', 'secure-launch') else 'bin/') + relative
     for source in (REPO/'desired/host/zenbook/audio/presets').rglob('*.json'):
         result[str(source.relative_to(REPO))]='.local/share/easyeffects/'+str(source.relative_to(REPO/'desired/host/zenbook/audio/presets'))
     return result
@@ -113,18 +289,22 @@ def registered_audio_ir(path):
     return True
 
 
-def validate(path):
+def validate(path, content=None):
     if registered_audio_ir(path):
         return
+    if path.suffix.lower() in ASSET_SUFFIXES:
+        return
     try:
-        content = path.read_text()
+        content = path.read_text() if content is None else content
     except UnicodeDecodeError as exc:
         raise Refused('unclassified binary input: ' + str(path)) from exc
-    if content.startswith('#!') and 'python' in content.splitlines()[0]:
+    if path.suffix == '.py' or (content.startswith('#!') and 'python' in content.splitlines()[0]):
         ast.parse(content, filename=str(path))
-    elif content.startswith('#!') and ('bash' in content.splitlines()[0] or
-                                       content.splitlines()[0].endswith('/sh')):
-        run(['bash', '-n', path])
+    elif path.suffix in ('.bash', '.sh') or (content.startswith('#!') and ('bash' in content.splitlines()[0] or
+                                       content.splitlines()[0].endswith('/sh'))):
+        result = subprocess.run(['bash', '-n'], input=content, text=True, capture_output=True)
+        if result.returncode:
+            raise Refused('invalid shell syntax: ' + str(path))
     elif path.suffix == '.json':
         json.loads(content)
     elif path.suffix == '.xml':
@@ -160,7 +340,8 @@ def capture_native_state():
     provider_file = target.parent / 'providers.json'
     providers = json.loads(provider_file.read_text())
     aur_names = {line.strip() for line in (target.parent / 'foreign.txt').read_text().splitlines()
-                 if line.strip() and not line.startswith('#')}
+                 if line.strip() and not line.startswith('#')} & set(snapshot['explicit']) & set(snapshot['foreign'])
+    providers = {name: value for name, value in providers.items() if name in snapshot['packages']}
     for name in snapshot['foreign']:
         cache = HOME / '.cache/yay' / name
         if not (cache / '.git').exists() or cache.is_symlink():
@@ -176,42 +357,6 @@ def capture_native_state():
                     aur_names.add(name)
     provider_file.write_text(json.dumps(providers, indent=2, sort_keys=True) + '\n')
     (target.parent / 'foreign.txt').write_text('\n'.join(sorted(aur_names)) + '\n')
-    # /etc intent already has explicit component owners. Capture those exact files,
-    # but let their native installer materialize them (never symlink /etc wholesale).
-    etc_root = REPO / 'desired/host/zenbook/etc'
-    for canonical in sorted(etc_root.rglob('*')):
-        if canonical.is_file() and not canonical.is_symlink():
-            live = Path('/etc') / canonical.relative_to(etc_root)
-            if live.is_file() and not live.is_symlink():
-                try:
-                    validate(live)
-                    if canonical.read_bytes() != live.read_bytes():
-                        canonical.write_bytes(live.read_bytes())
-                except PermissionError:
-                    failures.append('etc:' + str(canonical.relative_to(etc_root)))
-    # Additional non-secret mappings may be registered as capabilities are added.
-    registry = REPO / 'desired/host/zenbook/maintenance/capture-map.json'
-    for canonical, live_relative in json.loads(registry.read_text()).items():
-        if not canonical.startswith('desired/') or '..' in Path(canonical).parts:
-            raise Refused('invalid capture registry source')
-        live = HOME / live_relative if not live_relative.startswith('/') else Path(live_relative)
-        target = REPO / canonical
-        if (canonical.startswith('desired/host/zenbook/vaultwarden/vaultwarden-backup')
-                and (HOME / 'vaultwarden-data').exists()
-                and not (HOME / 'projects/infrastructure/vaultwarden/data').exists()):
-            failures.append('vault-data-migration-pending')
-            continue  # Do not overwrite the approved new destination with the old live path.
-        if live.is_symlink():
-            if live.resolve() != target.resolve():
-                raise Refused('unclassified capture link: ' + str(live))
-        elif live.is_file():
-            try:
-                validate(live)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                if not target.exists() or target.read_bytes() != live.read_bytes():
-                    shutil.copy2(live, target)
-            except PermissionError:
-                failures.append('unreadable:' + live_relative)
     for scope, options in (('system', []), ('user', ['--user'])):
         result = run(['systemctl', *options, 'list-unit-files', '--state=enabled', '--no-legend', '--no-pager'],
                      check=False)
@@ -263,43 +408,73 @@ def deploy_links():
 
 
 def capture_live():
-    """Only the explicit source/style boundary; never import secrets or runtime directories."""
-    mapping = maps()
-    for path in (HOME / 'bin').iterdir():
-        if path.name.startswith('.') or path.name == '__pycache__' or path.name.endswith(('~', '.bak', '.swp')):
-            continue
-        if path.is_dir():
-            raise Refused('unclassified visible directory in bin: ' + path.name)
-        if not path.is_file() or not os.access(path, os.X_OK):
-            raise Refused('unclassified non-executable bin entry: ' + path.name)
-        mapping.setdefault('desired/host/zenbook/bin/' + path.name, 'bin/' + path.name)
-    # Saved native presets are operator intent. Generated fallback copies are
-    # rebuilt from audio policy and never become a second source of truth.
-    for pipeline in ('input', 'output'):
-        live_root = HOME / '.local/share/easyeffects' / pipeline
-        for path in sorted(live_root.glob('*.json')):
-            if path.name in ('Blueprint Input Fallback.json', 'Blueprint Output Fallback.json'):
-                continue
-            value = json.loads(path.read_text())
-            if pipeline not in value or not isinstance(value[pipeline].get('plugins_order'), list):
-                raise Refused('unclassified EasyEffects preset: ' + path.name)
-            mapping.setdefault('desired/host/zenbook/audio/presets/' + pipeline + '/' + path.name,
-                               '.local/share/easyeffects/' + pipeline + '/' + path.name)
-    for canonical, target in mapping.items():
-        src, live = REPO / canonical, HOME / target
-        if live.is_symlink():
-            if live.resolve() != src.resolve():
-                raise Refused('old/foreign link requires review: ' + str(live))
-            continue
+    """Explicit live intent wins; discover new native configuration without registration."""
+    failures, excluded, captured = [], 0, {}
+    for canonical, live in configuration_pairs().items():
+        if not canonical.startswith('desired/') or '..' in Path(canonical).parts:
+            raise Refused('invalid capture destination')
+        source = REPO / canonical
         if not live.exists():
-            continue  # New canonical file is deployed after a successful Git sync.
-        if not live.is_file():
-            raise Refused('not a regular live file: ' + str(live))
-        validate(live)
-        if not src.exists() or src.read_bytes() != live.read_bytes():
-            src.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(live, src)
-            print('CAPTURED=' + canonical)
+            continue
+        if live.is_symlink() and live.resolve() != source.resolve():
+            raise Refused('foreign link conflicts with canonical destination: ' + str(live))
+        try:
+            if private_or_runtime(str(live.relative_to(HOME)) if live.is_relative_to(HOME)
+                                  else str(live.relative_to(SYSTEM_ROOT))):
+                excluded += 1
+                continue
+            data = read_configuration(live)
+            try:
+                content = data.decode('utf-8')
+            except UnicodeDecodeError:
+                if live.suffix.lower() not in ASSET_SUFFIXES:
+                    excluded += 1
+                    continue
+            else:
+                if has_secret(content):
+                    excluded += 1
+                    continue
+                validate(live, content)
+            mode = stat.S_IMODE(live.stat().st_mode)
+            if source != live.resolve() and (not source.exists() or source.read_bytes() != data
+                    or stat.S_IMODE(source.stat().st_mode) != mode):
+                if source.is_symlink():
+                    raise Refused('canonical destination is a foreign link: ' + canonical)
+                source.parent.mkdir(parents=True, exist_ok=True)
+                fd, temporary = tempfile.mkstemp(prefix='.' + source.name, dir=source.parent)
+                try:
+                    with os.fdopen(fd, 'wb') as stream:
+                        stream.write(data)
+                        os.fchmod(stream.fileno(), mode)
+                    os.replace(temporary, source)
+                finally:
+                    Path(temporary).unlink(missing_ok=True)
+                print('CAPTURED=' + canonical)
+            captured[canonical] = str(live)
+        except (OSError, ValueError, SyntaxError, subprocess.SubprocessError, Refused) as exc:
+            failures.append(str(live) + ': ' + type(exc).__name__ + ': ' + str(exc))
+    if failures:
+        raise Refused('capture failed; live files preserved: ' + '; '.join(failures))
+    receipt = STATE / 'configuration-capture.json'
+    previous = json.loads(receipt.read_text()) if receipt.is_file() else {}
+    for canonical, live_name in previous.items():
+        live = Path(live_name)
+        source = REPO / canonical
+        if (canonical not in captured and not live.exists() and not live.is_symlink()
+                and canonical.startswith('desired/') and '..' not in Path(canonical).parts
+                and source.is_file() and not source.is_symlink()):
+            source.unlink()
+            print('CAPTURED_DELETE=' + canonical)
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix='.configuration-capture-', dir=receipt.parent)
+    try:
+        with os.fdopen(fd, 'w') as stream:
+            stream.write(json.dumps(captured, indent=2, sort_keys=True) + '\n')
+        os.replace(temporary, receipt)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+    print('CONFIGURATION_DISCOVERY=PASS files=' + str(len(captured)) + ' private_runtime_excluded=' + str(excluded))
+    return captured
 
 
 def changed_files():
@@ -314,12 +489,15 @@ def changed_files():
         if path not in maps() and not path.startswith(('desired/', 'scripts/', 'tests/', 'pilot/', 'docs/', '.github/')) and path not in (
                 'CURRENT_STATE.md', 'AGENTS.md', 'PROJECT_DOCTRINE.md', 'README.md'):
             raise Refused('unclassified repository change: ' + path)
-        if any(part.startswith('.') and part != '.github' for part in Path(path).parts) or any(
+        if private_or_runtime(Path(path).relative_to('desired/host/zenbook/home') if path.startswith('desired/host/zenbook/home/') else path) or any(
                 part in ('data', 'secrets', 'credentials', '__pycache__') for part in Path(path).parts):
             raise Refused('private/runtime path cannot be auto-published: ' + path)
         if (REPO / path).is_file():
             validate(REPO / path)
-            if not registered_audio_ir(REPO / path) and re.search(r'(?:gh[pousr]_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{25,}|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)',
+            if path.startswith(('desired/host/zenbook/home/', 'desired/host/zenbook/etc/', 'desired/host/zenbook/usr-local/')) and has_secret((REPO / path).read_text(errors='replace')):
+                print('SKIPPED_PRIVATE=' + path)
+                continue
+            if (REPO / path).suffix.lower() not in ASSET_SUFFIXES and SECRET_PATTERN.search(
                          (REPO / path).read_text()):
                 raise Refused('possible secret; review before publication: ' + path)
         if Path(path).suffix in ('.env', '.pem', '.key', '.sqlite', '.sqlite3'):
@@ -336,7 +514,8 @@ def synchronize():
     capture_live()
     coverage = capture_native_state()
     paths = changed_files()
-    git('diff', '--check')
+    # Native configuration may intentionally contain whitespace significant to
+    # its owner. Syntax validation applies; Git whitespace style is not an intent gate.
     # Inspect the remote before committing; never reset, rebase or force-push.
     git('fetch', 'origin', 'main', timeout=120)
     before = git('rev-parse', 'HEAD').stdout.strip()
@@ -854,6 +1033,7 @@ def update(args):
         print('BLUEPRINT_SYNC=PARTIAL: ' + str(exc), file=sys.stderr)
         failures.append('blueprint')
     if args.git_only:
+        print('UPDATE_PC_GIT_ONLY=' + ('PARTIAL' if failures else 'PASS'))
         return 1 if failures else 0
     provider = REPO / 'desired/host/zenbook/recovery/generations.py'
     run(['python3', provider, '--repo', REPO, 'capture', '--before-update'], capture=False)
@@ -905,6 +1085,12 @@ def update(args):
 
 def main(argv=None):
     argv=list(sys.argv[1:] if argv is None else argv)
+    if argv == ['_discover-system']:
+        # Fixed read-only discovery; no private file contents or native mutations.
+        print(json.dumps([str(path) for root, _ in SYSTEM_TREES
+                          for path in walk_configuration(SYSTEM_ROOT / root)
+                          if not private_or_runtime(path.relative_to(SYSTEM_ROOT))]))
+        return 0
     if len(argv)==2 and argv[1]=='help':argv[1]='--help'
     parser = argparse.ArgumentParser(prog='pc-maintenance', description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
