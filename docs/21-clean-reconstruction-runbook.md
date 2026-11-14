@@ -322,9 +322,12 @@ its timer still polls Drive, and Openbox applies saved sync mode on startx.
 Follow:
 - `docs/15-ai-coding-provider-ownership.md`.
 
-Reinstall Codex from its official standalone provider and re-authenticate.
-
-Claude is an accepted capability but had no live local installation at baseline; install/authenticate from its provider when materializing that capability.
+Restore the active NVM/Node/global npm versions from `packages/toolchains.json`,
+including the recorded Codex package, then verify the actual login-shell provider
+and re-authenticate when needed. The old standalone-only instruction is historical.
+Current Claude Desktop/Antigravity intent comes from the current foreign/provider
+manifests; do not infer a new Claude Code installation from an older capability
+label. See the provider ownership document for the current distinction.
 
 ### Gate 11 — Projects and local data
 
