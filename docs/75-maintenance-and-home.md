@@ -28,6 +28,9 @@ explicit live-to-canonical maintenance capture. There is no background reconcile
   hidden: the list shows Copilot + letter, Copilot alone and Super + Copilot.
   Laptop key legends follow the [ASUS UM3406GA E26502 manual, p40](https://dlcdnets.asus.com/pub/ASUS/nb/UM3406GA/0409_E26502_UM3406GA_A.pdf),
   with the operator's explicit F9 mute / F10 unmute override.
+  Generic external-keyboard next/previous/play-pause bindings are omitted because
+  the built-in UM3406 keyboard has no dedicated buttons for them. PrtSc is a
+  separate printed key on the manual's keyboard diagram (p15).
 
 Git failure does not silently disable package maintenance: it is reported as
 PARTIAL, while the recovery capture must succeed before package changes. No
