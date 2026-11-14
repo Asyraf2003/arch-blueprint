@@ -1,5 +1,7 @@
 # Package Reconstruction Classification
 
+Current operator override, 14 November 2026: explicit `update pc` capture preserves the installed workstation, including the signed OpenAI repository's `chatgpt-bin` currently installed and used. `packages/native.txt` records explicit packages from configured pacman sync repositories, including this separately configured vendor; it does not mean every package comes from Arch core/extra. The vendor configuration is captured in `desired/host/zenbook/etc/pacman.d/openai-chatgpt.conf`, with required trusted package/database signatures. On a fresh installation, use the official OpenAI repository/trust bootstrap before resolving this package. The retired AUR `chatgpt-desktop`, historical installation commands and retired Openbox hotkeys remain excluded. The 10 October retirement record is historical; it is not a command to uninstall the current application during maintenance.
+
 Status: GREEN/CLOSED for package reconstruction intent and install contract; end-to-end proof remains the clean reconstruction.
 
 ## Authority
