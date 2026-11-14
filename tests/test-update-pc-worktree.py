@@ -121,14 +121,19 @@ class Maintenance(unittest.TestCase):
         self.assertEqual([tuple(map(str,c.args[0])) for c in run.call_args_list],[
             (str(self.home/'bin/ai'),'mic','refresh'),
             (str(self.home/'bin/ai'),'speaker','refresh'),
-            (str(self.home/'bin/audio'),'refresh'),('openbox','--reconfigure')])
+            (str(self.home/'bin/audio'),'refresh'),
+            (str(self.home/'bin/copilot-mode-watch'),'--setup'),
+            ('systemctl','--user','import-environment','DISPLAY'),
+            ('systemctl','--user','daemon-reload'),
+            ('systemctl','--user','restart','blueprint-copilot.service'),
+            ('openbox','--reconfigure')])
 
     def test_user_refresh_collects_failures_and_continues(self):
         with patch.object(m,'run',side_effect=[OSError('blocked'),subprocess.CompletedProcess([],1),
-                subprocess.CompletedProcess([],0),subprocess.CompletedProcess([],0)]) as run, \
+                *[subprocess.CompletedProcess([],0) for _ in range(6)]]) as run, \
                 patch.dict(os.environ,DISPLAY=':99'):
             self.assertEqual(m.refresh_features(),['ai:mic','ai:speaker'])
-        self.assertEqual(run.call_count,4)
+        self.assertEqual(run.call_count,8)
 
     def test_recovery_tracks_source_published_after_package_update(self):
         revision = ['initial']
