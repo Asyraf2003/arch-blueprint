@@ -59,7 +59,12 @@ systemctl --user restart "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 &
 if [ -x "$HOME/bin/copilot-mode-watch" ]; then
   copilot_log="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/copilot-super-mode-pilot.log"
   mkdir -p -- "$(dirname -- "$copilot_log")"
-  "$HOME/bin/copilot-mode-watch" >>"$copilot_log" 2>&1 &
+  if [ -f "$HOME/.config/systemd/user/blueprint-copilot.service" ]; then
+    systemctl --user reset-failed blueprint-copilot.service >/dev/null 2>&1 || true
+    systemctl --user start blueprint-copilot.service
+  else
+    "$HOME/bin/copilot-mode-watch" >>"$copilot_log" 2>&1 &
+  fi
 fi
 # END arch-blueprint Copilot persistent X11 startup
 
