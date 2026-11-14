@@ -10,14 +10,14 @@ lastLoadedOutputPreset=Blueprint Speaker
 
 [StreamInputs]
 inputDevice=alsa_input.pci-0000_63_00.6.analog-stereo
-mostUsedPresets=Blueprint Mic Flat,Blueprint Mic ANC,Blueprint Input Fallback
-usedPresets=Blueprint Input Fallback:3,Blueprint Mic Flat:48,Blueprint Mic ANC:3
+mostUsedPresets=Blueprint Mic Flat,Blueprint Input Fallback,Blueprint Mic ANC
+usedPresets=Blueprint Input Fallback:7,Blueprint Mic Flat:67,Blueprint Mic ANC:5
 
 [StreamOutputs]
-mostUsedPresets=Blueprint Speaker,Blueprint Output Fallback,Blueprint Speaker ANC
+mostUsedPresets=Blueprint Speaker,Blueprint Output Fallback,Blueprint Headphones Spatial,Blueprint Speaker ANC
 outputDevice=alsa_output.pci-0000_63_00.6.analog-stereo
 plugins=convolver#0,equalizer#0,equalizer#1,autogain#0,multiband_compressor#1,limiter#0
-usedPresets=Blueprint Output Fallback:3,Blueprint Speaker:50,Blueprint Speaker ANC:1
+usedPresets=Blueprint Output Fallback:7,Blueprint Speaker:67,Blueprint Speaker ANC:3,Blueprint Headphones Spatial:4
 
 [Window]
 enableServiceMode=true
@@ -26,4 +26,3 @@ inputAutoloadingUsesFallback=true
 noWindowAfterStarting=true
 outputAutoloadingFallbackPreset=Blueprint Output Fallback
 outputAutoloadingUsesFallback=true
-
