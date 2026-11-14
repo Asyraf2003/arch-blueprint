@@ -47,6 +47,11 @@ evidence. A fresh resolver's virtual dependency such as `org.freedesktop.secrets
 does not establish a requested credential-store feature. Report that concrete
 dependency choice before selecting an apparently unused feature. Preserve other
 accepted applications until the operator decides an actual removal conflict.
+The15November decision preserves KDE Connect/KMag/CopyQ with KWallet only as a
+non-active package dependency. Keep `desired/host/zenbook/home/.config/kwalletrc`
+materialized before first use. Where needed, native `pacman --asdeps` supplies the
+required library package without promoting it to an explicit feature or enabling
+the wallet/secret-service subsystem.
 
 ## Signed OpenAI package
 
