@@ -1,12 +1,12 @@
 {
   "antigravity": {
-    "captured_commit": "4c20588bf19ae01d3d80a6c287045e86eef75daf",
+    "captured_commit": "1fd36ea60439b1b789407487e3d2b5ecc412dc07",
     "kind": "aur",
     "observed_package_version": "2.31.0-1",
     "source": "https://aur.archlinux.org/antigravity.git"
   },
   "brave-bin": {
-    "captured_commit": "62caba7bf015ce1c53986cfab86b177625743fb4",
+    "captured_commit": "e1ee9e0fafa3a8783745fa582570d0165cca04ad",
     "kind": "aur",
     "observed_package_version": "1:1.99.56-1",
     "source": "https://aur.archlinux.org/brave-bin.git"
@@ -20,7 +20,7 @@
     "signature_policy": "Required DatabaseRequired TrustedOnly"
   },
   "claude-desktop": {
-    "captured_commit": "a31772fc7a7869fd1d28e8d525aa507ae0da5c3a",
+    "captured_commit": "a9fbe98930a96b59f3bf164b6cd51f53a68af04c",
     "kind": "aur",
     "observed_package_version": "5.11492.0-1",
     "source": "https://aur.archlinux.org/claude-desktop.git"
