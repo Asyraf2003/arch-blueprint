@@ -49,3 +49,5 @@ jobs:
           python3 -B tests/test-audio-ai-modes.py
           python3 -B tests/test-zenbook-osd.py
           python3 -B tests/test-home-layout.py
+          python3 -B tests/test-hp-wireless-discovery.py
+          python3 -B tests/test-proton-shortcut.py
