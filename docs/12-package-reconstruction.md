@@ -38,6 +38,14 @@ If an existing package/provider is newer or belongs to another owner, preserve
 it and resolve that actual conflict. Do not silently downgrade, install excluded
 historical residue, or infer removal permission from orphan status.
 
+On this AMD/CPU baseline, the `python-dlib` AUR recipe's native switches need
+`_build_cpu=1` and `_build_cuda=0` before makepkg. The reviewed recipe otherwise
+builds both CPU and NVIDIA CUDA split packages and pulls the CUDA toolchain.
+Use its existing CPU-only switch; this baseline does not request `python-dlib-cuda`.
+Record the reviewed AUR revision and this local build setting with reconstruction
+evidence. Select the already-accepted KWallet provider if a fresh resolver asks
+for `org.freedesktop.secrets`, preserving the current credential-owner decision.
+
 ## Signed OpenAI package
 
 The current operator retains vendor `chatgpt-bin`. Its canonical configuration is
