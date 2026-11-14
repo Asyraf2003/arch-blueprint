@@ -1,0 +1,8 @@
+[KSecretD]
+Enabled=false
+
+[Wallet]
+Enabled=false
+
+[org.freedesktop.secrets]
+apiEnabled=false
