@@ -2,7 +2,7 @@
 """X11 key-state watcher for genuine Super+Copilot on ASUS UM3406GA.
 
 Copilot firmware produces Shift+Super+keycode 201. The key must use the
-XKB modifier symbol Hyper_L on every level. The upstream key type selects
+same F23 symbol on every level and places it in Mod3. The upstream type selects
 level 2 under firmware Shift+Super, so changing only level 1 leaves it inert. Physical Super held before that
 is distinguished by onset time. Rapid genuine chord falls back to checking
 for physical Super after the Copilot firmware releases Shift+F23.
@@ -120,7 +120,7 @@ class XKeys:
     def mapping(self):
         count=C.c_int()
         symbols=self.lib.XGetKeyboardMapping(self.handle,F23,1,C.byref(count))
-        try: symbol_ok=bool(symbols and count.value >= 2 and all(symbols[i]==self.lib.XStringToKeysym(b'Hyper_L') for i in range(2)))
+        try: symbol_ok=bool(symbols and count.value >= 2 and all(symbols[i]==self.lib.XStringToKeysym(b'F23') for i in range(2)))
         finally:
             if symbols:self.lib.XFree(symbols)
         mapping=self.lib.XGetModifierMapping(self.handle)
@@ -135,7 +135,7 @@ class XKeys:
         ready,modifiers=self.mapping()
         if ready:return True
         if self.down() & (modifiers|{F23}):return False
-        result=subprocess.run(['xmodmap','-e','keycode 201 = Hyper_L Hyper_L Hyper_L Hyper_L','-e','add mod3 = Hyper_L'],
+        result=subprocess.run(['xmodmap','-e','keycode 201 = F23 F23 F23 F23','-e','add mod3 = F23'],
                               capture_output=True,text=True,timeout=10)
         if result.returncode:raise RuntimeError('pemetaan Copilot gagal: '+result.stderr.strip()[:200])
         if not self.mapping()[0]:raise RuntimeError('pemetaan Copilot belum sesuai setelah diperbaiki')
