@@ -18,10 +18,7 @@ LAPTOP = {'F21': 'F1 (speaker bisu)', 'XF86AudioMute': 'F1 (speaker bisu)',
           'XF86KbdBrightnessDown': 'F4 (lampu keyboard)',
           'XF86MonBrightnessDown': 'F5 (kecerahan −)',
           'XF86MonBrightnessUp': 'F6 (kecerahan +)',
-          'XF86Display': 'F7', 'XF86AudioMicMute': 'F9',
-          'XF86AudioNext': 'Tombol lagu berikutnya',
-          'XF86AudioPrev': 'Tombol lagu sebelumnya',
-          'XF86AudioPlay': 'Tombol putar / jeda', 'XF86AudioPause': 'Tombol putar / jeda'}
+          'XF86Display': 'F7', 'XF86AudioMicMute': 'F9'}
 FEATURES = {'kamera': 'Kamera AI', 'audio': 'Mic AI: saya + lawan bicara',
             'teks': 'Teks audio', 'wallpaper': 'Wallpaper', 'bluetooth': 'Bluetooth',
             'baca': 'Mode baca', 'sync': 'Drive Sync', 'hp': 'Layar HP',
@@ -120,6 +117,10 @@ def main():
         label = '; '.join(dict.fromkeys(actions))
         raw = binding.get('key', '')
         for alias in raw.split():
+            # Generic external-keyboard media bindings are not physical UM3406
+            # keys. Show only mapped built-in legends, never invented buttons.
+            if alias.startswith('XF86') and alias not in LAPTOP:
+                continue
             key = key_label(alias)
             if (key, label) in seen:
                 continue
