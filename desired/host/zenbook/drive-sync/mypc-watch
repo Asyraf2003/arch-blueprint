@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Recursive local events accelerate uploads; the timer still discovers Drive edits.
 set -euo pipefail
+watch_output=$("$HOME/.local/bin/mypc-sync" watch-paths)
+[[ -n $watch_output ]]
+mapfile -t watch_paths <<< "$watch_output"
 inotifywait --monitor --recursive --quiet --format '%e' \
     --event close_write,create,delete,moved_to,moved_from \
-    -- "$HOME/media" "$HOME/music" "$HOME/pictures" "$HOME/documents" \
-       "$HOME/videos" "$HOME/downloads" "$HOME/templates" |
+    -- "${watch_paths[@]}" |
 while IFS= read -r event; do
     # Read events without logging file names; combine a short burst of edits.
     while IFS= read -r -t 5 event; do :; done
