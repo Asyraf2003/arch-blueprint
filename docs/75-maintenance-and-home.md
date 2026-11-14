@@ -91,6 +91,18 @@ run `scripts/bootstrap-main-maintenance.sh` after its canonical user files are
 materialized to establish the links. `scripts/audit-workstation-capture.py` reports
 provider/version/archive/manager gaps without changing the machine.
 
+The native package manifest includes Avahi and kernel-modules-hook. The finishing
+helper enables package-owned Avahi discovery and old-module cleanup at boot.
+Avahi restored native ADB mDNS discovery on this host. The module hook retains the
+running kernel's modules across future upgrades; the new kernel activates on a
+voluntary reboot. Normal update captures native enablement and preserves feature
+choices rather than silently changing OFF selections.
+
+MYPC keeps its seven remote IDs with music/pictures/videos under media and
+templates under documents. Parent pairs exclude these independent child pairs;
+the original accepted listings and histories remain available. See
+`docs/16-drive-sync-reconstruction.md`. Both native dry-run and real sync passed7/7.
+
 The goal is reconstruction of current accepted behavior from Blueprint plus its
 private recovery inputs. Exact reproduction is not certified by an update: test
 a fresh environment, restore private inputs through the existing encrypted
@@ -157,7 +169,9 @@ provenance are in `desired/host/zenbook/audio/README.md` and script `--help`.
 After delivery, check all items together:
 
 1. `update pc --check`, `info pc --features`, and `clean pc --preview`.
-2. `helpme` navigation, existing Copilot shortcuts and new F9/F10 behavior.
+2. Copilot + H/G and F9/F10 behavior; broader helpme explanations are deferred at
+   the operator's request. H needs reachable LAN and Wireless debugging permitted
+   on the phone; native mDNS follows the bound phone's changed IP/connection port.
 3. Speaker/headset `audio ai` versus `audio flat` at the same comfortable volume;
    connect the jack or AZ15 and run `audio refresh` for its first registration.
 4. `mic ai on` during a call: own and received voice with mild background noise;
