@@ -33,6 +33,18 @@ def relocate(home):
         if (old.stat().st_dev,old.stat().st_ino)!=before:raise RuntimeError('native identity differs')
         print(name+'=MOVED_SAME_INODE')
     (root/'.gitignore').write_text('*\n')
+    # Preserve the existing shared skill after the AI repository's reviewed move.
+    skill=home/'.agents/skills/objective-evaluation'
+    target=home/'projects/ai/ai-thinking/skills/objective-evaluation'
+    previous=home/'projects/ai-thinking/skills/objective-evaluation'
+    if target.is_dir() and (not skill.exists() or skill.is_symlink()):
+        if skill.is_symlink() and os.readlink(skill) not in (str(previous),str(target)):
+            return  # An unrelated operator-selected skill is not ours to repoint.
+        skill.parent.mkdir(parents=True,exist_ok=True)
+        temporary=skill.with_name('.objective-evaluation.link')
+        if temporary.exists() or temporary.is_symlink():raise RuntimeError('skill staging link already exists')
+        temporary.symlink_to(target);os.replace(temporary,skill)
+        print('objective-evaluation=CANONICAL_AI_PROJECT')
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__);parser.parse_args()
