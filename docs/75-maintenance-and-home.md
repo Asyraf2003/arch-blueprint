@@ -14,6 +14,7 @@ explicit live-to-canonical maintenance capture. There is no background reconcile
   native owners apply/verify; recapture the resulting package state.
 - `update pc --check`: read-only branch and managed-link check.
 - `update pc --git-only`: capture/publish configuration without a package update.
+- `update pc --features-only`: refresh active owned Mic AI/Audio AI and reload Openbox keys, without package/Git writes. OFF effects remain OFF.
 - `update pc --journal-days N`: also retain only the last N days of journal logs; optional, never the default.
 - `info pc`: current hardware, storage, memory, packages, services, links and recovery.
   `--full` includes all package names and native feature status; `--json` exports
@@ -21,8 +22,8 @@ explicit live-to-canonical maintenance capture. There is no background reconcile
   unavailable probes are reported explicitly, never treated as healthy.
 - `clean pc`: preview the fixed cleanup policy and ask before deleting.
   `--preview` never deletes; `--yes` applies without prompting.
-- `helpme`: navigation to actual Openbox shortcuts and `SCRIPT --help`.
-  `helpme shortcuts`, `helpme commands`, `helpme pc` narrow the list.
+- `helpme`: explanations of actual Openbox shortcuts only.
+  `helpme shortcuts` lists the same active shortcut map. Detailed explanations live in each command help.
 
 Git failure does not silently disable package maintenance: it is reported as
 PARTIAL, while the recovery capture must succeed before package changes. No
@@ -45,7 +46,7 @@ A GitHub co-author trailer records attribution; a badge is not guaranteed.
 | `bin` | Stable command entry points linked individually to canonical source; hidden runtime assets are excluded from Git capture |
 | `.config` | Native application configuration and private authentication; only registered non-secret files are captured |
 | `.local/share`, `.local/state` | Native app installations, durable application/runtime/recovery state |
-| `.codex`, `.claude`, `.gemini`, `.agents` | Native AI agent configuration, sessions, credentials and skills; retain vendor paths |
+| `projects/.tools` | Private native Codex/Claude/Gemini-Antigravity/agents/Android state; HOME names are compatibility aliases, not copied into Git |
 | `.ssh`, `.aws`, `.android`, `.Xauthority` | Native security/device identities; retain native paths and privacy |
 | `.cache` | Disposable caches plus explicitly classified installed runtimes/model source artifacts |
 | `.npm` | Compatibility link to `.cache/npm`; cache roots are recreated after cleaning |
@@ -114,16 +115,43 @@ Run as the owner from the actual host terminal:
 bash ~/projects/arch-blueprint/scripts/finish-pc-maintenance.sh
 ```
 
-The host step verifies sudo, user systemd and GitHub HTTPS before changing live
-services. It stops Vaultwarden writers, moves data, updates private env paths and
+The host step verifies user systemd and GitHub HTTPS, runs the isolated native
+audio proof and refreshes active effects/keys, then obtains sudo before changing
+root services. It stops Vaultwarden writers, moves data, updates private env paths and
 system units, recreates the same Compose project, verifies mount and health, and
 restores the previous backup activation policy. Failure attempts rollback and
 retains its private backup; success deletes that temporary migration backup.
-It then runs update, cleanup and current reporting. No Drive resync or key changes.
+It then runs update, cleanup and current reporting. Independent audio/migration
+failures are collected and reported PARTIAL; task backups remain until every
+stage succeeds. No Drive resync or key changes.
 
 Native deployment checkpoint: the sandbox completed the user-writable moves,
-65 canonical links and cleanup of8,153,509,888 bytes. Only the Vault data path
-remains at its old home location until the host finishing step can stop its
-writers. Six matching yay package archives were retained. The historical
+76 canonical links (including EasyEffects presets and audio intent) and cleanup of8,153,509,888 bytes. Only the Vault data path
+was moved to projects/infrastructure/vaultwarden/data after stopping its writers; mount and health checks passed. Six matching yay package archives were retained. The historical
 recovery GREEN flag is reported together with current source/package matching;
 it is never reused as proof of this changed live generation.
+
+## Audio and one manual check batch
+
+The reviewed [w11 audio reference](https://github.com/Asyraf2003/w11/blob/main/docs/05-dolby-audio.md)
+distinguishes Dolby playback and ASUS capture/receive noise cancellation.
+`audio on` selects OEM-derived speaker tuning, or optional KEMAR true-stereo HRTF
+on recognized stereo headsets; `audio flat` removes tuning/spatial. Native EasyEffects
+owns playback and device/route autoload; operator choices are in audio/audio-settings.json.
+`ai audio on/off` independently controls soft conversation ANC for the outgoing
+microphone and received audio. F9 always mutes, F10 always unmutes. Details and
+provenance are in `desired/host/zenbook/audio/README.md` and script `--help`.
+
+After the single host finishing command, check all items together:
+
+1. `update pc --check`, `info pc --features`, and `clean pc --preview`.
+2. `helpme` navigation, existing Copilot shortcuts and new F9/F10 behavior.
+3. Speaker/headset `audio ai` versus `audio flat` at the same comfortable volume.
+4. `mic ai on` during a call: own and received voice with mild background noise;
+   F9 twice stays muted, F10 twice stays unmuted. `mic ai off` restores native input.
+5. Vaultwarden health and the simplified home after the data migration.
+
+Only failed items need to be reported. Native source/DSP tests do not certify
+subjective audio quality, licensed Atmos rendering or fresh-machine parity.
+
+Developer state relocation uses scripts/relocate-development-home.py and atomic same-filesystem exchange, retaining inode identity. A Codex CLI launched from HOME defaults to projects while retaining HOME access; launching inside a project preserves that working directory. Native security/config/cache top-level folders remain native.
