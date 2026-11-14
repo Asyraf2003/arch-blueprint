@@ -140,6 +140,39 @@ def has_secret(content, path=None):
     return False
 
 
+def publishable_configuration(path, data):
+    """Separate literal credentials from mixed settings without changing the live file."""
+    try:
+        content = data.decode('utf-8')
+    except UnicodeDecodeError:
+        return data if path.suffix.lower() in ASSET_SUFFIXES else None
+    if not has_secret(content, path):
+        return data
+    if path.suffix == '.json':
+        try:
+            value = json.loads(content)
+        except ValueError:
+            return None
+        def settings(item):
+            if isinstance(item, dict):
+                return {key: settings(value) for key, value in item.items()
+                        if not (re.fullmatch(r'(?:.*_)?(?:password|passwd|secret|token|api_key|access_token|refresh_token|oauth_token|client_secret|private_key)', key.lower())
+                                and isinstance(value, str) and value and not value.startswith(('$', '%', '<')))}
+            if isinstance(item, list):
+                return [settings(value) for value in item]
+            return item
+        value = settings(value)
+        projected = json.dumps(value, indent=2, sort_keys=True) + '\n'
+        return projected.encode() if value and not has_secret(projected, path) else None
+    if path.suffix in ('.ini', '.conf', '.pref') or path.name.endswith('rc'):
+        lines = [line for line in content.splitlines(keepends=True)
+                 if not (SECRET_FIELD.match(line) and has_secret(line, path))]
+        projected = ''.join(lines)
+        useful = [line for line in lines if line.strip() and not line.lstrip().startswith(('#', ';', '['))]
+        return projected.encode() if useful and not has_secret(projected, path) else None
+    return None  # Authentication stores and source containing actual keys stay private.
+
+
 def walk_configuration(root):
     if not root.is_dir() or root.is_symlink():
         return
@@ -445,7 +478,10 @@ def capture_live():
                                   else str(live.relative_to(SYSTEM_ROOT))):
                 excluded += 1
                 continue
-            data = read_configuration(live)
+            data = publishable_configuration(live, read_configuration(live))
+            if data is None:
+                excluded += 1
+                continue
             try:
                 content = data.decode('utf-8')
             except UnicodeDecodeError:
@@ -453,9 +489,6 @@ def capture_live():
                     excluded += 1
                     continue
             else:
-                if has_secret(content, live):
-                    excluded += 1
-                    continue
                 try:
                     metadata = json.loads(content)
                 except ValueError:
