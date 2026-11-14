@@ -62,6 +62,17 @@ class RecoveryTests(Fixture):
         with self.assertRaises(g.Refused):
             self.green(g.capture(self.state, data))
 
+    def test_denied_boot_directory_enumeration_is_explicit_not_absent(self):
+        from unittest.mock import patch
+        root = self.path / "target"
+        with patch.object(Path, "glob", side_effect=PermissionError("fixture denied")):
+            files = g.boot_files(root)
+        self.assertEqual(files["boot/loader/entries"], "unreadable")
+        self.assertEqual(files["etc/mkinitcpio.d"], "unreadable")
+        data = snapshot(); data["boot"]["files"] = files
+        with self.assertRaises(g.Refused):
+            self.green(g.capture(self.state, data))
+
     def test_boot_evidence_distinguishes_absent_regular_and_symlink(self):
         root = self.path / "target"
         boot = root / "boot"
