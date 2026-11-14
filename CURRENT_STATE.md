@@ -120,10 +120,12 @@ This supersedes older Liya-publisher wording. Do not rewrite published history.
   Selected-screen OCR provider repair is now CLOSED: native xfce4-screenshooter
   is declared/installed; existing six-case private-Xvfb/public-fixture proof PASS
   (real region, file, cancel, blank/invalid preservation, query). No private capture.
-- #393 P0: independent fresh Arch reconstruction end to end. No active QEMU process
-  or reusable identified VM disk/ISO was found in the bounded project/download
-  inventory. Native QEMU/KVM and OVMF exist; fresh target/boot/storage approval and
-  local private recovery interaction are still prerequisites. A VM only proves
+- #393 P0: independent fresh Arch reconstruction end to end. The new isolated QEMU target
+  exists at `~/projects/maintenance/blueprint-fresh-20261114`: NEW64GiB qcow2, private
+  OVMF/vTPM,2vCPU/4GiB, only loopback SSH forward and readonly prepared source share.
+  Native QMP confirms PRELAUNCH/CPU paused; no guest boot/partition yet. QEMU and
+  swtpm are live; retain their exact disk/NVRAM/vTPM/processes for continuation.
+  Official ISO download/signature preparation remains in progress. A VM only proves
   software flow; it cannot certify physical peripherals or a second physical PC.
 - #394 P1: Secure Boot/sbctl finalization after independent recovery readiness,
   reviewed exact signing/enrollment/PCR7 transition and specific approval.
@@ -141,14 +143,15 @@ remaining-gate rationale. GitHub now reports0 open PRs. This does not certify
 unperformed acceptance. All62 obsolete Issues were disposed with explicit evidence/remaining-owner
 links; seven active Issues above remain decided and concretely blocked or pending. Boot menu selection stays deferred.
 
-NEXT VALID STEP: finish current CI/native receipt closure, then obtain the specific
-isolated fresh-target approval in #393. Reviewed target proposal is at
+NEXT VALID STEP: finish verified official ISO preparation, then boot/install the
+new isolated target for #393 using native Arch/runbook/component owners. Reviewed target proposal is at
 `/tmp/arch-blueprint-fresh-target-review.txt`: new64GiB qcow2, private OVMF/vTPM,
-2vCPU/4GiB, NAT, no physical-device passthrough. No VM disk/boot exists yet.
-Host boot/security/partitions remain untouched; approval applies only to the new
-virtual target. Official ISO download is active in the confirmed native process; SHA256/signature
-verification is required before execution. Operator approval for this exact target
-was requested asynchronously; no elapsed time counts as consent.
+2vCPU/4GiB, NAT, no physical-device passthrough. The new disk and paused QEMU exist; no guest boot yet.
+Operator clarified routine isolated VM tests should proceed autonomously; this
+bounded guest install/UEFI/vTPM/boot scope is authorized. Physical host changes
+remain gated. The explicit workflow correction is persisted in AGENTS.md. Official ISO download is active in the confirmed native process; SHA256/signature
+verification is required before execution. No repeated operator approval
+is required for this exact routine isolated target after the workflow correction.
 
 Maintenance npm-inventory failure fix is deployed at ec1efa3: failure list now
 exists before provider calls, preserves prior toolchains and continues independent
@@ -158,8 +161,8 @@ Recent relevant validation:13 VPN,8 shortcut,4 Domain4,11 maintenance,4 native
 entry,22 CLI,13 recovery-generation cases PASS; package/provider coverage PASS;
 changed Markdown relative links and diff whitespace PASS. Proof is scoped to
 these behaviors. Ephemeral guest CI43579615145 at21309bc PASS; package-exclusion and Wi-Fi
-CI43579612766/43579610413 PASS. Update PC CI43579607039 is still live; the
-obsolete canceled predecessor is not passing proof. Full independent reconstruction
+CI43579612766/43579610413 PASS. Update PC CI43579607039 PASS (maintenance and
+native Copilot routing); obsolete canceled predecessors are not passing proof. Full independent reconstruction
 remains NOT_PROVEN.
 
 Temporary work files may be removed after successful verification. Preserve
