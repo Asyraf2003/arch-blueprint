@@ -42,10 +42,11 @@ class Presentation(unittest.TestCase):
             m.print_cleanup_summary({'bytes':1024**3,'complete':True},
                                     {'bytes':512*1024**2,'complete':True},10*1024**3,10*1024**3+512*1024**2)
         text=out.getvalue()
-        self.assertIn('Cache sebelum: 1,0 GiB',text)
-        self.assertIn('Cache sesudah: 512,0 MiB',text)
+        self.assertIn('Cache sebelum: 1,00 GiB',text)
+        self.assertIn('Cache sesudah: 512,00 MiB',text)
         self.assertIn('Cache berkurang: 512,0 MiB',text)
         self.assertIn('recovery',text)
         self.assertIn('Efek:',text)
+        self.assertIn('cookie, token',text)
 
 if __name__=='__main__':unittest.main(verbosity=2)
