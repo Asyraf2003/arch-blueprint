@@ -16,6 +16,32 @@ Publication: authenticated **Asyraf2003**, one file per commit/push, with
 `Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>`.
 This supersedes older Liya-publisher wording. Do not rewrite published history.
 
+## Active operator correction — KWallet removal
+
+15Nov operator rejects KWallet as an unrequested feature and asks for removal;
+report apparently-unused features before enabling/promoting them. The explicit
+KWallet choice was made only in the fresh VM from historical policy, not newly
+installed on the host by this work. That choice is withdrawn. The active guest
+package download was stopped before any ALPM transaction/installation; cache
+retained and KWallet not installed in VM. Independent reviewed AUR source
+prefetch remains active.
+
+Host native dependency proof: `kwallet6.31.0-1` was already a transitive package,
+required by kio and qtkeychain-qt6. Ordinary removal is refused; native cascade
+would remove kdeconnect, kmag and copyq plus their kio/qtkeychain dependencies.
+These accepted applications were not silently removed or bypassed with nodeps.
+Native KConfig now disables Wallet.Enabled, KSecretD.Enabled and
+org.freedesktop.secrets.apiEnabled; all false read back, no wallet/secret daemon
+running. No wallet data was present in either native storage directory; no
+credentials were deleted or browser storage changed. Exact scoped proof:
+`proof/operator-kwallet-removal-boundary.json` in the existing private VM task.
+
+CONFLICT: complete package removal versus preserving accepted KDE Connect,
+CopyQ and KMag. Operator must decide that capability trade-off; this blocks only
+the dependent native package transaction. Feature disabled is NOT package removed.
+Do not replace it with another unsolicited credential store or resume its explicit
+selection. The historical preservation wording below is superseded here.
+
 ## Completed automatic update pc capture — Issue #398 CLOSED
 
 Operator goal for explicit update pc is implemented/deployed/tested/natively
@@ -227,9 +253,10 @@ successfully, one file per commit with the required author/co-author.
   First install refused a real Node conflict: temporary recovery CLI required
   Node LTS. After completed recovery/locked-client proof, only that test CLI was
   removed and native pacman switched to the manifest's Node, preserving semver.
-  Current safe resumed unit `blueprint-native-workstation-packages-resolved` is
-  installing the native manifest; explicit kwallet preserves the accepted secrets
-  provider, rather than the fresh resolver's unrelated chipass default. No failed
+  Unit `blueprint-native-workstation-packages-resolved` was stopped safely
+  during download after the explicit operator KWallet rejection above; no ALPM
+  commit occurred. Cache is retained. Do not resume until its dependency conflict
+  is decided; no alternative credential-store feature is preselected. No failed
   install is treated as GREEN. Eight foreign/AUR repos cloned as operator, exact
   revisions recorded. All eight PKGBUILDs/install/launcher files were reviewed;
   three matching public AUR archives (440MiB) were verified/reused. Source
@@ -252,17 +279,14 @@ remaining-gate rationale. GitHub now reports0 open PRs. This does not certify
 unperformed acceptance. All62 obsolete Issues were disposed with explicit evidence/remaining-owner
 links; five active Issues above remain decided and concretely blocked or pending. Boot menu selection stays deferred.
 
-NEXT VALID STEP: monitor the existing native workstation install unit and resolve
-any actual native package failures, then build/replay the reviewed foreign/source
-providers and prove reconstructed desktop/workflows on this SAME VM. Both kernel
-UKI/TPM boots, independent recovery #395 and operator manual acceptance #364 are
-closed; do not repeat them. Vendor bootstrap completed successfully. The latest
-published native boot fix is at65fc96e; later docs/CI are925301c, and actual guest
-source remains clean at65fc96e until an explicit reviewed upgrade.
-Routine isolated guest operations are authorized; physical host boot/security/
-partitions and production cutover stay gated. No physical reboot is needed here.
-Physical Secure Boot, second-PC proof and the specific OLED startup defect remain;
-the whole project is NOT GREEN.
+NEXT VALID STEP: resolve the concrete KWallet package-removal capability choice
+above, then resume the SAME native workstation target without discarding caches.
+Continue independent source preparation; reviewed AUR source prefetch remains
+active and is not a package transaction. Both kernel UKI/TPM boots, independent
+recovery #395 and operator manual acceptance #364 remain closed. No physical
+reboot is needed. Physical boot/security/partition changes remain specifically
+gated. Fresh workstation parity, physical Secure Boot, second-PC proof and OLED
+startup are still open; the whole project is NOT GREEN.
 
 Maintenance npm-inventory failure fix is deployed at ec1efa3: failure list now
 exists before provider calls, preserves prior toolchains and continues independent
