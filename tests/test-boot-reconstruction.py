@@ -240,6 +240,44 @@ class BootSafety(unittest.TestCase):
                     N['rollback']()
             self.assertEqual(managed.read_bytes(), b'operator changed this')
 
+    def test_direct_uki_activation_sets_fallback_variables_without_loader_info(self):
+        for fail_variable_write in (False, True):
+            with self.subTest(fail_variable_write=fail_variable_write), tempfile.TemporaryDirectory() as temp:
+                root=Path(temp);backup=root/'before-fixture';backup.mkdir()
+                (backup/'before.json').write_text('{}')
+                identity=dict(device='/dev/fixture',mapper='root')
+                data=dict(identity=identity,state='ENROLLED',token='0',recovery_slots=['0'],backup=str(backup))
+                meta=dict(keyslots={'0':{},'2':{}},tokens={'0':dict(type='systemd-tpm2',keyslots=['2'])})
+                entries='BootOrder: 000A,0002\nBoot000A* Arch Blueprint HD(...)\\EFI\\Linux\\arch-linux.efi\n'
+                calls=[];saved=[]
+                def path(value):
+                    value=str(value)
+                    return root/value.lstrip('/') if value.startswith(('/boot/','/sys/')) else Path(value)
+                def output(*args):
+                    if args[0]=='efibootmgr':return entries
+                    if args[0]=='findmnt':return '/dev/vda1'
+                    if args==('lsblk','-n','-o','PKNAME','/dev/vda1'):return 'vda'
+                    if args==('lsblk','-n','-o','PARTN','/dev/vda1'):return '1'
+                    self.fail(args)
+                def command(*args):
+                    calls.append(args)
+                    if args[0]=='bootctl':
+                        self.assertEqual(args[1],'--variables=yes')
+                        if fail_variable_write:raise subprocess.CalledProcessError(1,args)
+                with patch.dict(G,Path=path,receipt=lambda:data,root_identity=lambda:identity,
+                                verify_images=lambda _:None,metadata=lambda _:meta,
+                                output=output,run=command,save=lambda d:saved.append(dict(d))):
+                    if fail_variable_write:
+                        with self.assertRaises(subprocess.CalledProcessError):N['activate']()
+                        self.assertEqual(data['state'],'ENROLLED')
+                    else:
+                        N['activate']()
+                        self.assertEqual(data['state'],'ACTIVE')
+                        self.assertIn(('bootctl','--variables=yes','set-timeout','0'),calls)
+                        self.assertIn(('bootctl','--variables=yes','set-default','arch-blueprint.conf'),calls)
+                        self.assertIn('timeout 0',(root/'boot/loader/loader.conf').read_text())
+                        self.assertFalse(list((root/'sys').rglob('LoaderInfo-*')))
+
     def test_rollback_selects_original_boot_and_does_not_restore_luks_header_or_wipe_slots(self):
         with tempfile.TemporaryDirectory() as temp:
             state = Path(temp);backup = state/'before-fixture';backup.mkdir()
@@ -261,6 +299,8 @@ class BootSafety(unittest.TestCase):
             self.assertEqual(calls[0],('efibootmgr','--bootorder','0003,0002'))
             self.assertEqual(managed.read_bytes(), b'original')
             self.assertFalse(any(a[0] in ('cryptsetup','systemd-cryptenroll') for a in calls))
+            self.assertIn(('bootctl','--variables=yes','set-default',''),calls)
+            self.assertIn(('bootctl','--variables=yes','set-timeout',''),calls)
             self.assertEqual(saved[0]['state'],'ROLLED_BACK')
 
 
