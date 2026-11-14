@@ -1,0 +1,3 @@
+GOBIN=/home/asyraf/projects/development/go/bin
+GOMODCACHE=/home/asyraf/projects/development/go/pkg/mod
+GOPATH=/home/asyraf/projects/development/go
