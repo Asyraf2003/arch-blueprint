@@ -16,6 +16,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from urllib.parse import unquote, urlparse
 import xml.etree.ElementTree as ET
 
 sys.dont_write_bytecode = True
@@ -422,6 +423,33 @@ def user_cache_candidates():
     return result
 
 
+def yay_source_candidates():
+    """Only declared, Git-ignored downloaded source files; never recovery packages."""
+    root = HOME / '.cache/yay'
+    result = []
+    if root.is_symlink():
+        return result
+    for manifest in root.glob('*/.SRCINFO'):
+        directory = manifest.parent
+        if (directory.is_symlink() or manifest.is_symlink() or
+                directory.stat().st_uid != os.getuid() or not (directory / '.git').is_dir()):
+            continue
+        for line in manifest.read_text().splitlines():
+            if not re.match(r'^\s*source(?:_[A-Za-z0-9_]+)?\s*=', line):
+                continue
+            source = line.split('=', 1)[1].strip()
+            name = source.split('::', 1)[0] if '::' in source else unquote(Path(urlparse(source).path).name)
+            if (not name or name != Path(name).name or name in ('.', '..') or '.pkg.tar.' in name):
+                continue
+            path = directory / name
+            if path.is_symlink() or not path.is_file():
+                continue
+            ignored = run(['git', '-C', directory, 'check-ignore', '--quiet', '--', name], check=False)
+            if ignored.returncode == 0:
+                result.append(path)
+    return sorted(set(result))
+
+
 def clean(args):
     if Path('/var/lib/pacman/db.lck').exists():
         raise Refused('pacman transaction active; retry later')
@@ -432,11 +460,13 @@ def clean(args):
     identities = {p: (p.stat().st_dev, p.stat().st_ino) for p in user}
     roots = [Path('/var/cache/pacman/pkg'), HOME / '.cache/yay']
     packages = []
+    sources = yay_source_candidates()
     for root in roots:
         old, keep = package_candidates(root, protected)
         packages.extend(old)
         print(f'PACKAGE_CACHE={root} removable={len(old)} retained={len(keep)}')
     print('USER_CACHES=' + ', '.join(p.name for p in user))
+    print('YAY_DOWNLOADED_SOURCES=' + str(len(sources)))
     print('PRESERVED=installed + CURRENT + PREVIOUS-GREEN archives; models; runtimes; profiles; recovery')
     if args.preview:
         print('CLEAN_PC=PREVIEW; gunakan clean pc --yes untuk menerapkan')
@@ -458,6 +488,8 @@ def clean(args):
     for path in packages:
         if not path.is_relative_to(roots[0]):
             remove_regular(path)
+    for path in sources:
+        remove_regular(path)
     for path in user:
         if path.is_symlink() or path.stat().st_uid != os.getuid():
             raise Refused('cache changed; retry: ' + str(path))
