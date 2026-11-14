@@ -3,7 +3,8 @@
 Operator decision,9November2026: use lowercase local folder names and sync
 **only** `media`, `music`, `pictures`, `documents`, `videos`, `downloads`, and
 `templates`, in **both directions**. This supersedes the initial8November
-three-folder/capitalized layout.
+three-folder/capitalized layout. The14November compact-home decision keeps the
+same seven Drive children and IDs while nesting their local counterparts as below.
 
 The dedicated [mypc folder](https://drive.google.com/drive/folders/1b95ayLXQ00VqYEUof1VO0TElfQFQTTf0)
 retains its existing root identity. Its seven selected children were read back:
@@ -11,17 +12,30 @@ retains its existing root identity. Its seven selected children were read back:
 | Local directory | MYPC child | Drive ID |
 | --- | --- | --- |
 | `~/media` | media | `1qnac2hzPSUxdNxLj9U5CF_W5R8vSmvMi` |
-| `~/music` | music | `12sFuHd3e0BhizWlHotQDtA283j5IKfjO` |
-| `~/pictures` | pictures | `1Mc4EX3163_41TmhD-67VY-4Qae0A-G6v` |
+| `~/media/music` | music | `12sFuHd3e0BhizWlHotQDtA283j5IKfjO` |
+| `~/media/pictures` | pictures | `1Mc4EX3163_41TmhD-67VY-4Qae0A-G6v` |
 | `~/documents` | documents | `1Vkp6T9XiLUGLSXL796Y5b71gvFfofRzm` |
-| `~/videos` | videos | `1RUCe2jzp6Chz1xDDQ4pU1X0UkwOkpRWO` |
+| `~/media/videos` | videos | `1RUCe2jzp6Chz1xDDQ4pU1X0UkwOkpRWO` |
 | `~/downloads` | downloads | `1FYg4zkkWA7FjZlJ7f_z7ndfkeigHK4uH` |
-| `~/templates` | templates | `1LEk6BmknUSU0lgar0ty1KNX6R99xp-IK` |
+| `~/documents/templates` | templates | `1LEk6BmknUSU0lgar0ty1KNX6R99xp-IK` |
 
 The three original children were renamed in place, preserving their IDs and
-contents; four new children were created. `arch-blueprint`, `bin`, `projects`,
-`go`, `vaultwarden-data`, `desktop`, `public`, and other home paths are outside
-this sync scope. Hidden `.history` is retained backup bookkeeping.
+contents; four new children were created. Projects, tools, private Vaultwarden
+state and bin remain outside this sync scope. Personal desktop/public files now
+live inside documents. Hidden `.history` remains backup bookkeeping.
+
+Parent media excludes its music/pictures/videos subtrees; documents excludes
+templates. Each child keeps its independent pair and history. The owner refuses
+exclusion if an accepted parent listing previously owned that subtree. Relocated
+pairs reuse byte-identical accepted native rclone listings under the new path's
+session name, preserving the originals. No established pair is resynced or reseeded.
+The native layout dry-run and normal production sync passed7/7 on14November;
+isolated real-rclone tests also cover bidirectional edits and recoverable deletion
+after relocation. The watcher obtains its three parent roots from the same owner.
+
+Copilot + G toggles timer intent even after a failed transfer. Job health is shown
+separately by ds status/info pc. Native ON/OFF/ON dispatch passed with scheduling
+restored ON. No Google identity, folder ID or stored history was reset.
 
 The root display name is now `mypc`; the internal rclone remote remains `MYPC`.
 Identity comes from the existing folder ID, not its display name. Historical
