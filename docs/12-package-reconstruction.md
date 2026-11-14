@@ -43,8 +43,10 @@ On this AMD/CPU baseline, the `python-dlib` AUR recipe's native switches need
 builds both CPU and NVIDIA CUDA split packages and pulls the CUDA toolchain.
 Use its existing CPU-only switch; this baseline does not request `python-dlib-cuda`.
 Record the reviewed AUR revision and this local build setting with reconstruction
-evidence. Select the already-accepted KWallet provider if a fresh resolver asks
-for `org.freedesktop.secrets`, preserving the current credential-owner decision.
+evidence. A fresh resolver's virtual dependency such as `org.freedesktop.secrets`
+does not establish a requested credential-store feature. Report that concrete
+dependency choice before selecting an apparently unused feature. Preserve other
+accepted applications until the operator decides an actual removal conflict.
 
 ## Signed OpenAI package
 
@@ -84,8 +86,9 @@ Steam and Waydroid were excluded from the initial baseline. Retired
 `frankenstein-core`/`frankenstein-openbox`, GNOME Keyring/Seahorse and Proton CLI
 owners are not reconstruction dependencies. Preserve native dependencies still
 required by current applications; avoid recursive removals and automatic orphan
-purges. Current NetworkManager WireGuard, KWallet/KIO, GCR and Howdy/PAM have their
-own accepted owners. Current manifests take precedence over historical lists.
+purges. Current NetworkManager WireGuard, GCR and Howdy/PAM retain their own
+owners. A structural library dependency is not operator acceptance of its wallet
+feature. Current operator decisions take precedence over historical lists.
 
 ## Closure evidence
 
