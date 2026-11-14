@@ -16,6 +16,13 @@ NAMES=['graph.json','speaker.irs','LICENSE.converter','tuning.json']
 SOURCES=[HERE.parent/'bin/audio',*[HERE/n for n in NAMES]]
 TARGETS=[BIN/'audio',*[BIN/'.audio'/n for n in NAMES]]
 MODES=[0o755,0o644,0o644,0o644,0o644]
+for source in sorted((HERE/'presets').rglob('*.json')):
+    SOURCES.append(source);TARGETS.append(Path.home()/'.local/share/easyeffects'/source.relative_to(HERE/'presets'));MODES.append(0o644)
+for source in sorted((HERE/'irs').glob('*.irs')):
+    SOURCES.append(source);TARGETS.append(Path.home()/'.local/share/easyeffects/irs'/source.name);MODES.append(0o644)
+SOURCES.append(HERE/'blueprint-easyeffects.service')
+TARGETS.append(Path.home()/'.config/systemd/user/blueprint-easyeffects.service');MODES.append(0o644)
+LINKS={TARGETS[0]:SOURCES[0],**{dst:src for src,dst in zip(SOURCES[5:],TARGETS[5:]) if src.suffix!='.irs'}}
 STATE=Path(os.environ.get('XDG_STATE_HOME',str(Path.home()/'.local/state')))/'arch-blueprint/audio/deploy'
 
 
@@ -23,7 +30,9 @@ def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
 def safe(p):
-    if any(x.is_symlink() for x in [p,*p.parents]):raise RuntimeError(f'symlink ditolak: {p}')
+    if (any(x.is_symlink() for x in p.parents) or p.is_symlink() and not
+            (p in LINKS and p.resolve() == LINKS[p].resolve())):
+        raise RuntimeError(f'symlink ditolak: {p}')
     if p.exists() and not p.is_file():raise RuntimeError(f'bukan file regular: {p}')
 
 
@@ -48,11 +57,12 @@ def verify():
     meta=json.loads((HERE/'tuning.json').read_text())
     for name,digest in meta['files'].items():
         if name not in NAMES or sha(HERE/name)!=digest:raise RuntimeError('canonical tuning hash berbeda.')
-    print('AUDIO_FILES=PASS\nAUDIO_ACTIVATION=UNCHANGED\nAUDIO_LISTENING=REQUIRES_OPERATOR')
+    print('AUDIO_FILES=PASS\nAUDIO_PROVIDER=EasyEffects+PipeWire\nAUDIO_LISTENING=REQUIRES_OPERATOR')
 
 
 def put(src,dst,mode):
     dst.parent.mkdir(parents=True,exist_ok=True)
+    if dst.is_symlink() and dst.resolve() == src.resolve():return
     tmp=dst.with_name(dst.name+'.deploy-tmp');safe(tmp)
     shutil.copyfile(src,tmp);tmp.chmod(mode);tmp.replace(dst)
 
@@ -67,8 +77,16 @@ def apply():
     active();ast.parse(SOURCES[0].read_text())
     for p in SOURCES+TARGETS:safe(p)
     latest=STATE/'latest.json';known=json.loads(latest.read_text()) if latest.exists() else None
+    if known and len(known.get('after',[]))==5 and len(TARGETS)>5:
+        # Adopt the reviewed provider extension only when every new file is
+        # already exact canonical content; unrelated assets cannot be adopted.
+        if all(dst.is_file() and sha(dst)==sha(src) for src,dst in zip(SOURCES[5:],TARGETS[5:])):
+            known['after'].extend(sha(p) for p in TARGETS[5:])
     if any(p.exists() for p in TARGETS):
-        if not known or any(not p.is_file() or sha(p)!=h for p,h in zip(TARGETS,known['after'])):
+        if (not known or len(known.get('after',[]))!=len(TARGETS) or
+                any(not p.is_file() or (sha(p)!=h and not
+                    (p==TARGETS[0] and p.is_symlink() and p.resolve()==SOURCES[0].resolve()))
+                    for p,h in zip(TARGETS,known['after']))):
             raise RuntimeError('target existing/drift belum direview; tidak menimpanya.')
     backup=Path(tempfile.mkdtemp(prefix='backup.',dir=STATE));before=[]
     for i,p in enumerate(TARGETS):
