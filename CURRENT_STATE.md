@@ -293,8 +293,21 @@ Nodev24.20.0/npm11.19.0, matching captured npm Codex0.169.0 inventory. Native
 Git origin is https://github.com/nvm-sh/nvm.git. This supersedes the stale
 standalone-only instruction in docs15/runbook, now repaired. Guest unit
 `blueprint-recorded-user-toolchain` cloned the exact captured NVM revision and
-installed Node with matching upstream checksum; global npm installation is active.
-No host toolchain, credentials or API/model calls were changed or used.
+installed Node with matching upstream checksum; complete captured global npm
+inventory and Codex0.169.0 now PASS. The real fresh login shell resolves the
+recorded NVM Codex path, Node/npm versions and update dispatcher correctly.
+`proof/fresh-toolchain-proof.json` is read back; no host toolchain, credentials
+or API/model calls were changed or used.
+
+Reviewed debtap/Brave repack builds completed. Their first .BUILDINFO generation
+exposed initial fixture local DB directory0700/version-marker0600; only those two
+native-generated modes were corrected to755/644. Package entries were already
+normal, private GnuPG untouched, user pacman query PASS. Existing payloads were
+repackaged with native BUILDINFO/MTREE successfully under
+`blueprint-native-aur-receipts`; no source redownload or runtime dependency bypass
+at package install. Current approved wallet package is dependency-only, three
+native subsystem flags false and no daemon in VM; proof read back to
+`proof/kwallet-inactive-dependency-verified.json`.
 
 NEXT VALID STEP: continue the SAME native workstation target under the accepted-
 dependencies unit, monitor its actual package outcome, then build/replay reviewed
