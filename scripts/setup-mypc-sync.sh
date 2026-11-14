@@ -6,27 +6,45 @@ command -v inotifywait >/dev/null || { echo 'Install native inotify-tools first.
 state="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/mypc-sync"
 mkdir -p -m 700 "$state"
 backup=$(mktemp -d "$state/install.XXXXXX")
-for folder in media music pictures documents videos downloads templates; do
-    [[ ! -L "$HOME/$folder" ]] || { echo "Symlink refused: $folder" >&2; exit 1; }
-    mkdir -p "$HOME/$folder"
-done
+folder_output=$(python3 -B "$repo/desired/host/zenbook/drive-sync/mypc-sync" paths)
+while IFS= read -r folder; do
+    [[ ! -L "$folder" ]] || { echo "Symlink refused: $folder" >&2; exit 1; }
+    mkdir -p "$folder"
+done <<< "$folder_output"
+canonical_target() {
+    case ${1##*/} in
+        mypc-sync|mypc-watch) printf '%s/desired/host/zenbook/drive-sync/%s' "$repo" "${1##*/}" ;;
+        ds) printf '%s/desired/host/zenbook/bin/ds' "$repo" ;;
+        user-dirs.dirs) printf '%s/desired/host/zenbook/xdg/user-dirs.dirs' "$repo" ;;
+        *) printf '%s/desired/host/zenbook/systemd/user/%s' "$repo" "${1##*/}" ;;
+    esac
+}
+install_owned() {
+    if [[ -L $3 ]]; then
+        [[ $(readlink -f -- "$3") == "$2" ]] || { echo "Foreign link refused: $3" >&2; exit 1; }
+    else
+        install -Dm"$1" "$2" "$3"
+    fi
+}
 for target in "$HOME/.local/bin/mypc-sync" "$HOME/.local/bin/mypc-watch" "$HOME/.local/bin/ds" \
               "$HOME/.config/systemd/user/drive-sync.service" \
               "$HOME/.config/systemd/user/drive-sync-watch.service" \
               "$HOME/.config/systemd/user/drive-sync.timer" \
               "$HOME/.config/user-dirs.dirs"; do
-    [[ ! -L "$target" ]] || { echo "Symlink refused: $target" >&2; exit 1; }
+    if [[ -L $target ]]; then
+        [[ $(readlink -f -- "$target") == "$(canonical_target "$target")" ]] || { echo "Foreign link refused: $target" >&2; exit 1; }
+    fi
     if [[ -f "$target" ]]; then cp -p "$target" "$backup/${target##*/}"; fi
 done
 # Native manager calls are deliberately deferred: no timers before OAuth + init proof.
-install -Dm755 "$repo/desired/host/zenbook/drive-sync/mypc-sync" "$HOME/.local/bin/mypc-sync"
-install -Dm755 "$repo/desired/host/zenbook/drive-sync/mypc-watch" "$HOME/.local/bin/mypc-watch"
-install -Dm755 "$repo/desired/host/zenbook/bin/ds" "$HOME/.local/bin/ds"
+install_owned 755 "$repo/desired/host/zenbook/drive-sync/mypc-sync" "$HOME/.local/bin/mypc-sync"
+install_owned 755 "$repo/desired/host/zenbook/drive-sync/mypc-watch" "$HOME/.local/bin/mypc-watch"
+install_owned 755 "$repo/desired/host/zenbook/bin/ds" "$HOME/.local/bin/ds"
 for unit in drive-sync.service drive-sync.timer drive-sync-watch.service; do
-    install -Dm644 "$repo/desired/host/zenbook/systemd/user/$unit" "$HOME/.config/systemd/user/$unit"
+    install_owned 644 "$repo/desired/host/zenbook/systemd/user/$unit" "$HOME/.config/systemd/user/$unit"
     cmp "$repo/desired/host/zenbook/systemd/user/$unit" "$HOME/.config/systemd/user/$unit"
 done
-install -Dm644 "$repo/desired/host/zenbook/xdg/user-dirs.dirs" "$HOME/.config/user-dirs.dirs"
+install_owned 644 "$repo/desired/host/zenbook/xdg/user-dirs.dirs" "$HOME/.config/user-dirs.dirs"
 cmp "$repo/desired/host/zenbook/drive-sync/mypc-sync" "$HOME/.local/bin/mypc-sync"
 # Use the existing guarded owner for the startx/Openbox entry point.
 live="$HOME/.config/openbox/autostart"
