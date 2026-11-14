@@ -111,6 +111,9 @@ class MockEnvironment(unittest.TestCase):
             self.write_mock(self.tools / name)
         self.write_mock(self.home / "bin/update-pc")
         self.write_mock(self.home / ".local/bin/github-audit")
+        # Operator shell configuration may source non-executable companion files.
+        for source in BIN.glob('*.bash'):
+            shutil.copy2(source, self.home / 'bin' / source.name)
 
     def write_mock(self, path):
         path.write_text(f"#!{sys.executable}\n" + MOCK)
