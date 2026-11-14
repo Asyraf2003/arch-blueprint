@@ -83,6 +83,41 @@ class Maintenance(unittest.TestCase):
         m.capture_live()
         self.assertEqual(config.read_text(),'theme="light"\n')
 
+    def test_script_materialization_preserves_new_companions_and_nested_modes(self):
+        pilot = self.repo / 'pilot/local-workflow-scripts.sh'
+        pilot.parent.mkdir()
+        pilot.write_bytes((ROOT / 'pilot/local-workflow-scripts.sh').read_bytes())
+        self.live.write_text('#!/usr/bin/env bash\necho previous\n')
+        self.live.chmod(0o755)
+        for name in ('new-helper.bash', 'helpers/defaults.conf', 'helpers/.settings'):
+            source = self.src.parent / name
+            target = self.home / 'bin' / name
+            source.parent.mkdir(parents=True, exist_ok=True)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            source.write_text('SETTING=canonical\n')
+            source.chmod(0o644)
+            target.write_text('SETTING=previous\n')
+            target.chmod(0o755)
+        environment = dict(os.environ, HOME=str(self.home), XDG_STATE_HOME=str(self.home / 'state'))
+        def invoke(*args):
+            return subprocess.run(['bash', str(pilot), *args], env=environment,
+                                  capture_output=True, text=True, check=True).stdout
+        preflight = dict(line.split('=', 1) for line in invoke('preflight').splitlines()
+                         if line.startswith(('canonical_batch=', 'apply_precondition_live_batch=')))
+        live = preflight['apply_precondition_live_batch']
+        rollback = dict(line.split('=', 1) for line in invoke(
+            'prepare-rollback', '--expect-live-batch', live).splitlines())['rollback_artifact']
+        self.assertTrue((Path(rollback) / 'helpers/.settings').is_file())
+        result = invoke('apply', '--expect-canonical-batch', preflight['canonical_batch'],
+                        '--expect-live-batch', live, '--rollback', rollback)
+        self.assertIn('post_apply_proof=PASS', result)
+        for source in self.src.parent.rglob('*'):
+            if source.is_file():
+                target = self.home / 'bin' / source.relative_to(self.src.parent)
+                self.assertEqual(target.read_bytes(), source.read_bytes())
+                self.assertEqual(target.stat().st_mode & 0o777, source.stat().st_mode & 0o777)
+        self.assertFalse(Path(rollback).exists())
+
     def test_credentials_profiles_and_runtime_are_excluded_without_blocking_valid_config(self):
         files={'.config/app/settings.conf':'theme=light\n',
                '.config/app/auth.json':'{"access_token":"private fixture"}',
