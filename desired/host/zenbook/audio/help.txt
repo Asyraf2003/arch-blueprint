@@ -1,0 +1,71 @@
+audio [status]
+audio on | audio flat
+audio spatial on | audio spatial off
+audio gui
+audio refresh
+audio help
+
+PipeWire + EasyEffects menjadi provider playback. audio on memulihkan tuning
+speaker UM3406GA atau profil headphone sesuai output native. audio flat melepas
+tuning/spatial; pilihan ANC percakapan tetap terpisah. Pilihan tersimpan, masuk
+Blueprint melalui update pc, dan dipulihkan saat startup.
+
+SPEAKER LAPTOP
+Preset Dynamic/Balanced dari data Dolby DAX3 UM3406GA, codec ALC294 1043:1584.
+Konverter MIT edfe4e0040cc41b2793581be1922fe79036e4f2c; EQ, FIR dan regulator
+yang sudah tersedia digunakan dengan bawaan konverter, termasuk limiter akhir.
+Autogain eksperimental tidak ditambahkan. Ini tuning OEM native, bukan renderer
+Dolby Atmos proprietary atau bukti suara identik dengan Windows.
+
+JACK DAN BLUETOOTH
+KZ Zenith adalah headphone yang dipakai pada kedua jalur. Belum ada pengukuran
+terverifikasi yang cocok dengan posisi sakelar Zenith Anda, sehingga tidak ada
+EQ koreksi buatan berdasarkan nama kabel CCA 784 Core atau pemasaran driver.
+Spatial memakai data standar MIT KEMAR pada dua speaker virtual +/-30 derajat,
+empat jalur LL/LR/RL/RR melalui convolver true stereo EasyEffects. Respons kepala
+ini bersifat umum, bukan pengukuran telinga Anda. Limiter dipakai setelah spatial.
+Spatial bekerja pada headphone stereo; speaker laptop tetap memakai tuning OEM.
+Gunakan spatial off untuk A/B, terutama game yang sudah memiliki HRTF sendiri.
+
+Modul yang dikonfirmasi: KZ AZ15 (sebelumnya disebut AZ10). aptX/AAC/SBC mengikuti
+kemampuan yang benar-benar dinegosiasikan PipeWire dan perangkat. aptX Adaptive
+atau Lossless tidak dipaksakan. Musik biasanya memakai A2DP; membuka mic headset
+Bluetooth Classic dapat berpindah ke HFP dan menurunkan kualitas playback.
+Saat pertama mencoba output baru, hubungkan perangkat lalu jalankan audio refresh
+untuk mendaftarkan profil/port native. Perpindahan berikutnya memakai autoload
+EasyEffects. Output yang belum dikenal tetap netral; tidak mendapat EQ speaker.
+
+AI AUDIO / MIC ANC
+ai audio on | ai audio off     ANC mic sendiri dan suara lawan bicara
+ai mic on/off                 hanya capture sendiri
+ai speaker on/off             hanya suara yang diterima
+mic ai on/off                 alias kontrol gabungan
+F9 = mute; F10 = unmute. Tekan berulang tetap pada keadaan yang sama.
+
+ANC digital adalah fitur dalam ekosistem AI yang sudah ada. Provider open source
+RNNoise bawaan EasyEffects digunakan; tidak ada aplikasi/model AI baru. Linux
+juga menyediakan WebRTC echo cancellation melalui PipeWire, tetapi itu menangani
+gema, bukan pengganti umum untuk pembersihan suara lawan bicara. RNNoise memakai
+model standar, VAD bawaan OFF, tanpa gate tambahan, dan wet 65% (-3.74 dB) untuk
+mempertahankan sedikit latar sesuai permintaan. Keluhan upstream tentang ucapan
+terpotong/robotic menjadi alasan menghindari gate dan penumpukan denoiser.
+Pengaturan ini titik awal, bukan hasil kalibrasi suara pribadi. ANC fisik pada
+earphone merupakan fitur perangkat yang berbeda. Hindari denoise ganda aplikasi
+panggilan bila hasilnya terpotong. Pemrosesan receive juga dapat meredam musik.
+
+HELP DAN BLUEPRINT
+helpme hanya daftar shortcut. Detail setiap perintah: PERINTAH help atau --help.
+Pengaturan audio, preset yang disimpan di EasyEffects, aset IR dan unit native
+dicatat oleh update pc. Simpan perubahan GUI sebagai preset sebelum update agar
+pilihan itu menjadi intent portabel. Jangan memilih virtual sink/source EasyEffects
+sebagai default; perangkat hardware tetap default. Default volume/mute dipertahankan.
+
+REFERENSI
+https://github.com/Asyraf2003/w11/blob/main/docs/05-dolby-audio.md
+https://github.com/antoinecellerier/speaker-tuning-to-easyeffects
+https://wwmm.github.io/easyeffects/
+https://github.com/wwmm/easyeffects/issues/2572
+https://github.com/wwmm/easyeffects/issues/5154 (Deep Noise Remover, provider berbeda)
+https://docs.pipewire.org/page_module_echo_cancel.html
+https://kz-audio.com/kz-zenith.html
+https://kz-audio.com/kz-az15.html
