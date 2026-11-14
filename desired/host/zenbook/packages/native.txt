@@ -69,6 +69,7 @@ inotify-tools
 iw
 jdk21-openjdk
 kdeconnect
+kernel-modules-hook
 kmag
 kotlin
 kruler
