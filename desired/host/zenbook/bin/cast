@@ -28,6 +28,16 @@ PHASES = {'DISCONNECTED':'PILIH_PENERIMA', 'ENSURE_FIREWALL':'MENGHUBUNGKAN',
 class Unavailable(Exception): pass
 
 
+def _canonical_entry(value, name=None):
+    """Accept only this source or its exact managed legacy entry point."""
+    source = Path(__file__).resolve()
+    if name is not None:
+        source = source.with_name(name)
+    entry = Path.home() / 'bin' / source.name
+    return value == str(source) or (value == str(entry) and entry.is_symlink()
+                                   and entry.resolve() == source)
+
+
 def command(*args, timeout=4):
     result = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
     if result.returncode: raise Unavailable('provider tidak dapat dibaca: '+args[0])
@@ -49,7 +59,7 @@ def alive(record):
 
 def owned(record):
     argv = record.get('argv',[])
-    return bool(alive(record) and len(argv)==5 and argv[1:3]==[SCRIPT,'_worker']
+    return bool(alive(record) and len(argv)==5 and _canonical_entry(argv[1]) and argv[2]=='_worker'
                 and re.fullmatch('[0-9a-f]{32}',str(record.get('token','')))
                 and argv[4]==record['token'])
 
@@ -252,7 +262,7 @@ def usage():
 
 
 def run(args):
-    if args in (['--help'],['-h']): usage(); return 0
+    if args in (['--help'],['-h'],['help']): usage(); return 0
     if args not in ([],['on'],['off']): usage(); return 2
     value = os.environ.get('XDG_RUNTIME_DIR','')
     if not value.startswith('/'): raise Unavailable('XDG_RUNTIME_DIR tidak tersedia.')
