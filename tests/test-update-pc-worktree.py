@@ -157,6 +157,7 @@ class Maintenance(unittest.TestCase):
             self.assertTrue(m.private_or_runtime(name),name)
         self.assertTrue(m.has_secret("$cfg['blowfish_secret'] = 'private fixture';\n"))
         self.assertFalse(m.has_secret('access_token=${PROVIDER_TOKEN}\n'))
+        self.assertFalse(m.has_secret('password=\ntheme=dark\n'))
         self.assertFalse(m.private_or_runtime('.config/vaultwarden-backup/recipient.txt'))
         self.assertFalse(m.has_secret('#!/usr/bin/python3\npassword = provider.read_secret()\n'))
         self.assertTrue(m.has_secret('#!/usr/bin/python3\npassword = "private fixture"\n'))
