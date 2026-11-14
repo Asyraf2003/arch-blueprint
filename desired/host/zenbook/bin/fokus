@@ -21,7 +21,7 @@ import subprocess
 import sys
 import time
 
-ASSETS = Path(__file__).resolve().with_name('.fokus')
+ASSETS = Path.home() / 'bin/.fokus'
 PICOM_CONFIG = '''backend = "xrender";
 vsync = false;
 shadow = false;
