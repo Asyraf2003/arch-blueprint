@@ -172,6 +172,7 @@ ttf-jetbrains-mono-nerd
 ttf-nerd-fonts-symbols
 tumbler
 upower
+usbutils
 uv
 v4l2loopback-dkms
 v4l2loopback-utils
