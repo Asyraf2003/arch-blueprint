@@ -107,7 +107,8 @@ def preflight():
         raise RuntimeError('jalankan sebagai operator biasa; sudo dibatasi ke operasi native.')
     for name in ('zenbook-camera',):
         target = Path.home() / 'bin' / name
-        if target.is_symlink() or not target.is_file() or sha(target) != sha(BIN / name):
+        if (target.is_symlink() and target.resolve() != (BIN / name).resolve()
+                or not target.is_file() or sha(target) != sha(BIN / name)):
             raise RuntimeError('materialisasi CLI canonical dahulu: ' + str(target))
     metadata = json.loads((HERE / 'model.json').read_text())
     if sha(HERE / 'selfie_segmenter_landscape.tflite') != metadata['sha256']:
