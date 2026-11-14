@@ -1,140 +1,28 @@
-# OEM speaker tuning: audio on/off
+# Native playback and AI conversation audio
 
-One tuning, operator-selected `audio on` / `audio off`, no numbered presets.
-No arguments reports actual ACTIVE/BYPASS state and usage. Default OFF, no
-autostart. The target is this unit's internal ALC294/Cirrus speaker path; it is
-not the proprietary Dolby Atmos renderer. Existing `vol`, `mic`, Fn keys and
-AI microphone are preserved. Physical gain/mute and default output preferences
-are never written by the controller.
+Operator decision, 14 November 2026: use existing PipeWire + EasyEffects providers and examples first; tune further only for an observed deficiency. The actual device is UM3406GA, KZ Zenith with the operator-described CCA cable, and KZ AZ15 Bluetooth earhooks (operator corrected the earlier AZ10 label).
 
-## Provenance and limits
+`audio help` is the complete operator manual. `audio on` restores playback tuning, `audio flat` removes it, `audio spatial on/off` selects headphone spatialization, and `audio gui` opens EasyEffects. `ai audio on/off` is conversation ANC inside the existing AI ecosystem. Independent mic/received controls remain `ai mic on/off` and `ai speaker on/off`. F9 mutes and F10 unmutes deterministically. `helpme` explains actual shortcuts only.
 
-The source is the exact UM3406GA DAX3 XML saved in
-[Asyraf2003/pc](https://github.com/Asyraf2003/pc/tree/main/pc/zenbook-um3406ga):
-`DEV_0294_SUBSYS_10431584_PCI_SUBSYS_15841043.xml`, SHA256
-`8487b7bfeca9f246924325a60cf82f6d617ed4e696e2e64272a9b9e61f747598`.
-Only endpoint `internal_speaker`, operating mode `normal` is present.
+## Reused inputs
 
-[MIT converter](https://github.com/antoinecellerier/speaker-tuning-to-easyeffects/tree/edfe4e0040cc41b2793581be1922fe79036e4f2c)
-is pinned at `edfe4e0040cc41b2793581be1922fe79036e4f2c`. Dynamic/Balanced
-reproduces the default selected profile/voicing as far as the converter maps it.
-Checked-in `graph.json` and `speaker.irs` are the reviewed generated runtime
-intent; hashes, source and build versions live in `tuning.json`. Raw vendor
-licensing/security XML blobs are not runtime inputs. Fresh reconstruction needs
-these committed assets, not the PC clone, converter, SciPy or Windows partition.
+The existing UM3406GA OEM tuning provenance remains in tuning.json: DAX3 XML SHA256 8487b7bfeca9f246924325a60cf82f6d617ed4e696e2e64272a9b9e61f747598, codec ALC294 1043:1584. The MIT converter is pinned at edfe4e0040cc41b2793581be1922fe79036e4f2c. Its Dynamic/Balanced EasyEffects preset and defaults are reused directly, including disabled autogain and final limiter. The raw private XML is not committed. No custom speaker widening or speculative headphone EQ is added. This is native OEM-derived speaker tuning, not licensed Atmos object decoding or proven Windows parity.
 
-The chain includes normalized minimum-phase audio-optimizer + IEQ10% FIR,
-speaker PEQ (534Hz −8dB bell, 430Hz +4dB low shelf, 70Hz high pass), 10kHz
-high shelf +5dB left only as specified in the XML, speech-presence correction,
-six active regulator bands, OEM +3.375dB volmax input gain and final −1dBFS
-limiter. Different left/right correction is retained rather than flattened.
-There are no invented generic music/movie preset curves.
+Headphone spatialization reuses the installed MIT KEMAR normal-pinna measurements through libmysofa. scripts/build-audio-spatial.py adapts two standard virtual speaker directions (+/-30 degrees) to EasyEffects true-stereo LL/LR/RL/RR impulse format, retaining measured cross paths and timing. Metadata records source/output hashes. A limiter follows the spatial stage. This is generic HRTF, not personalized KZ Zenith frequency correction. Speaker presets never reach the headphone port; speaker spatialization is not claimed. Unknown outputs start flat; a newly connected headset is registered with audio refresh before native autoload handles subsequent transitions.
 
-This is a static port of supported tuning; adaptive IEQ, proprietary multichannel
-Atmos rendering, the complete volume-leveler/companion DRC and undocumented
-hardware stages are not reproduced. Autogain and experimental virtual-bass or
-level-restore extras remain disabled. Maximizing tuning does not mean raising
-hardware volume, removing speaker protection or enabling unmapped algorithms.
-OFF removes this feature entirely, including static speaker correction; it is
-the existing raw Linux path, not a claim about Windows' own “Off” implementation.
-No measured power/latency/Windows sound equivalence claim.
+The upstream w11 reference separates ASUS capture/receive cancellation from Dolby playback. EasyEffects built-in RNNoise supplies conversation noise reduction. Standard model and VAD OFF are retained; wet65% follows the request to retain a soft background floor. Upstream reports #2572 (chopped speech) and #5154 (a distinct Deep Noise Remover CPU-load issue) informed the decision to avoid extra gates, stacked denoisers and unnecessary heavy models. These reports do not prove a defect on this PC. Native PipeWire WebRTC echo cancellation exists for correlated speaker echo; it is not a substitute for receive-side speech denoising. No personal voice recording or voice calibration was performed.
 
-To regenerate explicitly in a temporary build directory, read the pinned source
-first, provide the exact XML, and install NumPy2.5.4/SciPy1.18.1 into a disposable
-venv (the existing host NumPy was reused during this conversion):
+## Ownership and capture
 
-```sh
-python dolby_to_pipewire.py /path/to/DEV_0294_SUBSYS_10431584_PCI_SUBSYS_15841043.xml \
-  --profile dynamic --variant balanced --prefix Zenbook \
-  --output-dir /temporary/output \
-  --target-sink alsa_output.pci-0000_63_00.6.analog-stereo \
-  --no-activate --no-color
-```
+The native blueprint-easyeffects.service runs the existing application. EasyEffects owns DSP, input/output routing and device/route autoload. The small control.py adapter selects native presets; no custom routing daemon remains. The retired OEM worker was stopped with its existing ownership checks before cutover. The hardware sink/source stay default; physical volume/mute are not rewritten by preset changes. Shared analog speaker/jack routes use native **descriptions**, as required by EasyEffects8.3.2, rather than port identifiers.
 
-Do not follow the converter's printed daemon-restart instructions: this feature
-loads its own on-demand native filter client. Extract `filter.graph`, replace
-its two convolver filenames with `@IRS@`, retain generated FIR and MIT notice,
-update hashes, validate plugin controls and repeat native/operator proofs before
-promotion. The initial converter's correction design check reported max0.03dB;
-that is not an independent Windows-response measurement.
+Eight saved presets and operator audio-settings.json are linked to canonical source. Impulse assets are installed under the provider's normal data directory. Autoload records containing live endpoint identities and generated neutral fallbacks remain native generated state, recreated from semantic policy. Saved GUI presets are captured by update pc; unsaved GUI edits must first be saved using the application's preset workflow. Private app profiles and authentication are excluded.
 
-## Routing and lifecycle
+## Evidence
 
-The worker checks DMI `Zenbook 14 UM3406GA`, exact analog sink name, codec
-`HDA:10ec0294,10431584`, and active port `analog-output-speaker`. The same sink
-also serves the headphone jack, so node-name matching alone is insufficient.
-A native `pactl subscribe` child follows sink/card/server events. A headphone or
-unknown port removes the DSP client; BYPASS reports the reason. Return to the
-speaker creates a fresh verified child and native WirePlumber relinks streams.
-Missing speaker also waits in BYPASS. Port selection and hardware volume remain
-native/user-owned. Event handling is asynchronous; a short route-transition
-interval can exist, so real jack-switch behavior needs operator proof.
+- Native isolated EasyEffects8.3.2, PipeWire and WirePlumber proof loads the four-channel HRTF, reads back RNNoise settings and verifies real app -> EasyEffects -> synthetic sink links. No physical device or personal audio is opened.
+- Native production ai audio on/status/off/status passed. F9 twice remained muted, F10 twice remained unmuted, and physical capture gain was unchanged.
+- Unit fixtures cover OEM hashes, headphone separation, true-stereo asset hash, route-description autoload, foreign link rejection, bounded transitions, help without providers and preservation of background signal.
+- Real KZ AZ15 codec negotiation, jack insertion/BT continuity, subjective audio benefit and fresh-PC reconstruction remain separate operator/hardware proofs.
 
-The pair uses [WirePlumber smart-filter linking](https://pipewire.pages.freedesktop.org/wireplumber/policies/smart_filters.html),
-not a replacement default sink. Streams targeting the speaker are intercepted;
-BT/HDMI/USB/other sink targets bypass naturally. The virtual filter is not
-targetable and has low default priority. Its gain stays at native unity, with
-the physical speaker's existing volume control. Avoid selecting the filter
-manually in GUI tools. An existing output smart filter/EasyEffects blocks
-activation to avoid stacked correction; the AI mic is a source and is unaffected.
-
-`audio off` sends TERM only to a verified worker (UID/PID/starttime/exact argv
-and random token). Its Popen children are reaped; parent-death signalling also
-ends filter/subscription after abrupt worker death. Node ownership is checked
-against the child client PID. Failed/missing providers and changed server core
-stop the worker with UNAVAILABLE; no automatic restart, raw mic changes, service
-restart or blind kill. The speaker returns to normal native routing when nodes
-disappear. A stale receipt can be cleared with OFF, then a fresh ON may recover.
-
-Runtime lock/config/status/log/owner live only under
-`$XDG_RUNTIME_DIR/arch-blueprint/audio`. This is generated per-user process state,
-not a saved ON preference. No new system service or audio package is required:
-existing PipeWire1.6.9/WirePlumber0.5.18/LSP-LV2 1.2.35 provide the runtime.
-Calf is already installed but this selected profile's chain only needs LSP.
-
-## Files and reconstruction
-
-```sh
-python desired/host/zenbook/audio/reconcile.py apply
-python desired/host/zenbook/audio/reconcile.py verify
-```
-
-Files-only apply installs `~/bin/audio` and hidden assets under `~/bin/.audio`.
-It never starts DSP or changes audio. Existing unowned files, symlinks and drift
-are refused; active worker blocks file replacement. Missing runtime providers
-are reported on ON. The general CLI materializer alone does not materialize
-hidden assets: use this reconciler for reconstruction.
-
-Recovery after reviewing drift:
-
-```sh
-audio off
-python desired/host/zenbook/audio/reconcile.py rollback BACKUP
-```
-
-Recovery is hash-guarded files-only restore/removal; it never copies runtime PIDs
-or changes volume/default/mute. After operator speaker A/B acceptance, helpme and the host aggregate include
-this files-only slice. Runtime ON is always explicit; physical jack observation
-can follow without claiming active-call continuity.
-
-## Proof
-
-- `tests/test-audio-oem.py`:12 tests for actual tuning hashes, speaker/headphone
-  port decisions, codec ambiguity, no gain/mute/default mutations, output-filter
-  conflicts versus mic, process identity, fresh status and file recovery/drift.
-- `tests/native-audio-oem.py`:private native PipeWire/WirePlumber, no hardware
-  monitors. Synthetic null outputs and simulated port evidence/events exercise
-  real CLI/worker/provider and smart-filter linking, bypass/relink, other output,
-  gain/mute retention, missing provider, worker-death cleanup and repeated ON.
-  Actual hardware jack/BT continuity and audio quality are separate operator proof.
-- Initial isolated DSP capture (48kHz float stereo):140544 captured frames from
-  two different quiet tone channels followed by near-full-scale synthetic noise;
-  finite output, dominant L440/R880Hz preserved, peak0.891250014 (−1dBFS ceiling).
-  Alignment608samples/12.67ms includes private client/capture buffering and is
-  not standalone DSP or WhatsApp latency. No real microphone/media was captured
-  and no signal went to a physical output. Detailed local proof paths belong in
-  CURRENT_STATE. Do not claim hours-long stability from this trial.
-
-Operator acceptance requires speaker ON/OFF listening at the same comfortable
-volume, own `vol`/mute controls, then jack plug/unplug if available. Helpme is
-appended only after accepted results.
+Sources: https://github.com/Asyraf2003/w11/blob/main/docs/05-dolby-audio.md ; https://github.com/antoinecellerier/speaker-tuning-to-easyeffects ; https://wwmm.github.io/easyeffects/ ; https://github.com/wwmm/easyeffects/issues/2572 ; https://github.com/wwmm/easyeffects/issues/5154 ; https://docs.pipewire.org/page_module_echo_cancel.html
