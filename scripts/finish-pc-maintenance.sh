@@ -21,6 +21,11 @@ git -C "$repo" merge --ff-only origin/main
 proof_rc=0; python3 -B "$repo/tests/native-audio-oem.py" || proof_rc=$?
 feature_rc=0; "$HOME/bin/update-pc" --features-only || feature_rc=$?
 sudo -v
+# Package-owned providers from the captured native manifest. Avahi supplies ADB
+# discovery; the module hook preserves uptime across future kernel upgrades.
+# Enable cleanup for the next boot without running it in this session.
+sudo systemctl enable --now avahi-daemon.service
+sudo systemctl enable linux-modules-cleanup.service
 vault_rc=0; python3 -B "$repo/scripts/migrate-vaultwarden-home.py" || vault_rc=$?
 # Native Go state and shell declarations agree for old/new terminals.
 go env -w GOPATH="$HOME/projects/development/go" GOBIN="$HOME/projects/development/go/bin" GOMODCACHE="$HOME/projects/development/go/pkg/mod"
