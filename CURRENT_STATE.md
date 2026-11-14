@@ -117,8 +117,9 @@ This supersedes older Liya-publisher wording. Do not rewrite published history.
 
 - #364 P0: final manual workstation acceptance and actual remaining hardware/audio
   failures. One consolidated operator checklist is pending; fix reported failures.
-  Selected-screen OCR currently lacks its declared native screenshooter provider;
-  its package repair/native isolated proof is the current engineering slice.
+  Selected-screen OCR provider repair is now CLOSED: native xfce4-screenshooter
+  is declared/installed; existing six-case private-Xvfb/public-fixture proof PASS
+  (real region, file, cancel, blank/invalid preservation, query). No private capture.
 - #393 P0: independent fresh Arch reconstruction end to end. No active QEMU process
   or reusable identified VM disk/ISO was found in the bounded project/download
   inventory. Native QEMU/KVM and OVMF exist; fresh target/boot/storage approval and
@@ -137,17 +138,29 @@ This supersedes older Liya-publisher wording. Do not rewrite published history.
 All52 historical PRs were reviewed against current main and **closed as
 superseded**, with original body/history retained and explicit current-owner/
 remaining-gate rationale. GitHub now reports0 open PRs. This does not certify
-unperformed acceptance. Old issue dispositions are being reconciled into the
-remaining concrete gates above. Boot menu selection stays deferred.
+unperformed acceptance. All62 obsolete Issues were disposed with explicit evidence/remaining-owner
+links; seven active Issues above remain decided and concretely blocked or pending. Boot menu selection stays deferred.
 
-NEXT VALID STEP: finish the declared native OCR provider repair and capture-error
-regression, publish one file at a time, close superseded Issues with linked proof,
-then prepare the isolated fresh-target approval without host boot/security writes.
+NEXT VALID STEP: finish current CI/native receipt closure, then obtain the specific
+isolated fresh-target approval in #393. Reviewed target proposal is at
+`/tmp/arch-blueprint-fresh-target-review.txt`: new64GiB qcow2, private OVMF/vTPM,
+2vCPU/4GiB, NAT, no physical-device passthrough. No VM disk/boot exists yet.
+Host boot/security/partitions remain untouched; approval applies only to the new
+virtual target. Official ISO download is active in the confirmed native process; SHA256/signature
+verification is required before execution. Operator approval for this exact target
+was requested asynchronously; no elapsed time counts as consent.
 
-Recent relevant validation:13 VPN,8 shortcut,4 Domain4,10 maintenance,4 native
+Maintenance npm-inventory failure fix is deployed at ec1efa3: failure list now
+exists before provider calls, preserves prior toolchains and continues independent
+unit capture. New regression49ee263 and all11 maintenance cases PASS.
+
+Recent relevant validation:13 VPN,8 shortcut,4 Domain4,11 maintenance,4 native
 entry,22 CLI,13 recovery-generation cases PASS; package/provider coverage PASS;
 changed Markdown relative links and diff whitespace PASS. Proof is scoped to
-these behaviors. Full independent reconstruction remains NOT_PROVEN.
+these behaviors. Ephemeral guest CI43579615145 at21309bc PASS; package-exclusion and Wi-Fi
+CI43579612766/43579610413 PASS. Update PC CI43579607039 is still live; the
+obsolete canceled predecessor is not passing proof. Full independent reconstruction
+remains NOT_PROVEN.
 
 Temporary work files may be removed after successful verification. Preserve
 unfinished-cutover rollback and actual recovery generations. Existing uncommitted
