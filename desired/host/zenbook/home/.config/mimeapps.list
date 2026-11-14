@@ -1,0 +1,6 @@
+[Default Applications]
+x-scheme-handler/codex=chatgpt.desktop
+x-scheme-handler/antigravity=antigravity.desktop
+
+[Added Associations]
+x-scheme-handler/antigravity=antigravity.desktop;
