@@ -29,6 +29,8 @@ class Maintenance(unittest.TestCase):
         patch.object(m, 'REPO', self.repo).start()
         patch.object(m, 'HOME', self.home).start()
         patch.object(m, 'STATIC', {}).start()
+        patch.object(m, 'SYSTEM_ROOT', self.home / 'system').start()
+        patch.object(m, 'STATE', self.home / 'state').start()
 
     def test_identical_copy_becomes_link_and_edit_reaches_canonical(self):
         self.live.write_bytes(self.src.read_bytes())
@@ -60,8 +62,77 @@ class Maintenance(unittest.TestCase):
 
     def test_capture_validates_before_importing(self):
         self.live.write_text('#!/usr/bin/env python3\ndef invalid(:\n'); self.live.chmod(0o755)
-        with self.assertRaises(SyntaxError): m.capture_live()
+        with self.assertRaises(m.Refused): m.capture_live()
         self.assertIn('fixture', self.src.read_text())
+
+    def test_new_nonexecutables_nested_scripts_and_new_app_config_need_no_registration(self):
+        for relative, text in [('bin/bash-init.bash', 'export WORKFLOW=live\n'),
+                               ('bin/helpers/defaults.conf', 'enabled=true\n'),
+                               ('.config/new-app/settings.toml', 'theme="dark"\n'),
+                               ('.local/bin/tool.conf', 'mode=operator\n')]:
+            live=self.home/relative;live.parent.mkdir(parents=True,exist_ok=True)
+            live.write_text(text);live.chmod(0o644)
+        captured=m.capture_live()
+        for source, live in captured.items():
+            self.assertEqual((self.repo/source).read_bytes(),Path(live).read_bytes())
+            self.assertEqual((self.repo/source).stat().st_mode&0o777,Path(live).stat().st_mode&0o777)
+        self.assertEqual((self.src.parent/'bash-init.bash').read_text(),'export WORKFLOW=live\n')
+        config=self.repo/'desired/host/zenbook/home/.config/new-app/settings.toml'
+        self.assertEqual(config.read_text(),'theme="dark"\n')
+        (self.home/'.config/new-app/settings.toml').write_text('theme="light"\n')
+        m.capture_live()
+        self.assertEqual(config.read_text(),'theme="light"\n')
+
+    def test_credentials_profiles_and_runtime_are_excluded_without_blocking_valid_config(self):
+        files={'.config/app/settings.conf':'theme=light\n',
+               '.config/app/auth.json':'{"access_token":"private fixture"}',
+               '.config/rclone/rclone.conf':'token=private fixture',
+               '.config/app/cache/runtime.json':'private fixture',
+               '.config/browser/Local State':'private fixture',
+               '.config/browser/Default/Preferences':'private fixture',
+               'bin/.private-token':'private fixture'}
+        for relative,text in files.items():
+            p=self.home/relative;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
+        m.capture_live()
+        self.assertEqual((self.repo/'desired/host/zenbook/home/.config/app/settings.conf').read_text(),'theme=light\n')
+        imported='\n'.join(p.read_text() for p in self.repo.rglob('*') if p.is_file())
+        self.assertNotIn('private fixture',imported)
+
+    def test_pacman_metadata_selects_modified_and_unowned_system_config(self):
+        import gzip,hashlib
+        etc=m.SYSTEM_ROOT/'etc';etc.mkdir(parents=True)
+        (etc/'stock.conf').write_text('native default\n')
+        (etc/'edited.conf').write_text('operator intent\n')
+        (etc/'new-app').mkdir();(etc/'new-app/preferences.conf').write_text('new setting\n')
+        database=m.SYSTEM_ROOT/'var/lib/pacman/local/fixture-1';database.mkdir(parents=True)
+        with gzip.open(database/'mtree','wt') as stream:
+            for name in ('stock.conf','edited.conf'):
+                stream.write('./etc/'+name+' sha256digest='+hashlib.sha256(b'native default\n').hexdigest()+'\n')
+        m.capture_live()
+        root=self.repo/'desired/host/zenbook/etc'
+        self.assertFalse((root/'stock.conf').exists())
+        self.assertEqual((root/'edited.conf').read_text(),'operator intent\n')
+        self.assertEqual((root/'new-app/preferences.conf').read_text(),'new setting\n')
+
+    def test_observed_live_removal_is_versioned_without_resurrecting_old_config(self):
+        live=self.home/'.config/new-app/settings.conf';live.parent.mkdir(parents=True)
+        live.write_text('setting=operator\n')
+        source=self.repo/'desired/host/zenbook/home/.config/new-app/settings.conf'
+        m.capture_live();self.assertTrue(source.is_file())
+        live.unlink();m.capture_live()
+        self.assertFalse(source.exists())
+
+    def test_live_file_mode_changes_are_captured_even_when_bytes_are_identical(self):
+        self.live.write_bytes(self.src.read_bytes());self.live.chmod(0o644)
+        m.capture_live()
+        self.assertEqual(self.src.stat().st_mode&0o777,0o644)
+
+    def test_biometric_data_generated_backups_and_php_secrets_stay_private(self):
+        for name in ('etc/howdy/models/user.dat','etc/passwd-','etc/app/settings.conf.pacnew',
+                     'etc/app/settings.conf.bak-blueprint-123'):
+            self.assertTrue(m.private_or_runtime(name),name)
+        self.assertTrue(m.has_secret("$cfg['blowfish_secret'] = 'private fixture';\n"))
+        self.assertFalse(m.has_secret('access_token=${PROVIDER_TOKEN}\n'))
 
     def test_failed_npm_inventory_preserves_tools_and_still_captures_units(self):
         import json
@@ -81,6 +152,22 @@ class Maintenance(unittest.TestCase):
         self.assertEqual(json.loads(tools.read_text()),{'previous':'keep'})
         for scope in ('system','user'):
             self.assertEqual(json.loads((maintenance/(scope+'-enabled-units.json')).read_text()),['fixture.service'])
+
+    def test_removed_packages_are_removed_from_reconstruction_intent(self):
+        import json
+        packages=self.repo/'desired/host/zenbook/packages';packages.mkdir(parents=True)
+        (packages/'providers.json').write_text(json.dumps({'removed':{'kind':'aur'},'kept':{'kind':'aur'}}))
+        (packages/'foreign.txt').write_text('removed\nkept\n')
+        maintenance=packages.parent/'maintenance';maintenance.mkdir()
+        (maintenance/'capture-map.json').write_text('{}')
+        def inventory(*options):
+            return {} if options==('-n',) else {'kept':'1-1'}
+        with patch.object(m,'recovery_module',return_value=SimpleNamespace(packages=inventory)), \
+                patch.object(m.shutil,'which',return_value=None), \
+                patch.object(m,'run',return_value=subprocess.CompletedProcess([],0,'','')):
+            self.assertEqual(m.capture_native_state(),[])
+        self.assertEqual((packages/'foreign.txt').read_text(),'kept\n')
+        self.assertEqual(set(json.loads((packages/'providers.json').read_text())),{'kept'})
 
     def test_only_registered_impulses_bypass_text_validation(self):
         import hashlib,json
@@ -112,21 +199,29 @@ class Maintenance(unittest.TestCase):
         new = self.home / 'bin/new-script'
         new.write_text('#!/usr/bin/env bash\necho new\n')
         new.chmod(0o755)
+        helper=self.home/'bin/bash-init.bash';helper.write_text('export SETTING=live\n');helper.chmod(0o644)
+        config=self.home/'.config/new-app/settings.conf';config.parent.mkdir(parents=True)
+        config.write_text('setting=live \n')
         with patch.object(m, 'capture_native_state', return_value=[]):
             self.assertEqual(m.synchronize(), [])
         commits = git('rev-list', baseline + '..HEAD').splitlines()
-        self.assertEqual(len(commits), 2)
+        self.assertEqual(len(commits), 4)
         for commit in commits:
             self.assertEqual(len(git('diff-tree', '--no-commit-id', '--name-only', '-r', commit).splitlines()), 1)
             self.assertIn(m.COAUTHOR, git('show', '-s', '--format=%B', commit))
+            self.assertEqual(git('show','-s','--format=%an <%ae>',commit),
+                             'Asyraf <177545839+Asyraf2003@users.noreply.github.com>')
         self.assertEqual(git('rev-parse', 'HEAD'), git('ls-remote', 'origin', 'refs/heads/main').split()[0])
         self.assertTrue(self.live.is_symlink())
         self.assertTrue(new.is_symlink())
+        self.assertEqual(helper.read_text(),'export SETTING=live\n')
+        self.assertEqual(helper.stat().st_mode&0o777,0o644)
+        self.assertEqual(config.read_text(),'setting=live \n')
 
     def test_help_of_all_scripts_exits_without_providers(self):
         env = dict(os.environ, HOME=str(self.home), ARCH_BLUEPRINT_REPO=str(ROOT))
         for file in sorted((ROOT / 'desired/host/zenbook/bin').iterdir()):
-            if file.is_file() and not file.name.startswith('.'):
+            if file.is_file() and os.access(file,os.X_OK) and not file.name.startswith('.'):
                 with self.subTest(script=file.name):
                     result = subprocess.run([str(file), 'help'], env=env, text=True, capture_output=True, timeout=5)
                     self.assertEqual(result.returncode, 0, result.stderr)
