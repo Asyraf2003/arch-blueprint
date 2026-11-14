@@ -42,6 +42,10 @@ on:
       - "scripts/migrate-vaultwarden-home.py"
       - ".github/workflows/update-pc-worktree.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   preflight:
     runs-on: ubuntu-latest
