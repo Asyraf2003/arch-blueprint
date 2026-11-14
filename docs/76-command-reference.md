@@ -1,0 +1,107 @@
+# Buku perintah PC
+
+Jalankan `helpme` untuk shortcut keyboard dan arah ke bantuan, `helpme shortcuts`
+untuk shortcut saja, atau `helpme commands` untuk daftar bantuan saja. Penjelasan
+fitur ada dalam `NAMA help` atau `NAMA --help`; membaca bantuan tidak menyalakan
+fiturnya. Super dan Copilot mengikuti tulisan/logo di keyboard laptop.
+
+## Perawatan
+
+| Bantuan | Pemakaian dan hasil |
+| --- | --- |
+| `update pc --help` | `update pc` menangkap konfigurasi terdaftar, push per file ke main, memperbarui paket melalui yay, memverifikasi owner native, lalu menangkap versi baru. `--check` memeriksa repo/link; `--git-only` menangkap tanpa upgrade; `--features-only` menyegarkan fitur aktif dan keyboard. |
+| `info pc --help` | `info pc` membuka ringkasan baterai/RAM/disk, lalu data teknis. `--features` menambah status fitur; `--full` menambah semua paket; `--json` mengekspor data. Hanya membaca; daftar update mengikuti database lokal terakhir. |
+| `clean pc --help` | `--preview` memperlihatkan cakupan; `clean pc` meminta konfirmasi; `--yes` menerapkan tanpa pertanyaan. Ringkasan akhir menunjukkan sebelum/sesudah, selisih dan alasan sisa besar disimpan. |
+| `pc help` | `pc` membaca mode. `pc ai` memilih AI; `pc ai off` memilih Default. Super + Copilot berganti mode. MYPC tetap berjalan pada kedua mode sesuai keputusan operator. |
+| `pc-health help` | `pc-health` membaca kesehatan; `--features` menampilkan status fitur. Fitur belum tersedia tetap dilaporkan sebagai gap. |
+
+`clean pc` adalah pembersihan manual saat dibutuhkan. Cakupannya cache aplikasi,
+HTTP/kompilasi web, shader, unduhan Python `uv` melalui owner native, serta hasil
+build `src/pkg` di lokasi paket yang dikenali. Paket yang tak lagi diperlukan
+dipangkas berdasarkan identitas/versi asli paket, termasuk di build cache lokal.
+
+Cookie, token, Local Storage, Session Storage, IndexedDB, keyring dan profil
+browser tetap disimpan. Login yang kedaluwarsa atau dicabut situs tetap perlu
+login ulang. Model, runtime aplikasi, dokumen, recipe/source paket dan arsip
+versi terpasang/CURRENT/PREVIOUS-GREEN juga dipertahankan. Cache baru dapat tumbuh
+saat aplikasi masih dipakai; aplikasi/build berikutnya dapat mengunduh ulang data.
+Rincian kebijakan dan recovery: [perawatan dan home](75-maintenance-and-home.md).
+
+## Audio dan mic
+
+| Bantuan | Pemakaian dan hasil |
+| --- | --- |
+| `audio help` | `audio ai` mengaktifkan tuning playback dan pilihan spatial; `audio flat` melepas tuning. `audio spatial on/off` memilih spatial headset; `audio refresh` mengenali endpoint baru; `audio status` membaca. Speaker memakai tuning OEM; jack/AZ15 memakai stereo dan optional KEMAR. Ini berbeda dari ANC mic. |
+| `mic help` | `mic status`, `mic 50`, `mic mute`, `mic unmute` mengontrol input terpilih. F9 mematikan mic; F10 menyalakan, aman diulang. `mic ai on/off` mengontrol ANC mic sendiri dan suara lawan. |
+| `vol help` | `vol 50` mengatur volume output terpilih; `vol mute/unmute` mengatur bisu; tanpa argumen membaca status. Mengubah volume tidak melepas mute. F1 bisu/bunyi, F2 turun, F3 naik. |
+| `ai help` | `ai mic on/off` hanya ANC mic sendiri; `ai speaker on/off` hanya audio diterima. `ai audio on/off` keduanya. Kontrol kamera: `ai kamera`, `ai bingkai`, `ai mata` dengan `on/off`. Baca bantuan sebelum mencoba dikte atau teks audio. |
+
+Mic AI menggunakan ANC digital RNNoise ringan; Audio AI menggunakan PipeWire dan
+EasyEffects untuk tuning/spatial. Bluetooth mengikuti codec yang dinegosiasikan
+kedua perangkat, tanpa memaksa varian aptX atau mengklaim Dolby Atmos berlisensi.
+ANC diterima juga dapat memengaruhi musik. Uji subjektif suara tetap melalui
+pemakaian nyata. Sumber, perangkat dan batasnya: `audio help` serta
+[audio Blueprint](../desired/host/zenbook/audio/README.md).
+
+Dikte/teks audio mempunyai batas verifikasi tersendiri; shortcut teks audio
+yang ditunda tetap ditunda. Daftar perintah bukan pengesahan semua fitur sebagai
+sudah teruji. Lihat catatan penerimaan pada [CURRENT_STATE](../CURRENT_STATE.md).
+
+## Jaringan
+
+| Bantuan | Pemakaian dan hasil |
+| --- | --- |
+| `wifi help` | `wifi list`, lalu `wifi connect "Nama WiFi"` untuk dimintai password secara privat. `saved` melihat profil; `disconnect` melepas koneksi; `on/off` mengatur radio. `portal open/skip` menangani halaman login jaringan. `forget "Profil"` sengaja melupakan profil/login Wi-Fi; `pass "Profil"` menampilkan password tersimpan. |
+| `bt help` | Headset baru: `bt on`, `bt scan 15`, lalu `bt pair MAC`, `bt trust MAC`, `bt connect MAC`. Ganti MAC dengan alamat dari daftar. Headset lama: `bt paired`, `bt connect MAC`. `disconnect` melepas; `remove` melupakan pairing. AZ15 mengikuti alur headset Bluetooth biasa. |
+| `hotspot help` | `hotspot setup` menyimpan nama/password/band tanpa menyala. `hotspot on` menyalakan; Enter mempertahankan nilai lama. `hotspot status` membaca; `hotspot off` mematikan. Tanpa argumen di terminal membuka setup. Copilot + J memakai pengaturan tersimpan. Internet klien bergantung uplink PC. |
+| `vpn help` | `vpn on/off/status/toggle` menggunakan profil WireGuard `proton-wg` yang sudah disediakan di NetworkManager. Tidak membuat profil atau kunci baru. |
+| `ds help` | `ds on/off` mengontrol jadwal MYPC; `ds now` menjalankan sync normal; `ds status` membaca timer/pekerjaan. Copilot + G mengubah jadwal. Pertahankan identitas folder dan history; jangan resync/reset sembarang. |
+
+Rincian: [MYPC](16-drive-sync-reconstruction.md), [jaringan](61-network-baseline.md),
+[VPN](63-vpn-baseline.md). Password/QR/kunci tidak perlu ditempel ke laporan.
+
+## Layar dan daya
+
+| Bantuan | Pemakaian dan hasil |
+| --- | --- |
+| `bat help` | `bat` membaca baterai dan idle; `bat 1/2/3` memilih quiet/balanced/performance. `bat 80` mengubah batas pengisian ke 80%. `bat .3` mematikan layar setelah 3 menit idle; `bat ..30` suspend setelah 30 menit idle. `bat power1/2/3` juga mengatur EPP. |
+| `epp help` | Pilihan preferensi CPU hemat/seimbang/performa. Baca nilai pilihan dalam help; ini berbeda dari persen baterai. |
+| `vram help` | Pilih preset memori grafis bersama yang tersedia pada script; baca batas/hasil native sebelum mengubah. Tidak menambah RAM fisik. |
+| `light help` | `light 50` mengatur kecerahan 50%; `light` atau `light status` membaca. Angka mengikuti rentang driver. F5/F6 mengatur turun/naik. |
+| `layar help` | `layar` membaca layout. `layar next` berganti laptop → duplikat → perluas → eksternal. Keluaran eksternal perlu terhubung. |
+| `oled help` | Perlindungan pixel shift panel laptop. `oled status` membaca; gunakan `oled on/off` untuk pilihan sesi sesuai bantuan. |
+| `baca help` | `baca on` membuat panel laptop hitam-putih; `baca off` memulihkan warna sebelumnya. |
+| `fokus help` | `fokus on/off` meredupkan area di luar jendela aktif; bukan pemblokir aplikasi. |
+| `kbd help` | `kbd on/off` mengontrol otomatisasi lampu keyboard; `off` mempertahankan tingkat terakhir. Gunakan pilihan level manual sesuai help. |
+| `malam help` | `malam on/off` mengontrol warna hangat; `malam auto` mengikuti jadwal yang disimpan. |
+| `wp help` | `wp on/off` mengatur wallpaper; pilihan tampilan/mode lain tercantum dalam help. |
+
+Baterai 89% yang sedang diisi berbeda dengan kesehatan kapasitas 89,3% dari desain.
+Batas pengisian aktual ditampilkan dalam data teknis. Kernel terpasang menjadi
+kernel aktif setelah reboot yang Anda pilih; `update pc` tidak memaksa reboot.
+
+## HP, layar nirkabel dan file
+
+| Bantuan | Pemakaian dan hasil |
+| --- | --- |
+| `hp help` | `hp on/off` mengontrol layar HP melalui USB; izinkan USB debugging pada HP. |
+| `hp-wireless help` | `status/on/off/toggle` mengontrol layar HP Wi-Fi; `setup` menyiapkan pasangan. Copilot + H memakai koneksi ini. HP perlu reachable dan Wireless debugging diizinkan pada jaringan saat ini; mDNS mengikuti alamat/port pasangan. |
+| `cast help` | `cast on/off` membuka/menghentikan pilihan layar nirkabel. Kemampuan receiver dan jaringan tetap menentukan koneksi. |
+| `kirim help` | `kirim ~/downloads/contoh.pdf` menyajikan satu file lewat QR/HTTP lokal ke browser HP. Gunakan Wi-Fi pribadi yang sama; Ctrl+C membatalkan. |
+| `terima help` | `terima ~/downloads` menerima file HP ke subfolder baru dalam folder yang sudah ada. Buka QR laptop pada HP lalu pilih berkas. |
+| `ocr help` | `ocr layar` memilih area; `ocr path/gambar.png` membaca gambar, hasil ke clipboard. Provider screenshot yang belum tersedia tetap dilaporkan sebagai gap; help tidak memasangnya diam-diam. |
+
+## Developer dan aplikasi
+
+| Bantuan | Pemakaian dan hasil |
+| --- | --- |
+| `maria help` | `maria start/stop/restart` mengontrol MariaDB/PHP-FPM/Nginx dengan sudo. `stackstatus` membaca seluruh stack; `status/phpstatus/nginxstatus` membaca komponen. Tidak menghapus database. |
+| `sai help` | Workflow Git pada konteks script: `sai pull`, `sai push [pesan]`. Baca target/aturan pada help sebelum publikasi. |
+| `secure-launch help` | Membuka aplikasi yang didaftarkan melalui launcher autentikasi native. |
+| `ai-launcher help` | Pemilih aplikasi AI dengan panah/Enter; Esc membatalkan. Tidak mengubah login. |
+| `nvim-help` | Menampilkan panduan keyboard dan workflow Neovim. |
+
+Referensi lifecycle: [developer](14-development-environment.md),
+[database/web](25-local-db-web-reconstruction-2026-10-12.md),
+[OSD dan tombol](28-zenbook-osd.md). Handler internal `zenbook-*` dan watcher
+bukan shortcut baru; bantuan internalnya tetap tersedia melalui `--help`.
