@@ -658,6 +658,9 @@ def update(args):
     except (Refused, OSError, subprocess.SubprocessError) as exc:
         print('POST_UPDATE_CAPTURE=PARTIAL: ' + str(exc), file=sys.stderr)
         failures.append('post-update-capture')
+    # Package/version capture may publish a new HEAD. Recovery must reference
+    # that final source too, while the earlier finally protects failed upgrades.
+    run(['python3', provider, '--repo', REPO, 'capture'], capture=False)
     print('ORPHANS_REPORT_ONLY=' + run(['pacman', '-Qdtq'], check=False).stdout.strip().replace('\n', ' '))
     audit = run(['python3', '-B', REPO / 'scripts/audit-workstation-capture.py'], check=False, capture=False, timeout=120)
     if audit.returncode:
