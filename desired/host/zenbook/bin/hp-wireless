@@ -33,6 +33,16 @@ class Unavailable(Exception):
     pass
 
 
+def _canonical_entry(value, name=None):
+    """Accept only this source or its exact managed legacy entry point."""
+    source = Path(__file__).resolve()
+    if name is not None:
+        source = source.with_name(name)
+    entry = Path.home() / 'bin' / source.name
+    return value == str(source) or (value == str(entry) and entry.is_symlink()
+                                   and entry.resolve() == source)
+
+
 def proc(pid):
     try:
         path = Path('/proc') / str(int(pid))
@@ -55,7 +65,7 @@ def owner(record):
         return False
     try:
         argv = (Path('/proc') / str(pid) / 'cmdline').read_bytes().decode().strip('\0').split('\0')
-        return len(argv) == 5 and argv[1:] == [SCRIPT, '_worker',
+        return len(argv) == 5 and _canonical_entry(argv[1]) and argv[2:] == ['_worker',
             record.get('root'), record.get('token')]
     except (OSError, ValueError):
         return False
