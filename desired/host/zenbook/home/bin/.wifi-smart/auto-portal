@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+probe='http://connectivitycheck.gstatic.com/generate_204'
+last_connection=''
+notified=''
+
+check_portal() {
+    local iface uuid connection status http_status
+
+    iface=$(LC_ALL=C nmcli -t --escape no \
+        -f DEVICE,TYPE,STATE device status 2>/dev/null |
+        awk -F: '$2=="wifi" && $3 ~ /^connected/ {print $1; exit}')
+
+    if [[ -z "$iface" ]]; then
+        last_connection=''
+        notified=''
+        return 0
+    fi
+
+    uuid=$(nmcli -g GENERAL.CON-UUID device show "$iface" 2>/dev/null || true)
+    [[ -n "$uuid" ]] || return 0
+    connection="$iface/$uuid"
+
+    if [[ "$connection" != "$last_connection" ]]; then
+        last_connection="$connection"
+        notified=''
+        sleep 2
+        status=$(nmcli networking connectivity check 2>/dev/null || true)
+    else
+        status=$(nmcli networking connectivity 2>/dev/null || true)
+    fi
+
+    case "$status" in
+        full)
+            notified=''
+            return 0
+            ;;
+        portal) ;;
+        limited|unknown)
+            http_status=$(curl --noproxy '*' \
+                --interface "$iface" \
+                --connect-timeout 3 --max-time 7 \
+                -s -o /dev/null -w '%{http_code}' \
+                "$probe" 2>/dev/null || true)
+
+            case "$http_status" in
+                204) notified=''; return 0 ;;
+                200|301|302|303|307|308) ;;
+                *) return 0 ;;
+            esac
+            ;;
+        *) return 0 ;;
+    esac
+
+    [[ "$notified" != "$connection" ]] || return 0
+    notified="$connection"
+
+    echo "CAPTIVE_PORTAL=$connection"
+
+    if command -v notify-send >/dev/null; then
+        notify-send 'WiFi perlu login' \
+            'Membuka halaman captive portal...' || true
+    fi
+
+    (
+        if [[ -x "$HOME/bin/.wifi-smart/portal" ]]; then
+            "$HOME/bin/.wifi-smart/portal" open ||
+                xdg-open "$probe"
+        else
+            xdg-open "$probe"
+        fi
+    ) >/dev/null 2>&1 &
+}
+
+check_portal
+
+while :; do
+    while IFS= read -r _; do
+        check_portal
+    done < <(nmcli monitor 2>/dev/null)
+    sleep 2
+done
