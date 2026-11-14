@@ -16,7 +16,9 @@ validate() {
     local i
     for i in "${!sources[@]}"; do
         [[ -f ${sources[$i]} && ! -L ${sources[$i]} ]] || fail "canonical file missing/nonregular: ${sources[$i]}"
-        [[ ! -L ${targets[$i]} ]] || fail "symlink target refused: ${targets[$i]}"
+        if [[ -L ${targets[$i]} ]]; then
+            [[ $(readlink -f "${targets[$i]}") == "${sources[$i]}" ]] || fail "foreign symlink target: ${targets[$i]}"
+        fi
         [[ ! -e ${targets[$i]} || -f ${targets[$i]} ]] || fail "nonregular target: ${targets[$i]}"
     done
     [[ ! -L "$HOME/bin" && ! -L "$HOME/bin/.wp" ]] || fail 'bin/media directory symlink refused'
@@ -29,9 +31,16 @@ verify() {
     validate
     for i in "${!sources[@]}"; do
         cmp -s -- "${sources[$i]}" "${targets[$i]}" || fail "file differs: ${targets[$i]}"
-        [[ $(stat -c '%a' -- "${targets[$i]}") == "${modes[$i]}" ]] || fail "mode differs: ${targets[$i]}"
+        [[ $(stat -Lc '%a' -- "${targets[$i]}") == "${modes[$i]}" ]] || fail "mode differs: ${targets[$i]}"
     done
     printf 'WALLPAPER_FILES=PASS\nWALLPAPER_VISUAL=REQUIRES_OPERATOR\n'
+}
+
+put() {
+    local source=$1 target=$2 mode=$3 temporary
+    temporary=$(mktemp -- "$(dirname -- "$target")/.wp-deploy.XXXXXXXX") || return 1
+    install -m "$mode" -- "$source" "$temporary" || { rm -f -- "$temporary"; return 1; }
+    mv -fT -- "$temporary" "$target" || { rm -f -- "$temporary"; return 1; }
 }
 
 restore() {
@@ -40,7 +49,7 @@ restore() {
         if [[ $ident == ABSENT ]]; then
             rm -f -- "${targets[$i]}" || return 1
         else
-            install -m "$before_mode" -- "$backup/$i" "${targets[$i]}" || return 1
+            put "$backup/$i" "${targets[$i]}" "$before_mode" || return 1
             [[ $(sha "${targets[$i]}") == "$ident" ]] || return 1
         fi
     done < "$backup/before.tsv"
@@ -61,13 +70,14 @@ case "${1:-}" in
         for i in "${!targets[@]}"; do
             if [[ -f ${targets[$i]} ]]; then
                 install -m 600 -- "${targets[$i]}" "$backup/$i"
-                printf '%s\t%s\t%s\n' "$i" "$(stat -c '%a' -- "${targets[$i]}")" "$(sha "$backup/$i")" >> "$backup/before.tsv"
+                printf '%s\t%s\t%s\n' "$i" "$(stat -Lc '%a' -- "${targets[$i]}")" "$(sha "$backup/$i")" >> "$backup/before.tsv"
             else
                 printf '%s\t-\tABSENT\n' "$i" >> "$backup/before.tsv"
             fi
         done
         for i in "${!targets[@]}"; do
-            if ! install -m "${modes[$i]}" -- "${sources[$i]}" "${targets[$i]}"; then
+            if [[ -L ${targets[$i]} && $(readlink -f "${targets[$i]}") == "${sources[$i]}" ]]; then continue; fi
+            if ! put "${sources[$i]}" "${targets[$i]}" "${modes[$i]}"; then
                 restore "$backup" || fail "apply and recovery failed; backup: $backup"
                 fail "apply failed; previous files restored; backup: $backup"
             fi
@@ -101,7 +111,7 @@ case "${1:-}" in
             expected=$(awk -F '\t' -v i="$i" '$1==i {print $3}' "$backup/after.tsv")
             [[ $expected =~ ^[0-9a-f]{64}$ && -f ${targets[$i]} ]] || fail 'invalid deployed receipt'
             [[ $(sha "${targets[$i]}") == "$expected" ]] || fail "target changed after apply: ${targets[$i]}"
-            [[ $(stat -c '%a' -- "${targets[$i]}") == "${modes[$i]}" ]] || fail "target mode changed after apply: ${targets[$i]}"
+            [[ $(stat -Lc '%a' -- "${targets[$i]}") == "${modes[$i]}" ]] || fail "target mode changed after apply: ${targets[$i]}"
             before=$(awk -F '\t' -v i="$i" '$1==i {print $3}' "$backup/before.tsv")
             [[ $before == ABSENT || ( $before =~ ^[0-9a-f]{64}$ && -f $backup/$i && $(sha "$backup/$i") == "$before" ) ]] || fail 'invalid backup content'
         done
