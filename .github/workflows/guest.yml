@@ -5,6 +5,9 @@ on:
     branches: [main, feat/ephemeral-guest]
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   guest-contracts:
     runs-on: ubuntu-latest
