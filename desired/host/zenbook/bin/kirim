@@ -24,10 +24,10 @@ class Unavailable(Exception):
 def usage(receive=False):
     if receive:
         print('terima <folder> : terima file dari browser HP ke subfolder baru')
-        print('Contoh: terima ~/download')
+        print('Contoh: terima ~/downloads')
     else:
         print('kirim <file> : kirim satu file ke browser HP')
-        print('Contoh: kirim ~/download/contoh.pdf')
+        print('Contoh: kirim ~/downloads/contoh.pdf')
     print('QR dibuka di browser laptop. HP harus pada jaringan Wi-Fi pribadi yang sama.')
     print('HTTP lokal; tidak melalui cloud. Selesai otomatis; Ctrl+C membatalkan.')
 
