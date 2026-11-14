@@ -21,15 +21,23 @@ HOST=ROOT/'desired/host/zenbook'
 class Composition(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
-        self.root=Path(self.temp.name);self.log=self.root/'calls';self.bin=self.root/'commands';self.bin.mkdir()
+        # Match the real placement so the shared ../../../pilot owner resolves.
+        self.root=Path(self.temp.name)/'desired/host/zenbook';self.root.mkdir(parents=True)
+        self.log=self.root/'calls';self.bin=self.root/'commands';self.bin.mkdir()
         shutil.copy2(HOST/'reconcile.sh',self.root/'reconcile.sh')
         for directory,label in [('input','input'),('ssh-agent','ssh'),('gesture','gesture')]:
             target=self.root/directory;target.mkdir()
             (target/'reconcile.sh').write_text('printf "'+label+' %s\\n" "$1" >> "$WIFI_COMPOSITION_LOG"\n')
-        for directory in ('wifi-smart','fokus','audio'):
+        for directory in ('wifi-smart','fokus','audio','camera','ocr','captions','taskfirst'):
             (self.root/directory).mkdir();(self.root/directory/'reconcile.py').write_text('# fixture boundary\n')
+        pilot=Path(self.temp.name)/'pilot';pilot.mkdir();(pilot/'oled-shift.py').write_text('# fixture boundary\n')
+        for recipe in ('camera/eye-package','captions/vad-package','transfer/package','cast/package','npu/package'):
+            (self.root/recipe).mkdir(parents=True)
         for name,body in {
-            'sudo':'printf "sudo %s\\n" "$*" >> "$WIFI_COMPOSITION_LOG"\n',
+            'sudo':'printf "sudo %s\\n" "$*" >> "$WIFI_COMPOSITION_LOG"\n[ "$1" != test ]\n',
+            'makepkg':'printf "pkgname = fixture-source\\npkgver = 1\\npkgrel = 1\\n"\n',
+            'pacman':'printf "fixture-source 1-1\\n"\n',
+            'systemctl':'exit 0\n',
             'cmp':'exit 0\n',
             'python3':'component=${1%/reconcile.py}; component=${component##*/}\nprintf "%s %s\\n" "$component" "$2" >> "$WIFI_COMPOSITION_LOG"\n',
         }.items():
@@ -44,12 +52,16 @@ class Composition(unittest.TestCase):
     def test_host_apply_reconstructs_wifi_once_after_existing_components(self):
         result,calls=self.invoke('apply')
         self.assertEqual(result.returncode,0,result.stderr)
-        self.assertEqual(calls,['input apply','ssh setup','gesture apply','fokus apply','audio apply','wifi-smart reconstruct'])
+        self.assertEqual(calls,['input apply','ssh setup','gesture apply','fokus apply','audio apply',
+                                'oled-shift.py reconstruct','wifi-smart reconstruct','camera apply',
+                                'ocr apply','captions apply','taskfirst reconstruct'])
 
     def test_host_verify_never_reconstructs_or_enables_wifi(self):
         result,calls=self.invoke('verify')
         self.assertEqual(result.returncode,0,result.stderr)
-        self.assertEqual(calls,['input verify','ssh verify','gesture verify','fokus verify','audio verify','wifi-smart verify'])
+        self.assertEqual(calls,['input verify','ssh verify','gesture verify','fokus verify','audio verify',
+                                'oled-shift.py verify','wifi-smart verify','camera verify',
+                                'ocr verify','captions verify','taskfirst verify-auto'])
 
     def test_missing_wifi_source_fails_before_component_activation(self):
         (self.root/'wifi-smart/reconcile.py').unlink()
