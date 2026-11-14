@@ -4,6 +4,12 @@
 
 Operator implementation preference: discover installed native/upstream capabilities and usable examples first, inspect real user reports when relevant, and tune only for an observed deficiency. Conversation ANC belongs to the existing AI ecosystem; helpme navigates shortcuts and command-help entry points, while detailed explanations belong to PERINTAH help and the command reference. Later operator correction: clean pc should thoroughly clear disposable caches when manually needed while preserving browser login tokens/cookies/site storage, installed runtimes/models and actual recovery archives.
 
+Operator workflow clarification: routine reconstruction tests in a new isolated
+regular-file VM may proceed autonomously, including guest partitioning, encryption,
+UEFI/vTPM and boots. Do not apply the physical-machine approval gate to that
+bounded test. Physical boot/security/partition changes, production-data replacement
+and irreversible actions still require specific approval and recovery planning.
+
 Operator shortcut naming: use Super, Copilot and the physical keyboard labels in user-facing shortcut lists. Hide X11 names such as Super_L, XF86 and Mod3. Copilot's firmware-supplied Super/Shift modifiers are not additional keys the operator must press; show Copilot + letter. Include the standalone Copilot and Super + Copilot actions when configured. Do not invent physical buttons from generic X11 bindings: next/previous/play-pause media keys are absent from the UM3406 keyboard and must be omitted from its helpme list. Check printed legends in the actual model's manual when uncertain.
 
 The current operator authorizes explicit `update pc` capture of approved live script/style/configuration intent into Blueprint, followed by native package updates. This supersedes old exclusions of that explicit capture; unattended continuous reconciliation remains out of scope. Use the existing component owners and registered maintenance map. Publish meaningful changes one file per commit to main as authenticated Asyraf, with `Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>`. Liya is co-author for this delivery. Preserve existing published history.
