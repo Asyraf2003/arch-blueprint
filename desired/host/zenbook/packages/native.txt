@@ -7,6 +7,7 @@ alsa-utils
 amd-ucode
 android-tools
 android-udev
+arch-install-scripts
 aws-cli-v2
 base
 base-devel
@@ -152,6 +153,7 @@ speedtest-cli
 spotify-launcher
 strace
 sudo
+swtpm
 system-config-printer
 systemd-ukify
 tailscale
