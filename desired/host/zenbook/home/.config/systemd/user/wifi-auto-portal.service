@@ -1,0 +1,12 @@
+[Unit]
+Description=Automatic WiFi Captive Portal Detection
+After=NetworkManager.service
+
+[Service]
+Type=simple
+ExecStart=%h/bin/.wifi-smart/auto-portal
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
