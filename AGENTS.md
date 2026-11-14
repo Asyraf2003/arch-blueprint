@@ -2,6 +2,12 @@
 
 ## Operator maintenance instruction — 14 November 2026
 
+Operator correction,15November: installed packages, transitive dependencies and
+historical documentation do not establish that an operator uses or requests a
+feature. If a feature appears unused, report it before enabling it or promoting
+it into explicit intent. Do not silently remove other accepted applications to
+resolve a dependency conflict; present the concrete affected capabilities first.
+
 Operator implementation preference: discover installed native/upstream capabilities and usable examples first, inspect real user reports when relevant, and tune only for an observed deficiency. Conversation ANC belongs to the existing AI ecosystem; helpme navigates shortcuts and command-help entry points, while detailed explanations belong to PERINTAH help and the command reference. Later operator correction: clean pc should thoroughly clear disposable caches when manually needed while preserving browser login tokens/cookies/site storage, installed runtimes/models and actual recovery archives.
 
 Operator workflow clarification: routine reconstruction tests in a new isolated
