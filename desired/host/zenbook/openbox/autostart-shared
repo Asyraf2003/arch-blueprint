@@ -18,7 +18,7 @@ if command -v xmodmap >/dev/null 2>&1 && command -v openbox >/dev/null 2>&1; the
     if [ -x "$HOME/bin/copilot-mode-watch" ]; then
         "$HOME/bin/copilot-mode-watch" --setup
     else
-        xmodmap -e 'keycode 201 = Hyper_L Hyper_L Hyper_L Hyper_L' -e 'add mod3 = Hyper_L'
+        xmodmap -e 'keycode 201 = F23 F23 F23 F23' -e 'add mod3 = F23'
     fi
     openbox --reconfigure
 fi
