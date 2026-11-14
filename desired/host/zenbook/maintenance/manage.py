@@ -81,7 +81,7 @@ GENERATED_PREFIXES = ('etc/howdy/models', 'etc/ca-certificates/extracted',
                       'etc/ca-certificates/trust-source', 'etc/resolv.conf', 'etc/printcap')
 ASSET_SUFFIXES = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.ico', '.ttf', '.otf', '.woff', '.woff2', '.irs'}
 SECRET_PATTERN = re.compile(r'(?:gh[pousr]_[A-Za-z0-9]{25,}|github_pat_[A-Za-z0-9_]{25,}|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)')
-SECRET_FIELD = re.compile(r'(?im)^\s*["\']?(?:[a-z0-9_]*_)?(?:password|passwd|secret|api_key|access_token|refresh_token|oauth_token|client_secret|private_key)["\']?\s*[:=]\s*["\']?([^\n,}]+)')
+SECRET_FIELD = re.compile(r'(?im)^[ \t]*["\']?(?:[a-z0-9_]*_)?(?:password|passwd|secret|api_key|access_token|refresh_token|oauth_token|client_secret|private_key)["\']?[ \t]*[:=][ \t]*["\']?([^\n,}]+)')
 
 
 def private_or_runtime(relative):
