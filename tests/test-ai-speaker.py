@@ -19,6 +19,7 @@ spec=importlib.util.spec_from_loader(loader.name,loader);ai=importlib.util.modul
 class Speaker(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)
+        env=patch.dict(os.environ,HOME=str(self.root));env.start();self.addCleanup(env.stop)
 
     def test_config_is_stereo_48k_without_gate_lookahead_or_default_mutation(self):
         p=self.root/'base';p.write_text('context.modules = [\n]\n')
@@ -69,6 +70,18 @@ class Speaker(unittest.TestCase):
     def test_unknown_speaker_arguments_are_rejected_without_side_effects(self):
         with contextlib.redirect_stdout(io.StringIO()),patch.object(ai,'graph',side_effect=AssertionError('query')):
             self.assertEqual(ai.speaker_run(['max']),2)
+
+    def test_refresh_tunes_the_owned_received_filter_without_spawning(self):
+        root=self.root/'arch-blueprint/ai-speaker';root.mkdir(parents=True,mode=0o700)
+        record={'pid':123};(root/'owner.json').write_text(json.dumps(record))
+        with patch.dict(os.environ,XDG_RUNTIME_DIR=str(self.root)),patch.object(ai,'graph',return_value=[]),\
+                patch.object(ai,'speaker_owned') as owned,patch.object(ai,'speaker_conflicts'),\
+                patch.object(ai,'tune_mic') as tune,\
+                patch.object(ai.subprocess,'Popen',side_effect=AssertionError('spawn')),\
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(ai.speaker_run(['refresh']),0)
+        tune.assert_called_once_with(record,received=True)
+        owned.assert_called_once_with([],record)
 
 
 if __name__=='__main__':unittest.main()
