@@ -4,9 +4,12 @@ on:
     paths:
       - "desired/host/zenbook/bin/**"
       - "desired/host/zenbook/maintenance/**"
+      - "desired/host/zenbook/audio/**"
       - "scripts/bootstrap-main-maintenance.sh"
       - "tests/test-update-pc-worktree.py"
       - "tests/test-clean-system.py"
+      - "tests/test-native-entry-links.py"
+      - "desired/host/zenbook/recovery/generations.py"
       - "scripts/finish-pc-maintenance.sh"
       - "scripts/migrate-vaultwarden-home.py"
       - ".github/workflows/update-pc-worktree.yml"
@@ -15,9 +18,12 @@ on:
     paths:
       - "desired/host/zenbook/bin/**"
       - "desired/host/zenbook/maintenance/**"
+      - "desired/host/zenbook/audio/**"
       - "scripts/bootstrap-main-maintenance.sh"
       - "tests/test-update-pc-worktree.py"
       - "tests/test-clean-system.py"
+      - "tests/test-native-entry-links.py"
+      - "desired/host/zenbook/recovery/generations.py"
       - "scripts/finish-pc-maintenance.sh"
       - "scripts/migrate-vaultwarden-home.py"
       - ".github/workflows/update-pc-worktree.yml"
@@ -35,4 +41,11 @@ jobs:
         run: |
           python3 -B tests/test-update-pc-worktree.py
           python3 -B tests/test-clean-system.py
+          python3 -B tests/test-native-entry-links.py
           python3 -B tests/test-recovery-generations.py
+          python3 -B tests/test-ai-mic.py
+          python3 -B tests/test-ai-speaker.py
+          python3 -B tests/test-audio-oem.py
+          python3 -B tests/test-audio-ai-modes.py
+          python3 -B tests/test-zenbook-osd.py
+          python3 -B tests/test-home-layout.py
