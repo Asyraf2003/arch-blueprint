@@ -4,7 +4,12 @@ case "${1:-}" in
 bt {on|off|status|list|paired}
 bt scan [seconds]
 bt {connect|disconnect|pair|trust|untrust|remove|info} MAC
-Kontrol Bluetooth native. Pairing memerlukan perangkat dan konfirmasi native.
+Kontrol Bluetooth native; tanpa argumen membaca status. MAC adalah alamat dari bt list/paired.
+Alur headset baru: bt on → bt scan 15 → bt pair MAC → bt trust MAC → bt connect MAC.
+Headset yang sudah dipasangkan: bt paired lalu bt connect MAC; disconnect melepas tanpa melupakan.
+remove melupakan pasangan; off mematikan radio. Pairing memerlukan perangkat dan konfirmasi native.
+Untuk AZ15: sambungkan seperti headset biasa; codec mengikuti dukungan kedua perangkat.
+Tuning/spatial: audio help. Panduan fitur: helpme commands.
 BLUEPRINT_HELP
     exit 0 ;;
 esac
