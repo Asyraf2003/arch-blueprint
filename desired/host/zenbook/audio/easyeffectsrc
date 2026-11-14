@@ -1,14 +1,29 @@
-[Window]
-enableServiceMode=true
-noWindowAfterStarting=true
-outputAutoloadingUsesFallback=true
-outputAutoloadingFallbackPreset=Blueprint Output Fallback
-inputAutoloadingUsesFallback=true
-inputAutoloadingFallbackPreset=Blueprint Input Fallback
-
 [EffectsPipelines]
 bypass=false
-resetBypassOnDeviceChange=false
 processAllInputs=true
 processAllOutputs=true
+resetBypassOnDeviceChange=false
+
+[Presets]
+lastLoadedInputPreset=Blueprint Mic Flat
+lastLoadedOutputPreset=Blueprint Speaker
+
+[StreamInputs]
+inputDevice=alsa_input.pci-0000_63_00.6.analog-stereo
+mostUsedPresets=Blueprint Mic Flat,Blueprint Mic ANC,Blueprint Input Fallback
+usedPresets=Blueprint Input Fallback:3,Blueprint Mic Flat:48,Blueprint Mic ANC:3
+
+[StreamOutputs]
+mostUsedPresets=Blueprint Speaker,Blueprint Output Fallback,Blueprint Speaker ANC
+outputDevice=alsa_output.pci-0000_63_00.6.analog-stereo
+plugins=convolver#0,equalizer#0,equalizer#1,autogain#0,multiband_compressor#1,limiter#0
+usedPresets=Blueprint Output Fallback:3,Blueprint Speaker:50,Blueprint Speaker ANC:1
+
+[Window]
+enableServiceMode=true
+inputAutoloadingFallbackPreset=Blueprint Input Fallback
+inputAutoloadingUsesFallback=true
+noWindowAfterStarting=true
+outputAutoloadingFallbackPreset=Blueprint Output Fallback
+outputAutoloadingUsesFallback=true
 
