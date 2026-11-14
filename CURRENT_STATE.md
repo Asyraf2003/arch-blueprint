@@ -16,39 +16,31 @@ Publication: authenticated **Asyraf2003**, one file per commit/push, with
 `Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>`.
 This supersedes older Liya-publisher wording. Do not rewrite published history.
 
-## Active update pc correction — Issue #398
+## Completed automatic update pc capture — Issue #398 CLOSED
 
-Operator-selected immediate priority: explicit update pc automatically discovers
-all operator-applied configuration/scripts/package intent in native configuration
-boundaries, including new non-executable files, without per-file enrollment or
-repeated approval. Working live configuration is latest intent; actual credentials,
-profiles, cache and runtime stay outside publication. Existing component aliases
-are preserved; newly discovered files use mirrored home/etc/usr-local paths.
+Operator goal for explicit update pc is implemented/deployed/tested/natively
+verified: centralized native-root discovery captures new/nested/hidden settings,
+scripts and non-executable companions without per-file enrollment. Operator live
+configuration is latest intent. Existing component destinations/native lifecycles
+stay compatible; modes/deletions/package removals and interrupted-push order are
+preserved. No continuous unattended capture was added.
 
-Implemented in the existing maintenance owner: centralized root discovery,
-pacman mtree default comparison, fixed read-only root discovery, new/nested and
-non-executable files, modes and observed deletions, package removals and one-file
-publication. Existing native hidden helper/settings directories are captured as
-ordinary-file snapshots; their providers' symlink contracts remain intact. Model
-binaries, build receipts and private/runtime state stay excluded. Original owner
-aliases remain compatible; no new file requires registration.
+Actual operator shell route `source ~/bin/.bashrc; update pc --git-only` exits0:
+CONFIGURATION_DISCOVERY=PASS files208, NATIVE_CAPTURE=PASS,78 managed links,
+UPDATE_PC_GIT_ONLY=PASS. Independent projected live/canonical comparison has0
+mismatches; source and remote main both298d7f69195e747784d88d2eefa48ecbcde8ba8f,
+worktree CLEAN. All133 delivery commits are one file each, authored Asyraf with
+Enliani co-author. Primary credential/profile/cache/runtime/model stores remain
+outside publication; mixed JSON/INI snapshots omit secret fields while preserving
+non-secret preferences, external credential references and byte-identical live
+files. Existing native app config was not overwritten or reverted.
 
-Native `source ~/bin/.bashrc; update pc --git-only` completed exit0 with
-`CONFIGURATION_DISCOVERY=PASS files=173`, `NATIVE_CAPTURE=PASS`,78 managed links
-and `UPDATE_PC_GIT_ONLY=PASS`; it published the actual operator's bash-init.bash
-(mode0644), source-based bashrc, current audio/configuration and implementation,
-one file per commit as Asyraf with Enliani co-author. The final resumed native pass also
-covered hidden-provider settings:207 captured files, NATIVE_CAPTURE/78links/PASS,
-remote main equals7723825b3a0aa35c4a041f0ef89f740bfe02e5e6 and worktree clean.
-An externally terminated intermediate run left one unpublished commit; exact
-commit-order resume preserved it and completed publication without reset.
-Final privacy projection also keeps non-secret settings from mixed JSON/INI files
-while omitting actual credential fields; live files and external-credential
-references are preserved. Its native incremental publish/readback is the last check. Relevant proof:20 maintenance
-regressions (new app/nested/non-executable/hidden config, mode/delete, removed
-packages, credentials/runtime separation and local-remote per-file authorship),
-22 CLI,3 presentation and4 native-entry tests PASS. No package update or live
-service/boot change was performed by the git-only command.
+Proof:20 focused maintenance regressions,22 CLI,3 presentation,4 native-entry
+PASS; Update PC CI43585484981 PASS (including native Copilot routing). Private
+native logs/readback: `~/projects/maintenance/update-pc-capture-20261114/`.
+An externally terminated intermediate push left an unpublished commit; exact
+sequential resume completed without reset/rewrite. Native transient proof units
+avoid losing this task's process during chat steering; they are not product daemons.
 
 ## Current proof and closed boundaries
 
@@ -161,10 +153,13 @@ service/boot change was performed by the git-only command.
   installed ASCII-armored Arch keyring was dearmored only into a disposable file.
   ISO booted through UEFI; native TPM firmware/driver/system/libraries, DNS and
   exact disk serial `BPV2FRESH20261114` PASS. New1GiB ESP plus LUKS2/ext4 root
-  created. **ROOT_READY; base installation was interrupted**. On the current native
-  observation QEMU PID is missing and SSH22293 is refused; vTPM process is still
-  alive. No guest failure cause is inferred. Retain exact disk/NVRAM/vTPM/journal
-  and `proof/install-base.log`; resume this target, never rerun its formatting step. Source frozen at
+  created. **ROOT_READY; base installation was interrupted**. Exact qcow2 read-only
+  check has0 errors. Same disk/private OVMF and still-running vTPM resumed under
+  native transient `blueprint-fresh-reconstruction-20261114.service`; current QEMU
+  PID355465 and QMP running are verified. The same verified ISO reached its
+  automatic root console again. Guest bootstrap/resume is in progress; never
+  rerun the formatting script or substitute another disk. Logs/argv/journal stay
+  under the original target. No original failure cause is inferred. Source frozen at
   `2f4ff464a80125f3fce361fab9694fbc2d6fcdb1` in the readonly shallow Git source;
   do not silently replace it or recreate/format this target. Native ISO lacks Git;
   target Git will clone the source after pacstrap via arch-chroot and verify SHA.
@@ -190,12 +185,14 @@ remaining-gate rationale. GitHub now reports0 open PRs. This does not certify
 unperformed acceptance. All62 obsolete Issues were disposed with explicit evidence/remaining-owner
 links; seven active Issues above remain decided and concretely blocked or pending. Boot menu selection stays deferred.
 
-NEXT VALID STEP: complete Issue #398 with focused regression and real native
-`update pc --git-only` publication/readback, one file per commit as Asyraf + Liya.
-Then return to #393: current QEMU PID is missing, not a live install; inspect/resume
-its same source-pinned ROOT_READY disk and vTPM without reformatting. Routine
-isolated guest install/security/boots remain authorized; physical host changes
-and production cutover stay gated.
+NEXT VALID STEP: continue #393 on the existing ROOT_READY target: native ISO
+bootstrap, unlock/mount its existing LUKS/ext4/ESP with synthetic local-only test
+inputs, resume native pacstrap without formatting, then prove installed UKI/TPM
+boots and portable workflows. Any source-pin transition before first source clone
+must retain original2f4ff46 and the exact reviewed new revision/provenance. Routine
+isolated guest operations are authorized; physical host changes/production cutover
+stay gated. Workstation manual acceptance, independent vault recovery and second-PC
+hardware proof remain open; do not mark the wider goal GREEN.
 
 Maintenance npm-inventory failure fix is deployed at ec1efa3: failure list now
 exists before provider calls, preserves prior toolchains and continues independent
@@ -210,10 +207,10 @@ native Copilot routing); obsolete canceled predecessors are not passing proof. F
 remains NOT_PROVEN.
 
 Temporary work files may be removed after successful verification. Preserve
-unfinished-cutover rollback and actual recovery generations. Existing uncommitted
-EasyEffects application runtime state predates this task; preserve it, and do not
-attest a dirty current generation GREEN. A separate live bashrc change appeared
-during this task and is also preserved outside its commits. Host recovery CURRENT
+unfinished-cutover rollback and actual recovery generations. The operator's previously dirty EasyEffects and bashrc changes were captured and
+published by the authorized automatic update request; they were not discarded.
+Source was clean at the completed native readback. Do not automatically attest
+this changed generation GREEN. Host recovery CURRENT
 0271476b is non-GREEN; PREVIOUS-GREEN13285a4e remains intact.
 
 Detailed earlier evidence/identities are retained in Git history at
