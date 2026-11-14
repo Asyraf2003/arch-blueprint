@@ -36,11 +36,16 @@ running. No wallet data was present in either native storage directory; no
 credentials were deleted or browser storage changed. Exact scoped proof:
 `proof/operator-kwallet-removal-boundary.json` in the existing private VM task.
 
-CONFLICT: complete package removal versus preserving accepted KDE Connect,
-CopyQ and KMag. Operator must decide that capability trade-off; this blocks only
-the dependent native package transaction. Feature disabled is NOT package removed.
-Do not replace it with another unsolicited credential store or resume its explicit
-selection. The historical preservation wording below is superseded here.
+DECISION received15Nov: preserve KDE Connect/KMag/CopyQ; KWallet may remain only
+as a non-active transitive dependency. Conflict CLOSED, no application removal.
+The disabled native configuration is deployed before guest dependency installation;
+KWallet is installed with `--asdeps`, never promoted to the explicit manifest.
+Stopping our prior download left a stale native db.lck; it was removed only
+with all package processes absent and the old unit terminal. Cache/DB preserved.
+The resumed native unit is
+`blueprint-native-workstation-accepted-dependencies-resume`.
+Exact decision is in `proof/operator-kwallet-decision.json`. Do not re-ask this
+choice or enable the wallet/secret-service feature on either target.
 
 ## Completed automatic update pc capture — Issue #398 CLOSED
 
@@ -255,13 +260,16 @@ successfully, one file per commit with the required author/co-author.
   removed and native pacman switched to the manifest's Node, preserving semver.
   Unit `blueprint-native-workstation-packages-resolved` was stopped safely
   during download after the explicit operator KWallet rejection above; no ALPM
-  commit occurred. Cache is retained. Do not resume until its dependency conflict
-  is decided; no alternative credential-store feature is preselected. No failed
+  commit occurred and cache was retained. The operator then selected preserving
+  applications with the wallet subsystem disabled and package dependency-only.
+  The accepted-dependencies unit above resumes that exact scope; no alternative
+  credential-store feature is selected. No failed
   install is treated as GREEN. Eight foreign/AUR repos cloned as operator, exact
   revisions recorded. All eight PKGBUILDs/install/launcher files were reviewed;
   three matching public AUR archives (440MiB) were verified/reused. Source
   checksum prefetch for the remaining providers is active under
-  `blueprint-reviewed-aur-source-prefetch`. The upstream python-dlib CUDA split
+  `blueprint-reviewed-aur-source-prefetch`; all five selected source checksum
+  sets now PASS and the unit completed successfully. The upstream python-dlib CUDA split
   switch is disabled for this AMD/CPU target; exact revision/one-flag change is
   recorded in `proof/python-dlib-cpu-build-intent.json` and the canonical package
   runbook. No NVIDIA/CUDA provider is part of the accepted baseline. This VM cannot
@@ -279,14 +287,24 @@ remaining-gate rationale. GitHub now reports0 open PRs. This does not certify
 unperformed acceptance. All62 obsolete Issues were disposed with explicit evidence/remaining-owner
 links; five active Issues above remain decided and concretely blocked or pending. Boot menu selection stays deferred.
 
-NEXT VALID STEP: resolve the concrete KWallet package-removal capability choice
-above, then resume the SAME native workstation target without discarding caches.
-Continue independent source preparation; reviewed AUR source prefetch remains
-active and is not a package transaction. Both kernel UKI/TPM boots, independent
-recovery #395 and operator manual acceptance #364 remain closed. No physical
+Active independent toolchain reconstruction: host interactive shell actually
+resolves Codex to `projects/development/nvm/versions/node/v24.20.0/bin/codex`,
+Nodev24.20.0/npm11.19.0, matching captured npm Codex0.169.0 inventory. Native
+Git origin is https://github.com/nvm-sh/nvm.git. This supersedes the stale
+standalone-only instruction in docs15/runbook, now repaired. Guest unit
+`blueprint-recorded-user-toolchain` cloned the exact captured NVM revision and
+installed Node with matching upstream checksum; global npm installation is active.
+No host toolchain, credentials or API/model calls were changed or used.
+
+NEXT VALID STEP: continue the SAME native workstation target under the accepted-
+dependencies unit, monitor its actual package outcome, then build/replay reviewed
+foreign/source providers and prove the fresh desktop/workflows. KWallet scope is
+resolved: dependency-only, feature disabled, accepted sibling apps preserved. AUR
+source prefetch remains independent and active. Both kernel UKI/TPM boots,
+independent recovery #395 and manual acceptance #364 remain closed. No physical
 reboot is needed. Physical boot/security/partition changes remain specifically
 gated. Fresh workstation parity, physical Secure Boot, second-PC proof and OLED
-startup are still open; the whole project is NOT GREEN.
+startup remain open; the whole project is NOT GREEN.
 
 Maintenance npm-inventory failure fix is deployed at ec1efa3: failure list now
 exists before provider calls, preserves prior toolchains and continues independent
