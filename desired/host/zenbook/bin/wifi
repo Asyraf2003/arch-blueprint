@@ -7,6 +7,12 @@ wifi portal [open|skip]
 wifi forget "PROFILE"
 wifi pass "PROFILE"
 Kontrol Wi-Fi melalui NetworkManager. pass menampilkan password tersimpan; jangan bagikan hasilnya.
+Tanpa argumen: status; list menampilkan jaringan sekitar; saved menampilkan profil tersimpan.
+Contoh: wifi list → wifi connect "Nama WiFi" (password diminta secara privat).
+disconnect melepas koneksi aktif; off mematikan radio; on menyalakan radio kembali.
+portal open membuka halaman login jaringan; portal skip melewati portal jaringan ini.
+forget menghapus profil beserta login Wi-Fi yang tersimpan; gunakan hanya jika memang ingin melupakannya.
+Panduan semua fitur: helpme commands; contoh lengkap: docs/76-command-reference.md di Blueprint.
 BLUEPRINT_HELP
     exit 0 ;;
 esac
