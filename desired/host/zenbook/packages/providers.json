@@ -25,20 +25,6 @@
     "observed_package_version": "5.11492.5-1",
     "source": "https://aur.archlinux.org/claude-desktop.git"
   },
-  "frankenstein-core": {
-    "kind": "native-release",
-    "release": "v0.2.0",
-    "repository": "Asyraf2003/frankenstein",
-    "restore": "Use the native signed/attested release owner; never assume this is an AUR target.",
-    "version": "0.2.0-1"
-  },
-  "frankenstein-openbox": {
-    "kind": "native-release",
-    "release": "v0.2.0",
-    "repository": "Asyraf2003/frankenstein",
-    "restore": "Use the native signed/attested release owner; never assume this is an AUR target.",
-    "version": "0.2.0-1"
-  },
   "howdy-git-debug": {
     "build_package": "howdy-git",
     "kind": "split-debug"
