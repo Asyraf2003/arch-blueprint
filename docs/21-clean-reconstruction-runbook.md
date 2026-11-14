@@ -1,6 +1,6 @@
 # Clean Reconstruction Runbook
 
-Status: CANONICAL EXECUTION PLAN — first fresh reconstruction is in progress.
+Status: CANONICAL EXECUTION PLAN — final independent fresh reconstruction remains unproven; active target and checkpoint belong in CURRENT_STATE.md.
 
 ## Purpose
 
@@ -16,8 +16,10 @@ Required public/canonical input:
 - this `arch-blueprint` repository.
 
 Required private/external inputs:
-- Bitwarden access;
-- Secure Notes containing the exact current:
+- independent Google recovery access and the off-device recovery passphrase;
+- the COMPLETE encrypted kit and its bundled restorer, followed by authenticated
+  old-account Vaultwarden client recovery (see docs/19-private-recovery.md);
+- selected private recovery artifacts containing the exact required:
   - root rclone config;
   - user rclone config;
   - SSH private key;
@@ -39,7 +41,7 @@ Regenerated rather than restored:
 Current package intent:
 - Native repository packages (current manifest is authoritative):
   `desired/host/zenbook/packages/native.txt`;
-- 6 AUR packages:
+- Foreign/AUR package intent (current manifest is authoritative):
   `desired/host/zenbook/packages/foreign.txt`;
 
 Initial-baseline exclusions:
@@ -85,7 +87,7 @@ Proof must establish UID/GID/home/shell, wheel membership, usable password state
 Install native packages from:
 - `desired/host/zenbook/packages/native.txt`.
 
-Then bootstrap `yay` through the native AUR source-build path and install the remaining five entries from:
+Then bootstrap `yay` through the native AUR source-build path and install the other AUR entries from:
 - `desired/host/zenbook/packages/foreign.txt`.
 
 Then build the five repository-owned provider recipes with
@@ -142,7 +144,12 @@ Use the existing bounded pilot/materialization contracts where applicable. Do no
 
 Wallpaper materialization: after the native packages and CLI/session payloads are present, run `bash desired/host/zenbook/wallpaper/reconcile.sh apply` and its `verify` command. This supplies the canonical `wp` CLI, all three artworks (mountain, black and Nakal), owner startup and accepted help text without depending on Downloads. Existing main `wp cycle` and session-bound pixmap receipts remain supported. The host's PC mode remains the owner of aggregate on/off choices; test visual changes deliberately in Openbox. See `docs/32-zenbook-feature-checklist.md` for the earlier feature acceptance. Existing startup must match a reviewed baseline/current candidate; unknown drift is refused. Guarded rollback preserves both current six-asset and earlier five-asset snapshots.
 
-For the maintenance workflow, materialize `desired/host/zenbook/bin/update-pc` to `~/bin/update-pc` using its bounded pilot and preserve the accepted policy from `docs/13-local-workflow-scripts.md`: `~/bin` is the managed operator-script directory boundary, new/modified scripts require explicit interactive review before promotion, historical exclusions remain excluded, orphan handling is report-only, and pacman cache retention is 0/0. The historical `clean-system` and `update` wrappers are not required reconstruction payloads.
+For maintenance, establish the reviewed main links with
+`scripts/bootstrap-main-maintenance.sh`; follow `docs/75-maintenance-and-home.md`.
+Explicit `update pc` captures approved live intent and uses native package owners.
+Orphan handling is report-only. Cleanup retains installed/CURRENT/PREVIOUS-GREEN
+archives, browser login/site storage, runtimes, models and actual recovery inputs.
+The historical `clean-system` and `update` wrappers are not required payloads.
 
 For the UM3406GA daily battery/power boundary, canonical `bat` owns the proven native charge-threshold/platform-profile controls plus the accepted Openbox/X11 idle policy: display DPMS off after 3 minutes and idle suspend request after 10 minutes. The policy uses `xorg-xset` and `xprintidle`; Openbox autostart launches `bat idle-daemon`. Do not add a full desktop power manager merely to reproduce this bounded behavior.
 
@@ -175,9 +182,12 @@ flicker; the Picom path passed native visual observation.
 protection. Existing `bat`/`pc` idle owners remain unchanged. See
 `docs/33-asus-oled-pixel-shift.md` and `desired/host/zenbook/oled/README.md`.
 
-### Gate 5b — Retired ChatGPT Desktop (explicit exclusion)
+### Gate 5b — Current signed vendor application
 
-ChatGPT Desktop is **not** a Zenbook reconstruction package after the 2026-10-10 display incident. Do not install AUR `chatgpt-desktop` or vendor `chatgpt-bin`, and do not bootstrap the vendor repository. Keep ChatGPT Web and Codex CLI. Historical evidence: `docs/29-chatgpt-official-arch.md`.
+The 14 November operator capture supersedes the old vendor-package exclusion.
+Preserve the current signed vendor `chatgpt-bin` through the provider/trust
+bootstrap in `packages/providers.json` and `docs/12-package-reconstruction.md`.
+The historical AUR `chatgpt-desktop` and retired hotkeys remain excluded.
 
 ### Gate 6 — Development environment
 
@@ -219,7 +229,9 @@ The historical `howdy test` compatibility patch is conditional only if the insta
 Follow:
 - `docs/19-private-recovery.md`.
 
-Restore from Bitwarden Secure Notes:
+First execute the independent Google-first recovery chain in
+`docs/19-private-recovery.md`, including isolated old-vault client acceptance.
+Then restore the selected private artifacts from their explicit recovery owner:
 - root rclone config → `/root/.config/rclone/rclone.conf`, root:root 0600;
 - user rclone config → `~/.config/rclone/rclone.conf`, asyraf:asyraf 0600;
 - SSH private key → `~/.ssh/id_ed25519`, asyraf:asyraf 0600.
@@ -230,7 +242,13 @@ After the SSH private key is restored, materialize the Zenbook TPM-backed agent 
 bash desired/host/zenbook/ssh-agent/reconcile.sh setup
 ```
 
-On a genuinely fresh installation, `setup` asks for the SSH key passphrase once to create a local TPM2-sealed credential, then enables the package-owned `ssh-agent.socket`, materializes the canonical askpass helper/user service, loads the key, and proves the expected fingerprint. The TPM credential itself never belongs in Git and is regenerated locally after reinstall. See `docs/24-tpm-ssh-agent-autoload-2026-10-07.md`.
+On a genuinely fresh installation, `setup` needs the existing SSH key passphrase
+to create a new local TPM credential. The current legacy key's passphrase is
+unrecovered; preserve it and disabled autoload rather than probing repeatedly or
+rotating it. Authenticated GitHub HTTPS is the accepted working Git transport.
+Only run the SSH setup after its actual private prerequisite is available; report
+that branch separately. TPM credentials stay outside Git and are regenerated
+locally. See `docs/24-tpm-ssh-agent-autoload-2026-10-07.md`.
 
 Regenerate/re-enter/re-authenticate the other private states according to the recovery table.
 
@@ -263,7 +281,7 @@ starting its timer. Follow the exact folder ID and state/history procedure in
 separate recovery inputs for that archive, not a prerequisite for MYPC.
 
 Preserve policy:
-- timer exists but is not enabled by default;
+- MYPC automatic sync runs in both AI and default PC modes, with manual ds control;
 - bulk backup convergence is not a prerequisite for workstation reconstruction GREEN.
 
 For the separately requested local Docker Vaultwarden server, follow
@@ -278,7 +296,7 @@ code and private inputs stay in their owning private repositories.
 The finish helper also installs the selected change-only encrypted Vault backup
 owner. `vaultwarden-backup.path` batches database/WAL changes for120seconds and
 uses the existing native age/SQLite backup and ciphertext-only private GitHub push.
-Daily PC mode enables this native path; work mode disables it. Require a native
+AI PC mode enables this native path; default mode disables it. Require a native
 encrypted push and decryption/integrity proof, not only an installed/enabled unit.
 MYPC additionally watches recursive local file changes with a short debounce;
 its timer still polls Drive, and Openbox applies saved sync mode on startx.
@@ -330,9 +348,10 @@ A reconstruction may be declared GREEN only after the fresh target independently
    - password path works;
    - Howdy face auth works where intended while password fallback remains available;
 8. private recovery:
-   - restored SSH access works;
-   - `desired/host/zenbook/ssh-agent/reconcile.sh verify` returns `SSH_AGENT_SOCKET=PASS`, `SSH_TPM_CREDENTIAL=PASS`, and `SSH_KEY_AUTOLOAD=PASS`;
-   - Git/SSH no longer requires repeated private-key passphrase entry after login;
+   - independent kit restore and authenticated old-vault client access work;
+   - accepted authenticated GitHub HTTPS transport works;
+   - selected SSH recovery/TPM autoload is proven separately if its legacy passphrase
+     is available; otherwise record the known blocked branch without rotating it;
    - rclone remotes resolve with the restored private configs;
 9. Drive Sync shell:
    - user units and `mypc-sync` validate;
