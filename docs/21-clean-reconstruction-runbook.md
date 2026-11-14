@@ -67,6 +67,22 @@ Primary references:
 - `docs/62-storage-baseline.md`;
 - related mkinitcpio/fstab docs under `docs/4x-etc-*.md`.
 
+During installation, use umask022 for ordinary system directories and public
+configuration. Create private inputs separately with0700 directories/0600 files;
+a blanket umask077 before pacstrap can leave pre-existing `/etc` or
+`/var/cache/pacman` inaccessible to the operator or pacman's native download user.
+Mount the ESP with `umask=0077` and retain that option in the generated fstab.
+
+From the verified ArchISO with the target encrypted root mounted at `/mnt`, stage
+the native boot owner using `arch-chroot -S /mnt python3
+/home/asyraf/projects/arch-blueprint/desired/host/zenbook/boot/reconcile.py stage`.
+The current offline arch-chroot mode creates a PID namespace; systemd's TPM probe
+in its child processes can consequently report container-other/partial despite a
+working native TPM. The upstream systemd mode preserves the actual TPM context.
+Keep the boot owner's checks and verify both generated UKIs before first boot.
+Use the existing password to boot the staged UKI before enrolling TPM against its
+actual PCRs; the ISO's PCR state is not the installed system's boot state.
+
 Do not restore old UKI binaries, old TPM enrollment, NVRAM entries, or old Secure Boot private keys.
 
 ### Gate 2 — Operator identity
