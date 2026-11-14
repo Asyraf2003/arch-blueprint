@@ -392,9 +392,27 @@ def select_trusted_wireless(timeout=3.0, sleep=time.sleep, clock=time.monotonic)
             if candidate != configured:
                 save_endpoint(candidate)
             return candidate
+        attempted.add(candidate)
+        # Android TLS debugging can change its connection port with the Wi-Fi
+        # network. Resolve only the bound KDE identity's current IP through the
+        # native ADB mDNS provider; ADB still enforces the existing pairing.
+        while True:
+            for fresh in mdns(run_adb('mdns', 'services')):
+                if fresh.rsplit(':', 1)[0] != address or fresh in attempted:
+                    continue
+                attempted.add(fresh)
+                if connected(fresh):
+                    save_endpoint(fresh)
+                    return fresh
+                if clock() >= deadline:
+                    break
+            remaining = deadline - clock()
+            if remaining <= 0:
+                break
+            sleep(min(.3, remaining))
         raise Unavailable('KDE_ADB_UNAVAILABLE: POCO ditemukan via KDE Connect '
-                          'tetapi ADB TCP tidak siap pada ' + candidate
-                          + '; tidak menjalankan mirroring perangkat lain.')
+                          'tetapi ADB Wi-Fi belum tersedia. Aktifkan Debugging nirkabel '
+                          'di HP dan izinkan jaringan saat ini; identitas pairing dipertahankan.')
     if configured and connected(configured):
         return configured
 
