@@ -1,0 +1,41 @@
+{
+  "output": {
+    "plugins_order": [
+      "convolver#0",
+      "limiter#0"
+    ],
+    "blocklist": [],
+    "convolver#0": {
+      "bypass": false,
+      "input-gain": 0.0,
+      "output-gain": 0.0,
+      "kernel-name": "Blueprint-KEMAR30",
+      "ir-width": 100,
+      "autogain": true,
+      "dry": -100.0,
+      "wet": 0.0,
+      "sofa": {
+        "azimuth": 0.0,
+        "elevation": 0.0,
+        "radius": 1.0
+      }
+    },
+    "limiter#0": {
+      "bypass": false,
+      "input-gain": 0.0,
+      "output-gain": 0.0,
+      "mode": "Herm Thin",
+      "oversampling": "None",
+      "dithering": "None",
+      "sidechain-type": "Internal",
+      "lookahead": 1.0,
+      "attack": 1.0,
+      "release": 5.0,
+      "threshold": -1.0,
+      "gain-boost": false,
+      "stereo-link": 100.0,
+      "alr": false,
+      "sidechain-preamp": 0.0
+    }
+  }
+}
