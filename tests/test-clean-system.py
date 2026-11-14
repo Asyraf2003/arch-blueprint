@@ -76,4 +76,21 @@ class Cleanup(unittest.TestCase):
             self.assertEqual(m.clean(argparse.Namespace(preview=False, yes=False)), 0)
         self.assertTrue((self.home / '.cache/thumbnails/keep').exists())
 
+class YaySources(unittest.TestCase):
+    def test_declared_ignored_downloads_only_and_no_recovery_package(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as temp:
+            home=Path(temp);directory=home/'.cache/yay/fixture';directory.mkdir(parents=True)
+            subprocess.run(['git','init',str(directory)],capture_output=True,check=True)
+            (directory/'.gitignore').write_text('*.zip\n*.zst\n')
+            (directory/'.SRCINFO').write_text('source = payload.zip::https://example.invalid/file\nsource = current.pkg.tar.zst::https://example.invalid/pkg\nsource = ../outside.zip::https://example.invalid/no\nsource = alias.zip::https://example.invalid/alias\nsource = tracked.sh\n')
+            for name in ('payload.zip','current.pkg.tar.zst','tracked.sh'):
+                (directory/name).write_text('fixture')
+            outside=home/'outside.zip';outside.write_text('keep')
+            (directory/'alias.zip').symlink_to(outside)
+            with patch.object(m,'HOME',home):
+                self.assertEqual(m.yay_source_candidates(),[directory/'payload.zip'])
+            self.assertEqual(outside.read_text(),'keep')
+
+
 if __name__ == '__main__': unittest.main(verbosity=2)
