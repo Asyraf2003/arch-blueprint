@@ -75,6 +75,9 @@ def restore(backup, records):
     for target, r in zip(TARGETS, records):
         if r['sha256'] is None:
             target.unlink(missing_ok=True)
+        elif (target == TARGETS[0] and target.is_symlink() and target.resolve() == CLI.resolve()
+              and sha(target) == r['sha256'] and target.stat().st_mode & 0o777 == r['mode']):
+            continue
         else:
             materialize(backup/r['file'], target, r['mode'])
 
@@ -89,7 +92,13 @@ def apply():
     latest = STATE/'latest.json'
     known = json.loads(latest.read_text()) if latest.exists() else None
     if any(p.exists() for p in TARGETS):
-        if (not known or len(known.get('after',[])) != len(TARGETS) or
+        if known is None:
+            # The CLI has an independent canonical identity before this owner
+            # builds its helper. Unreceipted generated assets remain unknown.
+            if any(p.exists() and (p != TARGETS[0] or sha(p) != sha(CLI)
+                                   or p.stat().st_mode & 0o777 != MODES[0]) for p in TARGETS):
+                raise RuntimeError('target existing/drift belum direview; tidak menimpanya.')
+        elif (len(known.get('after',[])) != len(TARGETS) or
                 any(not p.exists() or (sha(p) != h and not
                     (p == TARGETS[0] and p.is_symlink() and p.resolve() == CLI.resolve()))
                     for p,h in zip(TARGETS, known['after']))):
