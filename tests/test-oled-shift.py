@@ -5,6 +5,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -416,6 +417,25 @@ class Deployment(unittest.TestCase):
         self.assertEqual(len(deploy.verify()), 6)
         self.assertEqual(target.read_bytes(), b'compiled plugin fixture')
 
+    def test_fresh_apply_preserves_bootstrap_canonical_cli_and_startup_links(self):
+        cli = self.home / 'bin/oled'
+        cli.parent.mkdir(parents=True)
+        cli.symlink_to(ROOT / 'desired/host/zenbook/bin/oled')
+        startup = deploy.startup_path();startup.parent.mkdir(parents=True)
+        startup.symlink_to(ROOT / 'desired/host/zenbook/openbox/autostart')
+        deploy.install();deploy.verify();deploy.install()
+        self.assertTrue(cli.is_symlink());self.assertTrue(startup.is_symlink())
+
+    def test_foreign_cli_link_is_refused_before_replacing_other_files(self):
+        cli = self.home / 'bin/oled';cli.parent.mkdir(parents=True)
+        foreign = self.home / 'operator-file';foreign.write_text('operator content')
+        cli.symlink_to(foreign)
+        with self.assertRaisesRegex(ValueError, 'symlink'):
+            deploy.install()
+        self.assertEqual(foreign.read_text(), 'operator content')
+        self.assertTrue(cli.is_symlink())
+        self.assertFalse((self.home / '.local/libexec/arch-blueprint/oled-shift').exists())
+
     def test_existing_pc_startup_is_preserved_outside_oled_block(self):
         target = deploy.startup_path()
         target.parent.mkdir(parents=True)
@@ -646,6 +666,79 @@ class CLI(unittest.TestCase):
     def test_session_without_display_fails_before_systemctl(self):
         self.assertEqual(self.cli('_session', DISPLAY='').returncode, 1)
         self.assertFalse(self.log.exists())
+
+
+class KernelPanelIdentity(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix='oled-kernel-edid-')
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        raw = bytearray(128)
+        raw[:8] = bytes.fromhex('00ffffffffffff00')
+        raw[-1] = (-sum(raw)) % 256
+        self.edid = bytes(raw)
+
+    def connector(self, name, status='connected', data=None):
+        path = self.root / name
+        path.mkdir()
+        (path / 'status').write_text(status + '\n')
+        (path / 'edid').write_bytes(self.edid if data is None else data)
+
+    def read_kernel(self):
+        with patch.object(shift, 'Path', return_value=self.root):
+            return shift.kernel_edid('eDP-1')
+
+    def missing_property(self):
+        return re.sub(r'    EDID:\n(?:        [0-9a-f]{32}\n)+', '', xrandr_text())
+
+    def test_absent_randr_property_uses_current_kernel_identity(self):
+        reader = MagicMock(return_value=self.edid)
+        view = shift.parse_xrandr(self.missing_property(), edid_reader=reader)
+        reader.assert_called_once_with('eDP-1')
+        self.assertEqual(view['panel']['edid'], shift.hashlib.sha256(self.edid).hexdigest())
+        shift.baseline(view)
+
+    def test_published_randr_identity_does_not_read_kernel(self):
+        reader = MagicMock(side_effect=AssertionError('unnecessary kernel read'))
+        shift.parse_xrandr(xrandr_text(), edid_reader=reader)
+        reader.assert_not_called()
+
+    def test_malformed_randr_identity_is_not_silently_replaced(self):
+        reader = MagicMock(return_value=self.edid)
+        text = self.missing_property().replace('    CRTC:', '    EDID:\n        corrupt\n    CRTC:')
+        with self.assertRaisesRegex(shift.Unavailable, 'EDID'):
+            shift.parse_xrandr(text, edid_reader=reader)
+        reader.assert_not_called()
+
+    def test_kernel_identity_does_not_bypass_other_randr_guards(self):
+        reader = MagicMock(return_value=self.edid)
+        with self.assertRaises(shift.Unavailable):
+            shift.parse_xrandr(self.missing_property().replace('    CRTC: 0\n', ''), edid_reader=reader)
+        reader.assert_not_called()
+
+    def test_unique_current_connected_kernel_panel_is_accepted(self):
+        self.connector('card1-eDP-1')
+        self.connector('card0-eDP-1', status='disconnected', data=b'')
+        self.connector('card0-HDMI-A-1')
+        self.assertEqual(self.read_kernel(), self.edid)
+
+    def test_ambiguous_connected_kernel_panels_are_refused(self):
+        self.connector('card1-eDP-1')
+        self.connector('card0-eDP-1')
+        with self.assertRaisesRegex(shift.Unavailable, 'tunggal'):
+            self.read_kernel()
+
+    def test_invalid_header_checksum_and_missing_extension_are_refused(self):
+        path = self.root / 'card1-eDP-1'
+        self.connector(path.name)
+        corrupt = bytearray(self.edid);corrupt[10] ^= 1
+        extension = bytearray(self.edid);extension[126] = 1
+        extension[-1] = 0;extension[-1] = (-sum(extension)) % 256
+        for raw in (b'', b'\0' * 128, bytes(corrupt), self.edid[:64], bytes(extension)):
+            with self.subTest(length=len(raw)):
+                (path / 'edid').write_bytes(raw)
+                with self.assertRaisesRegex(shift.Unavailable, 'valid'):
+                    self.read_kernel()
 
 
 class StartupMetadata(unittest.TestCase):
