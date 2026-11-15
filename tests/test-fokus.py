@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+from contextlib import contextmanager
 from unittest.mock import patch
 
 sys.dont_write_bytecode=True
@@ -105,5 +106,37 @@ class Ownership(unittest.TestCase):
         (self.root/'arch-blueprint').symlink_to('/tmp')
         with patch.object(fokus,'session',return_value='one'),patch.dict(os.environ,DISPLAY=':71',XDG_RUNTIME_DIR=str(self.root)):
             with self.assertRaisesRegex(fokus.Unavailable,'symlink'): fokus.run(['on'])
+
+class Reconstruction(unittest.TestCase):
+    @contextmanager
+    def deployment(self):
+        with tempfile.TemporaryDirectory(prefix='fokus-reconstruction-') as directory:
+            home=Path(directory)
+            with patch.object(Path,'home',return_value=home),patch.dict(os.environ,{
+                    'XDG_STATE_HOME':str(home/'.local/state'),'XDG_RUNTIME_DIR':str(home/'runtime')}):
+                module=load('fokus_deployment',ROOT/'desired/host/zenbook/fokus/reconcile.py')
+                module.STATE.mkdir(parents=True)
+                with patch.object(module.shutil,'which',return_value='/usr/bin/picom'):
+                    yield module
+
+    def test_fresh_apply_and_rollback_preserve_prelinked_cli(self):
+        with self.deployment() as m:
+            cli=m.TARGETS[0];cli.parent.mkdir(parents=True);cli.symlink_to(m.CLI)
+            m.apply();m.verify()
+            self.assertTrue(cli.is_symlink())
+            backup=json.loads((m.STATE/'latest.json').read_text())['backup']
+            m.rollback(backup)
+            self.assertTrue(cli.is_symlink())
+            self.assertFalse(m.TARGETS[1].exists())
+            self.assertFalse(m.TARGETS[2].exists())
+
+    def test_fresh_apply_refuses_unreceipted_generated_helper(self):
+        with self.deployment() as m:
+            cli=m.TARGETS[0];cli.parent.mkdir(parents=True);cli.symlink_to(m.CLI)
+            helper=m.TARGETS[1];helper.parent.mkdir(parents=True);helper.write_bytes(b'unknown helper')
+            with self.assertRaisesRegex(RuntimeError,'existing/drift'):m.apply()
+            self.assertEqual(helper.read_bytes(),b'unknown helper')
+            self.assertTrue(cli.is_symlink())
+            self.assertFalse((m.STATE/'latest.json').exists())
 
 if __name__=='__main__': unittest.main()
