@@ -109,11 +109,26 @@ successfully, one file per commit with the required author/co-author.
   TPM policy. `BootCurrent=0000` matches the owned direct Arch Blueprint UKI;
   native `cryptsetup open --test-passphrase --token-only` succeeds on slot2.
   No boot/LUKS/enrollment/firmware changes or agent-triggered reboot were made.
-- **Secure Boot remains OPEN:** installed sbctl `0.18-2`, but no local signing
-  hierarchy (`sbctl status: Installed=no`); Setup Mode disabled, Secure Boot
-  disabled, Microsoft/vendor PK/KEK/db retained. PCR signatures are separate from
-  Secure Boot signatures. Preserve password slots, old TPM tokens and preferred
-  working RSA2048 slot; do not repeat the closed RSA3072/priority repair.
+- **Secure Boot physical transition OPEN, specifically APPROVED15Nov:** operator
+  accepted `~/projects/maintenance/blueprint-secureboot-20261115/PLAN.md`, including
+  local password validation, private backup, signing, supervised firmware/reboots
+  and PCR rebind; stop if firmware only offers clearing all trust. Actual masked
+  password-slot0 test PASS, LUKS metadata unchanged. Fresh HOST-only sbctl keys now
+  generated; both UKIs and both fallback EFI applications signed and registered.
+  Both UKIs actually rebuilt with the native sbctl post hook; content/PCR/input/
+  token-policy verify and current automatic token-only unseal PASS. All LUKS and
+  firmware PK/KEK/db/dbx bytes remain unchanged; Secure Boot OFF, SetupMode OFF.
+  Private header/UKIs/inputs/PCR keys/receipt/trust backups retained under
+  `/var/lib/arch-blueprint/secureboot-transition-20261115/before-signing`.
+  Factory certificate negative serials make default sbctl trust export incomplete;
+  upstream native `GODEBUG=x509negativeserial=1` restores PK1/KEK3/db6 exactly equal
+  to raw firmware fingerprints. Apply only to explicit trust commands, no global
+  environment/TLS change. All6 db and3 KEK originals staged as native custom DER;
+  original PK/dbx raw retained. Physical signing receipts under the same task:
+  `password-recovery-proof.json`, `host-signing-proof.json`,
+  `factory-trust-native-export.json`. First physical signed-image reboot proof
+  is pending, before PK-only firmware enrollment. Never repeat RSA repair or
+  wipe historical tokens/password slots; no firmware enrollment or reboot yet.
 - **Frankenstein runtime removed:** pacman removed only `frankenstein-core` and
   `frankenstein-openbox` `0.2.0-1`; native Arch dependencies remain. Before removal,
   both legacy services were disabled/inactive, no runtime consumer was found,
@@ -277,8 +292,9 @@ successfully, one file per commit with the required author/co-author.
   recorded in `proof/python-dlib-cpu-build-intent.json` and the canonical package
   runbook. No NVIDIA/CUDA provider is part of the accepted baseline. This VM cannot
   certify physical peripherals or second-PC hardware.
-- #394 P1: Secure Boot/sbctl finalization after independent recovery readiness,
-  reviewed exact signing/enrollment/PCR7 transition and specific approval.
+- #394 P1: specific plan APPROVED15Nov; password recovery and physical native
+  signing/rebuild PASS as above. First normal physical signed-image boot is next,
+  before the PK-only setup/trust-preserving firmware enrollment and PCR rebind.
 - #396 P1 — HARDWARE BLOCKED: operator confirms15Nov that no second physical
   PC is available. Do not ask for its identity/access again unless the operator
   reports new hardware. VM portability checks cannot certify a second physical
@@ -398,7 +414,9 @@ the changed-PCR system; existing password slots0/1 and original TPM token0 retai
 Recovery plan/backups: private task `proof/secureboot-vm-plan.txt`,
 `OVMF-before-secureboot.fd`, `secureboot-native-rebuild.json`; current guest header/
 UKIs/receipt retained in `/var/lib/arch-blueprint/fresh-proof/before-secureboot`.
-Physical host keys/UKIs/firmware/TPM/reboot remain untouched and approval-gated.
+This VM preparation initially left physical state untouched; the later explicitly
+approved host signing step above is the current authority. Physical firmware/TPM
+enrollment and reboot have not yet been performed.
 
 That target exposed the physical transition's concrete owner gap: a second PCR
 rebind rejected two receipt-owned historical tokens as foreign and carried stale
@@ -418,9 +436,11 @@ idempotence PASS. Exact candidate hash a00926c1 and native receipts:
 The private test certificate's signing key was destroyed; unrelated firmware trust
 and immutable flags were preserved. No physical transition is claimed.
 
-NEXT VALID STEP: publish the verified explicit PCR-rebind fix, prepare the concrete
-physical #394 signing/enrollment/recovery plan for specific approval, and finish
-the remaining #393 private-input/launcher acceptance on the SAME target. All207
+NEXT VALID STEP: native publication of the approved physical checkpoint, clean
+shutdown of the private VM before the operator's first normal signed-image
+physical reboot (Secure Boot still OFF), then actual boot/unlock readback before
+PK-only firmware setup. Approval already received; do not re-ask it. Continue the
+remaining #393 private-input/launcher acceptance on the SAME target. All207
 native targets,8 foreign targets,5 Blueprint recipes and the native software
 workflows above passed. Preserve hardware/private acceptance gaps; do not close
 #393 as whole-workstation GREEN from software-only proof. KWallet scope is
