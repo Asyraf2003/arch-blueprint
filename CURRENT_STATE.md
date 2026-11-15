@@ -246,10 +246,7 @@ successfully, one file per commit with the required author/co-author.
   inactive/not-enabled proof without key/TPM probes; enabled retains strict
   setup/verify prerequisites. Active/enabled drift and failed native queries are
   refused, never silently stopped or reported GREEN. Ten isolated CLI regressions
-  and Bash syntax PASS; existing guest CI includes them. Actual native proof is
-  PENDING the next SAME operator batch (read-only check, no extra manual task).
-  Authenticated fresh HTTPS remains a separate #393 gate; disabled autoload is
-  not proof of enabled SSH. Keys/backups and explicit setup/reenroll are retained.
+  and Bash syntax PASS; existing guest CI includes them. Disabled autoload is not proof of enabled SSH. Keys/backups and explicit setup/reenroll are retained.
   Actual subsequent host AND fresh-VM native verify-intent PASS; source was
   published and clean at4a8f492. Do not repeat the disabled-agent proof.
 - Offline package archives were incomplete; captured provider intent alone cannot
@@ -441,8 +438,8 @@ the same guest fast-forwarded natively to it without discarding unknown changes.
 `proof/fresh-published-source-upgrade.json`. Main CI43666733063 PASS. Current
 portable DB fix above was subsequently published by native `update pc --git-only`,
 exit0,78 managed links PASS, one file per commit with required attribution. Fresh user rclone
-config is absent; authenticated fresh GitHub HTTPS and real MYPC OAuth/bisync
-remain unproven. No production MYPC synchronization was started. Hardware-only
+config is absent; fresh GitHub HTTPS subsequently PASSED (receipt below). Real
+MYPC recovery/OAuth/bisync remains unproven. No production MYPC synchronization was started. Hardware-only
 input/Howdy proof cannot be supplied by this software VM.
 
 Private-VM Secure Boot preparation is now native: fresh guest-only sbctl keys,
@@ -545,21 +542,28 @@ corrected (Path construction/stale-socket readiness; absent xwininfo/bus-display
 ordering), with5 resume and5 launcher regressions PASS. They were not product
 failures or passing native proof. Do not repeat boot/packages/launcher acceptance.
 
-NEXT VALID STEP: #393 fresh authenticated GitHub HTTPS and selected private
-rclone inputs/MYPC recovery. Existing private credential owner has distinct
-root/user Vault Secure Note mappings in tracked inputs/recovery.json and
-recovery-map.json, not standalone rclone files. Consume those selected artifacts
-through the independently restored vault; no secret/item IDs logged and no live
-host credential/config substitution. Keep root/user remotes distinct and do not
-start a second production MYPC bisync from an empty test HOME. Hardware/Howdy
-proof stays scoped separately. Launcher PASS is not authenticated app/provider
-acceptance. No physical reboot or unrelated optional-library installation needed.
-Prepared private task continue-private-auth.sh performs the next native GitHub
-HTTPS login/actual private Git read, then clones the existing private recovery
-owners and reports selected root/user input readiness without values/item IDs.
-Seven synthetic full-flow regressions and shell syntax PASS; actual auth PENDING.
-One-time device code stays in the operator terminal; there is no auth transcript
-log or copied host token/profile. This phase does not yet restore rclone or sync.
+Fresh native GitHub HTTPS is now COMPLETE: operator authenticated as Asyraf2003,
+actual private Git read PASS at main75691c8547bd15ffb39e6b7360895f13dbb67458;
+private recovery owners cloned through that login. Exact proof:
+proof/fresh-github.json. No host token/profile was copied. The earlier auth-driver
+false account mismatch was fixed by retaining native API exit status and stable
+numeric identity;9 regressions PASS. Do not repeat GitHub login.
+
+NEXT VALID STEP: #393 current MYPC native Google re-authentication and isolated
+cloud proof on the SAME target. Actual fresh-clone recovery-source.json at private
+revisionb29e36b8 confirms both historical root/user Vault Note selectors are EMPTY.
+Those archive inputs are separate from current MYPC, per the existing Gate11;
+they must not become a new P0 prerequisite. The runbook's earlier broad input
+wording is corrected to match that accepted boundary. No working profile is
+replaced by historical config and no recovery claim is inferred from a schema.
+
+Prepared private continue-mypc-proof.sh uses the canonical connect owner, upstream
+SSH OAuth callback tunnel, read-only exact7 child-ID checks, then the EXISTING
+native-mypc-history.py isolated cloud fixture. The guest scheduler stays held;
+production pairs are never initialized/resynced from this empty test HOME. Six
+orchestration regressions and syntax PASS. Actual Google/cloud execution PENDING;
+personal-data restore remains separate. Historical archive consumption is not
+selected for the current MYPC branch; do not request its recovery passphrase.
 Sandbox user D-Bus remains denied and KVM access false, so native execution needs
 the operator terminal. Firmware #394 remains at the observed UI boundary pending
 a concretely tested alternative; no broader reset approval is inferred. The prior
@@ -569,7 +573,7 @@ subsequently published one file per commit as Asyraf + Enliani at4a8f492.
 Native OLED startup is CLOSED; do not test it again. First signed
 physical boot is verified/accepted; do not repeat it. Approval already received;
 do not re-ask it. Continue the
-remaining #393 private-input/launcher acceptance on the SAME target. All207
+remaining #393 private-input/MYPC acceptance on the SAME target. All207
 native targets,8 foreign targets,5 Blueprint recipes and the native software
 workflows above passed. Preserve hardware/private acceptance gaps; do not close
 #393 as whole-workstation GREEN from software-only proof. KWallet scope is
