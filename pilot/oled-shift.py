@@ -101,9 +101,15 @@ def receipt_path():
     return state / 'arch-blueprint/oled-shift/install.json'
 
 
+def canonical_link(path):
+    sources = {target: source for source, target, _ in assets()}
+    sources[startup_path()] = REPO / 'desired/host/zenbook/openbox/autostart'
+    return path in sources and path.is_symlink() and path.resolve() == sources[path].resolve()
+
+
 def guard(path):
     for item in (path, *path.parents):
-        if item.is_symlink():
+        if item.is_symlink() and not (item == path and canonical_link(path)):
             raise ValueError(f'refusing symlink: {item}')
     if path.exists() and (not path.is_file() or path.stat().st_uid != os.getuid()):
         raise ValueError(f'not a regular file owned by current user: {path}')
@@ -129,6 +135,10 @@ def manifest():
 
 def atomic(path, data, mode):
     guard(path)
+    if canonical_link(path):
+        if path.read_bytes() != data or stat.S_IMODE(path.stat().st_mode) != mode:
+            raise ValueError(f'preserving canonical link with different requested content/mode: {path}')
+        return
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd, name = tempfile.mkstemp(prefix='.' + path.name, dir=path.parent)
     try:
@@ -195,7 +205,8 @@ def install():
     original = {}
     for _, target, _ in assets():
         actual = fingerprint(target)
-        if actual is not None and actual != (receipt or expected).get(str(target)):
+        if (actual is not None and actual != (receipt or expected).get(str(target))
+                and not (canonical_link(target) and actual == expected.get(str(target)))):
             raise ValueError(f'preserving unowned/modified file: {target}')
         original[target] = (target.read_bytes(), actual['mode']) if actual else None
     original[startup] = (startup.read_bytes(), before_startup['mode']) if before_startup else None
