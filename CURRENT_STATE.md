@@ -315,7 +315,7 @@ at package install. Current approved wallet package is dependency-only, three
 native subsystem flags false and no daemon in VM; proof read back to
 `proof/kwallet-inactive-dependency-verified.json`.
 
-The same guest now uses published source95d06c8, with ancestry/provenance retained
+The same guest first replayed published source95d06c8, with ancestry/provenance retained
 in `proof/source-upgrade-accepted-home-intent.json`. All75 additional canonical
 HOME files match:74 absent files materialized, the existing disabled-wallet file
 preserved including its stricter0600 mode. No other existing file overwritten;
@@ -356,12 +356,41 @@ d3ab99382f88f043d15f15c1450ab69433892a1c; its original root Meson recipe then bu
 and installed howdy-git r592.d3ab993-1 successfully. No source patch, PAM activation
 or face enrollment. The version-scoped replay instruction is in docs12; exact
 AUR/source/candidate receipt: `proof/howdy-recorded-source-pin.json`. Remaining
-Blueprint provider builds and native editor-generated state reconstruction run
-on the same VM; do not restart completed foreign builds.
+five Blueprint provider recipes subsequently built/installed and native owner
+`verify-packages` PASS. All8 foreign targets now installed from their reviewed
+providers; `proof/fresh-reconstruction-providers.json`. Do not rebuild completed
+packages for confirmation.
 
-NEXT VALID STEP: finish #393 on the SAME native workstation target: build/replay
-the reviewed foreign/source providers, then prove its fresh desktop/workflows.
-The native207-target package transaction is complete. KWallet scope is
+Fresh audio/OCR/caption native public-fixture integration all PASS (three exit0),
+private X/PipeWire only; `proof/fresh-native-workflows.json`. Native Neovim startup,
+all25 locked plugin commits and all10 regenerated Mason tools PASS, with an actual
+editor window in Openbox; `proof/fresh-editor-generated-state.json`. Upstream
+mason-lspconfig deliberately skips automatic LSP install in headless mode; the
+normal desktop editor regenerated them. The earlier headless wait failed as a
+test-driver limitation, not a product fix or passing proof.
+
+Portable local DB fresh apply exposed two native PHP gaps: stock commented
+examples were treated as conflicting active intent, and apply omitted iconv
+although verify required it. Existing owner now preserves disabled examples,
+enables each required extension once, and reports missing module names.18 focused
+regressions and actual fresh owner apply/public-entrypoint verify PASS: local-only
+MariaDB/NGINX, approved root login, PHP modules, phpMyAdmin HTTP and denied config
+access. `proof/fresh-local-db.json` records exact candidate hash; four completed
+test cutover backups removed, recovery generations untouched.
+
+All four earlier materialization candidates exactly match published main40833b4;
+the same guest fast-forwarded natively to it without discarding unknown changes.
+`proof/fresh-published-source-upgrade.json`. Main CI43666733063 PASS. Current
+unpublished candidate is only the tested portable DB fix above. Fresh user rclone
+config is absent; authenticated fresh GitHub HTTPS and real MYPC OAuth/bisync
+remain unproven. No production MYPC synchronization was started. Hardware-only
+input/Howdy proof cannot be supplied by this software VM.
+
+NEXT VALID STEP: publish the verified portable DB fix, then finish the remaining
+#393 boot-signature/security and private-input proof on the SAME target. All207
+native targets,8 foreign targets,5 Blueprint recipes and the native software
+workflows above passed. Preserve hardware/private acceptance gaps; do not close
+#393 as whole-workstation GREEN from software-only proof. KWallet scope is
 resolved: dependency-only, feature disabled, accepted sibling apps preserved. AUR
 and Blueprint source prefetch completed successfully. Both kernel UKI/TPM boots,
 independent recovery #395 and manual acceptance #364 remain closed. No physical
