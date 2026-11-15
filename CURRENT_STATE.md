@@ -326,6 +326,10 @@ successfully, one file per commit with the required author/co-author.
   Grouped continuation's current preflight/export now natively PASS15Nov on
   linux7.3.4-arch1-2; PK-only setup → trust-preserving enrollment → enable →
   explicit PCR rebind and actual reboot/acceptance. No all-key deletion approved.
+  Actual18:56 Expert Key Management photos now establish all-key reset wording;
+  inspected PK dialogs show certificate/list details without a PK-only delete
+  control. The approved PK-only route is blocked on this observed UI; do not ask
+  for an identical BIOS visit. A db-only import/append is not established either.
 - #396 P1 — HARDWARE BLOCKED: operator confirms15Nov that no second physical
   PC is available. Do not ask for its identity/access again unless the operator
   reports new hardware. VM portability checks cannot certify a second physical
@@ -489,7 +493,7 @@ active; canonical CLI/startup links preserved. Exact native proof:
 private task oled-kernel-identity-native.json. Subsequent natural session
 acceptance passed on new boot12933848; #397 is CLOSED with the exact proof above.
 
-Operator's two actual BIOS photos were found locally, not missing:
+Earlier two actual BIOS photos were found locally, not missing:
 `~/media/pictures/IMG_20261115_173930.jpg` and `IMG_20261115_174009.jpg`.
 They show Platform Mode=Deployed, Secure Boot=Not Active, Control=Disabled and
 Administrator/User BIOS passwords NOT INSTALLED. Key Management is not shown
@@ -515,14 +519,33 @@ observed state. Wrapper then publishes via existing update pc --git-only. It
 never reboots, clears keys/TPM, deletes slots or adds a BIOS password. A missing
 PK-only control is a real stop, not another identical discovery reboot.
 
-NEXT VALID STEP: one grouped first firmware visit per BIOS-STEPS.md, now that
-PRE_BIOS_NATIVE=PASS. Include all available PK-only menu steps; stop on all-key
-reset/absent control and retain the menu photo. Back in Arch after a successful
-PK-only transition, the SAME wrapper performs native enrollment/publication.
-Approval already covers PK-only setup; no repeated permission check. Sandbox
-root/user-bus/network restrictions still require the operator terminal for that
-native phase. The prior canonical checkpoint and newly captured Thunar XML are
-published one file per commit as Asyraf + Enliani; main/origin matched8c9eb06.
+Later actual18:56 photos in `~/media/pictures/terima-pq93wm6n/` now show Expert Key
+Management with PK1/KEK3/db6/dbx445/dbt1 and Reset To Setup Mode help explicitly
+deleting ALL Secure Boot key databases. Inspected PK dialogs show only the ASUS
+certificate/list/owner legend, not a PK-only delete control. Exact scoped facts/
+hashes: private task physical-bios-expert-photos.json. Current bootacb5a5c0 still
+has SecureBoot=false/SetupMode=false and original firmware trust. This is a real
+stop under the approved PK-only plan; no identical BIOS discovery visit. A db-only
+append/import route is not proven by these photos or manuals for other ASUS models.
+Five-variable read-only raw backup/readback and installed efivar native
+export/import/reexport PASS, including newly observed dbt (76-byte payload), in
+private factory-trust-readonly-20261115/manifest.json. This is NOT firmware restore
+proof or authority to clear all keys. Continuation checks dbt preservation as well
+as dbx and no longer directs another identical inspection.
+
+NEXT VALID STEP: #393 operator-terminal batch
+`~/projects/maintenance/blueprint-fresh-20261114/continue-software-proof.sh` resumes
+only the SAME preserved disk/NVRAM/vTPM, publishes legitimate current intent,
+fast-forwards its clean guest source from the local readonly shared mirror,
+proves captured disabled SSH intent, and checks Brave/Thunar/GIMP/Pavucontrol
+actual owned visible windows on a private Xvfb/Openbox display. Script syntax
+checked; native execution PENDING. No account login, API/model call, production
+MYPC sync or physical reboot/security change. Guest dirty source is preserved.
+Sandbox user D-Bus remains denied and KVM access false, so native execution needs
+the operator terminal. Firmware #394 remains at the observed UI boundary pending
+a concretely tested alternative; no broader reset approval is inferred. The prior
+canonical checkpoint and Thunar XML are published as Asyraf + Enliani at8c9eb06;
+later seven SSH-intent commits are queued for existing sequential publication.
 Native OLED startup is CLOSED; do not test it again. First signed
 physical boot is verified/accepted; do not repeat it. Approval already received;
 do not re-ask it. Continue the
