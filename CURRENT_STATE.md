@@ -98,17 +98,22 @@ successfully, one file per commit with the required author/co-author.
   Wi-Fi/Bluetooth/jack/AZ15 checklist with “sudah lulus semuaa”. Accepted as actual
   operator use/quality proof, alongside already-persisted native component tests.
   Previously accepted boot/Copilot checks were not repeated. No precise codec
-  value or unobserved external-network handover is invented. Separate OLED natural
-  startup, fresh reconstruction, physical Secure Boot and second-PC gates remain.
+  value or unobserved external-network handover is invented. OLED natural startup
+  subsequently passed (#397); fresh reconstruction, physical Secure Boot and
+  second-PC gates remain.
 
 
-- **Latest physical boot accepted:** running `linux 7.3.4-arch1-1` matches installed
-  `linux 7.3.4.arch1-1`; installed LTS is `6.18.63-2`. Operator explicitly confirms
+- **Accepted kernel/TPM boot:** the accepted `linux 7.3.4-arch1-1` matched installed
+  `linux 7.3.4.arch1-1`; installed LTS then was `6.18.63-2`. Operator explicitly confirms
   this restart unlocked SSD automatically and reached normal desktop. Native boot
   owner `verify` passes content/PCR signatures for BOTH UKIs and canonical inputs/
   TPM policy. `BootCurrent=0000` matches the owned direct Arch Blueprint UKI;
   native `cryptsetup open --test-passphrase --token-only` succeeds on slot2.
   No boot/LUKS/enrollment/firmware changes or agent-triggered reboot were made.
+  Later read-only observation on boot12933848 shows current/installed
+  `linux7.3.4-arch1-2`, LTS6.18.63-3, SecureBoot=false/SetupMode=false. Earlier
+  signing proof is not silently carried over to those updated image bytes; the
+  grouped continuation checks CURRENT signatures/native inputs before firmware.
 - **Secure Boot physical transition OPEN, specifically APPROVED15Nov:** operator
   accepted `~/projects/maintenance/blueprint-secureboot-20261115/PLAN.md`, including
   local password validation, private backup, signing, supervised firmware/reboots
@@ -192,12 +197,9 @@ successfully, one file per commit with the required author/co-author.
   fixtures. Source is deployed; no automatic listener or saved personal audio.
   Camera/IR/OCR/captions/TaskFirst/OLED have their existing native owners and
   scoped proof. Manual camera/caption/dictation acceptance CLOSED15Nov (#364).
-- **OLED interrupt:** this boot's probe failed11:41 after the12s bounded metadata
-  wait: `identitas/transform/filter eDP-1 tidak lengkap`, no lease. Current
-  status/ready and exact10Nov source/panel proof PASS. Existing `oled _session`
-  recovered the worker; active-session PASS and user failed list clear. Root cause
-  of initial missing metadata/next natural startup acceptance remains #397; no
-  speculative timeout increase, display modeset, or false root-cause closure.
+- **OLED startup CLOSED (#397):** missing RandR EDID was repaired with validated
+  current-kernel EDID, retaining the transform/identity guards. Exact deployed
+  source passed native probing and subsequent natural startup; see proof below.
 
 ## Recovery facts and limits
 
@@ -311,21 +313,28 @@ successfully, one file per commit with the required author/co-author.
   runbook. No NVIDIA/CUDA provider is part of the accepted baseline. This VM cannot
   certify physical peripherals or second-PC hardware.
 - #394 P1: specific plan APPROVED15Nov; password recovery and physical native
-  signing/rebuild PASS as above. First normal physical signed-image boot is next,
-  before the PK-only setup/trust-preserving firmware enrollment and PCR rebind.
+  signing/rebuild and first normal physical signed-image boot PASS as above.
+  Grouped continuation is prepared/tested, not yet natively executed: current
+  preflight/export → PK-only setup → trust-preserving enrollment → enable →
+  explicit PCR rebind and actual reboot/acceptance. No all-key deletion approved.
 - #396 P1 — HARDWARE BLOCKED: operator confirms15Nov that no second physical
   PC is available. Do not ask for its identity/access again unless the operator
   reports new hardware. VM portability checks cannot certify a second physical
   PC; adapt host facts rather than copying Zenbook UUIDs/TPM/EDID/security state.
   This external gate blocks only physical portability acceptance, not VM work.
 - #99 optional: Miracast needs an available compatible receiver; no receiver proof.
-- #397 P2: discriminate/reproduce OLED startup metadata failure on natural session.
+- #397 CLOSED15Nov: kernel-EDID identity fix deployed at117444c,64 focused tests,
+  real native probe/runtime and subsequent natural physical startup PASS. New boot
+  12933848-b8d8-4b7d-b386-29af777fb3d7, new renderer8884, exact helper/plugin and
+  accepted panel/frame match, fresh request/ack and no startup errors. Previous
+  session also ran >1hour with actual ~60s cadence. Exact private proof:
+  `~/projects/maintenance/blueprint-secureboot-20261115/oled-natural-startup-complete.json`.
 
 All52 historical PRs were reviewed against current main and **closed as
 superseded**, with original body/history retained and explicit current-owner/
 remaining-gate rationale. GitHub now reports0 open PRs. This does not certify
 unperformed acceptance. All62 obsolete Issues were disposed with explicit evidence/remaining-owner
-links; five active Issues above remain decided and concretely blocked or pending. Boot menu selection stays deferred.
+links; four active Issues remain decided and concretely blocked or pending. Boot menu selection stays deferred.
 
 Active independent toolchain reconstruction: host interactive shell actually
 resolves Codex to `projects/development/nvm/versions/node/v24.20.0/bin/codex`,
@@ -468,12 +477,37 @@ canonical CLI/startup links made by maintenance bootstrap and preserves them;
 foreign links remain refused. Actual operator-terminal owner reconstruct/verify,
 fresh native probe, ready and active-session PASS. The real desktop renderer is
 active; canonical CLI/startup links preserved. Exact native proof:
-private task oled-kernel-identity-native.json. Next natural session acceptance
-will be observed during the planned firmware transition; #397 stays OPEN.
+private task oled-kernel-identity-native.json. Subsequent natural session
+acceptance passed on new boot12933848; #397 is CLOSED with the exact proof above.
 
-NEXT VALID STEP: PK-only firmware setup under the existing Secure Boot approval;
-observe the fixed OLED owner on that next natural session. The native OLED fix
-is deployed/verified and the original transform/identity guards remain. First signed
+Operator's two actual BIOS photos were found locally, not missing:
+`~/media/pictures/IMG_20261115_173930.jpg` and `IMG_20261115_174009.jpg`.
+They show Platform Mode=Deployed, Secure Boot=Not Active, Control=Disabled and
+Administrator/User BIOS passwords NOT INSTALLED. Key Management is not shown
+on the photographed Disabled page; that does not prove PK-only deletion is
+unavailable in every UI state. Scoped photo hashes/facts retained in the private
+task `physical-bios-menu-photos.json`; original photos are not Git payload.
+Operator clarified their question concerned the NixOS-style post-logo generation
+menu, still deferred; BIOS Secure Boot and data recovery are separate boundaries.
+Continue the approved normal-auto-unlock/changed-boot-LUKS-password design; do not
+invent BIOS password intent. Do not ask for the same photos/menu facts again.
+
+Operator rejects repeated BIOS trips/reporting per menu. Use the one-off private
+task `BIOS-STEPS.md` and SAME `continue-secureboot.sh` for each Arch phase. Eight
+non-mutating safety regressions and shell/Python syntax PASS; physical execution
+of this continuation remains pending. The first native phase is read-only for
+firmware/LUKS and exports/verifies the native enrollment plan before any BIOS
+visit; later phases use existing sbctl/rebind owners only under the approved
+observed state. Wrapper then publishes via existing update pc --git-only. It
+never reboots, clears keys/TPM, deletes slots or adds a BIOS password. A missing
+PK-only control is a real stop, not another identical discovery reboot.
+
+NEXT VALID STEP: run that grouped native preparation from the operator terminal
+because sandbox root/user-bus/network restrictions remain. No BIOS visit is
+needed before PRE_BIOS_NATIVE=PASS. The single firmware visit then includes all
+available PK-only menu steps; stop on all-key reset/absent control and retain the
+menu photo. Approval already covers PK-only setup; no repeated permission check.
+Native OLED startup is CLOSED; do not test it again. First signed
 physical boot is verified/accepted; do not repeat it. Approval already received;
 do not re-ask it. Continue the
 remaining #393 private-input/launcher acceptance on the SAME target. All207
@@ -484,8 +518,8 @@ resolved: dependency-only, feature disabled, accepted sibling apps preserved. AU
 and Blueprint source prefetch completed successfully. Both kernel UKI/TPM boots,
 independent recovery #395 and manual acceptance #364 remain closed. No physical
 reboot is needed. Physical boot/security/partition changes remain specifically
-gated. Fresh workstation parity, physical Secure Boot, second-PC proof and OLED
-startup remain open; the whole project is NOT GREEN.
+gated. Fresh workstation parity, physical Secure Boot and second-PC proof remain
+open; the whole project is NOT GREEN.
 
 Maintenance npm-inventory failure fix is deployed at ec1efa3: failure list now
 exists before provider calls, preserves prior toolchains and continues independent
