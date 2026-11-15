@@ -61,16 +61,22 @@ For a fresh reconstruction, run the file-only installer:
 
 ```bash
 bash scripts/setup-mypc-sync.sh
+bash scripts/setup-mypc-sync.sh verify
 ```
 
-It supplies the helpers, ds and units, creates missing selected local directories, verifies
-installed bytes, and retains previous files under
+Host composition now delegates its apply/verify steps to this same installer.
+The default action remains `apply`; `verify` only checks installed content and
+permissions, without requiring Google login or an initialized sync pair.
+It supplies the helpers, ds and three units, creates missing selected local directories, verifies
+installed bytes/modes, and retains replaced files under
 `~/.local/state/arch-blueprint/mypc-sync/install.*`. It does not reload or activate
-the manager. It also installs the canonical lowercase native XDG user-directory
+the manager or modify tokens/listings. An unchanged reapply creates no new backup.
+It also installs the canonical lowercase native XDG user-directory
 preferences, including the existing projects preference, so applications use
 `documents`/`downloads`/etc. without adding those other paths to MYPC.
 It applies the startup entry with the existing guarded autostart
-pilot and receipt. When replacing an existing active job, stop its timer and service
+pilot and receipt when updating an existing entry; a fresh HOME receives the
+canonical startup file directly. When replacing an existing active job, stop its timer and service
 before installing. Stop the watcher as well. **An existing working pair needs
 no connect/init/resync for this history-policy update**; preserve its receipts
 and listings. The bounded update replaces only the helper after saving its old
