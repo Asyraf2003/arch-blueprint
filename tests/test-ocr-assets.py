@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """OCR asset lifecycle faults on private directories; no desktop/media access."""
-import importlib.util,sys,tempfile,unittest
+import importlib.util,shutil,sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 sys.dont_write_bytecode=True
@@ -27,6 +27,13 @@ class Assets(unittest.TestCase):
         m.apply();first=self.backup();before=self.latest().read_bytes()
         m.apply();m.rollback(self.backup());self.assertEqual(self.latest().read_bytes(),before)
         m.verify();m.rollback(first);self.assertEqual(list(m.TARGET.iterdir()),[])
+    def test_fresh_apply_completes_exact_bootstrap_metadata_and_preserves_it_on_rollback(self):
+        m.TARGET.mkdir()
+        existing=[name for name in m.NAMES if not name.endswith('.onnx')]
+        for name in existing:shutil.copy2(m.HERE/name,m.TARGET/name)
+        m.apply();m.verify();m.rollback(self.backup())
+        self.assertEqual(sorted(p.name for p in m.TARGET.iterdir()),sorted(existing))
+        for name in existing:self.assertEqual((m.TARGET/name).read_bytes(),(m.HERE/name).read_bytes())
     def test_verification_failure_restores_absence(self):
         with patch.object(m,'verify',side_effect=RuntimeError('injected verify failure')):
             with self.assertRaisesRegex(RuntimeError,'injected'):m.apply()
