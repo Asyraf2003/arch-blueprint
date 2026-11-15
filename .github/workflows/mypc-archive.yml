@@ -5,6 +5,8 @@ on:
       - desired/host/zenbook/drive-sync/mypc-sync
       - desired/host/zenbook/drive-sync/mypc-watch
       - scripts/setup-mypc-sync.sh
+      - desired/host/zenbook/reconcile.sh
+      - tests/test-mypc-install.py
       - tests/test_mypc_sync.py
       - tests/native-mypc-history.py
       - tests/test-pc-mypc-mode.py
@@ -17,6 +19,8 @@ on:
       - desired/host/zenbook/drive-sync/mypc-sync
       - desired/host/zenbook/drive-sync/mypc-watch
       - scripts/setup-mypc-sync.sh
+      - desired/host/zenbook/reconcile.sh
+      - tests/test-mypc-install.py
       - tests/test_mypc_sync.py
       - tests/native-mypc-history.py
       - tests/test-pc-mypc-mode.py
@@ -47,7 +51,9 @@ jobs:
           set -euo pipefail
           python3 -m py_compile desired/host/zenbook/drive-sync/mypc-sync tests/test_mypc_sync.py tests/native-mypc-history.py
           python3 tests/test-pc-mypc-mode.py -v
+          python3 tests/test-mypc-install.py -v
           bash -n desired/host/zenbook/openbox/autostart
           bash -n desired/host/zenbook/drive-sync/mypc-watch scripts/setup-mypc-sync.sh
+          bash -n desired/host/zenbook/reconcile.sh
           python3 -m unittest discover -s tests -p test_mypc_sync.py -v
           git diff --check
