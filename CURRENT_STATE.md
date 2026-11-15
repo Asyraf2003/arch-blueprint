@@ -128,7 +128,9 @@ successfully, one file per commit with the required author/co-author.
   `password-recovery-proof.json`, `host-signing-proof.json`,
   `factory-trust-native-export.json`. First physical signed-image reboot proof
   is pending, before PK-only firmware enrollment. Never repeat RSA repair or
-  wipe historical tokens/password slots; no firmware enrollment or reboot yet.
+  wipe historical tokens/password slots; no firmware enrollment or physical reboot
+  yet. Pre-signing physical boot ID ac8dafc1-39b7-4d54-94ba-2392760c8529 is retained
+  in the exact receipt; a changed boot ID plus native/actual unlock proof is needed.
 - **Frankenstein runtime removed:** pacman removed only `frankenstein-core` and
   `frankenstein-openbox` `0.2.0-1`; native Arch dependencies remain. Before removal,
   both legacy services were disabled/inactive, no runtime consumer was found,
@@ -265,7 +267,12 @@ successfully, one file per commit with the required author/co-author.
   `proof/automatic-unlock.json`, `first-boot-enrollment.json`, `boot-candidate.json`
   and fixture-repair evidence retain exact scope. Original password slots0/1 and
   new TPM slot2 remain. Host boot/security were not changed. The current VM unit
-  is `blueprint-fresh-iso-recovery-second-20261114.service`; PID files identify it.
+  was `blueprint-fresh-iso-recovery-second-20261114.service`; it was cleanly powered
+  off15Nov before the approved physical reboot. QEMU and software TPM units both
+  inactive/MainPID0/Result=success; disk/private NVRAM/TPM state preserved. Resume
+  ONLY that existing target using private task `resume-existing-vm.py` after the
+  host returns; never recreate its TPM/firmware/disk. Exact evidence:
+  `proof/clean-shutdown-before-host-reboot.json`.
   Signed vendor bootstrap PASS, chatgpt-bin26.1111.21308-1 installed with required
   package/database signatures. Fresh canonical78 links and actual SSH/PAM/logind
   login shell/update/non-executable companion PASS. Native manifest207 targets
@@ -436,9 +443,8 @@ idempotence PASS. Exact candidate hash a00926c1 and native receipts:
 The private test certificate's signing key was destroyed; unrelated firmware trust
 and immutable flags were preserved. No physical transition is claimed.
 
-NEXT VALID STEP: native publication of the approved physical checkpoint, clean
-shutdown of the private VM before the operator's first normal signed-image
-physical reboot (Secure Boot still OFF), then actual boot/unlock readback before
+NEXT VALID STEP: operator's first normal signed-image physical reboot (Secure
+Boot still OFF), then actual boot/unlock readback before
 PK-only firmware setup. Approval already received; do not re-ask it. Continue the
 remaining #393 private-input/launcher acceptance on the SAME target. All207
 native targets,8 foreign targets,5 Blueprint recipes and the native software
