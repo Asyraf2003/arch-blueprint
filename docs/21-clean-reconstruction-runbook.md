@@ -19,9 +19,9 @@ Required private/external inputs:
 - independent Google recovery access and the off-device recovery passphrase;
 - the COMPLETE encrypted kit and its bundled restorer, followed by authenticated
   old-account Vaultwarden client recovery (see docs/19-private-recovery.md);
-- selected private recovery artifacts containing the exact required:
-  - root rclone config;
-  - user rclone config;
+- selected private recovery artifacts only for features that consume them:
+  - root/user rclone configs, kept distinct, when recovering the historical archive;
+    current MYPC uses fresh native Google OAuth and does not require that archive;
   - SSH private key only when the captured SSH-autoload feature is enabled;
 - operator-selected account password;
 - LUKS recovery passphrase from its approved off-machine recovery source;
@@ -247,10 +247,14 @@ Follow:
 
 First execute the independent Google-first recovery chain in
 `docs/19-private-recovery.md`, including isolated old-vault client acceptance.
-Then restore the selected private artifacts from their explicit recovery owner:
-- root rclone config → `/root/.config/rclone/rclone.conf`, root:root 0600;
-- user rclone config → `~/.config/rclone/rclone.conf`, asyraf:asyraf 0600;
+Then restore selected artifacts from their explicit recovery owner when required:
+- historical root rclone config → `/root/.config/rclone/rclone.conf`, root:root 0600;
+- historical user rclone config → `~/.config/rclone/rclone.conf`, asyraf:asyraf 0600;
 - SSH private key, if selected → `~/.ssh/id_ed25519`, asyraf:asyraf 0600.
+
+An empty historical Vault Note selector is not a current MYPC authentication
+blocker. Re-authenticate MYPC through its native owner below. Never overwrite a
+working current profile with historical archive config just to fill those slots.
 
 After the SSH private key is restored, materialize the Zenbook TPM-backed agent path with:
 
