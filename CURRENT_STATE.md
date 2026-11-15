@@ -333,11 +333,31 @@ including fresh apply/rollback and drift refusal. Actual fresh-VM apply/verify
 now PASS for both, without activating either effect; exact candidate hashes in
 `proof/fresh-component-materialization.json`. No physical audio/display change.
 
+The same fresh replay exposed that OCR/caption owners also refused byte-exact
+metadata supplied by script bootstrap. They now accept matching canonical/pinned
+initial assets, retain drift refusal and use their existing native lifecycle.
+9 OCR asset and29 caption regressions PASS; actual fresh native OCR and caption
+apply/verify PASS, including OpenCV model loading and the pinned57MB caption-model
+download. Exact candidate hashes/scope in `proof/fresh-model-assets.json`.
+Actual native TTY password login -> startx -> Xorg/Openbox, an Alacritty/helpme
+window and fokus on/status/off PASS on this same target. Receipts:
+`proof/fresh-desktop-first-proof.json`, `fresh-fokus-native-desktop.json`.
+These are software proof, not new physical-peripheral acceptance.
+
 The initial guest user build job was terminated when its SSH session ended and
 logind stopped user@1000. It now resumes under system unit
 `blueprint-fresh-reviewed-providers-resume` with User=asyraf/PAMName=login, keeping
 its own native session. This is transient test supervision, not a product daemon.
 Verified package/cache state was retained; no full reconstruction restart.
+Native yay13.1.0 and CPU-only python-dlib20.0.1 now built/installed successfully.
+Howdy's captured AUR recipe exposed upstream HEAD layout drift (root meson.build
+removed). Native Git source fragment pinned the recorded working upstream
+d3ab99382f88f043d15f15c1450ab69433892a1c; its original root Meson recipe then built
+and installed howdy-git r592.d3ab993-1 successfully. No source patch, PAM activation
+or face enrollment. The version-scoped replay instruction is in docs12; exact
+AUR/source/candidate receipt: `proof/howdy-recorded-source-pin.json`. Remaining
+Blueprint provider builds and native editor-generated state reconstruction run
+on the same VM; do not restart completed foreign builds.
 
 NEXT VALID STEP: finish #393 on the SAME native workstation target: build/replay
 the reviewed foreign/source providers, then prove its fresh desktop/workflows.
