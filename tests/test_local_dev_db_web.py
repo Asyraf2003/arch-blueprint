@@ -60,8 +60,8 @@ class LocalDevDbWebTests(unittest.TestCase):
             mod.phpmyadmin_desired(PMA_STOCK.replace("'cookie'", "'config'"))
 
     def test_php_ini_enables_arch_defaults_idempotently(self):
-        stock = ';extension=mysqli\n;extension=pdo_mysql\n'
-        expected = 'extension=mysqli\nextension=pdo_mysql\n'
+        stock = ';extension=mysqli\n;extension=pdo_mysql\n;extension=iconv\n'
+        expected = 'extension=mysqli\nextension=pdo_mysql\nextension=iconv\n'
         self.assertEqual(mod.php_ini_desired(stock), expected)
         self.assertEqual(mod.php_ini_desired(expected), expected)
 
@@ -69,12 +69,25 @@ class LocalDevDbWebTests(unittest.TestCase):
         result = mod.php_ini_desired('[PHP]\n')
         self.assertEqual(result.count('extension=mysqli'), 1)
         self.assertEqual(result.count('extension=pdo_mysql'), 1)
+        self.assertEqual(result.count('extension=iconv'), 1)
 
     def test_php_ini_preserves_already_enabled_mysql(self):
         configured = 'extension=mysqli.so\n;extension=pdo_mysql\n'
         result = mod.php_ini_desired(configured)
         self.assertIn('extension=mysqli.so', result)
         self.assertIn('extension=pdo_mysql', result)
+        self.assertEqual(mod.php_ini_desired(result), result)
+
+    def test_php_ini_keeps_stock_commented_examples_and_enables_once(self):
+        import re
+        stock = ('; Example extension syntax:\n;   extension=mysqli\n'
+                 ';   extension=/path/to/extension/mysqli.so\n'
+                 ';extension=mysqli\n;extension=pdo_mysql\n')
+        result = mod.php_ini_desired(stock)
+        self.assertIn(';   extension=mysqli\n', result)
+        self.assertIn(';extension=mysqli\n', result)
+        for name in mod.PHP_EXTENSIONS:
+            self.assertEqual(len(re.findall(r'(?m)^extension=' + name + r'$', result)), 1)
         self.assertEqual(mod.php_ini_desired(result), result)
 
     def test_php_ini_refuses_ambiguous_mysqli(self):
