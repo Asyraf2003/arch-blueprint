@@ -10,9 +10,10 @@ ASKPASS_CANONICAL="$REPO_ROOT/desired/host/zenbook/libexec/arch-ssh-askpass"
 ASKPASS_LIVE=/usr/local/libexec/arch-ssh-askpass
 SERVICE_CANONICAL="$REPO_ROOT/desired/host/zenbook/systemd/user/ssh-key-autoload.service"
 SERVICE_LIVE="$HOME/.config/systemd/user/ssh-key-autoload.service"
-AGENT_SOCKET="$XDG_RUNTIME_DIR/ssh-agent.socket"
+AGENT_SOCKET=
 SSH_KEY="$HOME/.ssh/id_ed25519"
 SSH_PUB="$SSH_KEY.pub"
+ENABLED_UNITS="$REPO_ROOT/desired/host/zenbook/maintenance/user-enabled-units.json"
 
 fail() {
     printf 'ERROR: %s\n' "$*" >&2
@@ -23,8 +24,41 @@ require_cmd() {
     command -v "$1" >/dev/null 2>&1 || fail "required command missing: $1"
 }
 
+follow_captured_intent() {
+    local intent state load unit active
+    intent=$(python3 - "$ENABLED_UNITS" <<'PY'
+import json, sys
+with open(sys.argv[1]) as stream:
+    units = json.load(stream)
+if not isinstance(units, list) or any(not isinstance(unit, str) for unit in units):
+    raise ValueError('captured enabled units must be a list of unit names')
+print('enabled' if 'ssh-key-autoload.service' in units else 'disabled')
+PY
+    ) || fail 'cannot read captured SSH autoload intent'
+    if [[ $intent == enabled ]]; then
+        "$1"
+        return
+    fi
+    # Disabled autoload needs neither a private key nor a TPM passphrase probe.
+    # A failed native query must not be mistaken for an inactive service.
+    state=$(systemctl --user show ssh-key-autoload.service \
+        --property=LoadState --property=UnitFileState --property=ActiveState) || \
+        fail 'cannot read native SSH autoload state'
+    load=$(awk -F= '$1=="LoadState" {print $2}' <<<"$state")
+    unit=$(awk -F= '$1=="UnitFileState" {print $2}' <<<"$state")
+    active=$(awk -F= '$1=="ActiveState" {print $2}' <<<"$state")
+    [[ $active == inactive ]] || fail 'SSH autoload is not inactive as captured; preserve live state for review'
+    case "$load:$unit" in
+        not-found:|loaded:disabled|loaded:linked|loaded:linked-runtime|loaded:static|loaded:indirect|masked:masked|masked:masked-runtime) ;;
+        *) fail "SSH autoload is not disabled as captured: $load/$unit" ;;
+    esac
+    printf 'SSH_KEY_AUTOLOAD=DISABLED; CAPTURED_USER_INTENT=PASS\n'
+}
+
 preflight() {
     local product
+    [[ -n ${XDG_RUNTIME_DIR:-} ]] || fail 'operator login runtime is required for enabled SSH autoload'
+    AGENT_SOCKET="$XDG_RUNTIME_DIR/ssh-agent.socket"
     product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
     [[ "$product" == *"$MODEL_SUFFIX"* ]] || fail "refusing non-$MODEL_SUFFIX host: ${product:-UNKNOWN}"
 
@@ -160,12 +194,17 @@ Usage:
   bash desired/host/zenbook/ssh-agent/reconcile.sh setup
   bash desired/host/zenbook/ssh-agent/reconcile.sh verify
   bash desired/host/zenbook/ssh-agent/reconcile.sh reenroll
+  bash desired/host/zenbook/ssh-agent/reconcile.sh reconstruct
+  bash desired/host/zenbook/ssh-agent/reconcile.sh verify-intent
 
 setup    Idempotent host setup. Enrolls the SSH passphrase only when the TPM
          credential is absent/unusable, then restores and starts the agent path.
 verify   Read-only proof of canonical files, TPM credential, socket/service state,
          and expected SSH key fingerprint loaded in the agent.
 reenroll Replace the TPM credential after a passphrase change or credential loss.
+reconstruct  Follow captured enabled-unit intent; delegate to setup only when enabled.
+verify-intent Follow captured intent; verify inactive/disabled without probing secrets,
+              or run strict enabled-agent proof when autoload is desired.
 USAGE
 }
 
@@ -173,5 +212,7 @@ case ${1:-} in
     setup) [[ $# -eq 1 ]] || { usage >&2; exit 64; }; setup ;;
     verify) [[ $# -eq 1 ]] || { usage >&2; exit 64; }; verify ;;
     reenroll) [[ $# -eq 1 ]] || { usage >&2; exit 64; }; reenroll ;;
+    reconstruct) [[ $# -eq 1 ]] || { usage >&2; exit 64; }; follow_captured_intent setup ;;
+    verify-intent) [[ $# -eq 1 ]] || { usage >&2; exit 64; }; follow_captured_intent verify ;;
     *) usage >&2; exit 64 ;;
 esac
