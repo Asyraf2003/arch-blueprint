@@ -5,19 +5,24 @@ processAllOutputs=true
 resetBypassOnDeviceChange=false
 
 [Presets]
-lastLoadedInputPreset=Blueprint Mic Flat
-lastLoadedOutputPreset=Blueprint Speaker
+lastLoadedInputPreset=Blueprint Mic ANC
+lastLoadedOutputPreset=Blueprint Headphones Spatial ANC
 
 [StreamInputs]
 inputDevice=alsa_input.pci-0000_63_00.6.analog-stereo
 mostUsedPresets=Blueprint Mic Flat,Blueprint Input Fallback,Blueprint Mic ANC
-usedPresets=Blueprint Input Fallback:7,Blueprint Mic Flat:67,Blueprint Mic ANC:5
+plugins=rnnoise#0
+usedPresets=Blueprint Input Fallback:13,Blueprint Mic Flat:68,Blueprint Mic ANC:9
+visiblePage=pluginsPage
+visiblePlugin=rnnoise#0
 
 [StreamOutputs]
-mostUsedPresets=Blueprint Speaker,Blueprint Output Fallback,Blueprint Headphones Spatial,Blueprint Speaker ANC
+mostUsedPresets=Blueprint Speaker,Blueprint Output Fallback,Blueprint Headphones Spatial,Blueprint Headphones Spatial ANC,Blueprint Speaker ANC
 outputDevice=alsa_output.pci-0000_63_00.6.analog-stereo
-plugins=convolver#0,equalizer#0,equalizer#1,autogain#0,multiband_compressor#1,limiter#0
-usedPresets=Blueprint Output Fallback:7,Blueprint Speaker:67,Blueprint Speaker ANC:3,Blueprint Headphones Spatial:4
+plugins=rnnoise#0,convolver#0,limiter#0
+usedPresets=Blueprint Output Fallback:13,Blueprint Speaker:68,Blueprint Speaker ANC:3,Blueprint Headphones Spatial:6,Blueprint Headphones Spatial ANC:3
+visiblePage=pluginsPage
+visiblePlugin=rnnoise#0
 
 [Window]
 enableServiceMode=true
@@ -26,4 +31,4 @@ inputAutoloadingUsesFallback=true
 noWindowAfterStarting=true
 outputAutoloadingFallbackPreset=Blueprint Output Fallback
 outputAutoloadingUsesFallback=true
-
+visiblePage=inputPage
