@@ -16,6 +16,7 @@ OCR_RECONCILE="$SCRIPT_DIR/ocr/reconcile.py"
 CAPTIONS_RECONCILE="$SCRIPT_DIR/captions/reconcile.py"
 TASKFIRST_RECONCILE="$SCRIPT_DIR/taskfirst/reconcile.py"
 BOOT_RECONCILE="$SCRIPT_DIR/boot/reconcile.py"
+MYPC_INSTALLER="$SCRIPT_DIR/../../../scripts/setup-mypc-sync.sh"
 
 guest_if_enabled() {
     # First provisioning is explicit, because it needs external password input.
@@ -94,6 +95,7 @@ apply() {
     require_component "$OCR_RECONCILE"
     require_component "$CAPTIONS_RECONCILE"
     require_component "$TASKFIRST_RECONCILE"
+    require_component "$MYPC_INSTALLER"
 
     echo '=== NPU USER MEMORY LIMITS ==='
     sudo install -Dm0644 "$SCRIPT_DIR/etc/security/limits.d/90-arch-blueprint-npu.conf" /etc/security/limits.d/90-arch-blueprint-npu.conf
@@ -106,6 +108,9 @@ apply() {
     echo
     echo '=== ZENBOOK SSH AGENT ==='
     bash "$SSH_RECONCILE" reconstruct
+
+    echo '=== MYPC FILES (AUTHENTICATION / SYNC SEPARATE) ==='
+    bash "$MYPC_INSTALLER" apply
 
     echo
     echo '=== OPENBOX GESTURES ==='
@@ -160,6 +165,7 @@ verify() {
     require_component "$OCR_RECONCILE"
     require_component "$CAPTIONS_RECONCILE"
     require_component "$TASKFIRST_RECONCILE"
+    require_component "$MYPC_INSTALLER"
 
     cmp -s "$SCRIPT_DIR/etc/security/limits.d/90-arch-blueprint-npu.conf" /etc/security/limits.d/90-arch-blueprint-npu.conf || fail 'NPU PAM limit differs'
     cmp -s "$SCRIPT_DIR/systemd/system/user@1000.service.d/90-npu-memory.conf" /etc/systemd/system/user@1000.service.d/90-npu-memory.conf || fail 'NPU user manager limit differs'
@@ -169,6 +175,9 @@ verify() {
     echo
     echo '=== ZENBOOK SSH AGENT VERIFY ==='
     bash "$SSH_RECONCILE" verify-intent
+
+    echo '=== MYPC FILES VERIFY ==='
+    bash "$MYPC_INSTALLER" verify
 
     echo
     echo '=== OPENBOX GESTURES VERIFY ==='
