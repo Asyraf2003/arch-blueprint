@@ -26,13 +26,12 @@ explicitly rejects i3lock. Earlier pre-reinstall boot proof is historical.
 
 ## Security state and proof limits
 
-**Secure Boot is currently disabled.** This is inherited from the fresh install;
-no existing firmware trust keys were replaced. PCR policy signatures are not
-Secure Boot signatures. The earlier desired Secure Boot design has not been
-restored: the firmware is not in Setup Mode and this installation has no sbctl
-signing keys. Do not claim the old signed Secure Boot chain is GREEN. Enabling
-it later requires the firmware enrollment step and a corresponding PCR7 policy
-update, with password recovery retained.
+PCR policy signatures and Secure Boot signatures have separate owners. The
+deployed physical host's signing/enrollment state and actual boot acceptance
+belong in [CURRENT_STATE.md](../CURRENT_STATE.md). A successful signed VM boot
+does not certify the physical firmware. Physical key creation, signing,
+enrollment and reboot require the operator's specific approval and recovery plan;
+retain existing firmware trust, password recovery and historical TPM tokens.
 
 The retained incompatible RSA3072 token caused a fatal 0x000002c4 import
 failure during automatic token selection. The accepted repair uses RSA2048,
@@ -70,6 +69,39 @@ chat message, command argument, repository file or plaintext key on the ESP.
 The host reconciler reuses an existing owned boot deployment; it does not
 silently enroll a fresh volume. Its `reconstruct` path verifies unchanged inputs
 without rewriting UKIs and rebuilds changed canonical native inputs explicitly.
+
+## Native Secure Boot signing
+
+`sbctl` owns the local Secure Boot keys and saved-file registry. Register the
+intended UKIs and actual fallback EFI applications with native `sbctl sign --save`
+after approved local key creation. Its installed mkinitcpio post hook signs each
+rebuilt UKI; the package/kernel-install hooks retain their native lifecycle.
+No custom signing daemon or parallel UKI generator is required. Verify both the
+resulting signatures and actual trusted boot after rebuilding. See the
+[Arch signing documentation](https://wiki.archlinux.org/title/Unified_kernel_image#Signing_the_UKIs_for_Secure_Boot).
+Private signing keys and machine-specific firmware state stay outside Git.
+
+## Explicit PCR rebind with the existing signer
+
+After an approved firmware/security transition, boot the owned signed UKI using
+the retained password recovery path, then explicitly bind the observed PCR7+12:
+
+```sh
+sudo python3 desired/host/zenbook/boot/reconcile.py rebind-policy
+```
+
+The owner verifies the deployment and current token first. A working current
+policy returns without another password prompt or slot. Otherwise the existing
+masked dialog/memory-file enrollment adds a token using the same PCR signer,
+retains every old token/password slot, and applies/tests the new owned slot's
+preference. Receipt-owned historical tokens are supported; unknown TPM ownership
+blocks new enrollment before prompting. Native cryptenroll's unchanged-policy
+no-op is accepted only if the current owned token actually unseals.
+
+This action is explicit and never called by `reconstruct` or package updates.
+It records the new token/history without carrying the old slot's preference
+onto the new slot. Actual subsequent reboot/unlock remains a separate proof;
+failure does not remove old tokens or restore a LUKS header automatically.
 
 ## Explicit repair of the incompatible deployed policy
 
