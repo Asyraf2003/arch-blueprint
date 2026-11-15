@@ -250,6 +250,8 @@ successfully, one file per commit with the required author/co-author.
   PENDING the next SAME operator batch (read-only check, no extra manual task).
   Authenticated fresh HTTPS remains a separate #393 gate; disabled autoload is
   not proof of enabled SSH. Keys/backups and explicit setup/reenroll are retained.
+  Actual subsequent host AND fresh-VM native verify-intent PASS; source was
+  published and clean at4a8f492. Do not repeat the disabled-agent proof.
 - Offline package archives were incomplete; captured provider intent alone cannot
   certify offline restoration. Do not download/rebuild the whole cache for a new
   audit without a concrete reconstruction dependency.
@@ -533,19 +535,37 @@ private factory-trust-readonly-20261115/manifest.json. This is NOT firmware rest
 proof or authority to clear all keys. Continuation checks dbt preservation as well
 as dbx and no longer directs another identical inspection.
 
-NEXT VALID STEP: #393 operator-terminal batch
-`~/projects/maintenance/blueprint-fresh-20261114/continue-software-proof.sh` resumes
-only the SAME preserved disk/NVRAM/vTPM, publishes legitimate current intent,
-fast-forwards its clean guest source from the local readonly shared mirror,
-proves captured disabled SSH intent, and checks Brave/Thunar/GIMP/Pavucontrol
-actual owned visible windows on a private Xvfb/Openbox display. Script syntax
-checked; native execution PENDING. No account login, API/model call, production
-MYPC sync or physical reboot/security change. Guest dirty source is preserved.
+Subsequent #393 native continuation PASS: same preserved disk/NVRAM/vTPM actually
+resumed, signed guest boot4bf682f4/SecureBoot=true, clean source fast-forward
+0b625e0→published4a8f492, host AND guest captured disabled SSH intent PASS. Final
+Brave/Thunar/GIMP/Pavucontrol actual owned mapped window checks all PASS on private
+Xvfb/Openbox; exact proof private task proof/fresh-launchers.json and
+fresh-resume-and-source.json. Two earlier private test-driver failures were
+corrected (Path construction/stale-socket readiness; absent xwininfo/bus-display
+ordering), with5 resume and5 launcher regressions PASS. They were not product
+failures or passing native proof. Do not repeat boot/packages/launcher acceptance.
+
+NEXT VALID STEP: #393 fresh authenticated GitHub HTTPS and selected private
+rclone inputs/MYPC recovery. Existing private credential owner has distinct
+root/user Vault Secure Note mappings in tracked inputs/recovery.json and
+recovery-map.json, not standalone rclone files. Consume those selected artifacts
+through the independently restored vault; no secret/item IDs logged and no live
+host credential/config substitution. Keep root/user remotes distinct and do not
+start a second production MYPC bisync from an empty test HOME. Hardware/Howdy
+proof stays scoped separately. Launcher PASS is not authenticated app/provider
+acceptance. No physical reboot or unrelated optional-library installation needed.
+Prepared private task continue-private-auth.sh performs the next native GitHub
+HTTPS login/actual private Git read, then clones the existing private recovery
+owners and reports selected root/user input readiness without values/item IDs.
+Seven synthetic full-flow regressions and shell syntax PASS; actual auth PENDING.
+One-time device code stays in the operator terminal; there is no auth transcript
+log or copied host token/profile. This phase does not yet restore rclone or sync.
 Sandbox user D-Bus remains denied and KVM access false, so native execution needs
 the operator terminal. Firmware #394 remains at the observed UI boundary pending
 a concretely tested alternative; no broader reset approval is inferred. The prior
 canonical checkpoint and Thunar XML are published as Asyraf + Enliani at8c9eb06;
-later seven SSH-intent commits are queued for existing sequential publication.
+all queued SSH-intent/state commits and legitimate kirim/Thunar changes were
+subsequently published one file per commit as Asyraf + Enliani at4a8f492.
 Native OLED startup is CLOSED; do not test it again. First signed
 physical boot is verified/accepted; do not repeat it. Approval already received;
 do not re-ask it. Continue the
