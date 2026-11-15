@@ -18,6 +18,7 @@ SNIPPET = Path('/etc/nginx/arch-blueprint-phpmyadmin.conf')
 MARIA_CNF = Path('/etc/my.cnf.d/99-local-only.cnf')
 PMA_CONFIG = Path('/etc/webapps/phpmyadmin/config.inc.php')
 PHP_INI = Path('/etc/php/php.ini')
+PHP_EXTENSIONS = ('mysqli', 'pdo_mysql', 'iconv')
 DATA_DIR = Path('/var/lib/mysql')
 MARIA_CONTENT = '[mysqld]\nbind-address=127.0.0.1\n'
 INCLUDE = '        include /etc/nginx/arch-blueprint-phpmyadmin.conf;\n'
@@ -90,8 +91,8 @@ def phpmyadmin_desired(current):
 
 
 def php_ini_desired(current):
-    """Enable phpMyAdmin's MariaDB extensions on stock Arch PHP."""
-    for name in ('mysqli', 'pdo_mysql'):
+    """Enable phpMyAdmin's required extensions on stock Arch PHP."""
+    for name in PHP_EXTENSIONS:
         active = re.compile(
             rf'(?m)^[ \t]*extension[ \t]*=[ \t]*{name}(?:\.so)?[ \t]*(?:;[^\n]*)?$'
         )
@@ -103,13 +104,13 @@ def php_ini_desired(current):
             rf'(?m)^([ \t]*);[ \t]*(extension[ \t]*=[ \t]*{name}(?:\.so)?)([ \t]*(?:;[^\n]*)?)$'
         )
         matches = list(disabled.finditer(current))
-        if len(matches) > 1:
-            fail(f'ambiguous disabled PHP extension: {name}')
-        if matches:
+        if len(matches) == 1:
             current = disabled.sub(
                 lambda m: m.group(1) + m.group(2) + m.group(3), current, count=1
             )
         else:
+            # Stock php.ini also documents extension syntax in commented examples.
+            # With multiple disabled lines, preserve them and add one active directive.
             current = current.rstrip('\n') + f'\nextension={name}\n'
     return current
 
@@ -203,8 +204,9 @@ def verify():
     if php_ini_desired(PHP_INI.read_text()) != PHP_INI.read_text():
         fail('PHP MariaDB extensions are not configured')
     php_modules = set(run('php', '-m').stdout.lower().splitlines())
-    if not {'mysqli', 'pdo_mysql', 'iconv'} <= php_modules:
-        fail('required PHP modules are not available')
+    missing_modules = set(PHP_EXTENSIONS) - php_modules
+    if missing_modules:
+        fail('required PHP modules are not available: ' + ', '.join(sorted(missing_modules)))
 
     defaults = run('my_print_defaults', 'mysqld').stdout.splitlines()
     binds = [x for x in defaults if x.startswith('--bind-address=')]
