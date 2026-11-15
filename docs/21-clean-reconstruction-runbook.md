@@ -295,9 +295,13 @@ Follow:
 - `docs/16-drive-sync-reconstruction.md`.
 
 Materialize:
-- the two user systemd units;
+- the three user systemd units (service, watcher and timer);
 - the user `mypc-sync` helper and existing `ds` interface using
   `bash scripts/setup-mypc-sync.sh`.
+
+The host composition already runs this file-only installer and its read-only
+`verify` action. A separate installer invocation is unnecessary after a successful
+host apply/verify. File verification does not authenticate Google or enable sync.
 
 The operator selected a new ordinary Drive `MYPC` and two-way synchronization
 of `media`, `music`, `pictures`, `documents`, `videos`, `downloads`, and
