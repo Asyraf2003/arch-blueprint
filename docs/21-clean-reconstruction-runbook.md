@@ -22,7 +22,7 @@ Required private/external inputs:
 - selected private recovery artifacts containing the exact required:
   - root rclone config;
   - user rclone config;
-  - SSH private key;
+  - SSH private key only when the captured SSH-autoload feature is enabled;
 - operator-selected account password;
 - LUKS recovery passphrase from its approved off-machine recovery source;
 - provider credentials needed to re-authenticate services such as Codex/Claude;
@@ -250,7 +250,7 @@ First execute the independent Google-first recovery chain in
 Then restore the selected private artifacts from their explicit recovery owner:
 - root rclone config → `/root/.config/rclone/rclone.conf`, root:root 0600;
 - user rclone config → `~/.config/rclone/rclone.conf`, asyraf:asyraf 0600;
-- SSH private key → `~/.ssh/id_ed25519`, asyraf:asyraf 0600.
+- SSH private key, if selected → `~/.ssh/id_ed25519`, asyraf:asyraf 0600.
 
 After the SSH private key is restored, materialize the Zenbook TPM-backed agent path with:
 
@@ -265,6 +265,14 @@ rotating it. Authenticated GitHub HTTPS is the accepted working Git transport.
 Only run the SSH setup after its actual private prerequisite is available; report
 that branch separately. TPM credentials stay outside Git and are regenerated
 locally. See `docs/24-tpm-ssh-agent-autoload-2026-10-07.md`.
+
+Host composition follows the existing captured
+`maintenance/user-enabled-units.json`: when `ssh-key-autoload.service` is absent,
+`reconstruct`/`verify-intent` prove it inactive and not enabled without requiring
+the legacy key, a TPM credential or passphrase input. They refuse an unexpectedly
+active/enabled service rather than silently stopping it. When captured intent
+enables autoload, the strict existing setup/verify path and private prerequisites
+remain mandatory. Explicit `setup`/`reenroll` remain available for that feature.
 
 Regenerate/re-enter/re-authenticate the other private states according to the recovery table.
 
@@ -362,7 +370,8 @@ A reconstruction may be declared GREEN only after the fresh target independently
    - UM3406GA touchpad tap-to-click and accepted integrated NumberPad UX survive a fresh login/X session;
    - `desired/host/zenbook/input/reconcile.sh verify` returns `ZENBOOK_INPUT_RECONCILE=PASS`;
 6. development workflow:
-   - shell, Neovim, language/tool providers, Git/SSH, and accepted dev commands work;
+   - shell, Neovim, language/tool providers, accepted authenticated Git transport
+     (currently HTTPS), captured SSH-autoload state, and accepted dev commands work;
 7. authentication:
    - password path works;
    - Howdy face auth works where intended while password fallback remains available;
