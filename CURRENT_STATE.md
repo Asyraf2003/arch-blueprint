@@ -126,11 +126,22 @@ successfully, one file per commit with the required author/co-author.
   environment/TLS change. All6 db and3 KEK originals staged as native custom DER;
   original PK/dbx raw retained. Physical signing receipts under the same task:
   `password-recovery-proof.json`, `host-signing-proof.json`,
-  `factory-trust-native-export.json`. First physical signed-image reboot proof
-  is pending, before PK-only firmware enrollment. Never repeat RSA repair or
-  wipe historical tokens/password slots; no firmware enrollment or physical reboot
-  yet. Pre-signing physical boot ID ac8dafc1-39b7-4d54-94ba-2392760c8529 is retained
-  in the exact receipt; a changed boot ID plus native/actual unlock proof is needed.
+  `factory-trust-native-export.json`. First physical signed-image reboot ACCEPTED:
+  operator reports “berhasil oto masuk di reboot”; current boot ID
+  c8ac1499-3bd7-4e4b-b73d-06a9f468a8b0 differs from pre-signing
+  ac8dafc1-39b7-4d54-94ba-2392760c8529, linux7.3.4-arch1-1, BootCurrent0000 and
+  primary order unchanged. SecureBoot=false, SetupMode=false, sbctl installed.
+  Exact scoped receipt `physical-first-signed-boot.json` retained in the private
+  task. The one operator-terminal batch then returned native post-boot PASS:
+  both UKI/PCR/input/token policy checks, automatic slot2 unseal and all four
+  expected EFI signatures. Exact `physical-post-reboot-native.json` confirms the
+  same new boot and owned BootCurrent0000. Current agent session is
+  workspace-write/restricted network: sudo reports
+  no-new-privileges and user D-Bus is denied. These are sandbox boundaries, not a
+  broken host sudo policy or read-only physical root. The prepared
+  `verify-after-reboot.sh` completed successfully in the operator terminal.
+  Firmware enrollment is
+  still pending; approval remains valid. Never repeat RSA repair or wipe slots.
 - **Frankenstein runtime removed:** pacman removed only `frankenstein-core` and
   `frankenstein-openbox` `0.2.0-1`; native Arch dependencies remain. Before removal,
   both legacy services were disabled/inactive, no runtime consumer was found,
@@ -443,9 +454,28 @@ idempotence PASS. Exact candidate hash a00926c1 and native receipts:
 The private test certificate's signing key was destroyed; unrelated firmware trust
 and immutable flags were preserved. No physical transition is claimed.
 
-NEXT VALID STEP: operator's first normal signed-image physical reboot (Secure
-Boot still OFF), then actual boot/unlock readback before
-PK-only firmware setup. Approval already received; do not re-ask it. Continue the
+The new natural startup reproduces #397 at12:08:05. The collected native RandR
+output has CRTC/transform/filter but NO EDID, while this boot's unique connected
+card1-eDP-1 exposes a valid256-byte kernel EDID. Its identity/frame exactly match
+the previous real native/visual panel proof. The helper now uses current read-only
+kernel identity only when the RandR EDID property is absent, requiring a unique
+connected exact-name DRM connector, full EDID header/block count/checksums, and
+all existing RandR transform/geometry guards. Malformed published EDID is refused;
+no cached/guessed identity, modeset or timeout increase.64 focused regressions and
+actual captured-RandR/current-kernel replay PASS. Candidate hash62fb6988; receipt
+`oled-kernel-identity-candidate.json`. The existing deploy owner also accepts exact
+canonical CLI/startup links made by maintenance bootstrap and preserves them;
+foreign links remain refused. Actual operator-terminal owner reconstruct/verify,
+fresh native probe, ready and active-session PASS. The real desktop renderer is
+active; canonical CLI/startup links preserved. Exact native proof:
+private task oled-kernel-identity-native.json. Next natural session acceptance
+will be observed during the planned firmware transition; #397 stays OPEN.
+
+NEXT VALID STEP: PK-only firmware setup under the existing Secure Boot approval;
+observe the fixed OLED owner on that next natural session. The native OLED fix
+is deployed/verified and the original transform/identity guards remain. First signed
+physical boot is verified/accepted; do not repeat it. Approval already received;
+do not re-ask it. Continue the
 remaining #393 private-input/launcher acceptance on the SAME target. All207
 native targets,8 foreign targets,5 Blueprint recipes and the native software
 workflows above passed. Preserve hardware/private acceptance gaps; do not close
