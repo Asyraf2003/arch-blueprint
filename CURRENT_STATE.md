@@ -381,13 +381,46 @@ test cutover backups removed, recovery generations untouched.
 All four earlier materialization candidates exactly match published main40833b4;
 the same guest fast-forwarded natively to it without discarding unknown changes.
 `proof/fresh-published-source-upgrade.json`. Main CI43666733063 PASS. Current
-unpublished candidate is only the tested portable DB fix above. Fresh user rclone
+portable DB fix above was subsequently published by native `update pc --git-only`,
+exit0,78 managed links PASS, one file per commit with required attribution. Fresh user rclone
 config is absent; authenticated fresh GitHub HTTPS and real MYPC OAuth/bisync
 remain unproven. No production MYPC synchronization was started. Hardware-only
 input/Howdy proof cannot be supplied by this software VM.
 
-NEXT VALID STEP: publish the verified portable DB fix, then finish the remaining
-#393 boot-signature/security and private-input proof on the SAME target. All207
+Private-VM Secure Boot preparation is now native: fresh guest-only sbctl keys,
+all4 EFI boot/fallback files registered/signed, then both UKIs actually rebuilt
+by the existing boot owner and signed by installed `/usr/lib/initcpio/post/sbctl`.
+Native content/PCR verification PASS; no custom signing layer added. Private OVMF
+keys enrolled with Microsoft trust. Native firmware reset activated Secure Boot;
+actual signed linux7.3.4 and LTS6.18.63 boots then auto-unlocked without password
+input after native current-PCR enrollment. Password recovery also actually booted
+the changed-PCR system; existing password slots0/1 and original TPM token0 retained.
+Recovery plan/backups: private task `proof/secureboot-vm-plan.txt`,
+`OVMF-before-secureboot.fd`, `secureboot-native-rebuild.json`; current guest header/
+UKIs/receipt retained in `/var/lib/arch-blueprint/fresh-proof/before-secureboot`.
+Physical host keys/UKIs/firmware/TPM/reboot remain untouched and approval-gated.
+
+That target exposed the physical transition's concrete owner gap: a second PCR
+rebind rejected two receipt-owned historical tokens as foreign and carried stale
+slot preference forward. Explicit `rebind-policy` now preserves known token
+history, refuses unknown ownership for new enrollment, and tests the new owned
+preference. Already-current policies return without password/slot allocation;
+native cryptenroll no-op is validated by actual current-token unseal.23 focused
+boot regressions PASS. A genuine second PCR7 transition (native authenticated
+partial db append, all existing PK/KEK/db certificates preserved) reproduced two
+old tokens plus their prior preferred slot. Actual native rebind and subsequent
+Secure Boot automatic reboot PASS, all historical slots/tokens byte-identical.
+Current VM token2/slot4, retained0/1, password slots0/1; subsequent public CLI
+idempotence PASS. Exact candidate hash a00926c1 and native receipts:
+`proof/secureboot-owned-history-automatic-unlock.json`,
+`secureboot-two-owned-pcr-transition.json`; earlier two-kernel signed boot proof:
+`secureboot-automatic-unlock.json`, `secureboot-lts-automatic-unlock.json`.
+The private test certificate's signing key was destroyed; unrelated firmware trust
+and immutable flags were preserved. No physical transition is claimed.
+
+NEXT VALID STEP: publish the verified explicit PCR-rebind fix, prepare the concrete
+physical #394 signing/enrollment/recovery plan for specific approval, and finish
+the remaining #393 private-input/launcher acceptance on the SAME target. All207
 native targets,8 foreign targets,5 Blueprint recipes and the native software
 workflows above passed. Preserve hardware/private acceptance gaps; do not close
 #393 as whole-workstation GREEN from software-only proof. KWallet scope is
