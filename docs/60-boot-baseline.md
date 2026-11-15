@@ -81,6 +81,16 @@ resulting signatures and actual trusted boot after rebuilding. See the
 [Arch signing documentation](https://wiki.archlinux.org/title/Unified_kernel_image#Signing_the_UKIs_for_Secure_Boot).
 Private signing keys and machine-specific firmware state stay outside Git.
 
+For retained factory trust with legacy negative certificate serials, an installed
+Go-based sbctl can omit those certificates from its default export. First compare
+native output with the complete saved EFI signature lists. When that observed
+compatibility issue applies, use the upstream Go setting
+`GODEBUG=x509negativeserial=1` only for the explicit sbctl trust export/enrollment
+command, and require equal certificate fingerprints before proceeding. Preserve
+all original KEK/db certificates and exact dbx; keep the original PK backup for
+the approved ownership transition. Do not set this globally. See the
+[upstream compatibility setting](https://go.dev/doc/godebug).
+
 ## Explicit PCR rebind with the existing signer
 
 After an approved firmware/security transition, boot the owned signed UKI using
