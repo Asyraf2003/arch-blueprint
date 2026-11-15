@@ -65,7 +65,8 @@ def apply():
     known = json.loads(latest.read_text()) if latest.exists() else None
     for name in NAMES:
         path = TARGET/name; safe(path)
-        if path.exists() and (not known or sha(path) != known['after'].get(name)):
+        expected = known['after'].get(name) if known else sha(HERE/name)
+        if path.exists() and sha(path) != expected:
             raise RuntimeError('asset existing/drift belum direview: '+name)
     data = metadata()
     model=HERE/NAMES[0];safe(model)
