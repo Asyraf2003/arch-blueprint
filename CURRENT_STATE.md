@@ -1,6 +1,6 @@
 # CURRENT_STATE — Personal Arch v2
 
-## Active checkpoint — 15 November 2026
+## Active checkpoint — 16 November 2026
 
 GOAL: finish relevant Arch Blueprint work and close PR/Issue backlog until v2 is
 independently GREEN, stable, recoverable and reconstructable. PHASE: final
@@ -564,6 +564,18 @@ production pairs are never initialized/resynced from this empty test HOME. Six
 orchestration regressions and syntax PASS. Actual Google/cloud execution PENDING;
 personal-data restore remains separate. Historical archive consumption is not
 selected for the current MYPC branch; do not request its recovery passphrase.
+Actual first MYPC batch stopped at native systemctl before OAuth or cloud writes.
+The driver incorrectly stopped every named unit unconditionally and discarded its
+useful stderr before creating a receipt. It now enumerates actual guest units,
+stops only present units and verifies inactive state; absent units are valid on
+fresh Arch. A missing headless user bus can start only the existing guest native
+user@1000 manager before that hold; permission/other failures remain blocking.
+Twelve focused regressions PASS, including absent units, manager availability,
+real diagnostic retention and refusal while a job remains active. Failure phase
+and sanitized systemctl reason now persist before returning. Native rerun is still
+PENDING; no scheduler/OAuth PASS inferred. Use the SAME continue-mypc-proof.sh.
+The prior3 one-file Asyraf+Enliani commits were actually published through the
+operator batch; local main/origin now match40418f6 before this checkpoint update.
 Sandbox user D-Bus remains denied and KVM access false, so native execution needs
 the operator terminal. Firmware #394 remains at the observed UI boundary pending
 a concretely tested alternative; no broader reset approval is inferred. The prior
