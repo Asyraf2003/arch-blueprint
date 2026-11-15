@@ -70,6 +70,8 @@ def put(src,dst,mode):
 def restore(backup,before):
     for dst,r in zip(TARGETS,before):
         if r['sha256'] is None:dst.unlink(missing_ok=True)
+        elif (dst in LINKS and dst.is_symlink() and dst.resolve()==LINKS[dst].resolve()
+              and sha(dst)==r['sha256'] and dst.stat().st_mode&0o777==r['mode']):continue
         else:put(backup/r['file'],dst,r['mode'])
 
 
@@ -83,7 +85,13 @@ def apply():
         if all(dst.is_file() and sha(dst)==sha(src) for src,dst in zip(SOURCES[5:],TARGETS[5:])):
             known['after'].extend(sha(p) for p in TARGETS[5:])
     if any(p.exists() for p in TARGETS):
-        if (not known or len(known.get('after',[]))!=len(TARGETS) or
+        if known is None:
+            # Bootstrap may already supply canonical CLI/preset links. Missing
+            # assets are fresh installation work; different existing files stay protected.
+            if any(dst.exists() and (sha(dst)!=sha(src) or dst.stat().st_mode&0o777!=mode)
+                   for src,dst,mode in zip(SOURCES,TARGETS,MODES)):
+                raise RuntimeError('target existing/drift belum direview; tidak menimpanya.')
+        elif (len(known.get('after',[]))!=len(TARGETS) or
                 any(not p.is_file() or (sha(p)!=h and not
                     (p==TARGETS[0] and p.is_symlink() and p.resolve()==SOURCES[0].resolve()))
                     for p,h in zip(TARGETS,known['after']))):
