@@ -3,8 +3,8 @@
 ## Active checkpoint — 16 November 2026
 
 GOAL: finish relevant Arch Blueprint work and close PR/Issue backlog until v2 is
-independently GREEN, stable, recoverable and reconstructable. PHASE: final
-workstation acceptance and independent reconstruction/security proof. **The
+independently GREEN, stable, recoverable and reconstructable. PHASE: finish
+reconstruction implementation first, then one consolidated acceptance run. **The
 whole project is NOT GREEN.** GitHub is the remaining-work backlog.
 
 Operator intent: **Arch + Arch Blueprint**, with native package/system/application
@@ -549,43 +549,49 @@ proof/fresh-github.json. No host token/profile was copied. The earlier auth-driv
 false account mismatch was fixed by retaining native API exit status and stable
 numeric identity;9 regressions PASS. Do not repeat GitHub login.
 
-NEXT VALID STEP: #393 current MYPC native Google re-authentication and isolated
-cloud proof on the SAME target. Actual fresh-clone recovery-source.json at private
-revisionb29e36b8 confirms both historical root/user Vault Note selectors are EMPTY.
-Those archive inputs are separate from current MYPC, per the existing Gate11;
-they must not become a new P0 prerequisite. The runbook's earlier broad input
-wording is corrected to match that accepted boundary. No working profile is
-replaced by historical config and no recovery claim is inferred from a schema.
+Operator correction16Nov: finish Issue implementation first; do not make the
+operator execute repeated partial VM tests. Final simulation follows completed
+installation work. No additional OAuth action is requested now.
 
-Prepared private continue-mypc-proof.sh uses the canonical connect owner, upstream
-SSH OAuth callback tunnel, read-only exact7 child-ID checks, then the EXISTING
-native-mypc-history.py isolated cloud fixture. The guest scheduler stays held;
-production pairs are never initialized/resynced from this empty test HOME. Six
-orchestration regressions and syntax PASS. Actual Google/cloud execution PENDING;
-personal-data restore remains separate. Historical archive consumption is not
-selected for the current MYPC branch; do not request its recovery passphrase.
-Actual first MYPC batch stopped at native systemctl before OAuth or cloud writes.
-The driver incorrectly stopped every named unit unconditionally and discarded its
-useful stderr before creating a receipt. It now enumerates actual guest units,
-stops only present units and verifies inactive state; absent units are valid on
-fresh Arch. A missing headless user bus can start only the existing guest native
-user@1000 manager before that hold; permission/other failures remain blocking.
-Twelve focused regressions PASS, including absent units, manager availability,
-real diagnostic retention and refusal while a job remains active. Failure phase
-and sanitized systemctl reason now persist before returning. Native rerun is still
-PENDING; no scheduler/OAuth PASS inferred. Use the SAME continue-mypc-proof.sh.
-The prior3 one-file Asyraf+Enliani commits were actually published through the
-operator batch; local main/origin now match40418f6 before this checkpoint update.
-Sandbox user D-Bus remains denied and KVM access false, so native execution needs
-the operator terminal. Firmware #394 remains at the observed UI boundary pending
-a concretely tested alternative; no broader reset approval is inferred. The prior
-canonical checkpoint and Thunar XML are published as Asyraf + Enliani at8c9eb06;
-all queued SSH-intent/state commits and legitimate kirim/Thunar changes were
-subsequently published one file per commit as Asyraf + Enliani at4a8f492.
+#393 installation gap FIXED in source: host composition now delegates MYPC apply
+and verify to the EXISTING scripts/setup-mypc-sync.sh. Default/no-argument apply
+is compatible; verify checks8 files and their modes without Google, manager calls
+or writes. Fresh startup is installed; reapply is unchanged when already matching.
+Tokens, accepted listings/history and native scheduler intent remain untouched.
+Six real temporary-HOME regressions PASS, including actual composition delegation,
+fresh/repeated installation, read-only drift detection, mode repair and foreign
+link preservation;19 real-rclone sync regressions,4 mode policy and10 SSH
+regressions also PASS. GitHub MYPC CI43776398071 PASS, including the new
+installation tests. Current host's read-only MYPC file verify
+PASS; this does not deploy the change to the VM or certify authenticated cloud use.
+No new installer/daemon/provider or production OAuth feature was introduced.
+
+The latest actual VM attempt proved GUEST_MYPC_SCHEDULER=HELD with0 present/3
+absent units, then OAuth failed before cloud proof. Operator confirmed opening
+only localhost:53682, rather than the complete /auth?state=... link. Do not repeat
+scheduler/boot/launcher/GitHub acceptance. For a later consolidated simulation,
+use a fresh complete OAuth URL; no old token/profile substitution. The historical
+root/user archive Vault Note selectors remain empty and are not MYPC prerequisites.
+The native OAuth/cloud fixture and actual personal-data restore remain PENDING;
+#393 is OPEN, not whole-workstation GREEN.
+
+Published implementation:1ba86eb installer,7ca80e4 host composition,ed9a583
+installation tests,a406b92 CI,ee17d59/ca320ce docs. Every commit changes ONE file,
+authored by the connected Asyraf account with Enliani co-author. Native shell
+Git DNS is restricted; the supported GitHub connector published each sequential
+fast-forward and exact matching Git objects were imported locally. No remote-only
+branch divergence, force push or operator terminal action was needed.
+
+NEXT VALID STEP: retain #393's actual consolidated acceptance gates and #394's firmware
+blocker, #396's unavailable PC2 and #99's unavailable optional receiver. Do not
+turn missing hardware into software PASS or ask again for known-unavailable gear.
+A consolidated fresh reconstruction test is deferred by operator until the
+implementation is ready. Physical firmware changes remain separately gated.
 Native OLED startup is CLOSED; do not test it again. First signed
 physical boot is verified/accepted; do not repeat it. Approval already received;
 do not re-ask it. Continue the
-remaining #393 private-input/MYPC acceptance on the SAME target. All207
+remaining #393 consolidated reconstruction acceptance on the SAME target,
+when implementation is ready. All207
 native targets,8 foreign targets,5 Blueprint recipes and the native software
 workflows above passed. Preserve hardware/private acceptance gaps; do not close
 #393 as whole-workstation GREEN from software-only proof. KWallet scope is
