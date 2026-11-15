@@ -247,6 +247,37 @@ class CaptionContracts(unittest.TestCase):
                 assets.install(here/'LICENSE.model',target/'LICENSE.model');assets.rollback(backup)
                 self.assertFalse(any((target/n).exists() for n in assets.NAMES))
 
+    def test_fresh_asset_apply_completes_exact_bootstrap_metadata(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);here=root/'source';here.mkdir();cache=root/'.cache/arch-blueprint/live-captions';cache.mkdir(parents=True)
+            model=b'pinned model fixture';(cache/assets.NAMES[0]).write_bytes(model)
+            (here/'model.json').write_text(json.dumps(dict(model=assets.NAMES[0],sha256=hashlib.sha256(model).hexdigest(),size=len(model))))
+            (here/'LICENSE.model').write_text('fixture license')
+            target=root/'bin/.teks';target.mkdir(parents=True);state=root/'deploy'
+            for name in assets.NAMES[1:]:(target/name).write_bytes((here/name).read_bytes())
+            with patch.object(assets,'HERE',here),patch.object(assets,'TARGET',target), \
+                    patch.object(assets,'STATE',state),patch.object(assets.Path,'home',return_value=root), \
+                    patch.object(assets,'inactive'),patch.object(assets.subprocess,'run'), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                assets.apply();assets.verify()
+                assets.rollback(json.loads((state/'latest.json').read_text())['backup'])
+                self.assertFalse((target/assets.NAMES[0]).exists())
+                for name in assets.NAMES[1:]:self.assertEqual((target/name).read_bytes(),(here/name).read_bytes())
+
+    def test_fresh_asset_apply_preserves_different_bootstrap_metadata(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);here=root/'source';here.mkdir();target=root/'assets';target.mkdir()
+            (here/'model.json').write_text(json.dumps(dict(model=assets.NAMES[0],sha256=hashlib.sha256(b'model').hexdigest(),size=5)))
+            (here/'LICENSE.model').write_text('fixture license');(target/'model.json').write_text('operator change')
+            with patch.object(assets,'HERE',here),patch.object(assets,'TARGET',target), \
+                    patch.object(assets,'STATE',root/'deploy'),patch.object(assets,'inactive'), \
+                    patch.object(assets.urllib.request,'urlopen') as download:
+                with self.assertRaisesRegex(RuntimeError,'existing/drift'):assets.apply()
+                download.assert_not_called()
+                self.assertEqual((target/'model.json').read_text(),'operator change')
+
     def test_asset_apply_verification_failure_restores_absence(self):
         import hashlib
         with tempfile.TemporaryDirectory() as tmp:
