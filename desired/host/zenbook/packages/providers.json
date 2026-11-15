@@ -1,8 +1,8 @@
 {
   "antigravity": {
-    "captured_commit": "1fd36ea60439b1b789407487e3d2b5ecc412dc07",
+    "captured_commit": "14e7f1c1ce5f012d563288cf514be98fbf66a932",
     "kind": "aur",
-    "observed_package_version": "2.32.0-1",
+    "observed_package_version": "2.32.1-1",
     "source": "https://aur.archlinux.org/antigravity.git"
   },
   "brave-bin": {
