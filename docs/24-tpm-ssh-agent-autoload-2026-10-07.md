@@ -1,12 +1,22 @@
 # TPM-backed SSH Agent Autoload — 2026-10-07
 
-Status: LIVE GREEN / CANONICAL SPECIALIZATION IMPLEMENTED
+Status: CURRENT AUTOLOAD DISABLED; historical enabled-path proof retained
+
+The November baseline uses accepted GitHub HTTPS. The legacy SSH passphrase is
+unrecovered; keep the encrypted key/private backups and do not probe or rotate it.
+Captured `maintenance/user-enabled-units.json` currently omits
+`ssh-key-autoload.service` while retaining the separate `ssh-agent.socket`.
+Host `apply`/`verify` delegate to `reconstruct`/`verify-intent`: disabled intent
+requires the native service to be inactive and not enabled, without touching
+keys/TPM credentials. Enabled intent still uses strict setup/verify below.
+An active service conflicting with captured disabled intent stops for review;
+the reconciler does not silently disable working operator state.
 
 ## Goal
 
 Keep the encrypted SSH private key protected at rest while removing repeated manual entry of its long passphrase during normal Git/SSH work on the ASUS Zenbook 14 UM3406GA.
 
-## Proven live facts
+## Historical enabled-path proof — October installation
 
 - systemd 262 provides TPM2 and user-service support;
 - `systemd-analyze has-tpm2` returns yes;
@@ -72,7 +82,7 @@ bash desired/host/zenbook/ssh-agent/reconcile.sh reenroll
 After the SSH private key has been restored to `~/.ssh/id_ed25519` with mode 0600:
 
 ```bash
-cd ~/projects/arch/arch-blueprint
+cd ~/projects/arch-blueprint
 bash desired/host/zenbook/ssh-agent/reconcile.sh setup
 ```
 
@@ -110,6 +120,8 @@ It does **not** attempt to protect the SSH identity from a process that has alre
 
 ## Closure
 
-The live workflow is GREEN. Canonical replay is implemented.
-
-The remaining project-level proof is the normal clean-reconstruction gate: after a genuinely fresh install, `setup` must reproduce the same zero-typing SSH workflow from the restored private key plus one local TPM enrollment.
+The October enabled-path proof does not certify the reinstalled November host.
+Current reconstruction must reproduce captured disabled autoload and prove the
+accepted authenticated HTTPS transport separately. If autoload is explicitly
+re-enabled later, its fresh setup/loaded-key proof is required from the restored
+key and known passphrase. A disabled-feature PASS is not an enabled SSH proof.
