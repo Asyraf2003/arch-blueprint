@@ -75,11 +75,13 @@ def apply():
         path.mkdir(parents=True, exist_ok=True, mode=0o700)
     latest = STATE/'latest.json'; safe(latest)
     known = json.loads(latest.read_text()) if latest.exists() else None
+    data = metadata()
     for name in NAMES:
         path = TARGET/name; safe(path)
-        if path.exists() and (not known or sha(path) != known['after'].get(name)):
+        expected = (known['after'].get(name) if known else
+                    data['sha256'] if name == NAMES[0] else sha(HERE/name))
+        if path.exists() and sha(path) != expected:
             raise RuntimeError('asset existing/drift belum direview: '+name)
-    data = metadata()
     with tempfile.TemporaryDirectory(prefix='caption-assets-') as directory:
         model = Path(directory)/NAMES[0]
         cache = Path.home()/'.cache/arch-blueprint/live-captions'/NAMES[0]
