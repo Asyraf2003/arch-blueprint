@@ -105,7 +105,7 @@ apply() {
 
     echo
     echo '=== ZENBOOK SSH AGENT ==='
-    bash "$SSH_RECONCILE" setup
+    bash "$SSH_RECONCILE" reconstruct
 
     echo
     echo '=== OPENBOX GESTURES ==='
@@ -168,7 +168,7 @@ verify() {
 
     echo
     echo '=== ZENBOOK SSH AGENT VERIFY ==='
-    bash "$SSH_RECONCILE" verify
+    bash "$SSH_RECONCILE" verify-intent
 
     echo
     echo '=== OPENBOX GESTURES VERIFY ==='
