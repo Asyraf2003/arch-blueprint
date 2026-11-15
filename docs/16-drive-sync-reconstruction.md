@@ -95,6 +95,15 @@ mode 0600, outside Git. It refuses to overwrite an unrelated remote with the sam
 name and suppresses config-create output containing tokens. The connected Drive
 plugin's authorization does not supply a token to the laptop's rclone process.
 
+For a headless reconstruction, use the upstream [SSH callback tunnel](https://rclone.org/remote_setup/#configuring-using-ssh-tunnel)
+on port53682 and open the printed localhost authorization URL in the operator's
+browser. OAuth completes in the fresh target; do not copy the old machine's
+profile/token. In an isolated VM, hold its sync timer/watcher/service and verify
+the seven existing child IDs read-only before the existing synthetic Drive
+fixture (`tests/native-mypc-history.py --isolated-drive-fixture`). The fixture
+uses a new `.history/.domain2-fixtures/history-UUID` subtree and separate local
+HOME/listings; its PASS does not mean personal data or production pairs were restored.
+
 ## Two-way behavior and recovery
 
 This uses upstream [rclone bisync](https://rclone.org/bisync/), installed version
