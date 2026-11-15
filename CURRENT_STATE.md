@@ -23,7 +23,7 @@ report apparently-unused features before enabling/promoting them. The explicit
 KWallet choice was made only in the fresh VM from historical policy, not newly
 installed on the host by this work. That choice is withdrawn. The active guest
 package download was stopped before any ALPM transaction/installation; cache
-retained and KWallet not installed in VM. Independent reviewed AUR source
+retained; KWallet had not yet been installed in VM at that checkpoint. Independent reviewed AUR source
 prefetch subsequently completed successfully; do not repeat it.
 
 Host native dependency proof: `kwallet6.31.0-1` was already a transitive package,
@@ -262,13 +262,16 @@ successfully, one file per commit with the required author/co-author.
   during download after the explicit operator KWallet rejection above; no ALPM
   commit occurred and cache was retained. The operator then selected preserving
   applications with the wallet subsystem disabled and package dependency-only.
-  The accepted-dependencies unit above resumes that exact scope; no alternative
+  The accepted-dependencies unit above completed successfully15Nov: all207 native
+  manifest targets present, full native upgrade/signature lifecycle and both UKIs'
+  content/PCR/input/token-policy verification PASS. Exact readback is
+  `proof/native-workstation-packages.json`. No alternative
   credential-store feature is selected. No failed
   install is treated as GREEN. Eight foreign/AUR repos cloned as operator, exact
   revisions recorded. All eight PKGBUILDs/install/launcher files were reviewed;
   three matching public AUR archives (440MiB) were verified/reused. Source
-  checksum prefetch for the remaining providers is active under
-  `blueprint-reviewed-aur-source-prefetch`; all five selected source checksum
+  checksum prefetch under
+  `blueprint-reviewed-aur-source-prefetch` completed; all five selected source checksum
   sets now PASS and the unit completed successfully. The upstream python-dlib CUDA split
   switch is disabled for this AMD/CPU target; exact revision/one-flag change is
   recorded in `proof/python-dlib-cpu-build-intent.json` and the canonical package
@@ -312,11 +315,35 @@ at package install. Current approved wallet package is dependency-only, three
 native subsystem flags false and no daemon in VM; proof read back to
 `proof/kwallet-inactive-dependency-verified.json`.
 
-NEXT VALID STEP: continue the SAME native workstation target under the accepted-
-dependencies unit, monitor its actual package outcome, then build/replay reviewed
-foreign/source providers and prove the fresh desktop/workflows. KWallet scope is
+The same guest now uses published source95d06c8, with ancestry/provenance retained
+in `proof/source-upgrade-accepted-home-intent.json`. All75 additional canonical
+HOME files match:74 absent files materialized, the existing disabled-wallet file
+preserved including its stricter0600 mode. No other existing file overwritten;
+78 existing component links retained. Guest receipt:
+`~/.local/state/arch-blueprint/home-mirror-materialization.json`. All five existing
+Blueprint recipe source sets also pass native checksum verification; no new
+feature or hardware capability is inferred from package availability.
+
+Fresh replay exposed a real bootstrap-order defect: audio/fokus `apply` refused
+their already-canonical CLI links without a prior deployment receipt. Their
+existing owners now accept only provably canonical initial payloads; differing
+operator files and unreceipted generated helpers remain protected. Rollback
+preserves pre-existing canonical links.7 audio and11 fokus regressions PASS,
+including fresh apply/rollback and drift refusal. Actual fresh-VM apply/verify
+now PASS for both, without activating either effect; exact candidate hashes in
+`proof/fresh-component-materialization.json`. No physical audio/display change.
+
+The initial guest user build job was terminated when its SSH session ended and
+logind stopped user@1000. It now resumes under system unit
+`blueprint-fresh-reviewed-providers-resume` with User=asyraf/PAMName=login, keeping
+its own native session. This is transient test supervision, not a product daemon.
+Verified package/cache state was retained; no full reconstruction restart.
+
+NEXT VALID STEP: finish #393 on the SAME native workstation target: build/replay
+the reviewed foreign/source providers, then prove its fresh desktop/workflows.
+The native207-target package transaction is complete. KWallet scope is
 resolved: dependency-only, feature disabled, accepted sibling apps preserved. AUR
-source prefetch remains independent and active. Both kernel UKI/TPM boots,
+and Blueprint source prefetch completed successfully. Both kernel UKI/TPM boots,
 independent recovery #395 and manual acceptance #364 remain closed. No physical
 reboot is needed. Physical boot/security/partition changes remain specifically
 gated. Fresh workstation parity, physical Secure Boot, second-PC proof and OLED
