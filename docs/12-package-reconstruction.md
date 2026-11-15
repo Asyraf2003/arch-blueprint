@@ -43,7 +43,19 @@ On this AMD/CPU baseline, the `python-dlib` AUR recipe's native switches need
 builds both CPU and NVIDIA CUDA split packages and pulls the CUDA toolchain.
 Use its existing CPU-only switch; this baseline does not request `python-dlib-cuda`.
 Record the reviewed AUR revision and this local build setting with reconstruction
-evidence. A fresh resolver's virtual dependency such as `org.freedesktop.secrets`
+evidence.
+
+For the recorded `howdy-git r592.d3ab993-1`, use AUR revision
+`d907484f3f4c73f2d6924ada0884d6cafb923d3a` and the native makepkg Git source fragment
+`howdy::git+https://github.com/boltgolt/howdy.git#commit=d3ab99382f88f043d15f15c1450ab69433892a1c`.
+That source revision has the root Meson project expected by this recipe. Fresh
+reconstruction proved that an unqualified upstream HEAD now has a different
+layout and fails in `prepare()`. Build the pinned source with
+`makepkg --syncdeps --noconfirm --holdver`, then install its main package through
+pacman. This reconstructs the recorded working provider; it does not activate
+Howdy/PAM or enroll a face. Follow the separate authentication owner for that.
+
+A fresh resolver's virtual dependency such as `org.freedesktop.secrets`
 does not establish a requested credential-store feature. Report that concrete
 dependency choice before selecting an apparently unused feature. Preserve other
 accepted applications until the operator decides an actual removal conflict.
