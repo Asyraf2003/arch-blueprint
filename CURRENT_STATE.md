@@ -239,8 +239,17 @@ successfully, one file per commit with the required author/co-author.
   rotation, visibility change or history rewrite is approved.
 - Legacy SSH passphrase remains unrecovered, autoload disabled. Accepted GitHub
   HTTPS works. Do not repeat credential probes or generate/rotate keys. Root/user
-  rclone private configs remain distinct. Host aggregate verify historically stops
-  at that known SSH branch; independent component proof remains valid.
+  rclone private configs remain distinct. Fresh replay found that host composition
+  still unconditionally ran SSH setup/strict verify despite captured autoload
+  being disabled. It now delegates reconstruct/verify-intent to the existing SSH
+  owner, consuming captured user-enabled-units.json: disabled means native
+  inactive/not-enabled proof without key/TPM probes; enabled retains strict
+  setup/verify prerequisites. Active/enabled drift and failed native queries are
+  refused, never silently stopped or reported GREEN. Ten isolated CLI regressions
+  and Bash syntax PASS; existing guest CI includes them. Actual native proof is
+  PENDING the next SAME operator batch (read-only check, no extra manual task).
+  Authenticated fresh HTTPS remains a separate #393 gate; disabled autoload is
+  not proof of enabled SSH. Keys/backups and explicit setup/reenroll are retained.
 - Offline package archives were incomplete; captured provider intent alone cannot
   certify offline restoration. Do not download/rebuild the whole cache for a new
   audit without a concrete reconstruction dependency.
@@ -314,8 +323,8 @@ successfully, one file per commit with the required author/co-author.
   certify physical peripherals or second-PC hardware.
 - #394 P1: specific plan APPROVED15Nov; password recovery and physical native
   signing/rebuild and first normal physical signed-image boot PASS as above.
-  Grouped continuation is prepared/tested, not yet natively executed: current
-  preflight/export → PK-only setup → trust-preserving enrollment → enable →
+  Grouped continuation's current preflight/export now natively PASS15Nov on
+  linux7.3.4-arch1-2; PK-only setup → trust-preserving enrollment → enable →
   explicit PCR rebind and actual reboot/acceptance. No all-key deletion approved.
 - #396 P1 — HARDWARE BLOCKED: operator confirms15Nov that no second physical
   PC is available. Do not ask for its identity/access again unless the operator
@@ -495,18 +504,25 @@ invent BIOS password intent. Do not ask for the same photos/menu facts again.
 Operator rejects repeated BIOS trips/reporting per menu. Use the one-off private
 task `BIOS-STEPS.md` and SAME `continue-secureboot.sh` for each Arch phase. Eight
 non-mutating safety regressions and shell/Python syntax PASS; physical execution
-of this continuation remains pending. The first native phase is read-only for
+of enrollment/rebind remains pending. Operator ran the SAME wrapper15Nov:
+PRE_BIOS_NATIVE=PASS on boot12933848/linux7.3.4-arch1-2, current both UKIs/four
+EFI signatures, current automatic token-only unseal and full native enrollment
+export/trust PASS; firmware/LUKS unchanged. Receipt:
+private task physical-secureboot-continuation.json. The first phase is read-only for
 firmware/LUKS and exports/verifies the native enrollment plan before any BIOS
 visit; later phases use existing sbctl/rebind owners only under the approved
 observed state. Wrapper then publishes via existing update pc --git-only. It
 never reboots, clears keys/TPM, deletes slots or adds a BIOS password. A missing
 PK-only control is a real stop, not another identical discovery reboot.
 
-NEXT VALID STEP: run that grouped native preparation from the operator terminal
-because sandbox root/user-bus/network restrictions remain. No BIOS visit is
-needed before PRE_BIOS_NATIVE=PASS. The single firmware visit then includes all
-available PK-only menu steps; stop on all-key reset/absent control and retain the
-menu photo. Approval already covers PK-only setup; no repeated permission check.
+NEXT VALID STEP: one grouped first firmware visit per BIOS-STEPS.md, now that
+PRE_BIOS_NATIVE=PASS. Include all available PK-only menu steps; stop on all-key
+reset/absent control and retain the menu photo. Back in Arch after a successful
+PK-only transition, the SAME wrapper performs native enrollment/publication.
+Approval already covers PK-only setup; no repeated permission check. Sandbox
+root/user-bus/network restrictions still require the operator terminal for that
+native phase. The prior canonical checkpoint and newly captured Thunar XML are
+published one file per commit as Asyraf + Enliani; main/origin matched8c9eb06.
 Native OLED startup is CLOSED; do not test it again. First signed
 physical boot is verified/accepted; do not repeat it. Approval already received;
 do not re-ask it. Continue the
