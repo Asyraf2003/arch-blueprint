@@ -208,8 +208,17 @@ def run(args):
             raise Unavailable(name+' belum tersedia')
     iface, address = network()
     def opener(uri):
-        subprocess.run(['xdg-open', uri], check=True, timeout=10,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            subprocess.Popen(
+                ['xdg-open', uri],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except OSError as error:
+            print(f'Browser gagal: {error}; buka manual {uri}',
+                  file=sys.stderr, flush=True)
     transfer(path, receive, iface, address, runtime_root(), shutil.which('qrcp'), opener)
     return 0
 
