@@ -130,7 +130,24 @@ def lock():
         yield
 
 
-def parse_xrandr(text):
+def kernel_edid(name):
+    """Read current identity when Xorg omits the kernel's panel EDID property."""
+    if name != OUTPUT:
+        raise Unavailable('EDID kernel hanya untuk panel internal yang dimiliki.')
+    connectors = [p for p in Path('/sys/class/drm').glob('card[0-9]*-' + name)
+                  if re.fullmatch(r'card[0-9]+-' + re.escape(name), p.name)
+                  and (p / 'status').read_text().strip() == 'connected']
+    if len(connectors) != 1:
+        raise Unavailable('konektor panel kernel tidak tunggal/aktif.')
+    raw = (connectors[0] / 'edid').read_bytes()
+    if (len(raw) < 128 or not raw.startswith(bytes.fromhex('00ffffffffffff00'))
+            or len(raw) != 128 * (1 + raw[126])
+            or any(sum(raw[i:i + 128]) % 256 for i in range(0, len(raw), 128))):
+        raise Unavailable('EDID panel kernel tidak lengkap/valid.')
+    return raw
+
+
+def parse_xrandr(text, edid_reader=None):
     frame = re.search(r'^Screen \d+:.*current (\d+) x (\d+),', text, re.M)
     if not frame:
         raise Unavailable('ukuran framebuffer tidak terbaca.')
@@ -144,12 +161,23 @@ def parse_xrandr(text):
         transform = re.search(r'Transform:\s*([^\n]+)\n\s*([^\n]+)\n\s*([^\n]+)', body)
         edid = re.search(r'EDID:[ \t]*\n((?:[ \t]+[0-9a-fA-F]{32}[ \t]*\n)+)', body)
         filtering = re.search(r'^\s*filter:[ \t]*([^\n]*)$', body, re.M)
-        if not crtc or not transform or not edid or filtering is None:
+        if not crtc or not transform or filtering is None:
             raise Unavailable(f'identitas/transform/filter {name} tidak lengkap.')
         matrix = tuple(float(number) for row in transform.groups() for number in row.split())
         if len(matrix) != 9:
             raise Unavailable('matriks RandR tidak lengkap.')
-        raw = bytes.fromhex(''.join(edid[1].split()))
+        if edid:
+            raw = bytes.fromhex(''.join(edid[1].split()))
+        else:
+            # Never replace a malformed published property with another identity.
+            # The fallback is only for an absent property, using this boot's DRM
+            # connector, not a cached EDID or a hardcoded card number.
+            if edid_reader is None or re.search(r'^\s*EDID:', body, re.M):
+                raise Unavailable(f'identitas/transform/filter {name} tidak lengkap: EDID.')
+            try:
+                raw = edid_reader(name)
+            except (OSError, Unavailable) as exc:
+                raise Unavailable(f'identitas/transform/filter {name} tidak lengkap: EDID: {exc}') from exc
         if len(raw) < 128:
             raise Unavailable('EDID tidak lengkap.')
         tail = re.sub(r'^\s*\(0x[0-9a-fA-F]+\)\s*', '', header[geometry.end():])
@@ -167,7 +195,7 @@ def parse_xrandr(text):
 
 
 def snapshot():
-    return parse_xrandr(command('xrandr', '--current', '--verbose'))
+    return parse_xrandr(command('xrandr', '--current', '--verbose'), edid_reader=kernel_edid)
 
 
 def initial_snapshot():
