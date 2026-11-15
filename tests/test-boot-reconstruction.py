@@ -114,6 +114,77 @@ class BootSafety(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'foreign TPM'):
                     N['enroll'](replace_owned=True, signature=signature)
 
+    def test_rebind_retains_known_history_and_releases_stale_slot_preference(self):
+        for retained in ([], ['6']):
+            with self.subTest(retained=retained), tempfile.TemporaryDirectory() as temp:
+                identity, data, before, _, signature = self.enrollment_fixture(Path(temp))
+                data.update(previous_token='7', retained_tokens=retained, preferred_token_slot='1')
+                before['keyslots']['1']['priority']=2
+                for token,slot in [('7','3')]+([('6','4')] if retained else []):
+                    before['tokens'][token]=dict(type='systemd-tpm2',keyslots=[slot])
+                    before['keyslots'][slot]={}
+                after=json.loads(json.dumps(before))
+                after['tokens']['1']=dict(type='systemd-tpm2',keyslots=['2']);after['keyslots']['2']={}
+                saved=[]
+                with patch.dict(G,receipt=lambda:data,root_identity=lambda:identity,
+                                verify_images=lambda _:None,metadata=Mock(side_effect=[before,after]),
+                                run=lambda *a,**k:None,save=lambda d:saved.append(dict(d))), \
+                     patch.dict(os.environ,SUDO_UID=str(os.getuid())), \
+                     patch('subprocess.run',return_value=subprocess.CompletedProcess([],0,b'test-only-password\n')):
+                    N['enroll'](replace_owned=True,signature=signature)
+                self.assertEqual(saved[0]['token'],'1')
+                self.assertEqual(saved[0]['previous_token'],'0')
+                self.assertEqual(saved[0]['retained_tokens'],sorted(before['tokens']))
+                self.assertNotIn('preferred_token_slot',saved[0])
+                self.assertEqual(after['keyslots']['1']['priority'],2)
+
+    def test_explicit_rebind_verifies_enrolls_then_tests_new_preference(self):
+        calls=[]
+        def probe(*args,**kw):
+            calls.append('probe');raise subprocess.CalledProcessError(1,args,stderr='old PCR policy')
+        with patch.dict(G,receipt=lambda:dict(state='ACTIVE',identity={'device':'/dev/fixture'},token='0'),
+                        verify=lambda:calls.append('verify'),
+                        run=probe,
+                        enroll=lambda **kw:calls.append(('enroll',kw)),
+                        prefer_owned_token=lambda:calls.append('prefer')):
+            N['rebind_policy']()
+        self.assertEqual(calls,['verify','probe',('enroll',dict(replace_owned=True)),'prefer'])
+
+    def test_current_policy_rebind_never_prompts_or_allocates_another_slot(self):
+        calls=[]
+        with patch.dict(G,receipt=lambda:dict(state='ACTIVE',identity={'device':'/dev/fixture'},token='0'),
+                        verify=lambda:calls.append('verify'),
+                        run=lambda *a,**kw:calls.append(a),
+                        enroll=lambda **_:self.fail('current policy prompted/enrolled'),
+                        prefer_owned_token=lambda:calls.append('prefer')):
+            N['rebind_policy']()
+        self.assertEqual(calls[0],'verify');self.assertEqual(calls[-1],'prefer')
+        self.assertIn('--token-id',calls[1]);self.assertIn('0',calls[1])
+
+    def test_native_cryptenroll_noop_requires_current_token_unseal_without_receipt_mutation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            identity,data,before,_,signature=self.enrollment_fixture(Path(temp));calls=[]
+            with patch.dict(G,receipt=lambda:data,root_identity=lambda:identity,
+                            verify_images=lambda _:None,metadata=Mock(side_effect=[before,before]),
+                            run=lambda *a,**kw:calls.append(a),save=lambda _:self.fail('noop receipt rewritten')), \
+                 patch.dict(os.environ,SUDO_UID=str(os.getuid())), \
+                 patch('subprocess.run',return_value=subprocess.CompletedProcess([],0,b'test-only-password\n')):
+                N['enroll'](replace_owned=True,signature=signature)
+            self.assertIn('--token-id',calls[-1]);self.assertEqual(calls[-1][-1],'/dev/fixture')
+
+    def test_rebind_refuses_inactive_setup_before_prompt_or_mutation(self):
+        with patch.dict(G,receipt=lambda:dict(state='STAGED'),
+                        verify=lambda:self.fail('inactive setup advanced'),
+                        enroll=lambda **_:self.fail('inactive setup enrolled')):
+            with self.assertRaisesRegex(RuntimeError,'active owned'):N['rebind_policy']()
+
+    def test_rebind_enrollment_failure_does_not_advance_preference(self):
+        with patch.dict(G,receipt=lambda:dict(state='ACTIVE',identity={'device':'/dev/fixture'},token='0'),verify=lambda:None,
+                        run=Mock(side_effect=subprocess.CalledProcessError(1,[])),
+                        enroll=Mock(side_effect=RuntimeError('enrollment failed')),
+                        prefer_owned_token=lambda:self.fail('failed enrollment advanced')):
+            with self.assertRaisesRegex(RuntimeError,'enrollment failed'):N['rebind_policy']()
+
     def test_missing_signature_refuses_new_slot_before_password_prompt(self):
         with tempfile.TemporaryDirectory() as temp:
             identity, data, before, _, signature = self.enrollment_fixture(Path(temp))
@@ -140,6 +211,7 @@ class BootSafety(unittest.TestCase):
         data = dict(state='ACTIVE', identity={})
         calls=[]
         with patch.dict(G, receipt=lambda:data, config_files=lambda _:{}, verify=lambda:calls.append('verify'),
+                        rebind_policy=lambda:self.fail('automatic PCR rebind'),
                         repair_policy=lambda:self.fail('automatic policy key rotation')):
             N['reconstruct']()
         self.assertEqual(calls, ['verify'])
