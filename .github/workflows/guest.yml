@@ -26,6 +26,7 @@ jobs:
           python3 tests/test-chatgpt-desktop-excluded.py
           python3 tests/test-update-pc-worktree.py
           python3 tests/test-boot-reconstruction.py
+          python3 tests/test-ssh-agent-intent.py
           python3 tests/test_local_dev_db_web.py
           bash pilot/local-workflow-scripts.sh validate
       - name: Real tmpfs, PAM password login, UID permissions, reboot simulation and nft
@@ -33,6 +34,8 @@ jobs:
       - name: Changed shell and service validation
         run: |
           bash -n scripts/setup-guest.sh
+          bash -n desired/host/zenbook/ssh-agent/reconcile.sh
+          bash -n desired/host/zenbook/reconcile.sh
           bash -n desired/host/zenbook/bin/secure-launch
           bash -n scripts/retire-gnome-keyring.sh
           python3 -m py_compile scripts/finish-spotify-keyring.py
