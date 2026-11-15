@@ -3,6 +3,15 @@
 Tanggal analisis: 26 Oktober 2026. Fokusnya pergeseran piksel saat digunakan.
 Pengaturan idle/display-off tetap dimiliki `bat` dan mode harian/kerja `pc`.
 
+Startup15November membuktikan properti EDID tidak tersedia melalui RandR, walau
+CRTC/transform/filter lengkap dan kernel DRM menyediakan EDID panel yang valid.
+Helper membaca identitas kernel saat properti RandR itu absen: tepat satu
+konektor internal connected, nama sesuai output, header/jumlah blok/checksum
+EDID valid. Identitasnya harus tetap cocok dengan proof panel; EDID cached atau
+transform tebakan tidak dipakai. Properti RandR yang ada tetapi rusak tetap
+ditolak. Jalur ini hanya membaca metadata, tanpa modeset atau perubahan timeout.
+Lihat [properti EDID DRM upstream](https://www.kernel.org/doc/html/v6.18/gpu/drm-kms.html).
+
 ## Sumber data asli
 
 Capture dipertahankan di repository `Asyraf2003/pc`, direktori
