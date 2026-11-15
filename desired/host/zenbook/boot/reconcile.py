@@ -5,6 +5,8 @@ stage backs up native inputs/header and builds UKIs; enroll requests the SSD
 passphrase in a local masked dialog; activate selects the verified direct UKI.
 repair-policy explicitly replaces an incompatible owned PCR signer, retaining
 the former TPM token and all password slots. It is never run by reconstruct.
+rebind-policy explicitly refreshes the current PCR binding without rotating
+the signer or removing historical owned tokens. It is never automatic.
 Generated keys, headers, machine identities and receipts stay outside Git.
 """
 import argparse
@@ -244,7 +246,10 @@ def enroll(replace_owned=False, signature=Path('/run/systemd/tpm2-pcr-signature.
         if not replace_owned:
             print('TPM_TOKEN=REUSED')
             return
-        if len(matches) != 1 or before['tokens'][str(data['token'])].get('type') != 'systemd-tpm2':
+        owned = {str(data['token']), str(data.get('previous_token', data['token']))}
+        owned.update(map(str, data.get('retained_tokens', [])))
+        tpm_ids = {t for t, v in before['tokens'].items() if v.get('type') == 'systemd-tpm2'}
+        if not tpm_ids <= owned or before['tokens'][str(data['token'])].get('type') != 'systemd-tpm2':
             raise RuntimeError('preserve foreign TPM enrollments')
     if not signature.is_file() or signature.is_symlink():
         raise RuntimeError('a current-boot PCR signature is required before enrollment')
@@ -288,13 +293,48 @@ def enroll(replace_owned=False, signature=Path('/run/systemd/tpm2-pcr-signature.
     if not set(data['recovery_slots']) <= password_slots(after):
         raise RuntimeError('recovery slot changed unexpectedly')
     new = set(after['tokens'])-set(before['tokens'])
+    if not new and after == before and replace_owned:
+        # Native cryptenroll intentionally does nothing for an existing policy.
+        # Accept that only when our current token really unseals this boot.
+        run('cryptsetup', 'open', '--test-passphrase', '--token-only',
+            '--token-id', str(data['token']), data['identity']['device'],
+            stdout=subprocess.DEVNULL)
+        print('TPM_ENROLLMENT=ALREADY_CURRENT; EXISTING_METADATA_UNCHANGED')
+        return
     if len(new) != 1 or after['tokens'][next(iter(new))].get('type') != 'systemd-tpm2':
         raise RuntimeError('new TPM token not uniquely identified')
     if replace_owned:
         data['previous_token'] = data['token']
+        data['retained_tokens'] = sorted(t for t, v in before['tokens'].items()
+                                         if v.get('type') == 'systemd-tpm2')
+        # Preference belongs to a keyslot, so the former slot must not be
+        # mistaken for the newly enrolled token. The explicit rebind owner
+        # applies and tests the new preference after enrollment succeeds.
+        data.pop('preferred_token_slot', None)
     data.update(token=next(iter(new)), state=data['state'] if replace_owned else 'ENROLLED')
     save(data)
     print('TPM_ENROLLMENT=PASS; RECOVERY_PASSWORD_RETAINED; NATIVE_REBOOT_PROOF=PENDING')
+
+
+def rebind_policy():
+    """Explicit PCR transition using the existing signer and recovery password."""
+    data = receipt()
+    if data['state'] != 'ACTIVE':
+        raise RuntimeError('PCR rebind requires an active owned boot setup')
+    verify()
+    try:
+        run('cryptsetup', 'open', '--test-passphrase', '--token-only',
+            '--token-id', str(data['token']), data['identity']['device'],
+            capture_output=True, text=True)
+    except subprocess.CalledProcessError as error:
+        print('TPM_POLICY_REBIND_REQUIRED: '+str(error.stderr or '').strip())
+    else:
+        prefer_owned_token()
+        print('TPM_POLICY_REBIND=ALREADY_CURRENT; NO_PASSWORD_PROMPT_OR_NEW_SLOT')
+        return
+    enroll(replace_owned=True)
+    prefer_owned_token()
+    print('TPM_POLICY_REBIND=PASS; OLD_TOKENS_AND_PASSWORD_RETAINED; NATIVE_REBOOT_PROOF=PENDING')
 
 
 def repair_policy():
@@ -543,7 +583,7 @@ def reconstruct():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('stage', 'enroll', 'activate', 'verify', 'reconstruct', 'rollback', 'repair-policy', 'prefer-owned-token'))
+    parser.add_argument('action', choices=('stage', 'enroll', 'activate', 'verify', 'reconstruct', 'rollback', 'repair-policy', 'rebind-policy', 'prefer-owned-token'))
     args = parser.parse_args()
     if os.geteuid() != 0:
         raise RuntimeError('requires native root access for explicit boot reconstruction')
