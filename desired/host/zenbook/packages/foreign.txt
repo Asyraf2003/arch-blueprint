@@ -1,4 +1,5 @@
 antigravity
+antigravity-cli
 brave-bin
 claude-desktop
 debtap
