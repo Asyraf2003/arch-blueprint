@@ -12,6 +12,7 @@
     "android-tools",
     "android-udev",
     "antigravity",
+    "antigravity-cli",
     "arch-install-scripts",
     "aws-cli-v2",
     "base",
@@ -228,6 +229,7 @@
   "foreign": [
     "amdxdna-vtd-blueprint",
     "antigravity",
+    "antigravity-cli",
     "brave-bin",
     "claude-desktop",
     "debtap",
@@ -1413,6 +1415,7 @@
     "android-tools": "37.0.0.p1-1",
     "android-udev": "20260922-1",
     "antigravity": "2.32.1-1",
+    "antigravity-cli": "1.5.9_4515810895593472-1",
     "aom": "3.15.3-1",
     "appstream": "1.2.3-1",
     "arch-install-scripts": "32-1",
