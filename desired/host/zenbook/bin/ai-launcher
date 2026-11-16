@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 
-ITEMS = ('Claude', 'Antigravity', 'GPT')
+ITEMS = ('Claude', 'Antigravity', 'GPT', 'Traycer')
 
 def target(name):
     home = Path.home()
@@ -29,6 +29,10 @@ def target(name):
         binary = shutil.which('Antigravity') or shutil.which('antigravity')
         if binary:
             return [binary]
+    if name == 'Traycer':
+        candidate = home / 'projects/ai/traycer/Traycer.AppImage'
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return [str(candidate)]
     if name == 'GPT':
         gate = home / '.local/bin/secure-launch'
         if gate.is_file() and os.access(gate, os.X_OK) and Path('/usr/bin/chatgpt').is_file():
