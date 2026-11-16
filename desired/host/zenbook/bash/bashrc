@@ -1,3 +1,7 @@
 # Bash entry point
 [[ $- != *i* ]] && return
 source "$HOME/bin/bash-init.bash"
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/asyraf/.local/bin:$PATH"
