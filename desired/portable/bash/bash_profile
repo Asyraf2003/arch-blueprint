@@ -8,3 +8,7 @@
 if [[ "$(tty 2>/dev/null)" == /dev/tty* ]]; then
     nmcli radio wifi on >/dev/null 2>&1 || true
 fi
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/asyraf/.local/bin:$PATH"
