@@ -5,6 +5,12 @@
     "observed_package_version": "2.32.1-1",
     "source": "https://aur.archlinux.org/antigravity.git"
   },
+  "antigravity-cli": {
+    "captured_commit": "5c0e1be1cfbabb05037f11afc92186f07961c88f",
+    "kind": "aur",
+    "observed_package_version": "1.5.9_4515810895593472-1",
+    "source": "https://aur.archlinux.org/antigravity-cli.git"
+  },
   "brave-bin": {
     "captured_commit": "e1ee9e0fafa3a8783745fa582570d0165cca04ad",
     "kind": "aur",
