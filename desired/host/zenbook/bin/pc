@@ -181,6 +181,7 @@ def work_mode(enabled):
     actions=[('wallpaper',lambda:call(BIN/'wp','on' if enabled else 'off')),
              ('Night Light',lambda:call(BIN/'malam','auto' if enabled else 'off')),
              ('idle',lambda:call(BIN/'bat','.3' if enabled else '.1','..30' if enabled else '..10')),
+             ('Wi-Fi radio',lambda:call(BIN/'wifi','on')),  # both modes keep normal connectivity
              ('Drive Sync',lambda:sync_mode(True)),  # local-first MYPC independent of PC/AI mode
              ('KDE background',lambda:call(BIN/'hp','kde','on',timeout=20)),
              ('Smart Wi-Fi',lambda:smart_wifi(enabled)),
