@@ -113,6 +113,7 @@ php-fpm
 php-gd
 php-legacy
 php-legacy-gd
+php-pgsql
 php-sqlite
 phpmyadmin
 picom
