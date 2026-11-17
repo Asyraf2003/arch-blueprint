@@ -4,6 +4,7 @@ from pathlib import Path
 import runpy
 import unittest
 from unittest.mock import patch
+from subprocess import CompletedProcess
 
 ROOT = Path(__file__).resolve().parents[1]
 module = runpy.run_path(str(ROOT/'desired/host/zenbook/bin/hp-wireless'))
@@ -32,6 +33,40 @@ class WirelessDiscovery(unittest.TestCase):
             self.assertEqual(select(timeout=0,clock=lambda:0),target)
         self.assertEqual(attempts,['192.168.2.7:5555',target])
         self.assertEqual(saved,[target])
+
+    def test_kde_recovers_after_network_rebind_without_adopting_other_id(self):
+        providers,attempts,saved,target=self.resolve(
+            'other _adb-tls-connect._tcp 192.168.2.8:45678\n'
+            'ours _adb-tls-connect._tcp 192.168.2.7:45678\n')
+        time_now=[0.0]
+        requested=[]
+        def fake_kde(device_id):
+            requested.append(device_id)
+            return '192.168.2.7' if len(requested)>=3 else None
+        def sleep(seconds):
+            time_now[0]+=seconds
+        providers['kde_ip']=fake_kde
+        with patch.dict(select.__globals__,providers), \
+                patch.object(module['subprocess'],'run',return_value=CompletedProcess([],0)) as refresh:
+            result=select(timeout=1.0,sleep=sleep,clock=lambda:time_now[0])
+        self.assertEqual(result,target)
+        self.assertEqual(saved,[target])
+        self.assertEqual(attempts,['192.168.2.7:5555',target])
+        self.assertEqual(requested,['a'*32]*3)
+        refresh.assert_called_once()
+        self.assertEqual(refresh.call_args.args[0],['kdeconnect-cli','--refresh'])
+
+    def test_kde_disconnected_never_falls_back_to_stale_adb_after_retry(self):
+        providers,attempts,saved,_=self.resolve(
+            'other _adb-tls-connect._tcp 192.168.2.8:45678\n',reachable=False)
+        time_now=[0.0]
+        def sleep(seconds): time_now[0]+=seconds
+        with patch.dict(select.__globals__,providers), \
+                patch.object(module['subprocess'],'run',return_value=CompletedProcess([],0)):
+            with self.assertRaisesRegex(module['Unavailable'],'KDE_NOT_REACHABLE'):
+                select(timeout=1.0,sleep=sleep,clock=lambda:time_now[0])
+        self.assertEqual(attempts,[])
+        self.assertEqual(saved,[])
 
     def test_unreachable_identity_never_tries_stale_address(self):
         providers,attempts,saved,_=self.resolve('',reachable=False)
