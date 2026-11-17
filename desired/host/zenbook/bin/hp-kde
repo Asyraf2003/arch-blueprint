@@ -44,8 +44,13 @@ def checked_masks():
     return all(state)
 
 
+def native_executable(link, installed='/usr/bin/kdeconnectd'):
+    """The kernel appends ' (deleted)' when pacman replaced a running binary."""
+    native = str(Path(installed).resolve())
+    return link in (native, native + ' (deleted)')
+
+
 def pids():
-    native = Path('/usr/bin/kdeconnectd').resolve()
     result = []
     for entry in Path('/proc').iterdir():
         if not entry.name.isdigit():
@@ -53,8 +58,13 @@ def pids():
         try:
             if (entry.stat().st_uid == os.getuid() and
                     (entry / 'comm').read_text().strip() == 'kdeconnectd'):
-                if (entry / 'exe').resolve() != native:
-                    raise Unavailable('kdeconnectd bukan executable native; PID tidak disentuh.')
+                # Do NOT resolve /proc/PID/exe: a legitimate process survives
+                # pacman replacement as '/usr/bin/kdeconnectd (deleted)'.
+                # Use the kernel's actual symlink target, not user cmdline.
+                running = os.readlink(entry / 'exe')
+                if not native_executable(running):
+                    raise Unavailable('kdeconnectd punya executable asing (' +
+                                      running + '); PID tidak disentuh.')
                 result.append(int(entry.name))
         except (FileNotFoundError, ProcessLookupError, PermissionError):
             continue
@@ -93,8 +103,14 @@ def start_native():
     result = subprocess.run(['kdeconnect-cli', '--refresh'], capture_output=True,
                             text=True, timeout=8,
                             env={**os.environ, 'LC_ALL': 'C.UTF-8'})
-    if result.returncode or not pids():
-        raise Unavailable('KDE belum hidup: ' + (result.stderr or result.stdout).strip()[:260])
+    if result.returncode:
+        raise Unavailable('KDE activation gagal: ' +
+                          (result.stderr or result.stdout).strip()[:260])
+    for _ in range(20):
+        if pids():
+            return
+        time.sleep(.1)
+    raise Unavailable('KDE CLI berhasil tetapi daemon belum berjalan.')
 
 
 def write_masks():
@@ -120,6 +136,9 @@ def write_masks():
 
 
 def disable():
+    # Preflight native process identity BEFORE touching autostart/D-Bus masks.
+    # Any mismatch must leave the original connectivity state unchanged.
+    pids()
     if not checked_masks():
         # Mirroring Wi-Fi is an independent process and must be stopped using
         # its own verified owner before we disable the discovery provider.
