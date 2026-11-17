@@ -21,7 +21,7 @@ LAPTOP = {'F21': 'F1 (speaker bisu)', 'XF86AudioMute': 'F1 (speaker bisu)',
           'XF86Display': 'F7', 'XF86AudioMicMute': 'F9'}
 FEATURES = {'kamera': 'Kamera AI', 'audio': 'Mic AI: saya + lawan bicara',
             'teks': 'Teks audio', 'wallpaper': 'Wallpaper', 'bluetooth': 'Bluetooth',
-            'baca': 'Mode baca', 'sync': 'Drive Sync', 'hp': 'Layar HP',
+            'baca': 'Mode baca', 'sync': 'Drive Sync', 'hp': 'Mirroring HP Wi-Fi',
             'hotspot': 'Hotspot', 'malam': 'Warna malam', 'server': 'Server lokal',
             'kbd': 'Lampu keyboard otomatis', 'fokus': 'Fokus', 'vpn': 'VPN'}
 LABELS = {'alacritty': 'Terminal', 'thunar': 'File manager', 'obs': 'OBS',
