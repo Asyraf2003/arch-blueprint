@@ -52,6 +52,25 @@ class KDEBackground(unittest.TestCase):
             self.assertEqual(reload.call_count, 2)
             started.assert_called_once()
 
+    def test_native_process_replaced_by_package_upgrade_is_still_native(self):
+        self.assertTrue(kde.native_executable('/usr/bin/kdeconnectd'))
+        self.assertTrue(kde.native_executable('/usr/bin/kdeconnectd (deleted)'))
+        self.assertFalse(kde.native_executable('/tmp/kdeconnectd'))
+        self.assertFalse(kde.native_executable('/usr/bin/kdeconnectd-old (deleted)'))
+
+    def test_off_refuses_foreign_daemon_before_writing_any_mask(self):
+        with patch.object(kde, 'pids', side_effect=kde.Unavailable('foreign KDE process')), \
+                patch.object(kde, 'write_masks') as write:
+            with self.assertRaisesRegex(kde.Unavailable, 'foreign KDE process'):
+                kde.disable()
+        write.assert_not_called()
+        self.assertTrue(all(not path.exists() for path, _ in self.paths))
+
+    def test_openbox_login_starts_kde_background_not_mirroring(self):
+        autostart = (ROOT.parent/'openbox/autostart').read_text()
+        self.assertIn('"$HOME/bin/hp" kde on', autostart)
+        self.assertNotIn('"$HOME/bin/hp" wireless on', autostart)
+
     def test_foreign_autostart_refused_unchanged(self):
         path = self.paths[0][0]
         path.parent.mkdir(parents=True)
