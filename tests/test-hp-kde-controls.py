@@ -1,0 +1,102 @@
+"""KDE background toggle and unified HP help; no physical daemon or pairing changes."""
+import contextlib
+import importlib.machinery
+import importlib.util
+import io
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1] / 'desired/host/zenbook/bin'
+
+
+def load(name, path):
+    loader = importlib.machinery.SourceFileLoader(name, str(path))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+kde = load('hp_kde_control', ROOT / 'hp-kde')
+hp = load('hp_ecosystem', ROOT / 'hp')
+
+
+class KDEBackground(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        home = Path(self.tmp.name)
+        self.paths = ((home / '.config/autostart/org.kde.kdeconnect.daemon.desktop', kde.AUTOSTART),
+                      (home / '.local/share/dbus-1/services/org.kde.kdeconnect.service', kde.DBUS))
+        p = patch.object(kde, 'masks', return_value=self.paths)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_off_on_disable_both_activation_paths_without_unpairing(self):
+        with (patch.object(kde, 'reload_dbus') as reload,
+              patch.object(kde, 'stop_native') as stopped,
+              patch.object(kde, 'start_native') as started,
+              patch.object(kde, 'pids', return_value=[]),
+              patch.dict('os.environ', {'DISPLAY': ''}),
+              contextlib.redirect_stdout(io.StringIO())):
+            kde.disable()
+            self.assertTrue(kde.checked_masks())
+            self.assertEqual(reload.call_count, 1)
+            stopped.assert_called_once()
+            self.assertTrue(all(path.read_text() == expected for path, expected in self.paths))
+            kde.enable()
+            self.assertFalse(kde.checked_masks())
+            self.assertEqual(reload.call_count, 2)
+            started.assert_called_once()
+
+    def test_foreign_autostart_refused_unchanged(self):
+        path = self.paths[0][0]
+        path.parent.mkdir(parents=True)
+        path.write_text('user owned custom startup')
+        with self.assertRaisesRegex(kde.Unavailable, 'pihak lain'):
+            kde.checked_masks()
+        self.assertEqual(path.read_text(), 'user owned custom startup')
+
+    def test_status_never_starts_kde(self):
+        with patch.object(kde, 'pids', return_value=[123]), \
+                patch.object(kde, 'start_native') as start, \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            kde.status()
+        self.assertIn('KDE_BACKGROUND=ON', output.getvalue())
+        start.assert_not_called()
+
+    def test_partial_override_is_not_silently_removed(self):
+        path, body = self.paths[0]
+        path.parent.mkdir(parents=True)
+        path.write_text(body)
+        with self.assertRaisesRegex(kde.Unavailable, 'parsial'):
+            kde.checked_masks()
+
+    def test_help_can_run_without_desktop_service(self):
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            kde.main(['help'])
+        self.assertIn('hp kde {status|on|off}', output.getvalue())
+
+
+class EcosystemHelp(unittest.TestCase):
+    def test_hp_help_contains_every_phone_control(self):
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(hp.run(['help']), 0)
+        text = output.getvalue()
+        for snippet in ('hp kde', 'hp wireless', 'hp hub', 'Copilot + H', 'USB'):
+            self.assertIn(snippet, text)
+
+    def test_hp_dispatches_kde_without_activating_other_owner(self):
+        with patch.object(hp.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as command:
+            self.assertEqual(hp.run(['kde', 'status']), 0)
+        argv = command.call_args.args[0]
+        self.assertEqual(argv[0], hp.sys.executable)
+        self.assertEqual(Path(argv[1]).name, 'hp-kde')
+        self.assertEqual(argv[2:], ['status'])
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
