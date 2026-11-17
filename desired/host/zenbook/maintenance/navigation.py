@@ -56,10 +56,11 @@ ACTIONS = {'Close': 'Tutup jendela', 'ToggleMaximize': 'Maksimalkan / pulihkan j
 GUIDES = {
     'PERAWATAN PC': ('update pc --help', 'info pc --help', 'clean pc --help', 'pc help', 'pc-health help'),
     'AUDIO DAN MIC': ('audio help', 'mic help', 'vol help', 'ai help'),
-    'JARINGAN': ('wifi help', 'bt help', 'hotspot help', 'vpn help', 'ds help'),
+    'JARINGAN': ('wifi help', 'bt help', 'hotspot help', 'vpn help'),
+    'SINKRONISASI DAN BACKUP': ('ds help', 'pc vault status', 'pc help'),
     'LAYAR DAN DAYA': ('bat help', 'epp help', 'vram help', 'light help', 'layar help',
                        'oled help', 'baca help', 'fokus help', 'kbd help', 'malam help', 'wp help'),
-    'HP DAN FILE': ('hp help', 'hp-wireless help', 'cast help', 'kirim help', 'terima help', 'ocr help'),
+    'HP DAN FILE': ('hp help', 'cast help', 'kirim help', 'terima help', 'ocr help'),
     'DEVELOPER DAN APLIKASI': ('maria help', 'sai help', 'secure-launch help', 'ai-launcher help', 'nvim-help'),
 }
 
@@ -157,6 +158,12 @@ def print_guides():
         print('  ' + group)
         for offset in range(0, len(commands), 2):
             print('    ' + '  '.join(f'{command:25}' for command in commands[offset:offset+2]).rstrip())
+        if group == 'SINKRONISASI DAN BACKUP':
+            print('    Google Drive : ds on / ds off / ds status')
+            print('    Vault backup : pc vault on / pc vault off / pc vault status')
+        elif group == 'HP DAN FILE':
+            print('    KDE background : hp kde on / hp kde off / hp kde status')
+            print('    Mirroring Wi-Fi : Copilot + H (atau hp wireless on/off)')
     reference = Path(__file__).resolve().parents[4] / 'docs/76-command-reference.md'
     print('  Buku perintah: less ' + str(reference))
     print('  helpme shortcuts → shortcut saja; helpme commands → daftar panduan saja')
