@@ -4,7 +4,7 @@
 # Help exits before initializing a provider or accessing hardware.
 import sys as _help_sys
 if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
-    print('pc\npc ai\npc ai off\nLihat atau pilih mode fitur. Perubahan mode mengendalikan owner native; tidak menghapus aplikasi, model, atau login.\nMYPC mengikuti kebijakan sinkronisasi kedua mode.')
+    print('pc\npc ai\npc ai off\npc wifi {status|on|off}\npc sync {status|on|off}\npc vault {status|on|off}\nLihat atau pilih mode fitur. Perubahan mode mengendalikan owner native; tidak menghapus aplikasi, model, atau login.\nMYPC mengikuti kebijakan sinkronisasi kedua mode.')
     raise SystemExit(0)
 import fcntl,hashlib,json,os,re,select,signal,stat,subprocess,sys,tempfile,time
 from concurrent.futures import ThreadPoolExecutor
@@ -119,6 +119,62 @@ def sync_mode(enabled):
         raise Unavailable('timer Drive Sync belum sesuai.')
     if not enabled and unit_state('drive-sync.service',True).get('ActiveState')!='inactive':
         raise Unavailable('pekerjaan Drive Sync belum berhenti.')
+
+def connectivity_control(owner, action):
+    """Explicit native toggles; a later PC mode transition reapplies mode policy."""
+    if owner == 'wifi':
+        if action != 'status':
+            if action == 'off':
+                # Prevent a routine radio toggle from cutting a live bisync/backup.
+                for service, user in (('drive-sync.service', True),
+                                      ('vaultwarden-backup.service', False)):
+                    current = unit_state(service, user).get('ActiveState')
+                    if current not in ('inactive', 'failed'):
+                        raise Unavailable(service + ' masih ' + str(current) +
+                                          '; tunggu pekerjaan selesai sebelum Wi-Fi OFF.')
+            call(BIN/'wifi', action)
+        state = call('nmcli', 'radio', 'wifi')
+        if state not in ('enabled', 'disabled'):
+            raise Unavailable('status radio Wi-Fi tidak dikenali: ' + state)
+        if action != 'status' and (state == 'enabled') != (action == 'on'):
+            raise Unavailable('radio Wi-Fi belum sesuai permintaan.')
+        print('WIFI=' + ('ON' if state == 'enabled' else 'OFF'))
+        return
+
+    if owner == 'sync':
+        if action == 'on':
+            sync_mode(True)
+        elif action == 'off':
+            # Drain an in-flight rclone bisync instead of terminating it.
+            call('systemctl', '--user', 'stop', 'drive-sync.timer', timeout=20)
+        timer = unit_state('drive-sync.timer', True).get('ActiveState')
+        job = unit_state('drive-sync.service', True).get('ActiveState')
+        if timer not in ('active', 'inactive'):
+            raise Unavailable('status timer Drive Sync tidak dikenali: ' + str(timer))
+        if action != 'status' and (timer == 'active') != (action == 'on'):
+            raise Unavailable('timer Drive Sync belum sesuai permintaan.')
+        print('DRIVE_SYNC=' + ('ON' if timer == 'active' else 'OFF') +
+              ' | JOB=' + str(job).upper() +
+              (' (menunggu selesai, tidak dihentikan)' if action == 'off' and
+               job not in ('inactive', 'failed') else ''))
+        return
+
+    if owner == 'vault':
+        if action != 'status':
+            if action == 'off':
+                job = unit_state('vaultwarden-backup.service').get('ActiveState')
+                if job not in ('inactive', 'failed'):
+                    raise Unavailable('backup Vaultwarden masih ' + str(job) +
+                                      '; tunggu selesai sebelum mematikan watcher.')
+            automatic_unit('vaultwarden-backup.path', action == 'on')
+        path = unit_state('vaultwarden-backup.path')
+        job = unit_state('vaultwarden-backup.service')
+        enabled = path.get('ActiveState') == 'active'
+        print('VAULT_BACKUP=' + ('ON' if enabled else 'OFF') +
+              ' | UNIT=' + str(path.get('UnitFileState')) +
+              ' | JOB=' + str(job.get('ActiveState')).upper())
+        return
+    raise Unavailable('kontrol konektivitas tidak dikenal.')
 
 def work_mode(enabled):
     errors=[]
@@ -392,13 +448,19 @@ def ai_mode():
     print('MANUAL=OFF | AI mic/speaker, teks, bingkai, mata; Tuning/Flat mengikuti pilihan tersimpan')
 
 def run(args):
-    if args not in ([],['ai','off'],['ai'],['_session'],['_toggle']):raise Unavailable('gunakan pc untuk status; SUPER + Copilot untuk mode.')
+    feature = len(args) == 2 and args[0] in ('wifi', 'sync', 'vault') and args[1] in ('status', 'on', 'off')
+    if not feature and args not in ([],['ai','off'],['ai'],['_session'],['_toggle']):
+        raise Unavailable('gunakan pc help untuk kontrol dan SUPER + Copilot untuk mode.')
     if not args:
         show_status();return
+    if feature and args[1] == 'status':
+        connectivity_control(*args);return
     safe(STATE);STATE.mkdir(parents=True,exist_ok=True,mode=0o700)
     lock=STATE/'lock';safe(lock)
     with lock.open('a') as stream:
         fcntl.flock(stream,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if feature:
+            connectivity_control(*args);return
         toggle_off=args==['_toggle'] and (mode()=='ai' or MODE.exists() and MODE.read_text().strip()=='default')
         action=default_mode if args==['ai','off'] or args==['_session'] and mode()=='off' or toggle_off else ai_mode
         errors=[]
