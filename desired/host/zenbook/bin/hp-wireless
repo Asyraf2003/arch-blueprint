@@ -369,7 +369,7 @@ def mdns(text):
     return list(dict.fromkeys(addresses))
 
 
-def select_trusted_wireless(timeout=3.0, sleep=time.sleep, clock=time.monotonic):
+def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic):
     """Bounded discovery: starting an ADB server and mDNS browse is asynchronous.
 
     Discovery proves presence, not TLS trust. ADB alone authenticates a
@@ -383,9 +383,29 @@ def select_trusted_wireless(timeout=3.0, sleep=time.sleep, clock=time.monotonic)
     kde_device_id = read_kde_id()
     if kde_device_id:
         address = kde_ip(kde_device_id)
+        if not address and clock() < deadline:
+            # KDE Connect on X11/NetworkManager may still be discovering the
+            # phone after login, AP roaming or DHCP rebind. Refresh once, then
+            # wait only for the exact previously bound KDE device identity.
+            try:
+                subprocess.run(['kdeconnect-cli', '--refresh'], capture_output=True,
+                               text=True, timeout=4,
+                               env={**os.environ, 'LC_ALL': 'C.UTF-8'})
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            while not address and clock() < deadline:
+                remaining = deadline - clock()
+                if remaining <= 0:
+                    break
+                sleep(min(.5, remaining))
+                address = kde_ip(kde_device_id)
         if not address:
-            raise Unavailable('KDE_NOT_REACHABLE: POCO tidak ditemukan via KDE Connect; '
-                              'endpoint lama tidak digunakan karena identitas HP belum terverifikasi.')
+            raise Unavailable('KDE_NOT_REACHABLE: POCO belum reachable melalui KDE Connect; '
+                              'periksa Wi-Fi HP-PC, KDE Android background dan hp kde status. '
+                              'Endpoint lama tidak dipakai tanpa identitas perangkat.')
+        # Discovery and ADB authentication are separate stages. Do not spend
+        # the entire ADB/mDNS budget waiting for KDE to reconnect.
+        deadline = clock() + timeout
         port = configured.rsplit(':', 1)[1] if configured else '5555'
         candidate = address + ':' + port
         if connected(candidate):
