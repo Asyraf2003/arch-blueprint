@@ -12,7 +12,7 @@ fiturnya. Super dan Copilot mengikuti tulisan/logo di keyboard laptop.
 | `update pc --help` | `update pc` menangkap konfigurasi terdaftar, push per file ke main, memperbarui paket melalui yay, memverifikasi owner native, lalu menangkap versi baru. `--check` memeriksa repo/link; `--git-only` menangkap tanpa upgrade; `--features-only` menyegarkan fitur aktif dan keyboard. |
 | `info pc --help` | `info pc` membuka ringkasan baterai/RAM/disk, lalu data teknis. `--features` menambah status fitur; `--full` menambah semua paket; `--json` mengekspor data. Hanya membaca; daftar update mengikuti database lokal terakhir. |
 | `clean pc --help` | `--preview` memperlihatkan cakupan; `clean pc` meminta konfirmasi; `--yes` menerapkan tanpa pertanyaan. Ringkasan akhir menunjukkan sebelum/sesudah, selisih dan alasan sisa besar disimpan. |
-| `pc help` | `pc` membaca mode. `pc ai` memilih AI; `pc ai off` memilih Default. Super + Copilot berganti mode. MYPC tetap berjalan pada kedua mode sesuai keputusan operator. |
+| `pc help` | `pc` membaca mode. `pc ai` memilih AI; `pc ai off` memilih Default. Super + Copilot berganti mode. MYPC tetap berjalan pada kedua mode. `pc wifi/sync/vault {status\|on\|off}` mengendalikan Wi-Fi, jadwal MYPC, dan backup Vaultwarden, bukan container Vaultwarden. Pergantian mode mengembalikan kebijakan sync/backup mode, tanpa override manual permanen. |
 | `pc-health help` | `pc-health` membaca kesehatan; `--features` menampilkan status fitur. Fitur belum tersedia tetap dilaporkan sebagai gap. |
 
 `clean pc` adalah pembersihan manual saat dibutuhkan. Cakupannya cache aplikasi,
@@ -57,7 +57,7 @@ sudah teruji. Lihat catatan penerimaan pada [CURRENT_STATE](../CURRENT_STATE.md)
 | `vpn help` | `vpn on/off/status/toggle` menggunakan profil WireGuard `proton-wg` yang sudah disediakan di NetworkManager. Tidak membuat profil atau kunci baru. |
 | `ds help` | `ds on/off` mengontrol jadwal MYPC; `ds now` menjalankan sync normal; `ds status` membaca timer/pekerjaan. Copilot + G mengubah jadwal. Pertahankan identitas folder dan history; jangan resync/reset sembarang. |
 
-Rincian: [MYPC](16-drive-sync-reconstruction.md), [jaringan](61-network-baseline.md),
+**Kontrol native tambahan:** `pc wifi off` menolak memutus Wi-Fi jika job MYPC atau backup Vaultwarden sedang aktif; `pc sync off` menghentikan trigger baru tetapi membiarkan job yang sedang berjalan selesai; `pc vault off` menonaktifkan backup otomatis, tanpa mematikan server/container dan tanpa menghentikan job backup yang masih aktif. Untuk mengembalikan, gunakan `pc wifi on`, `pc sync on`, dan `pc vault on`. `pc ai off` tetap mempertahankan konektivitas normal. `Copilot + H` hanya mengontrol mirroring, bukan service KDE Connect background.\n\nRincian: [MYPC](16-drive-sync-reconstruction.md), [jaringan](61-network-baseline.md),
 [VPN](63-vpn-baseline.md). Password/QR/kunci tidak perlu ditempel ke laporan.
 
 ## Layar dan daya
