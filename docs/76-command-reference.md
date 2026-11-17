@@ -57,6 +57,8 @@ sudah teruji. Lihat catatan penerimaan pada [CURRENT_STATE](../CURRENT_STATE.md)
 | `vpn help` | `vpn on/off/status/toggle` menggunakan profil WireGuard `proton-wg` yang sudah disediakan di NetworkManager. Tidak membuat profil atau kunci baru. |
 | `ds help` | `ds on/off` mengontrol jadwal MYPC; `ds now` menjalankan sync normal; `ds status` membaca timer/pekerjaan. Copilot + G mengubah jadwal. Pertahankan identitas folder dan history; jangan resync/reset sembarang. |
 
+**Google Drive:** `ds help` menjelaskan MYPC; `ds on/off/status` mengendalikan jadwal sync. **Vaultwarden:** `pc vault status/on/off` mengendalikan backup terenkripsi otomatis, bukan container Vaultwarden. **HP:** `hp help` menampilkan seluruh kontrol USB, KDE background, Wi-Fi mirroring, dan pairing. `hp kde off` memblokir autostart XDG dan aktivasi D-Bus KDE Connect (override private milik pengguna) serta menghentikan daemon; `hp kde on` memulihkan layanan tanpa membuka layar. Pergantian mode PC mengaktifkan kembali KDE background dan menerapkan kebijakan backup/sync mode. Perintah tidak menghapus pairing atau data Vaultwarden.
+
 **Kontrol native tambahan:** `pc wifi off` menolak memutus Wi-Fi jika job MYPC atau backup Vaultwarden sedang aktif; `pc sync off` menghentikan trigger baru tetapi membiarkan job yang sedang berjalan selesai; `pc vault off` menonaktifkan backup otomatis, tanpa mematikan server/container dan tanpa menghentikan job backup yang masih aktif. Untuk mengembalikan, gunakan `pc wifi on`, `pc sync on`, dan `pc vault on`. `pc ai off` tetap mempertahankan konektivitas normal. `Copilot + H` hanya mengontrol mirroring, bukan service KDE Connect background.\n\nRincian: [MYPC](16-drive-sync-reconstruction.md), [jaringan](61-network-baseline.md),
 [VPN](63-vpn-baseline.md). Password/QR/kunci tidak perlu ditempel ke laporan.
 
@@ -84,8 +86,8 @@ kernel aktif setelah reboot yang Anda pilih; `update pc` tidak memaksa reboot.
 
 | Bantuan | Pemakaian dan hasil |
 | --- | --- |
-| `hp help` | `hp on/off` mengontrol layar HP melalui USB; izinkan USB debugging pada HP. |
-| `hp-wireless help` | `status/on/off/toggle` mengontrol layar HP Wi-Fi; `setup` menyiapkan pasangan. Copilot + H memakai koneksi ini. HP perlu reachable dan Wireless debugging diizinkan pada jaringan saat ini; mDNS mengikuti alamat/port pasangan. |
+| `hp help` | **Satu pintu ekosistem HP:** `hp on/off` mirroring USB; `hp wireless status/on/off/toggle/setup` mirroring Wi-Fi; `hp kde status/on/off` mengendalikan KDE Connect background untuk notifikasi/clipboard/file tanpa membuka layar; `hp hub` untuk pairing dan plugin; `hp sms` untuk aplikasi SMS. Copilot + H hanya mengubah mirroring Wi-Fi. |
+| `hp-wireless help` | Bantuan provider mirroring internal yang juga dapat diakses melalui `hp wireless ...`; endpoint ADB tervalidasi dan ID KDE terikat, bukan kontrol background sync. Untuk `KDE_NOT_REACHABLE`, periksa jaringan yang sama, aplikasi KDE Connect aktif di HP, serta `hp kde status`; jangan melepas pairing atau menggunakan endpoint lama tanpa verifikasi identitas. |
 | `cast help` | `cast on/off` membuka/menghentikan pilihan layar nirkabel. Kemampuan receiver dan jaringan tetap menentukan koneksi. |
 | `kirim help` | `kirim ~/downloads/contoh.pdf` menyajikan satu file lewat QR/HTTP lokal ke browser HP. Gunakan Wi-Fi pribadi yang sama; Ctrl+C membatalkan. |
 | `terima help` | `terima ~/downloads` menerima file HP ke subfolder baru dalam folder yang sudah ada. Buka QR laptop pada HP lalu pilih berkas. |
