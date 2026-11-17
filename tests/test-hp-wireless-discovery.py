@@ -25,6 +25,12 @@ class WirelessDiscovery(unittest.TestCase):
                        save_endpoint=saved.append)
         return providers,attempts,saved,target
 
+    def test_kde_26083_exact_upstream_available_format(self):
+        device='a'*32
+        output=('- POCO F6: '+device+' on 192.168.11.38 via LAN (paired and reachable)\n'
+                '- Other: '+('b'*32)+' (paired)\n')
+        self.assertEqual(module['kde_devices'](output),{device:'192.168.11.38'})
+
     def test_changed_ip_and_tls_port_follow_only_bound_phone(self):
         providers,attempts,saved,target=self.resolve(
             'other _adb-tls-connect._tcp 192.168.2.8:45678\n'
