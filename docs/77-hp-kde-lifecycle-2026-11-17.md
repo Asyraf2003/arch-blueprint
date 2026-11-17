@@ -30,6 +30,15 @@
 3. `hp-wireless` mempertahankan validasi ID KDE + ADB, melakukan satu refresh KDE serta polling bounded bila HP belum reachable setelah perubahan jaringan; tidak fallback ke IP stale.
 4. Tes mock mencakup native deleted process, preflight, boot startup, retry discovery dan penolakan endpoint tak tepercaya.
 
+
+## Runtime proof 2026-11-17 (new)
+- Operator fast-forward branch from `6b9c41b` to `4bc6a9e` without touching unrelated audio modifications.
+- Native test suites: `tests/test-hp-kde-controls.py` **10 PASS** and `tests/test-hp-wireless-discovery.py` **7 PASS**.
+- Actual CLI `hp kde off` → `KDE_BACKGROUND=OFF`; `hp kde status` → OFF / pairing preserved.
+- Actual CLI `hp kde on` → `KDE_BACKGROUND=ON`; `hp kde status` → ON / pairing preserved.
+- Immediately after ON, `LC_ALL=C.UTF-8 kdeconnect-cli -a` → `0 devices found`. Therefore service lifecycle is **verified**, but Android↔PC reachability is **still not verified**. No justification to reset pairing, bypass device identity, or claim scrcpy works.
+- Next evidence needed from POCO F6 itself: current Wi-Fi SSID and local IPv4; KDE Connect Android paired/visible state. PC and phone should be on a network permitting peer-to-peer TCP/UDP communication; same SSID alone may not guarantee LAN reachability if AP isolation is enabled.
+
 ## Acceptance yang masih wajib
 - Ambil branch PR di Zenbook; tes `test-hp-kde-controls.py` dan `test-hp-wireless-discovery.py` harus PASS.
 - `hp kde off; hp kde status; hp kde on; hp kde status`: verifikasi daemon benar-benar OFF → ON, D-Bus mask pulih, pairing tetap tersimpan. Jangan unpair.
