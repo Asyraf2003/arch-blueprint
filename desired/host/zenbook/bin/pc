@@ -182,6 +182,7 @@ def work_mode(enabled):
              ('Night Light',lambda:call(BIN/'malam','auto' if enabled else 'off')),
              ('idle',lambda:call(BIN/'bat','.3' if enabled else '.1','..30' if enabled else '..10')),
              ('Drive Sync',lambda:sync_mode(True)),  # local-first MYPC independent of PC/AI mode
+             ('KDE background',lambda:call(BIN/'hp','kde','on',timeout=20)),
              ('Smart Wi-Fi',lambda:smart_wifi(enabled)),
              ('TaskFirst',lambda:automatic_unit('blueprint-taskfirst.service',enabled)),
              ('backup otomatis',lambda:automatic_unit('vaultwarden-backup.path',enabled))]
