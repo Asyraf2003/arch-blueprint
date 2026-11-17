@@ -93,6 +93,9 @@ kernel aktif setelah reboot yang Anda pilih; `update pc` tidak memaksa reboot.
 | `terima help` | `terima ~/downloads` menerima file HP ke subfolder baru dalam folder yang sudah ada. Buka QR laptop pada HP lalu pilih berkas. |
 | `ocr help` | `ocr layar` memilih area; `ocr path/gambar.png` membaca gambar, hasil ke clipboard. Provider screenshot yang belum tersedia tetap dilaporkan sebagai gap; help tidak memasangnya diam-diam. |
 
+Riwayat evidence, batasan jaringan Android, dan pengujian KDE Connect/`Copilot + H`:
+[KDE Connect lifecycle 2026-11-17](77-hp-kde-lifecycle-2026-11-17.md).
+
 ## Developer dan aplikasi
 
 | Bantuan | Pemakaian dan hasil |
