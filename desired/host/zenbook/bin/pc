@@ -4,7 +4,7 @@
 # Help exits before initializing a provider or accessing hardware.
 import sys as _help_sys
 if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
-    print('pc\npc ai\npc ai off\npc wifi {status|on|off}\npc sync {status|on|off}\npc vault {status|on|off}\nLihat atau pilih mode fitur. Perubahan mode mengendalikan owner native; tidak menghapus aplikasi, model, atau login.\nMYPC mengikuti kebijakan sinkronisasi kedua mode.')
+    print('pc\npc ai\npc ai off\npc wifi {status|on|off}\npc sync {status|on|off}\npc vault {status|on|off}\nLihat atau pilih mode fitur. Perubahan mode mengendalikan owner native; tidak menghapus aplikasi, model, atau login.\nMYPC mengikuti kebijakan sinkronisasi kedua mode.\nKontrol manual: wifi radio; sync jadwal MYPC; vault backup otomatis (bukan container).\nSync OFF membiarkan job yang sudah berjalan selesai; Wi-Fi OFF dan Vault OFF menolak memutus job aktif.\nPergantian mode PC menerapkan lagi kebijakan sync/backup mode, tanpa manual override permanen.')
     raise SystemExit(0)
 import fcntl,hashlib,json,os,re,select,signal,stat,subprocess,sys,tempfile,time
 from concurrent.futures import ThreadPoolExecutor
