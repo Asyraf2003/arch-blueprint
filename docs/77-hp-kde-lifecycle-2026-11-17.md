@@ -39,6 +39,15 @@
 - Immediately after ON, `LC_ALL=C.UTF-8 kdeconnect-cli -a` → `0 devices found`. Therefore service lifecycle is **verified**, but Android↔PC reachability is **still not verified**. No justification to reset pairing, bypass device identity, or claim scrcpy works.
 - Next evidence needed from POCO F6 itself: current Wi-Fi SSID and local IPv4; KDE Connect Android paired/visible state. PC and phone should be on a network permitting peer-to-peer TCP/UDP communication; same SSID alone may not guarantee LAN reachability if AP isolation is enabled.
 
+## Runtime proof 2026-11-18: ADB mDNS gap independently isolated
+- KDE Connect lists bound POCO F6 as `192.168.11.45`, `paired and reachable`; Zenbook stays `192.168.11.237/24`.
+- ADB server `37.0.0p1` `mdns_enabled=true`, `mdns_backend=LIBADBMDNS`, yet `adb mdns services` prints an empty service list after reboot; `adb devices -l` empty.
+- On the same host/interface, `avahi-browse -rp _adb-tls-connect._tcp` **successfully resolves** `Android-4.local;192.168.11.45;35771`, including one IPv4 and one IPv6 listing. The `35771` port is the current connection port, **not** a pairing port.
+- Proven root of the recovery failure: `hp-wireless` previously used only `adb mdns services` after the saved ADB port changed. That discovery provider can return zero results even though Avahi (already running and installed) sees the current port.
+- Implementation: add one bounded `avahi-browse -r -p -t -4 _adb-tls-connect._tcp` lookup per Copilot+H discovery attempt; accept only IPv4 port advertised for KDE-verified IP, then require existing ADB TLS pairing and persist only after an authenticated connection. Do not unpair, scan ports, or assume Avahi output is trust.
+- Mock regressions cover real Avahi output, empty ADB mDNS fallback, IP mismatch rejection, ADB unpaired rejection, missing Avahi, and timeout.
+- **Pending physical proof:** user must update branch and verify `Copilot + H` works after restart while Android Wireless Debugging remains ON. Android may disable Wireless Debugging after reboot and no PC script can bypass that platform authorization.
+
 ## Acceptance yang masih wajib
 - Ambil branch PR di Zenbook; tes `test-hp-kde-controls.py` dan `test-hp-wireless-discovery.py` harus PASS.
 - `hp kde off; hp kde status; hp kde on; hp kde status`: verifikasi daemon benar-benar OFF → ON, D-Bus mask pulih, pairing tetap tersimpan. Jangan unpair.
