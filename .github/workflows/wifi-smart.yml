@@ -39,10 +39,10 @@ jobs:
       - run: python3 tests/test-wifi-smart-trial.py
       - run: python3 tests/test-wifi-portal.py
       - run: python3 tests/test-wifi-smart-deploy.py
-      - run: python3 tests/test-wifi-blueprint.py
+      - run: bash -n desired/host/zenbook/bin/wifi
       - run: python3 tests/test-wifi-connect-targets.py
       - run: python3 tests/test-wifi-disconnect.py
-      - run: bash -n desired/host/zenbook/bin/wifi
+      - run: python3 tests/test-wifi-blueprint.py
       - run: python3 tests/test-hotspot.py
       - run: python3 tests/test-wifi-portal-rollout.py
       - run: python3 tests/test-wifi-portal-upgrade.py
