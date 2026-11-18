@@ -4,7 +4,7 @@ from pathlib import Path
 import runpy
 import unittest
 from unittest.mock import patch
-from subprocess import CompletedProcess
+from subprocess import CompletedProcess, TimeoutExpired
 
 ROOT = Path(__file__).resolve().parents[1]
 module = runpy.run_path(str(ROOT/'desired/host/zenbook/bin/hp-wireless'))
@@ -22,8 +22,48 @@ class WirelessDiscovery(unittest.TestCase):
                        read_kde_id=lambda:'a'*32,
                        kde_ip=lambda _: '192.168.2.7' if reachable else None,
                        connected=connected,run_adb=lambda *a: services,
-                       save_endpoint=saved.append)
+                       avahi_mdns=lambda: [],save_endpoint=saved.append)
         return providers,attempts,saved,target
+
+    def test_avahi_parses_real_poco_output_without_confusing_other_services(self):
+        raw=('+;wlp98s0;IPv4;adb-596a2e8-UToCZb;_adb-tls-connect._tcp;local\n'
+             '=;wlp98s0;IPv6;adb-596a2e8-UToCZb;_adb-tls-connect._tcp;local;'
+             'Android-4.local;fe80::abcd;35771\n'
+             '=;wlp98s0;IPv4;adb-596a2e8-UToCZb;_adb-tls-connect._tcp;local;'
+             'Android-4.local;192.168.11.45;35771;"api=36.0"\n'
+             '=;wlp98s0;IPv4;fake;_adb-tls-pairing._tcp;local;'
+             'Android-5.local;192.168.11.99;36766\n')
+        with patch.object(module['shutil'],'which',return_value='/usr/bin/avahi-browse'), \
+                patch.object(module['subprocess'],'run',return_value=CompletedProcess([],0,raw,'')) as invoke:
+            self.assertEqual(module['avahi_mdns'](),['192.168.11.45:35771'])
+        self.assertEqual(invoke.call_args.args[0],
+                         ['avahi-browse','-r','-p','-t','-4','_adb-tls-connect._tcp'])
+
+    def test_avahi_missing_or_timeout_does_not_crash_discovery(self):
+        with patch.object(module['shutil'],'which',return_value=None), \
+                patch.object(module['subprocess'],'run') as invoke:
+            self.assertEqual(module['avahi_mdns'](),[])
+        invoke.assert_not_called()
+        with patch.object(module['shutil'],'which',return_value='/usr/bin/avahi-browse'), \
+                patch.object(module['subprocess'],'run',side_effect=TimeoutExpired('avahi-browse',4)):
+            self.assertEqual(module['avahi_mdns'](),[])
+
+    def test_empty_adb_mdns_uses_avahi_but_only_bound_kde_ip_and_adb_tls(self):
+        providers,attempts,saved,_=self.resolve('',authorized=True)
+        providers['avahi_mdns']=lambda: ['192.168.2.8:35771','192.168.2.7:45678']
+        with patch.dict(select.__globals__,providers):
+            self.assertEqual(select(timeout=0,clock=lambda:0),'192.168.2.7:45678')
+        self.assertEqual(attempts,['192.168.2.7:5555','192.168.2.7:45678'])
+        self.assertEqual(saved,['192.168.2.7:45678'])
+
+    def test_avahi_is_discovery_only_and_does_not_bypass_adb_auth(self):
+        providers,attempts,saved,_=self.resolve('',authorized=False)
+        providers['avahi_mdns']=lambda: ['192.168.2.7:45678']
+        with patch.dict(select.__globals__,providers):
+            with self.assertRaisesRegex(module['Unavailable'],'tidak terotorisasi'):
+                select(timeout=0,clock=lambda:0)
+        self.assertEqual(attempts,['192.168.2.7:5555','192.168.2.7:45678'])
+        self.assertEqual(saved,[])
 
     def test_kde_26083_exact_upstream_available_format(self):
         device='a'*32
