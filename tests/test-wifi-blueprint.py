@@ -31,6 +31,8 @@ class Composition(unittest.TestCase):
         for directory in ('wifi-smart','fokus','audio','camera','ocr','captions','taskfirst'):
             (self.root/directory).mkdir();(self.root/directory/'reconcile.py').write_text('# fixture boundary\n')
         pilot=Path(self.temp.name)/'pilot';pilot.mkdir();(pilot/'oled-shift.py').write_text('# fixture boundary\n')
+        scripts=Path(self.temp.name)/'scripts';scripts.mkdir()
+        (scripts/'setup-mypc-sync.sh').write_text('printf "mypc %s\\n" "$1" >> "$WIFI_COMPOSITION_LOG"\n')
         for recipe in ('camera/eye-package','captions/vad-package','transfer/package','cast/package','npu/package'):
             (self.root/recipe).mkdir(parents=True)
         for name,body in {
@@ -52,14 +54,14 @@ class Composition(unittest.TestCase):
     def test_host_apply_reconstructs_wifi_once_after_existing_components(self):
         result,calls=self.invoke('apply')
         self.assertEqual(result.returncode,0,result.stderr)
-        self.assertEqual(calls,['input apply','ssh setup','gesture apply','fokus apply','audio apply',
+        self.assertEqual(calls,['input apply','ssh setup','mypc apply','gesture apply','fokus apply','audio apply',
                                 'oled-shift.py reconstruct','wifi-smart reconstruct','camera apply',
                                 'ocr apply','captions apply','taskfirst reconstruct'])
 
     def test_host_verify_never_reconstructs_or_enables_wifi(self):
         result,calls=self.invoke('verify')
         self.assertEqual(result.returncode,0,result.stderr)
-        self.assertEqual(calls,['input verify','ssh verify','gesture verify','fokus verify','audio verify',
+        self.assertEqual(calls,['input verify','ssh verify','mypc verify','gesture verify','fokus verify','audio verify',
                                 'oled-shift.py verify','wifi-smart verify','camera verify',
                                 'ocr verify','captions verify','taskfirst verify-auto'])
 
