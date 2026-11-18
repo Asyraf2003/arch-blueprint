@@ -193,6 +193,7 @@ case "$cmd" in
             fi
         fi
         ;;
+
     portal)
         # CLI fallback. The event-driven browser handler remains separate
         # from Wi-Fi association and never changes the active connection.
@@ -238,8 +239,8 @@ Usage:
   wifi list
   wifi saved
   wifi connect "SSID" [PASSWORD] [--bssid MAC]
-wifi connect --uuid UUID [--bssid MAC]
-wifi connect BSSID
+  wifi connect --uuid UUID [--bssid MAC]
+  wifi connect BSSID
   wifi disconnect
   wifi portal [open|skip]
   wifi forget "PROFILE"
