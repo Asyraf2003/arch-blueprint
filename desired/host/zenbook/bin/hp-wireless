@@ -7,7 +7,7 @@ No pairing bypass, network scan, ADB server shutdown, or saved ON preference.
 # Help exits before initializing a provider or accessing hardware.
 import sys as _help_sys
 if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
-    print('hp-wireless [status|on|off|toggle]\nhp-wireless setup\nhp-wireless bind-kde ID\nhp-wireless adopt IP:port\nMirror Android Wi-Fi memakai ADB/scrcpy, KDE Connect dan Avahi bawaan Linux.\nCopilot + H mengubah on/off. IP dan port baru ditemukan melalui identitas HP yang tersimpan dan mDNS; pairing ADB tetap wajib.\nHP dan PC harus saling terjangkau di LAN, dengan Debugging nirkabel diizinkan pada jaringan saat ini.\nsetup untuk otorisasi awal. adopt mencatat endpoint yang sudah tersambung melalui adb connect/scrcpy.\nTanpa argumen: status. off menghentikan sesi milik provider ini tanpa menutup ADB global.')
+    print('hp-wireless [status|on|off|toggle]\nhp-wireless setup\nhp-wireless bind-kde ID\nhp-wireless adopt IP:port\nMirror Android Wi-Fi memakai ADB/scrcpy, KDE Connect dan Avahi bawaan Linux.\nCopilot + H mengubah on/off. IP KDE terikat ke identitas HP; port ADB ditemukan via mDNS ADB atau Avahi, lalu diautentikasi TLS. Pairing ADB tetap wajib.\nHP dan PC harus saling terjangkau di LAN, dengan Debugging nirkabel diizinkan pada jaringan saat ini.\nsetup untuk otorisasi awal. adopt mencatat endpoint yang sudah tersambung melalui adb connect/scrcpy.\nTanpa argumen: status. off menghentikan sesi milik provider ini tanpa menutup ADB global.')
     raise SystemExit(0)
 import fcntl
 import getpass
@@ -369,6 +369,37 @@ def mdns(text):
     return list(dict.fromkeys(addresses))
 
 
+def avahi_mdns():
+    """Discover Android's TLS connection port using independent Avahi mDNS.
+
+    Avahi output is a *hint*, not device authorization. The caller restricts
+    results to the currently reachable, KDE-ID-bound IPv4 and asks ADB to
+    authenticate each candidate with its existing TLS pairing.
+    """
+    if not shutil.which('avahi-browse'):
+        return []
+    try:
+        result = subprocess.run(
+            ['avahi-browse', '-r', '-p', '-t', '-4', '_adb-tls-connect._tcp'],
+            capture_output=True, text=True, timeout=4)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if result.returncode:
+        return []
+    found = []
+    for line in result.stdout.splitlines():
+        parts = line.split(';')
+        # avahi-browse parsable output:
+        # =;wlp98s0;IPv4;instance;_adb-tls-connect._tcp;local;hostname;IP;port;TXT...
+        if (len(parts) < 9 or parts[0] != '=' or parts[2] != 'IPv4'
+                or parts[4] != '_adb-tls-connect._tcp'):
+            continue
+        candidate = parts[7] + ':' + parts[8]
+        if endpoint(candidate):
+            found.append(candidate)
+    return list(dict.fromkeys(found))
+
+
 def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic):
     """Bounded discovery: starting an ADB server and mDNS browse is asynchronous.
 
@@ -416,10 +447,24 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
         # Android TLS debugging can change its connection port with the Wi-Fi
         # network. Resolve only the bound KDE identity's current IP through the
         # native ADB mDNS provider; ADB still enforces the existing pairing.
+        # ADB's built-in mDNS can be empty even while Android advertises a
+        # valid _adb-tls-connect._tcp service through Avahi (proved on POCO F6).
+        # Discover via Avahi once per attempt; do not scan ports or trust a
+        # hostname/service label as the identity of the phone.
+        avahi_checked = False
+        discovered_target = False
         while True:
-            for fresh in mdns(run_adb('mdns', 'services')):
+            try:
+                visible = mdns(run_adb('mdns', 'services'))
+            except Unavailable:
+                visible = []
+            if not avahi_checked:
+                avahi_checked = True
+                visible += avahi_mdns()
+            for fresh in dict.fromkeys(visible):
                 if fresh.rsplit(':', 1)[0] != address or fresh in attempted:
                     continue
+                discovered_target = True
                 attempted.add(fresh)
                 if connected(fresh):
                     save_endpoint(fresh)
@@ -430,9 +475,13 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
             if remaining <= 0:
                 break
             sleep(min(.3, remaining))
-        raise Unavailable('KDE_ADB_UNAVAILABLE: POCO ditemukan via KDE Connect '
-                          'tetapi ADB Wi-Fi belum tersedia. Aktifkan Debugging nirkabel '
-                          'di HP dan izinkan jaringan saat ini; identitas pairing dipertahankan.')
+        if discovered_target:
+            raise Unavailable('KDE_ADB_UNAVAILABLE: port ADB POCO ditemukan tetapi '
+                              'koneksi TLS tidak terotorisasi/terjangkau. Pastikan '
+                              'Wireless Debugging ON dan pairing ADB masih berlaku.')
+        raise Unavailable('KDE_ADB_UNAVAILABLE: KDE melihat POCO tetapi mDNS ADB '
+                          'dan Avahi tidak menemukan port Wireless Debugging '
+                          'pada IP POCO. Aktifkan Wireless Debugging di Android.')
     if configured and connected(configured):
         return configured
 
