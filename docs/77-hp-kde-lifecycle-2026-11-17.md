@@ -48,6 +48,14 @@
 - Mock regressions cover real Avahi output, empty ADB mDNS fallback, IP mismatch rejection, ADB unpaired rejection, missing Avahi, and timeout.
 - **Pending physical proof:** user must update branch and verify `Copilot + H` works after restart while Android Wireless Debugging remains ON. Android may disable Wireless Debugging after reboot and no PC script can bypass that platform authorization.
 
+## Runtime verification: Avahi fallback after reboot (2026-11-18)
+- Operator fetched branch update `4bc6a9e..1e01f21` on Zenbook, without altering unrelated live audio changes.
+- `python3 -B tests/test-hp-wireless-discovery.py`: **11 tests PASS**.
+- With KDE paired/reachable and ADB's built-in mDNS empty, direct `hp wireless on` returned **`HP_WIRELESS=ON`**, without `setup` or new pairing.
+- This is a **real-host success proof** of Avahi-driven ADB endpoint recovery, not merely mocked unit coverage.
+- Still **pending**: cold boot of both Zenbook and POCO, verify Android Wireless Debugging remains enabled, then direct Copilot + H launch without manual setup. Android may require device-side consent after reboot; do not bypass or misrepresent that.
+- Still **pending**: PR promotion to `main` after acceptance and normal CI review.
+
 ## Acceptance yang masih wajib
 - Ambil branch PR di Zenbook; tes `test-hp-kde-controls.py` dan `test-hp-wireless-discovery.py` harus PASS.
 - `hp kde off; hp kde status; hp kde on; hp kde status`: verifikasi daemon benar-benar OFF → ON, D-Bus mask pulih, pairing tetap tersimpan. Jangan unpair.
