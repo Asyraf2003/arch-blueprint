@@ -1,0 +1,8 @@
+[Desktop Entry]
+Version=1.0
+Terminal=false
+Type=Application
+Name=CapCut Web
+Exec=/opt/brave-bin/brave --profile-directory=Default --app-id=elkjmlbfikglemnpgkkhkgmmjbljhiom
+Icon=/home/asyraf/.local/share/icons/hicolor/512x512/apps/brave-elkjmlbfikglemnpgkkhkgmmjbljhiom-Default.png
+StartupWMClass=crx_elkjmlbfikglemnpgkkhkgmmjbljhiom
