@@ -455,7 +455,7 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
         # advertised TLS endpoint can be briefly unready during adbd startup.
         # Retry authentication with a cooldown; never infer trust from mDNS.
         discovered_target = False
-        discovered_ports = set()
+        discovered_ports = {}  # Insertion-ordered endpoints; fresh advertisements first.
         retry_after = {candidate: clock() + .8}
         while True:
             try:
@@ -471,7 +471,11 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
                              if item.rsplit(':', 1)[0] == address]
             if fresh_targets:
                 discovered_target = True
-                discovered_ports.update(fresh_targets)
+                # Latest advertisement supersedes an older candidate for the
+                # same KDE-verified IP, even across delayed mDNS observations.
+                for fresh in fresh_targets:
+                    discovered_ports.pop(fresh, None)
+                    discovered_ports = {fresh: None, **discovered_ports}
             for fresh in discovered_ports:
                 if clock() < retry_after.get(fresh, float('-inf')):
                     continue
