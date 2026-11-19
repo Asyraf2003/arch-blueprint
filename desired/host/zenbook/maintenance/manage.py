@@ -843,8 +843,10 @@ def _publish_current(*, deploy=True):
             git('merge', '--ff-only', 'origin/main')
     for path in paths:
         git('add', '--', path)
+        if git('diff', '--cached', '--quiet', 'HEAD', '--', path, check=False).returncode == 0:
+            continue  # An old staged edit was reverted in the actual working PC.
         git('-c', 'user.name=Asyraf', '-c', 'user.email=177545839+Asyraf2003@users.noreply.github.com',
-            'commit', '-m', 'chore(pc): retain ' + path, '-m', COAUTHOR)
+            'commit', '--only', '-m', 'chore(pc): retain ' + path, '-m', COAUTHOR, '--', path)
         git('push', 'origin', 'HEAD:main', timeout=120)
         _acknowledge_main(git('rev-parse', 'HEAD').stdout.strip())
         print('PUSHED=' + path, flush=True)
