@@ -26,6 +26,10 @@ REPO = Path(os.environ.get('ARCH_BLUEPRINT_REPO', Path(__file__).resolve().paren
 HOME = Path.home()
 STATE = Path(os.environ.get('XDG_STATE_HOME', HOME / '.local/state')) / 'arch-blueprint'
 COAUTHOR = 'Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>'
+# During publication from a feature checkout, live links still target the
+# operator's active tree. The shadow main worktree is publication-only.
+CAPTURE_LINK_REPO = None
+LAST_PUBLICATION_REPO = None
 STATIC = {
     'desired/host/zenbook/openbox/blueprint-copilot.service': '.config/systemd/user/blueprint-copilot.service',
     'desired/host/zenbook/audio/audio-settings.json': '.config/arch-blueprint/audio-settings.json',
@@ -236,8 +240,10 @@ def configuration_pairs():
     def add(path, canonical):
         if path.is_symlink():
             resolved = path.resolve()
-            if resolved.is_relative_to(REPO) and resolved.is_file():
-                canonical = str(resolved.relative_to(REPO))
+            owner = next((root for root in (REPO, CAPTURE_LINK_REPO)
+                          if root is not None and resolved.is_relative_to(root) and resolved.is_file()), None)
+            if owner is not None:
+                canonical = str(resolved.relative_to(owner))
             elif str(path) not in reverse:
                 return  # Native provider links/runtimes retain their lifecycle owner.
         pairs[reverse.get(str(path), canonical)] = path
@@ -472,7 +478,11 @@ def capture_live():
         if not live.exists():
             continue
         if live.is_symlink() and live.resolve() != source.resolve():
-            raise Refused('foreign link conflicts with canonical destination: ' + str(live))
+            allowed = (CAPTURE_LINK_REPO is not None
+                       and live.resolve() == (CAPTURE_LINK_REPO / canonical).resolve()
+                       and (CAPTURE_LINK_REPO / canonical).is_file())
+            if not allowed:
+                raise Refused('foreign link conflicts with canonical destination: ' + str(live))
         try:
             if private_or_runtime(str(live.relative_to(HOME)) if live.is_relative_to(HOME)
                                   else str(live.relative_to(SYSTEM_ROOT))):
