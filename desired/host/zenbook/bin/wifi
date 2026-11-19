@@ -11,7 +11,7 @@ wifi pass "PROFILE"
 Kontrol Wi-Fi melalui NetworkManager. pass menampilkan password tersimpan; jangan bagikan hasilnya.
 Tanpa argumen: status; list menampilkan jaringan sekitar; saved menampilkan profil tersimpan.
 Contoh: wifi list → wifi connect "Nama WiFi" (password diminta secara privat).
-SSID kembar wajib pilih --bssid atau profil dengan --uuid. BSSID tak terlihat: koneksi lama tidak diganggu.
+SSID sama di banyak AP didukung otomatis melalui NetworkManager. Jika profil kredensial ambigu, pilih --uuid; --bssid opsional.
 Password argumen lama tidak disarankan; pakai prompt privat.
 disconnect melepas koneksi aktif; off mematikan radio; on menyalakan radio kembali.
 portal open membuka halaman login jaringan; portal skip melewati portal jaringan ini.
@@ -149,17 +149,8 @@ case "$cmd" in
             require_visible_ap "$ssid" || exit $?
         fi
 
-        # Different APs may broadcast the same SSID with different passwords.
-        # Never guess one when only the name was supplied.
-        if [[ -z $bssid && ! $ssid =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]]; then
-            scan=$(nmcli -t --escape no -f SSID device wifi list) || exit $?
-            count=$(awk -v s="$ssid" '$0 == s { n++ } END { print n+0 }' <<< "$scan")
-            if (( count > 1 )); then
-                echo "ERROR: '$ssid' has $count APs; use wifi connect '$ssid' --bssid MAC or wifi connect --uuid UUID" >&2
-                nmcli -f BSSID,SSID,SIGNAL,SECURITY device wifi list >&2 || true
-                exit 2
-            fi
-        fi
+        # Multiple APs sharing one SSID are a normal ESS / mesh network.
+        # Default to NetworkManager roaming rather than forcing one BSSID.
 
         # Guest-created profiles remain private, as before.
         if [[ $(id -un) == guest ]]; then
@@ -186,16 +177,38 @@ case "$cmd" in
             exit $?
         fi
 
-        # Resolve saved profiles by real SSID, not user-editable display name.
+        # Saved credentials belong to an actual SSID and profile UUID.
+        # If a radio is selected, prefer the profile bound to that BSSID.
+        # Otherwise accept an unbound profile; never reuse credentials bound
+        # to another BSSID, and never guess between multiple credentials.
         matches=()
+        exact=()
+        unbound=()
         profiles=$(nmcli -t -f UUID,TYPE connection show) || exit $?
         while IFS=: read -r profile_uuid profile_type; do
             [[ $profile_type == wifi || $profile_type == 802-11-wireless ]] || continue
             profile_ssid=$(nmcli -g 802-11-wireless.ssid connection show uuid "$profile_uuid") || continue
-            if [[ $profile_ssid == "$ssid" ]]; then matches+=("$profile_uuid"); fi
+            [[ $profile_ssid == "$ssid" ]] || continue
+            if [[ -n $bssid ]]; then
+                profile_bssid=$(nmcli -g 802-11-wireless.bssid connection show uuid "$profile_uuid") || continue
+                if [[ -z $profile_bssid ]]; then
+                    unbound+=("$profile_uuid")
+                elif [[ ${profile_bssid^^} == ${bssid^^} ]]; then
+                    exact+=("$profile_uuid")
+                fi
+            else
+                matches+=("$profile_uuid")
+            fi
         done <<< "$profiles"
+        if [[ -n $bssid ]]; then
+            if (( ${#exact[@]} > 0 )); then
+                matches=("${exact[@]}")
+            else
+                matches=("${unbound[@]}")
+            fi
+        fi
         if (( ${#matches[@]} > 1 )); then
-            echo "ERROR: multiple saved profiles for '$ssid'; use wifi connect --uuid UUID [--bssid MAC]" >&2
+            echo "ERROR: multiple credential profiles match '$ssid'; select wifi connect --uuid UUID [--bssid MAC]" >&2
             printf 'PROFILE_UUID=%s\n' "${matches[@]}" >&2
             exit 2
         fi
@@ -208,13 +221,8 @@ case "$cmd" in
         elif [[ -n $bssid ]]; then
             nmcli --ask device wifi connect "$ssid" bssid "$bssid"
         else
-            # Preserve a saved profile's custom display name if it differs.
-            if profile_uuid=$(nmcli -g connection.uuid connection show id "$ssid" 2>/dev/null) &&
-               [[ $profile_uuid =~ ^[[:xdigit:]-]{36}$ ]]; then
-                nmcli --ask connection up uuid "$profile_uuid"
-            else
-                nmcli --ask device wifi connect "$ssid"
-            fi
+            # Do not treat a collision with a profile's display name as SSID identity.
+            nmcli --ask device wifi connect "$ssid"
         fi
         ;;
 
