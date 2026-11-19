@@ -95,3 +95,25 @@
 - The subsequent explicit `adb connect 192.168.11.100:40257` returned `failed to connect ... Connection refused`; `adb -s ... get-state` reported `device not found`. No `hp wireless adopt` or `hp wireless on` success occurred. Direct TCP refusal cannot be caused by the Python mDNS parser, KDE binding, scrcpy display, or ADB TLS authorization. It means the endpoint was rejected at transport stage; exact cause (stale dynamic port, adbd listener inactive, policy REJECT) still unproven.
 - Upstream AOSP `docs/dev/adb_wifi.md`: Wireless debugging TLS uses a random port with mDNS advertisement, independent of classical ADB TCP/IP (typically 5555). Official scrcpy `doc/connection.md`: USB-assisted `scrcpy --tcpip` can bootstrap classical TCP/IP mode, avoiding the random TLS-port discovery dependency while that mode remains active. This is an alternative path, not a promise of auto-recovery after phone reboot; it requires USB/bootstrap authorization and runtime proof.
 - Architecture decision boundary: don't patch discovery retries further. Test the *alternate supported upstream transport* to determine whether reliable screen mirroring can work independently of the POCO Wireless debugging TLS service, before migrating the Copilot+H wrapper. If it succeeds, preserve KDE identity binding and ADB authorization; distinguish first-time USB bootstrap from future shortcut activation.
+
+## Postmortem assistant debugging failure — 2026-11-19 (operator feedback; durable handoff)
+
+**Outcome:** goal "Copilot + H reliably opens POCO F6 screen on PC over Wi-Fi" was **NOT ACHIEVED** despite repeated assistant patches, 16 then 17 passing mocked tests, multiple real Zenbook runtime failures, and added documentation. Do not misrepresent this sequence as a resolved feature.
+
+**Assistant failure modes directly evidenced in this session:**
+- Started at local error (ADB/mDNS) and assumed the KDE → ADB → scrcpy architecture should be retained, without first comparing practical global wireless-mirroring approaches against the operator's actual one-key UX goal.
+- Treated plausible hypotheses (insufficient retry, stale endpoint ordering, Avahi fallback) as root causes and mutated scripts before enough causal evidence. Each patch moved code/test counts, not user acceptance.
+- Wrote a mocked test that expected the nonexistent Avahi CLI flag `-4`; upstream CLI contract had not been checked. Subsequent mock PASS did not establish hardware behavior.
+- Repeated user-known facts (Wireless Debugging already ON), proposed increasingly costly/manual workflows, incorrectly rejected the Android UI's `IP:port` entry as though only a port were valid, and redirected the wireless goal to USB instead of evaluating alternative wireless tools first.
+- Accepted operator SOP verbally while continuing the same error → guess → patch → mock-PASS → runtime-FAIL pattern. This was an **assistant execution/process failure**, not unclear user requirements.
+- The final TCP probe `adb connect 192.168.11.100:40257` returned `Connection refused`. It is only transport evidence at that moment, not proof that all wireless mirroring approaches are impossible or that a USB cable is required.
+
+**Operator's debugging workflow (binding for future work on this boundary):**
+1. Define **GOAL and acceptance behavior**, not a nearby error.
+2. Compare the **global available approaches/tools (A/B/C)** and their limitations BEFORE assuming the current implementation is the correct approach.
+3. Identify which approach the Blueprint actually uses; inspect **all relevant source/config/dependencies/runtime evidence/upstream contracts** sufficiently to make the architectural decision. Reuse valid earlier evidence.
+4. Separate FACT / HYPOTHESIS / GAP; establish a **causal root cause** before mutation. If a gap changes the decision, gather the smallest decisive evidence in a batch; do not offload arbitrary repetitive probes onto the operator.
+5. Choose the right architecture/fix; implement once on sufficient evidence, retain working components, test externally meaningful cases, then obtain **real-host goal proof**. If tests fail, fix from new evidence without reopening completed discovery.
+6. **Do not measure success by commits, number of test cases, or mock PASS**; do not expand scope, propose cables, reset pairing, or add retry loops merely to appear productive. Ask operator for action only at genuine physical/device boundaries.
+
+**Decision:** Future agents MUST read this postmortem plus the canonical `PROJECT_DOCTRINE.md` before reworking Copilot + H. Reassess wireless mirroring architecture from user goal first, rather than perpetuating the failed patch chain. This record is not a claim of auto-memory or a verified fix.
