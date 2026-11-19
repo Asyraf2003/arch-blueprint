@@ -462,6 +462,15 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
             except Unavailable:
                 visible = []
             visible += avahi_mdns()
+            # The last ADB-authorized port remains a valid *candidate* on the
+            # current KDE-verified IP even if multicast discovery is delayed.
+            # Only retry that exact port; never scan or adopt an arbitrary IP.
+            if clock() >= retry_after[candidate]:
+                if connected(candidate):
+                    if candidate != configured:
+                        save_endpoint(candidate)
+                    return candidate
+                retry_after[candidate] = clock() + .8
             for fresh in dict.fromkeys(visible):
                 if fresh.rsplit(':', 1)[0] != address:
                     continue  # Exact bound KDE identity's current IP only.
