@@ -14,11 +14,13 @@ loader.exec_module(pc)
 
 class ModeIndependentMYPC(unittest.TestCase):
     def verify_work_mode(self, ai):
-        with (patch.object(pc, 'call', return_value=''),
+        with (patch.object(pc, 'call', return_value='') as native_call,
               patch.object(pc, 'sync_mode') as sync,
               patch.object(pc, 'smart_wifi') as wifi,
               patch.object(pc, 'automatic_unit') as automatic):
             pc.work_mode(ai)
+        native_call.assert_any_call(pc.BIN / 'wifi', 'on')
+        native_call.assert_any_call(pc.BIN / 'hp', 'kde', 'on', timeout=20)
         sync.assert_called_once_with(True)
         wifi.assert_called_once_with(ai)
         self.assertIn(call('vaultwarden-backup.path', ai), automatic.call_args_list)
