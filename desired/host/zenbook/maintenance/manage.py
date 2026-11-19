@@ -549,36 +549,125 @@ def capture_live():
     return captured
 
 
+def _allowed_publication_path(relative):
+    """Only repository source/configuration, never caches, credentials or private state."""
+    path = Path(relative)
+    if path.is_absolute() or '..' in path.parts or not path.parts:
+        raise Refused('invalid path from Git: ' + relative)
+    if (private_or_runtime(path) or any(part.lower() in
+            ('.venv', 'venv', 'dist', 'build', '.tox', '.pytest_cache', '.mypy_cache',
+             '.ruff_cache', '.terraform') for part in path.parts)):
+        print('SOURCE_EXCLUDED=PRIVATE_OR_RUNTIME ' + relative)
+        return False
+    return True
+
+
+def _review_publication_file(path, relative):
+    if path.is_symlink():
+        if not path.resolve().is_relative_to(REPO):
+            raise Refused('external symlink cannot be published: ' + relative)
+        return
+    if not path.is_file():
+        raise Refused('unsupported repository entry: ' + relative)
+    if path.stat().st_size > 50 * 1024 * 1024:
+        raise Refused('large source file requires review (>50 MiB): ' + relative)
+    validate(path)
+    if path.suffix.lower() not in ASSET_SUFFIXES:
+        text = path.read_text(errors='replace')
+        if SECRET_PATTERN.search(text) or (relative.startswith(
+                ('desired/host/zenbook/home/', 'desired/host/zenbook/etc/',
+                 'desired/host/zenbook/usr-local/')) and has_secret(text, path)):
+            raise Refused('potential credential in source; keep it outside Git: ' + relative)
+
+
 def changed_files():
+    """Capture all source changes; an experiment is not excluded by its folder."""
     result = git('status', '--porcelain=v1', '-z', '--untracked-files=all').stdout
     paths = []
-    aliases = capture_aliases()
     for entry in result.split('\0'):
         if not entry:
             continue
         if entry[:2].strip() in ('R', 'C', 'UU', 'AA', 'DD', 'AU', 'UA', 'DU', 'UD'):
             raise Refused('resolve Git rename/conflict explicitly first')
-        path = entry[3:]
-        if path not in maps() and not path.startswith(('desired/', 'scripts/', 'tests/', 'pilot/', 'docs/', '.github/')) and path not in (
-                'CURRENT_STATE.md', 'AGENTS.md', 'PROJECT_DOCTRINE.md', 'README.md'):
-            raise Refused('unclassified repository change: ' + path)
-        mirrored = next((root for root in ('desired/host/zenbook/home/', 'desired/host/zenbook/etc/', 'desired/host/zenbook/usr-local/')
-                         if path.startswith(root)), None)
-        if (mirrored and private_or_runtime(Path(path).relative_to(mirrored))) or any(
-                part in ('data', 'secrets', 'credentials', '__pycache__') for part in Path(path).parts):
-            raise Refused('private/runtime path cannot be auto-published: ' + path)
-        if (REPO / path).is_file():
-            validate(REPO / path)
-            if (mirrored or path in aliases) and has_secret((REPO / path).read_text(errors='replace'), REPO / path):
-                print('SKIPPED_PRIVATE=' + path)
-                continue
-            if (REPO / path).suffix.lower() not in ASSET_SUFFIXES and SECRET_PATTERN.search(
-                         (REPO / path).read_text()):
-                raise Refused('possible secret; review before publication: ' + path)
-        if Path(path).suffix in ('.env', '.pem', '.key', '.sqlite', '.sqlite3'):
-            raise Refused('private input cannot be auto-published: ' + path)
-        paths.append(path)
+        relative = entry[3:]
+        if not _allowed_publication_path(relative):
+            continue
+        if (REPO / relative).exists() or (REPO / relative).is_symlink():
+            _review_publication_file(REPO / relative, relative)
+        paths.append(relative)
     return paths
+
+
+def project_active_checkout():
+    """Project current PC files, including committed experiments, onto isolated main.
+
+    Keep unrelated new remote-only files. Honor explicit local deletions
+    relative to the feature branch point; never checkout or stage the live tree.
+    """
+    if CAPTURE_LINK_REPO is None:
+        return
+    active = CAPTURE_LINK_REPO
+    base = run(['git', '-C', active, 'merge-base', 'HEAD', 'origin/main']).stdout.strip()
+    indexed = run(['git', '-C', active, 'ls-files', '-z', '--cached', '--others',
+                   '--exclude-standard']).stdout
+    candidates = sorted(set(p for p in indexed.split('\0') if p))
+    plan = []
+    for relative in candidates:
+        if not _allowed_publication_path(relative):
+            continue
+        source = active / relative
+        if not source.exists() and not source.is_symlink():
+            continue
+        _review_publication_file(source, relative)
+        dest = REPO / relative
+        if dest.is_symlink() and not dest.resolve().is_relative_to(REPO):
+            raise Refused('foreign publication destination symlink: ' + relative)
+        if source.is_symlink():
+            target = os.readlink(source)
+            if not dest.is_symlink() or os.readlink(dest) != target:
+                plan.append(('symlink', relative))
+        elif (not dest.is_file() or dest.is_symlink() or
+              source.read_bytes() != dest.read_bytes() or
+              stat.S_IMODE(source.stat().st_mode) != stat.S_IMODE(dest.stat().st_mode)):
+            plan.append(('copy', relative))
+    # Only local deletions that were actually present at the branch point.
+    deleted = run(['git', '-C', active, 'diff', '--name-only', '--diff-filter=D',
+                   '-z', base, '--']).stdout
+    for relative in sorted(set(p for p in deleted.split('\0') if p)):
+        if not _allowed_publication_path(relative):
+            continue
+        if (active / relative).exists() or (active / relative).is_symlink():
+            continue
+        if (REPO / relative).exists() or (REPO / relative).is_symlink():
+            plan.append(('delete', relative))
+    for action, relative in plan:
+        source, dest = active / relative, REPO / relative
+        if action == 'delete':
+            if dest.is_file() or dest.is_symlink():
+                dest.unlink()
+            else:
+                raise Refused('cannot remove non-file publication target: ' + relative)
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if any(p.is_symlink() for p in (dest.parent, *dest.parent.parents)
+               if p.is_relative_to(REPO)):
+            raise Refused('symlinked publication parent: ' + relative)
+        tmp = dest.with_name('.' + dest.name + '.blueprint-publication')
+        if tmp.exists() or tmp.is_symlink():
+            raise Refused('pending publication temp file; review: ' + str(tmp))
+        try:
+            if action == 'symlink':
+                tmp.symlink_to(os.readlink(source))
+            else:
+                with source.open('rb') as src, tmp.open('xb') as out:
+                    shutil.copyfileobj(src, out)
+                tmp.chmod(stat.S_IMODE(source.stat().st_mode))
+            os.replace(tmp, dest)
+        finally:
+            tmp.unlink(missing_ok=True)
+    print('ACTIVE_CHECKOUT_PROJECTED=PASS changes=' + str(len(plan)) +
+          ' branch=' + run(['git', '-C', active, 'branch', '--show-current']).stdout.strip())
+
 
 
 @contextmanager
@@ -663,23 +752,15 @@ def _acknowledge_main(head):
 
 
 def _publish_current(*, deploy=True):
-    if git('diff', '--cached', '--name-only').stdout.strip():
-        raise Refused('review the existing Git index before one-file publication')
+    # Explicit update pc treats the working PC, not a feature branch label,
+    # as the accepted intent. The active index and checkout are left untouched.
+    project_active_checkout()
     captured = capture_live()
     coverage = capture_native_state()
     paths = changed_files()
-    # Native configuration may intentionally contain significant whitespace.
-    # Never reset, rebase, force-push or merge a feature branch into main.
+    # A newer remote edit does not override the accepted PC state. Publication
+    # appends commits on main so the old version remains recoverable via Git.
     git('fetch', 'origin', 'main', timeout=120)
-    if CAPTURE_LINK_REPO is not None:
-        base = _accepted_main_base()
-        advanced = set(git('diff', '--name-only', base, 'origin/main').stdout.splitlines())
-        collisions = [path for path in paths if path in advanced and path in captured
-                      and Path(captured[path]).is_symlink()
-                      and Path(captured[path]).resolve() == (CAPTURE_LINK_REPO / path).resolve()]
-        if collisions:
-            raise Refused('main also changed active linked files; review before publishing: ' +
-                          ', '.join(collisions))
     before = git('rev-parse', 'HEAD').stdout.strip()
     remote = git('rev-parse', 'origin/main').stdout.strip()
     remote_is_ancestor = git('merge-base', '--is-ancestor', remote, before, check=False).returncode == 0
