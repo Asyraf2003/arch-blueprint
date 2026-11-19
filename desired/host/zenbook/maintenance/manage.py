@@ -627,27 +627,59 @@ def publication_workspace():
         REPO, CAPTURE_LINK_REPO = active, None
 
 
+def _publication_marker():
+    return STATE / 'publication-main-head'
+
+
+def _accepted_main_base():
+    """Acknowledge our own earlier pushes, not arbitrary remote edits."""
+    marker = _publication_marker()
+    if marker.is_symlink() or (marker.exists() and not marker.is_file()):
+        raise Refused('unsafe canonical publication receipt: ' + str(marker))
+    if marker.exists():
+        head = marker.read_text().strip()
+        if not re.fullmatch(r'[0-9a-f]{40}', head):
+            raise Refused('invalid canonical publication receipt; review ' + str(marker))
+        if git('merge-base', '--is-ancestor', head, 'origin/main', check=False).returncode != 0:
+            raise Refused('remote main rewound or publication receipt does not match; review ' + str(marker))
+        return head
+    return run(['git', '-C', CAPTURE_LINK_REPO, 'merge-base', 'HEAD', 'origin/main']).stdout.strip()
+
+
+def _acknowledge_main(head):
+    if CAPTURE_LINK_REPO is None:
+        return
+    marker = _publication_marker()
+    if marker.is_symlink() or (marker.exists() and not marker.is_file()):
+        raise Refused('unsafe canonical publication receipt: ' + str(marker))
+    marker.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, temporary = tempfile.mkstemp(prefix='.published-main-', dir=marker.parent)
+    try:
+        with os.fdopen(fd, 'w') as stream:
+            stream.write(head + '\n')
+        os.replace(temporary, marker)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
 def _publish_current(*, deploy=True):
     if git('diff', '--cached', '--name-only').stdout.strip():
         raise Refused('review the existing Git index before one-file publication')
     captured = capture_live()
     coverage = capture_native_state()
     paths = changed_files()
-    # When an active feature's linked file and remote main have both changed,
-    # automatic publication would silently overwrite reviewed main intent.
+    # Native configuration may intentionally contain significant whitespace.
+    # Never reset, rebase, force-push or merge a feature branch into main.
+    git('fetch', 'origin', 'main', timeout=120)
     if CAPTURE_LINK_REPO is not None:
-        base = run(['git', '-C', CAPTURE_LINK_REPO, 'merge-base', 'HEAD', 'origin/main']).stdout.strip()
-        advanced = set(run(['git', '-C', CAPTURE_LINK_REPO, 'diff', '--name-only',
-                            base, 'origin/main']).stdout.splitlines())
+        base = _accepted_main_base()
+        advanced = set(git('diff', '--name-only', base, 'origin/main').stdout.splitlines())
         collisions = [path for path in paths if path in advanced and path in captured
                       and Path(captured[path]).is_symlink()
                       and Path(captured[path]).resolve() == (CAPTURE_LINK_REPO / path).resolve()]
         if collisions:
             raise Refused('main also changed active linked files; review before publishing: ' +
                           ', '.join(collisions))
-    # Native configuration may intentionally contain significant whitespace.
-    # Never reset, rebase, force-push or merge a feature branch into main.
-    git('fetch', 'origin', 'main', timeout=120)
     before = git('rev-parse', 'HEAD').stdout.strip()
     remote = git('rev-parse', 'origin/main').stdout.strip()
     remote_is_ancestor = git('merge-base', '--is-ancestor', remote, before, check=False).returncode == 0
@@ -657,6 +689,7 @@ def _publish_current(*, deploy=True):
         if remote_is_ancestor:
             for pending in git('rev-list', '--reverse', remote + '..HEAD').stdout.splitlines():
                 git('push', 'origin', pending + ':main', timeout=120)
+                _acknowledge_main(pending)
         else:
             git('merge', '--ff-only', 'origin/main')
     for path in paths:
@@ -664,8 +697,10 @@ def _publish_current(*, deploy=True):
         git('-c', 'user.name=Asyraf', '-c', 'user.email=177545839+Asyraf2003@users.noreply.github.com',
             'commit', '-m', 'chore(pc): retain ' + path, '-m', COAUTHOR)
         git('push', 'origin', 'HEAD:main', timeout=120)
+        _acknowledge_main(git('rev-parse', 'HEAD').stdout.strip())
         print('PUSHED=' + path, flush=True)
     git('push', 'origin', 'HEAD:main', timeout=120)
+    _acknowledge_main(git('rev-parse', 'HEAD').stdout.strip())
     if deploy:
         deploy_links()
     else:
