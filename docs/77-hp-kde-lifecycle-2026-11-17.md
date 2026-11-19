@@ -117,3 +117,36 @@
 6. **Do not measure success by commits, number of test cases, or mock PASS**; do not expand scope, propose cables, reset pairing, or add retry loops merely to appear productive. Ask operator for action only at genuine physical/device boundaries.
 
 **Decision:** Future agents MUST read this postmortem plus the canonical `PROJECT_DOCTRINE.md` before reworking Copilot + H. Reassess wireless mirroring architecture from user goal first, rather than perpetuating the failed patch chain. This record is not a claim of auto-memory or a verified fix.
+
+## 2026-11-19 — POCO F6 Wi-Fi mirroring recovered with bound ADB identity (actual Zenbook proof)
+
+**Current result:** `hp wireless on` returned `HP_WIRELESS=ON` on the real Zenbook after a locally applied identity-fallback patch, *without using USB*. The worker's `READY` state checks that the owned scrcpy window became visible. **Copilot + H keypress ON → OFF → ON after this patch was not independently shown in the supplied output**; full shortcut/reboot acceptance remains a separate check.
+
+### New causal evidence and corrected design assumption
+- A separate debugging investigation (Claude, operator-provided evidence) found an event in which the KDE-reported IP was `192.168.11.1`, the default gateway, while an ADB-authorized POCO F6 had an active transport on `192.168.11.100`. The precise reason for the KDE-reported gateway IP (potential network relay) remains **unproven**. This observation is distinct from earlier logs in which KDE reported `192.168.11.100`; do not conflate the two timestamps.
+- The old `select_trusted_wireless()` design treated `KDE IP == ADB endpoint IP` as its device identity invariant and filtered out advertised endpoints with other IPs. When those addresses diverged, an actually authorized phone could be discarded and `KDE_ADB_DISCOVERY_MISSING` could be emitted incorrectly. Earlier mock tests assumed equal addresses, missing this case.
+- Revised local policy: **KDE verifies paired/reachable device presence; a separately operator-bound stable ADB serial selects the actual transport; ADB `get-state == device` authorizes it**. Do not trust an arbitrary IP, mDNS name or unrelated device. The identity binding does not bypass TLS pairing and must never adopt a foreign ADB device.
+- The fallback was explicitly armed via `hp-wireless bind-adb`, recording `adb_serial` in the user-owned config. The legacy KDE-IP-matching route remains otherwise unchanged. The patch was applied **locally to `desired/host/zenbook/bin/hp-wireless`** using a source-anchor-checked script, not through a GitHub source commit.
+
+### Operator's actual output (not sandbox-only)
+```text
+PATCH_APPLIED
+Ran 17 tests in 0.003s
+OK
+Ran 10 tests in 0.004s
+OK
+adb-596a2e8-UToCZb._adb-tls-connect._tcp device product:peridot_global model:24069PC21G device:peridot transport_id:8
+ADB_SERIAL_BIND=VERIFIED
+ANDROID_DISCOVERY=KDE_PRESENCE+ADB_SERIAL
+HP_WIRELESS=ON
+HP_WIRELESS=ON
+```
+
+**Proof classification:** `IMPLEMENTED=LOCAL`; `MOCK_REGRESSIONS=17+10 PASS` (existing suites); `ADB_SERIAL_BIND=VERIFIED`; `REAL_HOST_HP_WIRELESS_ON=PASS`; `COPILOT_H_TOGGLE_AFTER_PATCH=NOT_YET_PROVEN_FROM_LOG`; `COLD_BOOT_RECONNECT=NOT_TESTED`; `CANONICAL_SOURCE_COMMIT=NOT_YET`.
+
+### Next integration checkpoint (do not lose the working state)
+1. Preserve/commit the **actual locally working `hp-wireless` source** into the active feature branch with a focused regression for `KDE-reported IP != authorized ADB IP`, then publish through the normal non-destructive Git workflow. The GitHub feature branch presently contains this documentation, **not the locally patched source**; do not overwrite local source with a stale remote copy.
+2. Verify actual **Copilot + H opens, closes, reopens** the window; only claim that shortcut acceptance when observed. Do not require a USB bootstrap for this proven wireless path.
+3. No further speculative retry/mDNS changes unless fresh evidence calls for them. Previous USB proposal and identity-by-IP invariant are superseded for this case.
+
+This recovery is a separate result from the historical assistant-process failure postmortem above, which remains retained as an accurate record of the unsuccessful earlier patch cycle.
