@@ -811,6 +811,24 @@ def _acknowledge_main(head):
         Path(temporary).unlink(missing_ok=True)
 
 
+def _check_pending_publication_commit(commit):
+    """Do not let a pre-existing locally committed secret bypass file review."""
+    paths = git('diff-tree', '--no-commit-id', '--name-only', '-r', commit).stdout.splitlines()
+    for relative in paths:
+        if not _allowed_publication_path(relative):
+            raise Refused('pending main commit includes private/runtime path: ' + relative +
+                          '; review local commit before publishing')
+        if Path(relative).suffix.lower() in ASSET_SUFFIXES:
+            continue
+        blob = git('show', commit + ':' + relative, check=False)
+        if blob.returncode:
+            continue  # A deletion has no new blob to publish.
+        if SECRET_PATTERN.search(blob.stdout) or (relative.startswith(
+                ('desired/host/zenbook/home/', 'desired/host/zenbook/etc/',
+                 'desired/host/zenbook/usr-local/')) and has_secret(blob.stdout)):
+            raise Refused('pending main commit contains credential: ' + relative)
+
+
 def _publish_current(*, deploy=True):
     # Explicit update pc treats the working PC, not a feature branch label,
     # as the accepted intent. The active index and checkout are left untouched.
@@ -830,6 +848,7 @@ def _publish_current(*, deploy=True):
         if remote_is_ancestor:
             current_remote = remote
             for pending in git('rev-list', '--reverse', remote + '..HEAD').stdout.splitlines():
+                _check_pending_publication_commit(pending)
                 # A divergent-history merge can contain old local commits
                 # that are not individually fast-forwardable from main.
                 # Publish their merge descendant instead, preserving all parents.
