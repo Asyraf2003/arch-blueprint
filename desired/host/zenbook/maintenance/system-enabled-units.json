@@ -15,6 +15,5 @@
   "systemd-timesyncd.service",
   "systemd-userdbd.socket",
   "tailscaled.service",
-  "touchegg.service",
-  "vaultwarden-backup.path"
+  "touchegg.service"
 ]
