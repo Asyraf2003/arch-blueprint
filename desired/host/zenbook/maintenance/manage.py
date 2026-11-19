@@ -26,6 +26,10 @@ REPO = Path(os.environ.get('ARCH_BLUEPRINT_REPO', Path(__file__).resolve().paren
 HOME = Path.home()
 STATE = Path(os.environ.get('XDG_STATE_HOME', HOME / '.local/state')) / 'arch-blueprint'
 COAUTHOR = 'Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>'
+# During publication from a feature checkout, live links still target the
+# operator's active tree. The shadow main worktree is publication-only.
+CAPTURE_LINK_REPO = None
+LAST_PUBLICATION_REPO = None
 STATIC = {
     'desired/host/zenbook/openbox/blueprint-copilot.service': '.config/systemd/user/blueprint-copilot.service',
     'desired/host/zenbook/audio/audio-settings.json': '.config/arch-blueprint/audio-settings.json',
@@ -236,8 +240,10 @@ def configuration_pairs():
     def add(path, canonical):
         if path.is_symlink():
             resolved = path.resolve()
-            if resolved.is_relative_to(REPO) and resolved.is_file():
-                canonical = str(resolved.relative_to(REPO))
+            owner = next((root for root in (REPO, CAPTURE_LINK_REPO)
+                          if root is not None and resolved.is_relative_to(root) and resolved.is_file()), None)
+            if owner is not None:
+                canonical = str(resolved.relative_to(owner))
             elif str(path) not in reverse:
                 return  # Native provider links/runtimes retain their lifecycle owner.
         pairs[reverse.get(str(path), canonical)] = path
@@ -462,6 +468,51 @@ def deploy_links():
     print('MANAGED_LINKS=PASS count=' + str(len(rows)))
 
 
+def retain_managed_links_after_packages(previous):
+    """Relink only paths proven canonical before yay; retain overwritten bytes.
+
+    Package-owned binaries/config under /usr are NOT redirected. Native owners
+    and drop-ins remain responsible for their own lifecycle.
+    """
+    changed = []
+    for relative, name in previous.items():
+        source, live = REPO / relative, Path(name)
+        if not source.is_file():
+            raise Refused('canonical tuning source disappeared: ' + relative)
+        validate(source)
+        if live.is_symlink() and live.resolve() == source.resolve():
+            continue
+        if live.exists() and not (live.is_file() or live.is_symlink()):
+            raise Refused('managed tuning path became unsupported: ' + str(live))
+        if live.is_symlink():
+            raise Refused('managed tuning became foreign symlink: ' + str(live))
+        changed.append((relative, source, live))
+    if not changed:
+        print('LIVE_TUNING_LINKS=PASS restored=0')
+        return
+    root = STATE / 'update-link-overrides'
+    if root.is_symlink():
+        raise Refused('unsafe tuning backup root')
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    backup = Path(tempfile.mkdtemp(prefix='post-pacman-', dir=root))
+    for relative, source, live in changed:
+        saved = backup / relative
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        if live.exists():
+            shutil.copy2(live, saved, follow_symlinks=False)
+        temp = live.with_name('.' + live.name + '.blueprint-restore')
+        if temp.exists() or temp.is_symlink():
+            raise Refused('pending tuning link restore: ' + str(temp))
+        live.parent.mkdir(parents=True, exist_ok=True)
+        temp.symlink_to(source)
+        try:
+            os.replace(temp, live)
+        finally:
+            temp.unlink(missing_ok=True)
+        print('LIVE_TUNING_RELINKED=' + relative)
+    print('LIVE_TUNING_LINKS=PASS restored=' + str(len(changed)) + ' backup=' + str(backup))
+
+
 def capture_live():
     """Explicit live intent wins; discover new native configuration without registration."""
     failures, excluded, captured = [], 0, {}
@@ -472,7 +523,11 @@ def capture_live():
         if not live.exists():
             continue
         if live.is_symlink() and live.resolve() != source.resolve():
-            raise Refused('foreign link conflicts with canonical destination: ' + str(live))
+            allowed = (CAPTURE_LINK_REPO is not None
+                       and live.resolve() == (CAPTURE_LINK_REPO / canonical).resolve()
+                       and (CAPTURE_LINK_REPO / canonical).is_file())
+            if not allowed:
+                raise Refused('foreign link conflicts with canonical destination: ' + str(live))
         try:
             if private_or_runtime(str(live.relative_to(HOME)) if live.is_relative_to(HOME)
                                   else str(live.relative_to(SYSTEM_ROOT))):
@@ -539,70 +594,296 @@ def capture_live():
     return captured
 
 
+def _allowed_publication_path(relative):
+    """Only repository source/configuration, never caches, credentials or private state."""
+    path = Path(relative)
+    if path.is_absolute() or '..' in path.parts or not path.parts:
+        raise Refused('invalid path from Git: ' + relative)
+    if (private_or_runtime(path) or any(part.lower() in
+            ('.venv', 'venv', 'dist', 'build', '.tox', '.pytest_cache', '.mypy_cache',
+             '.ruff_cache', '.terraform') for part in path.parts)):
+        print('SOURCE_EXCLUDED=PRIVATE_OR_RUNTIME ' + relative)
+        return False
+    return True
+
+
+def _review_publication_file(path, relative):
+    if path.is_symlink():
+        roots = (REPO, CAPTURE_LINK_REPO)
+        if not any(root is not None and path.resolve().is_relative_to(root) for root in roots):
+            raise Refused('external symlink cannot be published: ' + relative)
+        return
+    if not path.is_file():
+        raise Refused('unsupported repository entry: ' + relative)
+    if path.stat().st_size > 50 * 1024 * 1024:
+        raise Refused('large source file requires review (>50 MiB): ' + relative)
+    validate(path)
+    if path.suffix.lower() not in ASSET_SUFFIXES:
+        text = path.read_text(errors='replace')
+        if SECRET_PATTERN.search(text) or (relative.startswith(
+                ('desired/host/zenbook/home/', 'desired/host/zenbook/etc/',
+                 'desired/host/zenbook/usr-local/')) and has_secret(text, path)):
+            raise Refused('potential credential in source; keep it outside Git: ' + relative)
+
+
 def changed_files():
-    result = git('status', '--porcelain=v1', '-z', '--untracked-files=all').stdout
+    """Capture all source changes; an experiment is not excluded by its folder."""
+    result = git('-c', 'status.renames=false', 'status', '--porcelain=v1', '-z', '--untracked-files=all').stdout
     paths = []
-    aliases = capture_aliases()
     for entry in result.split('\0'):
         if not entry:
             continue
         if entry[:2].strip() in ('R', 'C', 'UU', 'AA', 'DD', 'AU', 'UA', 'DU', 'UD'):
             raise Refused('resolve Git rename/conflict explicitly first')
-        path = entry[3:]
-        if path not in maps() and not path.startswith(('desired/', 'scripts/', 'tests/', 'pilot/', 'docs/', '.github/')) and path not in (
-                'CURRENT_STATE.md', 'AGENTS.md', 'PROJECT_DOCTRINE.md', 'README.md'):
-            raise Refused('unclassified repository change: ' + path)
-        mirrored = next((root for root in ('desired/host/zenbook/home/', 'desired/host/zenbook/etc/', 'desired/host/zenbook/usr-local/')
-                         if path.startswith(root)), None)
-        if (mirrored and private_or_runtime(Path(path).relative_to(mirrored))) or any(
-                part in ('data', 'secrets', 'credentials', '__pycache__') for part in Path(path).parts):
-            raise Refused('private/runtime path cannot be auto-published: ' + path)
-        if (REPO / path).is_file():
-            validate(REPO / path)
-            if (mirrored or path in aliases) and has_secret((REPO / path).read_text(errors='replace'), REPO / path):
-                print('SKIPPED_PRIVATE=' + path)
-                continue
-            if (REPO / path).suffix.lower() not in ASSET_SUFFIXES and SECRET_PATTERN.search(
-                         (REPO / path).read_text()):
-                raise Refused('possible secret; review before publication: ' + path)
-        if Path(path).suffix in ('.env', '.pem', '.key', '.sqlite', '.sqlite3'):
-            raise Refused('private input cannot be auto-published: ' + path)
-        paths.append(path)
+        relative = entry[3:]
+        if not _allowed_publication_path(relative):
+            continue
+        if (REPO / relative).exists() or (REPO / relative).is_symlink():
+            _review_publication_file(REPO / relative, relative)
+        paths.append(relative)
     return paths
 
 
-def synchronize():
-    if git('branch', '--show-current').stdout.strip() != 'main':
-        raise Refused('maintenance requires canonical main; feature checkout was left unchanged')
-    if git('diff', '--cached', '--name-only').stdout.strip():
-        raise Refused('review the existing Git index before one-file publication')
-    capture_live()
+def project_active_checkout():
+    """Project current PC files, including committed experiments, onto isolated main.
+
+    Keep unrelated new remote-only files. Honor explicit local deletions
+    relative to the feature branch point; never checkout or stage the live tree.
+    """
+    if CAPTURE_LINK_REPO is None:
+        return
+    active = CAPTURE_LINK_REPO
+    if run(['git', '-C', active, 'ls-files', '-u', '-z']).stdout:
+        raise Refused('active repository has unresolved merge conflicts; cannot determine PC intent')
+    base = run(['git', '-C', active, 'merge-base', 'HEAD', 'origin/main']).stdout.strip()
+    indexed = run(['git', '-C', active, 'ls-files', '-z', '--cached', '--others',
+                   '--exclude-standard']).stdout
+    candidates = sorted(set(p for p in indexed.split('\0') if p))
+    plan = []
+    for relative in candidates:
+        if not _allowed_publication_path(relative):
+            continue
+        source = active / relative
+        if not source.exists() and not source.is_symlink():
+            continue
+        _review_publication_file(source, relative)
+        dest = REPO / relative
+        if dest.is_symlink() and not dest.resolve().is_relative_to(REPO):
+            raise Refused('foreign publication destination symlink: ' + relative)
+        if source.is_symlink():
+            target = os.readlink(source)
+            if not dest.is_symlink() or os.readlink(dest) != target:
+                plan.append(('symlink', relative))
+        elif (not dest.is_file() or dest.is_symlink() or
+              source.read_bytes() != dest.read_bytes() or
+              stat.S_IMODE(source.stat().st_mode) != stat.S_IMODE(dest.stat().st_mode)):
+            plan.append(('copy', relative))
+    # Only local deletions that were actually present at the branch point.
+    deleted = run(['git', '-C', active, 'diff', '--no-renames', '--name-only', '--diff-filter=D',
+                   '-z', base, '--']).stdout
+    for relative in sorted(set(p for p in deleted.split('\0') if p)):
+        if not _allowed_publication_path(relative):
+            continue
+        if (active / relative).exists() or (active / relative).is_symlink():
+            continue
+        if (REPO / relative).exists() or (REPO / relative).is_symlink():
+            plan.append(('delete', relative))
+    for action, relative in plan:
+        source, dest = active / relative, REPO / relative
+        if action == 'delete':
+            if dest.is_file() or dest.is_symlink():
+                dest.unlink()
+            else:
+                raise Refused('cannot remove non-file publication target: ' + relative)
+            continue
+        if any(p.is_symlink() for p in (dest.parent, *dest.parent.parents)
+               if p.is_relative_to(REPO)):
+            raise Refused('symlinked publication parent: ' + relative)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_name('.' + dest.name + '.blueprint-publication')
+        if tmp.exists() or tmp.is_symlink():
+            raise Refused('pending publication temp file; review: ' + str(tmp))
+        try:
+            if action == 'symlink':
+                tmp.symlink_to(os.readlink(source))
+            else:
+                with source.open('rb') as src, tmp.open('xb') as out:
+                    shutil.copyfileobj(src, out)
+                tmp.chmod(stat.S_IMODE(source.stat().st_mode))
+            os.replace(tmp, dest)
+        finally:
+            tmp.unlink(missing_ok=True)
+    print('ACTIVE_CHECKOUT_PROJECTED=PASS changes=' + str(len(plan)) +
+          ' branch=' + run(['git', '-C', active, 'branch', '--show-current']).stdout.strip())
+
+
+
+@contextmanager
+def publication_workspace():
+    """Use a persistent detached main worktree; never checkout/reset the live tree."""
+    global REPO, CAPTURE_LINK_REPO
+    active = REPO
+    if git('branch', '--show-current').stdout.strip() == 'main':
+        yield True
+        return
+
+    git('fetch', 'origin', 'main', timeout=120)
+    shadow = STATE / 'publication-main'
+    if shadow.is_symlink() or (shadow.exists() and not shadow.is_dir()):
+        raise Refused('unsafe canonical publication worktree path: ' + str(shadow))
+    if not shadow.exists():
+        shadow.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        git('worktree', 'add', '--detach', str(shadow), 'origin/main', timeout=120)
+    def in_shadow(*args, **kw):
+        return run(['git', '-C', shadow, *args], **kw)
+    common_active = git('rev-parse', '--path-format=absolute', '--git-common-dir').stdout.strip()
+    common_shadow = in_shadow('rev-parse', '--path-format=absolute', '--git-common-dir').stdout.strip()
+    if Path(common_active).resolve() != Path(common_shadow).resolve():
+        raise Refused('publication workspace belongs to another Git repository')
+    if in_shadow('symbolic-ref', '-q', 'HEAD', check=False).returncode == 0:
+        raise Refused('publication worktree must remain detached; preserve its commits for review')
+    if in_shadow('diff', '--cached', '--name-only').stdout.strip():
+        raise Refused('publication worktree has a staged index; review before continuing')
+    head = in_shadow('rev-parse', 'HEAD').stdout.strip()
+    remote = git('rev-parse', 'origin/main').stdout.strip()
+    if head != remote:
+        remote_ancestor = in_shadow('merge-base', '--is-ancestor', remote, head, check=False).returncode == 0
+        head_ancestor = in_shadow('merge-base', '--is-ancestor', head, remote, check=False).returncode == 0
+        if head_ancestor:
+            if in_shadow('status', '--porcelain').stdout.strip():
+                raise Refused('canonical main advanced while publication worktree has pending files; review ' + str(shadow))
+            in_shadow('merge', '--ff-only', 'origin/main')
+        elif not remote_ancestor:
+            # Append a merge commit: retain both historical lines without
+            # force-push. Our pending local content wins conflicts; the
+            # subsequent PC snapshot overlay establishes current intent.
+            if in_shadow('status', '--porcelain').stdout.strip():
+                raise Refused('publication worktree is dirty while main diverged; preserve it for review: ' + str(shadow))
+            merged = in_shadow('-c', 'user.name=Asyraf',
+                               '-c', 'user.email=177545839+Asyraf2003@users.noreply.github.com',
+                               'merge', '--no-edit', '-X', 'ours', 'origin/main', check=False)
+            if merged.returncode:
+                in_shadow('merge', '--abort', check=False)
+                raise Refused('cannot automatically reconcile pending main publication: ' +
+                              (merged.stderr or merged.stdout).strip()[:500])
+            print('MAIN_HISTORY_RECONCILED=MERGE_COMMIT')
+        # Pending commits ahead of origin/main are resumed by the publisher.
+    REPO, CAPTURE_LINK_REPO = shadow, active
+    try:
+        print('BLUEPRINT_PUBLICATION=ISOLATED_MAIN_WORKTREE ' + str(shadow))
+        yield False
+    finally:
+        REPO, CAPTURE_LINK_REPO = active, None
+
+
+def _publication_marker():
+    return STATE / 'publication-main-head'
+
+
+def _accepted_main_base():
+    """Acknowledge our own earlier pushes, not arbitrary remote edits."""
+    marker = _publication_marker()
+    if marker.is_symlink() or (marker.exists() and not marker.is_file()):
+        raise Refused('unsafe canonical publication receipt: ' + str(marker))
+    if marker.exists():
+        head = marker.read_text().strip()
+        if not re.fullmatch(r'[0-9a-f]{40}', head):
+            raise Refused('invalid canonical publication receipt; review ' + str(marker))
+        if git('merge-base', '--is-ancestor', head, 'origin/main', check=False).returncode != 0:
+            raise Refused('remote main rewound or publication receipt does not match; review ' + str(marker))
+        return head
+    return run(['git', '-C', CAPTURE_LINK_REPO, 'merge-base', 'HEAD', 'origin/main']).stdout.strip()
+
+
+def _acknowledge_main(head):
+    if CAPTURE_LINK_REPO is None:
+        return
+    marker = _publication_marker()
+    if marker.is_symlink() or (marker.exists() and not marker.is_file()):
+        raise Refused('unsafe canonical publication receipt: ' + str(marker))
+    marker.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, temporary = tempfile.mkstemp(prefix='.published-main-', dir=marker.parent)
+    try:
+        with os.fdopen(fd, 'w') as stream:
+            stream.write(head + '\n')
+        os.replace(temporary, marker)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def _check_pending_publication_commit(commit):
+    """Do not let a pre-existing locally committed secret bypass file review."""
+    paths = git('diff-tree', '--no-commit-id', '--name-only', '-r', commit).stdout.splitlines()
+    for relative in paths:
+        if not _allowed_publication_path(relative):
+            raise Refused('pending main commit includes private/runtime path: ' + relative +
+                          '; review local commit before publishing')
+        if Path(relative).suffix.lower() in ASSET_SUFFIXES:
+            continue
+        blob = git('show', commit + ':' + relative, check=False)
+        if blob.returncode:
+            continue  # A deletion has no new blob to publish.
+        if SECRET_PATTERN.search(blob.stdout) or (relative.startswith(
+                ('desired/host/zenbook/home/', 'desired/host/zenbook/etc/',
+                 'desired/host/zenbook/usr-local/')) and has_secret(blob.stdout)):
+            raise Refused('pending main commit contains credential: ' + relative)
+
+
+def _publish_current(*, deploy=True):
+    # Explicit update pc treats the working PC, not a feature branch label,
+    # as the accepted intent. The active index and checkout are left untouched.
+    project_active_checkout()
+    captured = capture_live()
     coverage = capture_native_state()
     paths = changed_files()
-    # Native configuration may intentionally contain whitespace significant to
-    # its owner. Syntax validation applies; Git whitespace style is not an intent gate.
-    # Inspect the remote before committing; never reset, rebase or force-push.
+    # A newer remote edit does not override the accepted PC state. Publication
+    # appends commits on main so the old version remains recoverable via Git.
     git('fetch', 'origin', 'main', timeout=120)
     before = git('rev-parse', 'HEAD').stdout.strip()
     remote = git('rev-parse', 'origin/main').stdout.strip()
     remote_is_ancestor = git('merge-base', '--is-ancestor', remote, before, check=False).returncode == 0
     if before != remote and paths and not remote_is_ancestor:
-        raise Refused('remote advanced with local changes; merge/review before update pc')
+        raise Refused('remote advanced with local changes; review before update pc')
     if before != remote:
         if remote_is_ancestor:
+            current_remote = remote
             for pending in git('rev-list', '--reverse', remote + '..HEAD').stdout.splitlines():
+                _check_pending_publication_commit(pending)
+                # A divergent-history merge can contain old local commits
+                # that are not individually fast-forwardable from main.
+                # Publish their merge descendant instead, preserving all parents.
+                if git('merge-base', '--is-ancestor', current_remote, pending,
+                       check=False).returncode != 0:
+                    continue
                 git('push', 'origin', pending + ':main', timeout=120)
+                _acknowledge_main(pending)
+                current_remote = pending
         else:
             git('merge', '--ff-only', 'origin/main')
     for path in paths:
         git('add', '--', path)
+        if git('diff', '--cached', '--quiet', 'HEAD', '--', path, check=False).returncode == 0:
+            continue  # An old staged edit was reverted in the actual working PC.
         git('-c', 'user.name=Asyraf', '-c', 'user.email=177545839+Asyraf2003@users.noreply.github.com',
-            'commit', '-m', 'chore(pc): retain ' + path, '-m', COAUTHOR)
+            'commit', '--only', '-m', 'chore(pc): retain ' + path, '-m', COAUTHOR, '--', path)
         git('push', 'origin', 'HEAD:main', timeout=120)
+        _acknowledge_main(git('rev-parse', 'HEAD').stdout.strip())
         print('PUSHED=' + path, flush=True)
     git('push', 'origin', 'HEAD:main', timeout=120)
-    deploy_links()
+    _acknowledge_main(git('rev-parse', 'HEAD').stdout.strip())
+    if deploy:
+        deploy_links()
+    else:
+        print('LIVE_LINKS=PRESERVED active checkout unchanged')
     return coverage
+
+
+def synchronize():
+    global LAST_PUBLICATION_REPO
+    with publication_workspace() as deploy:
+        coverage = _publish_current(deploy=deploy)
+        LAST_PUBLICATION_REPO = REPO
+        return coverage
 
 
 def recovery_module():
@@ -1083,6 +1364,8 @@ def refresh_features():
 
 
 def update(args):
+    global LAST_PUBLICATION_REPO
+    LAST_PUBLICATION_REPO = None
     if args.features_only:
         return 1 if refresh_features() else 0
     if args.repo_preflight or args.check:
@@ -1094,24 +1377,36 @@ def update(args):
         for row in rows:
             if row['status'] != 'LINKED':
                 print(row['status'] + '=' + row['target'])
-        return 0 if not dirty and branch == 'main' and all(r['status'] in ('LINKED', 'COPY_MATCH') for r in rows) else 1
+        print('BLUEPRINT_PUBLICATION_MODE=' + ('IN_PLACE_MAIN' if branch == 'main' else 'ISOLATED_MAIN'))
+        return 0 if (branch != 'main' or not dirty) and all(r['status'] in ('LINKED', 'COPY_MATCH') for r in rows) else 1
     failures = []
     try:
         failures.extend(synchronize())
+        print('BLUEPRINT_SYNC=PASS published=' + str(LAST_PUBLICATION_REPO or REPO))
     except (Refused, OSError, subprocess.SubprocessError) as exc:
         print('BLUEPRINT_SYNC=PARTIAL: ' + str(exc), file=sys.stderr)
         failures.append('blueprint')
     if args.git_only:
         print('UPDATE_PC_GIT_ONLY=' + ('PARTIAL' if failures else 'PASS'))
         return 1 if failures else 0
+    linked_before = {row['source']: row['target'] for row in link_status()
+                     if row['status'] == 'LINKED'}
     provider = REPO / 'desired/host/zenbook/recovery/generations.py'
-    run(['python3', provider, '--repo', REPO, 'capture', '--before-update'], capture=False)
+    # Recovery references the published canonical source, not an unrelated
+    # feature HEAD, when main publication succeeded.
+    source = LAST_PUBLICATION_REPO or REPO
+    run(['python3', provider, '--repo', source, 'capture', '--before-update'], capture=False)
     try:
         # yay invokes pacman for the official repositories and then handles AUR/devel.
         # No --noconfirm: native package prompts remain the operator's decision.
         run(['yay', '-Syu', '--devel'], capture=False, timeout=None)
     finally:
-        run(['python3', provider, '--repo', REPO, 'capture'], capture=False)
+        # Only reassert paths that were verified canonical before the package run.
+        # Back up any replaced regular file; never overwrite an unreviewed symlink.
+        try:
+            retain_managed_links_after_packages(linked_before)
+        finally:
+            run(['python3', provider, '--repo', source, 'capture'], capture=False)
     # Native owners verify their own adapters. Package updates never reset custom state.
     for component in ('input', 'gesture'):
         script = REPO / f'desired/host/zenbook/{component}/reconcile.sh'
@@ -1132,12 +1427,14 @@ def update(args):
     # Capture the NEW versions and adapter changes after their native owners finish.
     try:
         failures.extend(synchronize())
+        print('POST_UPDATE_CAPTURE=PASS published=' + str(LAST_PUBLICATION_REPO or REPO))
     except (Refused, OSError, subprocess.SubprocessError) as exc:
         print('POST_UPDATE_CAPTURE=PARTIAL: ' + str(exc), file=sys.stderr)
         failures.append('post-update-capture')
     # Package/version capture may publish a new HEAD. Recovery must reference
     # that final source too, while the earlier finally protects failed upgrades.
-    run(['python3', provider, '--repo', REPO, 'capture'], capture=False)
+    source = LAST_PUBLICATION_REPO or REPO
+    run(['python3', provider, '--repo', source, 'capture'], capture=False)
     print('ORPHANS_REPORT_ONLY=' + run(['pacman', '-Qdtq'], check=False).stdout.strip().replace('\n', ' '))
     audit = run(['python3', '-B', REPO / 'scripts/audit-workstation-capture.py'], check=False, capture=False, timeout=120)
     if audit.returncode:
@@ -1165,7 +1462,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('update', prog='update pc',
         help='capture/push source, then update native packages',
-        description='Catat script bin, tampilan, konfigurasi terdaftar dan versi paket ke Blueprint main; '
+        description='Publikasikan intent live ke Blueprint main tanpa mengganti checkout feature aktif; '
         'commit/push satu file setiap langkah dengan Liya sebagai co-author. Jalankan pacman/AUR melalui yay, '
         'verifikasi adapter native, lalu catat versi baru. Recovery dipertahankan; GREEN tidak ditetapkan otomatis. '
         'Kegagalan pencatatan dilaporkan PARTIAL, sementara pembaruan paket tetap memiliki tahap recovery sendiri.')
