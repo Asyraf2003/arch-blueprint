@@ -37,16 +37,36 @@ class WirelessDiscovery(unittest.TestCase):
                 patch.object(module['subprocess'],'run',return_value=CompletedProcess([],0,raw,'')) as invoke:
             self.assertEqual(module['avahi_mdns'](),['192.168.11.45:35771'])
         self.assertEqual(invoke.call_args.args[0],
-                         ['avahi-browse','-r','-p','-t','-4','_adb-tls-connect._tcp'])
+                         ['avahi-browse','-r','-p','-t','_adb-tls-connect._tcp'])
 
-    def test_avahi_missing_or_timeout_does_not_crash_discovery(self):
+    def test_avahi_provider_failure_is_not_confused_with_empty_adb_service_list(self):
         with patch.object(module['shutil'],'which',return_value=None), \
                 patch.object(module['subprocess'],'run') as invoke:
-            self.assertEqual(module['avahi_mdns'](),[])
+            with self.assertRaisesRegex(module['Unavailable'],'AVAHI_PROVIDER_MISSING'):
+                module['avahi_mdns']()
         invoke.assert_not_called()
         with patch.object(module['shutil'],'which',return_value='/usr/bin/avahi-browse'), \
                 patch.object(module['subprocess'],'run',side_effect=TimeoutExpired('avahi-browse',4)):
+            with self.assertRaisesRegex(module['Unavailable'],'AVAHI_PROVIDER_TIMEOUT'):
+                module['avahi_mdns']()
+        with patch.object(module['shutil'],'which',return_value='/usr/bin/avahi-browse'), \
+                patch.object(module['subprocess'],'run',return_value=CompletedProcess([],1,'',"avahi-browse: invalid option -- '4'")):
+            with self.assertRaisesRegex(module['Unavailable'],'AVAHI_PROVIDER_ERROR.*invalid option'):
+                module['avahi_mdns']()
+        with patch.object(module['shutil'],'which',return_value='/usr/bin/avahi-browse'), \
+                patch.object(module['subprocess'],'run',return_value=CompletedProcess([],0,'','')):
             self.assertEqual(module['avahi_mdns'](),[])
+
+    def test_provider_failure_diagnosis_preserves_kde_identity_and_avoids_wrong_adb_claim(self):
+        providers,attempts,saved,_=self.resolve('',authorized=False)
+        providers['avahi_mdns']=lambda: (_ for _ in ()).throw(
+            module['Unavailable']('AVAHI_PROVIDER_ERROR: invalid option'))
+        with patch.dict(select.__globals__,providers):
+            with self.assertRaisesRegex(module['Unavailable'],
+                                        'KDE_ADB_PROVIDER_FAILED.*AVAHI_PROVIDER_ERROR'):
+                select(timeout=0,clock=lambda:0)
+        self.assertEqual(attempts,['192.168.2.7:5555'])
+        self.assertEqual(saved,[])
 
     def test_empty_adb_mdns_uses_avahi_but_only_bound_kde_ip_and_adb_tls(self):
         providers,attempts,saved,_=self.resolve('',authorized=True)
