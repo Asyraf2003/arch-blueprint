@@ -407,6 +407,127 @@ def avahi_mdns():
     return list(dict.fromkeys(found))
 
 
+_ADB_TLS = '._adb-tls-connect._tcp'
+
+
+def adb_serial_token(name):
+    """Stable device token inside Android's 'adb-<serial>-<suffix>' mDNS name."""
+    match = re.fullmatch(r'adb-([A-Za-z0-9._-]{4,64})-[A-Za-z0-9]{6}'
+                         + re.escape(_ADB_TLS) + r'\.?', name)
+    return match[1] if match else None
+
+
+def read_adb_serial():
+    value = read_config().get('adb_serial')
+    if value is None:
+        return None
+    if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9._-]{4,64}', value):
+        raise Unavailable('ADB serial tersimpan invalid; jalankan hp-wireless bind-adb.')
+    return value
+
+
+def save_adb_serial(token):
+    if not re.fullmatch(r'[A-Za-z0-9._-]{4,64}', token):
+        raise Unavailable('ADB serial token invalid.')
+    path = config_file()
+    folder = path.parent
+    for candidate in (folder.parent, folder, path):
+        if candidate.is_symlink() or (candidate.exists() and candidate.stat().st_uid != os.getuid()):
+            raise Unavailable('config path tidak aman; tidak menyimpan ADB serial.')
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if path.exists() and path.stat().st_mode & 0o077:
+        raise Unavailable('konfigurasi memiliki permission tidak privat.')
+    data = read_config()
+    data.update({'version': 2, 'adb_serial': token})
+    fd, temp = tempfile.mkstemp(prefix='.hp-wireless.', dir=folder)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, 'w') as stream:
+            json.dump(data, stream)
+            stream.write('\n')
+        os.replace(temp, path)
+    finally:
+        Path(temp).unlink(missing_ok=True)
+
+
+def advertised_instances():
+    """(instance, IPv4:port) from ADB mDNS and Avahi. Best effort; a hint only."""
+    rows = []
+    try:
+        for line in run_adb('mdns', 'services').splitlines():
+            parts = line.split()
+            if len(parts) >= 3 and parts[1] == '_adb-tls-connect._tcp' and endpoint(parts[2]):
+                rows.append((parts[0], parts[2]))
+    except Unavailable:
+        pass
+    if shutil.which('avahi-browse'):
+        try:
+            result = subprocess.run(
+                ['avahi-browse', '-r', '-p', '-t', '_adb-tls-connect._tcp'],
+                capture_output=True, text=True, timeout=4)
+            if result.returncode == 0:
+                for line in result.stdout.splitlines():
+                    parts = line.split(';')
+                    if (len(parts) >= 9 and parts[0] == '=' and parts[2] == 'IPv4'
+                            and parts[4] == '_adb-tls-connect._tcp'
+                            and endpoint(parts[7] + ':' + parts[8])):
+                        rows.append((parts[3], parts[7] + ':' + parts[8]))
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return list(dict.fromkeys(rows))
+
+
+def bound_adb_target():
+    """Identity fallback when KDE's LAN address is not the phone's ADB address.
+
+    Active only after `hp-wireless bind-adb`. A candidate is accepted only when
+    its mDNS instance carries the bound ADB serial AND ADB's own TLS
+    authorization reports state 'device'. Never pairs, scans or adopts another
+    serial.
+    """
+    token = read_adb_serial()
+    if not token:
+        return None
+    for instance, address in advertised_instances():
+        if adb_serial_token(instance + _ADB_TLS) == token and connected(address):
+            try:
+                save_endpoint(address)
+            except Unavailable:
+                pass
+            return address
+    try:
+        for serial in devices(run_adb('devices', '-l')):
+            if (adb_serial_token(serial) == token
+                    and run_adb('-s', serial, 'get-state').strip() == 'device'):
+                return serial
+    except Unavailable:
+        pass
+    return None
+
+
+def bind_adb(expected=None):
+    """Operator-bind the phone's stable ADB serial from an authorized transport."""
+    root = secure_root(create=False)
+    if root.exists() and ready(read(root)):
+        raise Unavailable('mirroring Copilot+H sedang ON; matikan sebelum bind-adb.')
+    found = {}
+    for serial in devices(run_adb('devices', '-l')):
+        token = adb_serial_token(serial)
+        if token and (expected is None or token == expected) \
+                and run_adb('-s', serial, 'get-state').strip() == 'device':
+            found[token] = serial
+    if len(found) != 1:
+        raise Unavailable('ADB_BIND_AMBIGUOUS: butuh tepat satu HP wireless terotorisasi '
+                          '(adb-<serial>-xxxxxx di adb devices -l); ditemukan '
+                          + str(len(found)) + '.')
+    token = next(iter(found))
+    save_adb_serial(token)
+    if read_adb_serial() != token:
+        raise Unavailable('penyimpanan ADB serial gagal.')
+    print('ADB_SERIAL_BIND=VERIFIED')
+    print('ANDROID_DISCOVERY=KDE_PRESENCE+ADB_SERIAL')
+
+
 def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic):
     """Bounded discovery: starting an ADB server and mDNS browse is asynchronous.
 
@@ -444,6 +565,11 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
         # Discovery and ADB authentication are separate stages. Do not spend
         # the entire ADB/mDNS budget waiting for KDE to reconnect.
         deadline = clock() + timeout
+        # Identity fallback: KDE's LAN address can differ from the phone's ADB
+        # address (NAT/proxy AP). Inert until `hp-wireless bind-adb` was run.
+        bound = bound_adb_target()
+        if bound:
+            return bound
         port = configured.rsplit(':', 1)[1] if configured else '5555'
         candidate = address + ':' + port
         if connected(candidate):
@@ -672,6 +798,9 @@ def main(args):
         return
     if len(args) == 2 and args[0] == 'adopt':
         adopt(args[1])
+        return
+    if args and args[0] == 'bind-adb' and len(args) <= 2:
+        bind_adb(args[1] if len(args) == 2 else None)
         return
     if args == ['setup']:
         setup()
