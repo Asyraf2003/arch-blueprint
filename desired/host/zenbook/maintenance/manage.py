@@ -581,23 +581,78 @@ def changed_files():
     return paths
 
 
-def synchronize():
-    if git('branch', '--show-current').stdout.strip() != 'main':
-        raise Refused('maintenance requires canonical main; feature checkout was left unchanged')
+@contextmanager
+def publication_workspace():
+    """Use a persistent detached main worktree; never checkout/reset the live tree."""
+    global REPO, CAPTURE_LINK_REPO
+    active = REPO
+    if git('branch', '--show-current').stdout.strip() == 'main':
+        yield True
+        return
+
+    git('fetch', 'origin', 'main', timeout=120)
+    shadow = STATE / 'publication-main'
+    if shadow.is_symlink() or (shadow.exists() and not shadow.is_dir()):
+        raise Refused('unsafe canonical publication worktree path: ' + str(shadow))
+    if not shadow.exists():
+        shadow.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        git('worktree', 'add', '--detach', str(shadow), 'origin/main', timeout=120)
+    def in_shadow(*args, **kw):
+        return run(['git', '-C', shadow, *args], **kw)
+    common_active = git('rev-parse', '--path-format=absolute', '--git-common-dir').stdout.strip()
+    common_shadow = in_shadow('rev-parse', '--path-format=absolute', '--git-common-dir').stdout.strip()
+    if Path(common_active).resolve() != Path(common_shadow).resolve():
+        raise Refused('publication workspace belongs to another Git repository')
+    if in_shadow('symbolic-ref', '-q', 'HEAD', check=False).returncode == 0:
+        raise Refused('publication worktree must remain detached; preserve its commits for review')
+    if in_shadow('diff', '--cached', '--name-only').stdout.strip():
+        raise Refused('publication worktree has a staged index; review before continuing')
+    head = in_shadow('rev-parse', 'HEAD').stdout.strip()
+    remote = git('rev-parse', 'origin/main').stdout.strip()
+    if head != remote:
+        remote_ancestor = in_shadow('merge-base', '--is-ancestor', remote, head, check=False).returncode == 0
+        head_ancestor = in_shadow('merge-base', '--is-ancestor', head, remote, check=False).returncode == 0
+        if head_ancestor:
+            if in_shadow('status', '--porcelain').stdout.strip():
+                raise Refused('canonical main advanced while publication worktree has pending files; review ' + str(shadow))
+            in_shadow('merge', '--ff-only', 'origin/main')
+        elif not remote_ancestor:
+            raise Refused('canonical main and pending publication commits diverged; review ' + str(shadow))
+        # Pending commits ahead of origin/main are resumed by the publisher.
+    REPO, CAPTURE_LINK_REPO = shadow, active
+    try:
+        print('BLUEPRINT_PUBLICATION=ISOLATED_MAIN_WORKTREE ' + str(shadow))
+        yield False
+    finally:
+        REPO, CAPTURE_LINK_REPO = active, None
+
+
+def _publish_current(*, deploy=True):
     if git('diff', '--cached', '--name-only').stdout.strip():
         raise Refused('review the existing Git index before one-file publication')
-    capture_live()
+    captured = capture_live()
     coverage = capture_native_state()
     paths = changed_files()
-    # Native configuration may intentionally contain whitespace significant to
-    # its owner. Syntax validation applies; Git whitespace style is not an intent gate.
-    # Inspect the remote before committing; never reset, rebase or force-push.
+    # When an active feature's linked file and remote main have both changed,
+    # automatic publication would silently overwrite reviewed main intent.
+    if CAPTURE_LINK_REPO is not None:
+        base = run(['git', '-C', CAPTURE_LINK_REPO, 'merge-base', 'HEAD', 'origin/main']).stdout.strip()
+        advanced = set(run(['git', '-C', CAPTURE_LINK_REPO, 'diff', '--name-only',
+                            base, 'origin/main']).stdout.splitlines())
+        collisions = [path for path in paths if path in advanced and path in captured
+                      and Path(captured[path]).is_symlink()
+                      and Path(captured[path]).resolve() == (CAPTURE_LINK_REPO / path).resolve()]
+        if collisions:
+            raise Refused('main also changed active linked files; review before publishing: ' +
+                          ', '.join(collisions))
+    # Native configuration may intentionally contain significant whitespace.
+    # Never reset, rebase, force-push or merge a feature branch into main.
     git('fetch', 'origin', 'main', timeout=120)
     before = git('rev-parse', 'HEAD').stdout.strip()
     remote = git('rev-parse', 'origin/main').stdout.strip()
     remote_is_ancestor = git('merge-base', '--is-ancestor', remote, before, check=False).returncode == 0
     if before != remote and paths and not remote_is_ancestor:
-        raise Refused('remote advanced with local changes; merge/review before update pc')
+        raise Refused('remote advanced with local changes; review before update pc')
     if before != remote:
         if remote_is_ancestor:
             for pending in git('rev-list', '--reverse', remote + '..HEAD').stdout.splitlines():
@@ -611,8 +666,19 @@ def synchronize():
         git('push', 'origin', 'HEAD:main', timeout=120)
         print('PUSHED=' + path, flush=True)
     git('push', 'origin', 'HEAD:main', timeout=120)
-    deploy_links()
+    if deploy:
+        deploy_links()
+    else:
+        print('LIVE_LINKS=PRESERVED active checkout unchanged')
     return coverage
+
+
+def synchronize():
+    global LAST_PUBLICATION_REPO
+    with publication_workspace() as deploy:
+        coverage = _publish_current(deploy=deploy)
+        LAST_PUBLICATION_REPO = REPO
+        return coverage
 
 
 def recovery_module():
