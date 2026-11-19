@@ -781,9 +781,17 @@ def _publish_current(*, deploy=True):
         raise Refused('remote advanced with local changes; review before update pc')
     if before != remote:
         if remote_is_ancestor:
+            current_remote = remote
             for pending in git('rev-list', '--reverse', remote + '..HEAD').stdout.splitlines():
+                # A divergent-history merge can contain old local commits
+                # that are not individually fast-forwardable from main.
+                # Publish their merge descendant instead, preserving all parents.
+                if git('merge-base', '--is-ancestor', current_remote, pending,
+                       check=False).returncode != 0:
+                    continue
                 git('push', 'origin', pending + ':main', timeout=120)
                 _acknowledge_main(pending)
+                current_remote = pending
         else:
             git('merge', '--ff-only', 'origin/main')
     for path in paths:
