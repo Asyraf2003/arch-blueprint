@@ -230,16 +230,24 @@ def worker(root, token):
 
 
 def usage():
-    print('hp on/off : tampilkan/kendalikan Android lewat USB; bawaan OFF\n'
-          'Contoh: hp on. Izinkan USB debugging pada HP, satu HP USB saja.\n'
-          'hp off atau tutup jendela: berhenti. Audio tetap di HP.\n'
-          'hp hub: pairing, notifikasi, clipboard, transfer dan plugin KDE Connect.\n'
-          'hp sms: buka aplikasi SMS; pengiriman tetap tindakan pengguna.\n'
-          'Internet: USB tethering dari HP, atau hotspot on/off untuk berbagi dari Arch.\n'
-          'Tanpa argumen: keadaan dan petunjuk; tidak mengakses HP.')
-
+    print('hp [on|off] : tampilkan/kendalikan HP Android melalui USB; bawaan OFF\n'
+          'hp wireless {status|on|off|toggle|setup}: mirroring layar HP via Wi-Fi.\n'
+          'Copilot + H: hanya toggle mirroring Wi-Fi; tidak mengubah KDE background.\n'
+          'hp kde {status|on|off}: kontrol KDE Connect background (clipboard/notifikasi/file).\n'
+          'KDE OFF: daemon berhenti dan tidak auto-start; pairing tetap disimpan.\n'
+          'KDE ON: layanan background siap; tidak menampilkan layar HP.\n'
+          'hp hub: buka pengelola KDE Connect untuk pairing dan plugin.\n'
+          'hp sms: buka pengelola SMS; pengiriman manual.\n'
+          'Jika KDE_NOT_REACHABLE: cek jaringan HP-PC, KDE Connect Android, lalu hp hub.\n'
+          'Internet: USB tethering di HP atau hotspot on/off pada Arch.\n'
+          'Tanpa argumen: status mirroring USB dan daftar bantuan.')
 
 def run(args):
+    if args in (['--help'], ['-h'], ['help']):
+        usage(); return 0
+    if args and args[0] in ('kde', 'wireless'):
+        helper = Path(__file__).resolve().with_name('hp-kde' if args[0] == 'kde' else 'hp-wireless')
+        return subprocess.run([sys.executable, str(helper), *args[1:]], check=False).returncode
     if args in (['hub'], ['sms']):
         provider = 'kdeconnect-app' if args == ['hub'] else 'kdeconnect-sms'
         if not shutil.which(provider): raise Unavailable('KDE Connect belum tersedia dari Blueprint.')
