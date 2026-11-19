@@ -156,7 +156,9 @@ class IsolatedMainPublication(unittest.TestCase):
         self.assertEqual(git(self.repo, 'show', 'origin/main:' + WIFI),
                          '#!/usr/bin/env bash\necho next')
         commits = git(shadow, 'rev-list', pending + '..HEAD').splitlines()
-        self.assertEqual(len(commits), 1)
+        # The pending documentation is superseded by the PC's working copy,
+        # and the newer Wi-Fi change is published as its own commit.
+        self.assertEqual(len(commits), 2)
         self.assertEqual(git(shadow, 'rev-parse', 'HEAD'),
                          git(self.repo, 'ls-remote', 'origin', 'refs/heads/main').split()[0])
 
