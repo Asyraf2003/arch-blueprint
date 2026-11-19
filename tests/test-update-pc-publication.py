@@ -106,7 +106,7 @@ class IsolatedMainPublication(unittest.TestCase):
 
     def test_unlinked_feature_docs_are_not_merged_into_main(self):
         self.make_feature_change()
-        (self.repo / 'docs').mkdir()
+        (self.repo / 'docs').mkdir(exist_ok=True)
         (self.repo / 'docs/feature.md').write_text('draft feature\n')
         git(self.repo, 'add', 'docs/feature.md')
         git(self.repo, 'commit', '-qm', 'unrelated feature documentation')
