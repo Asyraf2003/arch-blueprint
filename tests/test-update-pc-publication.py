@@ -43,6 +43,8 @@ class IsolatedMainPublication(unittest.TestCase):
         (self.repo / WIFI).chmod(0o755)
         (self.repo / AUDIO).parent.mkdir(parents=True)
         (self.repo / AUDIO).write_text('{"audio": "stable"}\n')
+        (self.repo / 'docs').mkdir()
+        (self.repo / 'docs/shared.md').write_text('shared original\n')
         git(self.repo, 'add', '.')
         git(self.repo, 'commit', '-qm', 'main baseline')
         git(self.repo, 'remote', 'add', 'origin', str(self.remote))
@@ -132,7 +134,7 @@ class IsolatedMainPublication(unittest.TestCase):
 
     def test_remote_advance_on_unrelated_path_fast_forwards_shadow(self):
         self.make_feature_change()
-        self.push_main_change(AUDIO, '{"audio": "new-main"}\n')
+        self.push_main_change('docs/shared.md', 'remote documentation\n')
         self.assertEqual(m.synchronize(), [])
         self.assertEqual(git(self.repo, 'show', 'origin/main:' + WIFI),
                          '#!/usr/bin/env bash\necho feature')
@@ -142,8 +144,8 @@ class IsolatedMainPublication(unittest.TestCase):
         self.assertEqual(m.synchronize(), [])
         shadow = m.STATE / 'publication-main'
         prior_main = git(self.repo, 'ls-remote', 'origin', 'refs/heads/main').split()[0]
-        (shadow / AUDIO).write_text('{"audio": "unpublished"}\n')
-        git(shadow, 'add', AUDIO)
+        (shadow / 'docs/shared.md').write_text('unpublished documentation\n')
+        git(shadow, 'add', 'docs/shared.md')
         git(shadow, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
             'commit', '-qm', 'unpublished file')
         pending = git(shadow, 'rev-parse', 'HEAD')
