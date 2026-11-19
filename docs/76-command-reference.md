@@ -9,10 +9,10 @@ fiturnya. Super dan Copilot mengikuti tulisan/logo di keyboard laptop.
 
 | Bantuan | Pemakaian dan hasil |
 | --- | --- |
-| `update pc --help` | `update pc` menangkap konfigurasi terdaftar, push per file ke main, memperbarui paket melalui yay, memverifikasi owner native, lalu menangkap versi baru. `--check` memeriksa repo/link; `--git-only` menangkap tanpa upgrade; `--features-only` menyegarkan fitur aktif dan keyboard. |
+| `update pc --help` | `update pc` menangkap konfigurasi live yang aman, menerbitkannya per file ke main, memperbarui paket melalui yay, memverifikasi owner native, lalu menangkap versi baru. PC aktif adalah sumber intent: termasuk eksperimen, docs, tests, perubahan staged/unstaged dan file baru yang aman untuk Git. Saat checkout bukan main, worktree publikasi terpisah menyimpan histori kedua sisi, otomatis menggabungkan histori main yang divergen tanpa force-push, kemudian menjadikan state PC sebagai versi terbaru. Workspace live dan symlink tetap utuh. Secret, credential, cache dan runtime dikecualikan. Setelah yay, symlink tuning yang sudah terverifikasi sebelum upgrade dipulihkan jika tertimpa, dengan backup bytes lama di state; file paket di /usr tetap milik pacman, gunakan wrapper/drop-in/adapter native daripada mengubah paket langsung. `--check` memeriksa repo/link; `--git-only` menangkap tanpa upgrade; `--features-only` menyegarkan fitur aktif dan keyboard. |
 | `info pc --help` | `info pc` membuka ringkasan baterai/RAM/disk, lalu data teknis. `--features` menambah status fitur; `--full` menambah semua paket; `--json` mengekspor data. Hanya membaca; daftar update mengikuti database lokal terakhir. |
 | `clean pc --help` | `--preview` memperlihatkan cakupan; `clean pc` meminta konfirmasi; `--yes` menerapkan tanpa pertanyaan. Ringkasan akhir menunjukkan sebelum/sesudah, selisih dan alasan sisa besar disimpan. |
-| `pc help` | `pc` membaca mode. `pc ai` memilih AI; `pc ai off` memilih Default. Super + Copilot berganti mode. MYPC tetap berjalan pada kedua mode sesuai keputusan operator. |
+| `pc help` | `pc` membaca mode. `pc ai` memilih AI; `pc ai off` memilih Default. Super + Copilot berganti mode. MYPC tetap berjalan pada kedua mode. `pc wifi/sync/vault {status\|on\|off}` mengendalikan Wi-Fi, jadwal MYPC, dan backup Vaultwarden, bukan container Vaultwarden. Pergantian mode mengembalikan kebijakan sync/backup mode, tanpa override manual permanen. |
 | `pc-health help` | `pc-health` membaca kesehatan; `--features` menampilkan status fitur. Fitur belum tersedia tetap dilaporkan sebagai gap. |
 
 `clean pc` adalah pembersihan manual saat dibutuhkan. Cakupannya cache aplikasi,
@@ -51,13 +51,15 @@ sudah teruji. Lihat catatan penerimaan pada [CURRENT_STATE](../CURRENT_STATE.md)
 
 | Bantuan | Pemakaian dan hasil |
 | --- | --- |
-| `wifi help` | `wifi list`, lalu `wifi connect "Nama WiFi"` untuk dimintai password secara privat. `saved` melihat profil; `disconnect` melepas koneksi; `on/off` mengatur radio. `portal open/skip` menangani halaman login jaringan. `forget "Profil"` sengaja melupakan profil/login Wi-Fi; `pass "Profil"` menampilkan password tersimpan. |
+| `wifi help` | `wifi list`, lalu `wifi connect "Nama WiFi"` untuk dimintai password secara privat. Beberapa AP dengan SSID sama adalah normal: NetworkManager dapat memilih AP dan roaming otomatis melalui satu profil. Jika ada beberapa saved profile/kredensial berbeda untuk SSID yang sama, gunakan `wifi connect --uuid UUID` untuk memilih profil secara tegas. `wifi connect "Nama WiFi" --bssid MAC` atau `wifi connect --uuid UUID --bssid MAC` hanya diperlukan untuk memilih radio tertentu; `wifi connect MAC` juga didukung. Jangan pin BSSID permanen untuk jaringan multi-AP yang memang perlu roaming. Password sebagai argumen lama tetap kompatibel tetapi tidak dianjurkan. `saved` melihat profil; `disconnect` melepas koneksi; `on/off` mengatur radio. `portal open/skip` menangani halaman login jaringan. `forget "Profil"` sengaja melupakan profil/login Wi-Fi; `pass "Profil"` menampilkan password tersimpan. |
 | `bt help` | Headset baru: `bt on`, `bt scan 15`, lalu `bt pair MAC`, `bt trust MAC`, `bt connect MAC`. Ganti MAC dengan alamat dari daftar. Headset lama: `bt paired`, `bt connect MAC`. `disconnect` melepas; `remove` melupakan pairing. AZ15 mengikuti alur headset Bluetooth biasa. |
 | `hotspot help` | `hotspot setup` menyimpan nama/password/band tanpa menyala. `hotspot on` menyalakan; Enter mempertahankan nilai lama. `hotspot status` membaca; `hotspot off` mematikan. Tanpa argumen di terminal membuka setup. Copilot + J memakai pengaturan tersimpan. Internet klien bergantung uplink PC. |
 | `vpn help` | `vpn on/off/status/toggle` menggunakan profil WireGuard `proton-wg` yang sudah disediakan di NetworkManager. Tidak membuat profil atau kunci baru. |
 | `ds help` | `ds on/off` mengontrol jadwal MYPC; `ds now` menjalankan sync normal; `ds status` membaca timer/pekerjaan. Copilot + G mengubah jadwal. Pertahankan identitas folder dan history; jangan resync/reset sembarang. |
 
-Rincian: [MYPC](16-drive-sync-reconstruction.md), [jaringan](61-network-baseline.md),
+**Google Drive:** `ds help` menjelaskan MYPC; `ds on/off/status` mengendalikan jadwal sync. **Vaultwarden:** `pc vault status/on/off` mengendalikan backup terenkripsi otomatis, bukan container Vaultwarden. **HP:** `hp help` menampilkan seluruh kontrol USB, KDE background, Wi-Fi mirroring, dan pairing. `hp kde off` memblokir autostart XDG dan aktivasi D-Bus KDE Connect (override private milik pengguna) serta menghentikan daemon; `hp kde on` memulihkan layanan tanpa membuka layar. Pergantian mode PC mengaktifkan kembali KDE background dan menerapkan kebijakan backup/sync mode. Perintah tidak menghapus pairing atau data Vaultwarden.
+
+**Kontrol native tambahan:** `pc wifi off` menolak memutus Wi-Fi jika job MYPC atau backup Vaultwarden sedang aktif; `pc sync off` menghentikan trigger baru tetapi membiarkan job yang sedang berjalan selesai; `pc vault off` menonaktifkan backup otomatis, tanpa mematikan server/container dan tanpa menghentikan job backup yang masih aktif. Untuk mengembalikan, gunakan `pc wifi on`, `pc sync on`, dan `pc vault on`. `pc ai off` tetap mempertahankan konektivitas normal. `Copilot + H` hanya mengontrol mirroring, bukan service KDE Connect background.\n\nRincian: [MYPC](16-drive-sync-reconstruction.md), [jaringan](61-network-baseline.md),
 [VPN](63-vpn-baseline.md). Password/QR/kunci tidak perlu ditempel ke laporan.
 
 ## Layar dan daya
@@ -84,12 +86,15 @@ kernel aktif setelah reboot yang Anda pilih; `update pc` tidak memaksa reboot.
 
 | Bantuan | Pemakaian dan hasil |
 | --- | --- |
-| `hp help` | `hp on/off` mengontrol layar HP melalui USB; izinkan USB debugging pada HP. |
-| `hp-wireless help` | `status/on/off/toggle` mengontrol layar HP Wi-Fi; `setup` menyiapkan pasangan. Copilot + H memakai koneksi ini. HP perlu reachable dan Wireless debugging diizinkan pada jaringan saat ini; mDNS mengikuti alamat/port pasangan. |
+| `hp help` | **Satu pintu ekosistem HP:** `hp on/off` mirroring USB; `hp wireless status/on/off/toggle/setup` mirroring Wi-Fi; `hp kde status/on/off` mengendalikan KDE Connect background untuk notifikasi/clipboard/file tanpa membuka layar; `hp hub` untuk pairing dan plugin; `hp sms` untuk aplikasi SMS. Copilot + H hanya mengubah mirroring Wi-Fi. |
+| `hp-wireless help` | Bantuan provider mirroring internal yang juga dapat diakses melalui `hp wireless ...`; endpoint ADB tervalidasi dan ID KDE terikat, bukan kontrol background sync. Untuk `KDE_NOT_REACHABLE`, periksa jaringan yang sama, aplikasi KDE Connect aktif di HP, serta `hp kde status`; jangan melepas pairing atau menggunakan endpoint lama tanpa verifikasi identitas. |
 | `cast help` | `cast on/off` membuka/menghentikan pilihan layar nirkabel. Kemampuan receiver dan jaringan tetap menentukan koneksi. |
 | `kirim help` | `kirim ~/downloads/contoh.pdf` menyajikan satu file lewat QR/HTTP lokal ke browser HP. Gunakan Wi-Fi pribadi yang sama; Ctrl+C membatalkan. |
 | `terima help` | `terima ~/downloads` menerima file HP ke subfolder baru dalam folder yang sudah ada. Buka QR laptop pada HP lalu pilih berkas. |
 | `ocr help` | `ocr layar` memilih area; `ocr path/gambar.png` membaca gambar, hasil ke clipboard. Provider screenshot yang belum tersedia tetap dilaporkan sebagai gap; help tidak memasangnya diam-diam. |
+
+Riwayat evidence, batasan jaringan Android, dan pengujian KDE Connect/`Copilot + H`:
+[KDE Connect lifecycle 2026-11-17](77-hp-kde-lifecycle-2026-11-17.md).
 
 ## Developer dan aplikasi
 
