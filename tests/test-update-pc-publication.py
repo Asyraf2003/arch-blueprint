@@ -233,5 +233,62 @@ class IsolatedMainPublication(unittest.TestCase):
         self.assertEqual(git(shadow, 'status', '--porcelain'), status)
 
 
+class TuningLinkRetention(unittest.TestCase):
+    """Simulate package upgrades modifying a proven managed user override."""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        self.repo = base / 'repo'
+        self.repo.mkdir()
+        self.state = base / 'state'
+        self.source = self.repo / WIFI
+        self.source.parent.mkdir(parents=True)
+        self.source.write_text('#!/usr/bin/env bash\necho tuned\n')
+        self.source.chmod(0o755)
+        self.live = base / 'home/bin/wifi'
+        self.live.parent.mkdir(parents=True)
+        self.live.symlink_to(self.source)
+        self.mapping = {WIFI: str(self.live)}
+        patch.object(m, 'REPO', self.repo).start()
+        patch.object(m, 'STATE', self.state).start()
+        self.addCleanup(patch.stopall)
+
+    def test_overwritten_tuning_is_relinked_and_original_is_backed_up(self):
+        self.live.unlink()
+        self.live.write_text('package replaced this file\n')
+        m.retain_managed_links_after_packages(self.mapping)
+        self.assertTrue(self.live.is_symlink())
+        self.assertEqual(self.live.resolve(), self.source)
+        saved = list((self.state / 'update-link-overrides').glob('*/' + WIFI))
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(saved[0].read_text(), 'package replaced this file\n')
+
+    def test_missing_managed_symlink_is_recreated_after_package_upgrade(self):
+        self.live.unlink()
+        m.retain_managed_links_after_packages(self.mapping)
+        self.assertEqual(self.live.resolve(), self.source)
+
+    def test_managed_link_unchanged_is_idempotent(self):
+        m.retain_managed_links_after_packages(self.mapping)
+        self.assertFalse((self.state / 'update-link-overrides').exists())
+
+    def test_foreign_symlink_cannot_redirect_managed_restore(self):
+        other = self.repo.parent / 'other'
+        other.write_text('somebody else controls this\n')
+        self.live.unlink()
+        self.live.symlink_to(other)
+        with self.assertRaisesRegex(m.Refused, 'foreign symlink'):
+            m.retain_managed_links_after_packages(self.mapping)
+        self.assertEqual(self.live.resolve(), other)
+        self.assertFalse((self.state / 'update-link-overrides').exists())
+
+    def test_unmanaged_path_is_never_overwritten(self):
+        self.live.unlink()
+        self.live.write_text('operator scratch config\n')
+        m.retain_managed_links_after_packages({})
+        self.assertEqual(self.live.read_text(), 'operator scratch config\n')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
