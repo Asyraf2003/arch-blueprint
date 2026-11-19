@@ -1212,6 +1212,7 @@ def update(args):
     failures = []
     try:
         failures.extend(synchronize())
+        print('BLUEPRINT_SYNC=PASS published=' + str(LAST_PUBLICATION_REPO or REPO))
     except (Refused, OSError, subprocess.SubprocessError) as exc:
         print('BLUEPRINT_SYNC=PARTIAL: ' + str(exc), file=sys.stderr)
         failures.append('blueprint')
@@ -1249,6 +1250,7 @@ def update(args):
     # Capture the NEW versions and adapter changes after their native owners finish.
     try:
         failures.extend(synchronize())
+        print('POST_UPDATE_CAPTURE=PASS published=' + str(LAST_PUBLICATION_REPO or REPO))
     except (Refused, OSError, subprocess.SubprocessError) as exc:
         print('POST_UPDATE_CAPTURE=PARTIAL: ' + str(exc), file=sys.stderr)
         failures.append('post-update-capture')
