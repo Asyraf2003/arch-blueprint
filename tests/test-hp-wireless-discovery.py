@@ -164,6 +164,20 @@ class WirelessDiscovery(unittest.TestCase):
         self.assertEqual(attempts,['192.168.2.7:5555',target,target])
         self.assertEqual(saved,[target])
 
+    def test_known_authorized_port_retries_after_transient_adbd_startup_without_mdns(self):
+        providers,attempts,saved,_=self.resolve('',authorized=False)
+        now=[0.0]
+        def sleep(seconds): now[0]+=seconds
+        def connect(value):
+            attempts.append(value)
+            return value == '192.168.2.7:5555' and attempts.count(value)>=2
+        providers['connected']=connect
+        with patch.dict(select.__globals__,providers):
+            self.assertEqual(select(timeout=1.5,sleep=sleep,clock=lambda:now[0]),
+                             '192.168.2.7:5555')
+        self.assertEqual(attempts,['192.168.2.7:5555']*2)
+        self.assertEqual(saved,['192.168.2.7:5555'])
+
     def test_no_advertisement_is_misreported_neither_as_debugging_off_nor_as_kde_failure(self):
         providers,attempts,saved,_=self.resolve('',authorized=False)
         now=[0.0];checks=[]
@@ -176,7 +190,8 @@ class WirelessDiscovery(unittest.TestCase):
             with self.assertRaisesRegex(module['Unavailable'],'KDE_ADB_DISCOVERY_MISSING'):
                 select(timeout=1.0,sleep=sleep,clock=lambda:now[0])
         self.assertGreaterEqual(len(checks),2)
-        self.assertEqual(attempts,['192.168.2.7:5555'])
+        self.assertGreaterEqual(attempts.count('192.168.2.7:5555'),2)
+        self.assertTrue(all(x == '192.168.2.7:5555' for x in attempts))
         self.assertEqual(saved,[])
 
 
