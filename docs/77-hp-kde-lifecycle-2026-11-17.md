@@ -1,0 +1,69 @@
+# Zenbook ↔ POCO F6 KDE Connect / scrcpy lifecycle (2026-11-17)
+
+## Goal dan owner
+- CLI `hp kde on|off|status`: background KDE Connect untuk perangkat paired (clipboard, notifikasi, transfer). Tidak membuka mirroring.
+- `hp hub`: KDE Connect app/settings. `hp wireless ...`: kontrol mirroring via Wi-Fi. Copilot + H hanya toggle mirroring.
+- Login Openbox memulihkan KDE background ON; perubahan PC mode menerapkan kebijakan background ON tanpa override manual permanen.
+- **KDE pairing** dan **ADB pairing** berbeda; KDE reachable tidak mengaktifkan Android Wireless Debugging secara otomatis.
+- Jangan menggunakan endpoint ADB historical atau perangkat lain tanpa validasi KDE device ID yang sudah bound dan autentikasi ADB.
+
+## Evidence asli dari host (tidak dipalsukan)
+- Arch `kdeconnect 26.08.3-2`, `scrcpy 5.0.1-1`, `android-tools 37.0.0.p1-1`, `avahi 1:0.9rc5-2`.
+- KDE Connect paired ke POCO F6, namun `kdeconnect-cli -a` sempat melaporkan 0 perangkat. `--refresh` juga sempat 0.
+- Setelah intervensi, pada 21:13:49 proses `/usr/bin/kdeconnectd` PID 100503 aktif dan inode proses cocok dengan inode executable terpasang. TCP/UDP port 1716 listening, Avahi dan Bluetooth active, sistem firewalld/nftables/ufw inactive pada pemeriksaan sebelumnya.
+- Journal 21:15:03 `Error sending UDP packet: QAbstractSocket::NetworkError` berdekatan dengan perpindahan Wi-Fi. Pada 21:15:04 KDE log `new capabilities for "POCO F6"`, sehingga setidaknya satu sesi komunikasi terjadi; **belum** membuktikan sesi stabil, ADB paired, atau mirroring.
+- NetworkManager berganti koneksi/lease dalam satu menit: `172.18.20.69` (21:14) → `192.168.11.237` (21:15), pernah juga `172.30.20.37` di Wi-Fi lain. Endpoint ADB tersimpan `192.168.11.38` adalah historical, bukan bukti IP HP saat ini. Tanpa SSID/IP Android aktual, isolasi AP dan routing lintas VLAN tetap GAP.
+- Pada eksekusi awal `hp kde off`, guard `(proc/PID/exe).resolve() == /usr/bin/kdeconnectd` menolak proses. Ini dapat terjadi ketika file binary pacman diganti namun proses lama masih hidup dengan suffix kernel ` (deleted)`; **hipotesis** terhadap kejadian tersebut karena PID lama sudah hilang sebelum audit. Error guard yang terlalu rigid nyata sebagai bug, penyebab pastinya belum dibuktikan.
+- Ada log dbus-broker `Ignoring duplicate name ...` akibat override D-Bus milik user ketika OFF. Pada inspeksi berikutnya override pengguna tidak ada dan KDE daemon berjalan; jangan infer bahwa OFF berhasil.
+
+## Source verification
+- Tag KDE `v26.08.3`, `cli/kdeconnect-cli.cpp`: output reachability berformat `- Name: DEVICEID on IP via LAN (paired and reachable)`. Regex `kde_devices` saat ini sesuai format versi terpasang. Jangan mengganti parser hanya karena output upstream `master` mungkin berbeda.
+  https://github.com/KDE/kdeconnect-kde/blob/v26.08.3/cli/kdeconnect-cli.cpp
+- Arch package: system XDG autostart `/etc/xdg/autostart/org.kde.kdeconnect.daemon.desktop`, D-Bus activation `/usr/share/dbus-1/services/org.kde.kdeconnect.service`, executable native `/usr/bin/kdeconnectd`.
+  https://archlinux.org/packages/extra/x86_64/kdeconnect/files/
+- scrcpy official: Wi-Fi via Android 11+ Wireless Debugging memerlukan pairing/authorization dan port koneksi yang mungkin berubah. Tidak ada janji PC bisa memaksa Wireless Debugging aktif setelah HP restart.
+  https://github.com/Genymobile/scrcpy/blob/master/doc/connection.md
+
+## Implementasi kandidat PR #399
+1. `hp-kde` mengizinkan kernel-proven native executable `/usr/bin/kdeconnectd` atau `/usr/bin/kdeconnectd (deleted)` dan menolak path executable asing. Preflight identitas sebelum menulis mask XDG/D-Bus OFF. Terminate dengan PIDFD.
+2. `openbox/autostart` menjalankan `hp kde on` asynchronous pada login tanpa membuka jendela mirroring.
+3. `hp-wireless` mempertahankan validasi ID KDE + ADB, melakukan satu refresh KDE serta polling bounded bila HP belum reachable setelah perubahan jaringan; tidak fallback ke IP stale.
+4. Tes mock mencakup native deleted process, preflight, boot startup, retry discovery dan penolakan endpoint tak tepercaya.
+
+
+## Runtime proof 2026-11-17 (new)
+- Operator fast-forward branch from `6b9c41b` to `4bc6a9e` without touching unrelated audio modifications.
+- Native test suites: `tests/test-hp-kde-controls.py` **10 PASS** and `tests/test-hp-wireless-discovery.py` **7 PASS**.
+- Actual CLI `hp kde off` → `KDE_BACKGROUND=OFF`; `hp kde status` → OFF / pairing preserved.
+- Actual CLI `hp kde on` → `KDE_BACKGROUND=ON`; `hp kde status` → ON / pairing preserved.
+- Immediately after ON, `LC_ALL=C.UTF-8 kdeconnect-cli -a` → `0 devices found`. Therefore service lifecycle is **verified**, but Android↔PC reachability is **still not verified**. No justification to reset pairing, bypass device identity, or claim scrcpy works.
+- Next evidence needed from POCO F6 itself: current Wi-Fi SSID and local IPv4; KDE Connect Android paired/visible state. PC and phone should be on a network permitting peer-to-peer TCP/UDP communication; same SSID alone may not guarantee LAN reachability if AP isolation is enabled.
+
+## Runtime proof 2026-11-18: ADB mDNS gap independently isolated
+- KDE Connect lists bound POCO F6 as `192.168.11.45`, `paired and reachable`; Zenbook stays `192.168.11.237/24`.
+- ADB server `37.0.0p1` `mdns_enabled=true`, `mdns_backend=LIBADBMDNS`, yet `adb mdns services` prints an empty service list after reboot; `adb devices -l` empty.
+- On the same host/interface, `avahi-browse -rp _adb-tls-connect._tcp` **successfully resolves** `Android-4.local;192.168.11.45;35771`, including one IPv4 and one IPv6 listing. The `35771` port is the current connection port, **not** a pairing port.
+- Proven root of the recovery failure: `hp-wireless` previously used only `adb mdns services` after the saved ADB port changed. That discovery provider can return zero results even though Avahi (already running and installed) sees the current port.
+- Implementation: add one bounded `avahi-browse -r -p -t -4 _adb-tls-connect._tcp` lookup per Copilot+H discovery attempt; accept only IPv4 port advertised for KDE-verified IP, then require existing ADB TLS pairing and persist only after an authenticated connection. Do not unpair, scan ports, or assume Avahi output is trust.
+- Mock regressions cover real Avahi output, empty ADB mDNS fallback, IP mismatch rejection, ADB unpaired rejection, missing Avahi, and timeout.
+- **Pending physical proof:** user must update branch and verify `Copilot + H` works after restart while Android Wireless Debugging remains ON. Android may disable Wireless Debugging after reboot and no PC script can bypass that platform authorization.
+
+## Runtime verification: Avahi fallback after reboot (2026-11-18)
+- Operator fetched branch update `4bc6a9e..1e01f21` on Zenbook, without altering unrelated live audio changes.
+- `python3 -B tests/test-hp-wireless-discovery.py`: **11 tests PASS**.
+- With KDE paired/reachable and ADB's built-in mDNS empty, direct `hp wireless on` returned **`HP_WIRELESS=ON`**, without `setup` or new pairing.
+- This is a **real-host success proof** of Avahi-driven ADB endpoint recovery, not merely mocked unit coverage.
+- Still **pending**: cold boot of both Zenbook and POCO, verify Android Wireless Debugging remains enabled, then direct Copilot + H launch without manual setup. Android may require device-side consent after reboot; do not bypass or misrepresent that.
+- Still **pending**: PR promotion to `main` after acceptance and normal CI review.
+
+## Acceptance yang masih wajib
+- Ambil branch PR di Zenbook; tes `test-hp-kde-controls.py` dan `test-hp-wireless-discovery.py` harus PASS.
+- `hp kde off; hp kde status; hp kde on; hp kde status`: verifikasi daemon benar-benar OFF → ON, D-Bus mask pulih, pairing tetap tersimpan. Jangan unpair.
+- Dengan POCO di jaringan yang saling terjangkau dan Wireless Debugging aktif, `kdeconnect-cli -a` harus melihat device paired+reachable. `adb mdns services` dan ADB auth perlu dibuktikan aktual.
+- Copilot + H harus membuka → menutup → membuka lagi di sesi desktop, `hp hub` membuka pengaturan. Uji ulang setelah relogin/reboot untuk klaim autostart.
+- Jika PC dan HP berada di VLAN berbeda/AP isolation atau Android debugging OFF, PC tidak dapat secara aman mengarang koneksi. Laporkan kondisi jaringan/ADB yang sebenarnya sebagai external prerequisite.
+
+## CI di branch (sebagian belum GREEN)
+- Worktree & MYPC regressions sempat PASS. Tes simulasi bukan proof hardware.
+- Ephemeral guest failure sebelumnya: shell test mengasumsikan PATH tanpa inherited `/home/asyraf/.local/bin` (tidak diubah scope HP).
+- Bounded Wi-Fi SmartConnect test fixture missing canonical `scripts/setup-mypc-sync.sh` dalam temporary root (tidak diubah scope HP).
