@@ -653,6 +653,8 @@ def project_active_checkout():
     if CAPTURE_LINK_REPO is None:
         return
     active = CAPTURE_LINK_REPO
+    if run(['git', '-C', active, 'ls-files', '-u', '-z']).stdout:
+        raise Refused('active repository has unresolved merge conflicts; cannot determine PC intent')
     base = run(['git', '-C', active, 'merge-base', 'HEAD', 'origin/main']).stdout.strip()
     indexed = run(['git', '-C', active, 'ls-files', '-z', '--cached', '--others',
                    '--exclude-standard']).stdout
@@ -677,7 +679,7 @@ def project_active_checkout():
               stat.S_IMODE(source.stat().st_mode) != stat.S_IMODE(dest.stat().st_mode)):
             plan.append(('copy', relative))
     # Only local deletions that were actually present at the branch point.
-    deleted = run(['git', '-C', active, 'diff', '--name-only', '--diff-filter=D',
+    deleted = run(['git', '-C', active, 'diff', '--no-renames', '--name-only', '--diff-filter=D',
                    '-z', base, '--']).stdout
     for relative in sorted(set(p for p in deleted.split('\0') if p)):
         if not _allowed_publication_path(relative):
@@ -694,10 +696,10 @@ def project_active_checkout():
             else:
                 raise Refused('cannot remove non-file publication target: ' + relative)
             continue
-        dest.parent.mkdir(parents=True, exist_ok=True)
         if any(p.is_symlink() for p in (dest.parent, *dest.parent.parents)
                if p.is_relative_to(REPO)):
             raise Refused('symlinked publication parent: ' + relative)
+        dest.parent.mkdir(parents=True, exist_ok=True)
         tmp = dest.with_name('.' + dest.name + '.blueprint-publication')
         if tmp.exists() or tmp.is_symlink():
             raise Refused('pending publication temp file; review: ' + str(tmp))
