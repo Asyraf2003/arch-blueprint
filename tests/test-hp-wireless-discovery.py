@@ -164,6 +164,23 @@ class WirelessDiscovery(unittest.TestCase):
         self.assertEqual(attempts,['192.168.2.7:5555',target,target])
         self.assertEqual(saved,[target])
 
+    def test_lost_mdns_advertisement_retains_fresh_port_not_stale_fallback(self):
+        providers,attempts,saved,target=self.resolve('',authorized=False)
+        now=[0.0];reads=[0]
+        def sleep(seconds): now[0]+=seconds
+        def visible():
+            reads[0]+=1
+            return [target] if reads[0]==1 else []
+        def connect(value):
+            attempts.append(value)
+            return value==target and attempts.count(target)>=2
+        providers['avahi_mdns']=visible
+        providers['connected']=connect
+        with patch.dict(select.__globals__,providers):
+            self.assertEqual(select(timeout=1.5,sleep=sleep,clock=lambda:now[0]),target)
+        self.assertEqual(attempts,['192.168.2.7:5555',target,target])
+        self.assertEqual(saved,[target])
+
     def test_known_authorized_port_retries_after_transient_adbd_startup_without_mdns(self):
         providers,attempts,saved,_=self.resolve('',authorized=False)
         now=[0.0]
