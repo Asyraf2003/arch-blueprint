@@ -60,7 +60,7 @@ class WirelessDiscovery(unittest.TestCase):
         providers,attempts,saved,_=self.resolve('',authorized=False)
         providers['avahi_mdns']=lambda: ['192.168.2.7:45678']
         with patch.dict(select.__globals__,providers):
-            with self.assertRaisesRegex(module['Unavailable'],'tidak terotorisasi'):
+            with self.assertRaisesRegex(module['Unavailable'],'autentikasi/koneksi belum berhasil'):
                 select(timeout=0,clock=lambda:0)
         self.assertEqual(attempts,['192.168.2.7:5555','192.168.2.7:45678'])
         self.assertEqual(saved,[])
@@ -124,7 +124,7 @@ class WirelessDiscovery(unittest.TestCase):
     def test_other_phone_is_not_adopted(self):
         providers,attempts,saved,_=self.resolve('other _adb-tls-connect._tcp 192.168.2.8:45678\n')
         with patch.dict(select.__globals__,providers):
-            with self.assertRaisesRegex(module['Unavailable'],'KDE_ADB_UNAVAILABLE'):
+            with self.assertRaisesRegex(module['Unavailable'],'KDE_ADB_DISCOVERY_MISSING'):
                 select(timeout=0,clock=lambda:0)
         self.assertEqual(attempts,['192.168.2.7:5555']);self.assertEqual(saved,[])
 
@@ -134,6 +134,50 @@ class WirelessDiscovery(unittest.TestCase):
             with self.assertRaisesRegex(module['Unavailable'],'KDE_ADB_UNAVAILABLE'):
                 select(timeout=0,clock=lambda:0)
         self.assertIn(target,attempts);self.assertEqual(saved,[])
+
+
+    def test_late_avahi_advertisement_is_retried_without_new_pairing(self):
+        providers,attempts,saved,target=self.resolve('',authorized=True)
+        now=[0.0];calls=[]
+        def sleep(seconds): now[0]+=seconds
+        def avahi():
+            calls.append(now[0])
+            return [] if len(calls)<3 else [target]
+        providers['avahi_mdns']=avahi
+        with patch.dict(select.__globals__,providers):
+            self.assertEqual(select(timeout=1.5,sleep=sleep,clock=lambda:now[0]),target)
+        self.assertGreaterEqual(len(calls),3)
+        self.assertEqual(saved,[target])
+        self.assertEqual(attempts,['192.168.2.7:5555',target])
+
+    def test_adb_port_visible_before_transport_ready_is_retried(self):
+        providers,attempts,saved,target=self.resolve('',authorized=False)
+        now=[0.0]
+        def sleep(seconds): now[0]+=seconds
+        def connect(value):
+            attempts.append(value)
+            return value == target and attempts.count(target)>=2
+        providers['connected']=connect
+        providers['avahi_mdns']=lambda:[target]
+        with patch.dict(select.__globals__,providers):
+            self.assertEqual(select(timeout=2.5,sleep=sleep,clock=lambda:now[0]),target)
+        self.assertEqual(attempts,['192.168.2.7:5555',target,target])
+        self.assertEqual(saved,[target])
+
+    def test_no_advertisement_is_misreported_neither_as_debugging_off_nor_as_kde_failure(self):
+        providers,attempts,saved,_=self.resolve('',authorized=False)
+        now=[0.0];checks=[]
+        def sleep(seconds): now[0]+=seconds
+        def avahi():
+            checks.append(now[0])
+            return ['192.168.2.8:45678']  # Other device never becomes ours
+        providers['avahi_mdns']=avahi
+        with patch.dict(select.__globals__,providers):
+            with self.assertRaisesRegex(module['Unavailable'],'KDE_ADB_DISCOVERY_MISSING'):
+                select(timeout=1.0,sleep=sleep,clock=lambda:now[0])
+        self.assertGreaterEqual(len(checks),2)
+        self.assertEqual(attempts,['192.168.2.7:5555'])
+        self.assertEqual(saved,[])
 
 
 if __name__=='__main__': unittest.main(verbosity=2)
