@@ -222,6 +222,16 @@ class IsolatedMainPublication(unittest.TestCase):
         self.assertNotIn('.env', git(self.repo, 'ls-tree', '-r', '--name-only', 'origin/main'))
         self.assertIn('.env', git(self.repo, 'diff', '--cached', '--name-only'))
 
+    def test_already_committed_private_file_is_not_pushed_from_main(self):
+        git(self.repo, 'switch', 'main')
+        (self.repo / '.env').write_text('PASSWORD=private-already-committed\n')
+        git(self.repo, 'add', '.env')
+        git(self.repo, 'commit', '-qm', 'local private change must stay local')
+        remote = git(self.repo, 'ls-remote', 'origin', 'refs/heads/main').split()[0]
+        with self.assertRaisesRegex(m.Refused, 'pending main commit includes private'):
+            m.synchronize()
+        self.assertEqual(git(self.repo, 'ls-remote', 'origin', 'refs/heads/main').split()[0], remote)
+
     def test_external_source_symlink_refused_without_pushing(self):
         external = self.home / 'credentials.txt'
         external.write_text('not-for-git\n')
