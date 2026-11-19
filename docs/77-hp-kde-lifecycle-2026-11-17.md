@@ -67,3 +67,10 @@
 - Worktree & MYPC regressions sempat PASS. Tes simulasi bukan proof hardware.
 - Ephemeral guest failure sebelumnya: shell test mengasumsikan PATH tanpa inherited `/home/asyraf/.local/bin` (tidak diubah scope HP).
 - Bounded Wi-Fi SmartConnect test fixture missing canonical `scripts/setup-mypc-sync.sh` dalam temporary root (tidak diubah scope HP).
+
+## 19 November 2026: failure after Wireless Debugging already ON
+- Operator confirms Android Wireless Debugging is ON, and KDE Connect still communicates with POCO. Do not repeat device-side ON instruction as if it were unverified.
+- Fundamental boundary: KDE identity/reachability != adbd TLS availability. Android's `adbd` chooses a dynamic TLS port and announces `_adb-tls-connect._tcp` via mDNS, independent of KDE. The original adapter treated a single Avahi snapshot and the first failed TLS attempt as terminal. That is a known source-code false-negative even when a transient ADB service becomes reachable soon afterward.
+- Candidate fix on this branch: retry both mDNS providers within the existing bounded discovery window, retry the previously authenticated port on the *current KDE-identity-verified IP*, and retry a discovered but temporarily unready TLS endpoint after cooldown. Only ADB authorization permits connection; no guessing ports, KDE pairing reuse, cross-device fallback, ADB-server restart or Android-side trust mutation.
+- Failure classification now distinguishes a missing mDNS advertisement (`KDE_ADB_DISCOVERY_MISSING`) from TLS connection/authentication failure (`KDE_ADB_UNAVAILABLE`), rather than incorrectly saying Android debugging must be OFF.
+- Regression fixtures include delayed Avahi announcements, delayed adbd readiness, reuse of trusted historical port, and strict rejection of foreign IPs. **Still requires actual Zenbook/POCO runtime proof.** If both discovery providers remain empty with debugging ON, no PC-side retry can infer Android's randomly selected TCP port; diagnose Android adbd advertisement/network multicast or use a different explicitly authorized transport.
