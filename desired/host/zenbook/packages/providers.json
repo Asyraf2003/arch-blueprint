@@ -1,20 +1,20 @@
 {
   "antigravity": {
-    "captured_commit": "14e7f1c1ce5f012d563288cf514be98fbf66a932",
+    "captured_commit": "1616b1a50b5f4cedd3859bc15b328eb84e90cc35",
     "kind": "aur",
-    "observed_package_version": "2.32.1-1",
+    "observed_package_version": "2.33.0-1",
     "source": "https://aur.archlinux.org/antigravity.git"
   },
   "antigravity-cli": {
-    "captured_commit": "5c0e1be1cfbabb05037f11afc92186f07961c88f",
+    "captured_commit": "245f3478a80374572e6f13ca6d500030657955a7",
     "kind": "aur",
-    "observed_package_version": "1.5.9_4515810895593472-1",
+    "observed_package_version": "1.5.11_6132547114106880-1",
     "source": "https://aur.archlinux.org/antigravity-cli.git"
   },
   "brave-bin": {
-    "captured_commit": "e1ee9e0fafa3a8783745fa582570d0165cca04ad",
+    "captured_commit": "128276538cd98c41182dcdeb96f8bf6e17499ced",
     "kind": "aur",
-    "observed_package_version": "1:1.99.57-1",
+    "observed_package_version": "1:1.100.58-1",
     "source": "https://aur.archlinux.org/brave-bin.git"
   },
   "chatgpt-bin": {
