@@ -104,14 +104,14 @@ class IsolatedMainPublication(unittest.TestCase):
         self.assertEqual(git(self.repo, 'ls-remote', 'origin', 'refs/heads/main').split()[0],
                          git(m.LAST_PUBLICATION_REPO, 'rev-parse', 'HEAD'))
 
-    def test_unlinked_feature_docs_are_not_merged_into_main(self):
+    def test_feature_docs_and_experiments_are_published_to_main(self):
         self.make_feature_change()
         (self.repo / 'docs').mkdir(exist_ok=True)
         (self.repo / 'docs/feature.md').write_text('draft feature\n')
         git(self.repo, 'add', 'docs/feature.md')
         git(self.repo, 'commit', '-qm', 'unrelated feature documentation')
         self.assertEqual(m.synchronize(), [])
-        self.assertNotIn('docs/feature.md', git(self.repo, 'ls-tree', '-r', '--name-only', 'origin/main'))
+        self.assertEqual(git(self.repo, 'show', 'origin/main:docs/feature.md'), 'draft feature')
 
     def test_new_feature_linked_script_is_discovered_in_canonical_main(self):
         new = 'desired/host/zenbook/bin/operator-tool'
@@ -123,13 +123,14 @@ class IsolatedMainPublication(unittest.TestCase):
         self.assertIn('echo portable', git(self.repo, 'show', 'origin/main:' + new))
         self.assertEqual((self.home / 'bin/operator-tool').resolve(), source)
 
-    def test_remote_change_to_same_feature_script_fails_closed(self):
+    def test_pc_wins_remote_conflict_without_erasing_previous_main_history(self):
         self.make_feature_change()
-        remote_before = self.push_main_change()
-        with self.assertRaisesRegex(m.Refused, 'main also changed active linked files'):
-            m.synchronize()
-        self.assertEqual(git(self.repo, 'ls-remote', 'origin', 'refs/heads/main').split()[0],
-                         remote_before)
+        previous_main = self.push_main_change()
+        self.assertEqual(m.synchronize(), [])
+        self.assertEqual(git(self.repo, 'show', 'origin/main:' + WIFI),
+                         '#!/usr/bin/env bash\necho feature')
+        self.assertEqual(git(self.repo, 'merge-base', '--is-ancestor',
+                             previous_main, 'origin/main', check=False), '')
         self.assertEqual(git(self.repo, 'branch', '--show-current'), 'feat/test-worktree')
 
     def test_remote_advance_on_unrelated_path_fast_forwards_shadow(self):
@@ -159,7 +160,7 @@ class IsolatedMainPublication(unittest.TestCase):
         self.assertEqual(git(shadow, 'rev-parse', 'HEAD'),
                          git(self.repo, 'ls-remote', 'origin', 'refs/heads/main').split()[0])
 
-    def test_diverged_pending_commit_preserved_without_force_push(self):
+    def test_divergent_pending_and_remote_main_merge_without_force_push(self):
         self.make_feature_change()
         self.assertEqual(m.synchronize(), [])
         shadow = m.STATE / 'publication-main'
@@ -169,10 +170,54 @@ class IsolatedMainPublication(unittest.TestCase):
             'commit', '-qm', 'pending')
         pending = git(shadow, 'rev-parse', 'HEAD')
         remote = self.push_main_change(AUDIO, '{"audio": "remote"}\n')
-        with self.assertRaisesRegex(m.Refused, 'diverged'):
+        self.assertEqual(m.synchronize(), [])
+        self.assertEqual(git(self.repo, 'show', 'origin/main:' + AUDIO),
+                         '{"audio": "stable"}')
+        self.assertEqual(git(self.repo, 'merge-base', '--is-ancestor',
+                             pending, 'origin/main', check=False), '')
+        self.assertEqual(git(self.repo, 'merge-base', '--is-ancestor',
+                             remote, 'origin/main', check=False), '')
+        self.assertEqual(git(shadow, 'rev-parse', 'HEAD'),
+                         git(self.repo, 'ls-remote', 'origin', 'refs/heads/main').split()[0])
+
+    def test_dirty_experiment_root_file_and_staged_source_are_published(self):
+        (self.repo / 'experiments').mkdir()
+        (self.repo / 'experiments/custom.toml').write_text('tuning=true\n')
+        (self.repo / WIFI).write_text('#!/usr/bin/env bash\necho dirty\n')
+        git(self.repo, 'add', WIFI)
+        before = git(self.repo, 'status', '--porcelain')
+        self.assertEqual(m.synchronize(), [])
+        self.assertEqual(git(self.repo, 'status', '--porcelain'), before)
+        self.assertEqual(git(self.repo, 'show', 'origin/main:experiments/custom.toml'),
+                         'tuning=true')
+        self.assertIn('echo dirty', git(self.repo, 'show', 'origin/main:' + WIFI))
+
+    def test_committed_and_unstaged_pc_deletion_is_versioned(self):
+        (self.repo / 'docs/shared.md').unlink()
+        self.assertEqual(m.synchronize(), [])
+        self.assertNotIn('docs/shared.md', git(self.repo, 'ls-tree', '-r',
+                                              '--name-only', 'origin/main'))
+        self.assertIn('docs/shared.md', git(self.repo, 'ls-tree', '-r',
+                                             '--name-only', 'origin/main~1'))
+
+    def test_secret_and_runtime_untracked_files_are_excluded(self):
+        (self.repo / '.env').write_text('PROD_PASSWORD=never-upload\n')
+        (self.repo / 'secret.key').write_text('never-upload-key\n')
+        (self.repo / 'docs/note.md').write_text('Operator notes\n')
+        self.assertEqual(m.synchronize(), [])
+        all_files = git(self.repo, 'ls-tree', '-r', '--name-only', 'origin/main')
+        self.assertIn('docs/note.md', all_files)
+        self.assertNotIn('.env', all_files)
+        self.assertNotIn('secret.key', all_files)
+
+    def test_external_source_symlink_refused_without_pushing(self):
+        external = self.home / 'credentials.txt'
+        external.write_text('not-for-git\n')
+        (self.repo / 'docs/external.md').symlink_to(external)
+        before = git(self.repo, 'ls-remote', 'origin', 'refs/heads/main').split()[0]
+        with self.assertRaisesRegex(m.Refused, 'external symlink'):
             m.synchronize()
-        self.assertEqual(git(shadow, 'rev-parse', 'HEAD'), pending)
-        self.assertEqual(git(self.repo, 'ls-remote', 'origin', 'refs/heads/main').split()[0], remote)
+        self.assertEqual(git(self.repo, 'ls-remote', 'origin', 'refs/heads/main').split()[0], before)
 
     def test_staged_publication_index_is_not_overwritten(self):
         self.make_feature_change()
