@@ -11,7 +11,8 @@ wifi pass "PROFILE"
 Kontrol Wi-Fi melalui NetworkManager. pass menampilkan password tersimpan; jangan bagikan hasilnya.
 Tanpa argumen: status; list menampilkan jaringan sekitar; saved menampilkan profil tersimpan.
 Contoh: wifi list → wifi connect "Nama WiFi" (password diminta secara privat).
-SSID kembar wajib pilih --bssid atau profil dengan --uuid. Password argumen lama tidak disarankan; pakai prompt privat.
+SSID kembar wajib pilih --bssid atau profil dengan --uuid. BSSID tak terlihat: koneksi lama tidak diganggu.
+Password argumen lama tidak disarankan; pakai prompt privat.
 disconnect melepas koneksi aktif; off mematikan radio; on menyalakan radio kembali.
 portal open membuka halaman login jaringan; portal skip melewati portal jaringan ini.
 forget menghapus profil beserta login Wi-Fi yang tersimpan; gunakan hanya jika memang ingin melupakannya.
@@ -22,6 +23,21 @@ esac
 set -euo pipefail
 
 cmd="${1:-status}"
+
+# Explicit AP selection needs a visible radio. Fail before touching the active
+# connection when the requested BSSID is absent from a fresh NM scan.
+require_visible_ap() {
+    local requested=${1^^} scan
+    if ! scan=$(LC_ALL=C nmcli -t --escape no -f BSSID device wifi list --rescan yes); then
+        echo 'WIFI_AP_CHECK=SCAN_FAILED; cannot verify selected BSSID without a Wi-Fi scan' >&2
+        return 1
+    fi
+    if ! awk -v target="$requested" 'toupper($0) == target { found=1 } END { exit !found }' <<< "$scan"; then
+        printf 'WIFI_AP_CHECK=NOT_VISIBLE BSSID=%s\n' "$1" >&2
+        echo 'Selected AP is not visible here. Keep the current connection; run wifi list when back in range, then retry.' >&2
+        return 4
+    fi
+}
 
 case "$cmd" in
     on)
@@ -89,6 +105,7 @@ case "$cmd" in
             if [[ $# == 3 ]]; then
                 nmcli --ask connection up uuid "$3"
             elif [[ $# == 5 && $4 == --bssid && $5 =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]]; then
+                require_visible_ap "$5" || exit $?
                 nmcli --ask connection up uuid "$3" ap "$5"
             else
                 echo 'Usage: wifi connect --uuid UUID [--bssid MAC]' >&2
@@ -123,6 +140,13 @@ case "$cmd" in
         if [[ $ssid =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ && -n $bssid ]]; then
             echo 'ERROR: choose either BSSID target or SSID --bssid' >&2
             exit 2
+        fi
+
+        # An absent AP should fail cleanly before NetworkManager activation.
+        if [[ -n $bssid ]]; then
+            require_visible_ap "$bssid" || exit $?
+        elif [[ $ssid =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]]; then
+            require_visible_ap "$ssid" || exit $?
         fi
 
         # Different APs may broadcast the same SSID with different passwords.
