@@ -9,9 +9,9 @@ import tempfile
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "desired/host/zenbook/bin/wifi"
-AP = "90:56:DE:42:2F:54"
-U1 = "4f72aed8-57cd-4832-88f2-583256053da7"
-U2 = "22be4685-6417-4de0-b237-c301ccd2b61d"
+AP = "02:11:22:33:44:55"
+U1 = "11111111-2222-4333-8444-555555555555"
+U2 = "66666666-7777-4888-8999-aaaaaaaaaaaa"
 
 
 class WifiConnectTargets(unittest.TestCase):
@@ -35,6 +35,8 @@ elif a==["-t","-f","UUID,TYPE","connection","show"]:
     print(os.environ.get("PROFILES",""),end="")
 elif len(a)==6 and a[:4]==["-g","802-11-wireless.ssid","connection","show"] and a[4]=="uuid":
     print(json.loads(os.environ.get("SSIDS","{}")).get(a[5],""))
+elif len(a)==6 and a[:4]==["-g","802-11-wireless.bssid","connection","show"] and a[4]=="uuid":
+    print(json.loads(os.environ.get("PINS","{}")).get(a[5],""))
 elif len(a)==6 and a[:4]==["-g","connection.uuid","connection","show"] and a[4]=="id":
     sys.exit(10)
 elif ("connection" in a and "up" in a) or ("wifi" in a and "connect" in a):
@@ -46,7 +48,7 @@ elif ("connection" in a and "up" in a) or ("wifi" in a and "connect" in a):
         self.env = {**os.environ, "PATH": str(self.root)+os.pathsep+os.environ["PATH"],
                     "CALLS": str(self.log), "WIFI_USER": "owner", "SCAN": "Sample\n",
                     "BSSIDS": AP + "\n",
-                    "PROFILES": "", "SSIDS": "{}"}
+                    "PROFILES": "", "SSIDS": "{}", "PINS": "{}"}
 
     def run_wifi(self, *args, **env):
         return subprocess.run(["bash", str(SCRIPT), "connect", *args],
@@ -63,11 +65,17 @@ elif ("connection" in a and "up" in a) or ("wifi" in a and "connect" in a):
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertEqual(self.actions(),[["--ask","device","wifi","connect","Sample"]])
 
-    def test_duplicate_ssid_fails_before_connect(self):
-        result=self.run_wifi("BSIKCPBCR",SCAN="BSIKCPBCR\nBSIKCPBCR\n")
-        self.assertEqual(result.returncode,2)
-        self.assertIn("--bssid",result.stderr)
-        self.assertEqual(self.actions(),[])
+    def test_multi_ap_same_ssid_uses_networkmanager_roaming(self):
+        result=self.run_wifi("MeshLab",SCAN="MeshLab\nMeshLab\n",
+                             PROFILES=U1+":wifi\n",SSIDS=json.dumps({U1:"MeshLab"}))
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(self.actions(),[["--ask","connection","up","uuid",U1]])
+
+    def test_multi_ap_new_ssid_does_not_force_radio(self):
+        result=self.run_wifi("MeshLab",SCAN="MeshLab\nMeshLab\n")
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(self.actions(),[["--ask","device","wifi","connect","MeshLab"]])
+
 
     def test_saved_ssid_uses_uuid(self):
         result=self.run_wifi("Sample",PROFILES=U1+":wifi\n",
@@ -76,10 +84,39 @@ elif ("connection" in a and "up" in a) or ("wifi" in a and "connect" in a):
         self.assertEqual(self.actions(),[["--ask","connection","up","uuid",U1]])
 
     def test_bssid_pins_saved_profile_radio(self):
-        result=self.run_wifi("BSIKCPBCR","--bssid",AP,
-                             PROFILES=U1+":wifi\n",SSIDS=json.dumps({U1:"BSIKCPBCR"}))
+        result=self.run_wifi("MeshLab","--bssid",AP,
+                             PROFILES=U1+":wifi\n",SSIDS=json.dumps({U1:"MeshLab"}))
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertEqual(self.actions(),[["--ask","connection","up","uuid",U1,"ap",AP]])
+
+    def test_exact_bssid_credential_profile_wins_over_generic(self):
+        result=self.run_wifi("MeshLab","--bssid",AP,
+                             PROFILES=U1+":wifi\n"+U2+":wifi\n",
+                             SSIDS=json.dumps({U1:"MeshLab",U2:"MeshLab"}),
+                             PINS=json.dumps({U2:AP.lower()}))
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(self.actions(),[["--ask","connection","up","uuid",U2,"ap",AP]])
+
+    def test_credential_pinned_to_different_ap_must_not_be_reused(self):
+        result=self.run_wifi("MeshLab","--bssid",AP,
+                             PROFILES=U1+":wifi\n",SSIDS=json.dumps({U1:"MeshLab"}),
+                             PINS=json.dumps({U1:"02:11:22:33:44:56"}))
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(self.actions(),[["--ask","device","wifi","connect","MeshLab","bssid",AP]])
+
+    def test_generic_profile_applies_only_if_no_exact_match(self):
+        result=self.run_wifi("MeshLab","--bssid",AP,
+                             PROFILES=U1+":wifi\n"+U2+":wifi\n",
+                             SSIDS=json.dumps({U1:"MeshLab",U2:"MeshLab"}),
+                             PINS=json.dumps({U2:"02:11:22:33:44:56"}))
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(self.actions(),[["--ask","connection","up","uuid",U1,"ap",AP]])
+
+    def test_colliding_profile_display_name_does_not_redirect_ssid(self):
+        result=self.run_wifi("Sample",PROFILES=U1+":wifi\n",
+                             SSIDS=json.dumps({U1:"DifferentNetwork"}))
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(self.actions(),[["--ask","device","wifi","connect","Sample"]])
 
     def test_duplicate_profiles_refuse_wrong_credentials(self):
         result=self.run_wifi("Sample",PROFILES=U1+":wifi\n"+U2+":wifi\n",
@@ -100,9 +137,9 @@ elif ("connection" in a and "up" in a) or ("wifi" in a and "connect" in a):
         self.assertEqual(self.actions(),[["--ask","device","wifi","connect",AP]])
 
     def test_new_ssid_with_bssid(self):
-        result=self.run_wifi("BSIKCPBCR","--bssid",AP)
+        result=self.run_wifi("MeshLab","--bssid",AP)
         self.assertEqual(result.returncode,0,result.stderr)
-        self.assertEqual(self.actions(),[["--ask","device","wifi","connect","BSIKCPBCR","bssid",AP]])
+        self.assertEqual(self.actions(),[["--ask","device","wifi","connect","MeshLab","bssid",AP]])
 
     def test_invalid_bssid_and_failure_propagation(self):
         self.assertEqual(self.run_wifi("Sample","--bssid","no").returncode,2)
@@ -112,7 +149,7 @@ elif ("connection" in a and "up" in a) or ("wifi" in a and "connect" in a):
     def test_ap_out_of_range_does_not_activate_or_drop_existing_network(self):
         for args in [
             ("--uuid", U2, "--bssid", AP),
-            ("BSIKCPBCR", "--bssid", AP),
+            ("MeshLab", "--bssid", AP),
             (AP,),
         ]:
             self.log.unlink(missing_ok=True)
