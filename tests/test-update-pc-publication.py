@@ -212,6 +212,16 @@ class IsolatedMainPublication(unittest.TestCase):
         self.assertNotIn('.env', all_files)
         self.assertNotIn('secret.key', all_files)
 
+    def test_main_index_with_private_staged_file_cannot_leak(self):
+        git(self.repo, 'switch', 'main')
+        (self.repo / '.env').write_text('PASSWORD=private-not-in-git\n')
+        git(self.repo, 'add', '.env')
+        (self.repo / WIFI).write_text('#!/usr/bin/env bash\necho local-update\n')
+        self.assertEqual(m.synchronize(), [])
+        self.assertIn('echo local-update', git(self.repo, 'show', 'origin/main:' + WIFI))
+        self.assertNotIn('.env', git(self.repo, 'ls-tree', '-r', '--name-only', 'origin/main'))
+        self.assertIn('.env', git(self.repo, 'diff', '--cached', '--name-only'))
+
     def test_external_source_symlink_refused_without_pushing(self):
         external = self.home / 'credentials.txt'
         external.write_text('not-for-git\n')
