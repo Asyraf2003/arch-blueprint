@@ -1159,6 +1159,8 @@ def refresh_features():
 
 
 def update(args):
+    global LAST_PUBLICATION_REPO
+    LAST_PUBLICATION_REPO = None
     if args.features_only:
         return 1 if refresh_features() else 0
     if args.repo_preflight or args.check:
@@ -1170,7 +1172,8 @@ def update(args):
         for row in rows:
             if row['status'] != 'LINKED':
                 print(row['status'] + '=' + row['target'])
-        return 0 if not dirty and branch == 'main' and all(r['status'] in ('LINKED', 'COPY_MATCH') for r in rows) else 1
+        print('BLUEPRINT_PUBLICATION_MODE=' + ('IN_PLACE_MAIN' if branch == 'main' else 'ISOLATED_MAIN'))
+        return 0 if (branch != 'main' or not dirty) and all(r['status'] in ('LINKED', 'COPY_MATCH') for r in rows) else 1
     failures = []
     try:
         failures.extend(synchronize())
@@ -1181,13 +1184,16 @@ def update(args):
         print('UPDATE_PC_GIT_ONLY=' + ('PARTIAL' if failures else 'PASS'))
         return 1 if failures else 0
     provider = REPO / 'desired/host/zenbook/recovery/generations.py'
-    run(['python3', provider, '--repo', REPO, 'capture', '--before-update'], capture=False)
+    # Recovery references the published canonical source, not an unrelated
+    # feature HEAD, when main publication succeeded.
+    source = LAST_PUBLICATION_REPO or REPO
+    run(['python3', provider, '--repo', source, 'capture', '--before-update'], capture=False)
     try:
         # yay invokes pacman for the official repositories and then handles AUR/devel.
         # No --noconfirm: native package prompts remain the operator's decision.
         run(['yay', '-Syu', '--devel'], capture=False, timeout=None)
     finally:
-        run(['python3', provider, '--repo', REPO, 'capture'], capture=False)
+        run(['python3', provider, '--repo', source, 'capture'], capture=False)
     # Native owners verify their own adapters. Package updates never reset custom state.
     for component in ('input', 'gesture'):
         script = REPO / f'desired/host/zenbook/{component}/reconcile.sh'
@@ -1213,7 +1219,8 @@ def update(args):
         failures.append('post-update-capture')
     # Package/version capture may publish a new HEAD. Recovery must reference
     # that final source too, while the earlier finally protects failed upgrades.
-    run(['python3', provider, '--repo', REPO, 'capture'], capture=False)
+    source = LAST_PUBLICATION_REPO or REPO
+    run(['python3', provider, '--repo', source, 'capture'], capture=False)
     print('ORPHANS_REPORT_ONLY=' + run(['pacman', '-Qdtq'], check=False).stdout.strip().replace('\n', ' '))
     audit = run(['python3', '-B', REPO / 'scripts/audit-workstation-capture.py'], check=False, capture=False, timeout=120)
     if audit.returncode:
@@ -1241,7 +1248,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('update', prog='update pc',
         help='capture/push source, then update native packages',
-        description='Catat script bin, tampilan, konfigurasi terdaftar dan versi paket ke Blueprint main; '
+        description='Publikasikan intent live ke Blueprint main tanpa mengganti checkout feature aktif; '
         'commit/push satu file setiap langkah dengan Liya sebagai co-author. Jalankan pacman/AUR melalui yay, '
         'verifikasi adapter native, lalu catat versi baru. Recovery dipertahankan; GREEN tidak ditetapkan otomatis. '
         'Kegagalan pencatatan dilaporkan PARTIAL, sementara pembaruan paket tetap memiliki tahap recovery sendiri.')
