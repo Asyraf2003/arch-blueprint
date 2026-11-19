@@ -468,6 +468,51 @@ def deploy_links():
     print('MANAGED_LINKS=PASS count=' + str(len(rows)))
 
 
+def retain_managed_links_after_packages(previous):
+    """Relink only paths proven canonical before yay; retain overwritten bytes.
+
+    Package-owned binaries/config under /usr are NOT redirected. Native owners
+    and drop-ins remain responsible for their own lifecycle.
+    """
+    changed = []
+    for relative, name in previous.items():
+        source, live = REPO / relative, Path(name)
+        if not source.is_file():
+            raise Refused('canonical tuning source disappeared: ' + relative)
+        validate(source)
+        if live.is_symlink() and live.resolve() == source.resolve():
+            continue
+        if live.exists() and not (live.is_file() or live.is_symlink()):
+            raise Refused('managed tuning path became unsupported: ' + str(live))
+        if live.is_symlink():
+            raise Refused('managed tuning became foreign symlink: ' + str(live))
+        changed.append((relative, source, live))
+    if not changed:
+        print('LIVE_TUNING_LINKS=PASS restored=0')
+        return
+    root = STATE / 'update-link-overrides'
+    if root.is_symlink():
+        raise Refused('unsafe tuning backup root')
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    backup = Path(tempfile.mkdtemp(prefix='post-pacman-', dir=root))
+    for relative, source, live in changed:
+        saved = backup / relative
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        if live.exists():
+            shutil.copy2(live, saved, follow_symlinks=False)
+        temp = live.with_name('.' + live.name + '.blueprint-restore')
+        if temp.exists() or temp.is_symlink():
+            raise Refused('pending tuning link restore: ' + str(temp))
+        live.parent.mkdir(parents=True, exist_ok=True)
+        temp.symlink_to(source)
+        try:
+            os.replace(temp, live)
+        finally:
+            temp.unlink(missing_ok=True)
+        print('LIVE_TUNING_RELINKED=' + relative)
+    print('LIVE_TUNING_LINKS=PASS restored=' + str(len(changed)) + ' backup=' + str(backup))
+
+
 def capture_live():
     """Explicit live intent wins; discover new native configuration without registration."""
     failures, excluded, captured = [], 0, {}
@@ -1321,6 +1366,8 @@ def update(args):
     if args.git_only:
         print('UPDATE_PC_GIT_ONLY=' + ('PARTIAL' if failures else 'PASS'))
         return 1 if failures else 0
+    linked_before = {row['source']: row['target'] for row in link_status()
+                     if row['status'] == 'LINKED'}
     provider = REPO / 'desired/host/zenbook/recovery/generations.py'
     # Recovery references the published canonical source, not an unrelated
     # feature HEAD, when main publication succeeded.
@@ -1331,7 +1378,12 @@ def update(args):
         # No --noconfirm: native package prompts remain the operator's decision.
         run(['yay', '-Syu', '--devel'], capture=False, timeout=None)
     finally:
-        run(['python3', provider, '--repo', source, 'capture'], capture=False)
+        # Only reassert paths that were verified canonical before the package run.
+        # Back up any replaced regular file; never overwrite an unreviewed symlink.
+        try:
+            retain_managed_links_after_packages(linked_before)
+        finally:
+            run(['python3', provider, '--repo', source, 'capture'], capture=False)
     # Native owners verify their own adapters. Package updates never reset custom state.
     for component in ('input', 'gesture'):
         script = REPO / f'desired/host/zenbook/{component}/reconcile.sh'
