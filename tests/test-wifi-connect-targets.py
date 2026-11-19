@@ -26,7 +26,10 @@ import json, os, sys
 from pathlib import Path
 a=sys.argv[1:]
 with Path(os.environ["CALLS"]).open("a") as f: f.write(json.dumps(a)+"\\n")
-if a==["-t","--escape","no","-f","SSID","device","wifi","list"]:
+if a==["-t","--escape","no","-f","BSSID","device","wifi","list","--rescan","yes"]:
+    if os.environ.get("SCAN_FAIL") == "1": sys.exit(18)
+    print(os.environ.get("BSSIDS",""),end="")
+elif a==["-t","--escape","no","-f","SSID","device","wifi","list"]:
     print(os.environ.get("SCAN",""),end="")
 elif a==["-t","-f","UUID,TYPE","connection","show"]:
     print(os.environ.get("PROFILES",""),end="")
@@ -42,6 +45,7 @@ elif ("connection" in a and "up" in a) or ("wifi" in a and "connect" in a):
         (self.root / "id").chmod(0o755)
         self.env = {**os.environ, "PATH": str(self.root)+os.pathsep+os.environ["PATH"],
                     "CALLS": str(self.log), "WIFI_USER": "owner", "SCAN": "Sample\n",
+                    "BSSIDS": AP + "\n",
                     "PROFILES": "", "SSIDS": "{}"}
 
     def run_wifi(self, *args, **env):
@@ -104,6 +108,26 @@ elif ("connection" in a and "up" in a) or ("wifi" in a and "connect" in a):
         self.assertEqual(self.run_wifi("Sample","--bssid","no").returncode,2)
         self.assertEqual(self.actions(),[])
         self.assertEqual(self.run_wifi("Sample",CONNECT_FAIL="25").returncode,25)
+
+    def test_ap_out_of_range_does_not_activate_or_drop_existing_network(self):
+        for args in [
+            ("--uuid", U2, "--bssid", AP),
+            ("BSIKCPBCR", "--bssid", AP),
+            (AP,),
+        ]:
+            self.log.unlink(missing_ok=True)
+            result = self.run_wifi(*args, BSSIDS="")
+            self.assertEqual(result.returncode, 4, result.stderr)
+            self.assertIn("WIFI_AP_CHECK=NOT_VISIBLE", result.stderr)
+            self.assertIn(AP, result.stderr)
+            self.assertEqual(self.actions(), [])
+
+    def test_failed_scan_is_not_misreported_as_absent_ap(self):
+        result = self.run_wifi("--uuid", U2, "--bssid", AP, SCAN_FAIL="1")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("WIFI_AP_CHECK=SCAN_FAILED", result.stderr)
+        self.assertNotIn("NOT_VISIBLE", result.stderr)
+        self.assertEqual(self.actions(), [])
 
     def test_legacy_password_and_guest_private_contract(self):
         self.assertEqual(self.run_wifi("Sample","password").returncode,0)
