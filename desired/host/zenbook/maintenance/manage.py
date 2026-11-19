@@ -564,7 +564,8 @@ def _allowed_publication_path(relative):
 
 def _review_publication_file(path, relative):
     if path.is_symlink():
-        if not path.resolve().is_relative_to(REPO):
+        roots = (REPO, CAPTURE_LINK_REPO)
+        if not any(root is not None and path.resolve().is_relative_to(root) for root in roots):
             raise Refused('external symlink cannot be published: ' + relative)
         return
     if not path.is_file():
@@ -582,7 +583,7 @@ def _review_publication_file(path, relative):
 
 def changed_files():
     """Capture all source changes; an experiment is not excluded by its folder."""
-    result = git('status', '--porcelain=v1', '-z', '--untracked-files=all').stdout
+    result = git('-c', 'status.renames=false', 'status', '--porcelain=v1', '-z', '--untracked-files=all').stdout
     paths = []
     for entry in result.split('\0'):
         if not entry:
@@ -706,7 +707,19 @@ def publication_workspace():
                 raise Refused('canonical main advanced while publication worktree has pending files; review ' + str(shadow))
             in_shadow('merge', '--ff-only', 'origin/main')
         elif not remote_ancestor:
-            raise Refused('canonical main and pending publication commits diverged; review ' + str(shadow))
+            # Append a merge commit: retain both historical lines without
+            # force-push. Our pending local content wins conflicts; the
+            # subsequent PC snapshot overlay establishes current intent.
+            if in_shadow('status', '--porcelain').stdout.strip():
+                raise Refused('publication worktree is dirty while main diverged; preserve it for review: ' + str(shadow))
+            merged = in_shadow('-c', 'user.name=Asyraf',
+                               '-c', 'user.email=177545839+Asyraf2003@users.noreply.github.com',
+                               'merge', '--no-edit', '-X', 'ours', 'origin/main', check=False)
+            if merged.returncode:
+                in_shadow('merge', '--abort', check=False)
+                raise Refused('cannot automatically reconcile pending main publication: ' +
+                              (merged.stderr or merged.stdout).strip()[:500])
+            print('MAIN_HISTORY_RECONCILED=MERGE_COMMIT')
         # Pending commits ahead of origin/main are resumed by the publisher.
     REPO, CAPTURE_LINK_REPO = shadow, active
     try:
