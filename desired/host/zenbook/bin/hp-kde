@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Explicit KDE Connect background control; never change pairing or device data.
+
+KDE Connect on Arch has *both* XDG autostart and D-Bus activation, so stopping
+the daemon alone is not an OFF switch. User-owned exact-match overrides block
+both launch paths until explicit ON removes them.
+"""
+import fcntl
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import time
+
+AUTOSTART = '[Desktop Entry]\nType=Application\nName=KDE Connect (disabled by hp kde off)\nHidden=true\n'
+DBUS = '[D-BUS Service]\nName=org.kde.kdeconnect\nExec=/usr/bin/false\n'
+
+
+class Unavailable(Exception):
+    pass
+
+
+def masks():
+    config = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
+    data = Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share')))
+    return ((config / 'autostart/org.kde.kdeconnect.daemon.desktop', AUTOSTART),
+            (data / 'dbus-1/services/org.kde.kdeconnect.service', DBUS))
+
+
+def checked_masks():
+    state = []
+    for path, expected in masks():
+        if path.is_symlink() or path.parent.is_symlink():
+            raise Unavailable('KDE config symlink: ' + str(path))
+        if path.exists():
+            if not path.is_file() or path.stat().st_uid != os.getuid() or path.read_text() != expected:
+                raise Unavailable('konfigurasi KDE sudah dimiliki pihak lain: ' + str(path))
+            state.append(True)
+        else:
+            state.append(False)
+    if any(state) and not all(state):
+        raise Unavailable('KDE mask parsial; tidak menebak perubahan konfigurasi.')
+    return all(state)
+
+
+def native_executable(link, installed='/usr/bin/kdeconnectd'):
+    """The kernel appends ' (deleted)' when pacman replaced a running binary."""
+    native = str(Path(installed).resolve())
+    return link in (native, native + ' (deleted)')
+
+
+def pids():
+    result = []
+    for entry in Path('/proc').iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if (entry.stat().st_uid == os.getuid() and
+                    (entry / 'comm').read_text().strip() == 'kdeconnectd'):
+                # Do NOT resolve /proc/PID/exe: a legitimate process survives
+                # pacman replacement as '/usr/bin/kdeconnectd (deleted)'.
+                # Use the kernel's actual symlink target, not user cmdline.
+                running = os.readlink(entry / 'exe')
+                if not native_executable(running):
+                    raise Unavailable('kdeconnectd punya executable asing (' +
+                                      running + '); PID tidak disentuh.')
+                result.append(int(entry.name))
+        except (FileNotFoundError, ProcessLookupError, PermissionError):
+            continue
+    return result
+
+
+def reload_dbus():
+    result = subprocess.run(
+        ['busctl', '--user', 'call', 'org.freedesktop.DBus',
+         '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'ReloadConfig'],
+        capture_output=True, text=True, timeout=6)
+    if result.returncode:
+        raise Unavailable('D-Bus reload gagal: ' + (result.stderr or result.stdout).strip()[:260])
+
+
+def stop_native():
+    for pid in pids():
+        try:
+            fd = os.pidfd_open(pid)
+        except ProcessLookupError:
+            continue
+        try:
+            signal.pidfd_send_signal(fd, signal.SIGTERM)
+        finally:
+            os.close(fd)
+    for _ in range(20):
+        if not pids():
+            return
+        time.sleep(.1)
+    raise Unavailable('KDE masih berjalan atau auto-start lagi; OFF belum terverifikasi.')
+
+
+def start_native():
+    if pids():
+        return
+    result = subprocess.run(['kdeconnect-cli', '--refresh'], capture_output=True,
+                            text=True, timeout=8,
+                            env={**os.environ, 'LC_ALL': 'C.UTF-8'})
+    if result.returncode:
+        raise Unavailable('KDE activation gagal: ' +
+                          (result.stderr or result.stdout).strip()[:260])
+    for _ in range(20):
+        if pids():
+            return
+        time.sleep(.1)
+    raise Unavailable('KDE CLI berhasil tetapi daemon belum berjalan.')
+
+
+def write_masks():
+    created = []
+    try:
+        for path, content in masks():
+            if path.parent.is_symlink():
+                raise Unavailable('direktori KDE mask symlink ditolak.')
+            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            with path.open('x') as stream:
+                os.fchmod(stream.fileno(), 0o600)
+                stream.write(content)
+            created.append(path)
+        reload_dbus()
+    except BaseException:
+        for path in created:
+            path.unlink(missing_ok=True)
+        try:
+            reload_dbus()
+        except (OSError, subprocess.SubprocessError, Unavailable):
+            pass
+        raise
+
+
+def disable():
+    # Preflight native process identity BEFORE touching autostart/D-Bus masks.
+    # Any mismatch must leave the original connectivity state unchanged.
+    pids()
+    if not checked_masks():
+        # Mirroring Wi-Fi is an independent process and must be stopped using
+        # its own verified owner before we disable the discovery provider.
+        if os.environ.get('DISPLAY'):
+            wireless = Path(__file__).resolve().with_name('hp-wireless')
+            result = subprocess.run([sys.executable, str(wireless), 'off'],
+                                    capture_output=True, text=True, timeout=15)
+            if result.returncode:
+                raise Unavailable('mirroring Wi-Fi belum OFF: ' +
+                                  (result.stderr or result.stdout).strip()[:260])
+        write_masks()
+    stop_native()
+    if not checked_masks() or pids():
+        raise Unavailable('KDE background OFF belum terbukti.')
+    print('KDE_BACKGROUND=OFF | pairing disimpan; mirroring Wi-Fi dihentikan')
+
+
+def enable():
+    blocked = checked_masks()
+    if blocked:
+        for path, _ in masks():
+            path.unlink()
+        reload_dbus()
+    start_native()
+    print('KDE_BACKGROUND=ON | sinkronisasi background tersedia; layar HP tidak tampil')
+
+
+def status():
+    blocked = checked_masks()
+    running = bool(pids())
+    print('KDE_BACKGROUND=' + ('OFF' if blocked and not running
+                              else 'ON' if running and not blocked
+                              else 'UNAVAILABLE' if blocked else 'NOT_RUNNING'))
+    print('KDE_PAIRING=PRESERVED')
+    if blocked and running:
+        raise Unavailable('KDE mask OFF tetapi daemon masih aktif.')
+
+
+def main(argv):
+    if argv in (['help'], ['--help'], ['-h']):
+        print('hp kde {status|on|off}\n'
+              'ON: jalankan KDE Connect background untuk notifikasi, clipboard dan file.\n'
+              'OFF: hentikan daemon, cegah XDG autostart dan D-Bus activation; pairing tetap.\n'
+              'Copilot + H hanya mirroring Wi-Fi; bukan kontrol KDE background.')
+        return
+    if len(argv) > 1 or argv and argv[0] not in ('status', 'on', 'off'):
+        raise Unavailable('gunakan hp kde {status|on|off}.')
+    action = argv[0] if argv else 'status'
+    if action == 'status':
+        status()
+        return
+    runtime = os.environ.get('XDG_RUNTIME_DIR', '')
+    if not runtime.startswith('/'):
+        raise Unavailable('XDG_RUNTIME_DIR tidak ada; butuh user desktop session.')
+    root = Path(runtime) / 'arch-blueprint'
+    if root.is_symlink() or root.exists() and root.stat().st_uid != os.getuid():
+        raise Unavailable('runtime bukan milik user.')
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with (root / 'hp-kde.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if action == 'off':
+            disable()
+        else:
+            enable()
+
+
+if __name__ == '__main__':
+    try:
+        main(sys.argv[1:])
+    except (Unavailable, OSError, subprocess.SubprocessError) as exc:
+        print('UNAVAILABLE: ' + str(exc), file=sys.stderr)
+        sys.exit(1)
