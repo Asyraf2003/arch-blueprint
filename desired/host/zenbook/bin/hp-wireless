@@ -377,15 +377,22 @@ def avahi_mdns():
     authenticate each candidate with its existing TLS pairing.
     """
     if not shutil.which('avahi-browse'):
-        return []
+        raise Unavailable('AVAHI_PROVIDER_MISSING: avahi-browse tidak terpasang.')
     try:
+        # -4 is NOT an avahi-browse option; its parsable resolved output
+        # includes an IPv4/IPv6 field which we filter below instead.
         result = subprocess.run(
-            ['avahi-browse', '-r', '-p', '-t', '-4', '_adb-tls-connect._tcp'],
+            ['avahi-browse', '-r', '-p', '-t', '_adb-tls-connect._tcp'],
             capture_output=True, text=True, timeout=4)
-    except (OSError, subprocess.TimeoutExpired):
-        return []
+    except subprocess.TimeoutExpired as exc:
+        raise Unavailable('AVAHI_PROVIDER_TIMEOUT: avahi-browse tidak selesai.') from exc
+    except OSError as exc:
+        raise Unavailable('AVAHI_PROVIDER_ERROR: avahi-browse gagal dijalankan: ' +
+                          str(exc)[:200]) from exc
     if result.returncode:
-        return []
+        raise Unavailable('AVAHI_PROVIDER_ERROR: avahi-browse exit=' +
+                          str(result.returncode) + ': ' +
+                          (result.stderr or result.stdout).strip()[:200])
     found = []
     for line in result.stdout.splitlines():
         parts = line.split(';')
@@ -449,39 +456,76 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
         # native ADB mDNS provider; ADB still enforces the existing pairing.
         # ADB's built-in mDNS can be empty even while Android advertises a
         # valid _adb-tls-connect._tcp service through Avahi (proved on POCO F6).
-        # Discover via Avahi once per attempt; do not scan ports or trust a
-        # hostname/service label as the identity of the phone.
-        avahi_checked = False
+        # Both ADB and Avahi expose time-sensitive snapshots. A single Avahi
+        # read can be empty while the phone is already reachable in KDE:
+        # retry discovery, not just adb's own mDNS provider. Likewise, an
+        # advertised TLS endpoint can be briefly unready during adbd startup.
+        # Retry authentication with a cooldown; never infer trust from mDNS.
         discovered_target = False
+        avahi_failure = None
+        adb_mdns_failure = None
+        discovered_ports = {}  # Insertion-ordered endpoints; fresh advertisements first.
+        retry_after = {candidate: clock() + .8}
         while True:
             try:
                 visible = mdns(run_adb('mdns', 'services'))
-            except Unavailable:
+            except Unavailable as exc:
+                adb_mdns_failure = str(exc)
                 visible = []
-            if not avahi_checked:
-                avahi_checked = True
+            try:
                 visible += avahi_mdns()
-            for fresh in dict.fromkeys(visible):
-                if fresh.rsplit(':', 1)[0] != address or fresh in attempted:
-                    continue
+            except Unavailable as exc:
+                avahi_failure = str(exc)
+            # A fresh TLS advertisement supersedes the historical port.
+            # Once a KDE-IP-matched service is observed, keep retrying that
+            # service even if mDNS briefly disappears. Otherwise a stale saved
+            # port can steal time from the newly announced dynamic ADB port.
+            fresh_targets = [item for item in dict.fromkeys(visible)
+                             if item.rsplit(':', 1)[0] == address]
+            if fresh_targets:
                 discovered_target = True
+                # Latest advertisement supersedes an older candidate for the
+                # same KDE-verified IP, even across delayed mDNS observations.
+                for fresh in fresh_targets:
+                    discovered_ports.pop(fresh, None)
+                    discovered_ports = {fresh: None, **discovered_ports}
+            for fresh in discovered_ports:
+                if clock() < retry_after.get(fresh, float('-inf')):
+                    continue
                 attempted.add(fresh)
                 if connected(fresh):
                     save_endpoint(fresh)
                     return fresh
-                if clock() >= deadline:
-                    break
+                retry_after[fresh] = clock() + .8
+            # When no current TLS service was ever discovered, retry only the
+            # last previously authorized port on this KDE-verified IP. ADB
+            # still authenticates it; no scanning or new pairing occurs.
+            if not discovered_target and clock() >= retry_after[candidate]:
+                if connected(candidate):
+                    if candidate != configured:
+                        save_endpoint(candidate)
+                    return candidate
+                retry_after[candidate] = clock() + .8
             remaining = deadline - clock()
             if remaining <= 0:
                 break
             sleep(min(.3, remaining))
         if discovered_target:
-            raise Unavailable('KDE_ADB_UNAVAILABLE: port ADB POCO ditemukan tetapi '
-                              'koneksi TLS tidak terotorisasi/terjangkau. Pastikan '
-                              'Wireless Debugging ON dan pairing ADB masih berlaku.')
-        raise Unavailable('KDE_ADB_UNAVAILABLE: KDE melihat POCO tetapi mDNS ADB '
-                          'dan Avahi tidak menemukan port Wireless Debugging '
-                          'pada IP POCO. Aktifkan Wireless Debugging di Android.')
+            raise Unavailable('KDE_ADB_UNAVAILABLE: port TLS ADB pada IP POCO terdeteksi, '
+                              'tetapi autentikasi/koneksi belum berhasil. '
+                              'KDE pairing bukan ADB pairing; cek status transport ADB.')
+        if avahi_failure:
+            raise Unavailable('KDE_ADB_PROVIDER_FAILED: KDE melihat POCO di ' + address +
+                              ', tetapi fallback Avahi gagal: ' + avahi_failure +
+                              (('; ADB mDNS juga gagal: ' + adb_mdns_failure)
+                               if adb_mdns_failure else '; ADB mDNS kosong.'))
+        if adb_mdns_failure:
+            raise Unavailable('KDE_ADB_PROVIDER_FAILED: ADB mDNS gagal: ' + adb_mdns_failure)
+        raise Unavailable('KDE_ADB_DISCOVERY_MISSING: KDE melihat POCO di ' + address +
+                          ', tetapi kedua provider ADB mDNS/Avahi tidak melihat '
+                          '_adb-tls-connect._tcp selama retry. Wireless Debugging '
+                          'ON saja tidak membuktikan iklan mDNS sampai ke PC; '
+                          'periksa jaringan/mDNS dan adbd, bukan reset KDE pairing.')
     if configured and connected(configured):
         return configured
 
