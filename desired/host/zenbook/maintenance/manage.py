@@ -412,8 +412,13 @@ def capture_native_state():
         if origin.returncode == 0 and origin.stdout.strip() == expected:
             revision = run(['git', '-C', cache, 'rev-parse', 'HEAD']).stdout.strip()
             if re.fullmatch('[0-9a-f]{40}', revision):
+                # Observation must not grant new execution trust. Keep the
+                # operator-reviewed build pin even if yay downloads a newer HEAD.
+                reviewed = {key: value for key, value in providers.get(name, {}).items()
+                            if key in ('reviewed_build_commit', 'reviewed_build_policy')}
                 providers[name] = {'kind': 'aur', 'source': expected, 'captured_commit': revision,
-                                   'observed_package_version': snapshot['packages'][name]}
+                                   'observed_package_version': snapshot['packages'][name],
+                                   **reviewed}
                 if name in snapshot['explicit']:
                     aur_names.add(name)
     provider_file.write_text(json.dumps(providers, indent=2, sort_keys=True) + '\n')
