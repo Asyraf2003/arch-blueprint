@@ -105,7 +105,11 @@ class Cleanup(unittest.TestCase):
         def fake(argv, **kw):
             name = Path(argv[-1]).name.split('.')[0]
             return subprocess.CompletedProcess(argv, 1 if name == 'invalid' else 0, '' if name == 'invalid' else 'pkg ' + versions[name] + '\n', '')
-        with patch.object(m, 'run', side_effect=fake):
+        def compare(argv, **kwargs):
+            return subprocess.CompletedProcess(argv, 0, str((int(argv[1]) > int(argv[2])) -
+                                                        (int(argv[1]) < int(argv[2]))) + '\n', '')
+        with patch.object(m, 'run', side_effect=fake), \
+                patch.object(m.subprocess, 'run', side_effect=compare):
             old, keep = m.package_candidates(root, {('pkg', '1'), ('pkg', '2'), ('pkg', '3')})
         self.assertEqual({p.name for p in old}, {'old.pkg.tar.zst', 'old.pkg.tar.zst.sig'})
         self.assertEqual(len(keep), 4)
