@@ -203,6 +203,40 @@ Provides        : libjxl.so=0.12-64 libjxl_threads.so=0.12-64
                 cleanup.assert_called_once_with(work)
                 execute.assert_called_once()
 
+    def test_transaction_plan_stages_prepared_archive_without_upgrade(self):
+        changed = {('libjxl.so=0.12-64', 'libjxl')}
+        candidate = Path('/fixture/python-dlib-20.0.1-2.1-x86_64.pkg.tar.zst')
+        with patch.object(b, 'scan', return_value={'python-dlib': changed}), \
+                patch.object(b, 'prepared_candidate', return_value=candidate), \
+                patch.object(b, 'staged_native_upgrade') as stage, \
+                patch.object(b, 'remove_scratch') as cleanup:
+            b.plan(Path('/fixture/repo'))
+            self.assertTrue(stage.called)
+            self.assertEqual(stage.call_args.args[1], candidate)
+            self.assertEqual(stage.call_args.kwargs, {'dry_run': True})
+            self.assertEqual(cleanup.call_args.args[0], stage.call_args.args[0])
+
+    def test_staged_plan_does_not_issue_install_command(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive = root / 'python-dlib-20.0.1-2.1-x86_64.pkg.tar.zst'
+            archive.write_text('fixture')
+            calls = []
+            def fake(command, **kwargs):
+                calls.append([str(item) for item in command])
+                return subprocess.CompletedProcess(command, 0, '', '')
+            with patch.object(b, 'execute', side_effect=fake), \
+                    patch.object(b, 'temporary_pacman_config',
+                                 return_value=root / 'pacman.conf'), \
+                    patch.object(b.shutil, 'copy2'):
+                b.staged_native_upgrade(root, archive, dry_run=True)
+            self.assertEqual(len(calls), 3)
+            self.assertEqual(calls[0][0], 'repo-add')
+            self.assertIn('-Sy', calls[1])
+            self.assertIn('--print', calls[2])
+            self.assertNotIn('-Syu', calls[1])
+            self.assertFalse(any('-Syu' in cmd and '--print' not in cmd for cmd in calls))
+
     def test_staged_archive_rejects_obsolete_dependency(self):
         old = """Name : python-dlib
 Depends On : libjxl.so=0.12-64
