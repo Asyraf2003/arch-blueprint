@@ -95,6 +95,16 @@ Provides        : libjxl.so=0.12-64 libjxl_threads.so=0.12-64
             with self.assertRaisesRegex(b.BridgeError, 'reviewed AUR commit'):
                 b.pinned_source(root, 'python-dlib')
 
+    def test_observed_head_does_not_authorize_new_build_source(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            file = root / 'desired/host/zenbook/packages/providers.json'
+            file.parent.mkdir(parents=True)
+            file.write_text('{"python-dlib": {"source": "https://aur.archlinux.org/python-dlib.git", '
+                            '"captured_commit": "' + 'b' * 40 + '", '
+                            '"reviewed_build_commit": "' + 'a' * 40 + '"}}')
+            self.assertEqual(b.pinned_source(root, 'python-dlib')[1], 'a' * 40)
+
     def test_staged_archive_rejects_obsolete_dependency(self):
         old = """Name : python-dlib
 Depends On : libjxl.so=0.12-64
