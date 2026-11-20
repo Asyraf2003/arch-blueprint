@@ -140,6 +140,11 @@ def build_in_clean_root(work, repo, name):
         if data.count('_build_cpu=1\n') != 1 or data.count('_build_cuda=1\n') != 1:
             raise BridgeError('reviewed CPU-only recipe contract changed')
         data = data.replace('_build_cuda=1\n', '_build_cuda=0\n', 1)
+        # Different ABI, different package bytes: never reuse the old version
+        # identity. Recovery rejects distinct archives with an identical name/version.
+        if data.count('pkgver=20.0.1\n') != 1 or data.count('pkgrel=2\n') != 1:
+            raise BridgeError('reviewed dlib version changed; require a new build policy')
+        data = data.replace('pkgrel=2\n', 'pkgrel=2.1\n', 1)
         data += '\n# Local Blueprint CPU-only build avoids oversized LTO.\noptions=(!lto)\n'
     recipe.write_text(data)
 
