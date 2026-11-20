@@ -244,6 +244,7 @@ class Maintenance(unittest.TestCase):
                             'reviewed_build_commit': approved,
                             'reviewed_build_policy': 'cpu-only'}}))
         (packages / 'foreign.txt').write_text('python-dlib\n')
+        (packages.parent / 'maintenance').mkdir()
         cache = self.home / '.cache/yay/python-dlib/.git'
         cache.mkdir(parents=True)
         def inventory(*options):
