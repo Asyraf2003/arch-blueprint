@@ -146,7 +146,8 @@ def build_in_clean_root(work, repo, name):
     root = work / 'root'
     root.mkdir()
     # The isolated root upgrades its *own* packages, never the physical host.
-    execute(['sudo', '-n', 'pacstrap', '-K', '-M', root, *policy['packages']], capture=False)
+    # Copy host's known-working Arch mirrorlist; -M would skip this.
+    execute(['sudo', '-n', 'pacstrap', '-K', root, *policy['packages']], capture=False)
     execute(['sudo', '-n', 'arch-chroot', root, 'useradd', '-m',
              '-s', '/bin/bash', 'builder'], capture=False)
     dest = root / 'home/builder/build'
