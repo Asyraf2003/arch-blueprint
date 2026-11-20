@@ -46,7 +46,8 @@
     "kind": "aur",
     "observed_package_version": "20.0.1-2",
     "source": "https://aur.archlinux.org/python-dlib.git",
-    "build_policy": "cpu-only-no-cuda; clean Arch root; stage with full ALPM transaction"
+    "reviewed_build_commit": "84910843274aa2989f0ebb3cba3347ba7c78f6b8",
+    "reviewed_build_policy": "cpu-only-no-cuda; clean Arch root; stage in full ALPM transaction"
   },
   "python-dlib-debug": {
     "build_package": "python-dlib",
