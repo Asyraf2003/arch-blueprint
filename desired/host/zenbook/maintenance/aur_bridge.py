@@ -7,6 +7,7 @@ native repository set in a disposable Arch root; stage through a temporary
 pacman repository so the rebuilt AUR package and -Syu share one ALPM transaction.
 Unsupported providers fail CLOSED before installed-package mutation.
 """
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -227,6 +228,115 @@ def staged_native_upgrade(work, archive):
     print('AUR_ABI_ATOMIC_NATIVE_UPGRADE=PASS', flush=True)
 
 
+def prepared_location():
+    """Durable local build receipt outside Git and the package manager database."""
+    return Path.home() / '.local/state/arch-blueprint/maintenance/aur-abi'
+
+
+def prepared_candidate(repo, changed):
+    base = prepared_location()
+    receipt = base / 'receipt.json'
+    if not receipt.exists():
+        return None
+    if base.is_symlink() or receipt.is_symlink():
+        raise BridgeError('prepared candidate path is a symlink')
+    info = json.loads(receipt.read_text())
+    source, commit = pinned_source(repo, 'python-dlib')
+    if (info.get('source') != source or info.get('commit') != commit
+            or info.get('changed') != sorted([list(item) for item in changed])):
+        print('AUR_ABI_PREPARED=STALE', flush=True)
+        return None
+    filename = info.get('filename')
+    digest = info.get('sha256')
+    if (not isinstance(filename, str) or filename != Path(filename).name
+            or not filename.startswith('python-dlib-')
+            or not filename.endswith('.pkg.tar.zst')
+            or not isinstance(digest, str) or not re.fullmatch('[0-9a-f]{64}', digest)):
+        raise BridgeError('invalid prepared artifact manifest')
+    path = base / filename
+    if path.is_symlink() or not path.is_file():
+        raise BridgeError('prepared artifact missing or replaced')
+    actual = hashlib.sha256(path.read_bytes()).hexdigest()
+    if actual != digest:
+        raise BridgeError('prepared archive hash mismatch')
+    verify_archive(path, changed)
+    print('AUR_ABI_PREPARED=REUSED', flush=True)
+    return path
+
+
+def retain_candidate(repo, archive, changed):
+    base = prepared_location()
+    if base.is_symlink():
+        raise BridgeError('prepared directory is a symlink')
+    base.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if base.stat().st_uid != os.getuid():
+        raise BridgeError('prepared directory has foreign owner')
+    for path in (base / archive.name, base / 'receipt.json'):
+        if path.is_symlink():
+            raise BridgeError('prepared file is a symlink')
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    destination = base / archive.name
+    if destination.exists():
+        if not destination.is_file() or hashlib.sha256(destination.read_bytes()).hexdigest() != digest:
+            raise BridgeError('existing archive version has different bytes; refusing overwrite')
+    else:
+        shutil.copy2(archive, destination)
+    source, commit = pinned_source(repo, 'python-dlib')
+    info = {'source': source, 'commit': commit, 'filename': archive.name,
+            'sha256': digest, 'changed': sorted([list(item) for item in changed])}
+    with tempfile.NamedTemporaryFile(mode='w', prefix='.aur-receipt-',
+                                     dir=base, delete=False) as staged:
+        json.dump(info, staged, sort_keys=True)
+        staged.write('\n')
+        tmp = Path(staged.name)
+    os.replace(tmp, base / 'receipt.json')
+    print('AUR_ABI_ARCHIVE_RETAINED=' + str(destination), flush=True)
+    return destination
+
+
+def remove_scratch(work):
+    """Only delete our own temporary unmounted workspace after success."""
+    mounted = []
+    for line in Path('/proc/self/mountinfo').read_text().splitlines():
+        fields = line.split()
+        if len(fields) > 4:
+            point = Path(fields[4].replace('\\040', ' '))
+            if point == work or work in point.parents:
+                mounted.append(str(point))
+    if mounted:
+        raise BridgeError('scratch root still has mounted paths: ' + ','.join(mounted))
+    if (work.parent != Path('/var/tmp') or
+            not work.name.startswith('blueprint-aur-bridge-') or work.is_symlink()):
+        raise BridgeError('scratch identity changed; refusing cleanup')
+    execute(['sudo', '-n', 'rm', '-rf', '--', work], capture=False)
+
+
+def prepare(repo):
+    """Build and validate, but never change the host's installed packages."""
+    affected = scan()
+    if set(affected) != {'python-dlib'}:
+        raise BridgeError('expected python-dlib ABI transition; got ' + str(sorted(affected)))
+    if not shutil.which('pacstrap') or not shutil.which('arch-chroot'):
+        raise BridgeError('native clean-root tools are unavailable')
+    cached = prepared_candidate(repo, affected['python-dlib'])
+    if cached:
+        print('AUR_ABI_PREPARE=PASS cached=' + str(cached), flush=True)
+        return
+    work = Path(tempfile.mkdtemp(prefix='blueprint-aur-bridge-', dir='/var/tmp'))
+    work.chmod(0o755)
+    success = False
+    try:
+        archive = build_in_clean_root(work, repo, 'python-dlib')
+        verify_archive(archive, affected['python-dlib'])
+        retain_candidate(repo, archive, affected['python-dlib'])
+        remove_scratch(work)
+        success = True
+        print('AUR_ABI_PREPARE=PASS installed_packages_unchanged=1', flush=True)
+    finally:
+        if not success:
+            print('AUR_ABI_RETAINED_SCRATCH=' + str(work), flush=True)
+
+
 def upgrade(repo):
     # Refresh pacman's repository snapshot before comparing future providers.
     # Never install any individual repo package into the old host.
@@ -241,12 +351,17 @@ def upgrade(repo):
     if not shutil.which('pacstrap') or not shutil.which('arch-chroot'):
         raise BridgeError('native arch-install-scripts clean-root tools are unavailable')
 
+    cached = prepared_candidate(repo, affected['python-dlib'])
     work = Path(tempfile.mkdtemp(prefix='blueprint-aur-bridge-', dir='/var/tmp'))
     work.chmod(0o755)  # pacman's unprivileged download user must read file://
     completed = False
     try:
-        archive = build_in_clean_root(work, repo, 'python-dlib')
-        verify_archive(archive, affected['python-dlib'])
+        if cached:
+            archive = cached
+        else:
+            archive = build_in_clean_root(work, repo, 'python-dlib')
+            verify_archive(archive, affected['python-dlib'])
+            retain_candidate(repo, archive, affected['python-dlib'])
         staged_native_upgrade(work, archive)
         # Repo update is complete. Continue normal AUR/devel updates without
         # a second repo upgrade that might no longer see the temporary provider.
@@ -259,17 +374,20 @@ def upgrade(repo):
         # Only remove our own scratch tree when all stages passed. Never remove
         # a mounted chroot or any directory outside this exact temporary scope.
         if completed:
-            mounted = []
-            for row in Path('/proc/self/mountinfo').read_text().splitlines():
-                fields = row.split()
-                if len(fields) > 4:
-                    point = Path(fields[4].replace('\\040', ' '))
-                    if point == work or work in point.parents:
-                        mounted.append(str(point))
-            if mounted:
-                raise BridgeError('scratch root still has mounted paths: ' + ','.join(mounted))
-            if work.parent != Path('/var/tmp') or not work.name.startswith('blueprint-aur-bridge-') or work.is_symlink():
-                raise BridgeError('scratch directory identity changed; refusing cleanup')
-            execute(['sudo', '-n', 'rm', '-rf', '--', work], capture=False)
+            remove_scratch(work)
         else:
             print('AUR_ABI_RETAINED_SCRATCH=' + str(work), flush=True)
+
+
+if __name__ == '__main__':
+    import argparse
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('action', choices=['prepare'])
+    cli.add_argument('--repo', type=Path,
+                     default=Path(__file__).resolve().parents[4])
+    args = cli.parse_args()
+    try:
+        prepare(args.repo)
+    except (BridgeError, OSError, subprocess.SubprocessError) as exc:
+        print('AUR_ABI_PREPARE=FAILED: ' + str(exc), flush=True)
+        raise SystemExit(1)
