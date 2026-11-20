@@ -117,6 +117,26 @@ class Cleanup(unittest.TestCase):
         self.assertTrue((root / 'previous.pkg.tar.zst').exists())
         self.assertTrue(outside.exists())
 
+    def test_keep_two_latest_plus_older_verified_generation(self):
+        root = self.home / 'archives'
+        root.mkdir()
+        for version in (1, 2, 3, 4, 5):
+            (root / f'pkg-{version}-1-x86_64.pkg.tar.zst').write_text('fixture')
+        def query(argv, **kwargs):
+            version = Path(argv[-1]).name.split('-')[1]
+            return subprocess.CompletedProcess(argv, 0, f'pkg {version}-1\n', '')
+        def version_compare(argv, **kwargs):
+            x, y = [int(value.split('-')[0]) for value in argv[1:3]]
+            return subprocess.CompletedProcess(argv, 0, str((x > y) - (x < y)) + '\n', '')
+        with patch.object(m, 'run', side_effect=query), \
+                patch.object(m.subprocess, 'run', side_effect=version_compare):
+            old, keep = m.package_candidates(root, {('pkg', '1-1')})
+        self.assertEqual({p.name for p in keep}, {
+            'pkg-1-1-x86_64.pkg.tar.zst', 'pkg-4-1-x86_64.pkg.tar.zst',
+            'pkg-5-1-x86_64.pkg.tar.zst'})
+        self.assertEqual({p.name for p in old}, {
+            'pkg-2-1-x86_64.pkg.tar.zst', 'pkg-3-1-x86_64.pkg.tar.zst'})
+
     def test_manifest_integrity_is_validated(self):
         directory = self.home / 'state'
         directory.mkdir()
