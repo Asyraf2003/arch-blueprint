@@ -43,7 +43,15 @@ On this AMD/CPU baseline, the `python-dlib` AUR recipe's native switches need
 builds both CPU and NVIDIA CUDA split packages and pulls the CUDA toolchain.
 Use its existing CPU-only switch; this baseline does not request `python-dlib-cuda`.
 Record the reviewed AUR revision and this local build setting with reconstruction
-evidence.
+evidence. The20November2026 operator inspected `python-dlib` AUR commit
+`84910843274aa2989f0ebb3cba3347ba7c78f6b8` directly. The maintenance
+bridge pins that inspected source and builds it with `_build_cpu=1` and
+`_build_cuda=0` in a disposable current-Arch root when a native SONAME
+transition invalidates its installed binary. The rebuilt package is staged
+through a temporary local repository and reinstalled as part of the SAME
+full pacman system-upgrade transaction. If a different AUR package requires
+an unreviewed ABI rebuild, the bridge stops before upgrading rather than
+removing an accepted package or bypassing ALPM dependency checks.
 
 For the recorded `howdy-git r592.d3ab993-1`, use AUR revision
 `d907484f3f4c73f2d6924ada0884d6cafb923d3a` and the native makepkg Git source fragment
