@@ -118,7 +118,8 @@ def pinned_source(repo, name):
     records = json.loads((repo / 'desired/host/zenbook/packages/providers.json').read_text())
     entry = records.get(name, {})
     expected = SUPPORTED[name]['source']
-    commit = entry.get('captured_commit')
+    # An observed yay checkout is NOT approval to execute that PKGBUILD.
+    commit = entry.get('reviewed_build_commit')
     if entry.get('source') != expected or not isinstance(commit, str) or not re.fullmatch(r'[a-f0-9]{40}', commit):
         raise BridgeError(f'no reviewed AUR commit for {name}; refusing unattended build')
     return expected, commit
