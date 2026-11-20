@@ -1,0 +1,250 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT="$HOME/projects/idn/idn-one-erp-auth-mvp"
+STATE="$HOME/.local/state/idn"
+PG_OWNED="$STATE/auth-postgres-owned"
+UNITS=(idn-auth-web idn-auth-queue idn-auth-vite)
+STARTED=()
+PG_STARTED=0
+
+[[ "$(pwd -P)" == "$ROOT" ]] || {
+    echo "ERROR: Jalankan dari $ROOT" >&2
+    exit 1
+}
+
+mkdir -p "$STATE"
+exec 9>"$STATE/auth.lock"
+flock -w 5 9 || {
+    echo "ERROR: Operasi auth lain masih berjalan" >&2
+    exit 1
+}
+
+pg_clients() {
+    sudo -u postgres psql -AtX -d postgres -c \
+        "SELECT count(*) FROM pg_stat_activity
+         WHERE backend_type = 'client backend'
+         AND pid <> pg_backend_pid()"
+}
+
+stop_owned_pg() {
+    [[ -f "$PG_OWNED" ]] || return 0
+
+    if ! systemctl is-active --quiet postgresql; then
+        rm -f "$PG_OWNED"
+        return 0
+    fi
+
+    local clients
+    clients=$(pg_clients) || {
+        echo "PostgreSQL tetap aktif: pemeriksaan koneksi gagal" >&2
+        return 1
+    }
+
+    if [[ "$clients" != "0" ]]; then
+        echo "PostgreSQL tetap aktif: $clients koneksi client lain"
+        return 1
+    fi
+
+    sudo systemctl stop postgresql
+    rm -f "$PG_OWNED"
+    echo "PostgreSQL: stopped"
+}
+
+rollback() {
+    local rc=$?
+    trap - ERR
+    echo "STARTUP FAILED: rollback proses baru" >&2
+
+    for unit in "${STARTED[@]}"; do
+        systemctl --user stop "$unit" 2>/dev/null || true
+    done
+
+    if (( PG_STARTED )); then
+        stop_owned_pg || true
+    fi
+
+    journalctl --user \
+        -u idn-auth-web -u idn-auth-queue -u idn-auth-vite \
+        -n 12 --no-pager >&2 || true
+
+    exit "$rc"
+}
+
+start_unit() {
+    local unit="$1"
+    shift
+
+    if systemctl --user is-active --quiet "$unit"; then
+        echo "$unit: already active"
+        return 0
+    fi
+
+    systemd-run --user --collect \
+        --unit="$unit" \
+        --property="WorkingDirectory=$ROOT" \
+        --setenv="PATH=$PATH" \
+        -- "$@"
+
+    STARTED+=("$unit")
+}
+
+status() {
+    echo "PostgreSQL: $(systemctl is-active postgresql || true)"
+    if [[ -f "$PG_OWNED" ]]; then
+        echo "PostgreSQL ownership: auth-managed"
+    else
+        echo "PostgreSQL ownership: external/shared"
+    fi
+
+    for unit in "${UNITS[@]}"; do
+        echo "$unit: $(systemctl --user is-active "$unit" 2>/dev/null || true)"
+    done
+}
+
+case "${1:-help}" in
+    on)
+        trap rollback ERR
+
+        for cmd in php npm curl pg_isready systemd-run ss sudo; do
+            command -v "$cmd" >/dev/null || {
+                echo "Missing command: $cmd" >&2
+                false
+            }
+        done
+
+        for expected in \
+            DB_CONNECTION=pgsql \
+            DB_HOST=127.0.0.1 \
+            DB_PORT=5432 \
+            DB_DATABASE=idn_one_auth_mvp; do
+            grep -qxF "$expected" .env || {
+                echo "Unexpected database configuration: $expected" >&2
+                false
+            }
+        done
+
+        if ! systemctl is-active --quiet postgresql; then
+            if pg_isready -q -h 127.0.0.1 -p 5432; then
+                echo "ERROR: Port 5432 digunakan PostgreSQL non-native" >&2
+                false
+            fi
+
+            sudo systemctl start postgresql
+            PG_STARTED=1
+            touch "$PG_OWNED"
+        fi
+
+        pg_isready -q -h 127.0.0.1 -p 5432
+
+        php -r '
+            require "vendor/autoload.php";
+            $app = require "bootstrap/app.php";
+            $app->make(
+                Illuminate\Contracts\Console\Kernel::class
+            )->bootstrap();
+
+            $c = config("database.connections.pgsql");
+
+            if (
+                config("database.default") !== "pgsql" ||
+                $c["host"] !== "127.0.0.1" ||
+                (string) $c["port"] !== "5432" ||
+                $c["database"] !== "idn_one_auth_mvp"
+            ) {
+                fwrite(STDERR, "DB_CONFIG_MISMATCH\n");
+                exit(1);
+            }
+
+            $app->make("db")->connection()->select("SELECT 1");
+            echo "AUTH_DB=READY\n";
+        '
+
+        for spec in idn-auth-web:8000 idn-auth-vite:5173; do
+            unit="${spec%%:*}"
+            port="${spec##*:}"
+
+            if ! systemctl --user is-active --quiet "$unit" &&
+               ss -H -ltn "( sport = :$port )" | grep -q .; then
+                echo "ERROR: Port $port digunakan proses lain" >&2
+                false
+            fi
+        done
+
+        start_unit idn-auth-web \
+            "$(command -v php)" artisan serve \
+            --host=127.0.0.1 --port=8000
+
+        start_unit idn-auth-queue \
+            "$(command -v php)" artisan queue:listen \
+            --queue=notifications,runtime,default,tahfidz-imports \
+            --tries=1 --timeout=0
+
+        start_unit idn-auth-vite \
+            "$(command -v npm)" run dev -- \
+            --host 127.0.0.1 --strictPort
+
+        ready=0
+        for ((i=0; i<20; i++)); do
+            code=$(curl -s -o /dev/null \
+                -w '%{http_code}' --max-time 2 \
+                http://127.0.0.1:8000/ || true)
+
+            if [[ "$code" =~ ^[23][0-9]{2}$ ]] &&
+               curl -fsS --max-time 2 \
+                   http://127.0.0.1:5173/@vite/client \
+                   >/dev/null 2>&1 &&
+               systemctl --user is-active --quiet idn-auth-web &&
+               systemctl --user is-active --quiet idn-auth-queue &&
+               systemctl --user is-active --quiet idn-auth-vite; then
+                ready=1
+                break
+            fi
+
+            sleep 1
+        done
+
+        if (( ! ready )); then
+            echo "ERROR: HTTP=$code atau runtime belum ready" >&2
+            false
+        fi
+
+        trap - ERR
+        echo "AUTH=READY http://127.0.0.1:8000"
+        status
+        ;;
+
+    off)
+        for unit in "${UNITS[@]}"; do
+            if systemctl --user is-active --quiet "$unit"; then
+                systemctl --user stop "$unit"
+            fi
+        done
+
+        pg_result=0
+        stop_owned_pg || pg_result=1
+
+        echo "AUTH APPLICATION=STOPPED"
+        status
+        exit "$pg_result"
+        ;;
+
+    status)
+        status
+        ;;
+
+    logs)
+        journalctl --user \
+            -u idn-auth-web -u idn-auth-queue -u idn-auth-vite \
+            -n 40 --no-pager
+        ;;
+
+    help)
+        echo "idn auth {on|off|status|logs|help}"
+        ;;
+
+    *)
+        echo "Unknown action: ${1}" >&2
+        exit 2
+        ;;
+esac
