@@ -219,7 +219,7 @@ def temporary_pacman_config(work):
     return path
 
 
-def staged_native_upgrade(work, archive):
+def staged_native_upgrade(work, archive, *, dry_run=False):
     directory = work / 'repo'
     directory.mkdir(mode=0o755)
     destination = directory / archive.name
@@ -234,6 +234,9 @@ def staged_native_upgrade(work, archive):
     execute(['sudo', '-n', 'pacman', '--config', config, '-Sy', '--noconfirm'],
             capture=False)
     execute(command[:5] + ['--print', *command[5:]], capture=False)
+    if dry_run:
+        print('AUR_ABI_TRANSACTION_PLAN=PASS installed_packages_unchanged=1', flush=True)
+        return
     execute(command, capture=False)
     # Never claim success from ALPM alone if the PAM dependency cannot import.
     installed = package_info(execute(['pacman', '-Qi', 'python-dlib']).stdout)
@@ -325,6 +328,22 @@ def remove_scratch(work):
             not work.name.startswith('blueprint-aur-bridge-') or work.is_symlink()):
         raise BridgeError('scratch identity changed; refusing cleanup')
     execute(['sudo', '-n', 'rm', '-rf', '--', work], capture=False)
+
+
+def plan(repo):
+    """Resolve the exact full ALPM transaction with staged AUR package, but do not install."""
+    affected = scan()
+    if set(affected) != {'python-dlib'}:
+        raise BridgeError('expected python-dlib ABI transition; got ' + str(sorted(affected)))
+    archive = prepared_candidate(repo, affected['python-dlib'])
+    if archive is None:
+        raise BridgeError('verified prepared archive missing; run prepare before plan')
+    work = Path(tempfile.mkdtemp(prefix='blueprint-aur-bridge-', dir='/var/tmp'))
+    work.chmod(0o755)
+    try:
+        staged_native_upgrade(work, archive, dry_run=True)
+    finally:
+        remove_scratch(work)
 
 
 def prepare(repo, *, resume_scratch=None):
@@ -422,13 +441,18 @@ def upgrade(repo):
 if __name__ == '__main__':
     import argparse
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('action', choices=['prepare'])
+    cli.add_argument('action', choices=['prepare', 'plan'])
     cli.add_argument('--repo', type=Path,
                      default=Path(__file__).resolve().parents[4])
     cli.add_argument('--resume-scratch', type=Path)
     args = cli.parse_args()
     try:
-        prepare(args.repo, resume_scratch=args.resume_scratch)
+        if args.action == 'plan':
+            if args.resume_scratch is not None:
+                raise BridgeError('--resume-scratch is only valid for prepare')
+            plan(args.repo)
+        else:
+            prepare(args.repo, resume_scratch=args.resume_scratch)
     except (BridgeError, OSError, subprocess.SubprocessError) as exc:
         print('AUR_ABI_PREPARE=FAILED: ' + str(exc), flush=True)
         raise SystemExit(1)
