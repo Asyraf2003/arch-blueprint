@@ -352,8 +352,8 @@ def prepare(repo, *, resume_scratch=None):
         if actual != commit:
             raise BridgeError('scratch source commit does not match reviewed build')
         recipe = (work / 'source/PKGBUILD').read_text()
-        if ('_build_cpu=1\\n' not in recipe or '_build_cuda=0\\n' not in recipe
-                or 'pkgrel=2.1\\n' not in recipe):
+        if ('_build_cpu=1\n' not in recipe or '_build_cuda=0\n' not in recipe
+                or 'pkgrel=2.1\n' not in recipe):
             raise BridgeError('scratch CPU-only build settings do not match approved policy')
         package = select_main_archive(work / 'root/home/builder/build', 'python-dlib')
         archive = copy_built_candidate(work, package)
