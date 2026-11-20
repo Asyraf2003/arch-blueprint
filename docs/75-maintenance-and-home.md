@@ -10,8 +10,15 @@ explicit live-to-canonical maintenance capture. There is no background reconcile
 - `update pc`: discover/capture live operator configuration and scripts, including
   new non-executable files and nested/hidden configuration directories; record every installed package/version; commit and push one
   file at a time to main as Asyraf with Liya's Enliani co-author trailer; update
-  official packages and AUR/devel through `yay -Syu --devel`; let input/gesture
-  native owners apply/verify; recapture the resulting package state.
+  official packages and AUR/devel non-interactively; preflight upcoming
+  native SONAME changes against installed AUR dependencies. A supported,
+  previously reviewed AUR recipe is rebuilt CPU-only in an isolated native Arch
+  root, and the package joins the complete native upgrade in ONE pacman transaction
+  through a temporary local repo. Unreviewed/unsupported AUR rebuilds fail
+  closed before package installation, rather than bypassing or removing
+  dependencies. Then verify native owners and recapture package state.
+  After a successful upgrade, retain at least the two latest cache versions per
+  package, PLUS all installed/CURRENT/PREVIOUS-GREEN archives.
 - `update pc --check`: read-only branch and managed-link check.
 - `update pc --git-only`: capture/publish configuration without a package update.
 - `update pc --features-only`: refresh active owned Mic AI/Audio AI and reload Openbox keys, without package/Git writes. OFF effects remain OFF.
@@ -161,9 +168,12 @@ See [uv cache safety](https://docs.astral.sh/uv/concepts/cache/) and
 [Chromium user data/cache locations](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/docs/user_data_dir.md).
 
 Package archives are parsed with `pacman -Qp`, never guessed from filenames.
-Keep every archive matching an installed version, CURRENT, or PREVIOUS-GREEN,
-including signatures. Invalid/unrecognized/symlink/partial archives are retained.
-Only other exact parsed versions are candidates. A missing/malformed recovery
+Keep at least the latest TWO versions of each package, and every archive
+matching an installed version, CURRENT, or PREVIOUS-GREEN, including signatures.
+Invalid/unrecognized/symlink/partial archives are retained. Only other exact
+parsed versions are candidates; version ordering uses native `vercmp`.
+Unlike `clean pc`, automatic post-update pruning touches package archives only
+and never clears browser/user data. A successful upgrade does not attest GREEN. A missing/malformed recovery
 manifest refuses cleanup before deleting user caches. The shared maintenance lock
 and pacman lock check prevent ordinary overlapping maintenance.
 
