@@ -5,5 +5,4 @@ claude-desktop
 debtap
 howdy-git
 pamtester
-python-dlib
 yay
