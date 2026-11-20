@@ -211,6 +211,12 @@ def staged_native_upgrade(work, archive):
             capture=False)
     execute(command[:5] + ['--print', *command[5:]], capture=False)
     execute(command, capture=False)
+    # Never claim success from ALPM alone if the PAM dependency cannot import.
+    installed = package_info(execute(['pacman', '-Qi', 'python-dlib']).stdout)
+    if any(token in installed.get('python-dlib', {}).get('Depends On', '').split()
+           for token in ('libjxl.so=0.12-64', 'libjxl_threads.so=0.12-64')):
+        raise BridgeError('obsolete SONAME still installed after native transaction')
+    execute(['python', '-c', 'import dlib'], capture=False)
     print('AUR_ABI_ATOMIC_NATIVE_UPGRADE=PASS', flush=True)
 
 
@@ -230,22 +236,33 @@ def upgrade(repo):
 
     work = Path(tempfile.mkdtemp(prefix='blueprint-aur-bridge-', dir='/var/tmp'))
     work.chmod(0o755)  # pacman's unprivileged download user must read file://
-    committed = False
+    completed = False
     try:
         archive = build_in_clean_root(work, repo, 'python-dlib')
         verify_archive(archive, affected['python-dlib'])
         staged_native_upgrade(work, archive)
-        committed = True
         # Repo update is complete. Continue normal AUR/devel updates without
         # a second repo upgrade that might no longer see the temporary provider.
         execute(['yay', '-Sua', '--devel', '--noconfirm',
                  '--answerupgrade', 'None', '--answerclean', 'None',
                  '--answerdiff', 'None', '--answeredit', 'None', '--noremovemake'],
                 capture=False)
+        completed = True
     finally:
-        # Delete only the exact, script-created scratch directory.
-        # If a transaction failed, retain evidence/artifacts for recovery.
-        if committed:
+        # Only remove our own scratch tree when all stages passed. Never remove
+        # a mounted chroot or any directory outside this exact temporary scope.
+        if completed:
+            mounted = []
+            for row in Path('/proc/self/mountinfo').read_text().splitlines():
+                fields = row.split()
+                if len(fields) > 4:
+                    point = Path(fields[4].replace('\\040', ' '))
+                    if point == work or work in point.parents:
+                        mounted.append(str(point))
+            if mounted:
+                raise BridgeError('scratch root still has mounted paths: ' + ','.join(mounted))
+            if work.parent != Path('/var/tmp') or not work.name.startswith('blueprint-aur-bridge-') or work.is_symlink():
+                raise BridgeError('scratch directory identity changed; refusing cleanup')
             execute(['sudo', '-n', 'rm', '-rf', '--', work], capture=False)
         else:
             print('AUR_ABI_RETAINED_SCRATCH=' + str(work), flush=True)
