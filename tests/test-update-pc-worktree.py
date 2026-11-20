@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Canonical links, publication boundaries and command routing without touching the host."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import subprocess
