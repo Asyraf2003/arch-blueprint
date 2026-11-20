@@ -126,6 +126,29 @@ def pinned_source(repo, name):
     return expected, commit
 
 
+def select_main_archive(directory, name):
+    """Select the exact pacman package ID, not a glob-matching split -debug package."""
+    matches = []
+    for path in sorted(directory.glob(f'{name}-*.pkg.tar.*')):
+        if path.name.endswith(('.sig', '.part')) or not path.is_file() or path.is_symlink():
+            continue
+        fields = execute(['pacman', '-Qp', path]).stdout.split()
+        if len(fields) != 2:
+            raise BridgeError('unparseable built package archive: ' + path.name)
+        if fields[0] == name:
+            matches.append(path)
+    if len(matches) != 1:
+        raise BridgeError(f'expected exactly one {name} main archive; got {len(matches)}')
+    return matches[0]
+
+
+def copy_built_candidate(work, archive):
+    target = work / archive.name
+    execute(['sudo', '-n', 'cp', '--', archive, target], capture=False)
+    execute(['sudo', '-n', 'chown', f'{os.getuid()}:{os.getgid()}', target], capture=False)
+    return target
+
+
 def build_in_clean_root(work, repo, name):
     policy = SUPPORTED[name]
     url, commit = pinned_source(repo, name)
@@ -163,14 +186,7 @@ def build_in_clean_root(work, repo, name):
     execute(['sudo', '-n', 'arch-chroot', root, 'runuser', '-u', 'builder', '--',
              'bash', '-c', 'cd /home/builder/build && MAKEFLAGS=-j2 makepkg --noconfirm --cleanbuild'],
             capture=False)
-    packages = sorted(dest.glob(f'{name}-*.pkg.tar.*'))
-    packages = [p for p in packages if not p.name.endswith(('.sig', '.part'))]
-    if len(packages) != 1:
-        raise BridgeError(f'expected exactly one {name} build archive; got {len(packages)}')
-    target = work / packages[0].name
-    execute(['sudo', '-n', 'cp', '--', packages[0], target], capture=False)
-    execute(['sudo', '-n', 'chown', f'{os.getuid()}:{os.getgid()}', target], capture=False)
-    return target
+    return copy_built_candidate(work, select_main_archive(dest, name))
 
 
 def verify_archive(path, changed):
@@ -311,8 +327,8 @@ def remove_scratch(work):
     execute(['sudo', '-n', 'rm', '-rf', '--', work], capture=False)
 
 
-def prepare(repo):
-    """Build and validate, but never change the host's installed packages."""
+def prepare(repo, *, resume_scratch=None):
+    """Build or resume a prepared archive; never mutate host installed packages."""
     affected = scan()
     if set(affected) != {'python-dlib'}:
         raise BridgeError('expected python-dlib ABI transition; got ' + str(sorted(affected)))
@@ -321,6 +337,30 @@ def prepare(repo):
     cached = prepared_candidate(repo, affected['python-dlib'])
     if cached:
         print('AUR_ABI_PREPARE=PASS cached=' + str(cached), flush=True)
+        return
+    if resume_scratch is not None:
+        # Resume ONLY the explicitly reported scratch from an interrupted build.
+        # Identity and archive ABI must still match the approved source and repo.
+        work = resume_scratch
+        if (not work.is_absolute() or work.parent != Path('/var/tmp') or
+                not work.name.startswith('blueprint-aur-bridge-') or
+                work.is_symlink() or not work.is_dir() or
+                work.stat().st_uid != os.getuid()):
+            raise BridgeError('invalid scratch directory; refusing resume')
+        source, commit = pinned_source(repo, 'python-dlib')
+        actual = execute(['git', '-C', work / 'source', 'rev-parse', 'HEAD']).stdout.strip()
+        if actual != commit:
+            raise BridgeError('scratch source commit does not match reviewed build')
+        recipe = (work / 'source/PKGBUILD').read_text()
+        if ('_build_cpu=1\\n' not in recipe or '_build_cuda=0\\n' not in recipe
+                or 'pkgrel=2.1\\n' not in recipe):
+            raise BridgeError('scratch CPU-only build settings do not match approved policy')
+        package = select_main_archive(work / 'root/home/builder/build', 'python-dlib')
+        archive = copy_built_candidate(work, package)
+        verify_archive(archive, affected['python-dlib'])
+        retain_candidate(repo, archive, affected['python-dlib'])
+        remove_scratch(work)
+        print('AUR_ABI_PREPARE=PASS resumed=1 installed_packages_unchanged=1', flush=True)
         return
     work = Path(tempfile.mkdtemp(prefix='blueprint-aur-bridge-', dir='/var/tmp'))
     work.chmod(0o755)
@@ -385,9 +425,10 @@ if __name__ == '__main__':
     cli.add_argument('action', choices=['prepare'])
     cli.add_argument('--repo', type=Path,
                      default=Path(__file__).resolve().parents[4])
+    cli.add_argument('--resume-scratch', type=Path)
     args = cli.parse_args()
     try:
-        prepare(args.repo)
+        prepare(args.repo, resume_scratch=args.resume_scratch)
     except (BridgeError, OSError, subprocess.SubprocessError) as exc:
         print('AUR_ABI_PREPARE=FAILED: ' + str(exc), flush=True)
         raise SystemExit(1)
