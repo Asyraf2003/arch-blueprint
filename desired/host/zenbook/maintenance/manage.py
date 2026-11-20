@@ -910,8 +910,14 @@ def protected_packages(directory=None):
 
 
 def package_candidates(root, protected):
-    """Unparseable, partial and symlink archives are retained, never guessed from names."""
-    candidates, retained = [], []
+    """Keep newest TWO package versions plus all installed/recovery archives.
+
+    Nonpackages, unparseable archives and symlinks are never guessed or removed.
+    Use native vercmp: string sorting would corrupt epoch/pkgrel ordering.
+    """
+    if root.is_symlink():
+        raise Refused('package cache root must not be a symlink: ' + str(root))
+    candidates, retained, parsed = [], [], []
     for base, dirs, files in os.walk(root, followlinks=False):
         dirs[:] = [d for d in dirs if not (Path(base) / d).is_symlink() and not d.startswith('download-')]
         for name in files:
@@ -920,13 +926,33 @@ def package_candidates(root, protected):
                 continue
             result = run(['pacman', '-Qp', path], check=False)
             fields = result.stdout.split()
-            if result.returncode or len(fields) != 2 or tuple(fields) in protected:
+            if result.returncode or len(fields) != 2:
                 retained.append(path)
             else:
-                candidates.append(path)
-                sig = path.with_name(path.name + '.sig')
-                if sig.is_file() and not sig.is_symlink():
-                    candidates.append(sig)
+                parsed.append((path, fields[0], fields[1]))
+
+    from functools import cmp_to_key
+
+    def version_compare(left, right):
+        result = subprocess.run(['vercmp', left, right], capture_output=True, text=True)
+        if result.returncode != 0 or result.stdout.strip() not in ('-1', '0', '1'):
+            raise Refused('native vercmp unavailable; no package archive deleted')
+        return int(result.stdout.strip())
+
+    versions = {}
+    for _, name, version in parsed:
+        if version not in versions.setdefault(name, []):
+            versions[name].append(version)
+    newest = {name: set(sorted(items, key=cmp_to_key(version_compare), reverse=True)[:2])
+              for name, items in versions.items()}
+    for path, name, version in parsed:
+        if (name, version) in protected or version in newest[name]:
+            retained.append(path)
+        else:
+            candidates.append(path)
+            signature = path.with_name(path.name + '.sig')
+            if signature.is_file() and not signature.is_symlink():
+                candidates.append(signature)
     return candidates, retained
 
 
@@ -1397,9 +1423,14 @@ def update(args):
     source = LAST_PUBLICATION_REPO or REPO
     run(['python3', provider, '--repo', source, 'capture', '--before-update'], capture=False)
     try:
-        # yay invokes pacman for the official repositories and then handles AUR/devel.
-        # No --noconfirm: native package prompts remain the operator's decision.
-        run(['yay', '-Syu', '--devel'], capture=False, timeout=None)
+        # Preflight SONAME transitions before yay attempts its native transaction.
+        # A reviewed AUR rebuild, when needed, joins the full pacman -Syu
+        # through an ephemeral local repo. Unsupported cases fail CLOSED.
+        import aur_bridge
+        try:
+            aur_bridge.upgrade(source)
+        except aur_bridge.BridgeError as exc:
+            raise Refused('AUR_ABI_UPDATE: ' + str(exc)) from exc
     finally:
         # Only reassert paths that were verified canonical before the package run.
         # Back up any replaced regular file; never overwrite an unreviewed symlink.
@@ -1435,6 +1466,26 @@ def update(args):
     # that final source too, while the earlier finally protects failed upgrades.
     source = LAST_PUBLICATION_REPO or REPO
     run(['python3', provider, '--repo', source, 'capture'], capture=False)
+    # Package-only retention after successful update. Do not run clean pc's
+    # unrelated user/browser cache deletion as part of update pc.
+    try:
+        protected = protected_packages()
+        root = Path('/var/cache/pacman/pkg')
+        old, _ = package_candidates(root, protected)
+        if old:
+            run(['sudo', '-n', '/usr/bin/python3', Path(__file__).resolve(),
+                 '_clean-packages', '--home', HOME], capture=False, timeout=None)
+        cache = Path(os.environ.get('XDG_CACHE_HOME', HOME / '.cache'))
+        for directory in (cache / 'yay', *build_cache_roots(cache)):
+            if not directory.exists():
+                continue
+            obsolete, _ = package_candidates(directory, protected)
+            for archive in obsolete:
+                remove_regular(archive)
+        print('PACKAGE_RETENTION=PASS newest=2 plus=installed,CURRENT,PREVIOUS-GREEN')
+    except (Refused, OSError, subprocess.SubprocessError) as exc:
+        print('PACKAGE_RETENTION=PARTIAL: ' + str(exc), file=sys.stderr)
+        failures.append('package-retention')
     print('ORPHANS_REPORT_ONLY=' + run(['pacman', '-Qdtq'], check=False).stdout.strip().replace('\n', ' '))
     audit = run(['python3', '-B', REPO / 'scripts/audit-workstation-capture.py'], check=False, capture=False, timeout=120)
     if audit.returncode:
