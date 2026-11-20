@@ -894,6 +894,15 @@ def recovery_module():
     return module
 
 
+def aur_bridge_module():
+    # Dynamic import keeps native CLI and importlib-based test fixtures aligned.
+    spec = importlib.util.spec_from_file_location(
+        'blueprint_aur_bridge', Path(__file__).resolve().with_name('aur_bridge.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def protected_packages(directory=None):
     directory = directory or STATE / 'recovery'
     module = recovery_module()
@@ -1426,10 +1435,10 @@ def update(args):
         # Preflight SONAME transitions before yay attempts its native transaction.
         # A reviewed AUR rebuild, when needed, joins the full pacman -Syu
         # through an ephemeral local repo. Unsupported cases fail CLOSED.
-        import aur_bridge
+        bridge = aur_bridge_module()
         try:
-            aur_bridge.upgrade(source)
-        except aur_bridge.BridgeError as exc:
+            bridge.upgrade(source)
+        except bridge.BridgeError as exc:
             raise Refused('AUR_ABI_UPDATE: ' + str(exc)) from exc
     finally:
         # Only reassert paths that were verified canonical before the package run.
