@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+BASE="$HOME/bin/idn"
+
+usage() {
+    printf '%s\n' \
+        "IDN Development CLI" \
+        "" \
+        "Usage: idn <command> [action]" \
+        "" \
+        "Registered commands:"
+
+    local found=0
+    local script name
+
+    shopt -s nullglob
+
+    for script in "$BASE"/*; do
+        [[ -f "$script" && -x "$script" && ! -L "$script" ]] || continue
+
+        name=$(basename "$script")
+        [[ "$name" =~ ^[a-z][a-z0-9_-]*$ ]] || continue
+
+        printf '  idn %-16s\n' "$name"
+        found=1
+    done
+
+    if (( ! found )); then
+        echo "  (belum ada command yang terverifikasi)"
+    fi
+}
+
+case "${1:-help}" in
+    help|-h|--help)
+        usage
+        ;;
+    *)
+        name="$1"
+        shift
+
+        if [[ ! "$name" =~ ^[a-z][a-z0-9_-]*$ ]]; then
+            echo "Invalid IDN command: $name" >&2
+            exit 2
+        fi
+
+        script="$BASE/$name"
+
+        if [[ ! -f "$script" || ! -x "$script" || -L "$script" ]]; then
+            echo "Unknown IDN command: $name" >&2
+            exit 2
+        fi
+
+        exec "$script" "$@"
+        ;;
+esac
