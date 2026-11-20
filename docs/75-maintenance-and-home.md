@@ -185,7 +185,11 @@ in local maintenance state, and reuses the exact verified archive in a later
 the previous `20.0.1-2` archive; recovery never conflates different ABI binaries
 with the same version identity. Failed builds retain their isolated scratch for
 repair; successful builds clean their isolated scratch, without changing host
-packages during `prepare`.
+packages during `prepare`. Before live upgrade, the `aur_bridge.py plan` gate builds an ephemeral local
+pacman repository and resolves the full `-Syu --print` transaction; this
+refreshes pacman's sync databases but does not install, upgrade or remove any
+host packages. Only after plan verification may the normal `update pc` flow
+perform the integrated native transaction.
 
 ## Native deployment and repair
 
