@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""Preflight native SONAME transitions and stage reviewed AUR rebuilds atomically.
+
+An AUR binary tied to the previous SONAME must not prevent Arch's full upgrade,
+nor may it be removed while its PAM consumer is active. Build against the new
+native repository set in a disposable Arch root; stage through a temporary
+pacman repository so the rebuilt AUR package and -Syu share one ALPM transaction.
+Unsupported providers fail CLOSED before installed-package mutation.
+"""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+
+class BridgeError(RuntimeError):
+    pass
+
+
+YAY_UNATTENDED = [
+    'yay', '-Syu', '--devel', '--noconfirm',
+    '--answerupgrade', 'None', '--answerclean', 'None',
+    '--answerdiff', 'None', '--answeredit', 'None', '--noremovemake',
+]
+
+# Only previously inspected/reviewed source recipes may execute unattended.
+# Add another recipe only with an explicit build policy and regression proof.
+SUPPORTED = {
+    'python-dlib': {
+        'source': 'https://aur.archlinux.org/python-dlib.git',
+        'cpu_only': True,
+        'packages': (
+            'base', 'base-devel', 'git', 'python', 'boost', 'cmake',
+            'python-setuptools', 'sqlite', 'cblas', 'lapack', 'libx11',
+            'giflib', 'libjpeg-turbo', 'libjxl', 'libpng', 'libwebp',
+        ),
+    },
+}
+
+
+def execute(command, *, capture=True):
+    try:
+        return subprocess.run([str(x) for x in command], check=True, text=True,
+                              stdout=subprocess.PIPE if capture else None,
+                              stderr=subprocess.PIPE if capture else None)
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or '').strip() if capture else ''
+        raise BridgeError(f'{command[0]} exited {exc.returncode}: {detail[-500:]}') from exc
+
+
+def package_info(data):
+    """Parse pacman's multi-line -Qi/-Si output without losing wrapped deps."""
+    results = {}
+    fields = {}
+    field = None
+
+    def finish():
+        if fields.get('Name'):
+            results[fields['Name']] = dict(fields)
+
+    for line in data.splitlines() + ['']:
+        if not line.strip():
+            if fields:
+                finish()
+            fields, field = {}, None
+            continue
+        item = re.match(r'^([A-Za-z][A-Za-z ]*?)\s+:\s*(.*)$', line)
+        if item:
+            field = item.group(1).strip()
+            fields[field] = item.group(2).strip()
+        elif field:
+            fields[field] += ' ' + line.strip()
+    return results
+
+
+def abi_transitions(installed, foreign, query_sync):
+    """Return AUR packages relying on a SONAME the upgraded repo drops."""
+    provider = {}
+    for name, info in installed.items():
+        if name in foreign:
+            continue
+        for token in info.get('Provides', '').split():
+            if '.so=' in token:
+                provider.setdefault(token, set()).add(name)
+
+    affected = {}
+    sync_cache = {}
+    for name in sorted(foreign & installed.keys()):
+        deps = {d for d in installed[name].get('Depends On', '').split()
+                if re.fullmatch(r'[A-Za-z0-9_.+-]+\.so=[A-Za-z0-9_.+-]+', d)}
+        for dep in deps:
+            for native in provider.get(dep, ()):
+                if native not in sync_cache:
+                    sync_cache[native] = query_sync(native)
+                current = installed[native]
+                target = sync_cache[native]
+                if (target and target.get('Version') != current.get('Version')
+                        and dep not in target.get('Provides', '').split()):
+                    affected.setdefault(name, set()).add((dep, native))
+    return affected
+
+
+def scan():
+    installed = package_info(execute(['pacman', '-Qi']).stdout)
+    foreign = set(execute(['pacman', '-Qmq']).stdout.split())
+
+    def sync(name):
+        result = package_info(execute(['pacman', '-Si', name]).stdout)
+        return result.get(name)
+
+    return abi_transitions(installed, foreign, sync)
+
+
+def pinned_source(repo, name):
+    records = json.loads((repo / 'desired/host/zenbook/packages/providers.json').read_text())
+    entry = records.get(name, {})
+    expected = SUPPORTED[name]['source']
+    commit = entry.get('captured_commit')
+    if entry.get('source') != expected or not isinstance(commit, str) or not re.fullmatch(r'[a-f0-9]{40}', commit):
+        raise BridgeError(f'no reviewed AUR commit for {name}; refusing unattended build')
+    return expected, commit
+
+
+def build_in_clean_root(work, repo, name):
+    policy = SUPPORTED[name]
+    url, commit = pinned_source(repo, name)
+    source = work / 'source'
+    execute(['git', 'clone', '--quiet', url, source], capture=False)
+    execute(['git', '-C', source, 'checkout', '--quiet', '--detach', commit], capture=False)
+    actual = execute(['git', '-C', source, 'rev-parse', 'HEAD']).stdout.strip()
+    if actual != commit:
+        raise BridgeError('AUR revision mismatch')
+    recipe = source / 'PKGBUILD'
+    data = recipe.read_text()
+    if policy['cpu_only']:
+        if data.count('_build_cpu=1\n') != 1 or data.count('_build_cuda=1\n') != 1:
+            raise BridgeError('reviewed CPU-only recipe contract changed')
+        data = data.replace('_build_cuda=1\n', '_build_cuda=0\n', 1)
+        data += '\n# Local Blueprint CPU-only build avoids oversized LTO.\noptions=(!lto)\n'
+    recipe.write_text(data)
+
+    root = work / 'root'
+    root.mkdir()
+    # The isolated root upgrades its *own* packages, never the physical host.
+    execute(['sudo', '-n', 'pacstrap', '-K', '-M', root, *policy['packages']], capture=False)
+    execute(['sudo', '-n', 'arch-chroot', root, 'useradd', '-m',
+             '-s', '/bin/bash', 'builder'], capture=False)
+    dest = root / 'home/builder/build'
+    execute(['sudo', '-n', 'cp', '-a', source, dest], capture=False)
+    execute(['sudo', '-n', 'arch-chroot', root, 'chown', '-R',
+             'builder:builder', '/home/builder/build'], capture=False)
+    execute(['sudo', '-n', 'arch-chroot', root, 'runuser', '-u', 'builder', '--',
+             'bash', '-c', 'cd /home/builder/build && MAKEFLAGS=-j2 makepkg --noconfirm --cleanbuild'],
+            capture=False)
+    packages = sorted(dest.glob(f'{name}-*.pkg.tar.*'))
+    packages = [p for p in packages if not p.name.endswith(('.sig', '.part'))]
+    if len(packages) != 1:
+        raise BridgeError(f'expected exactly one {name} build archive; got {len(packages)}')
+    target = work / packages[0].name
+    execute(['sudo', '-n', 'cp', '--', packages[0], target], capture=False)
+    execute(['sudo', '-n', 'chown', f'{os.getuid()}:{os.getgid()}', target], capture=False)
+    return target
+
+
+def verify_archive(path, changed):
+    data = package_info(execute(['pacman', '-Qip', path]).stdout)
+    if len(data) != 1 or next(iter(data)) != 'python-dlib':
+        raise BridgeError('unexpected local archive identity')
+    deps = set(data['python-dlib'].get('Depends On', '').split())
+    old = {token for token, _ in changed}
+    if old & deps:
+        raise BridgeError('rebuild still depends on obsolete SONAME')
+    for _, provider in changed:
+        native = package_info(execute(['pacman', '-Si', provider]).stdout).get(provider)
+        if native is None:
+            raise BridgeError('new provider metadata unavailable')
+        new = {p for p in native.get('Provides', '').split() if '.so=' in p}
+        if not new & deps:
+            raise BridgeError('rebuilt archive lacks updated native SONAME dependency')
+    print('AUR_ABI_ARCHIVE=VERIFIED', flush=True)
+
+
+def temporary_pacman_config(work):
+    config = Path('/etc/pacman.conf').read_text()
+    token = '[core]'
+    if config.count(token) != 1:
+        raise BridgeError('cannot safely insert temporary repository')
+    entry = (f'[blueprint-aur-bridge]\nSigLevel = Optional\n'
+             f'Server = file://{work / "repo"}\n\n')
+    path = work / 'pacman.conf'
+    path.write_text(config.replace(token, entry + token, 1))
+    return path
+
+
+def staged_native_upgrade(work, archive):
+    directory = work / 'repo'
+    directory.mkdir(mode=0o755)
+    destination = directory / archive.name
+    shutil.copy2(archive, destination)
+    execute(['repo-add', directory / 'blueprint-aur-bridge.db.tar.gz', destination],
+            capture=False)
+    config = temporary_pacman_config(work)
+    # Only this ephemeral local AUR repository permits unsigned local packages.
+    # All official/vendor signature policy is inherited unchanged.
+    command = ['sudo', '-n', 'pacman', '--config', config, '-Syu',
+               '--noconfirm', 'blueprint-aur-bridge/python-dlib']
+    execute(['sudo', '-n', 'pacman', '--config', config, '-Sy', '--noconfirm'],
+            capture=False)
+    execute(command[:5] + ['--print', *command[5:]], capture=False)
+    execute(command, capture=False)
+    print('AUR_ABI_ATOMIC_NATIVE_UPGRADE=PASS', flush=True)
+
+
+def upgrade(repo):
+    # Refresh pacman's repository snapshot before comparing future providers.
+    # Never install any individual repo package into the old host.
+    execute(['sudo', '-n', 'pacman', '-Sy', '--noconfirm'], capture=False)
+    affected = scan()
+    if not affected:
+        execute(YAY_UNATTENDED, capture=False)
+        return
+    print('AUR_ABI_REBUILD_REQUIRED=' + ','.join(sorted(affected)), flush=True)
+    if set(affected) != {'python-dlib'}:
+        raise BridgeError(f'unsupported AUR ABI rebuild set: {sorted(affected)}')
+    if not shutil.which('pacstrap') or not shutil.which('arch-chroot'):
+        raise BridgeError('native arch-install-scripts clean-root tools are unavailable')
+
+    work = Path(tempfile.mkdtemp(prefix='blueprint-aur-bridge-', dir='/var/tmp'))
+    work.chmod(0o755)  # pacman's unprivileged download user must read file://
+    committed = False
+    try:
+        archive = build_in_clean_root(work, repo, 'python-dlib')
+        verify_archive(archive, affected['python-dlib'])
+        staged_native_upgrade(work, archive)
+        committed = True
+        # Repo update is complete. Continue normal AUR/devel updates without
+        # a second repo upgrade that might no longer see the temporary provider.
+        execute(['yay', '-Sua', '--devel', '--noconfirm',
+                 '--answerupgrade', 'None', '--answerclean', 'None',
+                 '--answerdiff', 'None', '--answeredit', 'None', '--noremovemake'],
+                capture=False)
+    finally:
+        # Delete only the exact, script-created scratch directory.
+        # If a transaction failed, retain evidence/artifacts for recovery.
+        if committed:
+            execute(['sudo', '-n', 'rm', '-rf', '--', work], capture=False)
+        else:
+            print('AUR_ABI_RETAINED_SCRATCH=' + str(work), flush=True)
