@@ -343,7 +343,11 @@ class Maintenance(unittest.TestCase):
                                check=False, git_only=False, journal_days=None)
         with patch.object(m, 'synchronize', side_effect=synchronize), \
                 patch.object(m, 'run', side_effect=run), \
-                patch.object(m, 'refresh_features', return_value=[]):
+                patch.object(m, 'aur_bridge_module', return_value=SimpleNamespace(
+                    upgrade=lambda source: None, BridgeError=RuntimeError)), \
+                patch.object(m, 'refresh_features', return_value=[]), \
+                patch.object(m, 'protected_packages', return_value=set()), \
+                patch.object(m, 'package_candidates', return_value=([], [])):
             self.assertEqual(m.update(args), 0)
         self.assertEqual(captures, [('before-packages', True),
                                     ('before-packages', False), ('after-packages', False)])
