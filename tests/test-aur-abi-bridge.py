@@ -151,6 +151,58 @@ Provides        : libjxl.so=0.12-64 libjxl_threads.so=0.12-64
             build.assert_not_called()
             run.assert_not_called()
 
+    def test_split_debug_archive_is_not_selected_as_main_package(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            main = root / 'python-dlib-20.0.1-2.1-x86_64.pkg.tar.zst'
+            debug = root / 'python-dlib-debug-20.0.1-2.1-x86_64.pkg.tar.zst'
+            main.write_bytes(b'main fixture')
+            debug.write_bytes(b'debug fixture')
+
+            def pacman_query(cmd, **kwargs):
+                self.assertEqual(cmd[:2], ['pacman', '-Qp'])
+                name = 'python-dlib-debug' if cmd[-1] == debug else 'python-dlib'
+                return subprocess.CompletedProcess(cmd, 0, name + ' 20.0.1-2.1\n', '')
+
+            with patch.object(b, 'execute', side_effect=pacman_query):
+                self.assertEqual(b.select_main_archive(root, 'python-dlib'), main)
+                main.unlink()
+                with self.assertRaisesRegex(b.BridgeError, 'main archive; got 0'):
+                    b.select_main_archive(root, 'python-dlib')
+
+    def test_resume_uses_successful_build_without_compiling_again(self):
+        with tempfile.TemporaryDirectory(prefix='blueprint-aur-bridge-', dir='/var/tmp') as temporary:
+            work = Path(temporary)
+            source = work / 'source'
+            source.mkdir()
+            (source / 'PKGBUILD').write_text(
+                '_build_cpu=1\n_build_cuda=0\npkgrel=2.1\n')
+            changed = {('libjxl.so=0.12-64', 'libjxl')}
+            package = work / 'root/home/builder/build/python-dlib-20.0.1-2.1-x86_64.pkg.tar.zst'
+            package.parent.mkdir(parents=True)
+            package.write_bytes(b'main archive fixture')
+            archive = work / package.name
+            with patch.object(b, 'scan', return_value={'python-dlib': changed}), \
+                    patch.object(b.shutil, 'which', return_value='/usr/bin/native'), \
+                    patch.object(b, 'prepared_candidate', return_value=None), \
+                    patch.object(b, 'pinned_source',
+                                 return_value=('https://aur.archlinux.org/python-dlib.git',
+                                               'a' * 40)), \
+                    patch.object(b, 'execute', return_value=subprocess.CompletedProcess(
+                        ['git'], 0, 'a' * 40 + '\n', '')) as execute, \
+                    patch.object(b, 'select_main_archive', return_value=package), \
+                    patch.object(b, 'copy_built_candidate', return_value=archive), \
+                    patch.object(b, 'verify_archive') as verify, \
+                    patch.object(b, 'retain_candidate') as retain, \
+                    patch.object(b, 'remove_scratch') as cleanup, \
+                    patch.object(b, 'build_in_clean_root') as rebuild:
+                b.prepare(Path('/fixture/repo'), resume_scratch=work)
+                rebuild.assert_not_called()
+                verify.assert_called_once_with(archive, changed)
+                retain.assert_called_once_with(Path('/fixture/repo'), archive, changed)
+                cleanup.assert_called_once_with(work)
+                execute.assert_called_once()
+
     def test_staged_archive_rejects_obsolete_dependency(self):
         old = """Name : python-dlib
 Depends On : libjxl.so=0.12-64
