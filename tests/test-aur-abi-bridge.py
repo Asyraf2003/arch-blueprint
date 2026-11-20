@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """AUR ABI transition regressions: no sudo, network, packages or host mutation."""
 import importlib.util
+import hashlib
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -104,6 +106,50 @@ Provides        : libjxl.so=0.12-64 libjxl_threads.so=0.12-64
                             '"captured_commit": "' + 'b' * 40 + '", '
                             '"reviewed_build_commit": "' + 'a' * 40 + '"}}')
             self.assertEqual(b.pinned_source(root, 'python-dlib')[1], 'a' * 40)
+
+    def test_verified_prepared_candidate_reuses_approved_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / 'repository'
+            providers = repo / 'desired/host/zenbook/packages/providers.json'
+            providers.parent.mkdir(parents=True)
+            commit = 'a' * 40
+            providers.write_text(json.dumps({'python-dlib': {
+                'source': 'https://aur.archlinux.org/python-dlib.git',
+                'reviewed_build_commit': commit}}))
+            cache = root / 'state'
+            cache.mkdir()
+            archive = cache / 'python-dlib-20.0.1-2.1-x86_64.pkg.tar.zst'
+            archive.write_bytes(b'verified package test')
+            changed = {('libjxl.so=0.12-64', 'libjxl')}
+            receipt = {'source': 'https://aur.archlinux.org/python-dlib.git',
+                       'commit': commit, 'filename': archive.name,
+                       'sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
+                       'changed': sorted([list(item) for item in changed])}
+            (cache / 'receipt.json').write_text(json.dumps(receipt))
+            with patch.object(b, 'prepared_location', return_value=cache), \
+                    patch.object(b, 'verify_archive') as verified:
+                self.assertEqual(b.prepared_candidate(repo, changed), archive)
+                verified.assert_called_once_with(archive, changed)
+                archive.write_bytes(b'tampered bytes')
+                with self.assertRaisesRegex(b.BridgeError, 'hash mismatch'):
+                    b.prepared_candidate(repo, changed)
+                receipt['sha256'] = hashlib.sha256(archive.read_bytes()).hexdigest()
+                receipt['commit'] = 'b' * 40
+                (cache / 'receipt.json').write_text(json.dumps(receipt))
+                self.assertIsNone(b.prepared_candidate(repo, changed))
+
+    def test_prepare_reuses_verified_build_without_host_upgrade(self):
+        with patch.object(b, 'scan', return_value={
+                  'python-dlib': {('libjxl.so=0.12-64', 'libjxl')}}), \
+                patch.object(b.shutil, 'which', return_value='/usr/bin/provider'), \
+                patch.object(b, 'prepared_candidate',
+                             return_value=Path('/fixture/verified.pkg.tar.zst')), \
+                patch.object(b, 'build_in_clean_root') as build, \
+                patch.object(b, 'execute') as run:
+            b.prepare(Path('/fixture/repo'))
+            build.assert_not_called()
+            run.assert_not_called()
 
     def test_staged_archive_rejects_obsolete_dependency(self):
         old = """Name : python-dlib
