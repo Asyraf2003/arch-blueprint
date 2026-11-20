@@ -232,6 +232,40 @@ class Maintenance(unittest.TestCase):
         self.assertEqual((packages/'foreign.txt').read_text(),'kept\n')
         self.assertEqual(set(json.loads((packages/'providers.json').read_text())),{'kept'})
 
+    def test_capture_observed_aur_head_cannot_replace_reviewed_build_commit(self):
+        packages = self.repo / 'desired/host/zenbook/packages'
+        packages.mkdir(parents=True)
+        approved = 'a' * 40
+        observed = 'b' * 40
+        (packages / 'providers.json').write_text(json.dumps({
+            'python-dlib': {'kind': 'aur', 'source': 'https://aur.archlinux.org/python-dlib.git',
+                            'captured_commit': approved,
+                            'reviewed_build_commit': approved,
+                            'reviewed_build_policy': 'cpu-only'}}))
+        (packages / 'foreign.txt').write_text('python-dlib\n')
+        cache = self.home / '.cache/yay/python-dlib/.git'
+        cache.mkdir(parents=True)
+        def inventory(*options):
+            if options == ('-n',):
+                return {}
+            return {'python-dlib': '20.0.1-2'}
+        def fake(argv, **kwargs):
+            argv = list(map(str, argv))
+            if argv[0] == 'git' and 'get-url' in argv:
+                return subprocess.CompletedProcess(argv, 0, 'https://aur.archlinux.org/python-dlib.git\n', '')
+            if argv[0] == 'git' and 'rev-parse' in argv:
+                return subprocess.CompletedProcess(argv, 0, observed + '\n', '')
+            return subprocess.CompletedProcess(argv, 0, '', '')
+        with patch.object(m, 'recovery_module',
+                          return_value=SimpleNamespace(packages=inventory)), \
+                patch.object(m.shutil, 'which', return_value=None), \
+                patch.object(m, 'run', side_effect=fake):
+            self.assertEqual(m.capture_native_state(), [])
+        captured = json.loads((packages / 'providers.json').read_text())['python-dlib']
+        self.assertEqual(captured['captured_commit'], observed)
+        self.assertEqual(captured['reviewed_build_commit'], approved)
+        self.assertEqual(captured['reviewed_build_policy'], 'cpu-only')
+
     def test_only_registered_impulses_bypass_text_validation(self):
         import hashlib,json
         directory=self.repo/'desired/host/zenbook/audio/irs';directory.mkdir(parents=True)
