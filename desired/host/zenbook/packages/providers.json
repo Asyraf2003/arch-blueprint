@@ -41,6 +41,13 @@
     "observed_package_version": "0.1.2-4",
     "source": "https://aur.archlinux.org/pamtester.git"
   },
+  "python-dlib": {
+    "captured_commit": "84910843274aa2989f0ebb3cba3347ba7c78f6b8",
+    "kind": "aur",
+    "observed_package_version": "20.0.1-2",
+    "source": "https://aur.archlinux.org/python-dlib.git",
+    "build_policy": "cpu-only-no-cuda; clean Arch root; stage with full ALPM transaction"
+  },
   "python-dlib-debug": {
     "build_package": "python-dlib",
     "kind": "split-debug"
