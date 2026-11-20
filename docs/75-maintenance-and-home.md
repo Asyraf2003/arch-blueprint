@@ -177,6 +177,16 @@ and never clears browser/user data. A successful upgrade does not attest GREEN. 
 manifest refuses cleanup before deleting user caches. The shared maintenance lock
 and pacman lock check prevent ordinary overlapping maintenance.
 
+For the reviewed `python-dlib` transition, run the isolated `aur_bridge.py prepare`
+entry once before changing installed packages. It validates the rebuilt archive
+against current repository SONAMEs, records its SHA-256 and inspected AUR commit
+in local maintenance state, and reuses the exact verified archive in a later
+`update pc`. The Blueprint-local rebuilt release is `20.0.1-2.1`, distinct from
+the previous `20.0.1-2` archive; recovery never conflates different ABI binaries
+with the same version identity. Failed builds retain their isolated scratch for
+repair; successful builds clean their isolated scratch, without changing host
+packages during `prepare`.
+
 ## Native deployment and repair
 
 Copilot mapping belongs to `blueprint-copilot.service`, started by the Openbox
