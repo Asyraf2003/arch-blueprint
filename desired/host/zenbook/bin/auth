@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT="$HOME/projects/idn/idn-one-erp-auth-mvp"
+UNITS=(idn-auth-web idn-auth-queue idn-auth-vite)
+STARTED=()
+COMPOSE_STARTED=()
+PG_STARTED=0
+
+[[ "$(pwd -P)" == "$ROOT" ]] || {
+    echo "ERROR: auth hanya boleh dijalankan dari $ROOT" >&2
+    exit 1
+}
+
+pg_clients_present() {
+    local count
+    count=$(sudo -u postgres psql -AtX -d postgres -c         "SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()") || return 0
+    [[ "$count" =~ ^[0-9]+$ ]] || return 0
+    (( count > 0 ))
+}
+
+rollback() {
+    echo "Startup gagal. Menghentikan service yang baru dijalankan." >&2
+    for unit in "${STARTED[@]}"; do
+        systemctl --user stop "$unit" 2>/dev/null || true
+    done
+    if ((${#COMPOSE_STARTED[@]})); then
+        sudo docker compose -p idn-auth-mvp stop "${COMPOSE_STARTED[@]}" || true
+    fi
+    if (( PG_STARTED == 1 )) && ! pg_clients_present; then
+        sudo systemctl stop postgresql || true
+    fi
+    journalctl --user -u idn-auth-web -u idn-auth-queue \
+        -u idn-auth-vite -n 15 --no-pager || true
+}
+
+start_unit() {
+    local unit="$1"
+    shift
+
+    if systemctl --user is-active --quiet "$unit"; then
+        echo "$unit: already running"
+        return
+    fi
+
+    systemd-run --user --collect \
+        --unit="$unit" \
+        --property="WorkingDirectory=$ROOT" \
+        --setenv="PATH=$PATH" \
+        -- "$@" >/dev/null
+
+    STARTED+=("$unit")
+    echo "$unit: started"
+}
+
+status() {
+    echo "PostgreSQL: $(systemctl is-active postgresql || true)"
+    for unit in "${UNITS[@]}"; do
+        echo "$unit: $(systemctl --user is-active "$unit" 2>/dev/null || true)"
+    done
+    echo "Docker auth containers:"
+    if systemctl is-active --quiet docker; then
+        sudo docker compose -p idn-auth-mvp ps -a
+    else
+        echo "Docker daemon inactive"
+    fi
+}
+
+case "${1:-help}" in
+    on)
+        for pair in DB_CONNECTION=pgsql DB_HOST=127.0.0.1 \
+                    DB_PORT=5432 DB_DATABASE=idn_one_auth_mvp; do
+            grep -qxF "$pair" .env || {
+                echo "ERROR: Konfigurasi .env tidak sesuai: $pair" >&2
+                exit 1
+            }
+        done
+
+        for cmd in php npm docker systemd-run curl pg_isready; do
+            command -v "$cmd" >/dev/null || {
+                echo "ERROR: $cmd tidak tersedia" >&2
+                exit 1
+            }
+        done
+
+        if ! pg_isready -q -h 127.0.0.1 -p 5432; then
+            sudo systemctl start postgresql
+            PG_STARTED=1
+        fi
+
+        pg_isready -q -h 127.0.0.1 -p 5432
+
+        if ! systemctl --user is-active --quiet idn-auth-web &&
+           ss -H -ltn '( sport = :8000 )' | grep -q LISTEN; then
+            echo "ERROR: Port 8000 dipakai proses lain." >&2
+            exit 1
+        fi
+
+        trap rollback ERR
+
+        if ! systemctl is-active --quiet docker; then
+            sudo systemctl start docker
+        fi
+
+        active_services=$(sudo docker compose -p idn-auth-mvp             ps --services --status running)
+
+        for service in redis-coordination redis-cache minio; do
+            if ! grep -qxF "$service" <<< "$active_services"; then
+                COMPOSE_STARTED+=("$service")
+            fi
+        done
+
+        sudo docker compose -p idn-auth-mvp up             -d --wait --wait-timeout 60 --no-deps             redis-coordination redis-cache minio
+
+        sudo docker compose -p idn-auth-mvp run             --rm --no-deps minio-bootstrap
+
+        start_unit idn-auth-web "$(command -v php)" artisan serve \
+            --host=127.0.0.1 --port=8000
+
+        start_unit idn-auth-queue "$(command -v php)" artisan queue:listen \
+            --queue=notifications,runtime,default,tahfidz-imports \
+            --tries=1 --timeout=0
+
+        start_unit idn-auth-vite "$(command -v npm)" run dev -- \
+            --host 127.0.0.1 --strictPort
+
+        ready=0
+        for i in {1..20}; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' \
+                --max-time 2 http://127.0.0.1:8000/ || true)
+
+            if [[ "$code" =~ ^[23][0-9]{2}$ ]] &&
+               systemctl --user is-active --quiet idn-auth-web &&
+               systemctl --user is-active --quiet idn-auth-queue &&
+               systemctl --user is-active --quiet idn-auth-vite; then
+                ready=1
+                break
+            fi
+            sleep 1
+        done
+
+        if (( ! ready )); then
+            echo "ERROR: HTTP=$code atau service belum ready." >&2
+            false
+        fi
+
+        trap - ERR
+        echo "AUTH READY: http://127.0.0.1:8000"
+        status
+        ;;
+
+    off)
+        for unit in "${UNITS[@]}"; do
+            systemctl --user stop "$unit" 2>/dev/null || true
+        done
+        if systemctl is-active --quiet docker; then
+            sudo docker compose -p idn-auth-mvp stop                 redis-coordination redis-cache minio
+        fi
+
+        if systemctl is-active --quiet postgresql; then
+            if pg_clients_present; then
+                echo "ERROR: PostgreSQL masih memiliki koneksi client. Tidak dihentikan." >&2
+                exit 1
+            fi
+            sudo systemctl stop postgresql
+        fi
+
+        echo "AUTH STOPPED: app, queue, Vite, Redis, MinIO, PostgreSQL"
+        ;;
+
+    status)
+        status
+        ;;
+
+    logs)
+        journalctl --user \
+            -u idn-auth-web -u idn-auth-queue -u idn-auth-vite \
+            -n 40 --no-pager
+        ;;
+
+    help)
+        printf '%s\n' \
+            'auth on      Start aplikasi, queue, Vite, PostgreSQL' \
+            'auth off     Stop seluruh runtime auth, termasuk database' \
+            'auth status  Lihat status services' \
+            'auth logs    Lihat logs'
+        ;;
+
+    *)
+        echo "Usage: auth {on|off|status|logs|help}" >&2
+        exit 2
+        ;;
+esac
