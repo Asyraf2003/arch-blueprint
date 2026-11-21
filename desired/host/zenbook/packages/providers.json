@@ -26,7 +26,7 @@
     "signature_policy": "Required DatabaseRequired TrustedOnly"
   },
   "claude-desktop": {
-    "captured_commit": "a9fbe98930a96b59f3bf164b6cd51f53a68af04c",
+    "captured_commit": "51bc0245c391f0a347e68e8404df0d719b4fde0d",
     "kind": "aur",
     "observed_package_version": "5.11492.5-1",
     "source": "https://aur.archlinux.org/claude-desktop.git"
