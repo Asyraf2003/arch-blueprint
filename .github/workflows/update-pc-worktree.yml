@@ -10,6 +10,7 @@ on:
       - "tests/proof-copilot-native.py"
       - "scripts/bootstrap-main-maintenance.sh"
       - "tests/test-update-pc-worktree.py"
+      - "tests/test-aur-abi-bridge.py"
       - "tests/test-update-pc-publication.py"
       - "tests/test-clean-system.py"
       - "tests/test-native-entry-links.py"
@@ -60,6 +61,7 @@ jobs:
         run: |
           python3 -B tests/test-update-pc-publication.py
           python3 -B tests/test-update-pc-worktree.py
+          python3 -B tests/test-aur-abi-bridge.py
           python3 -B tests/test-clean-system.py
           python3 -B tests/test-maintenance-presentation.py
           python3 -B tests/test-native-entry-links.py
