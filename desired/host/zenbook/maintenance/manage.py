@@ -1363,6 +1363,60 @@ def refresh_features():
     return failures
 
 
+def upgrade_packages():
+    # Keep yay's normal official/AUR/devel update and native prompts.
+    ignored = 'python-dlib,python-dlib-cuda'
+    run(['yay', '-Syu', '--devel', '--ignore', ignored], capture=False, timeout=None)
+    installed = run(['pacman', '-Q', 'python-dlib'], check=False)
+    if installed.returncode:
+        return
+
+    # An isolated checkout never depends on manual edits to yay's PKGBUILD.
+    with tempfile.TemporaryDirectory(prefix='blueprint-python-dlib-') as tmp:
+        run(['git', 'clone', '--depth=1', '--', 'https://aur.archlinux.org/python-dlib.git', tmp],
+            timeout=120)
+        recipe = Path(tmp) / 'PKGBUILD'
+        source = recipe.read_text()
+        if not re.search(r'^_build_cpu=1$', source, re.M) or not re.search(
+                r'^\s*DLIB_USE_CUDA=OFF\s+python\s+setup\.py\s+build\s*$', source, re.M):
+            raise Refused('python-dlib: upstream CPU-only build changed; review PKGBUILD')
+        source, count = re.subn(r'^_build_cuda=[01]$', '_build_cuda=0', source, flags=re.M)
+        if count != 1:
+            raise Refused('python-dlib: upstream CUDA switch changed; review PKGBUILD')
+        recipe.write_text(source)
+
+        metadata = {}
+        for line in run(['makepkg', '--printsrcinfo'], cwd=tmp).stdout.splitlines():
+            key, separator, value = line.strip().partition(' = ')
+            if separator:
+                metadata.setdefault(key, []).append(value)
+        forbidden = {'python-dlib-cuda', 'cuda', 'cudnn', 'ccache-ext'}
+        dependencies = {
+            re.split(r'[<>=:]', value, maxsplit=1)[0]
+            for key, values in metadata.items()
+            if key.split('_', 1)[0] in {'depends', 'makedepends', 'checkdepends', 'optdepends'}
+            for value in values
+        }
+        if (metadata.get('pkgname') != ['python-dlib'] or dependencies & forbidden
+                or len(metadata.get('pkgver', [])) != 1 or len(metadata.get('pkgrel', [])) != 1):
+            raise Refused('python-dlib: CPU-only package metadata check failed')
+        version = f"{metadata['pkgver'][0]}-{metadata['pkgrel'][0]}"
+        if 'epoch' in metadata:
+            version = f"{metadata['epoch'][0]}:{version}"
+        current = installed.stdout.split()[1]
+        if int(run(['vercmp', version, current]).stdout) <= 0:
+            print(f'PYTHON_DLIB_CPU=UP_TO_DATE {current}', flush=True)
+            return
+
+        print(f'PYTHON_DLIB_CPU=BUILD {current} -> {version}', flush=True)
+        archive_dir = Path(os.environ.get('XDG_CACHE_HOME', HOME / '.cache')) / 'yay/python-dlib-cpu-only'
+        archive_dir.mkdir(parents=True, exist_ok=True)
+        # All build deps are already present on this baseline. Omitting --syncdeps
+        # prevents dependency installation if a future recipe adds new requirements.
+        run(['env', f'PKGDEST={archive_dir}', 'makepkg', '--cleanbuild', '--force',
+             '--install'], cwd=tmp, capture=False, timeout=None)
+
+
 def update(args):
     global LAST_PUBLICATION_REPO
     LAST_PUBLICATION_REPO = None
@@ -1397,9 +1451,7 @@ def update(args):
     source = LAST_PUBLICATION_REPO or REPO
     run(['python3', provider, '--repo', source, 'capture', '--before-update'], capture=False)
     try:
-        # yay invokes pacman for the official repositories and then handles AUR/devel.
-        # No --noconfirm: native package prompts remain the operator's decision.
-        run(['yay', '-Syu', '--devel'], capture=False, timeout=None)
+        upgrade_packages()
     finally:
         # Only reassert paths that were verified canonical before the package run.
         # Back up any replaced regular file; never overwrite an unreviewed symlink.
