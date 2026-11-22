@@ -342,9 +342,11 @@ class Maintenance(unittest.TestCase):
         args = SimpleNamespace(features_only=False, repo_preflight=False,
                                check=False, git_only=False, journal_days=None)
         with patch.object(m, 'synchronize', side_effect=synchronize), \
+                patch.object(m, 'upgrade_packages') as upgrade, \
                 patch.object(m, 'run', side_effect=run), \
                 patch.object(m, 'refresh_features', return_value=[]):
             self.assertEqual(m.update(args), 0)
+        upgrade.assert_called_once_with()
         self.assertEqual(captures, [('before-packages', True),
                                     ('before-packages', False), ('after-packages', False)])
 
