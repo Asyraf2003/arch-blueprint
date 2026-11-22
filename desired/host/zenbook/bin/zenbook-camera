@@ -382,15 +382,18 @@ def load_model(cv):
         raise Unavailable('OpenCV TFLite loader tidak tersedia untuk model selfie.')
     cv.setNumThreads(2)
     cv.ocl.setUseOpenCL(False)
-    # Use the explicitly tested CPU engine for this pinned selfie model.
-    # OpenCV 4 uses the classic engine and lacks the engine argument.
+    # OpenCV 4 exposes the classic engine without an engine argument.
+    # Keep classic where available. OpenCV 5.1's built-in engine uses CPU
+    # for TFLite and does not support the classic target setter.
     major = int(cv.__version__.split('.', 1)[0])
-    if major >= 5:
-        if not hasattr(cv.dnn, 'ENGINE_CLASSIC'):
-            raise Unavailable('OpenCV classic engine tidak tersedia; tidak memakai AUTO.')
-        net = cv.dnn.readNetFromTFLite(str(MODEL), cv.dnn.ENGINE_CLASSIC)
-    else:
+    if major < 5:
         net = cv.dnn.readNetFromTFLite(str(MODEL))
+    elif hasattr(cv.dnn, 'ENGINE_CLASSIC'):
+        net = cv.dnn.readNetFromTFLite(str(MODEL), cv.dnn.ENGINE_CLASSIC)
+    elif hasattr(cv.dnn, 'ENGINE_OPENCV'):
+        return cv.dnn.readNetFromTFLite(str(MODEL), cv.dnn.ENGINE_OPENCV)
+    else:
+        raise Unavailable('OpenCV CPU engine tidak tersedia; tidak memakai AUTO.')
     net.setPreferableBackend(cv.dnn.DNN_BACKEND_OPENCV)
     net.setPreferableTarget(cv.dnn.DNN_TARGET_CPU)
     return net
