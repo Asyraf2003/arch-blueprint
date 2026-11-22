@@ -57,15 +57,18 @@ makepkg can build a newer version. The AUR cache edit is no longer required.
 The dlib build uses existing build dependencies and retains package archives
 under the yay cache. Howdy continues to depend on the CPU package.
 
-On 22 November, live yay query comparison excluded the dlib upgrade while
-retaining the Claude Desktop upgrade. Maintenance and publication suites pass
-(40 tests). Live preflight reported the same pre-existing missing `~/bin/hp-kde`
-link with the old and new code. A clean native build from AUR revision
-`801d63608dfee7f02a7f11374821c3e1ebed1a08` produced `python-dlib` and
-`python-dlib-debug` 20.1-1. The extracted module reports
-`DLIB_USE_CUDA=False`. Pacman's print-only transaction lists only those two
-archives. The host still has 20.0.1-2. End-to-end installation requires the
-operator's native terminal because this session cannot elevate through sudo.
+On 22 November, the operator's native `update pc` ended with `UPDATE_PC=PASS`.
+Yay skipped dlib and completed the regular upgrades. The fresh CPU-only build
+and pacman transaction upgraded `python-dlib` and `python-dlib-debug` to 20.1-1.
+Live import from the system package reports dlib 20.1.0 and
+`DLIB_USE_CUDA=False`. Pacman confirms that `python-dlib-cuda`, `cuda`,
+`cudnn` and `ccache-ext` are absent. The dlib step then reported
+`PYTHON_DLIB_CPU=UP_TO_DATE 20.1-1` against a fresh AUR checkout.
+
+Maintenance and publication suites passed (40 tests). The rollout and updated
+package manifest are on remote main at `a5058dc8`. Post-update capture,
+input/gesture checks and feature refresh passed. `PREVIOUS-GREEN` was preserved
+and `CURRENT` awaits its independent recovery attestation.
 
 ## Completed automatic update pc capture — Issue #398 CLOSED
 
@@ -189,6 +192,15 @@ successfully, one file per commit with the required author/co-author.
   restart supervision preserve standalone Copilot/Super+Copilot and normal
   Super. Native private-display48-action proof and real G OFF/ON proof are valid.
   Use physical labels in helpme; absent UM3406 media keys remain omitted.
+- **Super + Copilot camera startup restored (22 November):** the live journal
+  confirmed the shortcut reached `pc`, which rolled back because OpenCV 5.1.0
+  lacked the classic DNN engine. The live-linked `zenbook-camera` now selects
+  the explicit built-in CPU engine when classic is absent. The pinned model
+  produced foreground/background masks and portrait blur on a public fixture.
+  Broker and framing suites passed (51 tests). The live `pc` device transition
+  reached AI with Camera AI ready and idle, then restored and verified Default
+  with native RGB and protected IR. The live test called the device transition
+  directly and did not exercise the physical chord or the mode's background jobs.
 - **Maintenance accepted:** operator's update/clean/info PASS; native managers
   had0/0 failed units at closure. Explicit update captures approved live intent;
   no unattended reverse reconciliation. Cleanup preserves browser cookies/site
