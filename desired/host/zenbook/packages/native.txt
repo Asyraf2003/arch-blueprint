@@ -40,6 +40,7 @@ espeak-ng
 exfatprogs
 fd
 feh
+fio
 flameshot
 fwupd
 fzf
