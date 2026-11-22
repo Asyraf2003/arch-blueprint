@@ -41,6 +41,12 @@
     "observed_package_version": "0.1.2-4",
     "source": "https://aur.archlinux.org/pamtester.git"
   },
+  "python-dlib": {
+    "captured_commit": "801d63608dfee7f02a7f11374821c3e1ebed1a08",
+    "kind": "aur",
+    "observed_package_version": "20.0.1-2",
+    "source": "https://aur.archlinux.org/python-dlib.git"
+  },
   "python-dlib-debug": {
     "build_package": "python-dlib",
     "kind": "split-debug"
