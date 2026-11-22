@@ -47,6 +47,26 @@ The resumed native unit is
 Exact decision is in `proof/operator-kwallet-decision.json`. Do not re-ask this
 choice or enable the wallet/secret-service feature on either target.
 
+## Zenbook update pc — CPU-only python-dlib
+
+The active `~/bin/update` → `~/bin/update-pc` route uses
+`desired/host/zenbook/maintenance/manage.py`. Its regular yay upgrade skips
+both dlib variants. An installed `python-dlib` is checked against a fresh AUR
+checkout, where the CPU-only switch and package metadata are validated before
+makepkg can build a newer version. The AUR cache edit is no longer required.
+The dlib build uses existing build dependencies and retains package archives
+under the yay cache. Howdy continues to depend on the CPU package.
+
+On 22 November, live yay query comparison excluded the dlib upgrade while
+retaining the Claude Desktop upgrade. Maintenance and publication suites pass
+(40 tests). Live preflight reported the same pre-existing missing `~/bin/hp-kde`
+link with the old and new code. A clean native build from AUR revision
+`801d63608dfee7f02a7f11374821c3e1ebed1a08` produced `python-dlib` and
+`python-dlib-debug` 20.1-1. The extracted module reports
+`DLIB_USE_CUDA=False`. Pacman's print-only transaction lists only those two
+archives. The host still has 20.0.1-2. End-to-end installation requires the
+operator's native terminal because this session cannot elevate through sudo.
+
 ## Completed automatic update pc capture — Issue #398 CLOSED
 
 Operator goal for explicit update pc is implemented/deployed/tested/natively
