@@ -12,9 +12,9 @@
     "source": "https://aur.archlinux.org/antigravity-cli.git"
   },
   "brave-bin": {
-    "captured_commit": "128276538cd98c41182dcdeb96f8bf6e17499ced",
+    "captured_commit": "a364646dcec4444f32ac6a16515f4c121228e5c8",
     "kind": "aur",
-    "observed_package_version": "1:1.100.58-1",
+    "observed_package_version": "1:1.100.59-1",
     "source": "https://aur.archlinux.org/brave-bin.git"
   },
   "chatgpt-bin": {
