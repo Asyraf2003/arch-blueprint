@@ -6,7 +6,7 @@ import sys as _help_sys
 if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
     print('pc\npc ai\npc ai off\npc wifi {status|on|off}\npc sync {status|on|off}\npc vault {status|on|off}\nLihat atau pilih mode fitur. Perubahan mode mengendalikan owner native; tidak menghapus aplikasi, model, atau login.\nMYPC mengikuti kebijakan sinkronisasi kedua mode.\nKontrol manual: wifi radio; sync jadwal MYPC; vault backup otomatis (bukan container).\nSync OFF membiarkan job yang sudah berjalan selesai; Wi-Fi OFF dan Vault OFF menolak memutus job aktif.\nPergantian mode PC menerapkan lagi kebijakan sync/backup mode, tanpa manual override permanen.')
     raise SystemExit(0)
-import fcntl,hashlib,json,os,re,select,signal,stat,subprocess,sys,tempfile,time
+import fcntl,hashlib,json,os,re,select,signal,stat,subprocess,sys,syslog,tempfile,time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 BIN=Path.home()/'bin'
@@ -478,4 +478,7 @@ def run(args):
 
 if __name__=='__main__':
     try:run(sys.argv[1:])
-    except (Exception,KeyboardInterrupt) as exc:print('UNAVAILABLE: '+str(exc),file=sys.stderr);sys.exit(1)
+    except (Exception,KeyboardInterrupt) as exc:
+        syslog.openlog('blueprint-ai')
+        syslog.syslog(syslog.LOG_ERR, 'PC_MODE=FAIL '+str(exc)[:4000])
+        print('UNAVAILABLE: '+str(exc),file=sys.stderr);sys.exit(1)
