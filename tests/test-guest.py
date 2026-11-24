@@ -77,7 +77,7 @@ class BaselineTests(unittest.TestCase):
             SourceFileLoader('shortcut_contract', str(source)).exec_module(module)
         policy = json.dumps(manage.features())
         with patch.object(module.pwd, 'getpwuid', return_value=types.SimpleNamespace(pw_name='guest')), patch.object(Path, 'read_text', return_value=policy), patch.object(module, 'call', side_effect=AssertionError('private provider invoked')):
-            for args in (['_pc_event'], ['pc'], ['sync'], ['server']):
+            for args in (['_pc_event'], ['pc'], ['sync'], ['server'], ['_exec', 'sudo', 'anything']):
                 with self.assertRaisesRegex(module.Unavailable, 'pribadi'):
                     module.run(args)
 
@@ -88,11 +88,13 @@ class BaselineTests(unittest.TestCase):
 <keybind key="W-b"><action name="Execute"><command>sudo anything</command></action></keybind>
 <keybind key="W-c"><action name="Execute"><command>systemctl start private.service</command></action></keybind>
 <keybind key="W-d"><action name="Execute"><command>unclassified-new-app</command></action></keybind>
+<keybind key="W-e"><action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/ai dikte toggle</command></action></keybind>
 </keyboard></openbox_config>'''
         rendered = manage.render_openbox(text, policy)
         self.assertNotIn('~/bin/ds', rendered)
         self.assertNotIn('private.service', rendered)
         self.assertNotIn('unclassified-new-app', rendered)
+        self.assertNotIn('ai dikte', rendered)
         self.assertEqual(len(ET.fromstring(rendered).find(manage.NS + 'keyboard')), 1)
 
     def test_new_shared_feature_flows_from_manifest_without_second_copy(self):
@@ -172,7 +174,7 @@ class BaselineTests(unittest.TestCase):
     def test_spotify_shortcut_uses_existing_howdy_gate(self):
         rc = (manage.HOST / 'openbox/rc.xml').read_text()
         launcher = (manage.HOST / 'bin/secure-launch').read_text()
-        self.assertIn('<command>~/.local/bin/secure-launch spotify</command>', rc)
+        self.assertIn('<command>~/bin/zenbook-shortcut _exec ~/.local/bin/secure-launch spotify</command>', rc)
         self.assertNotIn('<command>spotify-launcher</command>', rc)
         self.assertIn('spotify)\n    cmd=(/usr/bin/spotify-launcher)', launcher)
         self.assertLess(launcher.index('spotify)'), launcher.index('pamtester browser-auth'))
