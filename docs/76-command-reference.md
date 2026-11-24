@@ -15,6 +15,20 @@ fiturnya. Super dan Copilot mengikuti tulisan/logo di keyboard laptop.
 | `pc help` | `pc` membaca mode. `pc ai` memilih AI; `pc ai off` memilih Default. Super + Copilot berganti mode. MYPC tetap berjalan pada kedua mode. `pc wifi/sync/vault {status\|on\|off}` mengendalikan Wi-Fi, jadwal MYPC, dan backup Vaultwarden, bukan container Vaultwarden. Pergantian mode mengembalikan kebijakan sync/backup mode, tanpa override manual permanen. |
 | `pc-health help` | `pc-health` membaca kesehatan; `--features` menampilkan status fitur. Fitur belum tersedia tetap dilaporkan sebagai gap. |
 
+Untuk membaca percobaan shortcut, kegagalan AI, detail mirroring HP dan hasil
+verifikasi fitur setelah update pada boot ini:
+
+```bash
+journalctl --user -b -t blueprint-shortcut -t blueprint-ai -t blueprint-hp-wireless -t blueprint-update
+journalctl --user -b -u blueprint-copilot.service -u blueprint-easyeffects.service
+```
+
+`update pc --features-only` menyegarkan EasyEffects yang aktif dan memeriksa
+model Camera AI serta pemetaan Copilot. EasyEffects yang masih memakai
+executable lama setelah upgrade dimuat ulang dengan preset yang tersimpan.
+Uji model memakai gambar sintetis dan tidak membuka kamera. Kegagalan
+verifikasi menghasilkan status `PARTIAL` dan detail di jurnal.
+
 `clean pc` adalah pembersihan manual saat dibutuhkan. Cakupannya cache aplikasi,
 HTTP/kompilasi web, shader, unduhan Python `uv` melalui owner native, serta hasil
 build `src/pkg` di lokasi paket yang dikenali. Paket yang tak lagi diperlukan
