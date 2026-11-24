@@ -76,6 +76,7 @@ def key_label(alias):
 
 def command_label(command):
     command = command.replace(str(Path.home()) + '/bin/', '').replace('~/bin/', '')
+    command = command.removeprefix('zenbook-shortcut _exec ')
     if command == 'zenbook-shortcut _super':
         return None  # Internal observer, not a physical shortcut of its own.
     if command.startswith('zenbook-shortcut '):
