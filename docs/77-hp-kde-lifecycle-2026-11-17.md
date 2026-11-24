@@ -82,3 +82,27 @@
 - Fix: run `avahi-browse -r -p -t _adb-tls-connect._tcp`; parse only resolved `IPv4` records and only the currently KDE-ID-bound Android IP; preserve ADB TLS authentication. Avahi errors and timeouts now propagate as `AVAHI_PROVIDER_ERROR/TIMEOUT/MISSING` and become `KDE_ADB_PROVIDER_FAILED` rather than fabricated empty discovery. Empty successful output remains a genuinely empty provider result.
 - Regression tests pin the supported CLI arguments, reject nonzero Avahi exit, distinguish absent service from broken provider, and ensure failure never results in adoption of other phones.
 - **Still pending:** rerun tests and real `hp wireless on` on Zenbook with the corrected provider. This source defect is proven; Android-side mDNS availability and actual scrcpy mirroring are not yet proven. Do not reset pairing or change Android settings without new evidence.
+
+## 23 November 2026: KDE dan ADB dapat melaporkan IP berbeda
+
+- Log operator pada jaringan sebelumnya menunjukkan IP gateway di KDE dan
+  transport ADB berstatus `device` di IP POCO yang berbeda. Filter IP tunggal
+  membuang kandidat yang sudah ditemukan dan melaporkannya sebagai discovery
+  kosong.
+- Gunakan jalur `hp wireless bind-adb` yang sudah tersedia untuk mengikat serial
+  dari transport wireless yang telah terotorisasi. Discovery sekarang membaca
+  nama layanan dan endpoint sekaligus dari ADB dan Avahi. Setelah KDE membuktikan
+  perangkat terikat dapat dijangkau, serial itu dapat mengikuti IP dan port baru
+  selama seluruh jendela retry. ADB tetap menentukan autentikasi setiap koneksi.
+  Iklan milik perangkat lain dilaporkan sebagai `KDE_ADB_IDENTITY_MISMATCH`,
+  berbeda dari hasil discovery kosong.
+- Tes mencakup gateway sebagai alamat KDE, iklan yang baru muncul setelah
+  polling kedua, perangkat lain di alamat gateway, dan transport terotorisasi
+  yang tetap tersedia ketika kedua penyedia discovery kosong. Semua 19 tes
+  discovery dan 10 tes KDE lulus.
+- Kondisi live saat pemeriksaan ini berbeda dari log sebelumnya. POCO merespons
+  ping dan Avahi melihat layanan KDE-nya, sementara ADB dan Avahi tidak melihat
+  iklan TLS ADB serta daftar transport ADB kosong. Perangkat Tailscale POCO juga
+  offline dan port SSH Termux di LAN menolak koneksi. Bukti ini melokalisasi
+  kegagalan saat ini ke ketersediaan endpoint ADB. Uji buka/tutup mirroring
+  menunggu endpoint wireless yang tersedia.
