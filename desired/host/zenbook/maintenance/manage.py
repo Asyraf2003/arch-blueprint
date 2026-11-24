@@ -16,6 +16,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import syslog
 import tempfile
 from urllib.parse import unquote, urlparse
 import xml.etree.ElementTree as ET
@@ -1331,34 +1332,46 @@ def info(args):
 
 
 def refresh_features():
-    """Refresh only owned active effects; re-read keys without enabling an OFF effect."""
+    """Refresh active owners and check the installed camera model and keymap."""
     failures = []
-    for command in (('ai', 'mic', 'refresh'), ('ai', 'speaker', 'refresh'), ('audio', 'refresh')):
-        try:
-            result = run([HOME / 'bin' / command[0], *command[1:]],
-                         check=False, capture=False, timeout=45)
-            if result.returncode:
-                failures.append(':'.join(command[:-1]))
-        except (OSError, subprocess.SubprocessError) as exc:
-            print('FEATURE_REFRESH=PARTIAL ' + ':'.join(command) + ': ' + str(exc), file=sys.stderr)
-            failures.append(':'.join(command[:-1]))
+    checks = [
+        ('ai:mic', [HOME / 'bin/ai', 'mic', 'refresh'], 45),
+        ('ai:speaker', [HOME / 'bin/ai', 'speaker', 'refresh'], 45),
+        ('audio', [HOME / 'bin/audio', 'refresh'], 45),
+        ('camera-model', [HOME / 'bin/zenbook-camera', '_verify-model'], 20),
+    ]
     if os.environ.get('DISPLAY'):
-        try:
-            for command in ([HOME / 'bin/copilot-mode-watch', '--setup'],
-                            ['systemctl', '--user', 'import-environment', 'DISPLAY'],
-                            ['systemctl', '--user', 'daemon-reload'],
-                            ['systemctl', '--user', 'restart', 'blueprint-copilot.service']):
-                result = run(command, check=False, capture=False, timeout=15)
-                if result.returncode:
-                    failures.append('copilot-keys')
-            result = run(['openbox', '--reconfigure'], check=False, capture=False, timeout=10)
-            if result.returncode:
-                failures.append('openbox-keys')
-        except (OSError, subprocess.SubprocessError) as exc:
-            print('OPENBOX_KEYS=PARTIAL: ' + str(exc), file=sys.stderr)
-            failures.append('openbox-keys')
+        checks.extend([
+            ('copilot-setup', [HOME / 'bin/copilot-mode-watch', '--setup'], 15),
+            ('copilot-environment', ['systemctl', '--user', 'import-environment', 'DISPLAY'], 15),
+            ('copilot-daemon-reload', ['systemctl', '--user', 'daemon-reload'], 15),
+            ('copilot-service', ['systemctl', '--user', 'restart', 'blueprint-copilot.service'], 15),
+            ('openbox-keys', ['openbox', '--reconfigure'], 10),
+            ('copilot-service', ['systemctl', '--user', 'is-active', 'blueprint-copilot.service'], 10),
+            ('copilot-keymap', [HOME / 'bin/copilot-mode-watch', '--verify'], 10),
+        ])
     else:
         print('OPENBOX_KEYS=DEFERRED until the next X11 session')
+    for feature, command, timeout in checks:
+        reason = ''
+        try:
+            result = run(command, check=False, timeout=timeout)
+            if result.stdout:
+                print(result.stdout.rstrip())
+            if result.stderr:
+                print(result.stderr.rstrip(), file=sys.stderr)
+            if result.returncode:
+                detail = (result.stderr or result.stdout or '').strip()
+                reason = f'exit={result.returncode} {detail}'.strip()
+        except (OSError, subprocess.SubprocessError) as exc:
+            reason = str(exc)
+        if reason:
+            message = f'FEATURE_REFRESH=FAIL {feature} {reason}'
+            print(message, file=sys.stderr)
+            syslog.openlog('blueprint-update')
+            syslog.syslog(syslog.LOG_ERR, message[:4000])
+            if feature not in failures:
+                failures.append(feature)
     print('USER_FEATURES=' + ('PARTIAL ' + ','.join(failures) if failures else 'PASS'))
     return failures
 
