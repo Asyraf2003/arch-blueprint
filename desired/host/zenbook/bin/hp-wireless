@@ -21,6 +21,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import syslog
 import time
 import tempfile
 import uuid
@@ -361,20 +362,19 @@ def devices(text):
 
 
 def mdns(text):
-    addresses = []
+    records = []
     for line in text.splitlines():
         parts = line.split()
         if len(parts) >= 3 and parts[1] == '_adb-tls-connect._tcp' and endpoint(parts[2]):
-            addresses.append(parts[2])
-    return list(dict.fromkeys(addresses))
+            records.append((parts[0], parts[2]))
+    return list(dict.fromkeys(records))
 
 
 def avahi_mdns():
     """Discover Android's TLS connection port using independent Avahi mDNS.
 
-    Avahi output is a *hint*, not device authorization. The caller restricts
-    results to the currently reachable, KDE-ID-bound IPv4 and asks ADB to
-    authenticate each candidate with its existing TLS pairing.
+    Return the service name with its IPv4 endpoint. The caller filters by
+    device identity and requires ADB authorization before using a candidate.
     """
     if not shutil.which('avahi-browse'):
         raise Unavailable('AVAHI_PROVIDER_MISSING: avahi-browse tidak terpasang.')
@@ -403,7 +403,7 @@ def avahi_mdns():
             continue
         candidate = parts[7] + ':' + parts[8]
         if endpoint(candidate):
-            found.append(candidate)
+            found.append((parts[3], candidate))
     return list(dict.fromkeys(found))
 
 
@@ -413,7 +413,7 @@ _ADB_TLS = '._adb-tls-connect._tcp'
 def adb_serial_token(name):
     """Stable device token inside Android's 'adb-<serial>-<suffix>' mDNS name."""
     match = re.fullmatch(r'adb-([A-Za-z0-9._-]{4,64})-[A-Za-z0-9]{6}'
-                         + re.escape(_ADB_TLS) + r'\.?', name)
+                         + r'(?:' + re.escape(_ADB_TLS) + r'\.?)?', name)
     return match[1] if match else None
 
 
@@ -450,51 +450,10 @@ def save_adb_serial(token):
         Path(temp).unlink(missing_ok=True)
 
 
-def advertised_instances():
-    """(instance, IPv4:port) from ADB mDNS and Avahi. Best effort; a hint only."""
-    rows = []
-    try:
-        for line in run_adb('mdns', 'services').splitlines():
-            parts = line.split()
-            if len(parts) >= 3 and parts[1] == '_adb-tls-connect._tcp' and endpoint(parts[2]):
-                rows.append((parts[0], parts[2]))
-    except Unavailable:
-        pass
-    if shutil.which('avahi-browse'):
-        try:
-            result = subprocess.run(
-                ['avahi-browse', '-r', '-p', '-t', '_adb-tls-connect._tcp'],
-                capture_output=True, text=True, timeout=4)
-            if result.returncode == 0:
-                for line in result.stdout.splitlines():
-                    parts = line.split(';')
-                    if (len(parts) >= 9 and parts[0] == '=' and parts[2] == 'IPv4'
-                            and parts[4] == '_adb-tls-connect._tcp'
-                            and endpoint(parts[7] + ':' + parts[8])):
-                        rows.append((parts[3], parts[7] + ':' + parts[8]))
-        except (OSError, subprocess.SubprocessError):
-            pass
-    return list(dict.fromkeys(rows))
-
-
-def bound_adb_target():
-    """Identity fallback when KDE's LAN address is not the phone's ADB address.
-
-    Active only after `hp-wireless bind-adb`. A candidate is accepted only when
-    its mDNS instance carries the bound ADB serial AND ADB's own TLS
-    authorization reports state 'device'. Never pairs, scans or adopts another
-    serial.
-    """
-    token = read_adb_serial()
+def bound_transport(token):
+    """Reuse an already authorized wireless transport for the bound serial."""
     if not token:
         return None
-    for instance, address in advertised_instances():
-        if adb_serial_token(instance + _ADB_TLS) == token and connected(address):
-            try:
-                save_endpoint(address)
-            except Unavailable:
-                pass
-            return address
     try:
         for serial in devices(run_adb('devices', '-l')):
             if (adb_serial_token(serial) == token
@@ -565,9 +524,10 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
         # Discovery and ADB authentication are separate stages. Do not spend
         # the entire ADB/mDNS budget waiting for KDE to reconnect.
         deadline = clock() + timeout
-        # Identity fallback: KDE's LAN address can differ from the phone's ADB
-        # address (NAT/proxy AP). Inert until `hp-wireless bind-adb` was run.
-        bound = bound_adb_target()
+        # KDE can report a relay/gateway IP. Use the explicitly bound ADB
+        # identity throughout the discovery window, including late responses.
+        token = read_adb_serial()
+        bound = bound_transport(token)
         if bound:
             return bound
         port = configured.rsplit(':', 1)[1] if configured else '5555'
@@ -602,12 +562,20 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
                 visible += avahi_mdns()
             except Unavailable as exc:
                 avahi_failure = str(exc)
+            saw_mdns |= bool(visible)
             # A fresh TLS advertisement supersedes the historical port.
             # Once a KDE-IP-matched service is observed, keep retrying that
             # service even if mDNS briefly disappears. Otherwise a stale saved
             # port can steal time from the newly announced dynamic ADB port.
-            fresh_targets = [item for item in dict.fromkeys(visible)
-                             if item.rsplit(':', 1)[0] == address]
+            fresh_targets = {}
+            for instance, target in visible:
+                serial = adb_serial_token(instance)
+                if token and serial:
+                    if serial != token:
+                        continue
+                elif target.rsplit(':', 1)[0] != address:
+                    continue
+                fresh_targets[target] = None
             if fresh_targets:
                 discovered_target = True
                 # Latest advertisement supersedes an older candidate for the
@@ -636,6 +604,9 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
             if remaining <= 0:
                 break
             sleep(min(.3, remaining))
+            bound = bound_transport(token)
+            if bound:
+                return bound
         if discovered_target:
             raise Unavailable('KDE_ADB_UNAVAILABLE: port TLS ADB pada IP POCO terdeteksi, '
                               'tetapi autentikasi/koneksi belum berhasil. '
@@ -647,6 +618,9 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
                                if adb_mdns_failure else '; ADB mDNS kosong.'))
         if adb_mdns_failure:
             raise Unavailable('KDE_ADB_PROVIDER_FAILED: ADB mDNS gagal: ' + adb_mdns_failure)
+        if saw_mdns:
+            raise Unavailable('KDE_ADB_IDENTITY_MISMATCH: ada iklan ADB TLS, '
+                              'tetapi identitasnya tidak cocok dengan HP yang terikat.')
         raise Unavailable('KDE_ADB_DISCOVERY_MISSING: KDE melihat POCO di ' + address +
                           ', tetapi kedua provider ADB mDNS/Avahi tidak melihat '
                           '_adb-tls-connect._tcp selama retry. Wireless Debugging '
@@ -664,7 +638,7 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
             if run_adb('-s', serial, 'get-state').strip() == 'device':
                 return serial
 
-        visible = mdns(run_adb('mdns', 'services'))
+        visible = list(dict.fromkeys(address for _, address in mdns(run_adb('mdns', 'services'))))
         if len(visible) > 1:
             raise Unavailable('MDNS_MULTIPLE: lebih dari satu HP terdeteksi; pilih manual.')
         if visible:
@@ -723,6 +697,7 @@ def worker(root, token):
     rec = dict(proc(os.getpid()), root=str(root), token=token, phase='STARTING')
     save(root, rec)
     child = None
+    output_tail = b''
     stop = False
 
     def terminate(*_):
@@ -749,10 +724,14 @@ def worker(root, token):
         while not stop:
             if child.poll() is not None:
                 if rec['phase'] == 'STARTING' or child.returncode:
-                    raise Unavailable('scrcpy wireless berhenti sebelum layar siap.')
+                    remaining = (os.read(child.stdout.fileno(), 4096)
+                                 if select.select([child.stdout], [], [], 0)[0] else b'')
+                    detail = (output_tail + remaining)[-1800:].decode(errors='replace').strip()
+                    raise Unavailable(f'scrcpy wireless berhenti (exit={child.returncode})'
+                                      + (': '+detail if detail else ''))
                 break
             if select.select([child.stdout], [], [], .1)[0]:
-                os.read(child.stdout.fileno(), 16384)
+                output_tail = (output_tail + os.read(child.stdout.fileno(), 16384))[-1800:]
             if rec['phase'] == 'STARTING':
                 if visible(child.pid):
                     rec['phase'] = 'READY'
@@ -762,6 +741,7 @@ def worker(root, token):
         rec['phase'] = 'STOPPED'
     except (Unavailable, OSError, subprocess.SubprocessError) as exc:
         rec.update(phase='UNAVAILABLE', reason=str(exc))
+        syslog.syslog(syslog.LOG_ERR, 'HP_WIRELESS_WORKER=FAIL '+str(exc)[:3000])
     finally:
         if child:
             if child.poll() is None:
@@ -860,6 +840,7 @@ def main(args):
 
 
 if __name__ == '__main__':
+    syslog.openlog('blueprint-hp-wireless')
     try:
         if len(sys.argv) == 4 and sys.argv[1] == '_worker':
             worker(Path(sys.argv[2]), sys.argv[3])
@@ -867,5 +848,6 @@ if __name__ == '__main__':
             main(sys.argv[1:])
     except (Unavailable, OSError, ValueError, KeyError, json.JSONDecodeError,
             subprocess.SubprocessError) as exc:
+        syslog.syslog(syslog.LOG_ERR, 'HP_WIRELESS=FAIL '+str(exc)[:3000])
         print('UNAVAILABLE: ' + str(exc), file=sys.stderr)
         sys.exit(1)
