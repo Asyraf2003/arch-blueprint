@@ -224,7 +224,8 @@ class FramingTests(unittest.TestCase):
                     record=cam.read(owner)
                     record.update(enabled=value['enabled'],framing=value['framing'],applied=value['sequence'])
                     save(owner,record)
-            with patch.dict(os.environ,XDG_RUNTIME_DIR=tmp), patch.object(cam,'session',return_value='fixture'), \
+            with patch.dict(os.environ,XDG_RUNTIME_DIR=tmp,XDG_CONFIG_HOME=tmp), \
+                    patch.object(cam,'session',return_value='fixture'), \
                     patch.object(cam,'alive',return_value=True),patch.object(cam,'save',side_effect=acknowledge), \
                     patch.object(cam,'Framing'),patch.object(cam.subprocess,'Popen') as launch, \
                     contextlib.redirect_stdout(io.StringIO()):
@@ -246,7 +247,8 @@ class FramingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)/'arch-blueprint/ai-camera';root.mkdir(parents=True)
             cam.save(root/'owner.json',dict(state='READY',enabled=True))
-            with patch.dict(os.environ,XDG_RUNTIME_DIR=tmp),patch.object(cam,'alive',return_value=True), \
+            with patch.dict(os.environ,XDG_RUNTIME_DIR=tmp,XDG_CONFIG_HOME=tmp), \
+                    patch.object(cam,'alive',return_value=True), \
                     self.assertRaisesRegex(cam.Unavailable,'broker lama'):
                 cam.run(['bingkai'])
 
