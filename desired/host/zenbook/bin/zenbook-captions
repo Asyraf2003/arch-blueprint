@@ -24,6 +24,7 @@ import socket
 import struct
 import subprocess
 import sys
+import syslog
 import threading
 import time
 import wave
@@ -365,6 +366,8 @@ def worker(root, token):
                 if engine: engine.close()
             except Exception: record.update(phase='UNAVAILABLE', reason='RECOVERY_FAILED: child caption belum berhenti.')
             record.update(updated=time.monotonic()); save(root/'owner.json', record)
+            if record.get('phase')=='UNAVAILABLE':
+                syslog.syslog(syslog.LOG_ERR, 'AI_CAPTIONS=FAIL '+record['reason'][:3000])
 
 
 def usage():
@@ -609,6 +612,8 @@ def voice_worker(root, token):
             if connection:connection.close()
             if window:window.destroy()
             record.update(updated=time.monotonic(),utterances=engine.sent if engine else 0);save(root/'owner.json',record)
+            if record.get('phase')=='UNAVAILABLE':
+                syslog.syslog(syslog.LOG_ERR, 'AI_DICTATION=FAIL '+record['reason'][:3000])
 
 
 def voice_run(args):
@@ -823,6 +828,7 @@ def run(args):
 
 
 if __name__ == '__main__':
+    syslog.openlog('blueprint-ai')
     try:
         if len(sys.argv) > 3 and sys.argv[1] == '_exec':
             parent = int(sys.argv[2]); argv = sys.argv[3:]
