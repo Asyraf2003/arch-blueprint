@@ -201,6 +201,37 @@ successfully, one file per commit with the required author/co-author.
   reached AI with Camera AI ready and idle, then restored and verified Default
   with native RGB and protected IR. The live test called the device transition
   directly and did not exercise the physical chord or the mode's background jobs.
+- **Shortcut and AI diagnostics (23 November):** the EasyEffects upgrade from
+  8.3.2-1 to 8.3.3-1 left the owned user service on
+  `/usr/bin/easyeffects (deleted)`. Its IPC executable check blocked PC mode
+  recovery. The audio owner now replaces that stale process and reads back the
+  saved preset. Live `update pc --features-only` passed audio, the synthetic
+  Camera AI model check and Copilot service/keymap readback. The simulated
+  Super + Copilot chord in the live session completed recovery to Default.
+  The device transition then reached AI with Camera AI ready and the saved
+  audio preset loaded, and returned to verified Default. Background jobs were
+  outside this second check.
+  Private X11/Openbox proof passed all 14 Copilot letter bindings, tap and mode
+  chord with 48 action invocations. The live Copilot + H chord reached mirroring
+  and logged `KDE_ADB_DISCOVERY_MISSING`: the bound POCO was reachable in KDE,
+  and ADB and Avahi returned no TLS advertisement. Direct Wi-Fi connectivity
+  passed (three replies, zero packet loss), and Avahi resolved the POCO's own
+  KDE service on that interface. The saved ADB port returned connection
+  refused at the current phone IP. Live mirroring still needs a working ADB
+  endpoint. The operator asked to diagnose the wireless path directly.
+  Keyboard command failures, AI provider failures and post-update check errors
+  are in the user journal. See the commands in `docs/76-command-reference.md`.
+  The operator's earlier trace exposed a separate reproducible false-negative:
+  KDE reported the gateway while the POCO's authorized ADB transport used
+  another IP. The bound ADB serial now follows fresh advertisements from both
+  native providers throughout retry, with authorization still required. All
+  19 wireless discovery and 10 KDE cases pass. Current ADB discovery remains
+  empty. Tailscale POCO is offline and its Termux LAN SSH port refuses
+  connections. See `docs/77-hp-kde-lifecycle-2026-11-17.md` for the two cases.
+- **CLI regression resolved:** the Antigravity installer added an absolute
+  duplicate of the user bin path already loaded by `bash-init.bash`. The Bash
+  entry point now uses that portable initializer alone. All 22 CLI cases pass.
+  Wireless discovery and camera framing fixtures read isolated settings.
 - **Maintenance accepted:** operator's update/clean/info PASS; native managers
   had0/0 failed units at closure. Explicit update captures approved live intent;
   no unattended reverse reconciliation. Cleanup preserves browser cookies/site
