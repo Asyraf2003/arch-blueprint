@@ -1,8 +1,8 @@
 {
   "antigravity": {
-    "captured_commit": "639d4f3c1aa2631af269af376d0ea6da64cffbce",
+    "captured_commit": "a97f3e64bf5c1d38c26498e9e71334429a335e2c",
     "kind": "aur",
-    "observed_package_version": "2.34.0-1",
+    "observed_package_version": "2.35.0-1",
     "source": "https://aur.archlinux.org/antigravity.git"
   },
   "antigravity-cli": {
