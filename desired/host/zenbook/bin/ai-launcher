@@ -12,6 +12,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import syslog
 
 ITEMS = ('Claude', 'Antigravity', 'GPT', 'Traycer')
 
@@ -79,11 +80,20 @@ def main():
         return 0
     args = target(name)
     if not args:
-        print(name + ' belum terpasang. Install dari sumber resmi dahulu.', file=sys.stderr)
+        message=name + ' belum terpasang. Install dari sumber resmi dahulu.'
+        syslog.syslog(syslog.LOG_ERR, 'AI_PICKER=FAIL '+message)
+        print(message, file=sys.stderr)
         return 1
-    subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, close_fds=True, start_new_session=True)
+    dispatcher=Path(__file__).resolve().with_name('zenbook-shortcut')
+    subprocess.Popen([str(dispatcher),'_exec',*args], stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, close_fds=True, start_new_session=True)
     return 0
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    syslog.openlog('blueprint-ai')
+    try:
+        raise SystemExit(main())
+    except (OSError, curses.error) as exc:
+        syslog.syslog(syslog.LOG_ERR, 'AI_PICKER=FAIL '+str(exc))
+        print(str(exc), file=sys.stderr)
+        raise SystemExit(1)
