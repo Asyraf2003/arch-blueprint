@@ -26,6 +26,7 @@ import select
 import signal
 import subprocess
 import sys
+import syslog
 import threading
 import time
 import uuid
@@ -700,6 +701,8 @@ def watch(root, token):
                               + 'RECOVERY_FAILED: ' + '; '.join(errors))
             if record.get('state') != 'UNAVAILABLE':
                 record['state'] = 'STOPPED'
+            else:
+                syslog.syslog(syslog.LOG_ERR, 'AI_CAMERA=FAIL '+record['reason'][:3000])
             save(root / 'owner.json', record)
 
 
@@ -740,6 +743,13 @@ def usage():
 
 
 def run(args):
+    if args == ['_verify-model']:
+        import cv2 as cv
+        import numpy as np
+        net = load_model(cv)
+        blur(cv, np, net, np.zeros((HEIGHT, WIDTH, 3), dtype=np.uint8))
+        print('CAMERA_MODEL=PASS')
+        return
     policy=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'arch-blueprint/pc-mode'
     if args in (['on'],['start'],['bingkai','on'],['mata','on']) and policy.exists() and policy.read_text().strip() not in ('ai','off'):
         raise Unavailable('pemulihan perangkat belum selesai; gunakan pc ai off atau pc ai.')
@@ -868,6 +878,7 @@ def run(args):
 
 
 if __name__ == '__main__':
+    syslog.openlog('blueprint-ai')
     try:
         run(sys.argv[1:])
     except (Unavailable, OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
