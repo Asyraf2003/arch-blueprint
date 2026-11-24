@@ -19,6 +19,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import syslog
 import tempfile
 import time
 
@@ -64,7 +65,9 @@ def call(*args, query=False, limit=None):
             except ProcessLookupError: pass
             process.communicate()
         raise Unavailable('provider melewati batas waktu: '+Path(args[0]).name) from original
-    if process.returncode: raise Unavailable((err or out or 'provider gagal').strip()[:500])
+    if process.returncode:
+        detail=(err or out).strip().removeprefix('UNAVAILABLE: ')
+        raise Unavailable(detail[:2500] or f'{Path(args[0]).name} gagal (exit={process.returncode})')
     return out.strip()
 
 
@@ -307,6 +310,20 @@ def run(args):
         policy=json.loads(Path('/etc/arch-blueprint/guest-features.json').read_text())
         if len(args)!=1 or args[0] not in policy['shared_shortcut_domains']:
             raise Unavailable('kontrol pribadi tidak tersedia pada akun guest.')
+    if len(args)>1 and args[0]=='_exec':
+        journal=-1
+        try:
+            stream=C.CDLL('libsystemd.so.0').sd_journal_stream_fd
+            stream.argtypes=[C.c_char_p,C.c_int,C.c_int]
+            journal=stream(b'blueprint-shortcut',syslog.LOG_ERR,0)
+        except (OSError,AttributeError):
+            pass
+        try:
+            return subprocess.run(args[1:],stderr=journal if journal>=0 else None,
+                                  check=False).returncode
+        finally:
+            if journal>=0:
+                os.close(journal)
     if args==['_pc_event']:
         # Independent of the per-keychain pending token, which can be reset
         # on a new tap before this subprocess reaches the dispatcher.
@@ -342,7 +359,19 @@ def run(args):
 
 
 if __name__=='__main__':
-    try: sys.exit(run(sys.argv[1:]))
+    args=sys.argv[1:]
+    label=Path(args[1]).name if len(args)>1 and args[0]=='_exec' else (
+        args[0] if args and args[0] in LABELS else 'internal')
+    syslog.openlog('blueprint-shortcut')
+    syslog.syslog(syslog.LOG_INFO, f'shortcut={label} START')
+    try:
+        result=run(args)
+        if result:
+            syslog.syslog(syslog.LOG_ERR, f'shortcut={label} FAIL exit={result}')
+        else:
+            syslog.syslog(syslog.LOG_INFO, f'shortcut={label} DONE')
+        sys.exit(result)
     except (Unavailable,OSError,ValueError,KeyError,IndexError,subprocess.SubprocessError) as exc:
         message='UNAVAILABLE: '+str(exc)
+        syslog.syslog(syslog.LOG_ERR, f'shortcut={label} FAIL '+message[:3000])
         print(message,file=sys.stderr); notify(message); sys.exit(1)
