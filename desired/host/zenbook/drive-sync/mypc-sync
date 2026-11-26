@@ -34,9 +34,21 @@ def excluded_children(home, name):
                  and (path := local_path(home, child)).is_relative_to(root))
 
 
+
+
+
+def codex_generated(name, relative):
+    parts = Path(relative).parts
+    return (name == 'documents' and len(parts) >= 4
+            and parts[0] == 'Codex' and parts[3] == 'work')
+
+
 def pair_filters(home, name):
-    return [value for child in excluded_children(home, name)
-            for value in ('--exclude', '/' + child + '/')]
+    filters = [value for child in excluded_children(home, name)
+               for value in ('--exclude', '/' + child + '/')]
+    if name == 'documents':
+        filters += ['--exclude', '/Codex/*/*/work/']
+    return filters
 
 
 def canonical_path(local):
@@ -108,6 +120,8 @@ def prepare_layout_state(home, state, name):
     # listings. Otherwise excluding them could be mistaken for a deletion.
     for path in listings:
         names = listing_paths(path)
+        if any(codex_generated(name, value) for value in names):
+            raise RuntimeError(f'{name}: excluded Codex data exists in baseline.')
         if any(value == child or value.startswith(child + '/')
                for value in names for child in excluded):
             raise RuntimeError(f'{name}: folder anak pernah dimiliki pair induk; perlu review, bukan resync.')
@@ -165,6 +179,9 @@ def validate_local(home, name):
     def unreadable(_):
         raise RuntimeError(f'{name}: listing lokal tidak terbaca; sinkronisasi ditahan.')
     for directory, dirs, files in os.walk(local, followlinks=False, onerror=unreadable):
+        dirs[:] = [item for item in dirs
+                   if not codex_generated(
+                       name, (Path(directory) / item).relative_to(local))]
         if any((Path(directory) / item).is_symlink() for item in dirs + files):
             raise RuntimeError(f'{name}: symlink lokal ditolak; sinkronisasi ditahan.')
         if Path(directory) == local:
