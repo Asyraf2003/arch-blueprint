@@ -1,0 +1,316 @@
+#!/usr/bin/env python3
+"""On-demand GUI application lifecycle manager.
+
+Launches a GUI application inside a named systemd user scope (cgroup).
+When the last window of the application closes (not minimize), stops the
+scope gracefully, terminating all child processes.
+
+Usage:
+  app-lifecycle <scope-name> <executable> [args...]
+  app-lifecycle --help
+
+Design:
+- One cgroup per application via systemd-run --user --scope.
+- Monitors _NET_CLIENT_LIST_STACKING on the root X11 window.
+- Checks each listed window's _NET_WM_PID against the scope's cgroup.
+- Minimize leaves windows in the list; iconified windows are NOT closed.
+- When no tracked windows remain → systemctl --user stop app-<name>.scope.
+- Relies on SIGTERM/SIGKILL via systemd stop for graceful shutdown.
+- Never uses pkill or kills by process name globally.
+- Safe to re-enter: idempotent check on scope existence before launch.
+
+Does NOT apply to:
+- System daemons (Copilot, audio, OLED, NumberPad, wifi-portal, etc.)
+- Thunar daemon mode (intentional background)
+- Any non-GUI utility (playerctl, flameshot, zenbook-osd, etc.)
+"""
+
+import os
+import sys
+import re
+import subprocess
+import time
+import signal
+import syslog
+import ctypes as C
+from pathlib import Path
+
+POLL_INTERVAL = 1.5          # seconds between window checks
+GRACE_PERIOD  = 3.0          # seconds after last window disappears before stop
+STARTUP_GRACE = 8.0          # seconds to wait for first window to appear
+MAX_STARTUP    = 45.0         # max wait for initial window (slow apps)
+SCOPE_PREFIX   = 'app-'
+
+def usage():
+    print('app-lifecycle <scope-name> <executable> [args...]')
+    print('  scope-name: short identifier (e.g. brave, traycer, claude)')
+    print('  executable: full path or name in PATH')
+    print('')
+    print('Launches the GUI app in a systemd user scope and stops it when')
+    print('the last window closes. Minimize does not stop the app.')
+
+if __name__ == '__main__' and sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    usage()
+    sys.exit(0)
+
+
+# ---------------------------------------------------------------------------
+# X11 window/PID helpers via xprop (no extra library required)
+# ---------------------------------------------------------------------------
+
+def xprop_root(*props):
+    """Query root window X11 properties. Returns raw output string."""
+    try:
+        result = subprocess.run(
+            ['xprop', '-root'] + list(props),
+            capture_output=True, text=True, timeout=5
+        )
+        return result.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ''
+
+
+def get_client_list():
+    """Return list of window IDs from _NET_CLIENT_LIST_STACKING."""
+    text = xprop_root('_NET_CLIENT_LIST_STACKING')
+    # e.g. _NET_CLIENT_LIST_STACKING(WINDOW): window id # 0x1600003, 0x280000a
+    match = re.search(r'_NET_CLIENT_LIST_STACKING\(WINDOW\): window id # (.+)', text)
+    if not match:
+        return []
+    ids = [w.strip().rstrip(',') for w in match.group(1).split(',')]
+    return [w for w in ids if re.fullmatch(r'0x[0-9a-fA-F]+', w)]
+
+
+def get_window_pid(wid):
+    """Return PID of window wid, or None."""
+    try:
+        result = subprocess.run(
+            ['xprop', '-id', wid, '_NET_WM_PID'],
+            capture_output=True, text=True, timeout=3
+        )
+        match = re.search(r'_NET_WM_PID\(CARDINAL\) = (\d+)', result.stdout)
+        return int(match.group(1)) if match else None
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+
+
+# ---------------------------------------------------------------------------
+# cgroup / scope helpers
+# ---------------------------------------------------------------------------
+
+def scope_unit(name):
+    return f'{SCOPE_PREFIX}{name}.scope'
+
+
+def scope_cgroup_path(name):
+    """Return the cgroup v2 path for the user scope, or None if not found."""
+    unit = scope_unit(name)
+    # Typical: /user.slice/user-UID.slice/user@UID.service/app.slice/app-NAME.scope
+    uid = os.getuid()
+    base = Path(f'/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service')
+    for candidate in base.rglob(f'{unit}'):
+        if candidate.is_dir():
+            return candidate
+    # Fallback: scan by name
+    for p in Path('/sys/fs/cgroup').rglob(f'{unit}'):
+        if p.is_dir():
+            return p
+    return None
+
+
+def scope_pids(name):
+    """Return set of PIDs currently in the scope's cgroup."""
+    cg = scope_cgroup_path(name)
+    if not cg:
+        return set()
+    pids = set()
+    cgroup_procs = cg / 'cgroup.procs'
+    try:
+        for line in cgroup_procs.read_text().splitlines():
+            line = line.strip()
+            if line.isdigit():
+                pids.add(int(line))
+    except OSError:
+        pass
+    return pids
+
+
+def scope_exists(name):
+    """Return True if the scope unit is currently active."""
+    try:
+        result = subprocess.run(
+            ['systemctl', '--user', 'is-active', '--quiet', scope_unit(name)],
+            capture_output=True, timeout=5
+        )
+        return result.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def stop_scope(name):
+    """Stop the scope gracefully (SIGTERM, then SIGKILL after timeout)."""
+    unit = scope_unit(name)
+    syslog.syslog(syslog.LOG_INFO, f'app-lifecycle={name} STOP_SCOPE')
+    try:
+        subprocess.run(
+            ['systemctl', '--user', 'stop', unit],
+            timeout=15, capture_output=True
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+# ---------------------------------------------------------------------------
+# Window tracking
+# ---------------------------------------------------------------------------
+
+def has_tracked_windows(name, pids):
+    """Return True if any window in _NET_CLIENT_LIST_STACKING belongs to scope pids."""
+    if not pids:
+        return False
+    for wid in get_client_list():
+        pid = get_window_pid(wid)
+        if pid and pid in pids:
+            return True
+    return False
+
+
+def monitor(name, pids_initial):
+    """
+    Poll for windows belonging to the scope. When the last window closes,
+    stop the scope. Never trigger on minimize/iconify.
+    """
+    syslog.syslog(syslog.LOG_INFO, f'app-lifecycle={name} MONITOR_START pids={len(pids_initial)}')
+
+    # Wait for first window (startup grace)
+    deadline = time.monotonic() + MAX_STARTUP
+    seen_window = False
+    while time.monotonic() < deadline:
+        pids = scope_pids(name) or pids_initial
+        if has_tracked_windows(name, pids):
+            seen_window = True
+            break
+        if not scope_exists(name):
+            syslog.syslog(syslog.LOG_INFO, f'app-lifecycle={name} SCOPE_GONE_BEFORE_WINDOW')
+            return
+        time.sleep(POLL_INTERVAL)
+
+    if not seen_window:
+        syslog.syslog(syslog.LOG_WARNING, f'app-lifecycle={name} NO_WINDOW_TIMEOUT')
+        stop_scope(name)
+        return
+
+    syslog.syslog(syslog.LOG_INFO, f'app-lifecycle={name} WINDOW_SEEN')
+
+    # Main monitoring loop
+    last_seen = time.monotonic()
+    while True:
+        time.sleep(POLL_INTERVAL)
+
+        if not scope_exists(name):
+            syslog.syslog(syslog.LOG_INFO, f'app-lifecycle={name} SCOPE_GONE externally')
+            return
+
+        pids = scope_pids(name)
+        if not pids:
+            syslog.syslog(syslog.LOG_INFO, f'app-lifecycle={name} NO_PIDS')
+            break
+
+        if has_tracked_windows(name, pids):
+            last_seen = time.monotonic()
+        else:
+            # No windows visible — could be transient (dialog dismissed) or final close
+            elapsed = time.monotonic() - last_seen
+            if elapsed >= GRACE_PERIOD:
+                syslog.syslog(syslog.LOG_INFO, f'app-lifecycle={name} LAST_WINDOW_CLOSED elapsed={elapsed:.1f}s')
+                break
+
+    stop_scope(name)
+    syslog.syslog(syslog.LOG_INFO, f'app-lifecycle={name} LIFECYCLE_COMPLETE')
+
+
+# ---------------------------------------------------------------------------
+# Launch
+# ---------------------------------------------------------------------------
+
+def launch(name, cmd):
+    """
+    Start cmd in a named systemd user scope and return the monitor's exit.
+    Raises if the scope cannot be started.
+    """
+    unit = scope_unit(name)
+
+    # If scope already active (app already running), just bring it to front
+    # via wmctrl and return; don't start a second instance inside the scope.
+    if scope_exists(name):
+        syslog.syslog(syslog.LOG_INFO, f'app-lifecycle={name} ALREADY_RUNNING raise')
+        try:
+            subprocess.run(['wmctrl', '-a', name], capture_output=True, timeout=3)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        return
+
+    # Build systemd-run command
+    run_cmd = [
+        'systemd-run', '--user', '--scope',
+        f'--unit={unit}',
+        '--slice=app-gui.slice',
+        f'--description=On-demand GUI: {name}',
+        '--',
+    ] + [str(c) for c in cmd]
+
+    syslog.syslog(syslog.LOG_INFO, f'app-lifecycle={name} LAUNCH {" ".join(str(c) for c in cmd)}')
+
+    proc = subprocess.Popen(
+        run_cmd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+    # Give systemd-run a moment to register the scope
+    time.sleep(0.5)
+    initial_pids = scope_pids(name)
+    if not initial_pids:
+        # Scope not registered yet; use the direct child PID as seed
+        initial_pids = {proc.pid} if proc.pid else set()
+
+    monitor(name, initial_pids)
+
+
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
+
+def main():
+    if len(sys.argv) < 3:
+        usage()
+        sys.exit(64)
+
+    # Validate DISPLAY and XDG_RUNTIME_DIR
+    if not os.environ.get('DISPLAY', '').startswith(':'):
+        print('ERROR: DISPLAY not set; app-lifecycle requires an X11 session', file=sys.stderr)
+        sys.exit(1)
+    if not os.environ.get('XDG_RUNTIME_DIR', '').startswith('/'):
+        print('ERROR: XDG_RUNTIME_DIR not set', file=sys.stderr)
+        sys.exit(1)
+
+    name = sys.argv[1]
+    if not re.fullmatch(r'[a-z0-9][a-z0-9._-]{0,47}', name):
+        print(f'ERROR: invalid scope name: {name!r} (use lowercase alnum+.-_)', file=sys.stderr)
+        sys.exit(64)
+
+    cmd = sys.argv[2:]
+
+    syslog.openlog('blueprint-app-lifecycle')
+    try:
+        launch(name, cmd)
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        syslog.syslog(syslog.LOG_ERR, f'app-lifecycle={name} FAIL {exc}')
+        print(f'ERROR: {exc}', file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == '__main__':
+    main()
