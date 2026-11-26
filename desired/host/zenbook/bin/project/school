@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$HOME/projects/mustaqbal/school"
+UNIT="mustaqbal-school-web.service"
+
+cd "$ROOT"
+
+unset DB_URL DATABASE_URL DB_CONNECTION DB_HOST DB_PORT
+unset DB_DATABASE DB_USERNAME DB_PASSWORD DB_SOCKET
+
+compose() {
+    sudo docker compose \
+        -p mustaqbal-school-local \
+        --env-file "$ROOT/.env" \
+        -f "$ROOT/compose.local.yaml" "$@"
+}
+
+case "${1:-status}" in
+    on)
+        compose up -d --wait --wait-timeout 180
+        if ! systemctl --user is-active --quiet "$UNIT"; then
+            systemd-run --user \
+                --unit="$UNIT" \
+                --collect \
+                --working-directory="$ROOT" \
+                /usr/bin/php artisan serve \
+                --host=127.0.0.1 --port=8001
+        fi
+        ;;
+    off)
+        systemctl --user stop "$UNIT" 2>/dev/null || true
+        compose stop
+        ;;
+    status)
+        compose ps
+        systemctl --user status "$UNIT" --no-pager || true
+        ;;
+    migrate)
+        compose up -d --wait --wait-timeout 180
+        php artisan config:clear
+        php artisan migrate --no-interaction
+        ;;
+    test)
+        APP_ENV=testing \
+        DB_CONNECTION=sqlite \
+        DB_DATABASE=:memory: \
+        DB_URL= \
+        MEDIA_DISK=public \
+        php artisan test --compact
+        node --test tests/Unit/*.test.mjs
+        ;;
+    verify)
+        "$0" test
+        npm run check:structure
+        vendor/bin/pint --test
+        npm run build
+        ;;
+    logs)
+        journalctl --user -u "$UNIT" -n 50 --no-pager
+        compose logs --tail=30
+        ;;
+    help)
+        echo "school [on|off|status|migrate|test|verify|logs|help]"
+        ;;
+    *)
+        echo "Unknown command. Run: school help"
+        exit 1
+        ;;
+esac
