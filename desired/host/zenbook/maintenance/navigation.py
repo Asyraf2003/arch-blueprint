@@ -24,7 +24,7 @@ FEATURES = {'kamera': 'Kamera AI', 'audio': 'Mic AI: saya + lawan bicara',
             'baca': 'Mode baca', 'sync': 'Drive Sync', 'hp': 'Mirroring HP Wi-Fi',
             'hotspot': 'Hotspot', 'malam': 'Warna malam', 'server': 'Server lokal',
             'kbd': 'Lampu keyboard otomatis', 'fokus': 'Fokus', 'vpn': 'VPN'}
-LABELS = {'alacritty': 'Terminal', 'thunar': 'File manager', 'obs': 'OBS',
+LABELS = {'alacritty': 'Terminal', 'alacritty -e ~/bin/ai-launcher': 'Pilih aplikasi AI', 'thunar': 'File manager', 'obs': 'OBS',
           'zenbook-f10': 'Mic: nyalakan/unmute', 'zenbook-osd mic mute': 'Mic: matikan/mute',
           'zenbook-osd volume toggle': 'Speaker: bisukan / bunyikan',
           'zenbook-osd volume down': 'Volume turun', 'zenbook-osd volume up': 'Volume naik',
@@ -76,6 +76,7 @@ def key_label(alias):
 
 def command_label(command):
     command = command.replace(str(Path.home()) + '/bin/', '').replace('~/bin/', '')
+    command = command.removeprefix('zenbook-shortcut _exec ')
     if command == 'zenbook-shortcut _super':
         return None  # Internal observer, not a physical shortcut of its own.
     if command.startswith('zenbook-shortcut '):
