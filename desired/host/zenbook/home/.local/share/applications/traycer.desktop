@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Traycer
+Comment=Traycer Desktop
+Exec=/home/asyraf/bin/app-lifecycle traycer /home/asyraf/projects/ai/traycer/Traycer.AppImage
+Terminal=false
+Categories=Development;
+StartupWMClass=Traycer
