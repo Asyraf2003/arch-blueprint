@@ -345,10 +345,6 @@
     <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/.local/bin/secure-launch chromium</command></action>
   </keybind>
 
-  <keybind key="W-g">
-    <action name="Execute"><command>~/bin/zenbook-shortcut _exec alacritty -e ~/bin/ai-launcher</command></action>
-  </keybind>
-
   <keybind key="W-f">
     <action name="Execute"><command>~/bin/zenbook-shortcut _exec thunar</command></action>
   </keybind>
