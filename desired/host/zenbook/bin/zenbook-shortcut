@@ -311,53 +311,59 @@ def run(args):
         if len(args)!=1 or args[0] not in policy['shared_shortcut_domains']:
             raise Unavailable('kontrol pribadi tidak tersedia pada akun guest.')
     if len(args)>1 and args[0]=='_exec':
-        # GUI apps run inside a named systemd user scope via app-lifecycle.
-        # app-lifecycle monitors X11 windows; when the last window closes
-        # (not minimize), the scope and all child processes are stopped.
-        # Non-GUI utilities bypass lifecycle and run directly.
+        # GUI apps run inside a dedicated systemd user slice via app-lifecycle.
+        # secure-launch runs Face ID / PAM authentication first, then execs
+        # app-lifecycle once authenticated. rofi -show drun injects _drun so
+        # launcher-started GUI apps also get per-app cgroup lifecycle.
         GUI_SCOPES = {
-            # binary-or-script-basename : scope-name
-            'brave':             'brave',
-            'chromium':          'chromium',
-            'spotify-launcher':  'spotify',
-            'Telegram':          'telegram',
-            'chatgpt':           'chatgpt',
-            'claude-desktop':    'claude',
-            'Antigravity':       'antigravity',
-            'antigravity':       'antigravity',
-            'Traycer.AppImage':  'traycer',
+            'brave': 'brave',
+            'chromium': 'chromium',
+            'spotify-launcher': 'spotify',
+            'Telegram': 'telegram',
+            'chatgpt': 'chatgpt',
+            'claude-desktop': 'claude',
+            'Antigravity': 'antigravity',
+            'antigravity': 'antigravity',
+            'Traycer.AppImage': 'traycer',
             'AppFlowy.AppImage': 'appflowy',
-            'thunar':            'thunar',
-            'obs':               'obs',
-            'gimp':              'gimp',
-            'pavucontrol':       'pavucontrol',
+            'alacritty': 'alacritty',
+            'thunar': 'thunar',
+            'obs': 'obs',
+            'gimp': 'gimp',
+            'pavucontrol': 'pavucontrol',
+            'remmina': 'remmina',
+            'xfce4-settings-manager': 'xfce4_settings',
+            'xfce4-accessibility-settings': 'xfce4_a11y',
+            'onboard': 'onboard',
+            'kmag': 'kmag',
         }
-        # Resolve scope: check last component of the first real binary arg
-        # (skip wrapper scripts like secure-launch, look at penultimate arg)
-        cmd_args = args[1:]
-        # Find the actual binary: skip secure-launch wrapper by checking all args
-        scope_name = None
-        for arg in cmd_args:
-            basename = Path(arg).name
-            if basename in GUI_SCOPES:
-                scope_name = GUI_SCOPES[basename]
-                break
-        # WhatsApp: brave with --app flag
+        cmd_args = list(args[1:])
+        head = Path(cmd_args[0]).name
+        lifecycle = BIN / 'app-lifecycle'
+        has_lifecycle = lifecycle.is_file() and os.access(lifecycle, os.X_OK)
+
+        if head == 'secure-launch':
+            subprocess.Popen(cmd_args, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+            return 0
+
+        if head == 'rofi' and has_lifecycle and '-drun' not in cmd_args and 'drun' in cmd_args and '-run-command' not in cmd_args:
+            cmd_args.extend(['-run-command', f'{lifecycle} _drun {{cmd}}'])
+            subprocess.Popen(cmd_args, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+            return 0
+
+        scope_name = GUI_SCOPES.get(head)
         if scope_name == 'brave' and any('whatsapp' in str(a).lower() for a in cmd_args):
-            scope_name = 'whatsapp'
-        if scope_name is not None:
-            lifecycle = BIN / 'app-lifecycle'
-            if lifecycle.is_file() and os.access(lifecycle, os.X_OK):
-                # Determine actual binary to exec (after secure-launch auth)
-                # secure-launch handles auth then execs the app; app-lifecycle
-                # wraps the whole secure-launch invocation.
-                full_cmd = [sys.executable, str(lifecycle), scope_name] + cmd_args
-                subprocess.Popen(full_cmd,
-                                 stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.DEVNULL,
-                                 stderr=subprocess.DEVNULL,
-                                 start_new_session=True)
-                return 0
+            scope_name = 'brave'
+        if scope_name is not None and has_lifecycle:
+            subprocess.Popen([str(lifecycle), scope_name, *cmd_args],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+            return 0
+
         # Non-GUI utilities: direct exec (original path)
         journal=-1
         try:
@@ -367,7 +373,7 @@ def run(args):
         except (OSError,AttributeError):
             pass
         try:
-            return subprocess.run(args[1:],stderr=journal if journal>=0 else None,
+            return subprocess.run(cmd_args,stderr=journal if journal>=0 else None,
                                   check=False).returncode
         finally:
             if journal>=0:
