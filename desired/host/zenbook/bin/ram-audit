@@ -1,113 +1,232 @@
 #!/usr/bin/env python3
-"""PSS-based RAM audit for on-demand app lifecycle.
+"""PSS-based RAM audit in decimal MB/GB per systemd app slice and system totals."""
 
-Reads /proc/<pid>/smaps_rollup for each running process and reports
-per-app PSS in MB/GB. Groups by cgroup scope where available.
+# Help exits before reading /proc or calling systemctl.
+import sys as _help_sys
+if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
+    print('ram-audit [--json] [--scope <nama>]\n'
+          'Audit konsumsi RAM berbasis PSS (MB/GB desimal: 1 MB = 10^6 B, 1 GB = 10^9 B) '
+          'untuk setiap slice aplikasi GUI, service Traycer Host, dan total sistem.')
+    raise SystemExit(0)
 
-Usage:
-  ram-audit [--scope <name>]   # audit specific scope
-  ram-audit                    # audit all GUI scopes + totals
-"""
-
-import sys
+import json
 import os
+from pathlib import Path
 import re
 import subprocess
-from pathlib import Path
+import sys
 
-def pss_kb(pid):
-    """Return PSS in kB for a PID, or 0 if unreadable."""
+
+def pss_bytes(pid):
+    """Return PSS in bytes for pid from /proc/<pid>/smaps_rollup, or 0."""
     try:
         text = Path(f'/proc/{pid}/smaps_rollup').read_text()
         match = re.search(r'^Pss:\s+(\d+)\s+kB', text, re.M)
-        return int(match.group(1)) if match else 0
+        return int(match.group(1)) * 1024 if match else 0
     except (OSError, ValueError):
         return 0
 
-def pids_in_scope(scope_name):
-    """Return set of PIDs in the given systemd user scope."""
-    uid = os.getuid()
-    base = Path(f'/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service')
-    unit = f'app-{scope_name}.scope'
-    pids = set()
-    for candidate in list(base.rglob(unit)) + list(Path('/sys/fs/cgroup').rglob(unit)):
-        if candidate.is_dir():
-            procs = candidate / 'cgroup.procs'
-            try:
-                for line in procs.read_text().splitlines():
-                    if line.strip().isdigit():
-                        pids.add(int(line.strip()))
-            except OSError:
-                pass
-    return pids
 
-def all_gui_scopes():
-    """Return list of active app-*.scope names."""
-    try:
-        result = subprocess.run(
-            ['systemctl', '--user', 'list-units', '--type=scope',
-             '--state=active', '--no-legend', '--no-pager'],
-            capture_output=True, text=True, timeout=5
-        )
-        scopes = []
-        for line in result.stdout.splitlines():
-            m = re.match(r'\s*(app-[^\s]+\.scope)', line)
-            if m:
-                scopes.append(m.group(1).removeprefix('app-').removesuffix('.scope'))
-        return scopes
-    except (OSError, subprocess.TimeoutExpired):
-        return []
-
-def fmt(kb):
-    mb = kb / 1024
-    if mb >= 1024:
-        return f'{mb/1024:.2f} GB'
+def fmt_dec(num_bytes):
+    """Format bytes in decimal MB / GB (SI 1000-based)."""
+    mb = num_bytes / 1_000_000.0
+    if mb >= 1000.0:
+        return f'{num_bytes / 1_000_000_000.0:.2f} GB ({mb:.1f} MB)'
     return f'{mb:.1f} MB'
 
-def audit_scope(name):
-    pids = pids_in_scope(name)
-    if not pids:
-        return None
-    total_kb = sum(pss_kb(p) for p in pids)
-    return {'scope': name, 'pids': len(pids), 'pss_kb': total_kb, 'pss_human': fmt(total_kb)}
+
+def _dir_pids(cdir):
+    pids = set()
+    if not cdir.is_dir():
+        return pids
+    for procs in cdir.rglob('cgroup.procs'):
+        try:
+            for line in procs.read_text().splitlines():
+                s = line.strip()
+                if s.isdigit():
+                    pids.add(int(s))
+        except OSError:
+            continue
+    return pids
+
+
+def _ppid(pid):
+    try:
+        for line in Path(f'/proc/{pid}/status').read_text().splitlines():
+            if line.startswith('PPid:'):
+                val = line.split(':', 1)[1].strip()
+                return int(val) if val.isdigit() else 0
+    except OSError:
+        pass
+    return 0
+
+
+def _pid_has_scope_env(pid, scope):
+    needle = f'APP_LIFECYCLE_SCOPE={scope}'.encode()
+    try:
+        return needle in Path(f'/proc/{pid}/environ').read_bytes().split(b'\x00')
+    except OSError:
+        return False
+
+
+def unit_pids(unit_name):
+    """Collect all PIDs inside a user systemd unit (slice or service)."""
+    uid = os.getuid()
+    base = Path(f'/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service')
+    pids = set()
+    if not base.is_dir():
+        return pids
+    for cdir in base.rglob(unit_name):
+        pids.update(_dir_pids(cdir))
+    return pids
+
+
+def slice_and_escaped_pids(slice_unit):
+    """Collect slice PIDs plus any escaped app-*.scope sibling PIDs for this app."""
+    pids = unit_pids(slice_unit)
+    escaped = []
+    if not (slice_unit.startswith('app-') and slice_unit.endswith('.slice')):
+        return pids, escaped
+    scope = slice_unit[4:-6]
+    uid = os.getuid()
+    app_slice_dir = Path(f'/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service/app.slice')
+    if not app_slice_dir.is_dir():
+        return pids, escaped
+    parent_pids = {_ppid(p) for p in pids} - {0, 1}
+    try:
+        for entry in sorted(app_slice_dir.iterdir()):
+            if not (entry.name.startswith('app-') and entry.name.endswith('.scope') and entry.is_dir()):
+                continue
+            cand = _dir_pids(entry)
+            if cand and ((cand & parent_pids) or any(_pid_has_scope_env(p, scope) for p in cand)):
+                escaped.append(entry.name)
+                pids.update(cand)
+    except OSError:
+        pass
+    return pids, escaped
+
+
+def active_app_slices():
+    """Return sorted list of active app-*.slice unit names (excluding system slices)."""
+    try:
+        r = subprocess.run(
+            ['systemctl', '--user', 'list-units', '--type=slice',
+             '--state=active', '--no-legend', '--no-pager'],
+            capture_output=True, text=True, timeout=5, check=False
+        )
+        slices = []
+        for line in r.stdout.splitlines():
+            m = re.match(r'\s*(app-[^\s]+\.slice)', line)
+            if not m:
+                continue
+            unit = m.group(1)
+            if unit.startswith(('app-dbus', 'app-asus_numberpad_driver')) or unit == 'app-gui.slice':
+                continue
+            slices.append(unit)
+        return sorted(slices)
+    except (OSError, subprocess.SubprocessError):
+        return []
+
+
+def meminfo_decimal():
+    values = {}
+    try:
+        for line in Path('/proc/meminfo').read_text().splitlines():
+            m = re.match(r'^(\w+):\s+(\d+)\s+kB$', line)
+            if m:
+                values[m[1]] = int(m[2]) * 1024
+    except OSError:
+        return {}
+    total = values.get('MemTotal', 0)
+    avail = values.get('MemAvailable', 0)
+    return {
+        'total_bytes': total,
+        'available_bytes': avail,
+        'used_bytes': max(0, total - avail),
+    }
+
 
 def main():
+    as_json = '--json' in sys.argv
     if '--scope' in sys.argv:
         idx = sys.argv.index('--scope')
-        name = sys.argv[idx+1]
-        result = audit_scope(name)
-        if result:
-            print(f'scope=app-{name}.scope pids={result["pids"]} pss={result["pss_human"]}')
+        if idx + 1 >= len(sys.argv):
+            print('ERROR: --scope requires a name', file=sys.stderr)
+            return 64
+        name = sys.argv[idx + 1]
+        unit = name if name.endswith('.slice') else f'app-{name}.slice'
+        pids, escaped = slice_and_escaped_pids(unit)
+        total = sum(pss_bytes(p) for p in pids)
+        if as_json:
+            payload = {'unit': unit, 'pids': len(pids), 'pss_bytes': total,
+                       'pss_mb_dec': round(total / 1_000_000.0, 2)}
+            if escaped:
+                payload['escaped_scopes'] = escaped
+            print(json.dumps(payload))
+        elif pids:
+            print(f'unit={unit} pids={len(pids)} pss={fmt_dec(total)}')
         else:
-            print(f'scope=app-{name}.scope NOT_ACTIVE')
-        return
+            print(f'unit={unit} NOT_ACTIVE')
+        return 0
 
-    scopes = all_gui_scopes()
-    if not scopes:
-        print('No active app-*.scope units found.')
-        print('(All GUI apps stopped — on-demand lifecycle is working)')
-        # Still show total user PSS
-    
-    grand_total = 0
-    print(f'{"SCOPE":<20} {"PIDS":>5} {"PSS":>12}')
-    print('-' * 42)
-    for name in sorted(scopes):
-        result = audit_scope(name)
-        if result:
-            grand_total += result['pss_kb']
-            print(f'{name:<20} {result["pids"]:>5} {result["pss_human"]:>12}')
-    
-    if scopes:
-        print('-' * 42)
-        print(f'{"TOTAL":<20} {"":>5} {fmt(grand_total):>12}')
-    
-    # System baseline
+    rows = []
+    managed_bytes = 0
+    for unit in active_app_slices():
+        pids, escaped = slice_and_escaped_pids(unit)
+        b = sum(pss_bytes(p) for p in pids)
+        managed_bytes += b
+        row = {'unit': unit, 'pids': len(pids), 'pss_bytes': b,
+               'pss_mb_dec': round(b / 1_000_000.0, 2), 'pss_human': fmt_dec(b)}
+        if escaped:
+            row['escaped_scopes'] = escaped
+        rows.append(row)
+
+    traycer_pids = unit_pids('ai.traycer.host.service')
+    traycer_bytes = sum(pss_bytes(p) for p in traycer_pids)
+    traycer_row = {
+        'unit': 'ai.traycer.host.service',
+        'pids': len(traycer_pids),
+        'pss_bytes': traycer_bytes,
+        'pss_mb_dec': round(traycer_bytes / 1_000_000.0, 2),
+        'pss_human': fmt_dec(traycer_bytes) if traycer_pids else '0.0 MB (inactive)',
+    }
+
     all_pss = 0
-    for pid_dir in Path('/proc').iterdir():
-        if pid_dir.name.isdigit():
-            all_pss += pss_kb(int(pid_dir.name))
-    print()
-    print(f'System total PSS: {fmt(all_pss)}')
+    for entry in Path('/proc').iterdir():
+        if entry.name.isdigit():
+            all_pss += pss_bytes(int(entry.name))
+    mem = meminfo_decimal()
+
+    if as_json:
+        print(json.dumps({
+            'unit_system': 'decimal (1 MB = 1,000,000 B; 1 GB = 1,000,000,000 B)',
+            'app_slices': rows,
+            'traycer_host': traycer_row,
+            'managed_apps_pss_bytes': managed_bytes,
+            'managed_apps_pss_mb_dec': round(managed_bytes / 1_000_000.0, 2),
+            'system_total_pss_bytes': all_pss,
+            'system_total_pss_mb_dec': round(all_pss / 1_000_000.0, 2),
+            'meminfo': mem,
+        }, indent=2))
+        return 0
+
+    print('RAM AUDIT (PSS Desimal: 1 MB = 1.000.000 B, 1 GB = 1.000.000.000 B)')
+    print(f'{"UNIT":<34} {"PIDS":>5} {"PSS":>22}')
+    print('-' * 65)
+    if rows:
+        for r in rows:
+            print(f'{r["unit"]:<34} {r["pids"]:>5} {r["pss_human"]:>22}')
+    else:
+        print('(Tidak ada app-*.slice GUI yang aktif)')
+    print(f'{traycer_row["unit"]:<34} {traycer_row["pids"]:>5} {traycer_row["pss_human"]:>22}')
+    print('-' * 65)
+    print(f'{"TOTAL MANAGED GUI APPS":<34} {"":>5} {fmt_dec(managed_bytes):>22}')
+    print(f'{"SYSTEM TOTAL PSS (ALL PROCS)":<34} {"":>5} {fmt_dec(all_pss):>22}')
+    if mem:
+        print(f'{"MEMINFO USED / TOTAL":<34} {"":>5} '
+              f'{fmt_dec(mem["used_bytes"])} / {fmt_dec(mem["total_bytes"])}')
+    return 0
+
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
