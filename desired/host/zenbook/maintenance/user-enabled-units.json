@@ -1,5 +1,4 @@
 [
-  "ai.traycer.host.service",
   "p11-kit-server.socket",
   "pipewire-pulse.socket",
   "pipewire.socket",
