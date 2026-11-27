@@ -34,16 +34,25 @@ cmd=(/usr/bin/chatgpt)
     ;;
 esac
 
+launch_target() {
+  if [[ -z ${APP_LIFECYCLE_ACTIVE:-} && -x $HOME/bin/app-lifecycle ]]; then
+    local scope="$app"
+    [[ $scope == whatsapp ]] && scope="brave"
+    exec "$HOME/bin/app-lifecycle" "$scope" "${cmd[@]}"
+  fi
+  exec "${cmd[@]}"
+}
+
 # A fresh guest profile belongs to the borrower; operator biometric gating and
 # credentials have no role here. Resolve the real account, never trust $USER.
 if [[ $(id -un) == guest ]]; then
-  exec "${cmd[@]}"
+  launch_target
 fi
 
 # Face first. IR is root-only; elevate authentication, never the application.
 # The existing canonical NOPASSWD policy permits this exact native subprocess.
 if /usr/bin/sudo -n /usr/bin/pamtester browser-auth "$USER" authenticate </dev/null >/dev/null 2>&1; then
-  exec "${cmd[@]}"
+  launch_target
 fi
 
 # Face failed: show a single centered terminal-like password line.
@@ -99,7 +108,7 @@ if printf '%s\n' "$password" |
    pamtester system-auth "$USER" authenticate >/dev/null 2>&1
 then
   unset password
-  exec "${cmd[@]}"
+  launch_target
 fi
 
 unset password
