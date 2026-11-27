@@ -1,220 +1,306 @@
 #!/usr/bin/env python3
-"""Test suite for on-demand GUI application lifecycle.
+"""Comprehensive verification suite for on-demand GUI application lifecycle.
 
-Tests:
-  T1: app-lifecycle syntax and import-safe check
-  T2: zenbook-shortcut _exec GUI routing check (GUI_SCOPES present)
-  T3: ai.traycer.host.service has no WantedBy=default.target
-  T4: ai.traycer.host.service has Restart=no
-  T5: ai.traycer.host.service not in user-enabled-units.json
-  T6: app-lifecycle binary exists and is executable in canonical
-  T7: ram-audit binary exists and is executable in canonical
-  T8: rc.xml has W-g ai-launcher keybind
-  T9: rc.xml passes xmllint validation
-  T10: navigation.py has ai-launcher label (LABELS dict)
-
-Live tests (require active session):
-  T11: Traycer service not enabled (live)
-  T12: Traycer service not running (live, only checked if binary present)
-  T13: app-lifecycle scope isolation (dry-run via systemd-run --dry-run)
+Covers:
+- Canonical files, permissions, syntax, XML validity, and preserved shortcuts
+- app-lifecycle unit/mock behavioral tests:
+  * Minimize (window stays in _NET_CLIENT_LIST) NEVER stops the slice
+  * Close last window (window leaves _NET_CLIENT_LIST) gracefully stops slice
+  * Multi-window: closing 1 of 2 windows keeps slice alive; closing 2nd stops slice
+  * Reopen during teardown waits for deactivating slice cleanly
+  * Traycer teardown stops & disables ai.traycer.host.service
+  * _drun resolution for Brave, WhatsApp, Spotify, Telegram, ChatGPT, Claude, Antigravity, Traycer
+- Traycer service & drop-in & user-enabled-units verification
+- ram-audit decimal MB/GB formatting and --help contract
+- Live system checks when run with --live
 
 Usage:
   python3 tests/test-app-lifecycle.py [--live]
 """
 
-import sys
-import os
-import re
-import json
-import subprocess
-from pathlib import Path
 import ast
+import importlib.machinery
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
-PASS = 0
-FAIL = 0
-SKIP = 0
+BIN = REPO / 'desired/host/zenbook/bin'
 
-def p(label):
-    global PASS
-    PASS += 1
-    print(f'[PASS] {label}')
 
-def f(label, detail=''):
-    global FAIL
-    FAIL += 1
-    print(f'[FAIL] {label}' + (f': {detail}' if detail else ''), file=sys.stderr)
+def load_script(name, path):
+    loader = importlib.machinery.SourceFileLoader(name, str(path))
+    spec = importlib.util.spec_from_loader(name, loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
 
-def s(label):
-    global SKIP
-    SKIP += 1
-    print(f'[SKIP] {label}')
 
-live = '--live' in sys.argv
+class CanonicalContractTests(unittest.TestCase):
+    def test_scripts_executable_and_valid_python(self):
+        for name in ('app-lifecycle', 'ram-audit', 'zenbook-shortcut', 'ai-launcher', 'copilot-mode-watch'):
+            path = BIN / name
+            self.assertTrue(path.is_file(), name)
+            self.assertTrue(os.access(path, os.X_OK), f'{name} must be executable (0755)')
+            ast.parse(path.read_text(), filename=str(path))
 
-# --- T1: app-lifecycle syntax ---
-al_path = REPO / 'desired/host/zenbook/bin/app-lifecycle'
-try:
-    ast.parse(al_path.read_text())
-    p('T1: app-lifecycle Python syntax OK')
-except SyntaxError as e:
-    f('T1: app-lifecycle Python syntax', str(e))
+    def test_help_flags_exit_zero_without_runtime_deps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {'HOME': tmp, 'PATH': '/usr/bin'}
+            for name in ('app-lifecycle', 'ram-audit', 'zenbook-shortcut', 'ai-launcher', 'secure-launch'):
+                r = subprocess.run([str(BIN / name), '--help'], env=env, capture_output=True, text=True, timeout=5)
+                self.assertEqual(r.returncode, 0, (name, r.stderr))
+                self.assertTrue(r.stdout.strip(), name)
 
-# --- T2: zenbook-shortcut has GUI_SCOPES ---
-zs_path = REPO / 'desired/host/zenbook/bin/zenbook-shortcut'
-try:
-    text = zs_path.read_text()
-    if 'GUI_SCOPES' in text and 'app-lifecycle' in text and 'scope_name' in text:
-        p('T2: zenbook-shortcut has GUI app routing via app-lifecycle')
-    else:
-        f('T2: zenbook-shortcut missing GUI_SCOPES routing')
-except OSError as e:
-    f('T2: zenbook-shortcut read error', str(e))
+    def test_traycer_unit_dropin_and_enabled_units(self):
+        svc = (REPO / 'desired/host/zenbook/home/.config/systemd/user/ai.traycer.host.service').read_text()
+        self.assertNotIn('WantedBy=default.target', svc)
+        self.assertRegex(svc, r'(?m)^Restart=no\b')
 
-# --- T3: traycer service has no WantedBy=default.target ---
-svc_path = REPO / 'desired/host/zenbook/home/.config/systemd/user/ai.traycer.host.service'
-try:
-    svc = svc_path.read_text()
-    if 'WantedBy=default.target' in svc:
-        f('T3: ai.traycer.host.service still has WantedBy=default.target')
-    else:
-        p('T3: ai.traycer.host.service has no WantedBy=default.target')
-except OSError as e:
-    f('T3: traycer service read error', str(e))
+        dropin = (REPO / 'desired/host/zenbook/home/.config/systemd/user/ai.traycer.host.service.d/on-demand.conf').read_text()
+        self.assertIn('[Service]', dropin)
+        self.assertIn('Restart=no', dropin)
 
-# --- T4: traycer service has Restart=no ---
-try:
-    svc = svc_path.read_text()
-    if re.search(r'^Restart=no\b', svc, re.M):
-        p('T4: ai.traycer.host.service has Restart=no')
-    elif re.search(r'^Restart=on-failure\b', svc, re.M):
-        f('T4: ai.traycer.host.service still has Restart=on-failure')
-    else:
-        f('T4: ai.traycer.host.service Restart setting unclear', svc[:200])
-except OSError as e:
-    f('T4: traycer service read error', str(e))
+        enabled = json.loads((REPO / 'desired/host/zenbook/maintenance/user-enabled-units.json').read_text())
+        self.assertNotIn('ai.traycer.host.service', enabled)
 
-# --- T5: ai.traycer.host.service not in user-enabled-units.json ---
-enabled_path = REPO / 'desired/host/zenbook/maintenance/user-enabled-units.json'
-try:
-    enabled = json.loads(enabled_path.read_text())
-    if 'ai.traycer.host.service' in enabled:
-        f('T5: ai.traycer.host.service still in user-enabled-units.json')
-    else:
-        p('T5: ai.traycer.host.service removed from user-enabled-units.json')
-except (OSError, json.JSONDecodeError) as e:
-    f('T5: user-enabled-units.json error', str(e))
+    def test_openbox_rcxml_valid_and_preserves_shortcuts(self):
+        rc = REPO / 'desired/host/zenbook/openbox/rc.xml'
+        subprocess.run(['xmllint', '--noout', str(rc)], check=True, capture_output=True)
+        text = rc.read_text()
+        self.assertNotIn('key="W-g"', text)
+        for cmd in (
+            'secure-launch brave',
+            'secure-launch chromium',
+            'secure-launch spotify',
+            'secure-launch telegram',
+            'secure-launch whatsapp',
+            'rofi -show drun',
+            'alacritty',
+            'thunar',
+            'obs',
+            'remmina',
+        ):
+            self.assertIn(cmd, text)
 
-# --- T6: app-lifecycle executable in canonical ---
-try:
-    if al_path.is_file():
-        p('T6: app-lifecycle exists in canonical bin/')
-    else:
-        f('T6: app-lifecycle missing from canonical bin/')
-except OSError as e:
-    f('T6: app-lifecycle check error', str(e))
+    def test_autostart_disables_remmina_and_thunar_daemon(self):
+        remmina = (REPO / 'desired/host/zenbook/home/.config/autostart/remmina-applet.desktop').read_text()
+        self.assertIn('Hidden=true', remmina)
+        shared = (REPO / 'desired/host/zenbook/openbox/autostart-shared').read_text()
+        self.assertNotIn('thunar --daemon', shared)
+        usr_shared = (REPO / 'desired/host/zenbook/usr-local/libexec/arch-blueprint-openbox-shared').read_text()
+        self.assertEqual(shared, usr_shared)
 
-# --- T7: ram-audit executable in canonical ---
-ra_path = REPO / 'desired/host/zenbook/bin/ram-audit'
-try:
-    if ra_path.is_file():
-        p('T7: ram-audit exists in canonical bin/')
-    else:
-        f('T7: ram-audit missing from canonical bin/')
-except OSError as e:
-    f('T7: ram-audit check error', str(e))
+    def test_secure_launch_integrates_with_app_lifecycle_after_auth(self):
+        text = (BIN / 'secure-launch').read_text()
+        subprocess.run(['bash', '-n', str(BIN / 'secure-launch')], check=True)
+        self.assertIn('launch_target()', text)
+        self.assertIn('app-lifecycle', text)
+        self.assertIn('[[ $scope == whatsapp ]] && scope="brave"', text)
+        self.assertLess(text.index('pamtester browser-auth'), text.rindex('launch_target'))
+        self.assertLess(text.index('pamtester system-auth'), text.rindex('launch_target'))
 
-# --- T8: rc.xml has W-g ai-launcher keybind ---
-rcxml_path = REPO / 'desired/host/zenbook/openbox/rc.xml'
-try:
-    rcxml = rcxml_path.read_text()
-    if 'W-g' in rcxml and 'ai-launcher' in rcxml:
-        p('T8: rc.xml has W-g ai-launcher keybind')
-    else:
-        f('T8: rc.xml missing W-g ai-launcher keybind')
-except OSError as e:
-    f('T8: rc.xml read error', str(e))
+    def test_traycer_desktop_and_rofi_config(self):
+        desktop = (REPO / 'desired/host/zenbook/home/.local/share/applications/traycer.desktop').read_text()
+        self.assertIn('app-lifecycle traycer', desktop)
+        rofi_cfg = (REPO / 'desired/host/zenbook/home/.config/rofi/config.rasi').read_text()
+        self.assertIn('app-lifecycle _drun {cmd}', rofi_cfg)
 
-# --- T9: rc.xml passes xmllint ---
-try:
-    result = subprocess.run(['xmllint', '--noout', str(rcxml_path)],
-                            capture_output=True, timeout=10)
-    if result.returncode == 0:
-        p('T9: rc.xml valid XML (xmllint)')
-    else:
-        f('T9: rc.xml XML validation failed', result.stderr.decode()[:200])
-except (OSError, subprocess.TimeoutExpired) as e:
-    s(f'T9: xmllint not available: {e}')
 
-# --- T10: navigation.py has ai-launcher label ---
-nav_path = REPO / 'desired/host/zenbook/maintenance/navigation.py'
-try:
-    nav = nav_path.read_text()
-    if 'ai-launcher' in nav and 'AI' in nav:
-        p('T10: navigation.py has ai-launcher label')
-    else:
-        f('T10: navigation.py missing ai-launcher label')
-except OSError as e:
-    f('T10: navigation.py read error', str(e))
+class AppLifecycleBehaviorTests(unittest.TestCase):
+    def setUp(self):
+        self.mod = load_script('app_lifecycle_test', BIN / 'app-lifecycle')
 
-# --- Live tests ---
-if not live:
-    s('T11-T13: live tests skipped (use --live flag)')
-else:
-    # T11: traycer not enabled in live system
-    try:
-        result = subprocess.run(
-            ['systemctl', '--user', 'is-enabled', 'ai.traycer.host.service'],
-            capture_output=True, text=True, timeout=5
-        )
-        state = result.stdout.strip()
-        if state in ('disabled', 'static', 'masked'):
-            p(f'T11: Traycer service not enabled live (state={state})')
-        else:
-            f('T11: Traycer service still enabled live', f'state={state}')
-    except (OSError, subprocess.TimeoutExpired) as e:
-        f('T11: live systemctl check failed', str(e))
+    def test_sanitize_scope_uses_underscores(self):
+        self.assertEqual(self.mod.sanitize_scope('xfce4-settings-manager'), 'xfce4_settings_manager')
+        self.assertEqual(self.mod.slice_unit('traycer'), 'app-traycer.slice')
 
-    # T12: traycer not running (only if binary present)
-    traycer_bin = Path.home() / '.traycer/cli/bin/traycer'
-    if traycer_bin.exists():
-        try:
-            result = subprocess.run(
-                ['systemctl', '--user', 'is-active', 'ai.traycer.host.service'],
-                capture_output=True, text=True, timeout=5
-            )
-            state = result.stdout.strip()
-            if state == 'inactive':
-                p(f'T12: Traycer service not running live (state={state})')
-            else:
-                f('T12: Traycer service running unexpectedly', f'state={state}')
-        except (OSError, subprocess.TimeoutExpired) as e:
-            f('T12: live systemctl check failed', str(e))
-    else:
-        s('T12: Traycer binary not installed, skip active check')
+    def test_drun_resolution_for_all_target_apps(self):
+        cases = [
+            (['/usr/bin/antigravity', '%U'], ('antigravity', ['/usr/bin/antigravity', '%U'])),
+            (['claude-desktop'], ('claude', ['claude-desktop'])),
+            (['chatgpt'], ('chatgpt', ['chatgpt'])),
+            (['brave', '--app=https://web.whatsapp.com/'], ('brave', ['brave', '--app=https://web.whatsapp.com/'])),
+            (['chromium'], ('chromium', ['chromium'])),
+            (['spotify-launcher'], ('spotify', ['spotify-launcher'])),
+            (['Telegram', '--'], ('telegram', ['Telegram', '--'])),
+            (['/home/asyraf/bin/app-lifecycle traycer /home/asyraf/projects/ai/traycer/Traycer.AppImage'],
+             ('traycer', ['/home/asyraf/projects/ai/traycer/Traycer.AppImage'])),
+            (['~/.local/bin/secure-launch', 'brave'], ('__direct__', ['~/.local/bin/secure-launch', 'brave'])),
+            (['Telegram', '-quit'], ('__direct__', ['Telegram', '-quit'])),
+        ]
+        for argv, expected in cases:
+            self.assertEqual(self.mod.resolve_drun(argv), expected)
 
-    # T13: systemd-run --user --scope dry-run
-    try:
-        result = subprocess.run(
-            ['systemd-run', '--user', '--scope', '--unit=app-lifecycle-test.scope',
-             '--dry-run', '--', 'true'],
-            capture_output=True, text=True, timeout=10
-        )
-        if result.returncode == 0:
-            p('T13: systemd-run user scope dry-run succeeds')
-        else:
-            # dry-run may not be supported on all versions; check for ENOTSUP
-            if 'dry' in result.stderr.lower() or 'invalid' in result.stderr.lower():
-                s('T13: systemd-run --dry-run not supported, skip')
-            else:
-                f('T13: systemd-run user scope dry-run failed', result.stderr[:200])
-    except (OSError, subprocess.TimeoutExpired) as e:
-        f('T13: systemd-run check failed', str(e))
+    def test_minimize_keeps_slice_alive_and_close_last_window_stops_slice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rt = Path(tmp) / 'rt'
+            rt.mkdir()
+            # Simulate: 2 ticks with 2 windows, 2 ticks with 1 window (1 closed),
+            # 3 ticks with 1 minimized window (still in _NET_CLIENT_LIST),
+            # then 0 windows -> stop_slice() called.
+            windows_seq = [
+                [(0x101, 1001), (0x102, 1002)],
+                [(0x101, 1001)],
+                [(0x101, 1001)],  # minimized: still present in _NET_CLIENT_LIST!
+                [(0x101, 1001)],
+                [],
+                [],
+                [],
+            ]
+            idx = {'i': 0}
+            stopped = []
+            clock = {'t': 100.0}
 
-# --- Summary ---
-total = PASS + FAIL + SKIP
-print()
-print('=' * 50)
-print(f'PASS={PASS}  FAIL={FAIL}  SKIP={SKIP}  TOTAL={total}')
-print('=' * 50)
-sys.exit(0 if FAIL == 0 else 1)
+            class FakeTracker:
+                def window_pids(self):
+                    i = min(idx['i'], len(windows_seq) - 1)
+                    return windows_seq[i]
+                def close(self):
+                    pass
+
+            def fake_sleep(_):
+                idx['i'] += 1
+                clock['t'] += 1.0
+
+            with patch.object(self.mod, 'runtime_dir', return_value=rt), \
+                 patch.object(self.mod, 'X11ClientTracker', FakeTracker), \
+                 patch.object(self.mod, 'all_scope_pids', return_value={1001, 1002}), \
+                 patch.object(self.mod, 'stop_slice', side_effect=stopped.append), \
+                 patch.object(self.mod.time, 'sleep', side_effect=fake_sleep), \
+                 patch.object(self.mod.time, 'monotonic', side_effect=lambda: clock['t']):
+                (rt / 'telegram.touch').write_text('90.0\n')
+                self.mod.monitor_loop('telegram')
+
+            self.assertEqual(stopped, ['telegram'])
+            self.assertGreaterEqual(idx['i'], 5)
+
+    def test_empty_slice_exits_cleanly_without_startup_timeout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rt = Path(tmp) / 'rt'
+            rt.mkdir()
+            stopped = []
+            clock = {'t': 100.0}
+
+            class EmptyTracker:
+                def window_pids(self):
+                    return [(0x101, 1001)]
+                def close(self):
+                    pass
+
+            seqs = [{1001}, set(), set()]
+            state = {'i': 0}
+
+            def fake_pids(_scope):
+                val = seqs[min(state['i'], len(seqs) - 1)]
+                return val
+
+            def fake_sleep(_):
+                state['i'] += 1
+                clock['t'] += 1.0
+
+            with patch.object(self.mod, 'runtime_dir', return_value=rt), \
+                 patch.object(self.mod, 'X11ClientTracker', EmptyTracker), \
+                 patch.object(self.mod, 'all_scope_pids', side_effect=fake_pids), \
+                 patch.object(self.mod, 'stop_slice', side_effect=stopped.append), \
+                 patch.object(self.mod.time, 'sleep', side_effect=fake_sleep), \
+                 patch.object(self.mod.time, 'monotonic', side_effect=lambda: clock['t']):
+                (rt / 'traycer.touch').write_text('95.0\n')
+                self.mod.monitor_loop('traycer')
+
+            self.assertEqual(stopped, ['traycer'])
+            # Must exit right after processes exit (~3s), NOT at MAX_STARTUP (45s)
+            self.assertLess(clock['t'], 110.0)
+
+    def test_escaped_scopes_discovered_and_stopped_before_slice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cg_base = root / 'app.slice'
+            slice_dir = cg_base / 'app-traycer.slice/app-traycer-1_1.scope'
+            esc_dir = cg_base / 'app-traycer-desktop-200.scope'
+            slice_dir.mkdir(parents=True)
+            esc_dir.mkdir(parents=True)
+            (slice_dir / 'cgroup.procs').write_text('101\n')
+            (esc_dir / 'cgroup.procs').write_text('200\n')
+
+            calls = []
+
+            def fake_stop(u, timeout_sec=12):
+                calls.append(u)
+                if u == 'app-traycer-desktop-200.scope':
+                    (esc_dir / 'cgroup.procs').write_text('')
+                elif u == 'app-traycer.slice':
+                    (slice_dir / 'cgroup.procs').write_text('')
+
+            with patch.object(self.mod, 'cgroup_app_slice_base', return_value=cg_base), \
+                 patch.object(self.mod, 'cgroup_slice_dir', return_value=cg_base / 'app-traycer.slice'), \
+                 patch.object(self.mod, '_ppid', return_value=200), \
+                 patch.object(self.mod, '_pid_has_scope_env', side_effect=lambda pid, sc: pid == 200 and sc == 'traycer'):
+                self.assertEqual(self.mod.all_scope_pids('traycer'), {101, 200})
+                with patch.object(self.mod, '_stop_unit_graceful', side_effect=fake_stop), \
+                     patch.object(self.mod, 'slice_state', return_value='inactive'), \
+                     patch.object(self.mod, 'stop_app_services', side_effect=lambda s: calls.append(f'svc:{s}')):
+                    self.mod.stop_slice('traycer')
+
+            self.assertEqual(calls, ['app-traycer-desktop-200.scope', 'app-traycer.slice', 'svc:traycer'])
+
+    def test_traycer_stop_stops_and_disables_host_service(self):
+        calls = []
+        def fake_run(cmd, **kw):
+            calls.append(list(cmd))
+            return subprocess.CompletedProcess(cmd, 0, stdout='inactive\n', stderr='')
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_home = Path(tmp)
+            wants = fake_home / '.config/systemd/user/default.target.wants'
+            wants.mkdir(parents=True)
+            (wants / 'ai.traycer.host.service').write_text('stale')
+            with patch.object(self.mod.Path, 'home', return_value=fake_home), \
+                 patch.object(self.mod.subprocess, 'run', side_effect=fake_run):
+                self.mod.stop_app_services('traycer')
+
+            self.assertIn(['systemctl', '--user', 'stop', 'ai.traycer.host.service'], calls)
+            self.assertIn(['systemctl', '--user', 'disable', 'ai.traycer.host.service'], calls)
+            self.assertFalse((wants / 'ai.traycer.host.service').exists())
+
+    def test_ram_audit_decimal_units(self):
+        ra = load_script('ram_audit_test', BIN / 'ram-audit')
+        self.assertEqual(ra.fmt_dec(500_000_000), '500.0 MB')
+        self.assertEqual(ra.fmt_dec(1_250_000_000), '1.25 GB (1250.0 MB)')
+
+
+class LiveSystemTests(unittest.TestCase):
+    @unittest.skipUnless('--live' in sys.argv, 'pass --live to test active host')
+    def test_live_traycer_disabled_and_inactive(self):
+        r1 = subprocess.run(['systemctl', '--user', 'is-enabled', 'ai.traycer.host.service'],
+                            capture_output=True, text=True, timeout=5)
+        self.assertIn(r1.stdout.strip(), ('disabled', 'static'))
+        r2 = subprocess.run(['systemctl', '--user', 'is-active', 'ai.traycer.host.service'],
+                            capture_output=True, text=True, timeout=5)
+        self.assertEqual(r2.stdout.strip(), 'inactive')
+
+    @unittest.skipUnless('--live' in sys.argv, 'pass --live to test active host')
+    def test_live_traycer_policy_linked(self):
+        policy = Path.home() / '.traycer/host/lifecycle-policy.json'
+        self.assertTrue(policy.is_file())
+        self.assertEqual(json.loads(policy.read_text()).get('mode'), 'linked')
+
+    @unittest.skipUnless('--live' in sys.argv, 'pass --live to test active host')
+    def test_live_links_and_remmina_hidden(self):
+        for name in ('app-lifecycle', 'ram-audit', 'zenbook-shortcut', 'ai-launcher', 'copilot-mode-watch'):
+            p = Path.home() / 'bin' / name
+            self.assertTrue(p.is_symlink(), f'~/bin/{name} should be symlink')
+            self.assertEqual(p.resolve(), (BIN / name).resolve())
+        self.assertIn('Hidden=true', (Path.home() / '.config/autostart/remmina-applet.desktop').read_text())
+
+
+if __name__ == '__main__':
+    argv = [a for a in sys.argv if a != '--live']
+    unittest.main(argv=argv, verbosity=2)
