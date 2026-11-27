@@ -1,6 +1,5 @@
 [Unit]
 Description=Traycer Host
-After=default.target
 ConditionFileIsExecutable=/home/asyraf/.traycer/cli/bin/traycer
 
 [Service]
@@ -10,11 +9,10 @@ ExecStart="/bin/sh" "-c" "\"$0\" \"$@\" host capabilities --has service-label >/
 # Keep an OOM-killed agent/tool process from causing systemd to stop the
 # entire host unit and every sibling workload in its cgroup.
 OOMPolicy=continue
-Restart=on-failure
-RestartSec=5
-# Bound a stop at the host's own shutdown watchdog plus the supervisor's
-# wind-down, instead of systemd's 90s default.
+# No automatic restart: Traycer starts only when explicitly launched.
+Restart=no
 TimeoutStopSec=47
 
-[Install]
-WantedBy=default.target
+# No [Install] section: this service must NOT be enabled at login.
+# Start via: systemctl --user start ai.traycer.host.service
+# (triggered by app-lifecycle when Traycer GUI is launched)
