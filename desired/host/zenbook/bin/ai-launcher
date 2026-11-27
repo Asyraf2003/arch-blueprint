@@ -84,9 +84,12 @@ def main():
         syslog.syslog(syslog.LOG_ERR, 'AI_PICKER=FAIL '+message)
         print(message, file=sys.stderr)
         return 1
+    # Dispatch through zenbook-shortcut _exec which routes GUI apps via
+    # app-lifecycle (on-demand lifecycle with cgroup slice per app).
     dispatcher=Path(__file__).resolve().with_name('zenbook-shortcut')
-    subprocess.Popen([str(dispatcher),'_exec',*args], stdin=subprocess.DEVNULL,
-                     stdout=subprocess.DEVNULL, close_fds=True, start_new_session=True)
+    subprocess.run([str(dispatcher),'_exec',*args], stdin=subprocess.DEVNULL,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                   timeout=8, check=False)
     return 0
 
 if __name__ == '__main__':
