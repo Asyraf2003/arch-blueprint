@@ -11,7 +11,6 @@ fi
 if [ -x "$HOME/bin/zenbook-kbd-osd-watch" ]; then
     "$HOME/bin/zenbook-kbd-osd-watch" >/dev/null 2>&1 &
 fi
-thunar --daemon &
 
 # UM3406GA Copilot letter shortcuts use Mod3 in both desktop profiles.
 if command -v xmodmap >/dev/null 2>&1 && command -v openbox >/dev/null 2>&1; then
