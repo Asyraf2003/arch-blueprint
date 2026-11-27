@@ -55,10 +55,10 @@ def executor():
                 menu = BIN / 'ai-launcher'
                 if not menu.is_file():
                     raise RuntimeError('AI picker missing')
-                subprocess.Popen(['alacritty', '-e', str(menu)],
-                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                 stderr=subprocess.DEVNULL, start_new_session=True)
-                report('AI_PICKER=OPENED')
+                subprocess.run([str(BIN / 'zenbook-shortcut'), '_exec', 'alacritty', '-e', str(menu)],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=5, check=False)
+                report('AI_PICKER=STARTED')
                 continue
             result=subprocess.run([str(BIN/'pc'),'_toggle'],capture_output=True,
                                   text=True,stdin=subprocess.DEVNULL,timeout=180)
@@ -69,12 +69,16 @@ def executor():
                 report('TOGGLE=PASS '+status)
                 notify(status)
             else:
-                report('TOGGLE=FAIL exit='+str(result.returncode)+' '+
-                       ' '.join(output.split())[-350:])
+                reason=(result.stderr or result.stdout or 'readback mode tidak ditemukan').strip()
+                report('TOGGLE=FAIL exit='+str(result.returncode)+' '+' '.join(reason.split())[:4000])
                 notify('PC gagal berganti; periksa log Copilot')
         except Exception as exc:
-            report('TOGGLE=ERROR '+str(exc))
-            notify('PC gagal berganti; periksa log Copilot')
+            if job=='launcher':
+                report('AI_PICKER=FAIL '+str(exc))
+                notify('Menu AI gagal dibuka; periksa log Copilot')
+            else:
+                report('TOGGLE=ERROR '+str(exc))
+                notify('PC gagal berganti; periksa log Copilot')
         finally:
             JOBS.task_done()
 
@@ -233,11 +237,15 @@ def loop():
 
 if __name__=='__main__':
     try:
-        if _help_sys.argv[1:] in (['--available'],['--setup']):
+        if _help_sys.argv[1:] in (['--available'],['--setup'],['--verify']):
             keys=XKeys()
             try:
                 if _help_sys.argv[1:]==['--setup'] and not keys.repair_mapping():
                     raise RuntimeError('lepaskan tombol modifier, lalu ulangi')
+                if _help_sys.argv[1:]==['--verify']:
+                    if not keys.mapping()[0]:
+                        raise RuntimeError('pemetaan shortcut Copilot belum benar')
+                    report('COPILOT_KEYS=VERIFIED')
             finally:keys.close()
         else:loop()
     except Exception as exc:
