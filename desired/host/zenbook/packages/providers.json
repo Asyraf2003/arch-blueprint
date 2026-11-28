@@ -1,14 +1,14 @@
 {
   "antigravity": {
-    "captured_commit": "9c47441634aa1b7069cf1e9f22bde02a3d89f1a2",
+    "captured_commit": "4f282778abfc5e1e2e59f88428ced4c3be095d02",
     "kind": "aur",
-    "observed_package_version": "2.35.1-1",
+    "observed_package_version": "2.36.0-1",
     "source": "https://aur.archlinux.org/antigravity.git"
   },
   "antigravity-cli": {
-    "captured_commit": "927de6e0d79e46a41611a61d02fbc14a0d874017",
+    "captured_commit": "ad934497e56148207db9c03429afc540f738a9cc",
     "kind": "aur",
-    "observed_package_version": "1.5.17_4823843970351104-1",
+    "observed_package_version": "1.5.19_4821414830800896-1",
     "source": "https://aur.archlinux.org/antigravity-cli.git"
   },
   "brave-bin": {
