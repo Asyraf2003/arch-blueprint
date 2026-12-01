@@ -6,6 +6,7 @@
     "@openai/codex": "0.172.0",
     "@qwen-code/qwen-code": "0.27.4",
     "corepack": "0.35.0",
+    "newman": "6.2.3",
     "npm": "11.19.0"
   },
   "nvm_commit": "f0b0c6bb0b281ceeb106c8cf9ab8fde141215092",
