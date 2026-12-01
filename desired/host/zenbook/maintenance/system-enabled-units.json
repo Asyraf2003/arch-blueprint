@@ -4,6 +4,7 @@
   "NetworkManager.service",
   "avahi-daemon.service",
   "avahi-daemon.socket",
+  "blueprint-taskfirst.service",
   "bluetooth.service",
   "clamav-freshclam.service",
   "cups.socket",
@@ -15,5 +16,6 @@
   "systemd-timesyncd.service",
   "systemd-userdbd.socket",
   "tailscaled.service",
-  "touchegg.service"
+  "touchegg.service",
+  "vaultwarden-backup.path"
 ]
