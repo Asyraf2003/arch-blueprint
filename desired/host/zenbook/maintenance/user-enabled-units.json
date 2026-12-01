@@ -1,4 +1,5 @@
 [
+  "blueprint-wifi-smart-gate.service",
   "p11-kit-server.socket",
   "pipewire-pulse.socket",
   "pipewire.socket",
