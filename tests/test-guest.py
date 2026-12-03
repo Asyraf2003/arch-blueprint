@@ -181,27 +181,21 @@ class BaselineTests(unittest.TestCase):
         self.assertIn('pamtester system-auth "$USER" authenticate', launcher)
         self.assertIn('--password-store=basic', launcher)
 
-    def test_operator_password_fallback_uses_minimal_centered_cli_ui(self):
+    def test_operator_password_fallback_uses_fullscreen_alacritty_cli_ui(self):
         text = (manage.HOST / 'bin/secure-launch').read_text()
         self.assertIn('/usr/bin/sudo -n /usr/bin/pamtester browser-auth', text)
         self.assertIn('pamtester system-auth "$USER" authenticate', text)
-        self.assertIn('-password', text)
-        self.assertIn('$(hostname -s):~$ Face ID failed, Input password : ', text)
-        self.assertNotIn('-mesg "Face ID failed"', text)
-        self.assertIn('-theme-str', text)
-        self.assertIn('font: "monospace 13"', text)
-        self.assertIn('location: center', text)
-        self.assertIn('anchor: center', text)
-        self.assertIn('width: 850px', text)
-        self.assertIn('background-color: #000000', text)
-        self.assertIn('children: [inputbar]', text)
-        self.assertIn('children: [prompt, entry]', text)
-        self.assertNotIn('children: [message, inputbar]', text)
-        self.assertIn('expand: false;', text)
+        self.assertIn('Face not recognized. Enter password: ', text)
+        self.assertIn('sys.stderr.write("*")', text)
+        self.assertIn('alacritty', text)
+        self.assertIn('--class Alacritty,blueprint-auth', text)
+        self.assertIn('window.startup_mode="Fullscreen"', text)
+        self.assertNotIn('rofi -dmenu', text)
+        self.assertNotIn('font.size=', text)
         self.assertIn('</dev/null', text)
         self.assertEqual(text.count('--password-store=basic'), 3)
         self.assertNotIn('--password-store=gnome-libsecret', text)
-        self.assertLess(text.index('pamtester browser-auth'), text.index('rofi -dmenu'))
+        self.assertLess(text.index('pamtester browser-auth'), text.index('alacritty'))
 
     def test_password_gate_preserves_owner_password_and_root_rotation(self):
         text = 'account required pam_unix.so\n-password [success=1 default=ignore] pam_systemd_home.so\npassword required pam_unix.so\n'
