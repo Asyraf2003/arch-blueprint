@@ -50,6 +50,7 @@ RESUME_CAMERA_SETTLE = 0.4
 CWBackPixel = 1 << 1
 CWOverrideRedirect = 1 << 9
 CWEventMask = 1 << 11
+CWCursor = 1 << 14
 
 KeyPress = 2
 Expose = 12
@@ -76,6 +77,18 @@ XK_Escape = 0xff1b
 XK_KP_Enter = 0xff8d
 
 DPMSModeOn = 0
+DPMSModeOff = 3
+
+
+class XColor(C.Structure):
+    _fields_ = [
+        ('pixel', C.c_ulong),
+        ('red', C.c_ushort),
+        ('green', C.c_ushort),
+        ('blue', C.c_ushort),
+        ('flags', C.c_byte),
+        ('pad', C.c_byte),
+    ]
 
 
 class XSetWindowAttributes(C.Structure):
@@ -316,6 +329,23 @@ def verify_password(user, password):
         return False
 
 
+def account_faillocked(user):
+    try:
+        result = subprocess.run(
+            ['/usr/bin/faillock', '--user', user],
+            text=True,
+            capture_output=True,
+            timeout=3,
+            check=False,
+        )
+        if result.returncode != 0:
+            return False
+        valid = [ln for ln in result.stdout.splitlines() if ln.rstrip().endswith(' V')]
+        return len(valid) >= 3
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def pause_dunst():
     try:
         check = subprocess.run(['dunstctl', 'is-paused'], capture_output=True, text=True, timeout=2, check=False)
@@ -355,6 +385,9 @@ class DPMSState:
         self.xext.DPMSCapable.restype = C.c_int
         self.xext.DPMSInfo.argtypes = [C.c_void_p, C.POINTER(C.c_ushort), C.POINTER(C.c_ubyte)]
         self.xext.DPMSInfo.restype = C.c_int
+        self.xext.DPMSForceLevel.argtypes = [C.c_void_p, C.c_ushort]
+        self.xext.DPMSForceLevel.restype = C.c_int
+        self.xlib.XFlush.argtypes = [C.c_void_p]
         self._owned = (dpy is None)
         self.dpy = dpy if dpy is not None else self.xlib.XOpenDisplay(None)
         self.available = False
@@ -371,6 +404,15 @@ class DPMSState:
         if self.xext.DPMSInfo(self.dpy, C.byref(level), C.byref(enabled)):
             return bool(enabled.value) and level.value != DPMSModeOn
         return False
+
+    def force_off(self):
+        if not self.available or not self.dpy:
+            return
+        try:
+            self.xext.DPMSForceLevel(self.dpy, DPMSModeOff)
+            self.xlib.XFlush(self.dpy)
+        except Exception:
+            pass
 
     def close(self):
         if self._owned and self.dpy:
@@ -447,6 +489,14 @@ class X11LockWindow:
         L.XSetBackground.argtypes = [C.c_void_p, C.c_void_p, C.c_ulong]
         L.XClearWindow.argtypes = [C.c_void_p, C.c_ulong]
         L.XDrawString.argtypes = [C.c_void_p, C.c_ulong, C.c_void_p, C.c_int, C.c_int, C.c_char_p, C.c_int]
+        L.XCreateBitmapFromData.argtypes = [C.c_void_p, C.c_ulong, C.c_char_p, C.c_uint, C.c_uint]
+        L.XCreateBitmapFromData.restype = C.c_ulong
+        L.XCreatePixmapCursor.argtypes = [
+            C.c_void_p, C.c_ulong, C.c_ulong, C.POINTER(XColor), C.POINTER(XColor), C.c_uint, C.c_uint,
+        ]
+        L.XCreatePixmapCursor.restype = C.c_ulong
+        L.XFreePixmap.argtypes = [C.c_void_p, C.c_ulong]
+        L.XFreeCursor.argtypes = [C.c_void_p, C.c_ulong]
 
         self.dpy = L.XOpenDisplay(None)
         if not self.dpy:
@@ -461,16 +511,26 @@ class X11LockWindow:
         L.XSetForeground(self.dpy, self.gc, self.white)
         L.XSetBackground(self.dpy, self.gc, self.black)
 
+        # Invisible 1x1 cursor so a black/locked screen shows no pointer at all.
+        zero = C.c_char(0)
+        pixmap = L.XCreateBitmapFromData(self.dpy, self.root, C.byref(zero), 1, 1)
+        dummy_color = XColor()
+        self.blank_cursor = L.XCreatePixmapCursor(
+            self.dpy, pixmap, pixmap, C.byref(dummy_color), C.byref(dummy_color), 0, 0
+        )
+        L.XFreePixmap(self.dpy, pixmap)
+
         attrs = XSetWindowAttributes()
         attrs.background_pixel = self.black
         attrs.override_redirect = 1
+        attrs.cursor = self.blank_cursor
         attrs.event_mask = (KeyPressMask | ExposureMask | VisibilityChangeMask |
                             StructureNotifyMask | SubstructureNotifyMask)
         self.win = L.XCreateWindow(
             self.dpy, self.root, 0, 0, self.width, self.height, 0,
             L.XDefaultDepth(self.dpy, self.screen), 1,  # InputOutput = 1
             L.XDefaultVisual(self.dpy, self.screen),
-            CWBackPixel | CWOverrideRedirect | CWEventMask,
+            CWBackPixel | CWOverrideRedirect | CWEventMask | CWCursor,
             C.byref(attrs),
         )
         L.XSelectInput(self.dpy, self.root, StructureNotifyMask | SubstructureNotifyMask)
@@ -491,7 +551,7 @@ class X11LockWindow:
             if not self.ptr_grabbed:
                 res = self.lib.XGrabPointer(
                     self.dpy, self.win, 0, 0, GrabModeAsync, GrabModeAsync,
-                    self.win, 0, CurrentTime,
+                    self.win, self.blank_cursor, CurrentTime,
                 )
                 self.ptr_grabbed = (res == GrabSuccess)
             self.lib.XSync(self.dpy, 0)
@@ -556,6 +616,9 @@ class X11LockWindow:
             try:
                 self.lib.XUngrabKeyboard(self.dpy, CurrentTime)
                 self.lib.XUngrabPointer(self.dpy, CurrentTime)
+                if getattr(self, 'blank_cursor', 0):
+                    self.lib.XFreeCursor(self.dpy, self.blank_cursor)
+                    self.blank_cursor = 0
                 self.lib.XDestroyWindow(self.dpy, self.win)
                 self.lib.XSync(self.dpy, 0)
             finally:
@@ -564,16 +627,21 @@ class X11LockWindow:
 
 
 class EmbeddedAlacrittyUI:
-    """Renders lock screen prompt inside embedded Alacritty with X11 core fallback."""
+    """Lazy fullscreen Alacritty renderer started only when password input is needed.
+
+    While sleeping, idle, or running silent face verification, Alacritty stays
+    closed so the screen remains pure black (#000000) and DPMS stays off.
+    """
 
     def __init__(self, xwin):
         self.xwin = xwin
         self.fifo_path = runtime_dir() / f'lock-ui-{os.getpid()}.fifo'
         self.fifo_fd = None
         self.proc = None
-        self.last_text = ''
+        self.active = False
+        self.lines = []
+        self.current_line = ''
         self.embedded_ready = False
-        self._start()
 
     def _start(self):
         try:
@@ -592,44 +660,90 @@ class EmbeddedAlacrittyUI:
         except OSError:
             self.proc = None
 
+    def ensure_started(self):
+        self.active = True
+        if not self.is_alive():
+            self.embedded_ready = False
+            self._start()
+
+    def hide(self):
+        """Close Alacritty and clear the cover window back to pure solid black."""
+        self.active = False
+        self.lines.clear()
+        self.current_line = ''
+        self.embedded_ready = False
+        self.close()
+        self.xwin.draw_fallback('')
+
+    def full_text(self):
+        if self.lines:
+            return '\n'.join(self.lines) + '\n' + self.current_line
+        return self.current_line
+
     def is_alive(self):
         return self.proc is not None and self.proc.poll() is None
 
     def on_child_mapped(self):
         if self.xwin.resize_children() > 0:
             self.embedded_ready = True
-            self.render(self.last_text)
+            self.redraw_all()
 
-    def render(self, text):
-        self.last_text = text
+    def _write_fifo(self, text):
         if self.is_alive() and self.fifo_fd is not None:
-            payload = ('\x1b[H\x1b[2J' + text).encode('utf-8', errors='replace')
             try:
-                os.write(self.fifo_fd, payload)
-                return
+                os.write(self.fifo_fd, text.encode('utf-8', errors='replace'))
+                return True
             except OSError as exc:
-                if exc.errno not in (errno.EAGAIN, errno.EWOULDBLOCK):
-                    pass
-        self.xwin.draw_fallback(text)
+                if exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                    return True
+        return False
 
-    def render_line(self, line, full_text):
+    def redraw_all(self):
+        if not self.active:
+            self.xwin.draw_fallback('')
+            return
+        full = self.full_text()
+        if not self._write_fifo('\x1b[H\x1b[2J' + full):
+            self.xwin.draw_fallback(full)
+
+    def start_prompt(self, prompt_line):
+        """Show fullscreen Alacritty with an initial prompt line."""
+        self.lines = []
+        self.current_line = prompt_line
+        self.ensure_started()
+        self.redraw_all()
+
+    def append_lines(self, committed_lines, next_line):
+        """Scroll terminal cleanly to the next line without clearing prior lines."""
+        if self.current_line:
+            self.lines.append(self.current_line)
+        self.lines.extend(committed_lines)
+        # Keep bounded scrollback for fallback X11 drawing while letting Alacritty scroll naturally.
+        if len(self.lines) > 40:
+            self.lines = self.lines[-40:]
+        self.current_line = next_line
+        self.ensure_started()
+        if committed_lines:
+            delta = '\n' + '\n'.join(committed_lines) + '\n' + next_line
+        else:
+            delta = '\n' + next_line
+        if not self._write_fifo(delta):
+            self.xwin.draw_fallback(self.full_text())
+
+    def render_line(self, line):
         """Update only the active prompt line inside Alacritty to avoid screen flicker."""
-        self.last_text = full_text
-        if self.is_alive() and self.fifo_fd is not None:
-            payload = ('\r\x1b[2K' + line).encode('utf-8', errors='replace')
-            try:
-                os.write(self.fifo_fd, payload)
-                return
-            except OSError as exc:
-                if exc.errno not in (errno.EAGAIN, errno.EWOULDBLOCK):
-                    pass
-        self.xwin.draw_fallback(full_text)
+        self.current_line = line
+        if not self.active:
+            return
+        if not self._write_fifo('\r\x1b[2K' + line):
+            self.xwin.draw_fallback(self.full_text())
 
     def check_health(self):
         if self.proc is not None and self.proc.poll() is not None:
             self.embedded_ready = False
             self.proc = None
-            self.xwin.draw_fallback(self.last_text)
+            if self.active:
+                self.xwin.draw_fallback(self.full_text())
 
     def close(self):
         terminate_process_group(self.proc)
@@ -717,6 +831,9 @@ def run_lock(mode='manual', ready_fd=None):
             dpms = DPMSState(xwin.dpy)
         except OSError:
             dpms = None
+        if mode == 'idle' and dpms is not None:
+            # Ensure mapping the black cover window never wakes DPMS back on.
+            dpms.force_off()
         was_paused = pause_dunst()
         ui = EmbeddedAlacrittyUI(xwin)
 
@@ -730,10 +847,9 @@ def run_lock(mode='manual', ready_fd=None):
                     pass
 
         buf = []
-        prompt_prefix = ''
         scan_started = 0.0
         resume_ready_at = 0.0
-        idle_arm_at = time.monotonic() + 0.3 if mode == 'idle' else 0.0
+        idle_arm_at = time.monotonic() + 0.5 if mode == 'idle' else 0.0
         state = (
             'SLEEPING' if mode == 'sleep'
             else ('IDLE_OFF' if mode == 'idle'
@@ -741,19 +857,23 @@ def run_lock(mode='manual', ready_fd=None):
         )
 
         def render_password_mask():
-            line = PROMPT_TEXT + ('*' * len(buf))
-            ui.render_line(line, prompt_prefix + line)
+            ui.render_line(PROMPT_TEXT + ('*' * len(buf)))
 
-        def enter_password(wrong=False):
-            nonlocal state, scan_proc, prompt_prefix
+        def enter_password(wrong=False, message=None):
+            nonlocal state, scan_proc
             terminate_process_group(scan_proc)
             scan_proc = None
             buf.clear()
             state = 'PASSWORD'
-            prompt_prefix = WRONG_TEXT if wrong else ''
-            ui.render(prompt_prefix + PROMPT_TEXT)
+            if wrong and ui.active:
+                note = message or 'Authentication failed.'
+                ui.append_lines([note], PROMPT_TEXT)
+            elif ui.active:
+                ui.append_lines([], PROMPT_TEXT)
+            else:
+                ui.start_prompt(PROMPT_TEXT)
 
-        def enter_scan():
+        def enter_scan(silent=True):
             nonlocal state, scan_proc, scan_started
             terminate_process_group(scan_proc)
             scan_proc = None
@@ -763,7 +883,12 @@ def run_lock(mode='manual', ready_fd=None):
                 enter_password(wrong=False)
                 return
             state = 'SCANNING'
-            ui.render(SCAN_TEXT)
+            if silent:
+                # Keep screen pure black (#000000) with no CLI while verifying face.
+                if ui.active:
+                    ui.hide()
+            else:
+                ui.append_lines([], SCAN_TEXT)
             scan_started = time.monotonic()
             try:
                 scan_proc = start_face_scan(user)
@@ -771,11 +896,13 @@ def run_lock(mode='manual', ready_fd=None):
                 enter_password(wrong=False)
 
         def enter_wait_resume():
-            nonlocal state, resume_ready_at
+            nonlocal state, scan_proc, resume_ready_at
             terminate_process_group(scan_proc)
+            scan_proc = None
             state = 'WAIT_RESUME'
             resume_ready_at = time.monotonic() + RESUME_CAMERA_SETTLE
-            ui.render('')
+            if ui.active:
+                ui.hide()
 
         def enter_sleeping():
             nonlocal state, scan_proc
@@ -783,7 +910,8 @@ def run_lock(mode='manual', ready_fd=None):
             scan_proc = None
             buf.clear()
             state = 'SLEEPING'
-            ui.render('')
+            if ui.active:
+                ui.hide()
 
         def enter_idle_off():
             nonlocal state, scan_proc, idle_arm_at
@@ -791,15 +919,12 @@ def run_lock(mode='manual', ready_fd=None):
             scan_proc = None
             buf.clear()
             state = 'IDLE_OFF'
-            idle_arm_at = time.monotonic() + 0.3
-            ui.render('')
+            idle_arm_at = time.monotonic() + 0.5
+            if ui.active:
+                ui.hide()
 
-        if state in ('SLEEPING', 'IDLE_OFF'):
-            ui.render('')
-        elif state == 'WAIT_RESUME':
+        if state == 'WAIT_RESUME':
             enter_wait_resume()
-        else:
-            ui.render(MANUAL_TEXT)
 
         resume_deadline = time.monotonic() + RESUME_CAMERA_WAIT if state == 'WAIT_RESUME' else 0.0
         ev = XEvent()
@@ -810,10 +935,10 @@ def run_lock(mode='manual', ready_fd=None):
                 xwin.acquire_grabs(timeout=0.02)
 
             ui.check_health()
-            if not ui.embedded_ready and ui.is_alive():
+            if ui.active and not ui.embedded_ready and ui.is_alive():
                 if xwin.resize_children() > 0:
                     ui.embedded_ready = True
-                    ui.render(ui.last_text)
+                    ui.redraw_all()
 
             # Drain wake/sleep pipe (SIGUSR1=resume/wake, SIGUSR2=entering sleep).
             sig_events = bytearray()
@@ -831,7 +956,7 @@ def run_lock(mode='manual', ready_fd=None):
                     enter_sleeping()
                 elif last_sig == b'R':
                     if state == 'IDLE_OFF':
-                        enter_scan()
+                        enter_scan(silent=True)
                     else:
                         enter_wait_resume()
                         resume_deadline = time.monotonic() + RESUME_CAMERA_WAIT
@@ -839,7 +964,7 @@ def run_lock(mode='manual', ready_fd=None):
             now = time.monotonic()
             screen_off = dpms.is_screen_off() if dpms is not None else False
             if state == 'IDLE_OFF' and now >= idle_arm_at and not screen_off:
-                enter_scan()
+                enter_scan(silent=True)
             elif state in ('PASSWORD', 'MANUAL_IDLE') and screen_off:
                 enter_idle_off()
 
@@ -852,9 +977,9 @@ def run_lock(mode='manual', ready_fd=None):
                     if disabled or not HOWDY_COMPARE.is_file():
                         enter_password(wrong=False)
                     elif (not device or Path(device).exists()) and now >= resume_ready_at:
-                        enter_scan()
+                        enter_scan(silent=True)
                     elif now >= resume_deadline:
-                        enter_scan()
+                        enter_scan(silent=True)
 
             if state == 'SCANNING' and scan_proc is not None:
                 rc = scan_proc.poll()
@@ -874,8 +999,10 @@ def run_lock(mode='manual', ready_fd=None):
                 xwin.lib.XNextEvent(xwin.dpy, C.byref(ev))
                 etype = ev.type
                 if etype == Expose:
-                    if not ui.is_alive():
-                        xwin.draw_fallback(ui.last_text)
+                    if ui.active and not ui.is_alive():
+                        xwin.draw_fallback(ui.full_text())
+                    elif not ui.active:
+                        xwin.draw_fallback('')
                 elif etype == VisibilityNotify:
                     xwin.raise_top()
                 elif etype in (CreateNotify, MapNotify):
@@ -897,14 +1024,14 @@ def run_lock(mode='manual', ready_fd=None):
                         if keysym in (XK_Escape, XK_Tab):
                             enter_password(wrong=False)
                         else:
-                            enter_scan()
+                            enter_scan(silent=True)
                         continue
 
                     if state == 'WAIT_RESUME':
                         if keysym in (XK_Escape, XK_Tab):
                             enter_password(wrong=False)
                         else:
-                            enter_scan()
+                            enter_scan(silent=True)
                         continue
 
                     if state == 'SCANNING':
@@ -918,14 +1045,19 @@ def run_lock(mode='manual', ready_fd=None):
                         entered = ''.join(buf)
                         buf.clear()
                         if not entered:
-                            enter_scan()
+                            enter_scan(silent=False)
                             continue
                         ok = verify_password(user, entered)
                         del entered
                         if ok:
                             report('LOCK_UNLOCK=PASSWORD')
                             return 0
-                        enter_password(wrong=True)
+                        msg = (
+                            'Account temporarily locked. Press Enter for face scan.'
+                            if account_faillocked(user)
+                            else 'Authentication failed.'
+                        )
+                        enter_password(wrong=True, message=msg)
                     elif keysym == XK_BackSpace:
                         if buf:
                             buf.pop()
@@ -1120,7 +1252,7 @@ def run_daemon():
         pass
 
     acquire_inhibitor()
-    GLib.timeout_add_seconds(1, poll_dpms_and_reap)
+    GLib.timeout_add(250, poll_dpms_and_reap)
 
     def stop_loop(*_args):
         loop.quit()
