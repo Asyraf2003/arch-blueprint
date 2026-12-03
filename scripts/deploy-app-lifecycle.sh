@@ -36,8 +36,13 @@ CONFIG_FILES=(
   "desired/host/zenbook/home/.config/systemd/user/ai.traycer.host.service|.config/systemd/user/ai.traycer.host.service|644"
   "desired/host/zenbook/home/.config/systemd/user/ai.traycer.host.service.d/on-demand.conf|.config/systemd/user/ai.traycer.host.service.d/on-demand.conf|644"
   "desired/host/zenbook/home/.local/share/applications/traycer.desktop|.local/share/applications/traycer.desktop|644"
+  "desired/host/zenbook/home/.local/share/applications/com.anthropic.Claude.desktop|.local/share/applications/com.anthropic.Claude.desktop|644"
   "desired/host/zenbook/home/.config/rofi/config.rasi|.config/rofi/config.rasi|644"
   "desired/host/zenbook/home/.config/autostart/remmina-applet.desktop|.config/autostart/remmina-applet.desktop|644"
+  "desired/host/zenbook/home/.config/autostart/blueman.desktop|.config/autostart/blueman.desktop|644"
+  "desired/host/zenbook/home/.config/autostart/print-applet.desktop|.config/autostart/print-applet.desktop|644"
+  "desired/host/zenbook/home/.config/autostart/geoclue-demo-agent.desktop|.config/autostart/geoclue-demo-agent.desktop|644"
+  "desired/host/zenbook/home/.config/autostart/touchegg.desktop|.config/autostart/touchegg.desktop|644"
 )
 
 # Scripts symlinked into ~/bin or ~/.local/bin matching manage.py maps()
