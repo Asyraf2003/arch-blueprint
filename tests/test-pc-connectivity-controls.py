@@ -76,6 +76,28 @@ class ConnectivityControls(unittest.TestCase):
         owner.assert_called_once_with('vaultwarden-backup.path', False)
         self.assertIn('VAULT_BACKUP=OFF', output.getvalue())
 
+    def test_vault_off_resets_failed_service_after_intentional_stop(self):
+        service_states = iter([
+            {'ActiveState': 'inactive'},
+            {'ActiveState': 'failed'},
+            {'ActiveState': 'inactive'},
+        ])
+
+        def state(unit, user=False):
+            if unit == 'vaultwarden-backup.service':
+                return next(service_states)
+            return {'ActiveState': 'inactive', 'UnitFileState': 'disabled'}
+
+        with patch.object(pc, 'unit_state', side_effect=state), \
+                patch.object(pc, 'automatic_unit') as owner, \
+                patch.object(pc, 'call', return_value='') as invoke, \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            pc.connectivity_control('vault', 'off')
+        owner.assert_called_once_with('vaultwarden-backup.path', False)
+        invoke.assert_called_once_with('sudo', '-n', 'systemctl', 'reset-failed',
+                                       'vaultwarden-backup.service', timeout=15)
+        self.assertIn('VAULT_BACKUP=OFF', output.getvalue())
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
