@@ -60,7 +60,8 @@ face_auth() {
     if [[ -r /etc/howdy/config.ini ]] && grep -qiE '^[[:space:]]*disabled[[:space:]]*=[[:space:]]*true' /etc/howdy/config.ini; then
       return 1
     fi
-    /usr/bin/sudo -n /usr/bin/python3 /usr/lib/howdy/compare.py "$USER" </dev/null >/dev/null 2>&1
+    /usr/bin/sudo -n /usr/bin/env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY PATH=/nonexistent \
+      /usr/bin/python3 /usr/lib/howdy/compare.py "$USER" </dev/null >/dev/null 2>&1
     return $?
   fi
   /usr/bin/sudo -n /usr/bin/pamtester browser-auth "$USER" authenticate </dev/null >/dev/null 2>&1
