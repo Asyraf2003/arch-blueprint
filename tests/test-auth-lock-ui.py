@@ -348,6 +348,7 @@ class ZenbookLockIsolatedX11Tests(unittest.TestCase):
 
             t = threading.Thread(target=driver, daemon=True)
             t.start()
+            ui_starts = []
             with patch.dict(os.environ, {'DISPLAY': self.display, 'XDG_RUNTIME_DIR': str(rt), 'LIBGL_ALWAYS_SOFTWARE': '1'}), \
                  patch.object(self.mod, 'lid_closed', return_value=False), \
                  patch.object(self.mod, 'howdy_settings', return_value=(False, True, '')), \
@@ -355,12 +356,15 @@ class ZenbookLockIsolatedX11Tests(unittest.TestCase):
                  patch.object(self.mod, 'RESUME_CAMERA_SETTLE', 0.05), \
                  patch.object(self.mod, 'pause_dunst', return_value=True), \
                  patch.object(self.mod, 'restore_dunst'), \
+                 patch.object(self.mod.EmbeddedAlacrittyUI, '_start', side_effect=lambda *a, **kw: ui_starts.append(1)), \
                  patch.object(self.mod, 'start_face_scan', side_effect=lambda u: subprocess.Popen(['/bin/true'])):
                 rc = self.mod.run_lock(mode='sleep', ready_fd=w_fd)
             t.join(timeout=5.0)
             self.assertEqual(driver_errors, [])
             self.assertEqual(rc, 0)
             self.assertEqual(held_while_locked, [True])
+            # Screen must remain pure black without ever launching Alacritty when face succeeds.
+            self.assertEqual(ui_starts, [])
             self.assertFalse(self.mod.is_flock_held(rt / 'arch-blueprint/screen-lock.active'))
 
     def test_sleep_resume_face_fail_password_fallback_and_alt_f4_blocked(self):
@@ -399,11 +403,18 @@ class ZenbookLockIsolatedX11Tests(unittest.TestCase):
             t = threading.Thread(target=driver, daemon=True)
             t.start()
             rendered_lines = []
+            appended_history = []
             orig_render_line = self.mod.EmbeddedAlacrittyUI.render_line
+            orig_append = self.mod.EmbeddedAlacrittyUI.append_lines
 
-            def spy_render_line(ui_self, line, full_text):
+            def spy_render_line(ui_self, line):
                 rendered_lines.append(line)
-                return orig_render_line(ui_self, line, full_text)
+                return orig_render_line(ui_self, line)
+
+            def spy_append(ui_self, committed, next_line):
+                res = orig_append(ui_self, committed, next_line)
+                appended_history.append(list(ui_self.lines))
+                return res
 
             with patch.dict(os.environ, {'DISPLAY': self.display, 'XDG_RUNTIME_DIR': str(rt), 'LIBGL_ALWAYS_SOFTWARE': '1'}), \
                  patch.object(self.mod, 'lid_closed', return_value=False), \
@@ -412,9 +423,11 @@ class ZenbookLockIsolatedX11Tests(unittest.TestCase):
                  patch.object(self.mod, 'RESUME_CAMERA_SETTLE', 0.05), \
                  patch.object(self.mod, 'pause_dunst', return_value=True), \
                  patch.object(self.mod, 'restore_dunst'), \
+                 patch.object(self.mod, 'account_faillocked', return_value=False), \
                  patch.object(self.mod, 'start_face_scan', side_effect=lambda u: subprocess.Popen(['/bin/false'])), \
                  patch.object(self.mod, 'verify_password', side_effect=fake_verify), \
-                 patch.object(self.mod.EmbeddedAlacrittyUI, 'render_line', spy_render_line):
+                 patch.object(self.mod.EmbeddedAlacrittyUI, 'render_line', spy_render_line), \
+                 patch.object(self.mod.EmbeddedAlacrittyUI, 'append_lines', spy_append):
                 rc = self.mod.run_lock(mode='sleep', ready_fd=w_fd)
             t.join(timeout=5.0)
             self.assertEqual(driver_errors, [])
@@ -422,6 +435,10 @@ class ZenbookLockIsolatedX11Tests(unittest.TestCase):
             self.assertEqual([pw for _u, pw in seen_passwords], ['bad', 'Ab1!'])
             self.assertIn('Face not recognized. Enter password: ****', rendered_lines)
             self.assertFalse(any('Ab1!' in line for line in rendered_lines))
+            # Wrong password scrolls to next line preserving prior masked attempt + error.
+            self.assertTrue(appended_history)
+            self.assertIn('Face not recognized. Enter password: ***', appended_history[0])
+            self.assertIn('Authentication failed.', appended_history[0])
 
     def test_dpms_idle_off_wakes_on_display_on_and_unlocks(self):
         if not self.display:
@@ -437,7 +454,7 @@ class ZenbookLockIsolatedX11Tests(unittest.TestCase):
                 try:
                     assert select.select([r_fd], [], [], 4.0)[0]
                     assert os.read(r_fd, 32) == b'READY\n'
-                    time.sleep(0.4)
+                    time.sleep(0.6)
                     # Simulate user moving mouse/touchpad so Xorg wakes DPMS from Off -> On
                     dpms_state['off'] = False
                 except Exception as exc:
@@ -447,16 +464,22 @@ class ZenbookLockIsolatedX11Tests(unittest.TestCase):
 
             t = threading.Thread(target=driver, daemon=True)
             t.start()
+            ui_starts = []
+            forced_off = []
             with patch.dict(os.environ, {'DISPLAY': self.display, 'XDG_RUNTIME_DIR': str(rt), 'LIBGL_ALWAYS_SOFTWARE': '1'}), \
                  patch.object(self.mod.DPMSState, 'is_screen_off', side_effect=lambda: dpms_state['off']), \
+                 patch.object(self.mod.DPMSState, 'force_off', side_effect=lambda: forced_off.append(1)), \
                  patch.object(self.mod, 'can_face_scan', return_value=(True, 'ready')), \
                  patch.object(self.mod, 'pause_dunst', return_value=True), \
                  patch.object(self.mod, 'restore_dunst'), \
+                 patch.object(self.mod.EmbeddedAlacrittyUI, '_start', side_effect=lambda *a, **kw: ui_starts.append(1)), \
                  patch.object(self.mod, 'start_face_scan', side_effect=lambda u: subprocess.Popen(['/bin/true'])):
                 rc = self.mod.run_lock(mode='idle', ready_fd=w_fd)
             t.join(timeout=5.0)
             self.assertEqual(driver_errors, [])
             self.assertEqual(rc, 0)
+            self.assertEqual(forced_off, [1])
+            self.assertEqual(ui_starts, [])
 
     def test_alacritty_failure_falls_back_to_core_x11_unlock(self):
         if not self.display:
