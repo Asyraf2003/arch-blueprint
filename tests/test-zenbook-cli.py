@@ -374,6 +374,8 @@ class BashHygieneTests(MockEnvironment):
         self.assertEqual(result.returncode, 0, result.stderr)
         for text in ("SHORTCUT AKTIF", "F9", "F10", "Mic: matikan/mute",
                      "Super + Enter", "Super + Copilot", "Copilot + C", "Copilot + A",
+                     "Copilot + H", "HP: KDE Connect (clipboard, notif, media, kontrol) + layar Wi-Fi",
+                     "Copilot + S", "Dev stack lokal (MariaDB, PostgreSQL, project dev)",
                      "Pilih aplikasi AI", "F1 (speaker bisu)", "F4 (lampu keyboard)",
                      "F5 (kecerahan −)", "F6 (kecerahan +)"):
             self.assertIn(text, result.stdout)
@@ -383,7 +385,8 @@ class BashHygieneTests(MockEnvironment):
             self.assertNotIn(text, result.stdout)
         self.assertNotIn("MANUAL PERINTAH", result.stdout)
         self.assertNotIn("vol --help", result.stdout)
-        for route in ("audio help", "wifi help", "mic help", "clean pc --help", "helpme commands"):
+        for route in ("audio help", "wifi help", "mic help", "clean pc --help", "helpme commands",
+                      "app-lifecycle help", "Saklar HP", "Dev stack"):
             self.assertIn(route, result.stdout)
 
     def test_helpme_command_index_needs_no_desktop_and_starts_no_features(self):

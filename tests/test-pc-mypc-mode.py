@@ -20,18 +20,25 @@ class ModeIndependentMYPC(unittest.TestCase):
               patch.object(pc, 'automatic_unit') as automatic):
             pc.work_mode(ai)
         native_call.assert_any_call(pc.BIN / 'wifi', 'on')
-        native_call.assert_any_call(pc.BIN / 'hp', 'kde', 'on', timeout=20)
+        self.assertNotIn(call(pc.BIN / 'hp', 'kde', 'on', timeout=20), native_call.call_args_list)
         sync.assert_called_once_with(True)
         wifi.assert_called_once_with(ai)
-        self.assertIn(call('vaultwarden-backup.path', ai), automatic.call_args_list)
-        self.assertIn(call('blueprint-taskfirst.service', ai), automatic.call_args_list)
-        self.assertEqual(len(automatic.call_args_list), 2)
+        self.assertNotIn(call('vaultwarden-backup.path', ai), automatic.call_args_list)
+        self.assertEqual(automatic.call_args_list, [call('blueprint-taskfirst.service', ai)])
 
-    def test_default_keeps_drive_on_and_backup_off(self):
+    def test_default_keeps_drive_on_and_vault_independent(self):
         self.verify_work_mode(False)
 
-    def test_ai_keeps_drive_on_and_backup_on(self):
+    def test_ai_keeps_drive_on_and_vault_independent(self):
         self.verify_work_mode(True)
+
+    def test_vault_backup_unit_allows_intentional_sigterm_and_setup_ignores_pc_mode(self):
+        unit = (SOURCE.parents[1] / 'vaultwarden/vaultwarden-backup.service').read_text()
+        self.assertIn('SuccessExitStatus=SIGTERM', unit)
+        self.assertIn('Restart=on-failure', unit)
+        setup = (SOURCE.parents[4] / 'scripts/setup-vaultwarden-backup.sh').read_text()
+        self.assertIn('sudo systemctl enable --now vaultwarden-backup.path', setup)
+        self.assertNotIn('disable --now vaultwarden-backup.path', setup)
 
     def test_openbox_starts_sync_in_every_saved_mode(self):
         autostart = (SOURCE.parents[1] / 'openbox/autostart').read_text()

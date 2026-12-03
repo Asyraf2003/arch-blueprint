@@ -6,8 +6,6 @@
   "avahi-daemon.socket",
   "blueprint-taskfirst.service",
   "bluetooth.service",
-  "clamav-freshclam.service",
-  "cups.socket",
   "docker.service",
   "fstrim.timer",
   "getty@.service",

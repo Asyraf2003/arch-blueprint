@@ -21,8 +21,8 @@ LAPTOP = {'F21': 'F1 (speaker bisu)', 'XF86AudioMute': 'F1 (speaker bisu)',
           'XF86Display': 'F7', 'XF86AudioMicMute': 'F9'}
 FEATURES = {'kamera': 'Kamera AI', 'audio': 'Mic AI: saya + lawan bicara',
             'teks': 'Teks audio', 'wallpaper': 'Wallpaper', 'bluetooth': 'Bluetooth',
-            'baca': 'Mode baca', 'sync': 'Drive Sync', 'hp': 'Mirroring HP Wi-Fi',
-            'hotspot': 'Hotspot', 'malam': 'Warna malam', 'server': 'Server lokal',
+            'baca': 'Mode baca', 'sync': 'Drive Sync', 'hp': 'HP: KDE Connect (clipboard, notif, media, kontrol) + layar Wi-Fi',
+            'hotspot': 'Hotspot', 'malam': 'Warna malam', 'server': 'Dev stack lokal (MariaDB, PostgreSQL, project dev)',
             'kbd': 'Lampu keyboard otomatis', 'fokus': 'Fokus', 'vpn': 'VPN'}
 LABELS = {'alacritty': 'Terminal', 'thunar': 'File manager', 'obs': 'OBS',
           'zenbook-f10': 'Mic: nyalakan/unmute', 'zenbook-osd mic mute': 'Mic: matikan/mute',
@@ -62,7 +62,7 @@ GUIDES = {
                        'oled help', 'baca help', 'fokus help', 'kbd help', 'malam help',
                        'wp help', 'zenbook-lock help'),
     'HP DAN FILE': ('hp help', 'cast help', 'kirim help', 'terima help', 'ocr help'),
-    'DEVELOPER DAN APLIKASI': ('maria help', 'sai help', 'secure-launch help', 'ai-launcher help', 'nvim-help'),
+    'DEVELOPER DAN APLIKASI': ('maria help', 'sai help', 'secure-launch help', 'ai-launcher help', 'app-lifecycle help', 'nvim-help'),
 }
 
 
@@ -164,8 +164,10 @@ def print_guides():
             print('    Google Drive : ds on / ds off / ds status')
             print('    Vault backup : pc vault on / pc vault off / pc vault status')
         elif group == 'HP DAN FILE':
-            print('    KDE background : hp kde on / hp kde off / hp kde status')
-            print('    Mirroring Wi-Fi : Copilot + H (atau hp wireless on/off)')
+            print('    Saklar HP    : Copilot + H (KDE Connect sync/media/kontrol + layar Wi-Fi; bawaan OFF)')
+            print('    Kontrol HP   : hp kde status/on/off | hp wireless status/on/off | hp hub')
+        elif group == 'DEVELOPER DAN APLIKASI':
+            print('    Dev stack    : Copilot + S (ON: MariaDB+PG; OFF: stop dev stack, Vaultwarden tetap hidup)')
     reference = Path(__file__).resolve().parents[4] / 'docs/76-command-reference.md'
     print('  Buku perintah: less ' + str(reference))
     print('  helpme shortcuts → shortcut saja; helpme commands → daftar panduan saja')
