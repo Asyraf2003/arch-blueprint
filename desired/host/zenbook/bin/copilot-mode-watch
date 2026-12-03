@@ -55,7 +55,11 @@ def executor():
                 menu = BIN / 'ai-launcher'
                 if not menu.is_file():
                     raise RuntimeError('AI picker missing')
-                subprocess.run([str(BIN / 'zenbook-shortcut'), '_exec', 'alacritty', '-e', str(menu)],
+                subprocess.run([str(BIN / 'zenbook-shortcut'), '_exec', 'alacritty',
+                                '--class', 'Alacritty,blueprint-ai-launcher',
+                                '--title', 'blueprint-ai-launcher',
+                                '-o', 'window.startup_mode="Fullscreen"',
+                                '-e', str(menu)],
                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, timeout=5, check=False)
                 report('AI_PICKER=STARTED')
@@ -153,7 +157,25 @@ class XKeys:
             changed |= event.type in (34,self.xkb_event)
         return changed
 
+def screen_locked():
+    lock_path = RUNTIME / 'screen-lock.active'
+    if not lock_path.exists() or lock_path.is_symlink():
+        return False
+    try:
+        with lock_path.open('r+') as fp:
+            try:
+                fcntl.flock(fp, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(fp, fcntl.LOCK_UN)
+                return False
+            except BlockingIOError:
+                return True
+    except OSError:
+        return False
+
 def queue_toggle(reason):
+    if screen_locked():
+        report('COPILOT_MODE=LOCKED_IGNORED')
+        return
     try:
         JOBS.put_nowait('pc')
         report('COPILOT_MODE=QUEUED '+reason)
@@ -162,6 +184,9 @@ def queue_toggle(reason):
         notify('Peralihan PC sebelumnya masih berjalan')
 
 def queue_launcher(reason):
+    if screen_locked():
+        report('CHATGPT_DESKTOP=LOCKED_IGNORED')
+        return
     try:
         JOBS.put_nowait('launcher')
         report('CHATGPT_DESKTOP=QUEUED '+reason)
