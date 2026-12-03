@@ -42,22 +42,26 @@ def target(name):
 
 def select(scr):
     curses.curs_set(0)
+    try:
+        curses.use_default_colors()
+    except curses.error:
+        pass
     scr.keypad(True)
     idx = 0
     while True:
         scr.erase()
         height, width = scr.getmaxyx()
-        if height < 9 or width < 33:
-            scr.addnstr(0, 0, 'Perbesar terminal (33x9)', max(1, width-1))
+        if height < 6 or width < 24:
+            scr.addnstr(0, 0, 'Terminal too small', max(1, width-1))
         else:
-            y, x = max(1, (height-9)//2), max(0, (width-33)//2)
-            scr.addnstr(y, x, 'PILIH APLIKASI AI', width-x-1, curses.A_BOLD)
+            scr.addnstr(0, 0, 'Select AI application:', width-1)
             for n, name in enumerate(ITEMS):
-                label = ('> ' if n == idx else '  ') + name + ('' if target(name) else ' [belum terpasang]')
-                scr.addnstr(y+n+2, x, label, width-x-1, curses.A_REVERSE if n == idx else 0)
-            scr.addnstr(y+6, x, '↑↓ pilih | Enter buka | Esc batal', width-x-1)
+                label = ('> ' if n == idx else '  ') + name + ('' if target(name) else ' [not installed]')
+                scr.addnstr(n + 2, 0, label, width-1, curses.A_REVERSE if n == idx else 0)
         scr.refresh()
         key = scr.getch()
+        if key == curses.KEY_RESIZE:
+            continue
         if key in (curses.KEY_UP, ord('k')):
             idx = (idx-1) % len(ITEMS)
         elif key in (curses.KEY_DOWN, ord('j')):
