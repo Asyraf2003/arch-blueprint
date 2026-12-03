@@ -209,10 +209,13 @@ successfully, one file per commit with the required author/co-author.
   keyboard/pointer grabs, embedded Alacritty renderer (masked `*` prompt with
   core-X11 fallback), `dunst` pause/restore, Howdy `compare.py` face scan on
   wake (avoiding `pam_faillock` pollution) and `pamtester system-auth` password
-  fallback. Proof: 12 focused auth/lock/Xvfb cases (`tests/test-auth-lock-ui.py`),
+  fallback. Also locks automatically when Xorg DPMS turns the display off
+  during idle (following `bat` `OFF_MINUTES`, e.g. 3 min), waking to Howdy face
+  scan + masked `*` password fallback when display wakes. Proof: 13 focused
+  auth/lock/Xvfb cases (`tests/test-auth-lock-ui.py`),
   40 guest, 14 lifecycle, 22 CLI, 19 publication, 64 OLED, and 48-event native
   Copilot proof PASS; live `blueprint-lock.service` active with `LOCK_INHIBITOR=HELD`
-  and `FACE_AUTH=READY`. Physical suspend/resume cycle awaits operator observation.
+  and `FACE_AUTH=READY`. Physical suspend/resume and idle-DPMS cycles await operator observation.
 - **Super + Copilot camera startup restored (22 November):** the live journal
   confirmed the shortcut reached `pc`, which rolled back because OpenCV 5.1.0
   lacked the classic DNN engine. The live-linked `zenbook-camera` now selects
