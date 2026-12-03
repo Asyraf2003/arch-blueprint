@@ -66,10 +66,14 @@ class KDEBackground(unittest.TestCase):
         write.assert_not_called()
         self.assertTrue(all(not path.exists() for path, _ in self.paths))
 
-    def test_openbox_login_starts_kde_background_not_mirroring(self):
+    def test_openbox_login_and_pc_mode_do_not_autostart_kde_or_mirroring(self):
         autostart = (ROOT.parent/'openbox/autostart').read_text()
-        self.assertIn('"$HOME/bin/hp" kde on', autostart)
+        self.assertNotIn('"$HOME/bin/hp" kde on', autostart)
+        self.assertNotIn('KDE Connect background', autostart)
         self.assertNotIn('"$HOME/bin/hp" wireless on', autostart)
+        pc_source = (ROOT / 'pc').read_text()
+        self.assertNotIn("'kde','on'", pc_source)
+        self.assertNotIn("'kde', 'on'", pc_source)
 
     def test_foreign_autostart_refused_unchanged(self):
         path = self.paths[0][0]
@@ -107,6 +111,8 @@ class EcosystemHelp(unittest.TestCase):
         text = output.getvalue()
         for snippet in ('hp kde', 'hp wireless', 'hp hub', 'Copilot + H', 'USB'):
             self.assertIn(snippet, text)
+        self.assertNotIn('tidak mengubah KDE background', text)
+        self.assertIn('satu-satunya saklar fitur HP', text)
 
     def test_hp_dispatches_kde_without_activating_other_owner(self):
         with patch.object(hp.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as command:
@@ -115,6 +121,131 @@ class EcosystemHelp(unittest.TestCase):
         self.assertEqual(argv[0], hp.sys.executable)
         self.assertEqual(Path(argv[1]).name, 'hp-kde')
         self.assertEqual(argv[2:], ['status'])
+
+
+class CopilotHpToggleTests(unittest.TestCase):
+    def setUp(self):
+        self.shortcut = load('zenbook_shortcut_hp_test', ROOT / 'zenbook-shortcut')
+
+    def test_copilot_h_off_to_on_starts_kde_and_wireless(self):
+        state = {'kde': 'OFF', 'wireless': False}
+        calls = []
+        notes = []
+
+        def fake_call(*args, query=False, limit=None, cwd=None):
+            name = Path(args[0]).name
+            rest = args[1:]
+            calls.append((name, rest))
+            if name == 'hp-wireless':
+                if rest == ('status',):
+                    return 'HP_WIRELESS=' + ('ON' if state['wireless'] else 'OFF')
+                if rest == ('on',):
+                    state['wireless'] = True
+                    return 'HP_WIRELESS=ON'
+                if rest == ('off',):
+                    state['wireless'] = False
+                    return 'HP_WIRELESS=OFF'
+            if name == 'hp' and rest[:1] == ('kde',):
+                if rest == ('kde', 'status'):
+                    return f"KDE_BACKGROUND={state['kde']}\nKDE_PAIRING=PRESERVED"
+                if rest == ('kde', 'on'):
+                    state['kde'] = 'ON'
+                    return 'KDE_BACKGROUND=ON'
+                if rest == ('kde', 'off'):
+                    state['kde'] = 'OFF'
+                    return 'KDE_BACKGROUND=OFF'
+            raise AssertionError((name, rest))
+
+        with patch.object(self.shortcut, 'call', side_effect=fake_call), \
+                patch.object(self.shortcut, 'notify', side_effect=notes.append), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.shortcut.toggle('hp')
+        self.assertEqual(state, {'kde': 'ON', 'wireless': True})
+        self.assertIn(('hp', ('kde', 'on')), calls)
+        self.assertIn(('hp-wireless', ('on',)), calls)
+        self.assertLess(calls.index(('hp', ('kde', 'on'))), calls.index(('hp-wireless', ('on',))))
+        self.assertIn('HP ON', out.getvalue())
+        self.assertEqual(len(notes), 1)
+
+    def test_copilot_h_on_to_off_stops_both_even_when_only_kde_is_on(self):
+        state = {'kde': 'ON', 'wireless': False}
+        calls = []
+
+        def fake_call(*args, query=False, limit=None, cwd=None):
+            name = Path(args[0]).name
+            rest = args[1:]
+            calls.append((name, rest))
+            if name == 'hp-wireless':
+                if rest == ('status',):
+                    return 'HP_WIRELESS=' + ('ON' if state['wireless'] else 'OFF')
+                if rest == ('off',):
+                    state['wireless'] = False
+                    return 'HP_WIRELESS=OFF'
+            if name == 'hp' and rest[:1] == ('kde',):
+                if rest == ('kde', 'status'):
+                    return f"KDE_BACKGROUND={state['kde']}\nKDE_PAIRING=PRESERVED"
+                if rest == ('kde', 'off'):
+                    state['kde'] = 'OFF'
+                    return 'KDE_BACKGROUND=OFF'
+            raise AssertionError((name, rest))
+
+        with patch.object(self.shortcut, 'call', side_effect=fake_call), \
+                patch.object(self.shortcut, 'notify'), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.shortcut.toggle('hp')
+        self.assertEqual(state, {'kde': 'OFF', 'wireless': False})
+        self.assertIn(('hp-wireless', ('off',)), calls)
+        self.assertIn(('hp', ('kde', 'off')), calls)
+        self.assertIn('HP OFF', out.getvalue())
+
+    def test_copilot_h_on_keeps_kde_sync_when_wireless_mirror_unavailable(self):
+        state = {'kde': 'OFF', 'wireless': False}
+        calls = []
+        notes = []
+
+        def fake_call(*args, query=False, limit=None, cwd=None):
+            name = Path(args[0]).name
+            rest = args[1:]
+            calls.append((name, rest))
+            if name == 'hp-wireless':
+                if rest == ('status',):
+                    return 'HP_WIRELESS=OFF'
+                if rest == ('on',):
+                    raise self.shortcut.Unavailable('KDE_NOT_REACHABLE: POCO belum reachable')
+                if rest == ('off',):
+                    state['wireless'] = False
+                    return 'HP_WIRELESS=OFF'
+            if name == 'hp' and rest[:1] == ('kde',):
+                if rest == ('kde', 'status'):
+                    return f"KDE_BACKGROUND={state['kde']}\nKDE_PAIRING=PRESERVED"
+                if rest == ('kde', 'on'):
+                    state['kde'] = 'ON'
+                    return 'KDE_BACKGROUND=ON'
+                if rest == ('kde', 'off'):
+                    state['kde'] = 'OFF'
+                    return 'KDE_BACKGROUND=OFF'
+            raise AssertionError((name, rest))
+
+        with patch.object(self.shortcut, 'call', side_effect=fake_call), \
+                patch.object(self.shortcut, 'notify', side_effect=notes.append), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.shortcut.toggle('hp')
+        self.assertEqual(state, {'kde': 'ON', 'wireless': False})
+        self.assertNotIn(('hp', ('kde', 'off')), calls)
+        self.assertIn('HP ON', out.getvalue())
+        self.assertIn('KDE_NOT_REACHABLE', out.getvalue())
+        self.assertIn('clipboard/notif/media/kontrol', out.getvalue())
+        self.assertEqual(len(notes), 1)
+        self.assertIn('KDE_NOT_REACHABLE', notes[0])
+
+        # Second Copilot+H press turns both OFF cleanly (masks re-applied).
+        with patch.object(self.shortcut, 'call', side_effect=fake_call), \
+                patch.object(self.shortcut, 'notify', side_effect=notes.append), \
+                contextlib.redirect_stdout(io.StringIO()) as out_off:
+            self.shortcut.toggle('hp')
+        self.assertEqual(state, {'kde': 'OFF', 'wireless': False})
+        self.assertIn(('hp', ('kde', 'off')), calls)
+        self.assertIn('HP OFF', out_off.getvalue())
 
 
 if __name__ == '__main__':
