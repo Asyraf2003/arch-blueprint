@@ -423,6 +423,41 @@ class ZenbookLockIsolatedX11Tests(unittest.TestCase):
             self.assertIn('Face not recognized. Enter password: ****', rendered_lines)
             self.assertFalse(any('Ab1!' in line for line in rendered_lines))
 
+    def test_dpms_idle_off_wakes_on_display_on_and_unlocks(self):
+        if not self.display:
+            self.skipTest('Xvfb unavailable')
+        with tempfile.TemporaryDirectory() as tmp:
+            rt = Path(tmp) / 'rt'
+            rt.mkdir(mode=0o700)
+            r_fd, w_fd = os.pipe()
+            dpms_state = {'off': True}
+            driver_errors = []
+
+            def driver():
+                try:
+                    assert select.select([r_fd], [], [], 4.0)[0]
+                    assert os.read(r_fd, 32) == b'READY\n'
+                    time.sleep(0.4)
+                    # Simulate user moving mouse/touchpad so Xorg wakes DPMS from Off -> On
+                    dpms_state['off'] = False
+                except Exception as exc:
+                    driver_errors.append(exc)
+                finally:
+                    os.close(r_fd)
+
+            t = threading.Thread(target=driver, daemon=True)
+            t.start()
+            with patch.dict(os.environ, {'DISPLAY': self.display, 'XDG_RUNTIME_DIR': str(rt), 'LIBGL_ALWAYS_SOFTWARE': '1'}), \
+                 patch.object(self.mod.DPMSState, 'is_screen_off', side_effect=lambda: dpms_state['off']), \
+                 patch.object(self.mod, 'can_face_scan', return_value=(True, 'ready')), \
+                 patch.object(self.mod, 'pause_dunst', return_value=True), \
+                 patch.object(self.mod, 'restore_dunst'), \
+                 patch.object(self.mod, 'start_face_scan', side_effect=lambda u: subprocess.Popen(['/bin/true'])):
+                rc = self.mod.run_lock(mode='idle', ready_fd=w_fd)
+            t.join(timeout=5.0)
+            self.assertEqual(driver_errors, [])
+            self.assertEqual(rc, 0)
+
     def test_alacritty_failure_falls_back_to_core_x11_unlock(self):
         if not self.display:
             self.skipTest('Xvfb unavailable')
