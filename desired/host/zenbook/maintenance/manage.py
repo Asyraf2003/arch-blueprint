@@ -33,6 +33,7 @@ CAPTURE_LINK_REPO = None
 LAST_PUBLICATION_REPO = None
 STATIC = {
     'desired/host/zenbook/openbox/blueprint-copilot.service': '.config/systemd/user/blueprint-copilot.service',
+    'desired/host/zenbook/openbox/blueprint-lock.service': '.config/systemd/user/blueprint-lock.service',
     'desired/host/zenbook/audio/audio-settings.json': '.config/arch-blueprint/audio-settings.json',
     'desired/host/zenbook/audio/blueprint-easyeffects.service': '.config/systemd/user/blueprint-easyeffects.service',
     'desired/host/zenbook/audio/easyeffectsrc': '.config/easyeffects/db/easyeffectsrc',
