@@ -170,23 +170,26 @@ def slice_pids(scope):
 
 
 def escaped_scopes(scope):
-    """Find sibling app-*.scope units in app.slice migrated out by Chromium/Electron."""
+    """Find app-*.scope units under app.slice migrated out by Chromium/Electron."""
     base = cgroup_app_slice_base()
     if not base.is_dir():
         return {}
+    own_slice = slice_unit(scope)
     in_slice = slice_pids(scope)
     parent_pids = {_ppid(p) for p in in_slice} - {0, 1}
     matched = {}
     try:
-        for entry in base.iterdir():
-            name = entry.name
-            if not (name.startswith('app-') and name.endswith('.scope') and entry.is_dir()):
+        for entry in base.rglob('app-*.scope'):
+            if not entry.is_dir():
+                continue
+            rel = entry.relative_to(base)
+            if own_slice in rel.parts:
                 continue
             cand_pids = _read_cgroup_procs(entry)
             if not cand_pids:
                 continue
             if (cand_pids & parent_pids) or any(_pid_has_scope_env(p, scope) for p in cand_pids):
-                matched[name] = cand_pids
+                matched[entry.name] = cand_pids
     except OSError:
         pass
     return matched
@@ -361,16 +364,24 @@ def stop_app_services(scope):
             pass
 
 
+def _force_kill_unit(unit):
+    syslog.syslog(syslog.LOG_WARNING, f'unit={unit} FORCE_SIGKILL')
+    try:
+        subprocess.run(['systemctl', '--user', 'kill', '-s', 'SIGKILL', unit],
+                       capture_output=True, timeout=5, check=False)
+        subprocess.run(['systemctl', '--user', 'stop', unit],
+                       capture_output=True, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def _stop_unit_graceful(unit, timeout_sec=12):
     try:
         subprocess.run(['systemctl', '--user', 'stop', unit],
                        capture_output=True, timeout=timeout_sec, check=False)
     except subprocess.TimeoutExpired:
         syslog.syslog(syslog.LOG_WARNING, f'unit={unit} STOP_TIMEOUT force SIGKILL')
-        subprocess.run(['systemctl', '--user', 'kill', '-s', 'SIGKILL', unit],
-                       capture_output=True, timeout=5, check=False)
-        subprocess.run(['systemctl', '--user', 'stop', unit],
-                       capture_output=True, timeout=5, check=False)
+        _force_kill_unit(unit)
     except (OSError, subprocess.SubprocessError):
         pass
 
@@ -391,6 +402,11 @@ def stop_slice(scope):
         if slice_state(scope) in ('inactive', 'failed', '') and not all_scope_pids(scope):
             break
         time.sleep(0.2)
+    # Escalate to SIGKILL only after graceful SIGTERM + SCOPE_STOP_WAIT timeout.
+    if all_scope_pids(scope):
+        for esc in sorted(escaped_scopes(scope)):
+            _force_kill_unit(esc)
+        _force_kill_unit(unit)
     stop_app_services(scope)
 
 
