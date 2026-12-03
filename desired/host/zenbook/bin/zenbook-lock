@@ -273,8 +273,13 @@ def can_face_scan():
 
 
 def start_face_scan(user):
+    # Strip display env and hide howdy-gtk from PATH so Howdy's GTK sticky
+    # popup ("Howdy Authentication" logo/banner) never spawns during face scan.
     return subprocess.Popen(
-        [str(SUDO), '-n', '/usr/bin/python3', str(HOWDY_COMPARE), user],
+        [str(SUDO), '-n', '/usr/bin/env',
+         '-u', 'DISPLAY', '-u', 'WAYLAND_DISPLAY', '-u', 'XAUTHORITY',
+         'PATH=/nonexistent',
+         '/usr/bin/python3', str(HOWDY_COMPARE), user],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
