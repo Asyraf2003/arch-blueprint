@@ -11,5 +11,6 @@ EnvironmentFile=/home/asyraf/.config/arch-blueprint/vaultwarden/backup.env
 ExecStart=/usr/bin/python3 /usr/local/libexec/arch-blueprint-vaultwarden-backup
 Restart=on-failure
 RestartSec=120
+SuccessExitStatus=SIGTERM
 TimeoutStartSec=infinity
 UMask=0077
