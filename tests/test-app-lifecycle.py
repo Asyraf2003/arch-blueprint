@@ -93,10 +93,28 @@ class CanonicalContractTests(unittest.TestCase):
     def test_autostart_disables_remmina_and_thunar_daemon(self):
         remmina = (REPO / 'desired/host/zenbook/home/.config/autostart/remmina-applet.desktop').read_text()
         self.assertIn('Hidden=true', remmina)
+        for name in ('blueman.desktop', 'print-applet.desktop', 'geoclue-demo-agent.desktop', 'touchegg.desktop'):
+            entry = (REPO / 'desired/host/zenbook/home/.config/autostart' / name).read_text()
+            self.assertIn('Hidden=true', entry, name)
         shared = (REPO / 'desired/host/zenbook/openbox/autostart-shared').read_text()
         self.assertNotIn('thunar --daemon', shared)
         usr_shared = (REPO / 'desired/host/zenbook/usr-local/libexec/arch-blueprint-openbox-shared').read_text()
         self.assertEqual(shared, usr_shared)
+        reconcile = (REPO / 'desired/host/zenbook/reconcile.sh').read_text()
+        self.assertNotIn('clamav-freshclam.service', reconcile)
+        self.assertNotIn('cups.socket', reconcile)
+        sys_units = json.loads((REPO / 'desired/host/zenbook/maintenance/system-enabled-units.json').read_text())
+        self.assertNotIn('clamav-freshclam.service', sys_units)
+        self.assertNotIn('cups.socket', sys_units)
+
+    def test_claude_desktop_and_alt_f4_contracts(self):
+        claude = (REPO / 'desired/host/zenbook/home/.local/share/applications/com.anthropic.Claude.desktop').read_text()
+        exec_lines = [line for line in claude.splitlines() if line.startswith('Exec=')]
+        self.assertGreaterEqual(len(exec_lines), 5)
+        for line in exec_lines:
+            self.assertIn('/home/asyraf/bin/app-lifecycle claude /usr/bin/claude-desktop', line)
+        rc = (REPO / 'desired/host/zenbook/openbox/rc.xml').read_text()
+        self.assertRegex(rc, r'<keybind key="A-F4">\s*<action name="Close"/>\s*</keybind>')
 
     def test_secure_launch_integrates_with_app_lifecycle_after_auth(self):
         text = (BIN / 'secure-launch').read_text()
@@ -250,6 +268,61 @@ class AppLifecycleBehaviorTests(unittest.TestCase):
                     self.mod.stop_slice('traycer')
 
             self.assertEqual(calls, ['app-traycer-desktop-200.scope', 'app-traycer.slice', 'svc:traycer'])
+
+    def test_nested_escaped_scope_discovered_and_own_slice_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cg_base = root / 'app.slice'
+            own_scope = cg_base / 'app-claude.slice/app-claude-1_1.scope'
+            nested_esc = cg_base / 'app-com.anthropic.Claude.slice/app-com.anthropic.Claude-555.scope'
+            own_scope.mkdir(parents=True)
+            nested_esc.mkdir(parents=True)
+            (own_scope / 'cgroup.procs').write_text('556\n')
+            (nested_esc / 'cgroup.procs').write_text('555\n')
+
+            with patch.object(self.mod, 'cgroup_app_slice_base', return_value=cg_base), \
+                 patch.object(self.mod, 'cgroup_slice_dir', return_value=cg_base / 'app-claude.slice'), \
+                 patch.object(self.mod, '_ppid', return_value=555), \
+                 patch.object(self.mod, '_pid_has_scope_env', return_value=False):
+                found = self.mod.escaped_scopes('claude')
+            self.assertEqual(found, {'app-com.anthropic.Claude-555.scope': {555}})
+
+    def test_stop_unit_graceful_sends_sigterm_then_sigkill_only_after_timeout(self):
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append(list(cmd))
+            if len(calls) == 1:
+                raise subprocess.TimeoutExpired(cmd, kw.get('timeout', 12))
+            return subprocess.CompletedProcess(cmd, 0, stdout='', stderr='')
+
+        with patch.object(self.mod.subprocess, 'run', side_effect=fake_run):
+            self.mod._stop_unit_graceful('app-com.anthropic.Claude-999.scope', timeout_sec=12)
+
+        self.assertEqual(calls, [
+            ['systemctl', '--user', 'stop', 'app-com.anthropic.Claude-999.scope'],
+            ['systemctl', '--user', 'kill', '-s', 'SIGKILL', 'app-com.anthropic.Claude-999.scope'],
+            ['systemctl', '--user', 'stop', 'app-com.anthropic.Claude-999.scope'],
+        ])
+
+    def test_stop_slice_escalates_sigkill_when_pids_remain_after_wait(self):
+        killed = []
+        clock = {'t': 0.0}
+
+        def fake_sleep(sec):
+            clock['t'] += 10.0
+
+        with patch.object(self.mod, 'escaped_scopes', return_value={'app-com.anthropic.Claude-999.scope': {999}}), \
+             patch.object(self.mod, '_stop_unit_graceful'), \
+             patch.object(self.mod, '_force_kill_unit', side_effect=killed.append), \
+             patch.object(self.mod, 'slice_state', return_value='active'), \
+             patch.object(self.mod, 'all_scope_pids', return_value={999}), \
+             patch.object(self.mod, 'stop_app_services'), \
+             patch.object(self.mod.time, 'monotonic', side_effect=lambda: clock['t']), \
+             patch.object(self.mod.time, 'sleep', side_effect=fake_sleep):
+            self.mod.stop_slice('claude')
+
+        self.assertEqual(killed, ['app-com.anthropic.Claude-999.scope', 'app-claude.slice'])
 
     def test_traycer_stop_stops_and_disables_host_service(self):
         calls = []
