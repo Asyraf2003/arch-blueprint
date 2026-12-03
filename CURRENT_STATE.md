@@ -210,8 +210,14 @@ successfully, one file per commit with the required author/co-author.
   core-X11 fallback), `dunst` pause/restore, Howdy `compare.py` face scan on
   wake (avoiding `pam_faillock` pollution) and `pamtester system-auth` password
   fallback. Also locks automatically when Xorg DPMS turns the display off
-  during idle (following `bat` `OFF_MINUTES`, e.g. 3 min), waking to Howdy face
-  scan + masked `*` password fallback when display wakes. Proof: 13 focused
+  during idle (following `bat` `OFF_MINUTES`, e.g. 3 min), keeping the display
+  physically off (`DPMSForceLevel(DPMSModeOff)`) and running silent face scan
+  on a pure-black `#000000` cover with invisible cursor before ever launching
+  Alacritty; Alacritty appears only on face failure and scrolls retries
+  line-by-line (`Authentication failed.` -> next prompt). `secure-launch` also
+  prefers Howdy `compare.py` directly before `browser-auth` fallback so missed
+  face scans no longer fall through `system-auth` with `/dev/null` and trigger
+  `pam_faillock` lockouts. Proof: 13 focused
   auth/lock/Xvfb cases (`tests/test-auth-lock-ui.py`),
   40 guest, 14 lifecycle, 22 CLI, 19 publication, 64 OLED, and 48-event native
   Copilot proof PASS; live `blueprint-lock.service` active with `LOCK_INHIBITOR=HELD`
