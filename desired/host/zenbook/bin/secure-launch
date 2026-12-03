@@ -52,8 +52,21 @@ if [[ "$app" != "_prompt" && $(id -un) == guest ]]; then
 fi
 
 # Face first. IR is root-only; elevate authentication, never the application.
-# The existing canonical NOPASSWD policy permits this exact native subprocess.
-if [[ "$app" != "_prompt" ]] && /usr/bin/sudo -n /usr/bin/pamtester browser-auth "$USER" authenticate </dev/null >/dev/null 2>&1; then
+# Prefer Howdy compare.py directly so a missed face scan does not fall through
+# browser-auth -> system-auth with /dev/null and trip pam_faillock lockout.
+# Keep pamtester browser-auth as fallback when compare.py is absent.
+face_auth() {
+  if [[ -f /usr/lib/howdy/compare.py ]]; then
+    if [[ -r /etc/howdy/config.ini ]] && grep -qiE '^[[:space:]]*disabled[[:space:]]*=[[:space:]]*true' /etc/howdy/config.ini; then
+      return 1
+    fi
+    /usr/bin/sudo -n /usr/bin/python3 /usr/lib/howdy/compare.py "$USER" </dev/null >/dev/null 2>&1
+    return $?
+  fi
+  /usr/bin/sudo -n /usr/bin/pamtester browser-auth "$USER" authenticate </dev/null >/dev/null 2>&1
+}
+
+if [[ "$app" != "_prompt" ]] && face_auth; then
   launch_target
 fi
 
