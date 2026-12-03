@@ -192,6 +192,27 @@ successfully, one file per commit with the required author/co-author.
   restart supervision preserve standalone Copilot/Super+Copilot and normal
   Super. Native private-display48-action proof and real G OFF/ON proof are valid.
   Use physical labels in helpme; absent UM3406 media keys remain omitted.
+- **Fullscreen Alacritty auth/Copilot UI & sleep/resume lock (3 December):**
+  `secure-launch` now replaces its centered `rofi` fallback with fullscreen
+  Alacritty (default `alacritty.toml` font/colors/style, `Face not recognized.
+  Enter password: ` with `*` masking) while preserving Howdy-first
+  `browser-auth`, operator `$USER` `system-auth` verification (`root` account
+  is locked `L`), guest bypass, non-empty nonce verification (immune to
+  Alacritty exit-0), and `app-lifecycle` routing. Copilot single-tap picker
+  (`copilot-mode-watch` + `ai-launcher` + Openbox `rc.xml`) now runs in
+  fullscreen Alacritty with default font/style, concise Linux-style header
+  (`Select AI application:`) and only the 4-item keyboard list (no usage guide
+  footer), suppressing triggers while screen-locked. Added native `zenbook-lock`
+  + `blueprint-lock.service` (auto-started by Openbox `autostart`, registered
+  in `manage.py`) using `systemd-logind` `PrepareForSleep` + `delay` sleep
+  inhibitor, X11 `override_redirect` fullscreen cover with active
+  keyboard/pointer grabs, embedded Alacritty renderer (masked `*` prompt with
+  core-X11 fallback), `dunst` pause/restore, Howdy `compare.py` face scan on
+  wake (avoiding `pam_faillock` pollution) and `pamtester system-auth` password
+  fallback. Proof: 12 focused auth/lock/Xvfb cases (`tests/test-auth-lock-ui.py`),
+  40 guest, 14 lifecycle, 22 CLI, 19 publication, 64 OLED, and 48-event native
+  Copilot proof PASS; live `blueprint-lock.service` active with `LOCK_INHIBITOR=HELD`
+  and `FACE_AUTH=READY`. Physical suspend/resume cycle awaits operator observation.
 - **Super + Copilot camera startup restored (22 November):** the live journal
   confirmed the shortcut reached `pc`, which rolled back because OpenCV 5.1.0
   lacked the classic DNN engine. The live-linked `zenbook-camera` now selects
