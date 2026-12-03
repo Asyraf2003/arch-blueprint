@@ -117,7 +117,7 @@ Riwayat evidence, batasan jaringan Android, dan pengujian KDE Connect/`Copilot +
 | `maria help` | `maria start/stop/restart` mengontrol MariaDB/PHP-FPM/Nginx dengan sudo. `stackstatus` membaca seluruh stack; `status/phpstatus/nginxstatus` membaca komponen. Tidak menghapus database. |
 | `sai help` | Workflow Git pada konteks script: `sai pull`, `sai push [pesan]`. Baca target/aturan pada help sebelum publikasi. |
 | `secure-launch help` | Membuka aplikasi yang didaftarkan melalui launcher autentikasi native (Howdy wajah lalu fallback password di Alacritty fullscreen). |
-| `zenbook-lock help` | Kunci layar otomatis setelah sleep/resume (`daemon`), kunci manual (`now`), atau cek status (`status`) dengan scan wajah Howdy dan fallback password di Alacritty fullscreen. |
+| `zenbook-lock help` | Kunci layar otomatis saat layar mati idle (DPMS) dan sleep/resume (`daemon`), kunci manual (`now`), atau cek status (`status`) dengan scan wajah Howdy dan fallback password bermasking `*` di Alacritty fullscreen. |
 | `ai-launcher help` | Pemilih aplikasi AI di Alacritty fullscreen dengan panah/Enter; Esc membatalkan. Tidak mengubah login. |
 | `nvim-help` | Menampilkan panduan keyboard dan workflow Neovim. |
 
