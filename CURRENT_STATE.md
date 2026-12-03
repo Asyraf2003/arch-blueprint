@@ -217,7 +217,9 @@ successfully, one file per commit with the required author/co-author.
   line-by-line (`Authentication failed.` -> next prompt). `secure-launch` also
   prefers Howdy `compare.py` directly before `browser-auth` fallback so missed
   face scans no longer fall through `system-auth` with `/dev/null` and trigger
-  `pam_faillock` lockouts. Proof: 13 focused
+  `pam_faillock` lockouts, and both invoke `compare.py` with `DISPLAY`/
+  `WAYLAND_DISPLAY`/`XAUTHORITY` unset and `PATH=/nonexistent` so `howdy-gtk`
+  never spawns its floating hat-logo auth popup. Proof: 14 focused
   auth/lock/Xvfb cases (`tests/test-auth-lock-ui.py`),
   40 guest, 14 lifecycle, 22 CLI, 19 publication, 64 OLED, and 48-event native
   Copilot proof PASS; live `blueprint-lock.service` active with `LOCK_INHIBITOR=HELD`
