@@ -59,7 +59,8 @@ GUIDES = {
     'JARINGAN': ('wifi help', 'bt help', 'hotspot help', 'vpn help'),
     'SINKRONISASI DAN BACKUP': ('ds help', 'pc vault status', 'pc help'),
     'LAYAR DAN DAYA': ('bat help', 'epp help', 'vram help', 'light help', 'layar help',
-                       'oled help', 'baca help', 'fokus help', 'kbd help', 'malam help', 'wp help'),
+                       'oled help', 'baca help', 'fokus help', 'kbd help', 'malam help',
+                       'wp help', 'zenbook-lock help'),
     'HP DAN FILE': ('hp help', 'cast help', 'kirim help', 'terima help', 'ocr help'),
     'DEVELOPER DAN APLIKASI': ('maria help', 'sai help', 'secure-launch help', 'ai-launcher help', 'nvim-help'),
 }
