@@ -73,18 +73,12 @@ sudo install -Dm755 "$source_dir/backup-changes.py" /usr/local/libexec/arch-blue
 for unit in vaultwarden-backup.service vaultwarden-backup.path vaultwarden-backup-check.timer; do
     sudo install -Dm644 "$source_dir/$unit" "/etc/systemd/system/$unit"
 done
-# Keep the existing PC mode's backup switch attached to the new native path owner.
+# Install the PC controller; Vault backup watcher stays independent of PC mode.
 install -Dm755 "$blueprint/desired/host/zenbook/bin/pc" "$HOME/bin/pc"
 sudo systemctl daemon-reload
 if systemctl cat vaultwarden-backup.timer >/dev/null 2>&1; then
     sudo systemctl disable --now vaultwarden-backup.timer
 fi
-mode=ai
-if [[ -f "$HOME/.config/arch-blueprint/pc-mode" ]]; then mode=$(cat "$HOME/.config/arch-blueprint/pc-mode"); fi
-case "$mode" in
-    ai) sudo systemctl enable --now vaultwarden-backup.path
-        sudo systemctl start vaultwarden-backup-check.timer ;;
-    off|default) sudo systemctl disable --now vaultwarden-backup.path ;;
-    *) echo 'Invalid PC mode; automatic owner not activated.' >&2; exit 1 ;;
-esac
+sudo systemctl enable --now vaultwarden-backup.path
+sudo systemctl start vaultwarden-backup-check.timer
 printf 'VAULT_BACKUP_MODE=ON_CHANGE; BATCH=120s; ENCRYPT_BEFORE_GITHUB=yes\nROLLBACK=%s\n' "$backup"
