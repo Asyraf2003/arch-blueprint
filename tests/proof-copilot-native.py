@@ -51,7 +51,8 @@ try:
     recorder=temp/'record.py'
     recorder.write_text('import json,os,sys\nwith open(os.environ["COPILOT_PROOF_EVENTS"],"a") as f:f.write(json.dumps(sys.argv[1:])+"\\n")\n')
     (binary/'pc').write_text('#!/usr/bin/python3\nimport os\nwith open(os.environ["COPILOT_PROOF_EVENTS"],"a") as f:f.write(\'["pc"]\\n\')\nprint("PC_SHORTCUT_MODE=off")\n')
-    (binary/'alacritty').write_text('#!/usr/bin/python3\nimport os\nwith open(os.environ["COPILOT_PROOF_EVENTS"],"a") as f:f.write(\'["launcher"]\\n\')\n')
+    (binary/'alacritty').write_text('#!/usr/bin/python3\nimport os,sys\nassert \'window.startup_mode="Fullscreen"\' in sys.argv, sys.argv\nwith open(os.environ["COPILOT_PROOF_EVENTS"],"a") as f:f.write(\'["launcher"]\\n\')\n')
+    (binary/'zenbook-shortcut').write_text('#!/usr/bin/python3\nimport subprocess,sys\nassert sys.argv[1]=="_exec", sys.argv\nraise SystemExit(subprocess.run(sys.argv[2:]).returncode)\n')
     (binary/'notify-send').write_text('#!/bin/sh\nexit 0\n')
     (binary/'ai-launcher').write_text('#!/bin/sh\nexit 0\n')
     for p in binary.iterdir():p.chmod(0o755)
