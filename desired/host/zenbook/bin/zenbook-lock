@@ -13,7 +13,7 @@ face via Howdy on wake and prompts for the operator's PAM password on fallback.
 import sys as _help_sys
 if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
     print('zenbook-lock [daemon|now|status|--available]\n'
-          'Kunci layar otomatis saat sleep/resume dengan scan wajah Howdy dan fallback password di Alacritty fullscreen.\n'
+          'Kunci layar otomatis saat layar mati idle (DPMS) dan sleep/resume dengan scan wajah Howdy + fallback password di Alacritty fullscreen.\n'
           'now: kunci layar sekarang; status: status daemon dan kunci; daemon: layanan latar sesi Openbox.')
     raise SystemExit(0)
 
@@ -74,6 +74,8 @@ XK_Tab = 0xff09
 XK_Return = 0xff0d
 XK_Escape = 0xff1b
 XK_KP_Enter = 0xff8d
+
+DPMSModeOn = 0
 
 
 class XSetWindowAttributes(C.Structure):
@@ -336,6 +338,44 @@ def restore_dunst(was_paused):
                        stderr=subprocess.DEVNULL, timeout=2, check=False)
     except (OSError, subprocess.SubprocessError):
         pass
+
+
+class DPMSState:
+    """Query Xorg DPMS power level (standby/suspend/off vs on) via libXext."""
+
+    def __init__(self, dpy=None):
+        self.xlib = C.CDLL('libX11.so.6')
+        self.xext = C.CDLL('libXext.so.6')
+        self.xlib.XOpenDisplay.argtypes = [C.c_char_p]
+        self.xlib.XOpenDisplay.restype = C.c_void_p
+        self.xlib.XCloseDisplay.argtypes = [C.c_void_p]
+        self.xext.DPMSQueryExtension.argtypes = [C.c_void_p, C.POINTER(C.c_int), C.POINTER(C.c_int)]
+        self.xext.DPMSQueryExtension.restype = C.c_int
+        self.xext.DPMSCapable.argtypes = [C.c_void_p]
+        self.xext.DPMSCapable.restype = C.c_int
+        self.xext.DPMSInfo.argtypes = [C.c_void_p, C.POINTER(C.c_ushort), C.POINTER(C.c_ubyte)]
+        self.xext.DPMSInfo.restype = C.c_int
+        self._owned = (dpy is None)
+        self.dpy = dpy if dpy is not None else self.xlib.XOpenDisplay(None)
+        self.available = False
+        if self.dpy:
+            ev, err = C.c_int(), C.c_int()
+            if self.xext.DPMSQueryExtension(self.dpy, C.byref(ev), C.byref(err)) and self.xext.DPMSCapable(self.dpy):
+                self.available = True
+
+    def is_screen_off(self):
+        if not self.available or not self.dpy:
+            return False
+        level = C.c_ushort(0)
+        enabled = C.c_ubyte(0)
+        if self.xext.DPMSInfo(self.dpy, C.byref(level), C.byref(enabled)):
+            return bool(enabled.value) and level.value != DPMSModeOn
+        return False
+
+    def close(self):
+        if self._owned and self.dpy:
+            self.xlib.XCloseDisplay(self.dpy)
+            self.dpy = None
 
 
 class X11LockWindow:
@@ -657,14 +697,26 @@ def run_lock(mode='manual', ready_fd=None):
         except OSError:
             pass
 
+    def handle_sleep(_signum, _frame):
+        try:
+            os.write(wake_w, b'S')
+        except OSError:
+            pass
+
     prev_usr1 = signal.signal(signal.SIGUSR1, handle_resume)
+    prev_usr2 = signal.signal(signal.SIGUSR2, handle_sleep)
 
     xwin = None
+    dpms = None
     ui = None
     scan_proc = None
     was_paused = True
     try:
         xwin = X11LockWindow()
+        try:
+            dpms = DPMSState(xwin.dpy)
+        except OSError:
+            dpms = None
         was_paused = pause_dunst()
         ui = EmbeddedAlacrittyUI(xwin)
 
@@ -681,7 +733,12 @@ def run_lock(mode='manual', ready_fd=None):
         prompt_prefix = ''
         scan_started = 0.0
         resume_ready_at = 0.0
-        state = 'SLEEPING' if mode == 'sleep' else ('WAIT_RESUME' if mode == 'resume' else 'MANUAL_IDLE')
+        idle_arm_at = time.monotonic() + 0.3 if mode == 'idle' else 0.0
+        state = (
+            'SLEEPING' if mode == 'sleep'
+            else ('IDLE_OFF' if mode == 'idle'
+                  else ('WAIT_RESUME' if mode == 'resume' else 'MANUAL_IDLE'))
+        )
 
         def render_password_mask():
             line = PROMPT_TEXT + ('*' * len(buf))
@@ -720,7 +777,24 @@ def run_lock(mode='manual', ready_fd=None):
             resume_ready_at = time.monotonic() + RESUME_CAMERA_SETTLE
             ui.render('')
 
-        if state == 'SLEEPING':
+        def enter_sleeping():
+            nonlocal state, scan_proc
+            terminate_process_group(scan_proc)
+            scan_proc = None
+            buf.clear()
+            state = 'SLEEPING'
+            ui.render('')
+
+        def enter_idle_off():
+            nonlocal state, scan_proc, idle_arm_at
+            terminate_process_group(scan_proc)
+            scan_proc = None
+            buf.clear()
+            state = 'IDLE_OFF'
+            idle_arm_at = time.monotonic() + 0.3
+            ui.render('')
+
+        if state in ('SLEEPING', 'IDLE_OFF'):
             ui.render('')
         elif state == 'WAIT_RESUME':
             enter_wait_resume()
@@ -741,21 +815,34 @@ def run_lock(mode='manual', ready_fd=None):
                     ui.embedded_ready = True
                     ui.render(ui.last_text)
 
-            # Drain wake pipe (SIGUSR1 from daemon on PrepareForSleep(False)).
-            woke = False
+            # Drain wake/sleep pipe (SIGUSR1=resume/wake, SIGUSR2=entering sleep).
+            sig_events = bytearray()
             while True:
                 try:
                     data = os.read(wake_r, 64)
                     if not data:
                         break
-                    woke = True
+                    sig_events.extend(data)
                 except BlockingIOError:
                     break
-            if woke:
-                enter_wait_resume()
-                resume_deadline = time.monotonic() + RESUME_CAMERA_WAIT
+            if sig_events:
+                last_sig = sig_events[-1:]
+                if last_sig == b'S':
+                    enter_sleeping()
+                elif last_sig == b'R':
+                    if state == 'IDLE_OFF':
+                        enter_scan()
+                    else:
+                        enter_wait_resume()
+                        resume_deadline = time.monotonic() + RESUME_CAMERA_WAIT
 
             now = time.monotonic()
+            screen_off = dpms.is_screen_off() if dpms is not None else False
+            if state == 'IDLE_OFF' and now >= idle_arm_at and not screen_off:
+                enter_scan()
+            elif state in ('PASSWORD', 'MANUAL_IDLE') and screen_off:
+                enter_idle_off()
+
             if state == 'WAIT_RESUME':
                 if lid_closed():
                     resume_ready_at = now + RESUME_CAMERA_SETTLE
@@ -806,7 +893,7 @@ def run_lock(mode='manual', ready_fd=None):
                     keysym, text = xwin.lookup_key(ev.xkey)
                     ctrl = bool(ev.xkey.state & ControlMask)
 
-                    if state in ('SLEEPING', 'MANUAL_IDLE'):
+                    if state in ('SLEEPING', 'IDLE_OFF', 'MANUAL_IDLE'):
                         if keysym in (XK_Escape, XK_Tab):
                             enter_password(wrong=False)
                         else:
@@ -863,6 +950,7 @@ def run_lock(mode='manual', ready_fd=None):
                 pass
     finally:
         signal.signal(signal.SIGUSR1, prev_usr1)
+        signal.signal(signal.SIGUSR2, prev_usr2)
         terminate_process_group(scan_proc)
         if ui is not None:
             ui.close()
@@ -906,8 +994,13 @@ def run_daemon():
     login1 = bus.get_object('org.freedesktop.login1', '/org/freedesktop/login1')
     manager = dbus.Interface(login1, 'org.freedesktop.login1.Manager')
 
-    state = {'inhibit_fd': None, 'locker': None}
+    state = {'inhibit_fd': None, 'locker': None, 'dpms_off': False}
     loop = GLib.MainLoop()
+    try:
+        dpms = DPMSState()
+        state['dpms_off'] = dpms.is_screen_off()
+    except OSError:
+        dpms = None
 
     def release_inhibitor():
         fd = state['inhibit_fd']
@@ -956,7 +1049,14 @@ def run_daemon():
         if bool(active):
             report('LOCK_EVENT=SLEEP_START')
             try:
-                spawn_locker('sleep', wait_ready=True)
+                proc = state['locker']
+                if proc is not None and proc.poll() is None:
+                    try:
+                        os.kill(proc.pid, signal.SIGUSR2)
+                    except OSError:
+                        spawn_locker('sleep', wait_ready=True)
+                else:
+                    spawn_locker('sleep', wait_ready=True)
             finally:
                 release_inhibitor()
         else:
@@ -975,10 +1075,25 @@ def run_daemon():
         report('LOCK_EVENT=SESSION_LOCK')
         spawn_locker('manual', wait_ready=False)
 
-    def reap_locker():
+    def poll_dpms_and_reap():
         proc = state['locker']
         if proc is not None and proc.poll() is not None:
             state['locker'] = None
+        if dpms is not None and dpms.available:
+            now_off = dpms.is_screen_off()
+            prev_off = state['dpms_off']
+            state['dpms_off'] = now_off
+            if now_off and not prev_off:
+                report('LOCK_EVENT=DISPLAY_OFF')
+                spawn_locker('idle', wait_ready=False)
+            elif not now_off and prev_off:
+                report('LOCK_EVENT=DISPLAY_WAKE')
+                proc = state['locker']
+                if proc is not None and proc.poll() is None:
+                    try:
+                        os.kill(proc.pid, signal.SIGUSR1)
+                    except OSError:
+                        pass
         return True
 
     bus.add_signal_receiver(
@@ -1005,7 +1120,7 @@ def run_daemon():
         pass
 
     acquire_inhibitor()
-    GLib.timeout_add_seconds(2, reap_locker)
+    GLib.timeout_add_seconds(1, poll_dpms_and_reap)
 
     def stop_loop(*_args):
         loop.quit()
@@ -1024,6 +1139,8 @@ def run_daemon():
         loop.run()
     finally:
         release_inhibitor()
+        if dpms is not None:
+            dpms.close()
         fp.close()
     return 0
 
@@ -1067,6 +1184,8 @@ def main(argv=None):
         while i < len(args):
             if args[i] == '--sleep':
                 mode = 'sleep'
+            elif args[i] == '--idle':
+                mode = 'idle'
             elif args[i] == '--resume':
                 mode = 'resume'
             elif args[i] == '--manual':
