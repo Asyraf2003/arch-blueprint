@@ -118,6 +118,13 @@ class CanonicalAuthUITests(unittest.TestCase):
         )
         self.assertIn('desired/host/zenbook/bin/zenbook-lock', manage.maps())
 
+    def test_howdy_face_scan_suppresses_howdy_gtk_popup(self):
+        for name in ('secure-launch', 'zenbook-lock'):
+            text = (BIN / name).read_text()
+            self.assertIn('DISPLAY', text, name)
+            self.assertIn('PATH=/nonexistent', text, name)
+            self.assertIn('/usr/lib/howdy/compare.py', text, name)
+
 
 class SecureLaunchBehaviorTests(unittest.TestCase):
     def _make_stub_env(self, tmp, *, face_ok=False, alacritty_script='', pam_script=''):
