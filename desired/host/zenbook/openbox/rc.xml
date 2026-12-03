@@ -1054,6 +1054,23 @@
       <y>center</y>
     </position>
   </application>
+  <!-- Fullscreen Alacritty auth prompt and Copilot AI picker. -->
+  <application name="blueprint-auth" class="Alacritty">
+    <decor>no</decor>
+    <fullscreen>yes</fullscreen>
+    <layer>above</layer>
+    <focus>yes</focus>
+    <skip_taskbar>yes</skip_taskbar>
+    <skip_pager>yes</skip_pager>
+  </application>
+  <application name="blueprint-ai-launcher" class="Alacritty">
+    <decor>no</decor>
+    <fullscreen>yes</fullscreen>
+    <layer>above</layer>
+    <focus>yes</focus>
+    <skip_taskbar>yes</skip_taskbar>
+    <skip_pager>yes</skip_pager>
+  </application>
 </applications>
 
 </openbox_config>
