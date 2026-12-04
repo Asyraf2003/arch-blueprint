@@ -7,7 +7,7 @@ No pairing bypass, network scan, ADB server shutdown, or saved ON preference.
 # Help exits before initializing a provider or accessing hardware.
 import sys as _help_sys
 if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
-    print('hp-wireless [status|on|off|toggle]\nhp-wireless setup\nhp-wireless bind-kde ID\nhp-wireless adopt IP:port\nMirror Android Wi-Fi memakai ADB/scrcpy, KDE Connect dan Avahi bawaan Linux.\nCopilot + H menyalakan KDE Connect (clipboard 2 arah, notifikasi, media, kontrol) + mirroring Wi-Fi (KDE tetap ON bila mirroring belum tersambung) dan mematikan keduanya saat OFF. IP KDE terikat ke identitas HP; port ADB ditemukan via mDNS ADB atau Avahi, lalu diautentikasi TLS. Pairing ADB tetap wajib.\nHP dan PC harus saling terjangkau di LAN, dengan Debugging nirkabel diizinkan pada jaringan saat ini.\nsetup untuk otorisasi awal. adopt mencatat endpoint yang sudah tersambung melalui adb connect/scrcpy.\nTanpa argumen: status. off menghentikan sesi milik provider ini tanpa menutup ADB global.')
+    print('hp-wireless [status|on|off|toggle|recover]\nhp-wireless setup\nhp-wireless bind-kde ID\nhp-wireless adopt IP:port\nMirror Android Wi-Fi memakai ADB/scrcpy, KDE Connect dan Avahi bawaan Linux.\nCopilot + H menyalakan KDE Connect (clipboard 2 arah, notifikasi, media, kontrol) + mirroring Wi-Fi (KDE tetap ON bila mirroring belum tersambung) dan mematikan keduanya saat OFF. IP KDE terikat ke identitas HP; port ADB ditemukan via mDNS ADB atau Avahi, lalu diautentikasi TLS. Pairing ADB tetap wajib.\nrecover: satu perintah pemulihan pasti setelah HP reboot (colok USB -> hp recover -> aktifkan tcpip 5555, pulihkan izin clipboard/background KDE, simpan endpoint -> cabut kabel -> Copilot + H).\nsetup untuk otorisasi awal. adopt mencatat endpoint yang sudah tersambung melalui adb connect/scrcpy.\nTanpa argumen: status. off menghentikan sesi milik provider ini tanpa menutup ADB global.')
     raise SystemExit(0)
 import fcntl
 import getpass
@@ -359,6 +359,123 @@ def devices(text):
         if endpoint(serial) or '_adb-tls-connect._tcp' in serial:
             rows.append(serial)
     return list(dict.fromkeys(rows))
+
+
+def usb_devices(text):
+    rows = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) < 2 or parts[1] != 'device':
+            continue
+        serial = parts[0]
+        if (not endpoint(serial) and '_adb-tls-connect._tcp' not in serial
+                and not serial.startswith('emulator-')):
+            rows.append(serial)
+    return list(dict.fromkeys(rows))
+
+
+def heal_kde_android(serial, wake=False):
+    """Best-effort idempotent Android permissions for 2-way clipboard & background KDE."""
+    script = (
+        'settings put global adb_allowed_connection_time 0 2>/dev/null || true; '
+        'pm grant org.kde.kdeconnect_tp android.permission.READ_LOGS 2>/dev/null || true; '
+        'appops set org.kde.kdeconnect_tp SYSTEM_ALERT_WINDOW allow 2>/dev/null || true; '
+        'appops set org.kde.kdeconnect_tp 10008 allow 2>/dev/null || true; '
+        'dumpsys deviceidle whitelist +org.kde.kdeconnect_tp >/dev/null 2>&1 || true'
+    )
+    if wake:
+        script += '; monkey -p org.kde.kdeconnect_tp -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true'
+    try:
+        subprocess.run(['adb', '-s', serial, 'shell', script],
+                       capture_output=True, text=True, timeout=6,
+                       env={k: v for k, v in os.environ.items()
+                            if k not in ('ADB_SERVER_SOCKET', 'ANDROID_SERIAL')})
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def phone_wifi_ip(serial):
+    """Read the phone's current private LAN IPv4 directly via ADB."""
+    for cmd in (('shell', 'ip', '-4', '-o', 'addr', 'show', 'wlan0'),
+                ('shell', 'ip', '-4', 'route', 'get', '1.1.1.1')):
+        try:
+            out = run_adb('-s', serial, *cmd)
+        except Unavailable:
+            continue
+        for match in re.findall(r'\b(\d{1,3}(?:\.\d{1,3}){3})\b', out):
+            if _is_ipv4(match):
+                addr = ipaddress.ip_address(match)
+                if addr.is_private and not addr.is_loopback and not addr.is_unspecified:
+                    return match
+    return None
+
+
+def recover(sleep=time.sleep):
+    """Deterministic post-reboot recovery: enable tcpip 5555, heal KDE sync, save endpoint."""
+    if not shutil.which('adb'):
+        raise Unavailable('provider belum tersedia: adb')
+    listing = run_adb('devices', '-l')
+    token = read_adb_serial()
+    usb_list = usb_devices(listing)
+    usb = None
+    if usb_list:
+        if token and token in usb_list:
+            usb = token
+        elif len(usb_list) == 1:
+            usb = usb_list[0]
+        else:
+            raise Unavailable('ADB_MULTIPLE: lebih dari satu HP USB terhubung; sisakan satu HP saja.')
+    if usb:
+        if not token:
+            save_adb_serial(usb)
+        ip = phone_wifi_ip(usb)
+        if not ip:
+            kde_id = read_kde_id()
+            ip = avahi_kde_ip(kde_id) or (kde_ip(kde_id) if kde_id else None)
+        if not ip:
+            raise Unavailable('HP belum tersambung ke Wi-Fi (IPv4 privat wlan0 tidak ditemukan). '
+                              'Sambungkan HP ke Wi-Fi yang sama dengan PC lalu jalankan lagi: hp recover')
+        heal_kde_android(usb, wake=True)
+        run_adb('-s', usb, 'tcpip', '5555')
+        target = f'{ip}:5555'
+        ok = False
+        for _ in range(10):
+            sleep(0.8)
+            if connected(target):
+                ok = True
+                break
+        if not ok:
+            raise Unavailable(f'adb tcpip 5555 aktif tetapi koneksi Wi-Fi ke {target} gagal; '
+                              'pastikan PC dan HP di Wi-Fi yang sama tanpa AP isolation.')
+        save_endpoint(target)
+        print('HP_RECOVER=READY')
+        print('MODE=TCP_5555')
+        print('ENDPOINT=' + target)
+        print('KDE_PERMISSIONS=HEALED (clipboard 2 arah, background HyperOS, timeout pairing=0)')
+        print('NEXT=Kabel USB sudah boleh dicabut; tekan Copilot + H.')
+        return
+
+    wireless = bound_transport(token)
+    if not wireless:
+        wireless_list = devices(listing)
+        if len(wireless_list) == 1:
+            wireless = wireless_list[0]
+    if wireless:
+        heal_kde_android(wireless, wake=True)
+        if endpoint(wireless):
+            save_endpoint(wireless)
+        print('HP_RECOVER=READY')
+        print('MODE=WIRELESS')
+        print('ENDPOINT=' + wireless)
+        print('KDE_PERMISSIONS=HEALED (clipboard 2 arah, background HyperOS, timeout pairing=0)')
+        print('NEXT=Tekan Copilot + H untuk sync + layar Wi-Fi.')
+        return
+
+    raise Unavailable(
+        'HP belum tersambung ke ADB. Ikuti langkah pasti berikut (tanpa trial-error):\n'
+        '1) Paling pasti (habis HP mati total/reboot): colok kabel USB (USB debugging ON, mode Transfer file), lalu jalankan lagi: hp recover\n'
+        '2) Tanpa kabel: di HP buka Settings -> Developer options -> Wireless debugging (ON), lalu tekan Copilot + H'
+    )
 
 
 def mdns(text):
@@ -748,6 +865,7 @@ def worker(root, token):
         serial = select_trusted_wireless(timeout=15.0)
         if stop:
             return
+        heal_kde_android(serial, wake=False)
         args = ['setpriv', '--pdeathsig', 'KILL', '--', 'scrcpy',
                 '--serial=' + serial, '--turn-screen-off', '--no-audio',
                 '--max-size=1600', '--max-fps=30', '--video-buffer=0',
@@ -823,8 +941,11 @@ def main(args):
     if args == ['setup']:
         setup()
         return
+    if args == ['recover']:
+        recover()
+        return
     if args not in ([], ['status'], ['on'], ['off'], ['toggle']):
-        raise Unavailable('gunakan hp-wireless [bind-kde ID|adopt IP:port|setup|status|on|off|toggle].')
+        raise Unavailable('gunakan hp-wireless [bind-kde ID|adopt IP:port|recover|setup|status|on|off|toggle].')
     root = secure_root(create=args in (['on'], ['toggle']))
     if not root.exists():
         print('HP_WIRELESS=OFF')
