@@ -1,0 +1,4 @@
+add table inet arch_guest
+flush table inet arch_guest
+add chain inet arch_guest output { type filter hook output priority -10; policy accept; }
+add rule inet arch_guest output meta skuid 1001 fib daddr type local reject
