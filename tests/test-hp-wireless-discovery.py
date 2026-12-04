@@ -22,6 +22,7 @@ class WirelessDiscovery(unittest.TestCase):
                        read_kde_id=lambda:'a'*32,
                        read_adb_serial=lambda:None,
                        kde_ip=lambda _: '192.168.2.7' if reachable else None,
+                       avahi_kde_ip=lambda _: None,
                        connected=connected,run_adb=lambda *a: services,
                        avahi_mdns=lambda: [],save_endpoint=saved.append)
         return providers,attempts,saved,target
@@ -271,5 +272,17 @@ class WirelessDiscovery(unittest.TestCase):
             self.assertEqual(select(timeout=0,clock=lambda:0),serial)
         self.assertEqual(attempts,[])
         self.assertEqual(saved,[])
+
+    def test_gateway_kde_ip_uses_avahi_direct_ip_for_bound_device_port(self):
+        providers,attempts,saved,_=self.resolve('',authorized=False)
+        providers['read_endpoint']=lambda:'192.168.11.12:46507'
+        providers['kde_ip']=lambda _:'192.168.11.1'
+        providers['avahi_kde_ip']=lambda _:'192.168.11.22'
+        providers['connected']=lambda v:(attempts.append(v),v=='192.168.11.22:46507')[1]
+        with patch.dict(select.__globals__,providers):
+            self.assertEqual(select(timeout=0,clock=lambda:0),'192.168.11.22:46507')
+        self.assertEqual(attempts,['192.168.11.22:46507'])
+        self.assertEqual(saved,['192.168.11.22:46507'])
+
 
 if __name__=='__main__': unittest.main(verbosity=2)
