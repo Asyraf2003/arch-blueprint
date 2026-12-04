@@ -1,0 +1,7 @@
+#!/bin/sh
+/usr/local/libexec/arch-blueprint-openbox-shared
+systemctl --user start pipewire.socket pipewire-pulse.socket wireplumber.service
+"$HOME/bin/wp" on >"$HOME/.cache/wallpaper.log" 2>&1 &
+xset s off
+xset +dpms
+xset dpms 0 0 180
