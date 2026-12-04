@@ -380,14 +380,23 @@ def heal_kde_android(serial, wake=False):
         'settings put global adb_allowed_connection_time 0 2>/dev/null || true; '
         'pm grant org.kde.kdeconnect_tp android.permission.READ_LOGS 2>/dev/null || true; '
         'appops set org.kde.kdeconnect_tp SYSTEM_ALERT_WINDOW allow 2>/dev/null || true; '
+        'appops set org.kde.kdeconnect_tp READ_CLIPBOARD allow 2>/dev/null || true; '
+        'appops set --uid org.kde.kdeconnect_tp READ_CLIPBOARD allow 2>/dev/null || true; '
         'appops set org.kde.kdeconnect_tp 10008 allow 2>/dev/null || true; '
+        'appops set org.kde.kdeconnect_tp 10021 allow 2>/dev/null || true; '
         'dumpsys deviceidle whitelist +org.kde.kdeconnect_tp >/dev/null 2>&1 || true'
     )
     if wake:
-        script += '; monkey -p org.kde.kdeconnect_tp -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true'
+        # Force-stop before relaunching so KDE Connect's ClipboardListener
+        # re-initializes post-unlock with all permissions active after a reboot.
+        script += (
+            '; am force-stop org.kde.kdeconnect_tp 2>/dev/null || true'
+            '; sleep 1'
+            '; monkey -p org.kde.kdeconnect_tp -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true'
+        )
     try:
         subprocess.run(['adb', '-s', serial, 'shell', script],
-                       capture_output=True, text=True, timeout=6,
+                       capture_output=True, text=True, timeout=10,
                        env={k: v for k, v in os.environ.items()
                             if k not in ('ADB_SERVER_SOCKET', 'ANDROID_SERIAL')})
     except (OSError, subprocess.SubprocessError):
@@ -653,19 +662,26 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
         address = kde_ip(kde_device_id)
         if not address and clock() < deadline:
             # KDE Connect on X11/NetworkManager may still be discovering the
-            # phone after login, AP roaming or DHCP rebind. Refresh once, then
-            # wait only for the exact previously bound KDE device identity.
-            try:
-                subprocess.run(['kdeconnect-cli', '--refresh'], capture_output=True,
-                               text=True, timeout=4,
-                               env={**os.environ, 'LC_ALL': 'C.UTF-8'})
-            except (OSError, subprocess.TimeoutExpired):
-                pass
+            # phone after login, AP roaming or DHCP rebind. Also Android's
+            # LanLinkProvider discards UDP bursts received <2s after hp kde on,
+            # so retry --refresh every 3.5s within the bounded wait window.
+            def _refresh_kde():
+                try:
+                    subprocess.run(['kdeconnect-cli', '--refresh'], capture_output=True,
+                                   text=True, timeout=4,
+                                   env={**os.environ, 'LC_ALL': 'C.UTF-8'})
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+            _refresh_kde()
+            next_refresh = clock() + 3.5
             while not address and clock() < deadline:
                 remaining = deadline - clock()
                 if remaining <= 0:
                     break
                 sleep(min(.5, remaining))
+                if not address and clock() >= next_refresh and clock() < deadline:
+                    _refresh_kde()
+                    next_refresh = clock() + 3.5
                 address = kde_ip(kde_device_id)
         if not address:
             raise Unavailable('KDE_NOT_REACHABLE: POCO belum reachable melalui KDE Connect; '
@@ -869,7 +885,7 @@ def worker(root, token):
         args = ['setpriv', '--pdeathsig', 'KILL', '--', 'scrcpy',
                 '--serial=' + serial, '--turn-screen-off', '--no-audio',
                 '--max-size=1600', '--max-fps=30', '--video-buffer=0',
-                '--window-title=' + TITLE, '--no-clipboard-autosync']
+                '--window-title=' + TITLE]
         env = {k: v for k, v in os.environ.items() if k not in ('ADB_SERVER_SOCKET', 'ANDROID_SERIAL')}
         env['SDL_VIDEODRIVER'] = 'x11'
         child = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL,
