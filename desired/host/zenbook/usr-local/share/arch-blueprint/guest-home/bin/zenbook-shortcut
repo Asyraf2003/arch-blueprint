@@ -26,7 +26,7 @@ import time
 BIN = Path(__file__).resolve().parent
 LABELS = dict(kamera='Kamera AI', audio='Mic AI', mic='Mic AI', tuning='Audio AI (tuning/spatial)', teks='Teks audio',
               wallpaper='Wallpaper', bluetooth='Bluetooth', baca='Baca',
-              hp='HP USB', hotspot='Hotspot', server='Server web', malam='Night Light',
+              hp='HP (KDE + Wi-Fi)', hotspot='Hotspot', server='Dev stack', malam='Night Light',
               kbd='Keyboard AUTO', fokus='Fokus', sync='Drive Sync', vpn='VPN', pc='Mode PC')
 GROUPS = {
     'kamera': [('ai', 'kamera'), ('ai', 'bingkai'), ('ai', 'mata')],
@@ -45,13 +45,27 @@ PREFIXES = {('ai','kamera'):'AI_CAMERA', ('ai','bingkai'):'AI_FRAMING', ('ai','m
             ('kbd',):'KBD', ('malam',):'MALAM'}
 
 
+MARIA_UNITS = ('mariadb.service', 'php-fpm.service', 'nginx.service')
+DEV_SYSTEM_UNITS = (*MARIA_UNITS, 'postgresql.service')
+VAULTWARDEN_CONTAINER = 'arch-vaultwarden-vaultwarden-1'
+VAULTWARDEN_PROJECT = 'arch-vaultwarden'
+DEV_USER_UNIT_RE = re.compile(
+    r'^(?:idn-auth-(?:web|queue|vite)'
+    r'|idn-(?:erp|psb)-[0-9a-f]{16}-[a-z0-9_-]+'
+    r'|idn-psb-database-[0-9a-f]{16}'
+    r'|mustaqbal-school-web)\.service$'
+)
+
+
 class Unavailable(Exception): pass
 
 
-def call(*args, query=False, limit=None):
+def call(*args, query=False, limit=None, cwd=None):
     process = subprocess.Popen([str(x) for x in args], stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                               start_new_session=True, env={**os.environ, 'LC_ALL':'C'})
+                               start_new_session=True,
+                               cwd=str(cwd) if cwd is not None else None,
+                               env={**os.environ, 'LC_ALL':'C'})
     try:
         out,err=process.communicate(timeout=limit if limit is not None else 12 if query else None)
     except subprocess.TimeoutExpired as original:
@@ -71,11 +85,15 @@ def call(*args, query=False, limit=None):
     return out.strip()
 
 
-def notify(message):
+def notify(message, timeout_ms=None):
     try:
-        subprocess.run(['notify-send','-a','zenbook-shortcut','-t','2200',
-                        '-h','string:x-dunst-stack-tag:zenbook-feature', message],
-                       capture_output=True, timeout=2, check=False)
+        summary, _, body = message.partition('\n')
+        ms = timeout_ms if timeout_ms is not None else (4500 if body else 2200)
+        cmd = ['notify-send', '-a', 'zenbook-shortcut', '-t', str(ms),
+               '-h', 'string:x-dunst-stack-tag:zenbook-feature', summary]
+        if body:
+            cmd.append(body)
+        subprocess.run(cmd, capture_output=True, timeout=2, check=False)
     except (OSError, subprocess.SubprocessError): pass
 
 
@@ -235,11 +253,235 @@ def proton_connected():
     if len(values)!=1: raise Unavailable('status helper VPN tidak dikenali.')
     return values[0]=='ON'
 
+
+def hp_wireless_on():
+    output=call(BIN/'hp-wireless','status',query=True)
+    values=re.findall(r'^HP_WIRELESS=(ON|OFF)$',output,re.M)
+    if len(values)!=1: raise Unavailable('status mirroring wireless tidak dikenali.')
+    return values[0]=='ON'
+
+
+def hp_kde_state():
+    output=call(BIN/'hp','kde','status',query=True)
+    values=re.findall(r'^KDE_BACKGROUND=(ON|OFF|NOT_RUNNING|UNAVAILABLE)$',output,re.M)
+    if len(values)!=1 or values[0]=='UNAVAILABLE':
+        raise Unavailable('status KDE Connect tidak dikenali.')
+    return values[0]
+
+
+def dev_user_units():
+    output=call('systemctl','--user','list-units','--type=service',
+                '--state=active,activating,reloading','--no-legend','--no-pager',query=True)
+    found=[]
+    for line in output.splitlines():
+        parts=line.split()
+        if parts and DEV_USER_UNIT_RE.fullmatch(parts[0]):
+            found.append(parts[0])
+    return sorted(set(found))
+
+
+def is_vaultwarden_container(name, project):
+    return (name==VAULTWARDEN_CONTAINER or project==VAULTWARDEN_PROJECT
+            or 'vaultwarden' in name.lower() or 'vaultwarden' in project.lower())
+
+
+def dev_running_containers():
+    if not units(('docker.service',)):
+        return []
+    output=call('sudo','-n','docker','ps','--format',
+                '{{.Names}}\t{{.Label "com.docker.compose.project"}}',query=True)
+    containers=[]
+    for line in output.splitlines():
+        if not line.strip(): continue
+        name,_,project=line.partition('\t')
+        name=name.strip(); project=project.strip()
+        if not name or is_vaultwarden_container(name, project):
+            continue
+        containers.append((name, project))
+    return containers
+
+
+def dev_stack_active():
+    return (units(DEV_SYSTEM_UNITS)
+            or bool(dev_user_units())
+            or bool(dev_running_containers()))
+
+
+def _hp_mirror_status_message(exc):
+    text = ' '.join(str(exc).splitlines()).strip()
+    match = re.search(r'\b(KDE_[A-Z0-9_]+|ADB_[A-Z0-9_]+|SETUP_REQUIRED|SAVED_ENDPOINT_UNREACHABLE)\b', text)
+    code = match.group(1) if match else ''
+    if code == 'KDE_NOT_REACHABLE':
+        return (
+            'HP belum tersambung (KDE_NOT_REACHABLE)\n'
+            'Daemon KDE ON, tapi HP belum terjangkau. Buka/refresh KDE Connect di HP; tekan Copilot+H lagi untuk OFF.'
+        )
+    if code == 'KDE_ADB_DISCOVERY_MISSING':
+        return (
+            'HP: Sync ON, Layar OFF (KDE_ADB_DISCOVERY_MISSING)\n'
+            'KDE Connect tersambung. HP belum iklan ADB mDNS — cek Wireless Debugging / IP:port di HP.'
+        )
+    if code == 'KDE_ADB_UNAVAILABLE':
+        return (
+            'HP: Sync ON, Layar OFF (KDE_ADB_UNAVAILABLE)\n'
+            'KDE Connect tersambung. Port ADB terlihat tapi autentikasi/koneksi gagal.'
+        )
+    short = text[:120] or 'mirroring tidak tersedia'
+    tag = f' ({code})' if code else ''
+    return f'HP: Sync ON, Layar OFF{tag}\nKDE Connect tersambung. {short}'
+
+
+def toggle_hp():
+    # Copilot+H is the single switch for phone features:
+    # ON = KDE Connect daemon (2-way clipboard, notifications, media/device control)
+    #      + best-effort Wi-Fi screen mirroring (KDE stays ON if mirroring is unavailable).
+    # OFF = both stopped and masked (no XDG/D-Bus auto-start; pairing preserved).
+    target_on=not (hp_wireless_on() or hp_kde_state()=='ON')
+    if not target_on:
+        errors=[]
+        for cmd in ((BIN/'hp-wireless','off'), (BIN/'hp','kde','off')):
+            try: call(*cmd,limit=20)
+            except (Unavailable,OSError,subprocess.SubprocessError) as exc: errors.append(str(exc))
+        if errors: raise Unavailable('; '.join(errors))
+        if hp_wireless_on() or hp_kde_state()!='OFF':
+            raise Unavailable('HP OFF belum terverifikasi (mirroring atau mask KDE masih aktif).')
+        message='HP OFF\nKDE Connect dan layar Wi-Fi dimatikan.'
+        print(message); notify(message)
+        return
+    call(BIN/'hp','kde','on',limit=20)
+    if hp_kde_state()!='ON':
+        raise Unavailable('KDE Connect belum aktif setelah hp kde on.')
+    try:
+        result=call(BIN/'hp-wireless','on',limit=45)
+        if not re.fullmatch(r'HP_WIRELESS=ON',result) or not hp_wireless_on():
+            raise Unavailable('hasil aktivasi mirroring wireless tidak dikenali.')
+    except (Unavailable,OSError,subprocess.SubprocessError) as exc:
+        if hp_kde_state()!='ON':
+            raise Unavailable(f'{exc}; KDE Connect juga tidak aktif.') from exc
+        detail=' '.join(str(exc).splitlines()).strip()[:200]
+        syslog.syslog(syslog.LOG_WARNING, f'shortcut=hp KDE_ON_MIRROR_UNAVAILABLE {detail}')
+        message=_hp_mirror_status_message(exc)
+        print(message); notify(message)
+        return
+    if hp_kde_state()!='ON':
+        raise Unavailable('status HP ON belum terverifikasi setelah aktivasi.')
+    message='HP ON: Tersambung penuh\nKDE Connect (clipboard/notif/media/kontrol) + layar Wi-Fi aktif.'
+    print(message); notify(message)
+
+
+def stop_idn_session(unit):
+    idn_cli=Path.home()/'.local/bin/idn'
+    if re.fullmatch(r'idn-(?:erp|psb)-[0-9a-f]{16}-web\.service',unit) and idn_cli.is_file() and os.access(idn_cli,os.X_OK):
+        workdir=call('systemctl','--user','show',unit,'--property=WorkingDirectory','--value',query=True)
+        if workdir and Path(workdir).is_dir():
+            call(idn_cli,'off',cwd=workdir,limit=45)
+            return
+    call('systemctl','--user','stop',unit,limit=20)
+
+
+def toggle_server():
+    # Copilot+S is the single switch for local dev stack:
+    # ON = MariaDB/PHP-FPM/Nginx (via maria start) + PostgreSQL.
+    # OFF = stop dev app units, non-Vaultwarden dev containers (docker stop, never down),
+    #       MariaDB/PHP-FPM/Nginx (via maria stop), and auth + PostgreSQL (via auth off
+    #       preserving its active-client guard). Docker daemon and Vaultwarden stay up.
+    if not dev_stack_active():
+        call(BIN/'maria','start',limit=30)
+        call('sudo','-n','systemctl','start','postgresql.service',limit=30)
+        for unit in DEV_SYSTEM_UNITS:
+            if not units((unit,)):
+                raise Unavailable('dev stack belum aktif sepenuhnya: '+unit)
+        message='Dev stack ON (MariaDB/PHP/Nginx + PostgreSQL)'
+        print(message); notify(message)
+        return
+
+    errors=[]
+    active_user_units=dev_user_units()
+    running_containers=dev_running_containers()
+
+    # 1. Stop project app sessions first so DB clients disconnect before auth off.
+    school_script=Path.home()/'bin/project/school'
+    school_active=('mustaqbal-school-web.service' in active_user_units
+                   or any(proj=='mustaqbal-school-local' for _,proj in running_containers))
+    if school_active:
+        try:
+            if school_script.is_file() and os.access(school_script,os.X_OK):
+                call(school_script,'off',limit=45)
+            elif 'mustaqbal-school-web.service' in active_user_units:
+                call('systemctl','--user','stop','mustaqbal-school-web.service',limit=20)
+        except (Unavailable,OSError,subprocess.SubprocessError) as exc:
+            errors.append('school: '+str(exc))
+
+    for unit in active_user_units:
+        if unit.startswith('idn-auth-') or unit=='mustaqbal-school-web.service':
+            continue
+        try: stop_idn_session(unit)
+        except (Unavailable,OSError,subprocess.SubprocessError) as exc:
+            errors.append(unit+': '+str(exc))
+
+    # 2. Stop remaining non-auth dev Docker containers explicitly with `docker stop`
+    #    (never `down`/`rm`), including restart=unless-stopped dev containers.
+    #    Docker daemon and arch-vaultwarden-vaultwarden-1 stay untouched.
+    try:
+        non_auth_containers=[name for name,proj in dev_running_containers() if proj!='idn-auth-mvp']
+        if non_auth_containers:
+            call('sudo','-n','docker','stop',*non_auth_containers,limit=60)
+    except (Unavailable,OSError,subprocess.SubprocessError) as exc:
+        errors.append('docker stop: '+str(exc))
+
+    # 3. Stop MariaDB/PHP-FPM/Nginx via existing maria script.
+    if units(MARIA_UNITS):
+        try: call(BIN/'maria','stop',limit=30)
+        except (Unavailable,OSError,subprocess.SubprocessError) as exc:
+            errors.append('maria: '+str(exc))
+
+    # 4. Stop auth units/containers and PostgreSQL via existing ~/bin/auth off
+    #    (preserves pg_clients_present guard without duplicating its logic).
+    auth_needed=(units(('postgresql.service',))
+                 or any(u.startswith('idn-auth-') for u in active_user_units)
+                 or any(proj=='idn-auth-mvp' for _,proj in running_containers))
+    pg_guarded=False
+    if auth_needed:
+        auth_script=Path.home()/'bin/auth'
+        auth_root=Path.home()/'projects/idn/idn-one-erp-auth-mvp'
+        if not (auth_script.is_file() and os.access(auth_script,os.X_OK) and auth_root.is_dir()):
+            errors.append('auth tidak ditemukan; PostgreSQL tidak dihentikan tanpa guard client')
+        else:
+            try:
+                call(auth_script,'off',cwd=auth_root,limit=45)
+            except (Unavailable,OSError,subprocess.SubprocessError) as exc:
+                text=str(exc)
+                if 'koneksi client' in text.lower() or 'tidak dihentikan' in text.lower():
+                    pg_guarded=True
+                else:
+                    errors.append('auth: '+text)
+
+    # 5. Final sweep for any remaining non-Vaultwarden dev containers.
+    try:
+        leftover_containers=[name for name,_ in dev_running_containers()]
+        if leftover_containers:
+            call('sudo','-n','docker','stop',*leftover_containers,limit=60)
+    except (Unavailable,OSError,subprocess.SubprocessError) as exc:
+        errors.append('docker stop: '+str(exc))
+
+    if errors:
+        raise Unavailable('; '.join(errors))
+    if pg_guarded:
+        if units(MARIA_UNITS) or dev_user_units() or dev_running_containers():
+            raise Unavailable('sebagian dev stack belum berhenti; PostgreSQL juga masih punya client.')
+        raise Unavailable('Dev stack lain OFF; PostgreSQL tetap aktif karena masih ada koneksi client (guard auth).')
+    if dev_stack_active():
+        raise Unavailable('dev stack belum sepenuhnya OFF; periksa service/container dev aktif.')
+    message='Dev stack OFF (Docker & Vaultwarden tetap aktif)'
+    print(message); notify(message)
+
+
 def states(domain):
     if domain=='vpn': return [proton_connected()]
+    if domain=='hp': return [hp_wireless_on(), hp_kde_state()=='ON']
     if domain=='wallpaper': return [wallpaper()]
     if domain=='bluetooth': return [bluetooth()]
-    if domain=='server': return [units(('mariadb.service','php-fpm.service','nginx.service'))]
+    if domain=='server': return [dev_stack_active()]
     # Toggle saved scheduling intent even if the last network run failed.
     # Actual job health remains visible in ds status / info pc.
     if domain=='sync': return [units(('drive-sync.timer',),True)]
@@ -253,16 +495,10 @@ def toggle(domain):
         print(message); notify(message)
         return
     if domain=='hp':
-        # Copilot+H controls Wi-Fi scrcpy; the USB-only hp CLI stays unchanged.
-        result=call(BIN/'hp-wireless','toggle',limit=45)
-        match=re.fullmatch(r'HP_WIRELESS=(ON|OFF)',result)
-        if not match:
-            raise Unavailable('hasil toggle mirroring wireless tidak dikenali.')
-        check=call(BIN/'hp-wireless','status',query=True)
-        if check.strip() != result:
-            raise Unavailable('status mirroring wireless berbeda setelah toggle.')
-        message='Layar HP '+match[1]+' (Wi-Fi)'
-        print(message); notify(message)
+        toggle_hp()
+        return
+    if domain=='server':
+        toggle_server()
         return
     if domain=='vpn':
         result=call(BIN/'vpn','toggle',limit=140)
