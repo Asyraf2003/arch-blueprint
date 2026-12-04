@@ -370,6 +370,32 @@ def mdns(text):
     return list(dict.fromkeys(records))
 
 
+def avahi_kde_ip(device_id):
+    """Best-effort direct LAN IPv4 for a KDE-verified device ID via Avahi.
+
+    Some routers/APs report the gateway IP in kdeconnect-cli while Avahi sees
+    the phone's direct LAN IPv4 for the exact bound KDE device_id. Never used
+    to bypass kde_ip() reachability or ADB TLS authentication.
+    """
+    if not device_id or not shutil.which('avahi-browse'):
+        return None
+    try:
+        result = subprocess.run(
+            ['avahi-browse', '-r', '-p', '-t', '_kdeconnect._udp'],
+            capture_output=True, text=True, timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode:
+        return None
+    for line in result.stdout.splitlines():
+        parts = line.split(';')
+        if (len(parts) >= 9 and parts[0] == '=' and parts[2] == 'IPv4'
+                and parts[4] == '_kdeconnect._udp' and parts[3] == device_id
+                and ipv4(parts[7])):
+            return parts[7]
+    return None
+
+
 def avahi_mdns():
     """Discover Android's TLS connection port using independent Avahi mDNS.
 
@@ -531,12 +557,15 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
         if bound:
             return bound
         port = configured.rsplit(':', 1)[1] if configured else '5555'
-        candidate = address + ':' + port
-        if connected(candidate):
-            if candidate != configured:
-                save_endpoint(candidate)
-            return candidate
-        attempted.add(candidate)
+        direct_ip = avahi_kde_ip(kde_device_id)
+        candidate_ips = list(dict.fromkeys(ip for ip in (direct_ip, address) if ip))
+        candidates = [ip + ':' + port for ip in candidate_ips]
+        for candidate in candidates:
+            if connected(candidate):
+                if candidate != configured:
+                    save_endpoint(candidate)
+                return candidate
+            attempted.add(candidate)
         # Android TLS debugging can change its connection port with the Wi-Fi
         # network. Resolve only the bound KDE identity's current IP through the
         # native ADB mDNS provider; ADB still enforces the existing pairing.
@@ -551,7 +580,7 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
         avahi_failure = None
         adb_mdns_failure = None
         discovered_ports = {}  # Insertion-ordered endpoints; fresh advertisements first.
-        retry_after = {candidate: clock() + .8}
+        retry_after = {cand: clock() + .8 for cand in candidates}
         while True:
             try:
                 visible = mdns(run_adb('mdns', 'services'))
@@ -573,7 +602,7 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
                 if token and serial:
                     if serial != token:
                         continue
-                elif target.rsplit(':', 1)[0] != address:
+                elif target.rsplit(':', 1)[0] not in candidate_ips:
                     continue
                 fresh_targets[target] = None
             if fresh_targets:
@@ -594,12 +623,14 @@ def select_trusted_wireless(timeout=5.0, sleep=time.sleep, clock=time.monotonic)
             # When no current TLS service was ever discovered, retry only the
             # last previously authorized port on this KDE-verified IP. ADB
             # still authenticates it; no scanning or new pairing occurs.
-            if not discovered_target and clock() >= retry_after[candidate]:
-                if connected(candidate):
-                    if candidate != configured:
-                        save_endpoint(candidate)
-                    return candidate
-                retry_after[candidate] = clock() + .8
+            if not discovered_target:
+                for cand in candidates:
+                    if clock() >= retry_after[cand]:
+                        if connected(cand):
+                            if cand != configured:
+                                save_endpoint(cand)
+                            return cand
+                        retry_after[cand] = clock() + .8
             remaining = deadline - clock()
             if remaining <= 0:
                 break
