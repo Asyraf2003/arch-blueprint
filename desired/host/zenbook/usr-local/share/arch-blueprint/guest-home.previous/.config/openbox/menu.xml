@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<openbox_menu xmlns="http://openbox.org/3.4/menu">
+<menu id="root-menu" label="Guest">
+<item label="Terminal"><action name="Execute"><command>alacritty</command></action></item>
+<item label="Browser"><action name="Execute"><command>~/.local/bin/secure-launch brave</command></action></item>
+<item label="Files"><action name="Execute"><command>thunar</command></action></item>
+<item label="Logout (reset next login)"><action name="Exit"/></item>
+</menu></openbox_menu>
