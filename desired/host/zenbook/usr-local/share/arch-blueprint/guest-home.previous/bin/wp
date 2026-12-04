@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# One X11 wallpaper, rendered by feh. No long-running process.
+set -euo pipefail
+
+media="$HOME/bin/.wp"
+
+usage() {
+    cat <<'USAGE'
+Wallpaper Zenbook — tiga tampilan, seluruh gambar tanpa crop.
+  wp on     wallpaper gunung (default / mode AI)
+  wp nakal  graffiti MAD SCIENTIST
+  wp off    background hitam (mode kerja)
+  wp cycle  Nakal -> Default -> Hitam -> Nakal
+  wp        tampilkan petunjuk ini
+Mode PC tetap mengontrol wp on/off saat startup.
+USAGE
+}
+
+unavailable() {
+    printf 'UNAVAILABLE: %s\n' "$*" >&2
+    exit 1
+}
+
+(( $# <= 1 )) || { usage >&2; exit 2; }
+case "${1:-}" in
+    ''|-h|--help|help) usage; exit 0 ;;
+    on|off|nakal|cycle) mode=$1 ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+[[ -n ${DISPLAY:-} ]] || unavailable 'sesi X11 tidak tersedia; jalankan dari terminal Openbox'
+command -v feh >/dev/null 2>&1 || unavailable 'feh tidak terpasang'
+command -v xprop >/dev/null 2>&1 || unavailable 'xprop tidak tersedia untuk verify pixmap'
+
+# Private generated state for pc-health, not a saved preference/public command.
+# Serialize the setter and its receipt so simultaneous wp calls cannot mislabel.
+[[ ${XDG_RUNTIME_DIR:-} == /* ]] || unavailable 'XDG_RUNTIME_DIR tidak tersedia'
+state_root="$XDG_RUNTIME_DIR/arch-blueprint/wp"
+for dir in "$XDG_RUNTIME_DIR" "$XDG_RUNTIME_DIR/arch-blueprint" "$state_root"; do
+    [[ ! -L "$dir" ]] || unavailable 'direktori runtime berupa symlink'
+    [[ ! -e "$dir" || ( -d "$dir" && $(stat -c '%u' -- "$dir") == "$UID" ) ]] || unavailable 'pemilik runtime tidak cocok'
+done
+umask 077
+mkdir -p -- "$state_root"
+[[ ! -L "$state_root/lock" && ! -L "$state_root/last.tsv" && ! -L "$state_root/choice.tsv" ]] || unavailable 'state runtime berupa symlink'
+exec 9>"$state_root/lock"
+flock -x 9
+
+[[ $DISPLAY =~ ^:([0-9]+)(\.[0-9]+)?$ ]] || unavailable 'perlu X11 lokal untuk identitas sesi'
+xdisplay=${BASH_REMATCH[1]}
+read -r xpid < "/tmp/.X$xdisplay-lock" || unavailable 'identitas X11 tidak tersedia'
+[[ $xpid =~ ^[0-9]+$ && -r /proc/$xpid/stat ]] || unavailable 'server X11 tidak terbaca'
+xstat=$(<"/proc/$xpid/stat")
+read -ra fields <<< "${xstat##*) }"
+[[ ${#fields[@]} -ge 20 && ${fields[0]} != Z ]] || unavailable 'identitas proses X11 tidak valid'
+server="$(</proc/sys/kernel/random/boot_id):$xpid:${fields[19]}"
+
+# The existing last.tsv protocol stays ON/OFF so PC health remains compatible.
+# choice.tsv records which ON artwork was rendered. Both are tied to X11 pixmap.
+if [[ $mode == cycle ]]; then
+    previous=off  # New session without an older receipt: first press selects Nakal.
+    if [[ -f "$state_root/last.tsv" ]]; then
+        IFS=$'\t' read -r last_ver last_mode last_display last_server last_pix last_extra < "$state_root/last.tsv" \
+            || unavailable 'wallpaper receipt tidak dapat dibaca'
+        [[ "$last_ver" == 1 && "$last_mode" =~ ^(ON|OFF)$ && "$last_display" == "$DISPLAY" \
+           && "$last_server" == "$server" && "$last_pix" =~ ^0x[0-9a-fA-F]+$ \
+           && -z "${last_extra:-}" ]] || unavailable 'wallpaper receipt tidak cocok dengan sesi; gunakan wp on/off'
+        old_props=$(LC_ALL=C timeout 3s xprop -root _XROOTPMAP_ID ESETROOT_PMAP_ID 2>/dev/null) \
+            || unavailable 'tidak dapat membaca pixmap sebelum cycle'
+        mapfile -t old_pixmaps < <(printf '%s\n' "$old_props" | sed -nE 's/^(_XROOTPMAP_ID|ESETROOT_PMAP_ID)\(PIXMAP\): pixmap id # (0x[0-9a-fA-F]+)$/\2/p')
+        [[ ${#old_pixmaps[@]} == 2 && ${old_pixmaps[0]} == "$last_pix" \
+           && ${old_pixmaps[1]} == "$last_pix" ]] \
+            || unavailable 'pixmap berubah di luar kontrol wp; gunakan wp on/off'
+        previous=${last_mode,,}
+        if [[ -f "$state_root/choice.tsv" ]]; then
+            IFS=$'\t' read -r choice_ver choice_mode choice_display choice_server choice_pix choice_extra < "$state_root/choice.tsv" \
+                || unavailable 'pilihan wallpaper tidak dapat dibaca'
+            [[ "$choice_ver" == 1 && "$choice_mode" =~ ^(ON|OFF|NAKAL)$ \
+               && "$choice_display" == "$DISPLAY" && "$choice_server" == "$server" \
+               && "$choice_pix" == "$last_pix" && -z "${choice_extra:-}" ]] \
+                || unavailable 'pilihan wallpaper tidak cocok; gunakan wp on/off'
+            previous=${choice_mode,,}
+            [[ $previous != nakal || $last_mode == ON ]] \
+                || unavailable 'pilihan Nakal tidak sesuai receipt'
+            [[ $previous == nakal || ${previous^^} == "$last_mode" ]] \
+                || unavailable 'pilihan wallpaper tidak sesuai receipt'
+        fi
+    fi
+    case "$previous" in
+        nakal) mode=on ;;
+        on) mode=off ;;
+        off) mode=nakal ;;
+        *) unavailable 'mode sebelumnya tidak dikenal' ;;
+    esac
+fi
+
+case "$mode" in
+    on) image="$media/mountain.jpg"; layout=--bg-max; receipt_mode=ON ;;
+    nakal) image="$media/nakal.png"; layout=--bg-max; receipt_mode=ON ;;
+    off) image="$media/black.ppm"; layout=--bg-fill; receipt_mode=OFF ;;
+    *) unavailable 'mode wallpaper tidak dikenal' ;;
+esac
+[[ -f "$image" && -r "$image" ]] || unavailable "media tidak tersedia: $image; jalankan apply wallpaper dari arch-blueprint"
+
+# Do not report success if the actual X11 background setter fails.
+feh --no-fehbg --image-bg black "$layout" "$image" || unavailable 'feh gagal menetapkan wallpaper'
+props=$(LC_ALL=C timeout 3s xprop -root _XROOTPMAP_ID ESETROOT_PMAP_ID 2>/dev/null) || unavailable 'wallpaper disetel, verify pixmap gagal'
+mapfile -t pixmaps < <(printf '%s\n' "$props" | sed -nE 's/^(_XROOTPMAP_ID|ESETROOT_PMAP_ID)\(PIXMAP\): pixmap id # (0x[0-9a-fA-F]+)$/\2/p')
+[[ ${#pixmaps[@]} == 2 && ${pixmaps[0]} == "${pixmaps[1]}" ]] || unavailable 'wallpaper disetel, properti pixmap tidak cocok'
+read -r current_xpid < "/tmp/.X$xdisplay-lock" || unavailable 'sesi X11 berakhir saat apply'
+[[ $current_xpid == "$xpid" && -r /proc/$xpid/stat ]] || unavailable 'sesi X11 berubah saat apply'
+xstat_after=$(<"/proc/$xpid/stat")
+read -ra after_fields <<< "${xstat_after##*) }"
+[[ ${after_fields[19]:-} == "${fields[19]}" && ${after_fields[0]:-Z} != Z ]] || unavailable 'sesi X11 berubah saat apply'
+state_tmp=$(mktemp -- "$state_root/.last.XXXXXX")
+choice_tmp=$(mktemp -- "$state_root/.choice.XXXXXX")
+trap '[[ -z ${state_tmp:-} ]] || rm -f -- "$state_tmp"; [[ -z ${choice_tmp:-} ]] || rm -f -- "$choice_tmp"' EXIT
+printf '1\t%s\t%s\t%s\t%s\n' "$receipt_mode" "$DISPLAY" "$server" "${pixmaps[0]}" > "$state_tmp"
+printf '1\t%s\t%s\t%s\t%s\n' "${mode^^}" "$DISPLAY" "$server" "${pixmaps[0]}" > "$choice_tmp"
+mv -fT -- "$choice_tmp" "$state_root/choice.tsv"
+mv -fT -- "$state_tmp" "$state_root/last.tsv"
+printf 'WALLPAPER=%s\n' "${mode^^}"
