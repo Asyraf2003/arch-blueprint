@@ -198,7 +198,7 @@ class CopilotHpToggleTests(unittest.TestCase):
         self.assertIn(('hp', ('kde', 'off')), calls)
         self.assertIn('HP OFF', out.getvalue())
 
-    def test_copilot_h_on_keeps_kde_sync_when_wireless_mirror_unavailable(self):
+    def test_copilot_h_on_reports_honest_status_when_phone_not_reachable(self):
         state = {'kde': 'OFF', 'wireless': False}
         calls = []
         notes = []
@@ -232,11 +232,12 @@ class CopilotHpToggleTests(unittest.TestCase):
             self.shortcut.toggle('hp')
         self.assertEqual(state, {'kde': 'ON', 'wireless': False})
         self.assertNotIn(('hp', ('kde', 'off')), calls)
-        self.assertIn('HP ON', out.getvalue())
+        # Never falsely claim "HP ON" when KDE_NOT_REACHABLE!
+        self.assertIn('HP belum tersambung', out.getvalue())
+        self.assertNotIn('HP ON', out.getvalue())
         self.assertIn('KDE_NOT_REACHABLE', out.getvalue())
-        self.assertIn('clipboard/notif/media/kontrol', out.getvalue())
         self.assertEqual(len(notes), 1)
-        self.assertIn('KDE_NOT_REACHABLE', notes[0])
+        self.assertIn('HP belum tersambung', notes[0])
 
         # Second Copilot+H press turns both OFF cleanly (masks re-applied).
         with patch.object(self.shortcut, 'call', side_effect=fake_call), \
@@ -246,6 +247,34 @@ class CopilotHpToggleTests(unittest.TestCase):
         self.assertEqual(state, {'kde': 'OFF', 'wireless': False})
         self.assertIn(('hp', ('kde', 'off')), calls)
         self.assertIn('HP OFF', out_off.getvalue())
+
+    def test_copilot_h_on_reports_sync_on_screen_off_when_adb_mdns_missing(self):
+        state = {'kde': 'OFF', 'wireless': False}
+        notes = []
+
+        def fake_call(*args, query=False, limit=None, cwd=None):
+            name = Path(args[0]).name
+            rest = args[1:]
+            if name == 'hp-wireless':
+                if rest == ('status',):
+                    return 'HP_WIRELESS=OFF'
+                if rest == ('on',):
+                    raise self.shortcut.Unavailable('KDE_ADB_DISCOVERY_MISSING: tidak melihat _adb-tls-connect._tcp')
+            if name == 'hp' and rest[:1] == ('kde',):
+                if rest == ('kde', 'status'):
+                    return f"KDE_BACKGROUND={state['kde']}\nKDE_PAIRING=PRESERVED"
+                if rest == ('kde', 'on'):
+                    state['kde'] = 'ON'
+                    return 'KDE_BACKGROUND=ON'
+            raise AssertionError((name, rest))
+
+        with patch.object(self.shortcut, 'call', side_effect=fake_call), \
+                patch.object(self.shortcut, 'notify', side_effect=notes.append), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.shortcut.toggle('hp')
+        self.assertEqual(state, {'kde': 'ON', 'wireless': False})
+        self.assertIn('HP: Sync ON, Layar OFF (KDE_ADB_DISCOVERY_MISSING)', out.getvalue())
+        self.assertIn('KDE Connect tersambung', notes[0])
 
 
 if __name__ == '__main__':
