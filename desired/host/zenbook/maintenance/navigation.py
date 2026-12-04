@@ -164,8 +164,8 @@ def print_guides():
             print('    Google Drive : ds on / ds off / ds status')
             print('    Vault backup : pc vault on / pc vault off / pc vault status')
         elif group == 'HP DAN FILE':
-            print('    Saklar HP    : Copilot + H (KDE Connect sync/media/kontrol + layar Wi-Fi; bawaan OFF)')
-            print('    Pulih reboot : colok USB -> hp recover -> cabut kabel -> Copilot + H')
+            print('    Saklar HP    : Copilot + H (clipboard 2 arah, notif, media, kontrol + layar Wi-Fi; bawaan OFF)')
+            print('    Pulih reboot : colok USB -> hp recover -> cabut kabel -> Copilot + H (atau nyalakan Wireless Debugging)')
             print('    Kontrol HP   : hp kde status/on/off | hp wireless status/on/off | hp hub')
         elif group == 'DEVELOPER DAN APLIKASI':
             print('    Dev stack    : Copilot + S (ON: MariaDB+PG; OFF: stop dev stack, Vaultwarden tetap hidup)')
