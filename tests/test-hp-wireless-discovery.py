@@ -337,4 +337,18 @@ class WirelessDiscovery(unittest.TestCase):
                 module['recover'](sleep=lambda _:None)
 
 
+    def test_heal_kde_android_sets_clipboard_and_hyperos_ops_and_restarts_on_wake(self):
+        with patch.object(module['subprocess'],'run',return_value=CompletedProcess([],0,'','')) as invoke:
+            module['heal_kde_android']('172.30.20.113:5555',wake=True)
+        cmd=invoke.call_args.args[0]
+        self.assertEqual(cmd[:4],['adb','-s','172.30.20.113:5555','shell'])
+        script=cmd[4]
+        for snippet in ('READ_LOGS','SYSTEM_ALERT_WINDOW','READ_CLIPBOARD',
+                        '10008 allow','10021 allow','adb_allowed_connection_time 0',
+                        'am force-stop org.kde.kdeconnect_tp'):
+            self.assertIn(snippet,script)
+        source=(ROOT/'desired/host/zenbook/bin/hp-wireless').read_text()
+        self.assertNotIn('--no-clipboard-autosync',source)
+
+
 if __name__=='__main__': unittest.main(verbosity=2)
