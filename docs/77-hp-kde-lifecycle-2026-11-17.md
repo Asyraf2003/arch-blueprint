@@ -6,7 +6,11 @@
   - **OFF:** mematikan mirroring Wi-Fi (`hp wireless off`) dan daemon KDE Connect (`hp kde off`) sekaligus memasang mask XDG autostart (`~/.config/autostart/org.kde.kdeconnect.daemon.desktop`, `Hidden=true`) dan mask D-Bus activation (`~/.local/share/dbus-1/services/org.kde.kdeconnect.service`, `Exec=/usr/bin/false` + `ReloadConfig`). Pairing di `~/.config/kdeconnect` tetap tersimpan.
 - Login Openbox (`desired/host/zenbook/openbox/autostart`) dan pergantian mode PC (`desired/host/zenbook/bin/pc`) **tidak** lagi menyalakan `hp kde on` secara otomatis.
 - **Batasan D-Bus activation saat OFF:** selama mask D-Bus user terpasang, `dbus-broker` mengabaikan `/usr/share/dbus-1/services/org.kde.kdeconnect.service` dan menjalankan `/usr/bin/false`, sehingga panggilan `kdeconnect-cli` saat OFF tidak menghidupkan kembali `kdeconnectd`. Batasan: menjalankan `/usr/bin/kdeconnectd` langsung atau sistem sebelum `hp kde off` pertama kali memasang mask tetap dapat menyalakan daemon.
-- CLI manual tetap tersedia: `hp kde on|off|status`, `hp wireless ...`, `hp hub`, `hp sms`, `hp on|off` (USB).
+- CLI manual tetap tersedia: `hp recover` (pemulihan pasti habis HP mati total/reboot), `hp kde on|off|status`, `hp wireless ...`, `hp hub`, `hp sms`, `hp on|off` (USB).
+- **Panduan pasti setelah HP mati total / reboot (tanpa trial-error):**
+  1. **Jalur paling pasti (10 detik):** colok kabel USB (USB debugging ON, mode Transfer file) -> jalankan `hp recover` -> otomatis aktifkan `adb tcpip 5555`, set `adb_allowed_connection_time=0`, pulihkan izin KDE Connect (`READ_LOGS`, `SYSTEM_ALERT_WINDOW`, `MIUIOP 10008`, `deviceidle whitelist`), simpan endpoint `<IP>:5555` -> cabut kabel USB -> tekan `Copilot + H`.
+  2. **Jalur tanpa kabel:** di HP buka *Settings -> Developer options -> Wireless debugging (ON)* -> tekan `Copilot + H` (Avahi menemukan port dinamis baru secara otomatis karena `adb_allowed_connection_time=0` mempertahankan pairing TLS).
+  3. **Auto-heal:** setiap kali `Copilot + H` tersambung ADB, `hp-wireless` otomatis memastikan izin clipboard 2 arah & background KDE Connect tetap aktif.
 - **KDE pairing** dan **ADB pairing** berbeda; KDE reachable tidak mengaktifkan Android Wireless Debugging secara otomatis.
 - Jangan menggunakan endpoint ADB historical atau perangkat lain tanpa validasi KDE device ID yang sudah bound dan autentikasi ADB. Status `KDE_NOT_REACHABLE` pada jaringan berbeda (mis. host di `172.30.20.0/24` vs endpoint tersimpan `192.168.11.12`) adalah kondisi jaringan dan tidak diakali lewat kode.
 
