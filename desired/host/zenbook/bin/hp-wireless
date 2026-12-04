@@ -370,6 +370,13 @@ def mdns(text):
     return list(dict.fromkeys(records))
 
 
+def _is_ipv4(value):
+    try:
+        return isinstance(ipaddress.ip_address(value), ipaddress.IPv4Address)
+    except ValueError:
+        return False
+
+
 def avahi_kde_ip(device_id):
     """Best-effort direct LAN IPv4 for a KDE-verified device ID via Avahi.
 
@@ -391,7 +398,7 @@ def avahi_kde_ip(device_id):
         parts = line.split(';')
         if (len(parts) >= 9 and parts[0] == '=' and parts[2] == 'IPv4'
                 and parts[4] == '_kdeconnect._udp' and parts[3] == device_id
-                and ipv4(parts[7])):
+                and _is_ipv4(parts[7])):
             return parts[7]
     return None
 
@@ -738,7 +745,7 @@ def worker(root, token):
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, terminate)
     try:
-        serial = select_trusted_wireless()
+        serial = select_trusted_wireless(timeout=15.0)
         if stop:
             return
         args = ['setpriv', '--pdeathsig', 'KILL', '--', 'scrcpy',
@@ -852,7 +859,7 @@ def main(args):
         process = subprocess.Popen([sys.executable, SCRIPT, '_worker', str(root), token],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL, start_new_session=True)
-        end = time.monotonic() + 20
+        end = time.monotonic() + 35
         while time.monotonic() < end:
             rec = read(root)
             if rec.get('token') == token:
