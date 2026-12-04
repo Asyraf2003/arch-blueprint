@@ -273,6 +273,18 @@ class WirelessDiscovery(unittest.TestCase):
         self.assertEqual(attempts,[])
         self.assertEqual(saved,[])
 
+    def test_avahi_kde_ip_real_parser_returns_only_bound_device_ipv4(self):
+        dev='d3ff6f8a73ad439f9aabea4b14a8efab'
+        raw=('=;wlp98s0;IPv6;'+dev+';_kdeconnect._udp;local;Android.local;fe80::1;1716\n'
+             '=;wlp98s0;IPv4;other;_kdeconnect._udp;local;x.local;10.0.0.9;1716\n'
+             '=;wlp98s0;IPv4;'+dev+';_kdeconnect._udp;local;Android.local;172.30.20.113;1716;\"id=x\"\n')
+        with patch.object(module['shutil'],'which',return_value='/usr/bin/avahi-browse'), \
+                patch.object(module['subprocess'],'run',return_value=CompletedProcess([],0,raw,'')):
+            self.assertEqual(module['avahi_kde_ip'](dev),'172.30.20.113')
+            self.assertIsNone(module['avahi_kde_ip']('f'*32))
+        with patch.object(module['shutil'],'which',return_value=None):
+            self.assertIsNone(module['avahi_kde_ip'](dev))
+
     def test_gateway_kde_ip_uses_avahi_direct_ip_for_bound_device_port(self):
         providers,attempts,saved,_=self.resolve('',authorized=False)
         providers['read_endpoint']=lambda:'192.168.11.12:46507'
