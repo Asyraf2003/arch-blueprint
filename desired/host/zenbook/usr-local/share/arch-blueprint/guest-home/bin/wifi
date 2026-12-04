@@ -1,0 +1,283 @@
+#!/usr/bin/env bash
+case "${1:-}" in
+  -h|--help|help) cat <<'BLUEPRINT_HELP'
+wifi {status|on|off|list|saved|disconnect}
+wifi connect "SSID" [PASSWORD] [--bssid MAC]
+wifi connect --uuid UUID [--bssid MAC]
+wifi connect BSSID
+wifi portal [open|skip]
+wifi forget "PROFILE"
+wifi pass "PROFILE"
+Kontrol Wi-Fi melalui NetworkManager. pass menampilkan password tersimpan; jangan bagikan hasilnya.
+Tanpa argumen: status; list menampilkan jaringan sekitar; saved menampilkan profil tersimpan.
+Contoh: wifi list → wifi connect "Nama WiFi" (password diminta secara privat).
+SSID sama di banyak AP didukung otomatis melalui NetworkManager. Jika profil kredensial ambigu, pilih --uuid; --bssid opsional.
+Password argumen lama tidak disarankan; pakai prompt privat.
+disconnect melepas koneksi aktif; off mematikan radio; on menyalakan radio kembali.
+portal open membuka halaman login jaringan; portal skip melewati portal jaringan ini.
+forget menghapus profil beserta login Wi-Fi yang tersimpan; gunakan hanya jika memang ingin melupakannya.
+Panduan semua fitur: helpme commands; contoh lengkap: docs/76-command-reference.md di Blueprint.
+BLUEPRINT_HELP
+    exit 0 ;;
+esac
+set -euo pipefail
+
+cmd="${1:-status}"
+
+# Explicit AP selection needs a visible radio. Fail before touching the active
+# connection when the requested BSSID is absent from a fresh NM scan.
+require_visible_ap() {
+    local requested=${1^^} scan
+    if ! scan=$(LC_ALL=C nmcli -t --escape no -f BSSID device wifi list --rescan yes); then
+        echo 'WIFI_AP_CHECK=SCAN_FAILED; cannot verify selected BSSID without a Wi-Fi scan' >&2
+        return 1
+    fi
+    if ! awk -v target="$requested" 'toupper($0) == target { found=1 } END { exit !found }' <<< "$scan"; then
+        printf 'WIFI_AP_CHECK=NOT_VISIBLE BSSID=%s\n' "$1" >&2
+        echo 'Selected AP is not visible here. Keep the current connection; run wifi list when back in range, then retry.' >&2
+        return 4
+    fi
+}
+
+case "$cmd" in
+    on)
+        nmcli radio wifi on
+        echo "WIFI=ON"
+        ;;
+
+    off)
+        nmcli radio wifi off
+        echo "WIFI=OFF"
+        ;;
+
+    status)
+        printf 'WIFI='
+        nmcli -t -f WIFI general
+
+        printf 'CONNECTION='
+        nmcli -t -f NAME,TYPE connection show --active |
+            awk -F: '$2=="802-11-wireless" || $2=="wifi" {print $1; found=1; exit} END {if (!found) print "NONE"}'
+        ;;
+
+    list)
+        nmcli device wifi list
+        ;;
+
+    saved)
+        nmcli -t -f NAME,TYPE,DEVICE connection show |
+            awk -F: '
+                $2=="802-11-wireless" || $2=="wifi" {
+                    device = ($3 == "" ? "-" : $3)
+                    printf "%-20s %-8s %s\n", $1, "wifi", device
+                }
+            '
+        ;;
+
+    disconnect)
+        [[ $# -le 2 ]] || { echo 'Usage: wifi disconnect [INTERFACE]' >&2; exit 2; }
+        # Never guess a host-specific interface or disconnect another adapter.
+        devices=$(LC_ALL=C nmcli -t --escape no -f DEVICE,TYPE device status)
+        mapfile -t interfaces < <(awk -F: '$2=="wifi" {print $1}' <<<"$devices")
+        interface=${2:-}
+        if [[ -z $interface ]]; then
+            (( ${#interfaces[@]} == 1 )) || {
+                echo 'ERROR: Wi-Fi interface absent or ambiguous; use wifi disconnect INTERFACE' >&2
+                exit 2
+            }
+            interface=${interfaces[0]}
+        fi
+        found=false
+        for candidate in "${interfaces[@]}"; do
+            [[ $candidate != "$interface" ]] || found=true
+        done
+        "$found" || { echo 'ERROR: selected interface is not a NetworkManager Wi-Fi device' >&2; exit 2; }
+        nmcli device disconnect "$interface"
+        ;;
+
+    connect)
+        if [[ $# -lt 2 ]]; then
+            echo 'Usage: wifi connect SSID [PASSWORD] [--bssid MAC] | --uuid UUID [--bssid MAC]' >&2
+            exit 2
+        fi
+
+        # A UUID selects saved credentials; the optional AP selects a radio.
+        if [[ $2 == --uuid ]]; then
+            if [[ $# == 3 ]]; then
+                nmcli --ask connection up uuid "$3"
+            elif [[ $# == 5 && $4 == --bssid && $5 =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]]; then
+                require_visible_ap "$5" || exit $?
+                nmcli --ask connection up uuid "$3" ap "$5"
+            else
+                echo 'Usage: wifi connect --uuid UUID [--bssid MAC]' >&2
+                exit 2
+            fi
+            exit $?
+        fi
+
+        ssid=$2
+        shift 2
+        password=''
+        bssid=''
+        while (( $# )); do
+            case "$1" in
+                --bssid)
+                    [[ $# -ge 2 && -z $bssid ]] || { echo 'ERROR: --bssid requires one MAC' >&2; exit 2; }
+                    bssid=$2
+                    shift 2
+                    ;;
+                --*) echo "ERROR: unknown option $1" >&2; exit 2 ;;
+                *)
+                    [[ -z $password ]] || { echo 'ERROR: extra argument' >&2; exit 2; }
+                    password=$1
+                    shift
+                    ;;
+            esac
+        done
+        if [[ -n $bssid && ! $bssid =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]]; then
+            echo 'ERROR: invalid BSSID' >&2
+            exit 2
+        fi
+        if [[ $ssid =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ && -n $bssid ]]; then
+            echo 'ERROR: choose either BSSID target or SSID --bssid' >&2
+            exit 2
+        fi
+
+        # An absent AP should fail cleanly before NetworkManager activation.
+        if [[ -n $bssid ]]; then
+            require_visible_ap "$bssid" || exit $?
+        elif [[ $ssid =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]]; then
+            require_visible_ap "$ssid" || exit $?
+        fi
+
+        # Multiple APs sharing one SSID are a normal ESS / mesh network.
+        # Default to NetworkManager roaming rather than forcing one BSSID.
+
+        # Guest-created profiles remain private, as before.
+        if [[ $(id -un) == guest ]]; then
+            opts=()
+            [[ -z $password ]] || opts+=(password "$password")
+            [[ -z $bssid ]] || opts+=(bssid "$bssid")
+            if [[ -n $password ]]; then
+                nmcli device wifi connect "$ssid" "${opts[@]}" private yes
+            else
+                nmcli --ask device wifi connect "$ssid" "${opts[@]}" private yes
+            fi
+            exit $?
+        fi
+
+        # Keep legacy positional PASSWORD usage; prefer interactive --ask.
+        if [[ -n $password ]]; then
+            opts=(password "$password")
+            [[ -z $bssid ]] || opts+=(bssid "$bssid")
+            nmcli device wifi connect "$ssid" "${opts[@]}"
+            exit $?
+        fi
+        if [[ $ssid =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]]; then
+            nmcli --ask device wifi connect "$ssid"
+            exit $?
+        fi
+
+        # Saved credentials belong to an actual SSID and profile UUID.
+        # If a radio is selected, prefer the profile bound to that BSSID.
+        # Otherwise accept an unbound profile; never reuse credentials bound
+        # to another BSSID, and never guess between multiple credentials.
+        matches=()
+        exact=()
+        unbound=()
+        profiles=$(nmcli -t -f UUID,TYPE connection show) || exit $?
+        while IFS=: read -r profile_uuid profile_type; do
+            [[ $profile_type == wifi || $profile_type == 802-11-wireless ]] || continue
+            profile_ssid=$(nmcli -g 802-11-wireless.ssid connection show uuid "$profile_uuid") || continue
+            [[ $profile_ssid == "$ssid" ]] || continue
+            if [[ -n $bssid ]]; then
+                profile_bssid=$(nmcli -g 802-11-wireless.bssid connection show uuid "$profile_uuid") || continue
+                if [[ -z $profile_bssid ]]; then
+                    unbound+=("$profile_uuid")
+                elif [[ ${profile_bssid^^} == ${bssid^^} ]]; then
+                    exact+=("$profile_uuid")
+                fi
+            else
+                matches+=("$profile_uuid")
+            fi
+        done <<< "$profiles"
+        if [[ -n $bssid ]]; then
+            if (( ${#exact[@]} > 0 )); then
+                matches=("${exact[@]}")
+            else
+                matches=("${unbound[@]}")
+            fi
+        fi
+        if (( ${#matches[@]} > 1 )); then
+            echo "ERROR: multiple credential profiles match '$ssid'; select wifi connect --uuid UUID [--bssid MAC]" >&2
+            printf 'PROFILE_UUID=%s\n' "${matches[@]}" >&2
+            exit 2
+        fi
+        if (( ${#matches[@]} == 1 )); then
+            if [[ -n $bssid ]]; then
+                nmcli --ask connection up uuid "${matches[0]}" ap "$bssid"
+            else
+                nmcli --ask connection up uuid "${matches[0]}"
+            fi
+        elif [[ -n $bssid ]]; then
+            nmcli --ask device wifi connect "$ssid" bssid "$bssid"
+        else
+            # Do not treat a collision with a profile's display name as SSID identity.
+            nmcli --ask device wifi connect "$ssid"
+        fi
+        ;;
+
+    portal)
+        # CLI fallback. The event-driven browser handler remains separate
+        # from Wi-Fi association and never changes the active connection.
+        case "${2:-link}" in
+            link|open|skip)
+                if [[ ! -x "$HOME/bin/.wifi-smart/portal" ]]; then
+                    echo "WiFi portal helper belum terpasang." >&2
+                    exit 1
+                fi
+                "$HOME/bin/.wifi-smart/portal" "${2:-link}"
+                ;;
+            *)
+                echo 'Usage: wifi portal [open|skip]' >&2
+                exit 2
+                ;;
+        esac
+        ;;
+
+    forget)
+        if [[ $# -lt 2 ]]; then
+            echo 'Usage: wifi forget "PROFILE"'
+            exit 2
+        fi
+
+        nmcli connection delete "$2"
+        ;;
+
+    pass)
+        if [[ $# -lt 2 ]]; then
+            echo 'Usage: wifi pass "PROFILE"'
+            exit 2
+        fi
+
+        nmcli -s -g 802-11-wireless-security.psk connection show "$2"
+        ;;
+
+    *)
+        cat <<'EOF'
+Usage:
+  wifi status
+  wifi on
+  wifi off
+  wifi list
+  wifi saved
+  wifi connect "SSID" [PASSWORD] [--bssid MAC]
+  wifi connect --uuid UUID [--bssid MAC]
+  wifi connect BSSID
+  wifi disconnect
+  wifi portal [open|skip]
+  wifi forget "PROFILE"
+  wifi pass "PROFILE"
+EOF
+        exit 2
+        ;;
+esac
