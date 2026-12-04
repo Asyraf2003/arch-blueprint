@@ -1,0 +1,32 @@
+# Arch Blueprint Zenbook OSD: compact adaptive notification box at top-left.
+# Dunst positions windows globally; non-OSD notifications also appear top-left
+# but retain their normal title/body and can expand up to the max width.
+[global]
+monitor = 0
+follow = none
+origin = top-left
+offset = (18, 18)
+width = (66, 360)
+height = (0, 160)
+font = "DejaVu Sans 12"
+markup = full
+format = "<b>%s</b>\n%b"
+frame_width = 1
+frame_color = "#444b56"
+background = "#242a33"
+foreground = "#fafafa"
+corner_radius = 10
+separator_height = 0
+padding = 8
+horizontal_padding = 11
+vertical_padding = 8
+progress_bar = false
+notification_limit = 6
+
+[zenbook_osd]
+appname = zenbook-osd
+format = "<span weight='bold' size='xx-large'>%s</span>"
+background = "#2c323d"
+foreground = "#ffffff"
+override_dbus_timeout = 800ms
+set_transient = true
