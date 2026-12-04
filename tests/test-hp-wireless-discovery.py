@@ -297,4 +297,44 @@ class WirelessDiscovery(unittest.TestCase):
         self.assertEqual(saved,['192.168.11.22:46507'])
 
 
+    def test_recover_enables_tcpip_heals_kde_and_saves_endpoint(self):
+        calls=[]; saved=[]; healed=[]
+        def fake_adb(*args):
+            calls.append(args)
+            if args==('devices','-l'):
+                return '596a2e8 device usb:6-1 model:24069PC21G\n'
+            if args==('-s','596a2e8','tcpip','5555'):
+                return 'restarting in TCP mode port: 5555\n'
+            return ''
+        providers=dict(
+            run_adb=fake_adb,
+            read_adb_serial=lambda:'596a2e8',
+            phone_wifi_ip=lambda s:'172.30.20.113',
+            heal_kde_android=lambda s,wake=False:healed.append((s,wake)),
+            connected=lambda addr:addr=='172.30.20.113:5555',
+            save_endpoint=saved.append,
+        )
+        import contextlib, io
+        with patch.object(module['shutil'],'which',return_value='/usr/bin/adb'), \
+                patch.dict(module['recover'].__globals__,providers), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            module['recover'](sleep=lambda _:None)
+        self.assertIn(('-s','596a2e8','tcpip','5555'),calls)
+        self.assertEqual(healed,[('596a2e8',True)])
+        self.assertEqual(saved,['172.30.20.113:5555'])
+        self.assertIn('HP_RECOVER=READY',out.getvalue())
+        self.assertIn('Kabel USB sudah boleh dicabut',out.getvalue())
+
+    def test_recover_without_adb_prints_clear_two_path_guide(self):
+        providers=dict(
+            run_adb=lambda *a:'',
+            read_adb_serial=lambda:'596a2e8',
+            bound_transport=lambda _:None,
+        )
+        with patch.object(module['shutil'],'which',return_value='/usr/bin/adb'), \
+                patch.dict(module['recover'].__globals__,providers):
+            with self.assertRaisesRegex(module['Unavailable'],r'(?s)hp recover.*Wireless debugging'):
+                module['recover'](sleep=lambda _:None)
+
+
 if __name__=='__main__': unittest.main(verbosity=2)

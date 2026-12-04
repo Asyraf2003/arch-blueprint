@@ -109,10 +109,18 @@ class EcosystemHelp(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(hp.run(['help']), 0)
         text = output.getvalue()
-        for snippet in ('hp kde', 'hp wireless', 'hp hub', 'Copilot + H', 'USB'):
+        for snippet in ('hp kde', 'hp wireless', 'hp recover', 'hp hub', 'Copilot + H', 'USB'):
             self.assertIn(snippet, text)
         self.assertNotIn('tidak mengubah KDE background', text)
         self.assertIn('satu-satunya saklar fitur HP', text)
+
+    def test_hp_dispatches_recover_to_hp_wireless(self):
+        with patch.object(hp.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as command:
+            self.assertEqual(hp.run(['recover']), 0)
+        argv = command.call_args.args[0]
+        self.assertEqual(argv[0], hp.sys.executable)
+        self.assertEqual(Path(argv[1]).name, 'hp-wireless')
+        self.assertEqual(argv[2:], ['recover'])
 
     def test_hp_dispatches_kde_without_activating_other_owner(self):
         with patch.object(hp.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as command:
