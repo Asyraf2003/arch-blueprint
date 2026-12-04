@@ -19,7 +19,7 @@ visiblePlugin=rnnoise#0
 mostUsedPresets=Blueprint Speaker,Blueprint Headphones Spatial,Blueprint Output Fallback,Blueprint Headphones Spatial ANC,Blueprint Speaker ANC
 outputDevice=alsa_output.pci-0000_63_00.6.analog-stereo
 plugins=convolver#0,equalizer#0,equalizer#1,autogain#0,multiband_compressor#1,limiter#0
-usedPresets=Blueprint Output Fallback:25,Blueprint Speaker:132,Blueprint Speaker ANC:5,Blueprint Headphones Spatial:81,Blueprint Headphones Spatial ANC:6
+usedPresets=Blueprint Output Fallback:27,Blueprint Speaker:135,Blueprint Speaker ANC:5,Blueprint Headphones Spatial:90,Blueprint Headphones Spatial ANC:6
 visiblePage=pluginsPage
 visiblePlugin=rnnoise#0
 
