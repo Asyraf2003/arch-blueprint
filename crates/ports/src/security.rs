@@ -17,4 +17,7 @@ pub trait SecurityPort: Send + Sync {
     fn lock_available(&self) -> DomainResult<()>;
     fn lock_now(&self) -> DomainResult<String>;
     fn lock_daemon(&self) -> DomainResult<()>;
+    fn lock_internal(&self, _args: &[String]) -> DomainResult<i32> {
+        Ok(0)
+    }
 }
