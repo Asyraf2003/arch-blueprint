@@ -66,24 +66,28 @@ fn build_engine() -> BlueprintEngine {
     engine
 }
 
+fn is_repo_root(path: &Path) -> bool {
+    path.join("Cargo.toml").is_file() && path.join("crates/cli/Cargo.toml").is_file()
+}
+
 fn discover_repo_root() -> Option<PathBuf> {
     if let Ok(exe) = env::current_exe() {
         for ancestor in exe.ancestors().skip(1) {
-            if ancestor.join("desired/host/zenbook/bin").is_dir() {
+            if is_repo_root(ancestor) {
                 return Some(ancestor.to_path_buf());
             }
         }
     }
     if let Ok(cwd) = env::current_dir() {
         for ancestor in cwd.ancestors() {
-            if ancestor.join("desired/host/zenbook/bin").is_dir() {
+            if is_repo_root(ancestor) {
                 return Some(ancestor.to_path_buf());
             }
         }
     }
     if let Some(home) = env::var_os("HOME") {
         let canonical = PathBuf::from(home).join("projects/arch-blueprint");
-        if canonical.join("desired/host/zenbook/bin").is_dir() {
+        if is_repo_root(&canonical) {
             return Some(canonical);
         }
     }
