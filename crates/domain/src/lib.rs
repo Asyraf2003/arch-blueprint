@@ -2,6 +2,7 @@ pub mod ai;
 pub mod audio;
 pub mod dev;
 pub mod display;
+pub mod emoji;
 pub mod error;
 pub mod helpme;
 pub mod logging;
