@@ -168,14 +168,32 @@ impl<R: CommandRunner, F: FileSystem> NetworkPort for NativeNetworkManager<R, F>
 
     fn bt_power_off(&self) -> DomainResult<()> {
         if self.is_guest_user() {
-            let _ = self.runner.run(
+            let dev = self.runner.run(
                 "pkexec",
                 &["/usr/local/libexec/arch-guest-bluetooth-device", "off"],
-            );
-            let _ = self.runner.run("rfkill", &["block", "bluetooth"]);
+            )?;
+            let rfk = self.runner.run("rfkill", &["block", "bluetooth"])?;
+            if !dev.success() && !rfk.success() {
+                return Err(DomainError::CommandFailed {
+                    program: "arch-guest-bluetooth-device off".into(),
+                    code: dev.status_code.or(rfk.status_code),
+                    stderr: format!("{} {}", dev.stderr.trim(), rfk.stderr.trim())
+                        .trim()
+                        .to_string(),
+                });
+            }
         } else {
-            let _ = self.runner.run("bluetoothctl", &["power", "off"]);
-            let _ = self.runner.run("sudo", &["rfkill", "block", "bluetooth"]);
+            let bt = self.runner.run("bluetoothctl", &["power", "off"])?;
+            let rfk = self.runner.run("sudo", &["rfkill", "block", "bluetooth"])?;
+            if !bt.success() && !rfk.success() {
+                return Err(DomainError::CommandFailed {
+                    program: "bluetoothctl power off".into(),
+                    code: bt.status_code.or(rfk.status_code),
+                    stderr: format!("{} {}", bt.stderr.trim(), rfk.stderr.trim())
+                        .trim()
+                        .to_string(),
+                });
+            }
         }
         Ok(())
     }
@@ -453,10 +471,19 @@ impl<R: CommandRunner, F: FileSystem> NetworkPort for NativeNetworkManager<R, F>
                 let password = read_masked_password("Password hotspot (8-63 ASCII): ")?
                     .ok_or_else(|| DomainError::InvalidArgument("dibatalkan.".into()))?;
                 validate_hotspot_credentials(&ssid, &password)?;
+                // Apply credentials to NetworkManager first so local config is never saved on NM failure.
+                self.nmcli(&[
+                    "connection",
+                    "modify",
+                    HOTSPOT_PROFILE,
+                    "802-11-wireless.ssid",
+                    &ssid,
+                    "802-11-wireless-security.psk",
+                    &password,
+                ])?;
                 let conf = self.hotspot_conf_path()?;
                 self.fs
                     .write_string(&conf, &format!("SSID={ssid}\nBAND=bg\n"))?;
-                let _ = self.nmcli(&["connection", "modify", HOTSPOT_PROFILE, "802-11-wireless.ssid", &ssid, "802-11-wireless-security.psk", &password]);
                 Ok(format!("HOTSPOT_SETUP=SAVED (ssid={ssid})\n"))
             }
             HotspotAction::On => {
