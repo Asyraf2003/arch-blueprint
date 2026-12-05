@@ -54,20 +54,21 @@ impl DomainId {
         match input {
             "helpme" => Some(Self::Helpme),
             "maintenance" | "update" | "update-pc" | "clean" | "clean-pc" | "info" | "info-pc"
-            | "ram-audit" => Some(Self::Maintenance),
+            | "ram-audit" | "laptop-hardware-snapshot" => Some(Self::Maintenance),
             "power" | "bat" | "epp" | "vram" => Some(Self::Power),
-            "display" | "oled" | "layar" | "light" | "malam" | "baca" | "fokus" | "kbd" | "wp" => {
-                Some(Self::Display)
-            }
+            "display" | "oled" | "layar" | "light" | "malam" | "baca" | "fokus" | "kbd" | "wp"
+            | "zenbook-kbd-osd-watch" | "openbox-session-start" => Some(Self::Display),
             "audio" | "vol" | "mic" | "zenbook-osd" | "zenbook-f10" => Some(Self::Audio),
             "network" | "wifi" | "bt" | "hotspot" | "vpn" => Some(Self::Network),
             "security" | "zenbook-lock" | "secure-launch" | "boot" => Some(Self::Security),
             "ai" | "pc" | "pc-health" | "ai-launcher" | "app-lifecycle" | "ocr"
-            | "zenbook-shortcut" => Some(Self::Ai),
+            | "zenbook-shortcut" | "copilot-mode-watch" | "emoji-sticky" | "emoji-picker" => {
+                Some(Self::Ai)
+            }
             "phone" | "hp" | "hp-kde" | "hp-wireless" | "cast" | "kirim" | "terima" => {
                 Some(Self::Phone)
             }
-            "sync" | "ds" => Some(Self::Sync),
+            "sync" | "ds" | "mypc-watch" => Some(Self::Sync),
             "dev" | "maria" | "sai" => Some(Self::Dev),
             "guest" => Some(Self::Guest),
             _ => None,
@@ -77,9 +78,20 @@ impl DomainId {
     pub fn commands(self) -> &'static [&'static str] {
         match self {
             Self::Helpme => &["helpme"],
-            Self::Maintenance => &["update", "info", "clean", "ram-audit"],
+            Self::Maintenance => &["update", "info", "clean", "ram-audit", "laptop-hardware-snapshot"],
             Self::Power => &["bat", "epp", "vram"],
-            Self::Display => &["oled", "layar", "light", "malam", "baca", "fokus", "kbd", "wp"],
+            Self::Display => &[
+                "oled",
+                "layar",
+                "light",
+                "malam",
+                "baca",
+                "fokus",
+                "kbd",
+                "wp",
+                "zenbook-kbd-osd-watch",
+                "openbox-session-start",
+            ],
             Self::Audio => &["audio", "vol", "mic", "zenbook-osd", "zenbook-f10"],
             Self::Network => &["wifi", "bt", "hotspot", "vpn"],
             Self::Security => &["zenbook-lock", "secure-launch"],
@@ -91,9 +103,12 @@ impl DomainId {
                 "app-lifecycle",
                 "ocr",
                 "zenbook-shortcut",
+                "copilot-mode-watch",
+                "emoji-sticky",
+                "emoji-picker",
             ],
             Self::Phone => &["hp", "hp-kde", "hp-wireless", "cast", "kirim", "terima"],
-            Self::Sync => &["ds"],
+            Self::Sync => &["ds", "mypc-watch"],
             Self::Dev => &["maria", "sai"],
             Self::Guest => &["guest"],
         }
