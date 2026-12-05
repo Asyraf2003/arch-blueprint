@@ -94,6 +94,9 @@ impl DomainAdapter for NativeAudioAdapter {
             "audio" => Ok(CommandOutput::ok(
                 self.audio.dsp_control(&invocation.args)?,
             )),
+            "media" => Ok(CommandOutput::ok(
+                self.audio.media_control(&invocation.args)?,
+            )),
             "zenbook-f10" => {
                 if matches!(
                     invocation.args.first().map(String::as_str),
