@@ -1,8 +1,9 @@
 use blueprint_domain::audio::{AudioEndpoint, MicAiMode};
+use blueprint_domain::media::MIC_AI_SOURCE;
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{AudioPort, CommandRunner};
 
-const MIC_AI_SOURCE: &str = "blueprint_mic_ai";
+use super::media;
 
 pub struct NativeWirePlumberAudio<R: CommandRunner> {
     runner: R,
@@ -72,17 +73,14 @@ impl<R: CommandRunner> AudioPort for NativeWirePlumberAudio<R> {
 
     fn set_mic_ai(&self, mode: MicAiMode) -> DomainResult<String> {
         match mode {
-            MicAiMode::Status => {
-                let state = if self.mic_ai_node_present() { "ON" } else { "OFF" };
-                Ok(format!("MIC_AI={state}\n"))
-            }
+            MicAiMode::Status => media::control_mic_ai("status", None),
             MicAiMode::On => {
                 let out = self
                     .runner
-                    .run("systemctl", &["--user", "start", "blueprint-mic-ai.service"])?;
+                    .run("systemctl", &["--user", "start", "blueprint-media.service"])?;
                 if !out.success() {
                     return Err(DomainError::CommandFailed {
-                        program: "systemctl --user start blueprint-mic-ai.service".into(),
+                        program: "systemctl --user start blueprint-media.service".into(),
                         code: out.status_code,
                         stderr: if out.stderr.trim().is_empty() {
                             out.stdout
@@ -93,11 +91,11 @@ impl<R: CommandRunner> AudioPort for NativeWirePlumberAudio<R> {
                 }
                 let active = self.runner.run(
                     "systemctl",
-                    &["--user", "is-active", "blueprint-mic-ai.service"],
+                    &["--user", "is-active", "blueprint-media.service"],
                 )?;
                 if !active.success() {
                     return Err(DomainError::CommandFailed {
-                        program: "systemctl --user is-active blueprint-mic-ai.service".into(),
+                        program: "systemctl --user is-active blueprint-media.service".into(),
                         code: active.status_code,
                         stderr: format!(
                             "service failed to become active ({})",
@@ -105,91 +103,20 @@ impl<R: CommandRunner> AudioPort for NativeWirePlumberAudio<R> {
                         ),
                     });
                 }
-                Ok("MIC_AI=ON\n".into())
+                media::control_mic_ai("on", None)
             }
-            MicAiMode::Off => {
-                let out = self
-                    .runner
-                    .run("systemctl", &["--user", "stop", "blueprint-mic-ai.service"])?;
-                if !out.success() {
-                    return Err(DomainError::CommandFailed {
-                        program: "systemctl --user stop blueprint-mic-ai.service".into(),
-                        code: out.status_code,
-                        stderr: if out.stderr.trim().is_empty() {
-                            out.stdout
-                        } else {
-                            out.stderr
-                        },
-                    });
-                }
-                Ok("MIC_AI=OFF\n".into())
-            }
+            MicAiMode::Off => media::control_mic_ai("off", None),
+            MicAiMode::Auto => media::control_mic_ai("auto", None),
+            MicAiMode::Preset(preset) => media::control_mic_ai("preset", Some(preset.as_str())),
         }
     }
 
     fn dsp_control(&self, args: &[String]) -> DomainResult<String> {
-        match args.first().map(String::as_str) {
-            Some("-h" | "--help" | "help") => Ok(
-                "audio [status|on|off|preset <name>]\n\
-                 Kontrol EasyEffects DSP/OEM native (PipeWire).\n"
-                    .into(),
-            ),
-            None | Some("status") => {
-                let service = self
-                    .runner
-                    .run("systemctl", &["--user", "is-active", "easyeffects.service"])
-                    .map(|o| o.stdout.trim().to_string())
-                    .unwrap_or_else(|_| "unknown".into());
-                let vol = self.get_volume(AudioEndpoint::Sink).unwrap_or_default();
-                Ok(format!(
-                    "AUDIO_DSP_SERVICE={service}\n{}\n",
-                    vol.trim()
-                ))
-            }
-            Some("on") => {
-                let out = self
-                    .runner
-                    .run("easyeffects", &["-b", "2"])?;
-                if !out.success() {
-                    return Err(DomainError::CommandFailed {
-                        program: "easyeffects -b 2".into(),
-                        code: out.status_code,
-                        stderr: out.stderr,
-                    });
-                }
-                Ok("AUDIO=ON\n".into())
-            }
-            Some("off" | "flat") => {
-                let out = self
-                    .runner
-                    .run("easyeffects", &["-b", "1"])?;
-                if !out.success() {
-                    return Err(DomainError::CommandFailed {
-                        program: "easyeffects -b 1".into(),
-                        code: out.status_code,
-                        stderr: out.stderr,
-                    });
-                }
-                Ok("AUDIO=FLAT\n".into())
-            }
-            Some("preset") => {
-                let preset = args.get(1).ok_or_else(|| {
-                    DomainError::InvalidArgument("Usage: audio preset <name>".into())
-                })?;
-                let out = self.runner.run("easyeffects", &["-l", preset])?;
-                if !out.success() {
-                    return Err(DomainError::CommandFailed {
-                        program: "easyeffects -l".into(),
-                        code: out.status_code,
-                        stderr: out.stderr,
-                    });
-                }
-                Ok(format!("AUDIO_PRESET={preset}\n"))
-            }
-            Some(other) => Err(DomainError::InvalidArgument(format!(
-                "audio: unknown subcommand `{other}` (expected status|on|off|flat|preset)"
-            ))),
-        }
+        media::run_audio_command(args)
+    }
+
+    fn media_control(&self, args: &[String]) -> DomainResult<String> {
+        media::run_media_command(args)
     }
 
     fn run_osd(&self, kind: &str, op: &str) -> DomainResult<String> {
