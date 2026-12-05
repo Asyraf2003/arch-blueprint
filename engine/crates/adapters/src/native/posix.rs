@@ -1,0 +1,525 @@
+use std::ffi::{c_char, c_int, c_uint, c_ulong, c_void, CString};
+use std::fs;
+use std::io::{self, Read, Write};
+use std::os::unix::fs::MetadataExt;
+use std::path::Path;
+
+use blueprint_domain::{DomainError, DomainResult};
+
+const SIGTERM: c_int = 15;
+const RTLD_LAZY: c_int = 1;
+const TCSANOW: c_int = 0;
+const ICANON: c_uint = 0x0000_0002;
+const ECHO: c_uint = 0x0000_0008;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Termios {
+    c_iflag: c_uint,
+    c_oflag: c_uint,
+    c_cflag: c_uint,
+    c_lflag: c_uint,
+    c_line: u8,
+    c_cc: [u8; 32],
+    c_ispeed: c_uint,
+    c_ospeed: c_uint,
+}
+
+extern "C" {
+    fn getuid() -> c_uint;
+    fn kill(pid: c_int, sig: c_int) -> c_int;
+    fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
+    fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+    fn dlclose(handle: *mut c_void) -> c_int;
+    fn tcgetattr(fd: c_int, termios_p: *mut Termios) -> c_int;
+    fn tcsetattr(fd: c_int, optional_actions: c_int, termios_p: *const Termios) -> c_int;
+    fn isatty(fd: c_int) -> c_int;
+}
+
+pub fn current_uid() -> u32 {
+    unsafe { getuid() }
+}
+
+pub fn is_tty_stdin_stdout() -> bool {
+    unsafe { isatty(0) == 1 && isatty(1) == 1 }
+}
+
+pub fn send_sigterm(pid: i32) -> DomainResult<()> {
+    let rc = unsafe { kill(pid, SIGTERM) };
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(DomainError::Io(format!("SIGTERM to pid {pid} failed")))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcIdentity {
+    pub pid: i32,
+    pub start_time: String,
+    pub cmdline: Vec<String>,
+}
+
+pub fn read_proc_identity(pid: i32) -> Option<ProcIdentity> {
+    if pid <= 0 {
+        return None;
+    }
+    let root = Path::new("/proc").join(pid.to_string());
+    let meta = fs::metadata(&root).ok()?;
+    if meta.uid() != current_uid() {
+        return None;
+    }
+    let stat = fs::read_to_string(root.join("stat")).ok()?;
+    let after_comm = stat.rsplit_once(')')?.1;
+    let fields: Vec<&str> = after_comm.split_whitespace().collect();
+    if fields.len() < 20 || fields[0] == "Z" {
+        return None;
+    }
+    let cmd_bytes = fs::read(root.join("cmdline")).ok()?;
+    let cmdline: Vec<String> = cmd_bytes
+        .split(|&b| b == 0)
+        .filter(|s| !s.is_empty())
+        .map(|s| String::from_utf8_lossy(s).into_owned())
+        .collect();
+    Some(ProcIdentity {
+        pid,
+        start_time: fields[19].to_string(),
+        cmdline,
+    })
+}
+
+pub fn x11_server_identity(display: &str) -> DomainResult<(String, i32, String)> {
+    let stripped = display.strip_prefix(':').ok_or_else(|| {
+        DomainError::Unsupported("perlu sesi X11 lokal yang aktif (DISPLAY=:N).".into())
+    })?;
+    let num_str = stripped.split('.').next().unwrap_or("");
+    if num_str.is_empty() || !num_str.chars().all(|c| c.is_ascii_digit()) {
+        return Err(DomainError::Unsupported(
+            "perlu sesi X11 lokal yang aktif (DISPLAY=:N).".into(),
+        ));
+    }
+    let lock_path = format!("/tmp/.X{num_str}-lock");
+    let pid_str = fs::read_to_string(&lock_path)
+        .map_err(|_| DomainError::Unsupported("identitas server X11 tidak terbaca.".into()))?;
+    let pid = pid_str
+        .trim()
+        .parse::<i32>()
+        .map_err(|_| DomainError::Unsupported("PID X11 tidak valid.".into()))?;
+    let stat = fs::read_to_string(format!("/proc/{pid}/stat"))
+        .map_err(|_| DomainError::Unsupported("proses X11 tidak terbaca.".into()))?;
+    let after = stat
+        .rsplit_once(')')
+        .map(|(_, r)| r)
+        .ok_or_else(|| DomainError::Unsupported("stat X11 tidak valid.".into()))?;
+    let fields: Vec<&str> = after.split_whitespace().collect();
+    if fields.len() < 20 || fields[0] == "Z" {
+        return Err(DomainError::Unsupported("proses X11 tidak aktif.".into()));
+    }
+    let boot_id = fs::read_to_string("/proc/sys/kernel/random/boot_id")
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    Ok((format!("{boot_id}:{pid}:{}", fields[19]), pid, fields[19].to_string()))
+}
+
+/// Pure-Rust SHA-256 (FIPS 180-4) with zero external crate dependencies.
+pub fn sha256_hex(data: &[u8]) -> String {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
+    ];
+
+    let mut msg = data.to_vec();
+    let bit_len = (data.len() as u64) * 8;
+    msg.push(0x80);
+    while (msg.len() % 64) != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&bit_len.to_be_bytes());
+
+    for chunk in msg.chunks_exact(64) {
+        let mut w = [0u32; 64];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([
+                chunk[i * 4],
+                chunk[i * 4 + 1],
+                chunk[i * 4 + 2],
+                chunk[i * 4 + 3],
+            ]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh] = h;
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let t1 = hh
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(K[i])
+                .wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let t2 = s0.wrapping_add(maj);
+            hh = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(t1);
+            d = c;
+            c = b;
+            b = a;
+            a = t1.wrapping_add(t2);
+        }
+        h[0] = h[0].wrapping_add(a);
+        h[1] = h[1].wrapping_add(b);
+        h[2] = h[2].wrapping_add(c);
+        h[3] = h[3].wrapping_add(d);
+        h[4] = h[4].wrapping_add(e);
+        h[5] = h[5].wrapping_add(f);
+        h[6] = h[6].wrapping_add(g);
+        h[7] = h[7].wrapping_add(hh);
+    }
+
+    let mut hex = String::with_capacity(64);
+    for word in h {
+        hex.push_str(&format!("{word:08x}"));
+    }
+    hex
+}
+
+/// Raw-terminal masked password reader (`*` echo, backspace, Ctrl-C/Esc cancel).
+pub fn read_masked_password(prompt: &str) -> DomainResult<Option<String>> {
+    let mut stderr = io::stderr();
+    write!(stderr, "{prompt}").map_err(|e| DomainError::Io(e.to_string()))?;
+    let _ = stderr.flush();
+
+    let mut old = Termios {
+        c_iflag: 0,
+        c_oflag: 0,
+        c_cflag: 0,
+        c_lflag: 0,
+        c_line: 0,
+        c_cc: [0; 32],
+        c_ispeed: 0,
+        c_ospeed: 0,
+    };
+    if unsafe { tcgetattr(0, &mut old) } != 0 {
+        return Err(DomainError::Io("tcgetattr failed on stdin".into()));
+    }
+    let mut raw = old;
+    raw.c_lflag &= !(ICANON | ECHO);
+    raw.c_cc[6] = 1; // VMIN
+    raw.c_cc[5] = 0; // VTIME
+    if unsafe { tcsetattr(0, TCSANOW, &raw) } != 0 {
+        return Err(DomainError::Io("tcsetattr failed on stdin".into()));
+    }
+
+    let mut stdin = io::stdin();
+    let mut buf = String::new();
+    let mut byte = [0u8; 1];
+    let result = loop {
+        match stdin.read(&mut byte) {
+            Ok(0) => break Ok(None),
+            Ok(_) => match byte[0] {
+                b'\r' | b'\n' => {
+                    let _ = writeln!(stderr);
+                    break Ok(Some(buf));
+                }
+                3 | 4 | 27 => {
+                    let _ = writeln!(stderr);
+                    break Ok(None);
+                }
+                8 | 127 => {
+                    if buf.pop().is_some() {
+                        let _ = write!(stderr, "\x08 \x08");
+                        let _ = stderr.flush();
+                    }
+                }
+                c if (32..=126).contains(&c) => {
+                    buf.push(c as char);
+                    let _ = write!(stderr, "*");
+                    let _ = stderr.flush();
+                }
+                _ => {}
+            },
+            Err(e) => break Err(DomainError::Io(e.to_string())),
+        }
+    };
+
+    unsafe {
+        tcsetattr(0, TCSANOW, &old);
+    }
+    result
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TuiKey {
+    Up,
+    Down,
+    Enter,
+    Escape,
+    Other,
+}
+
+/// Interactive raw-terminal single-list selector (arrows/j/k + Enter, Esc cancels).
+pub fn run_terminal_menu(title: &str, items: &[(String, bool)]) -> DomainResult<Option<usize>> {
+    if !is_tty_stdin_stdout() {
+        return Err(DomainError::Unsupported(
+            "Gunakan menu lewat terminal atau --check".into(),
+        ));
+    }
+    let mut old = Termios {
+        c_iflag: 0,
+        c_oflag: 0,
+        c_cflag: 0,
+        c_lflag: 0,
+        c_line: 0,
+        c_cc: [0; 32],
+        c_ispeed: 0,
+        c_ospeed: 0,
+    };
+    if unsafe { tcgetattr(0, &mut old) } != 0 {
+        return Err(DomainError::Io("tcgetattr failed".into()));
+    }
+    let mut raw = old;
+    raw.c_lflag &= !(ICANON | ECHO);
+    raw.c_cc[6] = 1;
+    raw.c_cc[5] = 0;
+    if unsafe { tcsetattr(0, TCSANOW, &raw) } != 0 {
+        return Err(DomainError::Io("tcsetattr failed".into()));
+    }
+
+    let mut stdout = io::stdout();
+    let _ = write!(stdout, "\x1b[?25l");
+    let mut idx = 0usize;
+    let mut stdin = io::stdin();
+
+    let selection = loop {
+        let _ = write!(stdout, "\x1b[H\x1b[2J{title}\r\n\r\n");
+        for (i, (label, ready)) in items.iter().enumerate() {
+            let suffix = if *ready { "" } else { " [not installed]" };
+            if i == idx {
+                let _ = write!(stdout, "\x1b[7m> {label}{suffix}\x1b[0m\r\n");
+            } else {
+                let _ = write!(stdout, "  {label}{suffix}\r\n");
+            }
+        }
+        let _ = stdout.flush();
+
+        let key = read_tui_key(&mut stdin);
+        match key {
+            TuiKey::Up => {
+                idx = if idx == 0 {
+                    items.len().saturating_sub(1)
+                } else {
+                    idx - 1
+                };
+            }
+            TuiKey::Down => {
+                if !items.is_empty() {
+                    idx = (idx + 1) % items.len();
+                }
+            }
+            TuiKey::Enter => break Some(idx),
+            TuiKey::Escape => break None,
+            TuiKey::Other => {}
+        }
+    };
+
+    let _ = write!(stdout, "\x1b[?25h\x1b[H\x1b[2J");
+    let _ = stdout.flush();
+    unsafe {
+        tcsetattr(0, TCSANOW, &old);
+    }
+    Ok(selection)
+}
+
+fn read_tui_key(stdin: &mut io::Stdin) -> TuiKey {
+    let mut b = [0u8; 1];
+    if stdin.read(&mut b).unwrap_or(0) == 0 {
+        return TuiKey::Escape;
+    }
+    match b[0] {
+        b'k' | b'K' => TuiKey::Up,
+        b'j' | b'J' => TuiKey::Down,
+        b'\r' | b'\n' => TuiKey::Enter,
+        3 | 4 => TuiKey::Escape,
+        27 => {
+            let mut seq = [0u8; 2];
+            if stdin.read(&mut seq[0..1]).unwrap_or(0) == 1 && seq[0] == b'[' {
+                if stdin.read(&mut seq[1..2]).unwrap_or(0) == 1 {
+                    return match seq[1] {
+                        b'A' => TuiKey::Up,
+                        b'B' => TuiKey::Down,
+                        _ => TuiKey::Other,
+                    };
+                }
+            }
+            TuiKey::Escape
+        }
+        _ => TuiKey::Other,
+    }
+}
+
+/// Pure-Rust runtime `dlopen` wrapper for RandR CTM property (`baca` grayscale mode).
+pub fn randr_ctm_read_or_write(output_xid: u64, write_words: Option<[u32; 18]>) -> DomainResult<[u32; 18]> {
+    unsafe {
+        let x11_name = CString::new("libX11.so.6").unwrap();
+        let xrr_name = CString::new("libXrandr.so.2").unwrap();
+        let x11 = dlopen(x11_name.as_ptr(), RTLD_LAZY);
+        let xrr = dlopen(xrr_name.as_ptr(), RTLD_LAZY);
+        if x11.is_null() || xrr.is_null() {
+            if !x11.is_null() {
+                dlclose(x11);
+            }
+            if !xrr.is_null() {
+                dlclose(xrr);
+            }
+            return Err(DomainError::Unsupported(
+                "libX11/libXrandr tidak tersedia.".into(),
+            ));
+        }
+
+        type OpenDisplayFn = unsafe extern "C" fn(*const c_char) -> *mut c_void;
+        type CloseDisplayFn = unsafe extern "C" fn(*mut c_void) -> c_int;
+        type InternAtomFn = unsafe extern "C" fn(*mut c_void, *const c_char, c_int) -> c_ulong;
+        type SyncFn = unsafe extern "C" fn(*mut c_void, c_int) -> c_int;
+        type FreeFn = unsafe extern "C" fn(*mut c_void) -> c_int;
+        type GetPropFn = unsafe extern "C" fn(
+            *mut c_void,
+            c_ulong,
+            c_ulong,
+            i64,
+            i64,
+            c_int,
+            c_int,
+            c_ulong,
+            *mut c_ulong,
+            *mut c_int,
+            *mut c_ulong,
+            *mut c_ulong,
+            *mut *mut c_void,
+        ) -> c_int;
+        type ChangePropFn = unsafe extern "C" fn(
+            *mut c_void,
+            c_ulong,
+            c_ulong,
+            c_ulong,
+            c_int,
+            c_int,
+            *const u8,
+            c_int,
+        );
+
+        let sym = |lib: *mut c_void, name: &str| -> *mut c_void {
+            let c = CString::new(name).unwrap();
+            dlsym(lib, c.as_ptr())
+        };
+
+        let x_open: OpenDisplayFn = std::mem::transmute(sym(x11, "XOpenDisplay"));
+        let x_close: CloseDisplayFn = std::mem::transmute(sym(x11, "XCloseDisplay"));
+        let x_atom: InternAtomFn = std::mem::transmute(sym(x11, "XInternAtom"));
+        let x_sync: SyncFn = std::mem::transmute(sym(x11, "XSync"));
+        let x_free: FreeFn = std::mem::transmute(sym(x11, "XFree"));
+        let xrr_get: GetPropFn = std::mem::transmute(sym(xrr, "XRRGetOutputProperty"));
+        let xrr_set: ChangePropFn = std::mem::transmute(sym(xrr, "XRRChangeOutputProperty"));
+
+        let dpy = x_open(std::ptr::null());
+        if dpy.is_null() {
+            dlclose(xrr);
+            dlclose(x11);
+            return Err(DomainError::Unsupported("X11 tidak dapat dibuka.".into()));
+        }
+
+        let ctm_name = CString::new("CTM").unwrap();
+        let atom = x_atom(dpy, ctm_name.as_ptr(), 1);
+        if atom == 0 {
+            x_close(dpy);
+            dlclose(xrr);
+            dlclose(x11);
+            return Err(DomainError::Unsupported(
+                "property CTM tidak tersedia.".into(),
+            ));
+        }
+
+        if let Some(words) = write_words {
+            let mut raw = [0 as c_ulong; 18];
+            for (i, w) in words.iter().enumerate() {
+                raw[i] = *w as c_ulong;
+            }
+            xrr_set(
+                dpy,
+                output_xid as c_ulong,
+                atom,
+                19, // XA_INTEGER
+                32,
+                0, // PropModeReplace
+                raw.as_ptr() as *const u8,
+                18,
+            );
+            x_sync(dpy, 0);
+        }
+
+        let mut actual: c_ulong = 0;
+        let mut fmt: c_int = 0;
+        let mut count: c_ulong = 0;
+        let mut after: c_ulong = 0;
+        let mut data: *mut c_void = std::ptr::null_mut();
+
+        let rc = xrr_get(
+            dpy,
+            output_xid as c_ulong,
+            atom,
+            0,
+            64,
+            0,
+            0,
+            0,
+            &mut actual,
+            &mut fmt,
+            &mut count,
+            &mut after,
+            &mut data,
+        );
+        x_sync(dpy, 0);
+
+        let result = if rc != 0 || actual != 19 || fmt != 32 || count != 18 || after != 0 || data.is_null() {
+            Err(DomainError::Unsupported(
+                "CTM perlu INTEGER32/18 word; interface tidak cocok atau tidak tersedia.".into(),
+            ))
+        } else {
+            let slice = std::slice::from_raw_parts(data as *const c_ulong, 18);
+            let mut out = [0u32; 18];
+            for (i, v) in slice.iter().enumerate() {
+                out[i] = (*v & 0xffff_ffff) as u32;
+            }
+            Ok(out)
+        };
+
+        if !data.is_null() {
+            x_free(data);
+        }
+        x_close(dpy);
+        dlclose(xrr);
+        dlclose(x11);
+        result
+    }
+}
