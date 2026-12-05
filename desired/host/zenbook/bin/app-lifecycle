@@ -68,13 +68,14 @@ GUI_SCOPES = {
     'xfce4-accessibility-settings': 'xfce4_a11y',
     'onboard': 'onboard',
     'kmag': 'kmag',
+    'blueman-manager': 'blueman',
 }
 
 # Single-instance apps where a duplicate launch may just exit without opening a
 # new window when an existing window is minimized/hidden -> activate existing.
 SINGLE_INSTANCE_ACTIVATE = {
     'spotify', 'telegram', 'obs', 'pavucontrol', 'remmina',
-    'claude', 'chatgpt', 'antigravity', 'traycer',
+    'claude', 'chatgpt', 'antigravity', 'traycer', 'blueman',
 }
 
 # Dedicated user services owned exclusively by an app that may run outside
