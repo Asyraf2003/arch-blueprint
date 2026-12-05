@@ -59,7 +59,8 @@ GUIDES = {
     'JARINGAN': ('wifi help', 'bt help', 'hotspot help', 'vpn help'),
     'SINKRONISASI DAN BACKUP': ('ds help', 'pc vault status', 'pc help'),
     'LAYAR DAN DAYA': ('bat help', 'epp help', 'vram help', 'light help', 'layar help',
-                       'oled help', 'baca help', 'fokus help', 'kbd help', 'malam help', 'wp help'),
+                       'oled help', 'baca help', 'fokus help', 'kbd help', 'malam help',
+                       'wp help', 'zenbook-lock help'),
     'HP DAN FILE': ('hp help', 'cast help', 'kirim help', 'terima help', 'ocr help'),
     'DEVELOPER DAN APLIKASI': ('maria help', 'sai help', 'secure-launch help', 'ai-launcher help', 'app-lifecycle help', 'nvim-help'),
 }
@@ -163,7 +164,8 @@ def print_guides():
             print('    Google Drive : ds on / ds off / ds status')
             print('    Vault backup : pc vault on / pc vault off / pc vault status')
         elif group == 'HP DAN FILE':
-            print('    Saklar HP    : Copilot + H (KDE Connect sync/media/kontrol + layar Wi-Fi; bawaan OFF)')
+            print('    Saklar HP    : Copilot + H (clipboard 2 arah, notif, media, kontrol + layar Wi-Fi; bawaan OFF)')
+            print('    Pulih reboot : colok USB -> hp recover -> cabut kabel -> Copilot + H (atau nyalakan Wireless Debugging)')
             print('    Kontrol HP   : hp kde status/on/off | hp wireless status/on/off | hp hub')
         elif group == 'DEVELOPER DAN APLIKASI':
             print('    Dev stack    : Copilot + S (ON: MariaDB+PG; OFF: stop dev stack, Vaultwarden tetap hidup)')
