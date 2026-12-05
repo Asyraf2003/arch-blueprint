@@ -1,5 +1,23 @@
 # AGENTS.md — Personal Arch v2
 
+## Operator architecture & logging mandate — 5 December 2026
+
+- **Rust-only custom PC scripts going forward**: every new PC script, CLI
+  command, daemon, or custom system automation MUST be implemented in Rust
+  inside the root Cargo workspace (`Cargo.toml` + `crates/`), NOT in Python.
+  Bash is reserved strictly for shell initialization (`bash-init.bash`,
+  `.bashrc`, `.bash_profile`). Native C/C++ Linux libraries (e.g. `libfvad`,
+  `libgtk-3`, `libX11`, `libbp_camera_ml.so`/OpenCV5, `libmediapipe.so`) are
+  loaded on-demand via `dlopen` so core CLI commands stay sub-millisecond and
+  linked solely to `libc`/`libgcc_s`.
+- **Daily OS error logs at `~/.os-logs/`**: errors from both the Rust engine
+  (`[RUST/*]`) and the Arch/C foundation (`[ARCH-C/*]` from kernel/systemd
+  `journalctl -p err..emerg` and failed units) are written per local calendar
+  day to `~/.os-logs/YYYY-MM-DD.log` (with `~/.os-logs/today.log` symlinked to
+  today's file), exposed via `blueprint logs` and `helpme` (`blueprint logs --help`).
+  `clean pc --apply` removes yesterday-and-older daily log files (`< today`)
+  while preserving today's log.
+
 ## Operator maintenance instruction — 14 November 2026
 
 Operator correction,15November: installed packages, transitive dependencies and
