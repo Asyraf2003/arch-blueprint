@@ -1,0 +1,13 @@
+{
+  "provider": "Robust Video Matting (RVM MobileNetV3 FP32 ONNX)",
+  "version": "v1.0.0",
+  "filename": "rvm_mobilenetv3_fp32.onnx",
+  "url": "https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/rvm_mobilenetv3_fp32.onnx",
+  "sha256": "88d4531297118f595bf2fd60f6f566aec2e559393802d1f436c380f0cbbd2828",
+  "size": 14975172,
+  "license": "GPL-3.0",
+  "source": "https://github.com/PeterL1n/RobustVideoMatting",
+  "input": "src [1,3,360,640] RGB [0,1] + recurrent r1i..r4i + downsample_ratio 0.5",
+  "output": "fgr [1,3,360,640] + pha [1,1,360,640] + r1o..r4o",
+  "engine": "ONNX Runtime CPU AVX-512 (lazy dlopen libonnxruntime.so.1) + Optical Disc Bokeh"
+}
