@@ -1,0 +1,14 @@
+[package]
+name = "blueprint-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "blueprint"
+path = "src/main.rs"
+
+[dependencies]
+blueprint-adapters = { path = "../adapters" }
+blueprint-app = { path = "../app" }
+blueprint-domain = { path = "../domain" }
+blueprint-ports = { path = "../ports" }
