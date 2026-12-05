@@ -66,6 +66,8 @@ Input classification separates `LAPTOP_MIC` (`alsa_input.pci-0000_63_00.6.analog
 
 - **Default RAW Policy**: Starts with `blur = false`, `framing = false`, `eye = false`. AI effects activate only on explicit manual toggle (`Copilot + C`, `ai kamera on`, `ai bingkai on`, `ai mata on`).
 - **RVM MobileNetV3 ONNX + Zero-Aura 6/10 Optical Bokeh**: Uses **Robust Video Matting (`rvm_mobilenetv3_fp32.onnx`)** via lazy `dlopen("libonnxruntime.so.1")` (`extra/onnxruntime-cpu 1.29.0-3`, `480×270`, `ds_ratio=0.75`) so hands, arms, clothing, and gestures stay sharp instead of head-only cropping. A fast single-channel `guidedFilter(4, 0.0002)` snaps alpha directly onto body/hair contours without outward dilation (zero ~1 cm aura halo), followed by a symmetric cubic S-curve `[0.12..0.88]` and foreground-excluded 6/10 optical disc bokeh (`r=6`).
+- **Center-Stage Auto-Framing (`ai bingkai`)**: Uses YuNet (`score >= 0.52`) with a steady `1.22x` crisp pan-headroom crop (`0.82`, `cv::INTER_CUBIC`, widening gently only above `44%` face height so it never hunts/pumps zoom), a 2-state hysteresis FSM (`LOCKED` deadzone `±6.5% X / ±8.5% Y` + `0.38 s` dwell ↔ `GLIDING` critically-damped `max 0.14/s` ease), and a `5.0 s` occlusion hold.
+- **Iris-Relocation Eye Contact (`ai mata`)**: Uses MediaPipe 478-point Face Landmarker 5-point iris geometry (`center + radius`), keeping eyelids/lashes 100% stationary, reconstructing vertically shaded sclera behind the old iris, and compositing the real iris + pupil + catchlight toward the top-bezel camera lens (up to `55%` eye-height upward for screen reading, `±32%` horizontal) with smooth blink fade.
 - **Zero-ML-RAM when RAW or IDLE**: Uses pure-Rust BT.601 `bgr24_to_i420_pure` so `libbp_camera_ml.so` / OpenCV5 / ONNX Runtime / MediaPipe are never loaded while RAW or idle (idle RSS ~`8.4 MiB`, compatible with both 500 MB default and 2 GB VRAM). Active ML kernels unload automatically after 10 s idle.
 - **Fault Recovery**: Transient `ffmpeg` capture dropouts (e.g., sleep/resume) recover in-place (up to 5 retries) without deleting `/dev/video4`. On cold restart or `Copilot+C` toggle while an app holds the node, `V4l2Output::open` safely adopts an existing virtual `"Camera AI"` loopback node under `run.lock` if `v4l2loopback-ctl delete` reports `Device or resource busy`.
 - **IR Isolation**: Physical RGB (`/dev/video0`, `3277:0055`) remains isolated to private group `blueprint-camera` in `pc ai` mode; IR (`/dev/video2`, root `0600` for Howdy Face ID) is never accessed as a fallback.
@@ -89,12 +91,12 @@ Input classification separates `LAPTOP_MIC` (`alsa_input.pci-0000_63_00.6.analog
 
 ### 4.2 Operator Manual & Subjective Acceptance — **PARTIAL PASS / REMAINING MEDIA ITEMS OPEN**
 
-Operator accepted Camera AI RVM bokeh/edge quality (`"udah ok kamera"`) and confirmed basic media routing plumbing works, while the remaining media acceptance gates stay explicitly **OPEN / PENDING**:
+Operator accepted the full Camera AI suite (`ai kamera` RVM bokeh `"udah ok kamera"`, plus Center-Stage `ai bingkai`, iris-relocation `ai mata`, and `helpme` KAMERA AI `"bisa saya suka"`) and confirmed basic media routing plumbing works, while the remaining audio/sync acceptance gates stay explicitly **OPEN / PENDING**:
 
 | Item | Status | Observed Result / Pending Proof |
 | --- | --- | --- |
 | **Camera AI blur/bokeh & foreground hands/edges** | **ACCEPTED (Operator PASS)** | Upgraded to `rvm_mobilenetv3_fp32.onnx` + single-channel `guidedFilter` + 6/10 foreground-excluded optical disc bokeh (zero aura); operator confirmed `"udah ok kamera"` |
-| **Camera AI `ai bingkai` & `ai mata`** | **PENDING** | Framing and eye-contact live operator checks still open |
+| **Camera AI `ai bingkai` & `ai mata`** | **ACCEPTED (Operator PASS)** | Rewrote `ai bingkai` (steady `1.22x` `INTER_CUBIC` + `LOCKED`/`GLIDING` hysteresis + `5s` hold) and `ai mata` (stationary-eyelid iris relocation), added `KAMERA AI` to `helpme`; operator confirmed `"bisa saya suka"` |
 | **Mic AI / Speaker ANC voice quality (DeepFilterNet3)** | **PENDING (Upgraded, Awaiting Listening Test)** | Replaced RNNoise (which sounded muffled) with full-band 48 kHz DeepFilterNet3 (`extra/deepfilternet-ladspa`); live PipeWire DSP verified PASS, awaiting operator voice/call listening test |
 | **Bluetooth A2DP / HFP real hardware** (KZ AZ15) | **PENDING** | Physical AZ15 music A2DP ↔ call HFP transition and codec/audio continuity not yet tested live by operator |
 | **Simultaneous real call routing** | **PENDING** | Real concurrent Zoom/Meet/WhatsApp/Telegram call + Spotify playback not yet verified by operator (only synthetic `paplay` verified) |
