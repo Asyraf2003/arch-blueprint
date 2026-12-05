@@ -1,6 +1,66 @@
 # CURRENT_STATE — Personal Arch v2
 
-## Active checkpoint — 16 November 2026
+## Active checkpoint — 5 December 2026 (Rust Hexagonal Engine priority shift)
+
+DECISION (5 December 2026): operator shifted active priority to building a
+side-by-side full-Rust Hexagonal Architecture engine inside one dedicated folder
+(`engine/`, no docs clutter, `helpme` included) while temporarily pausing P0
+#393 fresh reconstruction and preserving all 78 live links / existing GREEN
+baseline intact.
+
+Scaffolded, ported, and release-built `engine/` Cargo workspace (`rust 1.100.1`,
+zero external crate dependencies, offline compilable, `1.3M` release binary
+`engine/target/release/blueprint`) with **ALL 12/12 machine boundaries running
+100% pure Rust native adapters (ZERO Python/Bash script delegation inside any
+native adapter)** while preserving `LegacyScriptAdapter` solely on the `legacy`
+hexagonal rollback slot:
+- `engine/crates/domain`: pure-Rust domain logic for all 12 boundaries
+  (`helpme`, `power`, `audio`, `display`, `network`, `ai`/shortcuts, `security`,
+  `dev`, `sync`, `maintenance`, `phone`, `guest`), `AdapterMode` (`native` |
+  `legacy` | `experimental`), and structured `LogEvent`/`LogLevel`.
+- `engine/crates/ports`: hexagonal port traits (`OpenboxConfigPort`, `PowerPort`,
+  `AudioPort`, `DisplayPort`, `NetworkPort`, `AiPort`, `SecurityPort`, `DevPort`,
+  `SyncPort`, `MaintenancePort`, `PhonePort`, `GuestPort`, `LogPort`,
+  `SwitchConfigPort`, `DomainAdapter`, `CommandRunner`, `FileSystem`,
+  `SystemdPort`).
+- `engine/crates/adapters`: 100% pure-Rust native Linux adapters across all 12
+  domains + zero-crate `posix.rs` (FIPS SHA-256, `/proc` identity, X11 server
+  identity, POSIX `SIGTERM`, raw `termios` masked `*` password reader & TUI
+  menu, runtime `dlopen` `libX11`/`libXrandr` CTM grayscale engine) +
+  `FileSwitchConfigAdapter` (`~/.config/arch-blueprint/engine-switches.conf`) +
+  `FileLogAdapter` (`~/.local/state/arch-blueprint/engine.log`) +
+  `LegacyScriptAdapter` rollback bridge + in-memory test adapters.
+- `engine/crates/app`: `BlueprintEngine` hexagonal router (per-domain
+  `native`/`legacy`/`experimental` switch, automatic error logging, safe
+  rollback) + all 12 native Rust domain services.
+- `engine/crates/cli`: multi-call `blueprint` binary (`status`, `domains`,
+  `switch`, `logs`, `helpme`, `<command>`, plus `argv[0]` symlink dispatch) and
+  integration test suite (`engine/crates/cli/tests/hexagonal_engine.rs`, 8/8 PASS,
+  0 warnings, `target/release/blueprint` 1.3M verified on `info pc`, `clean pc`,
+  `guest verify`, `update pc --dry-run`).
+
+LIVE CUTOVER COMPLETED & VERIFIED (5 December 2026 — Pure-Rust Engine + Daemons):
+- Operator approved full switch to pure-Rust engine with legacy adapters and
+  temporary cutover backups cleaned up.
+- Installed release binary at `/home/asyraf/.local/bin/blueprint` (`0755`,
+  1.5M, 0 external deps, 8/8 tests PASS, `LegacyScriptAdapter` removed).
+- Atomic symlink cutover: `CUTOVER_VERIFY=PASS (56/56 links -> Rust blueprint)`
+  covering all CLI/shortcut/daemon entrypoints in `~/bin/*` and
+  `~/.local/bin/{ds,secure-launch,openbox-session-start,mypc-watch}`.
+- Live resident user services restarted directly onto Rust binary:
+  `blueprint-copilot.service` (`active`, `COPILOT_KEYS=VERIFIED`),
+  `blueprint-lock.service` (`active`, `FACE_AUTH=READY`),
+  `drive-sync-watch.service` (`active`).
+- Temporary `cutover-backup.tsv` and `~/bin/__pycache__` / `~/.local/bin/__pycache__`
+  cleaned up per operator instruction.
+- Intentionally preserved untouched: shell config (`.bashrc`, `bash-init.bash`),
+  personal Google Drive 7-folder sync engine (`~/.local/bin/mypc-sync`), ML
+  OpenCV/ONNX workers (`zenbook-camera`, `zenbook-captions`), and static manual
+  (`nvim-help`).
+
+---
+
+## Previous checkpoint — 16 November 2026
 
 GOAL: finish relevant Arch Blueprint work and close PR/Issue backlog until v2 is
 independently GREEN, stable, recoverable and reconstructable. PHASE: finish
@@ -46,6 +106,29 @@ The resumed native unit is
 `blueprint-native-workstation-accepted-dependencies-resume`.
 Exact decision is in `proof/operator-kwallet-decision.json`. Do not re-ask this
 choice or enable the wallet/secret-service feature on either target.
+
+## Zenbook update pc — CPU-only python-dlib
+
+The active `~/bin/update` → `~/bin/update-pc` route uses
+`desired/host/zenbook/maintenance/manage.py`. Its regular yay upgrade skips
+both dlib variants. An installed `python-dlib` is checked against a fresh AUR
+checkout, where the CPU-only switch and package metadata are validated before
+makepkg can build a newer version. The AUR cache edit is no longer required.
+The dlib build uses existing build dependencies and retains package archives
+under the yay cache. Howdy continues to depend on the CPU package.
+
+On 22 November, the operator's native `update pc` ended with `UPDATE_PC=PASS`.
+Yay skipped dlib and completed the regular upgrades. The fresh CPU-only build
+and pacman transaction upgraded `python-dlib` and `python-dlib-debug` to 20.1-1.
+Live import from the system package reports dlib 20.1.0 and
+`DLIB_USE_CUDA=False`. Pacman confirms that `python-dlib-cuda`, `cuda`,
+`cudnn` and `ccache-ext` are absent. The dlib step then reported
+`PYTHON_DLIB_CPU=UP_TO_DATE 20.1-1` against a fresh AUR checkout.
+
+Maintenance and publication suites passed (40 tests). The rollout and updated
+package manifest are on remote main at `a5058dc8`. Post-update capture,
+input/gesture checks and feature refresh passed. `PREVIOUS-GREEN` was preserved
+and `CURRENT` awaits its independent recovery attestation.
 
 ## Completed automatic update pc capture — Issue #398 CLOSED
 
@@ -169,6 +252,97 @@ successfully, one file per commit with the required author/co-author.
   restart supervision preserve standalone Copilot/Super+Copilot and normal
   Super. Native private-display48-action proof and real G OFF/ON proof are valid.
   Use physical labels in helpme; absent UM3406 media keys remain omitted.
+- **Fullscreen Alacritty auth/Copilot UI & sleep/resume lock (3 December):**
+  `secure-launch` now replaces its centered `rofi` fallback with fullscreen
+  Alacritty (default `alacritty.toml` font/colors/style, `Face not recognized.
+  Enter password: ` with `*` masking) while preserving Howdy-first
+  `browser-auth`, operator `$USER` `system-auth` verification (`root` account
+  is locked `L`), guest bypass, non-empty nonce verification (immune to
+  Alacritty exit-0), and `app-lifecycle` routing. Copilot single-tap picker
+  (`copilot-mode-watch` + `ai-launcher` + Openbox `rc.xml`) now runs in
+  fullscreen Alacritty with default font/style, concise Linux-style header
+  (`Select AI application:`) and only the 4-item keyboard list (no usage guide
+  footer), suppressing triggers while screen-locked. Added native `zenbook-lock`
+  + `blueprint-lock.service` (auto-started by Openbox `autostart`, registered
+  in `manage.py`) using `systemd-logind` `PrepareForSleep` + `delay` sleep
+  inhibitor, X11 `override_redirect` fullscreen cover with active
+  keyboard/pointer grabs, embedded Alacritty renderer (masked `*` prompt with
+  core-X11 fallback), `dunst` pause/restore, Howdy `compare.py` face scan on
+  wake (avoiding `pam_faillock` pollution) and `pamtester system-auth` password
+  fallback. Also locks automatically when Xorg DPMS turns the display off
+  during idle (following `bat` `OFF_MINUTES`, e.g. 3 min), keeping the display
+  physically off (`DPMSForceLevel(DPMSModeOff)`) and running silent face scan
+  on a pure-black `#000000` cover with invisible cursor before ever launching
+  Alacritty; Alacritty appears only on face failure and scrolls retries
+  line-by-line (`Authentication failed.` -> next prompt). `secure-launch` also
+  prefers Howdy `compare.py` directly before `browser-auth` fallback so missed
+  face scans no longer fall through `system-auth` with `/dev/null` and trigger
+  `pam_faillock` lockouts, and both invoke `compare.py` with `DISPLAY`/
+  `WAYLAND_DISPLAY`/`XAUTHORITY` unset and `PATH=/nonexistent` so `howdy-gtk`
+  never spawns its floating hat-logo auth popup. Proof: 14 focused
+  auth/lock/Xvfb cases (`tests/test-auth-lock-ui.py`),
+  40 guest, 14 lifecycle, 22 CLI, 19 publication, 64 OLED, and 48-event native
+  Copilot proof PASS; live `blueprint-lock.service` active with `LOCK_INHIBITOR=HELD`
+  and `FACE_AUTH=READY`. Physical suspend/resume and idle-DPMS cycles await operator observation.
+- **Alacritty-style Dunst notifications & Wi-Fi portal-only click (4 December):**
+  Replaced the temporary resident `blueprint-notify-click.service` with a 0-daemon
+  native Dunst setup per operator refinement. `desired/host/zenbook/dunst/dunstrc`
+  now renders pure-black (`#000000`) Alacritty-style notifications at `top-center`
+  (`offset = (0, 4)`), `DejaVu Sans Mono 10` (matching Alacritty `size = 6.0` scaled
+  by the 14" 1920x1200 OLED's ~162 physical DPI), plain text without bold headers
+  (`format = "%s\n%b"`, `[zenbook_osd]` `format = "%s"`), `icon_position = off`,
+  `show_indicators = false`, `corner_radius = 0`, max width ~5 cm (`width = (0, 304)`,
+  ~318 px outer), and max 2 lines (`height = (0, 48)`).
+  Left-click uses `open_url, close_current` with `browser = /usr/bin/brave --password-store=basic --new-tab`
+  so only Wi-Fi portal notifications (sending `<a href="http://neverssl.com/">...</a>`
+  from `desired/host/zenbook/wifi-smart/portal`, its `home/bin/.wifi-smart/portal`
+  mirror, and `home/bin/.wifi-smart/auto-portal`) open the login portal on click, while
+  all other notifications simply close; right-click closes current, middle-click closes all.
+  Zero resident background daemon (0 KB RAM idle). Proof: `tests/test-notify-click.py`
+  (real `Xvfb`+D-Bus+Dunst geometry/click checks) + 27 Wi-Fi portal tests PASS (30/30 OK);
+  live `~/bin/.wifi-smart/auto-portal` + `~/bin/.wifi-smart/portal` deployed (`0755`),
+  `wifi-auto-portal.service` restarted, and `dunstctl reload` applied. Live click on the
+  Wi-Fi portal notification awaits operator confirmation before `update pc`.
+- **Super + Copilot camera startup restored (22 November):** the live journal
+  confirmed the shortcut reached `pc`, which rolled back because OpenCV 5.1.0
+  lacked the classic DNN engine. The live-linked `zenbook-camera` now selects
+  the explicit built-in CPU engine when classic is absent. The pinned model
+  produced foreground/background masks and portrait blur on a public fixture.
+  Broker and framing suites passed (51 tests). The live `pc` device transition
+  reached AI with Camera AI ready and idle, then restored and verified Default
+  with native RGB and protected IR. The live test called the device transition
+  directly and did not exercise the physical chord or the mode's background jobs.
+- **Shortcut and AI diagnostics (23 November):** the EasyEffects upgrade from
+  8.3.2-1 to 8.3.3-1 left the owned user service on
+  `/usr/bin/easyeffects (deleted)`. Its IPC executable check blocked PC mode
+  recovery. The audio owner now replaces that stale process and reads back the
+  saved preset. Live `update pc --features-only` passed audio, the synthetic
+  Camera AI model check and Copilot service/keymap readback. The simulated
+  Super + Copilot chord in the live session completed recovery to Default.
+  The device transition then reached AI with Camera AI ready and the saved
+  audio preset loaded, and returned to verified Default. Background jobs were
+  outside this second check.
+  Private X11/Openbox proof passed all 14 Copilot letter bindings, tap and mode
+  chord with 48 action invocations. The live Copilot + H chord reached mirroring
+  and logged `KDE_ADB_DISCOVERY_MISSING`: the bound POCO was reachable in KDE,
+  and ADB and Avahi returned no TLS advertisement. Direct Wi-Fi connectivity
+  passed (three replies, zero packet loss), and Avahi resolved the POCO's own
+  KDE service on that interface. The saved ADB port returned connection
+  refused at the current phone IP. Live mirroring still needs a working ADB
+  endpoint. The operator asked to diagnose the wireless path directly.
+  Keyboard command failures, AI provider failures and post-update check errors
+  are in the user journal. See the commands in `docs/76-command-reference.md`.
+  The operator's earlier trace exposed a separate reproducible false-negative:
+  KDE reported the gateway while the POCO's authorized ADB transport used
+  another IP. The bound ADB serial now follows fresh advertisements from both
+  native providers throughout retry, with authorization still required. All
+  19 wireless discovery and 10 KDE cases pass. Current ADB discovery remains
+  empty. Tailscale POCO is offline and its Termux LAN SSH port refuses
+  connections. See `docs/77-hp-kde-lifecycle-2026-11-17.md` for the two cases.
+- **CLI regression resolved:** the Antigravity installer added an absolute
+  duplicate of the user bin path already loaded by `bash-init.bash`. The Bash
+  entry point now uses that portable initializer alone. All 22 CLI cases pass.
+  Wireless discovery and camera framing fixtures read isolated settings.
 - **Maintenance accepted:** operator's update/clean/info PASS; native managers
   had0/0 failed units at closure. Explicit update captures approved live intent;
   no unattended reverse reconciliation. Cleanup preserves browser cookies/site
