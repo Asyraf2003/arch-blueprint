@@ -1,0 +1,274 @@
+use std::collections::BTreeMap;
+use std::env;
+use std::fs;
+use std::os::unix::fs::{symlink, PermissionsExt};
+use std::path::{Path, PathBuf};
+
+use blueprint_domain::{DomainError, DomainResult};
+
+/// All CLI & Openbox shortcut entrypoints cut over to the multi-call Rust binary.
+/// Non-CLI shell init (`bash-init.bash`) and specialized resident X11/ML daemons
+/// (`zenbook-lock`, `copilot-mode-watch`, `zenbook-kbd-osd-watch`, `zenbook-camera`,
+/// `zenbook-captions`, `emoji-picker`, `emoji-sticky`, `nvim-help`, `laptop-hardware-snapshot`)
+/// are intentionally preserved untouched.
+pub const HOME_BIN_LINKS: &[&str] = &[
+    "blueprint",
+    "helpme",
+    "bat",
+    "epp",
+    "vram",
+    "vol",
+    "mic",
+    "audio",
+    "zenbook-osd",
+    "zenbook-f10",
+    "light",
+    "layar",
+    "wp",
+    "oled",
+    "malam",
+    "baca",
+    "fokus",
+    "kbd",
+    "wifi",
+    "bt",
+    "vpn",
+    "hotspot",
+    "secure-launch",
+    "ai-launcher",
+    "app-lifecycle",
+    "pc",
+    "pc-health",
+    "ai",
+    "ocr",
+    "zenbook-shortcut",
+    "maria",
+    "sai",
+    "ds",
+    "update",
+    "update-pc",
+    "info",
+    "info-pc",
+    "clean",
+    "clean-pc",
+    "ram-audit",
+    "hp",
+    "hp-kde",
+    "hp-wireless",
+    "cast",
+    "kirim",
+    "terima",
+];
+
+pub const LOCAL_BIN_LINKS: &[&str] = &["ds", "secure-launch"];
+
+fn home_dir() -> DomainResult<PathBuf> {
+    env::var_os("HOME")
+        .map(PathBuf::from)
+        .ok_or_else(|| DomainError::NotFound("HOME environment variable unset".into()))
+}
+
+fn backup_file_path(home: &Path) -> PathBuf {
+    env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".local/state"))
+        .join("arch-blueprint/cutover-backup.tsv")
+}
+
+fn installed_binary_path(home: &Path) -> PathBuf {
+    home.join(".local/bin/blueprint")
+}
+
+fn managed_link_paths(home: &Path) -> Vec<PathBuf> {
+    let mut paths = Vec::with_capacity(HOME_BIN_LINKS.len() + LOCAL_BIN_LINKS.len());
+    let home_bin = home.join("bin");
+    for name in HOME_BIN_LINKS {
+        paths.push(home_bin.join(name));
+    }
+    let local_bin = home.join(".local/bin");
+    for name in LOCAL_BIN_LINKS {
+        paths.push(local_bin.join(name));
+    }
+    paths
+}
+
+fn atomic_symlink(target: &Path, link_path: &Path) -> DomainResult<()> {
+    if let Some(parent) = link_path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", parent.display())))?;
+    }
+    let name = link_path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("link");
+    let tmp = link_path.with_file_name(format!(".bp-link-{name}.tmp"));
+    let _ = fs::remove_file(&tmp);
+    symlink(target, &tmp)
+        .map_err(|e| DomainError::Io(format!("symlink {} -> {}: {e}", tmp.display(), target.display())))?;
+    fs::rename(&tmp, link_path)
+        .map_err(|e| DomainError::Io(format!("rename {} -> {}: {e}", tmp.display(), link_path.display())))?;
+    Ok(())
+}
+
+fn load_backup(path: &Path) -> BTreeMap<PathBuf, (String, String)> {
+    let mut map = BTreeMap::new();
+    let Ok(raw) = fs::read_to_string(path) else {
+        return map;
+    };
+    for line in raw.lines() {
+        let parts: Vec<&str> = line.split('\t').collect();
+        if parts.len() >= 2 {
+            let kind = parts[0].to_string();
+            let link = PathBuf::from(parts[1]);
+            let orig = parts.get(2).copied().unwrap_or("").to_string();
+            map.insert(link, (kind, orig));
+        }
+    }
+    map
+}
+
+fn save_backup(path: &Path, map: &BTreeMap<PathBuf, (String, String)>) -> DomainResult<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", parent.display())))?;
+    }
+    let mut text = String::new();
+    for (link, (kind, orig)) in map {
+        text.push_str(&format!("{kind}\t{}\t{orig}\n", link.display()));
+    }
+    let tmp = path.with_extension("tsv.tmp");
+    fs::write(&tmp, text)
+        .map_err(|e| DomainError::Io(format!("write {}: {e}", tmp.display())))?;
+    fs::rename(&tmp, path)
+        .map_err(|e| DomainError::Io(format!("rename {}: {e}", path.display())))?;
+    Ok(())
+}
+
+pub fn install_cutover() -> DomainResult<String> {
+    let home = home_dir()?;
+    let source_exe = env::current_exe()
+        .map_err(|e| DomainError::Io(format!("current_exe failed: {e}")))?;
+    let dest_bin = installed_binary_path(&home);
+
+    if let Some(parent) = dest_bin.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", parent.display())))?;
+    }
+
+    // Install binary atomically unless already executing from the installed destination.
+    let same_file = fs::canonicalize(&source_exe).ok() == fs::canonicalize(&dest_bin).ok();
+    if !same_file {
+        let tmp_bin = dest_bin.with_file_name(".blueprint.bin.tmp");
+        fs::copy(&source_exe, &tmp_bin)
+            .map_err(|e| DomainError::Io(format!("copy {} -> {}: {e}", source_exe.display(), tmp_bin.display())))?;
+        fs::set_permissions(&tmp_bin, fs::Permissions::from_mode(0o755))
+            .map_err(|e| DomainError::Io(format!("chmod {}: {e}", tmp_bin.display())))?;
+        fs::rename(&tmp_bin, &dest_bin)
+            .map_err(|e| DomainError::Io(format!("install {}: {e}", dest_bin.display())))?;
+    }
+
+    let backup_path = backup_file_path(&home);
+    let mut backup = load_backup(&backup_path);
+    let links = managed_link_paths(&home);
+
+    for link in &links {
+        if !backup.contains_key(link) {
+            match fs::symlink_metadata(link) {
+                Ok(meta) if meta.file_type().is_symlink() => {
+                    let target = fs::read_link(link)
+                        .map_err(|e| DomainError::Io(format!("readlink {}: {e}", link.display())))?;
+                    if target != dest_bin {
+                        backup.insert(
+                            link.clone(),
+                            ("SYMLINK".to_string(), target.display().to_string()),
+                        );
+                    }
+                }
+                Ok(_) => {
+                    return Err(DomainError::Unsupported(format!(
+                        "refusing to overwrite regular non-symlink file: {}",
+                        link.display()
+                    )));
+                }
+                Err(_) => {
+                    backup.insert(link.clone(), ("ABSENT".to_string(), String::new()));
+                }
+            }
+        }
+    }
+    save_backup(&backup_path, &backup)?;
+
+    for link in &links {
+        atomic_symlink(&dest_bin, link)?;
+    }
+
+    Ok(format!(
+        "BLUEPRINT_BINARY={}\nCUTOVER_BACKUP={}\nCUTOVER_LINKS={} (all pointing to Rust blueprint)\nCUTOVER_INSTALL=PASS\n",
+        dest_bin.display(),
+        backup_path.display(),
+        links.len()
+    ))
+}
+
+pub fn verify_cutover() -> DomainResult<String> {
+    let home = home_dir()?;
+    let dest_bin = installed_binary_path(&home);
+    if !dest_bin.is_file() {
+        return Err(DomainError::NotFound(format!(
+            "installed binary missing: {}",
+            dest_bin.display()
+        )));
+    }
+    let links = managed_link_paths(&home);
+    let mut mismatches = Vec::new();
+    for link in &links {
+        match fs::read_link(link) {
+            Ok(target) if target == dest_bin => {}
+            Ok(other) => mismatches.push(format!("{} -> {} (expected {})", link.display(), other.display(), dest_bin.display())),
+            Err(_) => mismatches.push(format!("{} (missing or not symlink)", link.display())),
+        }
+    }
+    if !mismatches.is_empty() {
+        return Err(DomainError::Unsupported(format!(
+            "CUTOVER_VERIFY=FAIL ({} mismatches):\n{}",
+            mismatches.len(),
+            mismatches.join("\n")
+        )));
+    }
+    Ok(format!(
+        "CUTOVER_BINARY={} (OK)\nCUTOVER_VERIFY=PASS ({}/{} links -> Rust blueprint)\n",
+        dest_bin.display(),
+        links.len(),
+        links.len()
+    ))
+}
+
+pub fn rollback_cutover() -> DomainResult<String> {
+    let home = home_dir()?;
+    let backup_path = backup_file_path(&home);
+    if !backup_path.is_file() {
+        return Err(DomainError::NotFound(format!(
+            "no cutover backup found at {}",
+            backup_path.display()
+        )));
+    }
+    let backup = load_backup(&backup_path);
+    let mut restored = 0usize;
+    let mut removed = 0usize;
+    for (link, (kind, orig)) in &backup {
+        match kind.as_str() {
+            "SYMLINK" if !orig.is_empty() => {
+                atomic_symlink(Path::new(orig), link)?;
+                restored += 1;
+            }
+            "ABSENT" => {
+                let _ = fs::remove_file(link);
+                removed += 1;
+            }
+            _ => {}
+        }
+    }
+    Ok(format!(
+        "CUTOVER_ROLLBACK=PASS (restored={restored} symlinks, removed={removed} new links)\n"
+    ))
+}
