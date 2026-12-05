@@ -614,31 +614,7 @@ pub fn run_mypc_watch() -> DomainResult<i32> {
 }
 
 pub fn run_emoji(args: &[String]) -> DomainResult<i32> {
-    if matches!(
-        args.first().map(String::as_str),
-        Some("-h" | "--help" | "help")
-    ) {
-        println!(
-            "emoji-sticky / emoji-picker\n\
-             Pilih emoji dengan rofimoji (panah + Enter; Esc menutup).\n"
-        );
-        return Ok(0);
-    }
-    let status = Command::new("rofimoji")
-        .args([
-            "--selector",
-            "rofi",
-            "--action",
-            "type",
-            "copy",
-            "--clipboarder",
-            "xclip",
-            "--typer",
-            "xdotool",
-        ])
-        .status()
-        .map_err(|e| DomainError::Io(format!("rofimoji failed: {e}")))?;
-    Ok(status.code().unwrap_or(0))
+    super::emoji::run_emoji(args)
 }
 
 pub fn run_hardware_snapshot(args: &[String]) -> DomainResult<String> {
