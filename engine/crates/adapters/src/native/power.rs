@@ -255,15 +255,21 @@ impl PowerPort for NativePowerHardware {
 
     fn run_idle_daemon(&self) -> DomainResult<()> {
         let mut policy = self.load_idle_policy()?;
-        let _ = self.apply_display_idle(policy.off_minutes);
+        if let Err(err) = self.apply_display_idle(policy.off_minutes) {
+            eprintln!("bat idle-daemon: initial display idle apply failed: {err}");
+        }
         let mut applied_off = policy.off_minutes;
         let mut suspended_for_idle = false;
         loop {
             if let Ok(latest) = self.load_idle_policy() {
                 policy = latest;
                 if policy.off_minutes != applied_off {
-                    let _ = self.apply_display_idle(policy.off_minutes);
-                    applied_off = policy.off_minutes;
+                    match self.apply_display_idle(policy.off_minutes) {
+                        Ok(()) => applied_off = policy.off_minutes,
+                        Err(err) => {
+                            eprintln!("bat idle-daemon: display idle update failed: {err}");
+                        }
+                    }
                 }
             }
             if let Ok(out) = Command::new("xprintidle").output() {
@@ -272,8 +278,22 @@ impl PowerPort for NativePowerHardware {
                         let suspend_ms = u64::from(policy.suspend_minutes) * 60_000;
                         if idle_ms >= suspend_ms {
                             if !suspended_for_idle {
-                                suspended_for_idle = true;
-                                let _ = Command::new("systemctl").arg("suspend").status();
+                                match Command::new("systemctl").arg("suspend").status() {
+                                    Ok(st) if st.success() => {
+                                        suspended_for_idle = true;
+                                    }
+                                    Ok(st) => {
+                                        eprintln!(
+                                            "bat idle-daemon: systemctl suspend exited with {:?}",
+                                            st.code()
+                                        );
+                                    }
+                                    Err(err) => {
+                                        eprintln!(
+                                            "bat idle-daemon: failed to invoke systemctl suspend: {err}"
+                                        );
+                                    }
+                                }
                             }
                         } else {
                             suspended_for_idle = false;
@@ -364,10 +384,34 @@ impl PowerPort for NativePowerHardware {
         })();
 
         if let Err(err) = write_result {
+            let mut rollback_failures = Vec::new();
             for (policy, prev) in previous.iter().take(attempted) {
-                let _ = Self::sudo_write(&policy.join("energy_performance_preference"), prev);
+                let epp_path = policy.join("energy_performance_preference");
+                if let Err(rb_err) = Self::sudo_write(&epp_path, prev) {
+                    rollback_failures.push(format!("{}: write failed ({rb_err})", policy.display()));
+                    continue;
+                }
+                match Self::read_trimmed(&epp_path) {
+                    Ok(actual) if actual == *prev => {}
+                    Ok(actual) => rollback_failures.push(format!(
+                        "{}: readback `{actual}` != expected `{prev}`",
+                        policy.display()
+                    )),
+                    Err(rb_err) => rollback_failures.push(format!(
+                        "{}: readback error ({rb_err})",
+                        policy.display()
+                    )),
+                }
             }
-            return Err(err);
+            if rollback_failures.is_empty() {
+                return Err(DomainError::Unsupported(format!(
+                    "{err} (ROLLBACK=VERIFIED)"
+                )));
+            }
+            return Err(DomainError::Unsupported(format!(
+                "{err} (ROLLBACK=FAILED: {})",
+                rollback_failures.join("; ")
+            )));
         }
 
         self.epp_status()
@@ -403,17 +447,47 @@ impl PowerPort for NativePowerHardware {
         }
         let path = dev.join("uma/carveout");
         let target_idx = preset.kernel_index().to_string();
-        if let Err(err) = Self::sudo_write(&path, &target_idx) {
-            let _ = Self::sudo_write(&path, &before.setting.kernel_index().to_string());
-            return Err(err);
+        let before_idx = before.setting.kernel_index().to_string();
+
+        let apply_result: DomainResult<VramSnapshot> = (|| {
+            Self::sudo_write(&path, &target_idx)?;
+            let after = self.vram_status()?;
+            if after.setting != preset {
+                return Err(DomainError::Unsupported(format!(
+                    "readback firmware UMA request {} MiB tidak cocok dengan target {} MiB",
+                    after.setting.size_mib(),
+                    preset.size_mib()
+                )));
+            }
+            Ok(after)
+        })();
+
+        match apply_result {
+            Ok(after) => Ok(after),
+            Err(err) => {
+                let rb_write = Self::sudo_write(&path, &before_idx);
+                let rb_status = rb_write.and_then(|()| {
+                    let verified = self.vram_status()?;
+                    if verified.setting != before.setting {
+                        Err(DomainError::Unsupported(format!(
+                            "readback rollback {} MiB != {} MiB",
+                            verified.setting.size_mib(),
+                            before.setting.size_mib()
+                        )))
+                    } else {
+                        Ok(())
+                    }
+                });
+                match rb_status {
+                    Ok(()) => Err(DomainError::Unsupported(format!(
+                        "{err} (ROLLBACK=VERIFIED -> {} MiB)",
+                        before.setting.size_mib()
+                    ))),
+                    Err(rb_err) => Err(DomainError::Unsupported(format!(
+                        "{err} (ROLLBACK=FAILED: {rb_err})"
+                    ))),
+                }
+            }
         }
-        let after = self.vram_status()?;
-        if after.setting != preset {
-            let _ = Self::sudo_write(&path, &before.setting.kernel_index().to_string());
-            return Err(DomainError::Unsupported(
-                "readback firmware UMA request tidak cocok; rollback dicoba.".into(),
-            ));
-        }
-        Ok(after)
     }
 }
