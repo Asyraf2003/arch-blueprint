@@ -1,6 +1,78 @@
 # CURRENT_STATE — Personal Arch v2
 
-## Active checkpoint — 5 December 2026 (Total Rust migration complete: 0% Python, 88.8% Rust, duplicates & legacy `tests/` purged)
+## Active checkpoint — 5 December 2026 (Pure-Rust Smart Media Engine: Camera + Mic + Audio + Context/Device Intelligence deployed, awaiting operator 1-by-1 subjective test)
+
+DECISION (5 December 2026): operator directed full pure-Rust management of
+camera, microphone, and audio (Spatial AI, OEM Speaker Tuning, Mic AI ANC,
+Received-Voice ANC, Camera AI Blur/Framing/Eye) with real-time device & app
+context intelligence, simultaneous per-stream split routing (e.g. Spotify
+Spatial/OEM + Call RAW), automatic idle RAM reclaim, and default-RAW camera
+with manual AI toggles — implemented end-to-end first for consolidated 1-by-1
+operator testing and critique.
+
+Completed & verified in this delivery:
+- **Pure-Rust Smart Media Engine (`blueprint-media.service`)**
+  (`crates/domain/src/media.rs`, `crates/adapters/src/native/media.rs`,
+  `desired/host/zenbook/audio/blueprint-media.service`):
+  - Native PipeWire `filter-chain` DSP workers managed on-demand by Rust
+    (replacing background `blueprint-easyeffects.service`, saving ~60-90 MiB
+    idle RAM; `blueprint-media` daemon uses `4.7 MiB` RSS and `0.0 MiB` DSP
+    RAM when idle via 15s output / 10s mic auto-reclaim).
+  - Real-time 5-class device classifier (`SPEAKER` ALC294, `JACK` 3.5mm KZ
+    Zenith, `BLUETOOTH_A2DP` KZ AZ15, `BLUETOOTH_HFP`, `RAW_EXTERNAL`
+    HDMI/USB) + 3-class mic classifier (`LAPTOP_MIC`, `BLUETOOTH_MIC`,
+    `EXTERNAL_MIC`).
+  - Per-stream + X11 window-title (`dlopen(libX11.so.6)`) context router:
+    - Spotify / YouTube / mpv → Spatial AI true-stereo 4-ch MIT KEMAR ±30°
+      (`gain=0.6055` loudness-matched + LSP limiter) on Jack/BT A2DP,
+      loudness-matched UM3406GA OEM tuning on Laptop Speaker, RAW on External
+      / BT HFP.
+    - Voice/Video Calls (Zoom/Meet/WhatsApp/Teams/Discord/Telegram) → RAW
+      output + automatic Mic AI (`80 Hz HPF → pre-gain → RNNoise natural →
+      3 kHz vocal presence → LSP limiter`, presets `natural|strong|raw`).
+    - Simultaneous Spotify + Call splits cleanly per-stream (Spotify stays
+      Spatial/OEM while Call stays RAW); OBS/recorders default to RAW.
+    - Session-scoped manual overrides (`audio`, `mic`, `ai`, `Copilot+A/C`)
+      win until the active call/media session ends or `media auto`, with
+      concise Dunst notifications on major transitions and live `media watch`
+      monitor.
+- **Rust Camera AI broker upgrade** (`crates/adapters/src/native/camera.rs`):
+  - Default **RAW** on startup/new session (Blur/Framing/Eye manual via
+    `Copilot+C` / `ai kamera|bingkai|mata on|off`).
+  - Pure-Rust BT.601 `bgr24_to_i420_pure` + lazy ML loading & 10s idle kernel
+    unloading (idle/RAW RAM `8.4 MiB`, zero OpenCV/TFLite loaded until AI
+    toggled ON).
+  - Auto-recovery from transient capture drops without deleting `/dev/video4`
+    and safe adoption of orphaned virtual `"Camera AI"` loopback nodes
+    (eliminating the live `Device or resource busy` crash state), plus camera
+    client opener detection and throttled `owner.json` writes.
+- **Unified CLI, shortcuts & `pc` transitions**
+  (`crates/adapters/src/native/{audio,ai,maintenance}.rs`,
+  `crates/cli/src/cutover.rs`):
+  - Fixed broken `easyeffects.service` / nonexistent `blueprint-mic-ai.service`
+    stubs; restored `audio`, `media`, `mic ai`, `ai mic/speaker/audio/auto`,
+    real toggle behavior for `Copilot+C` (`kamera`) and `Copilot+A` (`audio`),
+    and full `pc ai` / `pc ai off` camera udev + media transitions.
+- **Live verification (Zenbook UM3406GA)**:
+  - `cargo clippy --workspace --all-targets -- -D warnings`: **0 warnings**
+  - `cargo test --workspace`: **23/23 PASS** (`0.17s`)
+  - Release binary `3.2 MiB` (0 external crates; `ldd`: only `libc`/`libm`/`libgcc_s`)
+  - `CUTOVER_VERIFY=PASS (64/64 links -> Rust blueprint)` (including `~/bin/media`)
+  - `media test-dsp`: **PASS** (KEMAR/OEM SHA-256, RNNoise LADSPA, LSP LV2, 5/5 graphs)
+  - Live PipeWire 1.6.12 proof: all 4 filter-chain graphs (`blueprint_spatial_ai`,
+    `blueprint_speaker_oem`, `blueprint_mic_ai`, `blueprint_speaker_ai`) booted
+    with **0 log errors**; live simultaneous split routing verified
+    (`Spotify -> SPATIAL_AI`, `Telegram Desktop -> RAW`); idle auto-reclaim
+    verified back to `0.0 MiB DSP RAM` with session-scoped override expiration.
+  - Live Camera AI recovered from crashed `/dev/video4` -> `READY (IDLE) | mode=RAW | RAM=8.4 MiB`,
+    `ai kamera on/off` & `CAMERA_MODEL=PASS` verified.
+- **Next valid step**:
+  - Operator 1-by-1 live subjective listening/camera/call testing using `media watch`
+    and consolidated critique/tuning before committing & pushing to `main`.
+
+---
+
+## Previous checkpoint — 5 December 2026 (Total Rust migration complete: 0% Python, 88.8% Rust, duplicates & legacy `tests/` purged)
 
 DECISION (5 December 2026): operator directed total migration of all remaining
 custom Python helpers/tools into the root Rust engine and removal of duplicated
