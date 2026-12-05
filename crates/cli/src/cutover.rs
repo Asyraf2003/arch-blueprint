@@ -8,9 +8,8 @@ use std::path::{Path, PathBuf};
 use blueprint_domain::{DomainError, DomainResult};
 
 /// All CLI, Openbox shortcut, and Rust daemon entrypoints cut over to the multi-call Rust binary.
-/// Non-CLI shell init (`bash-init.bash`), personal Drive bisync (`mypc-sync`), static manual
-/// (`nvim-help`), and OpenCV/ONNX ML workers (`zenbook-camera`, `zenbook-captions`) remain
-/// intentionally outside this binary.
+/// Non-CLI shell init (`bash-init.bash`), static manual (`nvim-help`), and camera ML worker
+/// (`zenbook-camera`) remain outside until migrated.
 pub const HOME_BIN_LINKS: &[&str] = &[
     "blueprint",
     "helpme",
@@ -43,6 +42,7 @@ pub const HOME_BIN_LINKS: &[&str] = &[
     "pc-health",
     "ai",
     "ocr",
+    "zenbook-captions",
     "zenbook-shortcut",
     "copilot-mode-watch",
     "emoji-sticky",
@@ -71,6 +71,7 @@ pub const LOCAL_BIN_LINKS: &[&str] = &[
     "secure-launch",
     "openbox-session-start",
     "mypc-watch",
+    "mypc-sync",
 ];
 
 fn home_dir() -> DomainResult<PathBuf> {
