@@ -1,6 +1,23 @@
 # CURRENT_STATE — Personal Arch v2
 
-## Active checkpoint — 5 December 2026 (100% Rust control plane + native C++ camera ML + legacy cleanup complete)
+## Active checkpoint — 5 December 2026 (`~/.os-logs` daily Rust + Arch/C error logs, `clean pc` retention, `helpme` entry, and permanent Rust-only PC script mandate)
+
+DECISION (5 December 2026):
+1. All future PC scripts and custom automation MUST be Rust-based inside the
+   root Cargo workspace (`crates/`), NOT Python (recorded permanently in
+   `AGENTS.md`).
+2. Centralized daily OS error logging lives at `~/.os-logs/YYYY-MM-DD.log`
+   (with `~/.os-logs/today.log` symlinked to today's file), capturing both
+   Rust engine errors (`[RUST/*]`) and Arch/C base errors (`[ARCH-C/*]` from
+   kernel/systemd `journalctl -p err..emerg` and failed units).
+3. `clean pc --apply` prunes yesterday-and-older daily log files (`< today`)
+   while preserving today's log; `helpme` (`PERAWATAN PC`) lists
+   `blueprint logs --help`; `info pc` syncs Arch/C errors and links
+   `~/.os-logs/today.log`.
+
+---
+
+## Previous checkpoint — 5 December 2026 (100% Rust control plane + native C++ camera ML + legacy cleanup complete)
 
 DECISION (5 December 2026): completed full migration of the last remaining
 custom Blueprint worker (`zenbook-camera`) into the root Rust hexagonal engine
