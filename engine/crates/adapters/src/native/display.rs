@@ -721,4 +721,12 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
             }
         }
     }
+
+    fn run_kbd_osd_watch(&self, args: &[String]) -> DomainResult<String> {
+        super::daemons::run_kbd_osd_watch(args)
+    }
+
+    fn run_openbox_session(&self) -> DomainResult<i32> {
+        super::daemons::run_openbox_session_start()
+    }
 }
