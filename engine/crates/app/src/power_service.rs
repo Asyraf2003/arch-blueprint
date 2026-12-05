@@ -69,7 +69,23 @@ impl NativePowerAdapter {
                         }
                         Err(err) => {
                             if let Some(prev) = prev_prof {
-                                let _ = self.hw.set_thermal_profile(prev);
+                                match self.hw.set_thermal_profile(prev) {
+                                    Ok(restored) if restored == prev => {
+                                        return Err(DomainError::Unsupported(format!(
+                                            "{err} (thermal rollback verified -> {restored})"
+                                        )));
+                                    }
+                                    Ok(other) => {
+                                        return Err(DomainError::Unsupported(format!(
+                                            "{err} (thermal rollback mismatch: got {other}, expected {prev})"
+                                        )));
+                                    }
+                                    Err(rb_err) => {
+                                        return Err(DomainError::Unsupported(format!(
+                                            "{err} (thermal rollback failed: {rb_err})"
+                                        )));
+                                    }
+                                }
                             }
                             return Err(err);
                         }
