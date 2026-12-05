@@ -160,6 +160,12 @@ impl DomainAdapter for NativeDisplayAdapter {
                 ToggleAction::Help => Ok(CommandOutput::ok(KBD_HELP)),
                 act => Ok(CommandOutput::ok(self.display.run_kbd(act)?)),
             },
+            "zenbook-kbd-osd-watch" => Ok(CommandOutput::ok(
+                self.display.run_kbd_osd_watch(&invocation.args)?,
+            )),
+            "openbox-session-start" => Ok(CommandOutput::from_code(
+                self.display.run_openbox_session()?,
+            )),
             other => Err(DomainError::NotFound(format!(
                 "display: unknown command `{other}`"
             ))),
