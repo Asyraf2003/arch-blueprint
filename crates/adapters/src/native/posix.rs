@@ -1,4 +1,4 @@
-use std::ffi::{c_char, c_int, c_uint, c_ulong, c_void, CString};
+use std::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void, CString};
 use std::fs;
 use std::io::{self, Read, Write};
 use std::os::unix::fs::MetadataExt;
@@ -36,8 +36,24 @@ struct PollFd {
     revents: i16,
 }
 
-// Compile-time ABI sanity check for Linux x86_64 glibc `struct termios` (60 bytes).
+#[repr(C)]
+struct Tm {
+    tm_sec: c_int,
+    tm_min: c_int,
+    tm_hour: c_int,
+    tm_mday: c_int,
+    tm_mon: c_int,
+    tm_year: c_int,
+    tm_wday: c_int,
+    tm_yday: c_int,
+    tm_isdst: c_int,
+    tm_gmtoff: c_long,
+    tm_zone: *const c_char,
+}
+
+// Compile-time ABI sanity checks for Linux x86_64 glibc structs.
 const _: () = assert!(std::mem::size_of::<Termios>() == 60);
+const _: () = assert!(std::mem::size_of::<Tm>() == 56);
 
 extern "C" {
     fn getuid() -> c_uint;
@@ -45,6 +61,7 @@ extern "C" {
     fn umask(mask: c_uint) -> c_uint;
     fn flock(fd: c_int, operation: c_int) -> c_int;
     fn kill(pid: c_int, sig: c_int) -> c_int;
+    fn localtime_r(timep: *const c_long, result: *mut Tm) -> *mut Tm;
     fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
     fn dlclose(handle: *mut c_void) -> c_int;
@@ -265,6 +282,39 @@ pub fn current_euid() -> u32 {
 
 pub fn set_umask(mask: u32) -> u32 {
     unsafe { umask(mask) }
+}
+
+/// Returns local calendar date (`YYYY-MM-DD`) and local timestamp (`YYYY-MM-DD HH:MM:SS`)
+/// using glibc `localtime_r` (no external subprocess).
+pub fn local_date_and_timestamp(unix_secs: i64) -> (String, String) {
+    let t = unix_secs as c_long;
+    let mut tm = Tm {
+        tm_sec: 0,
+        tm_min: 0,
+        tm_hour: 0,
+        tm_mday: 1,
+        tm_mon: 0,
+        tm_year: 70,
+        tm_wday: 0,
+        tm_yday: 0,
+        tm_isdst: 0,
+        tm_gmtoff: 0,
+        tm_zone: std::ptr::null(),
+    };
+    let ptr = unsafe { localtime_r(&t, &mut tm) };
+    if ptr.is_null() {
+        return ("1970-01-01".into(), "1970-01-01 00:00:00".into());
+    }
+    let y = tm.tm_year + 1900;
+    let mo = tm.tm_mon + 1;
+    let d = tm.tm_mday;
+    let h = tm.tm_hour;
+    let mi = tm.tm_min;
+    let s = tm.tm_sec;
+    (
+        format!("{y:04}-{mo:02}-{d:02}"),
+        format!("{y:04}-{mo:02}-{d:02} {h:02}:{mi:02}:{s:02}"),
+    )
 }
 
 pub fn is_tty_stdin_stdout() -> bool {
