@@ -15,6 +15,20 @@ fiturnya. Super dan Copilot mengikuti tulisan/logo di keyboard laptop.
 | `pc help` | `pc` membaca mode. `pc ai` memilih AI; `pc ai off` memilih Default. Super + Copilot berganti mode. MYPC sync dan backup Vaultwarden otomatis tetap independen pada kedua mode. `pc wifi/sync/vault {status\|on\|off}` mengendalikan Wi-Fi, jadwal MYPC, dan watcher backup Vaultwarden (bukan container). Pergantian mode PC tidak lagi mengubah status backup Vaultwarden maupun KDE Connect. |
 | `pc-health help` | `pc-health` membaca kesehatan; `--features` menampilkan status fitur. Fitur belum tersedia tetap dilaporkan sebagai gap. |
 
+Untuk membaca percobaan shortcut, kegagalan AI, detail mirroring HP dan hasil
+verifikasi fitur setelah update pada boot ini:
+
+```bash
+journalctl --user -b -t blueprint-shortcut -t blueprint-ai -t blueprint-hp-wireless -t blueprint-update
+journalctl --user -b -u blueprint-copilot.service -u blueprint-easyeffects.service
+```
+
+`update pc --features-only` menyegarkan EasyEffects yang aktif dan memeriksa
+model Camera AI serta pemetaan Copilot. EasyEffects yang masih memakai
+executable lama setelah upgrade dimuat ulang dengan preset yang tersimpan.
+Uji model memakai gambar sintetis dan tidak membuka kamera. Kegagalan
+verifikasi menghasilkan status `PARTIAL` dan detail di jurnal.
+
 `clean pc` adalah pembersihan manual saat dibutuhkan. Cakupannya cache aplikasi,
 HTTP/kompilasi web, shader, unduhan Python `uv` melalui owner native, serta hasil
 build `src/pkg` di lokasi paket yang dikenali. Paket yang tak lagi diperlukan
@@ -88,7 +102,7 @@ kernel aktif setelah reboot yang Anda pilih; `update pc` tidak memaksa reboot.
 
 | Bantuan | Pemakaian dan hasil |
 | --- | --- |
-| `hp help` | **Satu pintu ekosistem HP:** `Copilot + H` adalah satu-satunya saklar fitur HP (ON = KDE Connect [clipboard 2 arah, notifikasi, media, kontrol] + layar Wi-Fi, KDE tetap ON bila layar belum tersambung; OFF = keduanya berhenti dan tidak auto-start, pairing tetap). `hp on/off` mirroring USB; `hp wireless status/on/off/toggle/setup` mirroring Wi-Fi; `hp kde status/on/off` kontrol manual KDE Connect; `hp hub` untuk pairing dan plugin; `hp sms` untuk aplikasi SMS. |
+| `hp help` | **Satu pintu ekosistem HP:** `Copilot + H` adalah satu-satunya saklar fitur HP (ON = KDE Connect [clipboard 2 arah, notifikasi, media, kontrol] + layar Wi-Fi dengan clipboard autosync native `scrcpy` yang tahan reboot; KDE tetap ON bila layar belum tersambung dan notifikasi jujur membedakan tersambung penuh / sync saja / `KDE_NOT_REACHABLE`; OFF = keduanya berhenti dan tidak auto-start, pairing tetap). **Pemulihan pasti habis HP mati total/reboot:** colok kabel USB sebentar lalu jalankan `hp recover` (otomatis aktifkan `tcpip 5555`, set `adb_allowed_connection_time=0`, pulihkan izin clipboard 2 arah + background HyperOS `10008`/`10021` + `READ_CLIPBOARD`, restart bersih KDE Connect di HP, simpan IP Wi-Fi HP), lalu cabut kabel dan tekan `Copilot + H`. Tanpa kabel: nyalakan Wireless Debugging di HP lalu tekan `Copilot + H`. Perintah lain: `hp on/off` (USB), `hp wireless ...`, `hp kde ...`, `hp hub`, `hp sms`. |
 | `hp-wireless help` | Bantuan provider mirroring internal yang juga dapat diakses melalui `hp wireless ...`; endpoint ADB tervalidasi dan ID KDE terikat. `Copilot + H` menyalakan KDE Connect + mirroring Wi-Fi (KDE tetap ON bila mirroring belum tersambung) dan mematikan keduanya saat OFF. Untuk `KDE_NOT_REACHABLE`, periksa jaringan yang sama, aplikasi KDE Connect aktif di HP, serta `hp kde status`; jangan melepas pairing atau menggunakan endpoint lama tanpa verifikasi identitas. |
 | `cast help` | `cast on/off` membuka/menghentikan pilihan layar nirkabel. Kemampuan receiver dan jaringan tetap menentukan koneksi. |
 | `kirim help` | `kirim ~/downloads/contoh.pdf` menyajikan satu file lewat QR/HTTP lokal ke browser HP. Gunakan Wi-Fi pribadi yang sama; Ctrl+C membatalkan. |
@@ -104,8 +118,9 @@ Riwayat evidence, batasan jaringan Android, dan pengujian KDE Connect/`Copilot +
 | --- | --- |
 | `maria help` | `maria start/stop/restart` mengontrol MariaDB/PHP-FPM/Nginx dengan sudo. `stackstatus` membaca seluruh stack; `status/phpstatus/nginxstatus` membaca komponen. Tidak menghapus database. `Copilot + S` adalah saklar dev stack terpadu: ON menyalakan `maria start` + PostgreSQL; OFF menghentikan seluruh service dev, unit user dev, container project dev lewat `docker stop` (bukan `down`, termasuk container `restart=unless-stopped` seperti `mustaqbal-school-local-mysql-1`), `maria stop`, dan `auth off` (tetap mempertahankan guard koneksi client PostgreSQL). Docker daemon dan `arch-vaultwarden-vaultwarden-1` tetap hidup. |
 | `sai help` | Workflow Git pada konteks script: `sai pull`, `sai push [pesan]`. Baca target/aturan pada help sebelum publikasi. |
-| `secure-launch help` | Membuka aplikasi yang didaftarkan melalui launcher autentikasi native. |
-| `ai-launcher help` | Pemilih aplikasi AI dengan panah/Enter; Esc membatalkan. Tidak mengubah login. |
+| `secure-launch help` | Membuka aplikasi yang didaftarkan melalui launcher autentikasi native (Howdy wajah lalu fallback password di Alacritty fullscreen). |
+| `zenbook-lock help` | Kunci layar otomatis saat layar mati idle (DPMS) dan sleep/resume (`daemon`), kunci manual (`now`), atau cek status (`status`) dengan scan wajah Howdy dan fallback password bermasking `*` di Alacritty fullscreen. |
+| `ai-launcher help` | Pemilih aplikasi AI di Alacritty fullscreen dengan panah/Enter; Esc membatalkan. Tidak mengubah login. |
 | `nvim-help` | Menampilkan panduan keyboard dan workflow Neovim. |
 
 Referensi lifecycle: [developer](14-development-environment.md),
