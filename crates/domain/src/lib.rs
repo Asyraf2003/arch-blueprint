@@ -7,6 +7,7 @@ pub mod helpme;
 pub mod logging;
 pub mod machine;
 pub mod maintenance;
+pub mod media;
 pub mod network;
 pub mod power;
 pub mod security;
