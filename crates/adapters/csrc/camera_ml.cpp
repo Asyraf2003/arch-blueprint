@@ -109,6 +109,8 @@ using FnMpFaceLandmarkerClose = int (*)(void*, char**);
 struct EyeGeometry {
     std::vector<cv::Point2f> eye_points;
     cv::Point2f eye_center;
+    cv::Point2f iris_center;
+    float iris_radius;
     cv::Point2f normalized_offset;
     float width;
     float height;
@@ -122,6 +124,47 @@ float smooth_falloff(float value, float start, float end) {
     float p = (value - start) / (end - start);
     float s = p * p * (3.0f - 2.0f * p);
     return 1.0f - s;
+}
+
+float smoothstep_f(float edge0, float edge1, float x) {
+    if (std::fabs(edge1 - edge0) < 1e-6f) return (x >= edge1) ? 1.0f : 0.0f;
+    float t = std::clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+cv::Vec3f sample_bilinear_f32(const cv::Mat& img, float x, float y) {
+    x = std::clamp(x, 0.0f, static_cast<float>(img.cols - 1));
+    y = std::clamp(y, 0.0f, static_cast<float>(img.rows - 1));
+    int x0 = static_cast<int>(std::floor(x));
+    int y0 = static_cast<int>(std::floor(y));
+    int x1 = std::min(x0 + 1, img.cols - 1);
+    int y1 = std::min(y0 + 1, img.rows - 1);
+    float fx = x - static_cast<float>(x0);
+    float fy = y - static_cast<float>(y0);
+    const cv::Vec3f& p00 = img.at<cv::Vec3f>(y0, x0);
+    const cv::Vec3f& p10 = img.at<cv::Vec3f>(y0, x1);
+    const cv::Vec3f& p01 = img.at<cv::Vec3f>(y1, x0);
+    const cv::Vec3f& p11 = img.at<cv::Vec3f>(y1, x1);
+    cv::Vec3f top = p00 * (1.0f - fx) + p10 * fx;
+    cv::Vec3f bot = p01 * (1.0f - fx) + p11 * fx;
+    return top * (1.0f - fy) + bot * fy;
+}
+
+float sample_mask_bilinear(const cv::Mat& mask, float x, float y) {
+    x = std::clamp(x, 0.0f, static_cast<float>(mask.cols - 1));
+    y = std::clamp(y, 0.0f, static_cast<float>(mask.rows - 1));
+    int x0 = static_cast<int>(std::floor(x));
+    int y0 = static_cast<int>(std::floor(y));
+    int x1 = std::min(x0 + 1, mask.cols - 1);
+    int y1 = std::min(y0 + 1, mask.rows - 1);
+    float fx = x - static_cast<float>(x0);
+    float fy = y - static_cast<float>(y0);
+    float m00 = mask.at<float>(y0, x0);
+    float m10 = mask.at<float>(y0, x1);
+    float m01 = mask.at<float>(y1, x0);
+    float m11 = mask.at<float>(y1, x1);
+    return (m00 * (1.0f - fx) + m10 * fx) * (1.0f - fy) +
+           (m01 * (1.0f - fx) + m11 * fx) * fy;
 }
 
 bool measure_eye(const MpNormalizedLandmarkC* lm,
@@ -145,36 +188,50 @@ bool measure_eye(const MpNormalizedLandmarkC* lm,
         max_y = std::max(max_y, y);
     }
 
-    float iris_x = 0.0f, iris_y = 0.0f;
-    for (int i = 0; i < 5; ++i) {
-        float x = lm[iris_idx[i]].x * static_cast<float>(img_w);
-        float y = lm[iris_idx[i]].y * static_cast<float>(img_h);
-        if (!std::isfinite(x) || !std::isfinite(y)) return false;
-        iris_x += x;
-        iris_y += y;
+    // Landmark iris_idx[0] is the MediaPipe iris center; [1..4] are its 4 cardinal rim points.
+    float iris_x = lm[iris_idx[0]].x * static_cast<float>(img_w);
+    float iris_y = lm[iris_idx[0]].y * static_cast<float>(img_h);
+    if (!std::isfinite(iris_x) || !std::isfinite(iris_y)) return false;
+
+    float r_sum = 0.0f;
+    for (int i = 1; i < 5; ++i) {
+        float rx = lm[iris_idx[i]].x * static_cast<float>(img_w);
+        float ry = lm[iris_idx[i]].y * static_cast<float>(img_h);
+        if (!std::isfinite(rx) || !std::isfinite(ry)) return false;
+        r_sum += std::hypot(rx - iris_x, ry - iris_y);
     }
-    iris_x /= 5.0f;
-    iris_y /= 5.0f;
 
     float eye_w = max_x - min_x;
     float eye_h = max_y - min_y;
-    if (eye_w < 8.0f || eye_h < 2.0f) return false;
-    if (eye_h / std::max(eye_w, 1.0f) < 0.12f) return false;
+    if (eye_w < 10.0f || eye_h < 2.5f) return false;
+    float openness = eye_h / std::max(eye_w, 1.0f);
+    if (openness < 0.12f) return false;
+
+    float iris_r = std::clamp(r_sum * 0.25f, eye_w * 0.14f, eye_w * 0.27f);
 
     cv::Rect rect = cv::boundingRect(rounded);
-    int pad = std::max({static_cast<int>(std::lround(eye_w * 0.12f)),
-                        static_cast<int>(std::lround(eye_h * 0.75f)), 4});
+    int pad = std::max({static_cast<int>(std::lround(eye_w * 0.18f)),
+                        static_cast<int>(std::lround(eye_h * 0.75f)), 5});
     int x1 = std::max(0, rect.x - pad);
     int y1 = std::max(0, rect.y - pad);
     int x2 = std::min(img_w, rect.x + rect.width + pad);
     int y2 = std::min(img_h, rect.y + rect.height + pad);
-    if (x2 - x1 < 10 || y2 - y1 < 8) return false;
+    if (x2 - x1 < 12 || y2 - y1 < 8) return false;
 
     cv::Point2f center((min_x + max_x) * 0.5f, (min_y + max_y) * 0.5f);
     cv::Point2f offset((iris_x - center.x) / eye_w, (iris_y - center.y) / eye_h);
-    float weight = std::min(smooth_falloff(std::fabs(offset.x), 0.28f, 0.44f),
-                            smooth_falloff(std::fabs(offset.y), 0.34f, 0.55f));
+
+    // Smoothly disable on blinks/closed lids, while keeping full strength across
+    // normal screen-reading downward gaze (offset.y > 0 up to 0.58) and moderate left/right gaze.
+    float blink_w = smoothstep_f(0.13f, 0.20f, openness);
+    float horiz_w = smooth_falloff(std::fabs(offset.x), 0.36f, 0.58f);
+    float vert_w = (offset.y >= 0.0f)
+                       ? smooth_falloff(offset.y, 0.58f, 0.88f)
+                       : smooth_falloff(-offset.y, 0.38f, 0.62f);
+
     out.eye_center = center;
+    out.iris_center = cv::Point2f(iris_x, iris_y);
+    out.iris_radius = iris_r;
     out.normalized_offset = offset;
     out.width = eye_w;
     out.height = eye_h;
@@ -182,42 +239,163 @@ bool measure_eye(const MpNormalizedLandmarkC* lm,
     out.y1 = y1;
     out.x2 = x2;
     out.y2 = y2;
-    out.correction_weight = weight;
+    out.correction_weight = blink_w * std::min(horiz_w, vert_w);
     return true;
 }
 
-void warp_eye(cv::Mat& frame, const EyeGeometry& eye, float shift_x, float shift_y) {
-    if (std::fabs(shift_x) < 0.2f && std::fabs(shift_y) < 0.2f) return;
+// Iris-relocation gaze redirection: keeps upper/lower eyelids & eyelashes completely
+// stationary, reconstructs shaded sclera behind the old iris, and composites the real
+// iris + pupil + catchlight at the camera-directed position clipped behind the lids.
+void redirect_eye_iris(cv::Mat& frame, const EyeGeometry& eye, float shift_x, float shift_y) {
+    if (std::fabs(shift_x) < 0.35f && std::fabs(shift_y) < 0.35f) return;
     cv::Rect roi_rect(eye.x1, eye.y1, eye.x2 - eye.x1, eye.y2 - eye.y1);
-    cv::Mat eye_roi = frame(roi_rect).clone();
-    cv::Mat matrix = cv::Mat::zeros(2, 3, CV_32FC1);
-    matrix.at<float>(0, 0) = 1.0f;
-    matrix.at<float>(0, 2) = shift_x;
-    matrix.at<float>(1, 1) = 1.0f;
-    matrix.at<float>(1, 2) = shift_y;
-    cv::Mat warped;
-    cv::warpAffine(eye_roi, warped, matrix, eye_roi.size(), cv::INTER_LINEAR,
-                   cv::BORDER_REFLECT_101);
+    int rw = roi_rect.width;
+    int rh = roi_rect.height;
+    cv::Mat roi_f;
+    frame(roi_rect).convertTo(roi_f, CV_32FC3);
 
-    cv::Mat mask = cv::Mat::zeros(eye_roi.size(), CV_32FC1);
+    // Build soft inner eyelid opening mask so lashes and surrounding skin stay untouched.
+    cv::Mat poly_u8 = cv::Mat::zeros(rh, rw, CV_8UC1);
     std::vector<cv::Point> local_pts(16);
+    float min_ly = static_cast<float>(rh), max_ly = 0.0f;
     for (int i = 0; i < 16; ++i) {
-        local_pts[i] =
-            cv::Point(static_cast<int>(std::lrint(eye.eye_points[i].x - eye.x1)),
-                      static_cast<int>(std::lrint(eye.eye_points[i].y - eye.y1)));
+        float lx = eye.eye_points[i].x - static_cast<float>(eye.x1);
+        float ly = eye.eye_points[i].y - static_cast<float>(eye.y1);
+        min_ly = std::min(min_ly, ly);
+        max_ly = std::max(max_ly, ly);
+        local_pts[i] = cv::Point(static_cast<int>(std::lrint(lx)), static_cast<int>(std::lrint(ly)));
     }
     std::vector<cv::Point> hull;
     cv::convexHull(local_pts, hull);
-    cv::fillConvexPoly(mask, hull, cv::Scalar(1.0));
-    double sigma = std::clamp(static_cast<double>(eye.height) * 0.18, 0.6, 2.5);
-    cv::GaussianBlur(mask, mask, cv::Size(0, 0), sigma, sigma);
-    cv::threshold(mask, mask, 1.0, 1.0, cv::THRESH_TRUNC);
-    cv::max(mask, 0.0f, mask);
+    cv::fillConvexPoly(poly_u8, hull, cv::Scalar(255));
+    if (eye.height >= 12.0f) {
+        cv::Mat k3 = cv::getStructuringElement(cv::MORPH_ELLIPSE, cv::Size(3, 3));
+        cv::erode(poly_u8, poly_u8, k3);
+    }
+    cv::Mat inner_mask;
+    poly_u8.convertTo(inner_mask, CV_32FC1, 1.0 / 255.0);
+    double mask_sigma = std::clamp(static_cast<double>(eye.height) * 0.12, 0.65, 1.6);
+    cv::GaussianBlur(inner_mask, inner_mask, cv::Size(0, 0), mask_sigma, mask_sigma);
+    cv::min(inner_mask, 1.0f, inner_mask);
+    cv::max(inner_mask, 0.0f, inner_mask);
 
-    cv::Mat inv_mask = 1.0f - mask;
-    cv::Mat blended;
-    cv::blendLinear(warped, eye_roi, mask, inv_mask, blended);
-    blended.copyTo(frame(roi_rect));
+    float ix = eye.iris_center.x - static_cast<float>(eye.x1);
+    float iy = eye.iris_center.y - static_cast<float>(eye.y1);
+    float r = eye.iris_radius;
+    float lid_span = std::max(4.0f, max_ly - min_ly);
+
+    // Sample visible sclera color (inside eye opening, outside old iris disc) + its average shade.
+    cv::Vec3d sclera_sum(0.0, 0.0, 0.0);
+    double sclera_w_sum = 0.0;
+    double shade_w_sum = 0.0;
+    for (int y = 0; y < rh; ++y) {
+        const float* mrow = inner_mask.ptr<float>(y);
+        const cv::Vec3f* prow = roi_f.ptr<cv::Vec3f>(y);
+        float v_pos = std::clamp((static_cast<float>(y) - min_ly) / lid_span, 0.0f, 1.0f);
+        float shade = 0.78f + 0.26f * smoothstep_f(0.0f, 0.55f, v_pos);
+        for (int x = 0; x < rw; ++x) {
+            float m = mrow[x];
+            if (m < 0.55f) continue;
+            float d = std::hypot(static_cast<float>(x) - ix, static_cast<float>(y) - iy);
+            if (d <= r * 1.15f) continue;
+            // Favor genuine sclera over dark lash-corner pixels using luminance weight.
+            const cv::Vec3f& px = prow[x];
+            double lum = 0.114 * px[0] + 0.587 * px[1] + 0.299 * px[2];
+            double w = static_cast<double>(m) * (0.25 + lum / 255.0);
+            sclera_sum += cv::Vec3d(px[0], px[1], px[2]) * w;
+            sclera_w_sum += w;
+            shade_w_sum += static_cast<double>(shade) * w;
+        }
+    }
+    if (sclera_w_sum < 1.0) {
+        // Fallback if iris fills almost the whole aperture: use brighter interior eye pixels.
+        for (int y = 0; y < rh; ++y) {
+            const float* mrow = inner_mask.ptr<float>(y);
+            const cv::Vec3f* prow = roi_f.ptr<cv::Vec3f>(y);
+            for (int x = 0; x < rw; ++x) {
+                float m = mrow[x];
+                if (m < 0.5f) continue;
+                const cv::Vec3f& px = prow[x];
+                double lum = 0.114 * px[0] + 0.587 * px[1] + 0.299 * px[2];
+                double w = static_cast<double>(m) * (lum / 255.0) * (lum / 255.0);
+                sclera_sum += cv::Vec3d(px[0], px[1], px[2]) * w;
+                sclera_w_sum += w;
+                shade_w_sum += w;
+            }
+        }
+    }
+    if (sclera_w_sum < 1e-3) return;
+    cv::Vec3f sclera_base(static_cast<float>(sclera_sum[0] / sclera_w_sum),
+                          static_cast<float>(sclera_sum[1] / sclera_w_sum),
+                          static_cast<float>(sclera_sum[2] / sclera_w_sum));
+    float mean_shade = std::max(0.5f, static_cast<float>(shade_w_sum / sclera_w_sum));
+
+    // Step A: Erase old iris into naturally shaded sclera (strictly inside inner_mask).
+    cv::Mat clean_eye = roi_f.clone();
+    float erase_outer = r * 1.24f;
+    float erase_inner = r * 0.82f;
+    for (int y = 0; y < rh; ++y) {
+        const float* mrow = inner_mask.ptr<float>(y);
+        cv::Vec3f* crow = clean_eye.ptr<cv::Vec3f>(y);
+        float v_pos = std::clamp((static_cast<float>(y) - min_ly) / lid_span, 0.0f, 1.0f);
+        float shade_ratio = (0.78f + 0.26f * smoothstep_f(0.0f, 0.55f, v_pos)) / mean_shade;
+        cv::Vec3f row_sclera(std::clamp(sclera_base[0] * shade_ratio, 0.0f, 255.0f),
+                             std::clamp(sclera_base[1] * shade_ratio, 0.0f, 255.0f),
+                             std::clamp(sclera_base[2] * shade_ratio, 0.0f, 255.0f));
+        for (int x = 0; x < rw; ++x) {
+            float m = mrow[x];
+            if (m <= 0.01f) continue;
+            float d_old = std::hypot(static_cast<float>(x) - ix, static_cast<float>(y) - iy);
+            if (d_old >= erase_outer) continue;
+            float old_w = smoothstep_f(erase_outer, erase_inner, d_old) * m;
+            crow[x] = crow[x] * (1.0f - old_w) + row_sclera * old_w;
+        }
+    }
+
+    // Step B: Composite the real iris + pupil + specular catchlight at (nx, ny),
+    // clipped strictly by stationary inner_mask so eyelids naturally overlap the iris.
+    float nx = ix + shift_x;
+    float ny = iy + shift_y;
+    float paste_outer = r * 1.14f;
+    float paste_inner = r * 0.78f;
+    cv::Mat out_f = clean_eye.clone();
+    for (int y = 0; y < rh; ++y) {
+        const float* mrow = inner_mask.ptr<float>(y);
+        const cv::Vec3f* crow = clean_eye.ptr<cv::Vec3f>(y);
+        cv::Vec3f* orow = out_f.ptr<cv::Vec3f>(y);
+        float v_pos = std::clamp((static_cast<float>(y) - min_ly) / lid_span, 0.0f, 1.0f);
+        // Subtle upper-eyelid cast shadow over the top rim of the relocated iris.
+        float lid_shadow = 0.84f + 0.16f * smoothstep_f(0.0f, 0.35f, v_pos);
+        for (int x = 0; x < rw; ++x) {
+            float m = mrow[x];
+            if (m <= 0.01f) continue;
+            float dx = static_cast<float>(x) - nx;
+            float dy = static_cast<float>(y) - ny;
+            float d_new = std::hypot(dx, dy);
+            if (d_new >= paste_outer) continue;
+
+            float sx = ix + dx;
+            float sy = iy + dy;
+            // If source rim pixel was occluded behind an eyelid in the raw frame,
+            // mirror vertically inside the iris so lower/upper lash skin never gets stamped.
+            if (sample_mask_bilinear(inner_mask, sx, sy) < 0.45f) {
+                float alt_y = iy - dy * 0.75f;
+                if (sample_mask_bilinear(inner_mask, sx, alt_y) >= 0.45f) {
+                    sy = alt_y;
+                } else {
+                    sx = ix + dx * 0.65f;
+                    sy = iy + dy * 0.45f;
+                }
+            }
+            cv::Vec3f iris_px = sample_bilinear_f32(roi_f, sx, sy) * lid_shadow;
+            float iris_a = smoothstep_f(paste_outer, paste_inner, d_new) * m;
+            orow[x] = crow[x] * (1.0f - iris_a) + iris_px * iris_a;
+        }
+    }
+
+    cv::Mat out_u8;
+    out_f.convertTo(out_u8, CV_8UC3);
+    out_u8.copyTo(frame(roi_rect));
 }
 
 // Precompute an anti-aliased circular lens-aperture bokeh kernel with subtle
@@ -370,12 +548,15 @@ struct BpCamBlur {
 struct BpCamFraming {
     cv::Ptr<cv::FaceDetectorYN> detector;
     cv::Mat canvas;
-    std::array<double, 3> view = {0.5, 0.5, 1.0};
-    std::array<double, 3> target = {0.5, 0.5, 1.0};
-    std::array<double, 3> prev_target = {0.5, 0.5, 1.0};
-    std::array<double, 3> speed = {0.0, 0.0, 0.0};
+    std::array<double, 3> view = {0.5, 0.5, 1.0};          // active crop {cx, cy, size}
+    std::array<double, 3> vel = {0.0, 0.0, 0.0};           // critically-damped glide velocity
+    std::array<double, 3> anchor = {0.5, 0.5, 1.0};        // settled target {cx, cy, size}
+    std::array<double, 4> smooth_face = {0.5, 0.45, 0.2, 0.25}; // EMA-filtered {cx, cy, w, h}
     bool has_face = false;
-    std::array<double, 4> face = {0.0, 0.0, 0.0, 0.0};
+    bool initialized = false;
+    bool gliding = false;
+    double drift_dwell = 0.0;
+    double zoom_dwell = 0.0;
     double last_seen = -1.0;
     double last_update = -1.0;
 };
@@ -751,8 +932,10 @@ BpCamFraming* bp_cam_framing_create(const char* model_path, char* err_buf, size_
     try {
         auto ctx = std::make_unique<BpCamFraming>();
         ctx->canvas = cv::Mat::zeros(320, 320, CV_8UC3);
+        // Slightly lower score threshold (0.52) prevents false face-loss during
+        // head turns or low light, eliminating drop-and-rezoom loops.
         ctx->detector = cv::FaceDetectorYN::create(
-            model_path, "", cv::Size(320, 320), 0.75f, 0.3f, 1000,
+            model_path, "", cv::Size(320, 320), 0.52f, 0.3f, 1000,
             cv::dnn::DNN_BACKEND_OPENCV, cv::dnn::DNN_TARGET_CPU);
         cv::Mat probe;
         ctx->detector->detect(ctx->canvas, probe);
@@ -767,6 +950,10 @@ void bp_cam_framing_destroy(BpCamFraming* ctx) {
     delete ctx;
 }
 
+// Center-Stage / Studio-Effects style auto-framing:
+// - Fixed gentle 1.22x pan-headroom crop (no zoom-in/zoom-out hunting loop!).
+// - Two-state hysteresis FSM: LOCKED (rock-steady deadzone) <-> GLIDING (slow
+//   critically-damped cameraman ease with dwell confirmation & 5s occlusion hold).
 // out_state: 0 = SEARCHING, 1 = TRACKING, 2 = LOST
 int bp_cam_framing_process(BpCamFraming* ctx, uint8_t* bgr, int width, int height,
                            double now_sec, int* out_state, double* out_zoom,
@@ -776,6 +963,7 @@ int bp_cam_framing_process(BpCamFraming* ctx, uint8_t* bgr, int width, int heigh
         return -1;
     }
     try {
+        constexpr double kBaseSize = 0.82;  // 1.22x crisp pan headroom (no over-zoom)
         cv::Mat frame(height, width, CV_8UC3, bgr);
         double ratio = std::min(320.0 / width, 320.0 / height);
         int cols = std::max(1, static_cast<int>(std::lround(width * ratio)));
@@ -784,6 +972,11 @@ int bp_cam_framing_process(BpCamFraming* ctx, uint8_t* bgr, int width, int heigh
         cv::Mat resized;
         cv::resize(frame, resized, cv::Size(cols, rows));
         resized.copyTo(ctx->canvas(cv::Rect(0, 0, cols, rows)));
+
+        double dt = (ctx->last_update < 0.0)
+                        ? (1.0 / 30.0)
+                        : std::clamp(now_sec - ctx->last_update, 0.001, 0.12);
+        ctx->last_update = now_sec;
 
         cv::Mat faces;
         ctx->detector->detect(ctx->canvas, faces);
@@ -809,21 +1002,22 @@ int bp_cam_framing_process(BpCamFraming* ctx, uint8_t* bgr, int width, int heigh
                     write_err(err_buf, err_len, "ukuran wajah detektor tidak valid.");
                     return -1;
                 }
-                if (score >= 0.75 && x < cols && y < rows && x + w > 0.0 && y + h > 0.0) {
-                    candidates.push_back({x / cols, y / rows, w / cols, h / rows});
+                double wn = w / cols;
+                double hn = h / rows;
+                if (score >= 0.52 && wn >= 0.04 && hn >= 0.05 &&
+                    x < cols && y < rows && x + w > 0.0 && y + h > 0.0) {
+                    candidates.push_back({(x + w * 0.5) / cols, (y + h * 0.5) / rows, wn, hn});
                 }
             }
         }
 
         if (!candidates.empty()) {
             size_t best = 0;
-            if (ctx->has_face && ctx->last_seen >= 0.0 && (now_sec - ctx->last_seen) < 1.2) {
-                double ox = ctx->face[0] + ctx->face[2] * 0.5;
-                double oy = ctx->face[1] + ctx->face[3] * 0.5;
+            if (ctx->has_face && ctx->last_seen >= 0.0 && (now_sec - ctx->last_seen) < 3.0) {
                 double best_d = 1e18;
                 for (size_t i = 0; i < candidates.size(); ++i) {
-                    double dx = (candidates[i][0] + candidates[i][2] * 0.5) - ox;
-                    double dy = (candidates[i][1] + candidates[i][3] * 0.5) - oy;
+                    double dx = candidates[i][0] - ctx->smooth_face[0];
+                    double dy = candidates[i][1] - ctx->smooth_face[1];
                     double d = dx * dx + dy * dy;
                     if (d < best_d) {
                         best_d = d;
@@ -840,55 +1034,139 @@ int bp_cam_framing_process(BpCamFraming* ctx, uint8_t* bgr, int width, int heigh
                     }
                 }
             }
-            ctx->face = candidates[best];
+            const auto& raw = candidates[best];
+            if (!ctx->has_face || (now_sec - ctx->last_seen) > 3.0) {
+                ctx->smooth_face = raw;
+            } else {
+                // Strong pre-filter (tau = 0.30s) removes YuNet box jitter before FSM.
+                double ema = 1.0 - std::exp(-dt / 0.30);
+                for (int i = 0; i < 4; ++i) {
+                    ctx->smooth_face[i] += ema * (raw[i] - ctx->smooth_face[i]);
+                }
+            }
             ctx->has_face = true;
             ctx->last_seen = now_sec;
         }
 
         int state_code = 0;
-        if (ctx->last_seen < 0.0 || (now_sec - ctx->last_seen) > 0.8) {
-            ctx->target = {0.5, 0.5, 1.0};
-            state_code = (ctx->last_seen < 0.0) ? 0 : 2;
+        if (ctx->last_seen < 0.0) {
+            state_code = 0;  // SEARCHING
+        } else if ((now_sec - ctx->last_seen) > 5.0) {
+            // Only return to wide full frame after 5 continuous seconds with no face.
+            state_code = 2;  // LOST
+            ctx->initialized = false;
+            ctx->drift_dwell = 0.0;
+            ctx->zoom_dwell = 0.0;
+            if (std::fabs(ctx->anchor[0] - 0.5) > 1e-4 ||
+                std::fabs(ctx->anchor[1] - 0.5) > 1e-4 ||
+                std::fabs(ctx->anchor[2] - 1.0) > 1e-4) {
+                ctx->anchor = {0.5, 0.5, 1.0};
+                ctx->gliding = true;
+            }
         } else {
-            double x = ctx->face[0], y = ctx->face[1], w = ctx->face[2], h = ctx->face[3];
-            double size = std::clamp(h / 0.28, 2.0 / 3.0, 1.0);
-            double cx = std::clamp(x + w * 0.5, size * 0.5, 1.0 - size * 0.5);
-            double cy = std::clamp(y + h * 0.5 + 0.15 * size, size * 0.5, 1.0 - size * 0.5);
-            ctx->target = {cx, cy, size};
-            state_code = 1;
+            state_code = 1;  // TRACKING (including 5s occlusion hold)
+            if (!ctx->initialized) {
+                // One calm initial calibration onto the face at steady 1.22x headroom.
+                double sz = (ctx->smooth_face[3] > 0.44)
+                                ? std::clamp(ctx->smooth_face[3] / 0.38, kBaseSize, 1.0)
+                                : kBaseSize;
+                double cx = std::clamp(ctx->smooth_face[0], sz * 0.5, 1.0 - sz * 0.5);
+                double cy = std::clamp(ctx->smooth_face[1] + 0.08 * sz, sz * 0.5, 1.0 - sz * 0.5);
+                ctx->anchor = {cx, cy, sz};
+                ctx->initialized = true;
+                ctx->gliding = true;
+                ctx->drift_dwell = 0.0;
+                ctx->zoom_dwell = 0.0;
+            } else {
+                // Keep zoom rock-steady at 1.22x; only widen if user leans very close (>44% H)
+                // and return slowly only after backing well away (<35% H) with dwell.
+                double cur_sz = ctx->anchor[2];
+                double face_h = ctx->smooth_face[3];
+                if (cur_sz <= kBaseSize + 0.02 && face_h > 0.44) {
+                    ctx->zoom_dwell += dt;
+                    if (ctx->zoom_dwell >= 1.0) {
+                        ctx->anchor[2] = std::clamp(face_h / 0.38, kBaseSize, 1.0);
+                        ctx->gliding = true;
+                        ctx->zoom_dwell = 0.0;
+                    }
+                } else if (cur_sz > kBaseSize + 0.02 && face_h < 0.35) {
+                    ctx->zoom_dwell += dt;
+                    if (ctx->zoom_dwell >= 1.5) {
+                        ctx->anchor[2] = kBaseSize;
+                        ctx->gliding = true;
+                        ctx->zoom_dwell = 0.0;
+                    }
+                } else {
+                    ctx->zoom_dwell = 0.0;
+                }
+
+                double sz = ctx->anchor[2];
+                double des_cx = std::clamp(ctx->smooth_face[0], sz * 0.5, 1.0 - sz * 0.5);
+                double des_cy = std::clamp(ctx->smooth_face[1] + 0.08 * sz, sz * 0.5, 1.0 - sz * 0.5);
+
+                if (ctx->gliding) {
+                    // While gliding, gently follow destination so motion lands centered.
+                    ctx->anchor[0] = des_cx;
+                    ctx->anchor[1] = des_cy;
+                } else {
+                    // LOCKED tripod deadzone: wider vertically so talking/nodding never bobs.
+                    double dx = std::fabs(des_cx - ctx->anchor[0]);
+                    double dy = std::fabs(des_cy - ctx->anchor[1]);
+                    if (dx > 0.065 || dy > 0.085) {
+                        ctx->drift_dwell += dt;
+                        if (ctx->drift_dwell >= 0.38) {
+                            ctx->anchor[0] = des_cx;
+                            ctx->anchor[1] = des_cy;
+                            ctx->gliding = true;
+                            ctx->drift_dwell = 0.0;
+                        }
+                    } else {
+                        ctx->drift_dwell = std::max(0.0, ctx->drift_dwell - dt * 1.5);
+                    }
+                }
+            }
         }
 
-        double dt = (ctx->last_update < 0.0)
-                        ? (1.0 / 30.0)
-                        : std::clamp(now_sec - ctx->last_update, 0.0, 0.1);
-        ctx->last_update = now_sec;
-        if (dt > 0.0) {
-            double deriv_alpha = 1.0 / (1.0 + 0.05 / dt);
-            std::array<double, 3> next_view{};
+        if (ctx->gliding) {
+            // Critically-damped smooth cameraman glide (zero overshoot, calm speed).
             for (int i = 0; i < 3; ++i) {
-                ctx->speed[i] += deriv_alpha * ((ctx->target[i] - ctx->prev_target[i]) / dt - ctx->speed[i]);
-                double cutoff = std::min(15.0, 2.0 + 18.0 * std::fabs(ctx->speed[i]));
-                double alpha = 1.0 / (1.0 + 1.0 / (2.0 * M_PI * cutoff * dt));
-                double limit = (i < 2 ? 1.8 : 0.95) * dt;
-                double step = std::clamp(alpha * (ctx->target[i] - ctx->view[i]), -limit, limit);
-                next_view[i] = ctx->view[i] + step;
+                double omega = (i < 2) ? 1.65 : 1.25;
+                double max_vel = (i < 2) ? 0.14 : 0.10;
+                double max_acc = (i < 2) ? 0.30 : 0.18;
+                double err = ctx->anchor[i] - ctx->view[i];
+                double acc = omega * omega * err - 2.0 * omega * ctx->vel[i];
+                acc = std::clamp(acc, -max_acc, max_acc);
+                ctx->vel[i] = std::clamp(ctx->vel[i] + acc * dt, -max_vel, max_vel);
+                ctx->view[i] += ctx->vel[i] * dt;
             }
-            ctx->prev_target = ctx->target;
-            double sz = std::clamp(next_view[2], 2.0 / 3.0, 1.0);
-            ctx->view = {std::clamp(next_view[0], sz * 0.5, 1.0 - sz * 0.5),
-                         std::clamp(next_view[1], sz * 0.5, 1.0 - sz * 0.5), sz};
+            double sz = std::clamp(ctx->view[2], kBaseSize, 1.0);
+            ctx->view[0] = std::clamp(ctx->view[0], sz * 0.5, 1.0 - sz * 0.5);
+            ctx->view[1] = std::clamp(ctx->view[1], sz * 0.5, 1.0 - sz * 0.5);
+            ctx->view[2] = sz;
+
+            bool settled =
+                std::fabs(ctx->anchor[0] - ctx->view[0]) < 0.010 &&
+                std::fabs(ctx->anchor[1] - ctx->view[1]) < 0.012 &&
+                std::fabs(ctx->anchor[2] - ctx->view[2]) < 0.006 &&
+                std::fabs(ctx->vel[0]) < 0.008 &&
+                std::fabs(ctx->vel[1]) < 0.008 &&
+                std::fabs(ctx->vel[2]) < 0.006;
+            if (settled) {
+                ctx->vel = {0.0, 0.0, 0.0};
+                ctx->gliding = false;
+            }
         }
 
         if (out_state) *out_state = state_code;
         if (out_zoom) *out_zoom = 1.0 / ctx->view[2];
 
-        if (ctx->view[2] < 1.0) {
+        if (ctx->view[2] < 0.999) {
             cv::Mat m = cv::getRotationMatrix2D(cv::Point2f(0.0f, 0.0f), 0.0, ctx->view[2]);
             m.at<double>(0, 2) = (ctx->view[0] - ctx->view[2] * 0.5) * width + (ctx->view[2] - 1.0) * 0.5;
             m.at<double>(1, 2) = (ctx->view[1] - ctx->view[2] * 0.5) * height + (ctx->view[2] - 1.0) * 0.5;
             cv::Mat warped;
             cv::warpAffine(frame, warped, m, cv::Size(width, height),
-                           cv::INTER_LINEAR | cv::WARP_INVERSE_MAP, cv::BORDER_REPLICATE);
+                           cv::INTER_CUBIC | cv::WARP_INVERSE_MAP, cv::BORDER_REPLICATE);
             warped.copyTo(frame);
         }
         return 0;
@@ -1049,14 +1327,15 @@ int bp_cam_eye_process(BpCamEye* ctx, uint8_t* bgr, int width, int height, doubl
 
         float interocular = std::fabs(eyes[1].eye_center.x - eyes[0].eye_center.x);
         float eye_mid = (eyes[0].eye_center.x + eyes[1].eye_center.x) * 0.5f;
-        cv::Point2f cam_target(0.0f, 0.0f);
+        // Aim iris slightly above vertical eye midpoint (-0.06) to match top-bezel webcam lens.
+        cv::Point2f cam_target(0.0f, -0.06f);
         if (interocular >= 8.0f) {
             float nose_x = lm[kNoseTip].x * static_cast<float>(width);
             float yaw = (nose_x - eye_mid) / interocular;
             if (std::isfinite(yaw)) {
                 float sign = (yaw > 0.0f) ? 1.0f : ((yaw < 0.0f) ? -1.0f : 0.0f);
                 yaw = sign * std::max(0.0f, std::fabs(yaw) - 0.03f);
-                cam_target.x = std::clamp(-yaw * 0.32f, -0.08f, 0.08f);
+                cam_target.x = std::clamp(-yaw * 0.34f, -0.10f, 0.10f);
             }
         }
 
@@ -1065,26 +1344,28 @@ int bp_cam_eye_process(BpCamEye* ctx, uint8_t* bgr, int width, int height, doubl
             ctx->smoothed_correction = raw_corr;
             ctx->has_smooth = true;
         } else {
-            float response = 0.40f + agreement * 0.40f;
+            float response = 0.35f + agreement * 0.30f;
             ctx->smoothed_correction =
                 ctx->smoothed_correction * (1.0f - response) + raw_corr * response;
         }
 
-        float strength = std::sqrt(0.45f);
-        float confidence = 0.65f + agreement * 0.35f;
+        // Real visible iris-relocation strength (0.85) with stationary eyelids and
+        // realistic upward screen-reading allowance (up to 55% of eye aperture height).
+        float strength = 0.85f;
+        float confidence = 0.70f + agreement * 0.30f;
         float scale_factor = strength * pair_weight * confidence;
 
         for (int i = 0; i < 2; ++i) {
-            float outward = (eyes[i].eye_center.x < eye_mid) ? -1.0f : 1.0f;
             cv::Point2f residual = eyes[i].normalized_offset - shared_gaze;
             cv::Point2f norm_shift(
-                (ctx->smoothed_correction.x + outward * 0.025f - residual.x * 0.15f) * scale_factor,
-                (ctx->smoothed_correction.y - residual.y * 0.15f) * scale_factor);
-            float lim_x = std::max(1.0f, eyes[i].width * 0.22f);
-            float lim_y = std::max(0.75f, eyes[i].height * 0.22f);
+                (ctx->smoothed_correction.x - residual.x * 0.12f) * scale_factor,
+                (ctx->smoothed_correction.y - residual.y * 0.12f) * scale_factor);
+            float lim_x = std::max(2.0f, eyes[i].width * 0.32f);
+            float lim_y_up = std::max(2.0f, eyes[i].height * 0.55f);
+            float lim_y_down = std::max(1.0f, eyes[i].height * 0.25f);
             float sx = std::clamp(norm_shift.x * eyes[i].width, -lim_x, lim_x);
-            float sy = std::clamp(norm_shift.y * eyes[i].height, -lim_y, lim_y);
-            warp_eye(frame, eyes[i], sx, sy);
+            float sy = std::clamp(norm_shift.y * eyes[i].height, -lim_y_up, lim_y_down);
+            redirect_eye_iris(frame, eyes[i], sx, sy);
         }
 
         ctx->close_result(&result);
