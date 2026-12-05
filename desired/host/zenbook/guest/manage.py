@@ -78,8 +78,12 @@ def render_openbox(text, policy):
                 continue
             filter_bindings(binding)
             direct = binding.findall(NS + 'action')
-            commands = [node.text or '' for action in direct for node in action.iter(NS + 'command')]
-            if any(not allowed(command, policy) for command in commands) or (
+            nodes = [node for action in direct for node in action.iter(NS + 'command')]
+            # Classify the actual guest command, then omit the owner-only
+            # logging dispatcher. It is never an arbitrary guest execute rule.
+            for node in nodes:
+                node.text = (node.text or '').removeprefix('~/bin/zenbook-shortcut _exec ')
+            if any(not allowed(node.text, policy) for node in nodes) or (
                     not direct and not binding.findall(NS + 'keybind')):
                 parent.remove(binding)
     filter_bindings(root.find(NS + 'keyboard'))
