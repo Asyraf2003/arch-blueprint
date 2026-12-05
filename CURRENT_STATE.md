@@ -39,31 +39,24 @@ hexagonal rollback slot:
   0 warnings, `target/release/blueprint` 1.3M verified on `info pc`, `clean pc`,
   `guest verify`, `update pc --dry-run`).
 
-LIVE CUTOVER COMPLETED & VERIFIED (5 December 2026):
-- Operator explicitly approved live cutover (`langsung ubah pc ini pake
-  blueprint berbasis rust itu aja deh, langsung eksekusi" aja sampe kesana total`).
+LIVE CUTOVER COMPLETED & VERIFIED (5 December 2026 — Pure-Rust Engine + Daemons):
+- Operator approved full switch to pure-Rust engine with legacy adapters and
+  temporary cutover backups cleaned up.
 - Installed release binary at `/home/asyraf/.local/bin/blueprint` (`0755`,
-  1.3M, 0 external deps, 8/8 tests PASS) with multi-call `argv[0]` dispatch and
-  canonical repo-root fallback (`~/projects/arch-blueprint`).
-- Atomic symlink cutover: `CUTOVER_VERIFY=PASS (48/48 links -> Rust blueprint)`
-  covering `~/bin/*` (`blueprint`, `helpme`, `bat` incl. `idle-daemon`, `epp`,
-  `vram`, `vol`, `mic`, `audio`, `zenbook-osd`, `zenbook-f10`, `light`, `layar`,
-  `wp`, `oled`, `malam`, `baca`, `fokus`, `kbd`, `wifi`, `bt`, `vpn`, `hotspot`,
-  `secure-launch`, `ai-launcher`, `app-lifecycle`, `pc`, `pc-health`, `ai`,
-  `ocr`, `zenbook-shortcut`, `maria`, `sai`, `ds`, `update`, `update-pc`,
-  `info`, `info-pc`, `clean`, `clean-pc`, `ram-audit`, `hp`, `hp-kde`,
-  `hp-wireless`, `cast`, `kirim`, `terima`) and `~/.local/bin/{ds,secure-launch}`.
-- Instant rollback backup preserved at
-  `/home/asyraf/.local/state/arch-blueprint/cutover-backup.tsv` (`blueprint
-  rollback` restores all original pre-Rust symlinks atomically; proven in
-  isolated temp-HOME test).
-- Live host verification PASS: all 12/12 domains `native OK`, `SYSTEM_FAILED: 0`,
-  `LOCK_SERVICE: active`, `OLED_SHIFT: active`, `DRIVE_SYNC: active`,
-  `NETWORK_MANAGER: active`, `BLUETOOTH: active`, `AI apps ready 4/4`.
-- Intentionally preserved untouched: `~/bin/bash-init.bash` (shell source file)
-  and specialized resident X11/ML daemons (`zenbook-lock`, `copilot-mode-watch`,
-  `zenbook-kbd-osd-watch`, `zenbook-camera`, `zenbook-captions`, `emoji-picker`,
-  `emoji-sticky`, `nvim-help`, `laptop-hardware-snapshot`).
+  1.5M, 0 external deps, 8/8 tests PASS, `LegacyScriptAdapter` removed).
+- Atomic symlink cutover: `CUTOVER_VERIFY=PASS (56/56 links -> Rust blueprint)`
+  covering all CLI/shortcut/daemon entrypoints in `~/bin/*` and
+  `~/.local/bin/{ds,secure-launch,openbox-session-start,mypc-watch}`.
+- Live resident user services restarted directly onto Rust binary:
+  `blueprint-copilot.service` (`active`, `COPILOT_KEYS=VERIFIED`),
+  `blueprint-lock.service` (`active`, `FACE_AUTH=READY`),
+  `drive-sync-watch.service` (`active`).
+- Temporary `cutover-backup.tsv` and `~/bin/__pycache__` / `~/.local/bin/__pycache__`
+  cleaned up per operator instruction.
+- Intentionally preserved untouched: shell config (`.bashrc`, `bash-init.bash`),
+  personal Google Drive 7-folder sync engine (`~/.local/bin/mypc-sync`), ML
+  OpenCV/ONNX workers (`zenbook-camera`, `zenbook-captions`), and static manual
+  (`nvim-help`).
 
 ---
 
