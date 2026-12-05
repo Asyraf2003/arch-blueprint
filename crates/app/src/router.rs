@@ -54,6 +54,10 @@ impl BlueprintEngine {
         self.logger.tail(max_lines)
     }
 
+    pub fn sync_logs(&self) -> DomainResult<usize> {
+        self.logger.sync_system_errors()
+    }
+
     pub fn register(&mut self, adapter: Arc<dyn DomainAdapter>) {
         let domain = adapter.domain();
         let mode = adapter.mode();
