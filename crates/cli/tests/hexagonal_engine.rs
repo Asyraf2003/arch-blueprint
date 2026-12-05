@@ -808,3 +808,60 @@ fn captions_domain_wav_base64_and_native_libfvad_vad_have_parity() {
         assert!(!has_speech(&silence).unwrap());
     }
 }
+
+#[test]
+fn camera_domain_parsing_and_native_opencv_kernel_have_parity() {
+    use blueprint_domain::ai::{parse_camera_args, CameraAction, CameraTarget};
+
+    assert_eq!(
+        parse_camera_args(&[]).unwrap(),
+        CameraAction::Status(CameraTarget::Blur)
+    );
+    assert_eq!(
+        parse_camera_args(&["on".into()]).unwrap(),
+        CameraAction::Set {
+            target: CameraTarget::Blur,
+            enabled: true
+        }
+    );
+    assert_eq!(
+        parse_camera_args(&["bingkai".into(), "on".into()]).unwrap(),
+        CameraAction::Set {
+            target: CameraTarget::Framing,
+            enabled: true
+        }
+    );
+    assert_eq!(
+        parse_camera_args(&["mata".into(), "off".into()]).unwrap(),
+        CameraAction::Set {
+            target: CameraTarget::Eye,
+            enabled: false
+        }
+    );
+    assert_eq!(
+        parse_camera_args(&["_verify-model".into()]).unwrap(),
+        CameraAction::VerifyModel
+    );
+    assert!(parse_camera_args(&["bingkai".into(), "start".into()]).is_err());
+    assert!(parse_camera_args(&["mata".into(), "stop".into()]).is_err());
+    assert_eq!(CameraTarget::Blur.prefix(), "AI_CAMERA");
+    assert_eq!(CameraTarget::Framing.prefix(), "AI_FRAMING");
+    assert_eq!(CameraTarget::Eye.prefix(), "AI_EYE");
+
+    // End-to-end native C++ OpenCV5 TFLite + YuNet ONNX + MediaPipe C API kernel probe
+    let repo_cam =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../desired/host/zenbook/camera");
+    let blur_m = repo_cam.join("selfie_segmenter_landscape.tflite");
+    let face_m = repo_cam.join("face_detection_yunet_2023mar.onnx");
+    let eye_m = repo_cam.join("face_landmarker.task");
+    if blur_m.is_file() && face_m.is_file() && eye_m.is_file() {
+        let res = blueprint_adapters::native::camera::probe_ml_kernels(&blur_m, &face_m, &eye_m);
+        if let Err(err) = res {
+            // Allow CI hosts without opencv5 to skip gracefully; fail loudly if opencv5 is linked!
+            assert!(
+                err.to_string().contains("tanpa OpenCV5"),
+                "native camera ML kernel failed: {err}"
+            );
+        }
+    }
+}
