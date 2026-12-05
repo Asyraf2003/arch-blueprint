@@ -1103,21 +1103,90 @@ pub fn build_speaker_oem_filter_conf(
     inject_filter_chain_module(base_conf, &module)
 }
 
-/// Generates native PipeWire Mic AI noise-cancellation filter-chain config (solves A03 muffled speech):
-/// 80 Hz HPF (strips fan/AC/desk rumble) -> gentle pre-gain -> RNNoise (`natural` or `strong`)
-/// -> +1.5 dB 3 kHz vocal clarity -> true-peak limiter.
+pub const DEEPFILTER_LADSPA_PATH: &str = "/usr/lib/ladspa/libdeep_filter_ladspa.so";
+
+/// Generates native PipeWire Mic AI noise-cancellation filter-chain config.
+/// Prefers DeepFilterNet3 (`libdeep_filter_ladspa.so`, full-band 48 kHz complex deep filtering)
+/// when installed, with RNNoise stereo fallback if absent.
 pub fn build_mic_ai_filter_conf(
     base_conf: &str,
     preset: MicPreset,
     target_source: &str,
 ) -> DomainResult<String> {
+    build_mic_ai_filter_conf_with_backend(base_conf, preset, target_source, true)
+}
+
+pub fn build_mic_ai_filter_conf_with_backend(
+    base_conf: &str,
+    preset: MicPreset,
+    target_source: &str,
+    use_deepfilter: bool,
+) -> DomainResult<String> {
     let target = escape_json_string(target_source);
-    let (pre_gain, vad_thres, vad_grace, retro_grace, dry_mix) = match preset {
-        MicPreset::Natural | MicPreset::Raw => (1.50, 0.0, 200.0, 20.0, 0.25),
-        MicPreset::Strong => (1.40, 35.0, 250.0, 30.0, 0.08),
-    };
-    let module = format!(
-        r#"
+    let module = if use_deepfilter {
+        let (pre_gain, atten_limit, post_beta) = match preset {
+            MicPreset::Natural | MicPreset::Raw => (1.60, 45.0, 0.02),
+            MicPreset::Strong => (1.45, 100.0, 0.03),
+        };
+        format!(
+            r#"
+    {{ name = libpipewire-module-filter-chain
+      args = {{
+        node.description = "Blueprint Mic AI (DeepFilterNet3 {preset_name})"
+        media.name       = "Blueprint Mic AI"
+        audio.rate       = 48000
+        audio.channels   = 2
+        audio.position   = [ FL FR ]
+        filter.graph = {{
+          nodes = [
+            {{ type = builtin label = bq_highpass name = hpf_l control = {{ "Freq" = 75.0 "Q" = 0.707 "Gain" = 0.0 }} }}
+            {{ type = builtin label = bq_highpass name = hpf_r control = {{ "Freq" = 75.0 "Q" = 0.707 "Gain" = 0.0 }} }}
+            {{ type = builtin label = mixer name = pre_l control = {{ "Gain 1" = {pre_gain:.2} }} }}
+            {{ type = builtin label = mixer name = pre_r control = {{ "Gain 1" = {pre_gain:.2} }} }}
+            {{ type = ladspa name = deepfilter plugin = "{DEEPFILTER_LADSPA_PATH}" label = deep_filter_stereo
+               control = {{
+                 "Attenuation Limit (dB)" = {atten_limit:.1}
+                 "Post Filter Beta" = {post_beta:.2}
+               }} }}
+            {{ type = lv2 name = limiter plugin = "http://lsp-plug.in/plugins/lv2/limiter_stereo"
+               control = {{ mode = 0 g_in = 1.0 g_out = 1.0 th = 0.8912509381 lk = 1.0 at = 1.0 rt = 10.0 slink = 100.0 alr = 1 boost = 0 }} }}
+          ]
+          links = [
+            {{ output = "hpf_l:Out"              input = "pre_l:In 1" }}
+            {{ output = "hpf_r:Out"              input = "pre_r:In 1" }}
+            {{ output = "pre_l:Out"              input = "deepfilter:Audio In L" }}
+            {{ output = "pre_r:Out"              input = "deepfilter:Audio In R" }}
+            {{ output = "deepfilter:Audio Out L" input = "limiter:in_l" }}
+            {{ output = "deepfilter:Audio Out R" input = "limiter:in_r" }}
+          ]
+          inputs  = [ "hpf_l:In" "hpf_r:In" ]
+          outputs = [ "limiter:out_l" "limiter:out_r" ]
+        }}
+        capture.props = {{
+          node.name      = "{MIC_AI_CAPTURE}"
+          target.object  = {target}
+          node.passive   = true
+          audio.position = [ FL FR ]
+        }}
+        playback.props = {{
+          node.name        = "{MIC_AI_SOURCE}"
+          node.description = "Blueprint Mic AI (DeepFilterNet3 {preset_name})"
+          media.class      = Audio/Source
+          node.virtual     = true
+          priority.session = 0
+          audio.position   = [ FL FR ]
+        }}
+      }}
+    }}"#,
+            preset_name = preset.as_str(),
+        )
+    } else {
+        let (pre_gain, vad_thres, vad_grace, retro_grace, dry_mix) = match preset {
+            MicPreset::Natural | MicPreset::Raw => (1.50, 0.0, 200.0, 20.0, 0.25),
+            MicPreset::Strong => (1.40, 35.0, 250.0, 30.0, 0.08),
+        };
+        format!(
+            r#"
     {{ name = libpipewire-module-filter-chain
       args = {{
         node.description = "Blueprint Mic AI (HPF 80Hz + RNNoise {preset_name})"
@@ -1172,19 +1241,74 @@ pub fn build_mic_ai_filter_conf(
         }}
       }}
     }}"#,
-        preset_name = preset.as_str(),
-    );
+            preset_name = preset.as_str(),
+        )
+    };
     inject_filter_chain_module(base_conf, &module)
 }
 
 /// Generates native PipeWire received-voice ANC (`ai speaker on`) filter-chain config.
+/// Prefers DeepFilterNet3 (`deep_filter_stereo`, 48 kHz) when installed, with RNNoise fallback.
 pub fn build_speaker_anc_filter_conf(
     base_conf: &str,
     target_sink: &str,
 ) -> DomainResult<String> {
+    build_speaker_anc_filter_conf_with_backend(base_conf, target_sink, true)
+}
+
+pub fn build_speaker_anc_filter_conf_with_backend(
+    base_conf: &str,
+    target_sink: &str,
+    use_deepfilter: bool,
+) -> DomainResult<String> {
     let target = escape_json_string(target_sink);
-    let module = format!(
-        r#"
+    let module = if use_deepfilter {
+        format!(
+            r#"
+    {{ name = libpipewire-module-filter-chain
+      args = {{
+        node.description = "Blueprint Speaker ANC (DeepFilterNet3)"
+        media.name       = "Blueprint Speaker ANC"
+        audio.rate       = 48000
+        audio.channels   = 2
+        audio.position   = [ FL FR ]
+        filter.graph = {{
+          nodes = [
+            {{ type = ladspa name = deepfilter plugin = "{DEEPFILTER_LADSPA_PATH}" label = deep_filter_stereo
+               control = {{
+                 "Attenuation Limit (dB)" = 60.0
+                 "Post Filter Beta" = 0.02
+               }} }}
+            {{ type = lv2 name = limiter plugin = "http://lsp-plug.in/plugins/lv2/limiter_stereo"
+               control = {{ mode = 0 g_in = 1.0 g_out = 1.0 th = 0.8912509381 lk = 1.0 at = 1.0 rt = 5.0 slink = 100.0 alr = 1 boost = 0 }} }}
+          ]
+          links = [
+            {{ output = "deepfilter:Audio Out L" input = "limiter:in_l" }}
+            {{ output = "deepfilter:Audio Out R" input = "limiter:in_r" }}
+          ]
+          inputs  = [ "deepfilter:Audio In L" "deepfilter:Audio In R" ]
+          outputs = [ "limiter:out_l" "limiter:out_r" ]
+        }}
+        capture.props = {{
+          node.name        = "{SPEAKER_ANC_SINK}"
+          node.description = "Blueprint Speaker ANC (DeepFilterNet3)"
+          media.class      = Audio/Sink
+          node.virtual     = true
+          priority.session = 0
+          audio.position   = [ FL FR ]
+        }}
+        playback.props = {{
+          node.name      = "{SPEAKER_ANC_PLAYBACK}"
+          target.object  = {target}
+          node.passive   = true
+          audio.position = [ FL FR ]
+        }}
+      }}
+    }}"#
+        )
+    } else {
+        format!(
+            r#"
     {{ name = libpipewire-module-filter-chain
       args = {{
         node.description = "Blueprint Speaker ANC (Suara Lawan)"
@@ -1227,7 +1351,8 @@ pub fn build_speaker_anc_filter_conf(
         }}
       }}
     }}"#
-    );
+        )
+    };
     inject_filter_chain_module(base_conf, &module)
 }
 
