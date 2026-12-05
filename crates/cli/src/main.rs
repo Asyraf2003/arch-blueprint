@@ -1,8 +1,9 @@
 mod cutover;
 
 use std::env;
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::process::{Command, ExitCode, Stdio};
 use std::sync::Arc;
 
 use blueprint_adapters::native::ai::NativeAiSystem;
@@ -108,7 +109,43 @@ fn usage() -> &'static str {
        blueprint <command> [args...]             Dispatch command via hexagonal router\n"
 }
 
+fn launched_directly_from_thunar() -> bool {
+    extern "C" {
+        fn isatty(fd: std::ffi::c_int) -> std::ffi::c_int;
+        fn getppid() -> std::ffi::c_int;
+    }
+    if unsafe { isatty(1) } != 0 {
+        return false;
+    }
+    let ppid = unsafe { getppid() };
+    if ppid <= 1 {
+        return false;
+    }
+    fs::read_to_string(format!("/proc/{ppid}/comm"))
+        .map(|s| s.trim().eq_ignore_ascii_case("thunar"))
+        .unwrap_or(false)
+}
+
 fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult<i32> {
+    // When double-clicked directly from Thunar (e.g. a symlink inside ~/bin/),
+    // Thunar executes ELF binaries without a terminal so CLI output disappears.
+    // Open an interactive Alacritty inspector showing symlink target, --help,
+    // and options to run or jump to the target directory.
+    if args.is_empty() && launched_directly_from_thunar() {
+        let exe = env::var_os("HOME")
+            .map(|h| PathBuf::from(h).join(".local/bin/blueprint"))
+            .filter(|p| p.is_file())
+            .or_else(|| env::current_exe().ok())
+            .unwrap_or_else(|| PathBuf::from("blueprint"));
+        let _ = Command::new("alacritty")
+            .args(["-e", &exe.to_string_lossy(), "open-file", argv0])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        return Ok(0);
+    }
+
     let invoked_name = Path::new(argv0)
         .file_name()
         .and_then(|s| s.to_str())
@@ -145,6 +182,7 @@ fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult
             print!("{}", usage());
             Ok(0)
         }
+        "open-file" => blueprint_adapters::native::hp::run_open_file(&args[1..]),
         "domains" => {
             println!("{:<14} {:<12} {:<12} COMMANDS", "DOMAIN", "MODE", "NATIVE");
             for cap in engine.capabilities()? {
