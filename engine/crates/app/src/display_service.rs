@@ -28,9 +28,9 @@ impl NativeDisplayAdapter {
         }
     }
 
-    fn pick_pair<'a>(
-        outputs: &'a [RandrOutput],
-    ) -> DomainResult<(&'a RandrOutput, Option<&'a RandrOutput>)> {
+    fn pick_pair(
+        outputs: &[RandrOutput],
+    ) -> DomainResult<(&RandrOutput, Option<&RandrOutput>)> {
         let panels: Vec<&RandrOutput> = outputs
             .iter()
             .filter(|o| o.connected && o.name.starts_with("eDP"))
