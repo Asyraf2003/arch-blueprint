@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Feh (Gambar)
+Comment=Lihat gambar cepat dengan feh
+Exec=feh --auto-zoom --scale-down --start-at %u
+Icon=image-x-generic
+Terminal=false
+NoDisplay=false
+Categories=Graphics;Viewer;
+MimeType=image/bmp;image/gif;image/jpeg;image/jpg;image/png;image/tiff;image/webp;image/avif;image/heic;image/svg+xml;
