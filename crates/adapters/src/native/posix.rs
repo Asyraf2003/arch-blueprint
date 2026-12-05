@@ -107,11 +107,11 @@ impl Drop for FileLockGuard {
 /// RAII dynamic library handle with null-checked symbol resolution and automatic `dlclose`.
 pub struct DlLib {
     handle: *mut c_void,
-    name: &'static str,
+    name: String,
 }
 
 impl DlLib {
-    pub fn open(name: &'static str) -> DomainResult<Self> {
+    pub fn open(name: &str) -> DomainResult<Self> {
         let c_name = CString::new(name)
             .map_err(|_| DomainError::InvalidArgument(format!("invalid library name `{name}`")))?;
         let handle = unsafe { dlopen(c_name.as_ptr(), RTLD_LAZY) };
@@ -120,7 +120,10 @@ impl DlLib {
                 "{name} tidak tersedia."
             )));
         }
-        Ok(Self { handle, name })
+        Ok(Self {
+            handle,
+            name: name.to_string(),
+        })
     }
 
     /// Resolve a C function symbol with mandatory null-pointer validation before casting.
