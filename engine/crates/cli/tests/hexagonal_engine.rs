@@ -1,0 +1,370 @@
+use std::sync::Arc;
+
+use blueprint_adapters::memory::{
+    InMemoryLogAdapter, InMemoryOpenboxAdapter, InMemorySwitchConfig,
+};
+use blueprint_adapters::native::openbox::parse_openbox_keybinds;
+use blueprint_app::{BlueprintEngine, NativeHelpmeAdapter};
+use blueprint_domain::helpme::{build_shortcuts, format_key_label, HelpmeArea};
+use blueprint_domain::{AdapterMode, DomainId, DomainResult, DomainStatus};
+use blueprint_ports::{CommandInvocation, CommandOutput, DomainAdapter, OpenboxSnapshot};
+
+struct DummyLegacyAdapter(DomainId);
+
+impl DomainAdapter for DummyLegacyAdapter {
+    fn domain(&self) -> DomainId {
+        self.0
+    }
+
+    fn mode(&self) -> AdapterMode {
+        AdapterMode::Legacy
+    }
+
+    fn status(&self) -> DomainResult<DomainStatus> {
+        Ok(DomainStatus {
+            domain: self.0,
+            mode: AdapterMode::Legacy,
+            healthy: true,
+            summary: "dummy legacy".into(),
+        })
+    }
+
+    fn execute(&self, invocation: &CommandInvocation) -> DomainResult<CommandOutput> {
+        Ok(CommandOutput::ok(format!("legacy:{}", invocation.command)))
+    }
+}
+
+#[test]
+fn helpme_uses_um3406_physical_labels_and_omits_absent_media_keys() {
+    let xml = r#"
+    <openbox_config xmlns="http://openbox.org/3.4/rc">
+      <keyboard>
+        <!-- comment ignored -->
+        <keybind key="W-S-Mod3-k">
+          <action name="Execute"><command>~/bin/zenbook-shortcut kamera</command></action>
+        </keybind>
+        <keybind key="XF86AudioNext">
+          <action name="Execute"><command>playerctl next</command></action>
+        </keybind>
+        <keybind key="XF86AudioMute">
+          <action name="Execute"><command>zenbook-osd volume toggle</command></action>
+        </keybind>
+        <keybind key="Super_L">
+          <action name="Execute"><command>zenbook-shortcut _super</command></action>
+        </keybind>
+      </keyboard>
+    </openbox_config>
+    "#;
+
+    let keybinds = parse_openbox_keybinds(xml);
+    let entries = build_shortcuts(&keybinds, true, "/home/asyraf");
+
+    assert_eq!(format_key_label("W-S-Mod3-k"), "Copilot + K");
+    assert!(entries
+        .iter()
+        .any(|e| e.key == "Copilot" && e.label == "Pilih aplikasi AI"));
+    assert!(entries
+        .iter()
+        .any(|e| e.key == "Super + Copilot" && e.label == "Ganti mode PC: AI / Default"));
+    assert!(entries
+        .iter()
+        .any(|e| e.key == "Copilot + K" && e.label == "Kamera AI"));
+    assert!(entries
+        .iter()
+        .any(|e| e.key == "F1 (speaker bisu)" && e.label == "Speaker: bisukan / bunyikan"));
+    assert!(
+        !entries.iter().any(|e| e.label.contains("Lagu berikutnya")),
+        "absent UM3406 media keys must be omitted"
+    );
+    assert!(
+        !entries.iter().any(|e| e.key.contains("Super_L")),
+        "internal _super observer must be omitted"
+    );
+}
+
+#[test]
+fn hexagonal_router_switches_and_rolls_back_safely() {
+    let switches = Arc::new(InMemorySwitchConfig::default());
+    let logger = Arc::new(InMemoryLogAdapter::default());
+    let mut engine = BlueprintEngine::new(switches, logger);
+
+    for &domain in DomainId::ALL {
+        engine.register(Arc::new(DummyLegacyAdapter(domain)));
+    }
+    let openbox = Arc::new(InMemoryOpenboxAdapter::new(OpenboxSnapshot {
+        home_dir: "/home/asyraf".into(),
+        keybinds: Vec::new(),
+        copilot_watch_enabled: true,
+    }));
+    let native_helpme = Arc::new(NativeHelpmeAdapter::new(openbox));
+    assert!(native_helpme
+        .render(HelpmeArea::All)
+        .unwrap()
+        .contains("SHORTCUT AKTIF"));
+    engine.register(native_helpme);
+
+    // Helpme defaults to native because a native adapter is registered.
+    assert_eq!(engine.active_mode(DomainId::Helpme).unwrap(), AdapterMode::Native);
+    // Power defaults to legacy because native is not yet registered.
+    assert_eq!(engine.active_mode(DomainId::Power).unwrap(), AdapterMode::Legacy);
+    // Switching an unported domain to native is rejected safely and logged.
+    assert!(engine.switch_mode(DomainId::Power, AdapterMode::Native).is_err());
+    // Unknown command dispatch fails and is captured in structured error log.
+    assert!(engine.dispatch("nonexistent-cmd", vec![]).is_err());
+    let logs = engine.read_logs(10).unwrap();
+    assert!(logs.iter().any(|l| l.contains("[WARN] [power/switch]")));
+    assert!(logs.iter().any(|l| l.contains("[ERROR] [router/nonexistent-cmd]")));
+
+    // Helpme can roll back to legacy and switch back to native cleanly.
+    engine.switch_mode(DomainId::Helpme, AdapterMode::Legacy).unwrap();
+    assert_eq!(engine.active_mode(DomainId::Helpme).unwrap(), AdapterMode::Legacy);
+    let out = engine.dispatch("helpme", vec![]).unwrap();
+    assert_eq!(out.stdout, "legacy:helpme");
+    engine.switch_mode(DomainId::Helpme, AdapterMode::Native).unwrap();
+    let out = engine.dispatch("helpme", vec!["commands".into()]).unwrap();
+    assert!(out.stdout.contains("BUKA PANDUAN"));
+}
+
+#[test]
+fn power_domain_parses_bat_epp_vram_and_validates_um3406_uma() {
+    use blueprint_domain::power::{
+        parse_bat_args, parse_epp_args, parse_vram_args, validate_uma_options, BatAction,
+        EppAction, EppLevel, IdlePolicy, ThermalProfile, VramAction, VramPreset,
+    };
+
+    assert_eq!(
+        parse_bat_args(&["desk".into(), ".5".into(), "20..".into()]).unwrap(),
+        vec![
+            BatAction::SetChargeLimit(60),
+            BatAction::SetIdle {
+                off_minutes: Some(5),
+                suspend_minutes: Some(20),
+            }
+        ]
+    );
+    assert_eq!(
+        parse_bat_args(&["power3".into()]).unwrap(),
+        vec![BatAction::SetPowerMode(
+            ThermalProfile::Performance,
+            EppLevel::Performance
+        )]
+    );
+    assert!(parse_bat_args(&["39".into()]).is_err());
+
+    let (norm, swapped) = IdlePolicy::normalize(20, 5).unwrap();
+    assert!(swapped);
+    assert_eq!(norm.off_minutes, 5);
+    assert_eq!(norm.suspend_minutes, 20);
+    assert!(IdlePolicy::normalize(5, 5).is_err());
+
+    assert_eq!(
+        parse_epp_args(&["2".into()]).unwrap(),
+        EppAction::Set(EppLevel::BalancePerformance)
+    );
+    assert_eq!(
+        parse_vram_args(&["4".into()]).unwrap(),
+        VramAction::Set(VramPreset::Gb4)
+    );
+
+    let valid_uma = "\
+0: Minimal (512 MB)
+1: Low (1 GB)
+2: Medium (2 GB)
+3: High (4 GB)
+4: Max (6 GB)
+";
+    assert!(validate_uma_options(valid_uma).is_ok());
+    assert!(validate_uma_options("0: Minimal (512 MB)\n1: Other (8 GB)\n").is_err());
+}
+
+#[test]
+fn audio_domain_parses_vol_and_mic_safely() {
+    use blueprint_domain::audio::{
+        parse_mic_args, parse_vol_args, LevelAction, MicAction, MicAiMode,
+    };
+
+    assert_eq!(parse_vol_args(&[]).unwrap(), LevelAction::Status);
+    assert_eq!(parse_vol_args(&["050".into()]).unwrap(), LevelAction::SetPercent(50));
+    assert_eq!(parse_vol_args(&["mute".into()]).unwrap(), LevelAction::Mute);
+    assert!(parse_vol_args(&["101".into()]).is_err());
+    assert!(parse_vol_args(&["-5".into()]).is_err());
+
+    assert_eq!(
+        parse_mic_args(&["ai".into(), "on".into()]).unwrap(),
+        MicAction::Ai(MicAiMode::On)
+    );
+    assert_eq!(
+        parse_mic_args(&["ai".into()]).unwrap(),
+        MicAction::Ai(MicAiMode::Status)
+    );
+    assert_eq!(
+        parse_mic_args(&["unmute".into()]).unwrap(),
+        MicAction::Level(LevelAction::Unmute)
+    );
+    assert!(parse_mic_args(&["ai".into(), "invalid".into()]).is_err());
+}
+
+#[test]
+fn display_domain_parses_light_and_xrandr_layouts() {
+    use blueprint_domain::display::{
+        detect_layout, parse_layar_args, parse_light_args, parse_xrandr_query, LayarAction,
+        LayarMode, LightAction,
+    };
+
+    assert_eq!(parse_light_args(&["075".into()]).unwrap(), LightAction::SetPercent(75));
+    assert!(parse_light_args(&["105".into()]).is_err());
+    assert_eq!(parse_layar_args(&["perluas".into()]).unwrap(), LayarAction::Set(LayarMode::Perluas));
+    assert_eq!(parse_layar_args(&["next".into()]).unwrap(), LayarAction::Next);
+
+    let sample = "\
+Screen 0: minimum 320 x 200, current 3840 x 1200, maximum 16384 x 16384
+eDP-1 connected primary 1920x1200+0+0 (normal left inverted right x axis y axis) 301mm x 188mm
+   1920x1200     60.00*+
+HDMI-A-0 connected 1920x1080+1920+0 (normal left inverted right x axis y axis) 527mm x 296mm
+   1920x1080     60.00*+
+";
+    let outputs = parse_xrandr_query(sample);
+    assert_eq!(outputs.len(), 2);
+    assert_eq!(detect_layout(&outputs[0], Some(&outputs[1])), "perluas");
+    assert_eq!(detect_layout(&outputs[0], None), "laptop");
+}
+
+#[test]
+fn network_domain_guards_vpn_bt_guest_wifi_and_hotspot() {
+    use blueprint_domain::network::{
+        is_valid_mac, parse_active_wifi_connection, parse_bt_args, parse_vpn_args,
+        select_wifi_disconnect_interface, validate_hotspot_credentials, BtAction, VpnAction,
+    };
+
+    assert_eq!(parse_vpn_args(&["toggle".into()]).unwrap(), VpnAction::Toggle);
+    assert!(parse_vpn_args(&[]).is_err());
+
+    assert!(is_valid_mac("AA:BB:CC:DD:EE:FF"));
+    assert!(!is_valid_mac("AA:BB:CC:DD:EE"));
+    assert!(parse_bt_args(&["pair".into(), "AA:BB:CC:DD:EE:FF".into()], true).is_err());
+    assert_eq!(
+        parse_bt_args(&["connect".into(), "AA:BB:CC:DD:EE:FF".into()], true).unwrap(),
+        BtAction::Connect("AA:BB:CC:DD:EE:FF".into())
+    );
+
+    assert_eq!(
+        parse_active_wifi_connection("lo:loopback\nHomeWiFi:802-11-wireless\n"),
+        "HomeWiFi"
+    );
+    assert_eq!(parse_active_wifi_connection("lo:loopback\n"), "NONE");
+    assert_eq!(
+        select_wifi_disconnect_interface("wlan0:wifi\neth0:ethernet\n", None).unwrap(),
+        "wlan0"
+    );
+    assert!(select_wifi_disconnect_interface("wlan0:wifi\nwlan1:wifi\n", None).is_err());
+
+    assert!(validate_hotspot_credentials("ZenbookAP", "supersecret").is_ok());
+    assert!(validate_hotspot_credentials("ZenbookAP", "short").is_err());
+}
+
+#[test]
+fn ai_security_dev_sync_and_maintenance_domains_preserve_contracts() {
+    use blueprint_domain::ai::{parse_ai_launcher_args, shortcut_label, AiLauncherAction, PcMode};
+    use blueprint_domain::dev::{infer_sai_commit_message, parse_maria_args, MariaAction};
+    use blueprint_domain::maintenance::{parse_maintenance_args, MaintenanceRoute};
+    use blueprint_domain::security::{
+        is_howdy_disabled, parse_secure_launch_args, ProtectedApp, SecureLaunchAction,
+    };
+    use blueprint_domain::sync::{parse_ds_args, DsAction};
+
+    assert_eq!(PcMode::parse("default"), Some(PcMode::Default));
+    assert_eq!(shortcut_label("hp"), Some("HP (KDE + Wi-Fi)"));
+    assert_eq!(
+        parse_ai_launcher_args(&["--check".into()]).unwrap(),
+        AiLauncherAction::Check
+    );
+
+    assert_eq!(
+        parse_secure_launch_args(&["whatsapp".into()]).unwrap(),
+        SecureLaunchAction::Launch(ProtectedApp::WhatsApp)
+    );
+    assert_eq!(ProtectedApp::WhatsApp.lifecycle_scope(), "brave");
+    assert!(is_howdy_disabled("[core]\ndisabled = true\n"));
+    assert!(!is_howdy_disabled("# disabled = true\ndisabled = false\n"));
+
+    assert_eq!(parse_maria_args(&["stackstatus".into()]), MariaAction::StackStatus);
+    assert_eq!(
+        infer_sai_commit_message(&["package.json", "package-lock.json"]),
+        "Update dependencies"
+    );
+    assert_eq!(
+        infer_sai_commit_message(&["tests/foo.rs"]),
+        "Update tests"
+    );
+    assert_eq!(
+        infer_sai_commit_message(&["src/main.rs"]),
+        "Update main.rs"
+    );
+
+    assert_eq!(parse_ds_args(&[]).unwrap(), DsAction::Status);
+    assert_eq!(parse_ds_args(&["now".into()]).unwrap(), DsAction::Now);
+
+    assert_eq!(
+        parse_maintenance_args("clean", &[]).unwrap(),
+        MaintenanceRoute::CleanPc(vec!["--preview".into()])
+    );
+    assert_eq!(
+        parse_maintenance_args("update", &["pc".into(), "--git-only".into()]).unwrap(),
+        MaintenanceRoute::UpdatePc(vec!["--git-only".into()])
+    );
+}
+
+#[test]
+fn pure_rust_display_wifi_and_sha256_primitives_are_exact() {
+    use blueprint_adapters::native::posix::sha256_hex;
+    use blueprint_domain::display::{
+        kbd_target_level, next_wp_cycle, redshift_config, WpAction, CTM_GRAY,
+    };
+    use blueprint_domain::network::{
+        parse_hotspot_args, parse_wifi_args, HotspotAction, PortalAction, WifiAction,
+        WifiConnectTarget,
+    };
+
+    // Standard FIPS 180-4 SHA-256 test vector for "abc".
+    assert_eq!(
+        sha256_hex(b"abc"),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+
+    // Rec.709 grayscale CTM row weights must sum to exact 2^32 to preserve white point.
+    let row_sum = u64::from(CTM_GRAY[0]) + u64::from(CTM_GRAY[2]) + u64::from(CTM_GRAY[4]);
+    assert_eq!(row_sum, 1u64 << 32);
+
+    assert_eq!(next_wp_cycle("off"), WpAction::Nakal);
+    assert_eq!(next_wp_cycle("nakal"), WpAction::On);
+    assert_eq!(next_wp_cycle("on"), WpAction::Off);
+
+    assert_eq!(kbd_target_level(5.0, 0), 3);
+    assert_eq!(kbd_target_level(20.0, 3), 3);
+    assert_eq!(kbd_target_level(35.0, 3), 0);
+    assert!(redshift_config("on").contains("temp-day=4500"));
+    assert!(redshift_config("auto").contains("temp-day=6500"));
+
+    assert_eq!(
+        parse_wifi_args(&["portal".into(), "open".into()]).unwrap(),
+        WifiAction::Portal(PortalAction::Open)
+    );
+    assert_eq!(
+        parse_wifi_args(&[
+            "connect".into(),
+            "MySSID".into(),
+            "--bssid".into(),
+            "AA:BB:CC:DD:EE:FF".into()
+        ])
+        .unwrap(),
+        WifiAction::Connect(WifiConnectTarget::SsidOrBssid {
+            target: "MySSID".into(),
+            password: None,
+            bssid: Some("AA:BB:CC:DD:EE:FF".into()),
+        })
+    );
+    assert_eq!(
+        parse_hotspot_args(&["status".into()]).unwrap(),
+        HotspotAction::Status
+    );
+}
