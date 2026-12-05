@@ -29,6 +29,18 @@ class Modes(unittest.TestCase):
  def test_refresh_off_does_not_start_provider(self):
   with patch.object(a,'service_active',return_value=False),patch.object(a,'ensure',side_effect=AssertionError('start')),contextlib.redirect_stdout(io.StringIO()):
    self.assertEqual(a.main(['refresh']),0)
+ def test_ensure_restarts_only_owned_replaced_binary(self):
+  for executable, restart in [('/usr/bin/easyeffects (deleted)', True),
+                              ('/usr/bin/easyeffects', False),
+                              ('/tmp/easyeffects (deleted)', False)]:
+   with self.subTest(executable=executable), patch.object(a,'service_active',return_value=True), \
+        patch.object(a,'command',return_value='123') as command, \
+        patch.object(a.os,'readlink',return_value=executable), patch.object(a,'request') as request:
+    a.ensure()
+    request.assert_called_once_with('get_global_bypass')
+    self.assertEqual(command.call_count, 2 if restart else 1)
+    if restart:
+     self.assertEqual(command.call_args.args, ('systemctl','--user','restart',a.UNIT))
  def test_failed_transition_restores_prior_effect_selection(self):
   p=dict(a.DEFAULT);p['mode']='flat';a.save(p)
   with patch.object(a,'apply',side_effect=[a.Unavailable('provider failed'),None]) as apply:
