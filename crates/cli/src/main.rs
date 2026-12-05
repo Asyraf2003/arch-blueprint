@@ -100,7 +100,7 @@ fn usage() -> &'static str {
        blueprint status                          Show live status of all domains\n\
        blueprint domains                         List domains, active mode, and commands\n\
        blueprint switch <domain> <mode>          Switch adapter (native|experimental)\n\
-       blueprint logs [N|--path]                 Show recent engine error/diagnostic logs\n\
+       blueprint logs [N|sync|--path|--help]     Show/sync daily Rust + Arch/C error logs (~/.os-logs)\n\
        blueprint install                         Install Rust binary & cut over ~/bin symlinks (with backup)\n\
        blueprint verify-cutover                  Verify all managed ~/bin symlinks point to Rust blueprint\n\
        blueprint rollback                        Restore original pre-Rust symlinks from backup\n\
@@ -163,26 +163,53 @@ fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult
             Ok(0)
         }
         "logs" => {
-            if args.get(1).map(String::as_str) == Some("--path") {
-                println!("{}", engine.log_location());
-                return Ok(0);
+            match args.get(1).map(String::as_str) {
+                Some("-h" | "--help" | "help") => {
+                    print!("{}", blueprint_domain::logging::OS_LOGS_HELP);
+                    return Ok(0);
+                }
+                Some("--path") => {
+                    println!("{}", engine.log_location());
+                    return Ok(0);
+                }
+                Some("sync") => {
+                    let added = engine.sync_logs()?;
+                    let loc = engine.log_location();
+                    let dir = Path::new(&loc)
+                        .parent()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_else(|| loc.clone());
+                    println!("OS_LOGS_SYNC=PASS (new_arch_c={added})");
+                    println!("LOG_TODAY : file://{loc}");
+                    println!("LOG_DIR   : file://{dir}");
+                    return Ok(0);
+                }
+                _ => {}
             }
             let max_lines = match args.get(1) {
                 Some(raw) => raw.parse::<usize>().map_err(|_| {
                     DomainError::InvalidArgument(format!(
-                        "logs: expected line count or `--path`, got `{raw}`"
+                        "logs: expected line count, `sync`, `--path`, or `--help`, got `{raw}`"
                     ))
                 })?,
-                None => 40,
+                None => 50,
             };
+            let _ = engine.sync_logs();
             let lines = engine.read_logs(max_lines)?;
+            let loc = engine.log_location();
+            let dir = Path::new(&loc)
+                .parent()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| loc.clone());
             if lines.is_empty() {
-                println!("(no engine logs yet at {})", engine.log_location());
+                println!("(tidak ada error log hari ini)");
             } else {
                 for line in lines {
                     println!("{line}");
                 }
             }
+            println!("LOG_TODAY : file://{loc}");
+            println!("LOG_DIR   : file://{dir}");
             Ok(0)
         }
         "install" | "cutover" => {
@@ -240,6 +267,7 @@ fn main() -> ExitCode {
     match run(&engine, &argv0, args) {
         Ok(code) => ExitCode::from(u8::try_from(code).unwrap_or(1)),
         Err(err) => {
+            let _ = engine.sync_logs();
             eprintln!("blueprint: {err}");
             ExitCode::from(1)
         }
