@@ -1,16 +1,16 @@
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
+use std::io::ErrorKind;
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use blueprint_domain::{DomainError, DomainResult};
 
-/// All CLI & Openbox shortcut entrypoints cut over to the multi-call Rust binary.
-/// Non-CLI shell init (`bash-init.bash`) and specialized resident X11/ML daemons
-/// (`zenbook-lock`, `copilot-mode-watch`, `zenbook-kbd-osd-watch`, `zenbook-camera`,
-/// `zenbook-captions`, `emoji-picker`, `emoji-sticky`, `nvim-help`, `laptop-hardware-snapshot`)
-/// are intentionally preserved untouched.
+/// All CLI, Openbox shortcut, and Rust daemon entrypoints cut over to the multi-call Rust binary.
+/// Non-CLI shell init (`bash-init.bash`), personal Drive bisync (`mypc-sync`), static manual
+/// (`nvim-help`), and OpenCV/ONNX ML workers (`zenbook-camera`, `zenbook-captions`) remain
+/// intentionally outside this binary.
 pub const HOME_BIN_LINKS: &[&str] = &[
     "blueprint",
     "helpme",
@@ -209,8 +209,29 @@ pub fn install_cutover() -> DomainResult<String> {
     }
     save_backup(&backup_path, &backup)?;
 
+    let mut applied: Vec<PathBuf> = Vec::with_capacity(links.len());
     for link in &links {
-        atomic_symlink(&dest_bin, link)?;
+        if let Err(err) = atomic_symlink(&dest_bin, link) {
+            let mut rb_errors = Vec::new();
+            for prev_link in applied.iter().rev() {
+                if let Some((kind, orig)) = backup.get(prev_link) {
+                    if let Err(rb_err) = restore_link_entry(prev_link, kind, orig) {
+                        rb_errors.push(format!("{}: {rb_err}", prev_link.display()));
+                    }
+                }
+            }
+            if rb_errors.is_empty() {
+                return Err(DomainError::Io(format!(
+                    "{err} (CUTOVER_ROLLBACK=VERIFIED, restored {} links)",
+                    applied.len()
+                )));
+            }
+            return Err(DomainError::Io(format!(
+                "{err} (CUTOVER_ROLLBACK=FAILED: {})",
+                rb_errors.join("; ")
+            )));
+        }
+        applied.push(link.clone());
     }
 
     Ok(format!(
@@ -219,6 +240,24 @@ pub fn install_cutover() -> DomainResult<String> {
         backup_path.display(),
         links.len()
     ))
+}
+
+fn restore_link_entry(link: &Path, kind: &str, orig: &str) -> DomainResult<bool> {
+    match kind {
+        "SYMLINK" if !orig.is_empty() => {
+            atomic_symlink(Path::new(orig), link)?;
+            Ok(true)
+        }
+        "ABSENT" => match fs::remove_file(link) {
+            Ok(()) => Ok(true),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
+            Err(e) => Err(DomainError::Io(format!(
+                "remove {}: {e}",
+                link.display()
+            ))),
+        },
+        _ => Ok(false),
+    }
 }
 
 pub fn verify_cutover() -> DomainResult<String> {
@@ -268,12 +307,10 @@ pub fn rollback_cutover() -> DomainResult<String> {
     let mut removed = 0usize;
     for (link, (kind, orig)) in &backup {
         match kind.as_str() {
-            "SYMLINK" if !orig.is_empty() => {
-                atomic_symlink(Path::new(orig), link)?;
+            "SYMLINK" if !orig.is_empty() && restore_link_entry(link, kind, orig)? => {
                 restored += 1;
             }
-            "ABSENT" => {
-                let _ = fs::remove_file(link);
+            "ABSENT" if restore_link_entry(link, kind, orig)? => {
                 removed += 1;
             }
             _ => {}
@@ -282,4 +319,38 @@ pub fn rollback_cutover() -> DomainResult<String> {
     Ok(format!(
         "CUTOVER_ROLLBACK=PASS (restored={restored} symlinks, removed={removed} new links)\n"
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn restore_link_entry_reports_real_removal_and_errors_instead_of_false_success() {
+        let uniq = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("bp-cutover-test-{uniq}"));
+        fs::create_dir_all(&root).unwrap();
+
+        // Missing ABSENT entry returns Ok(false) (not falsely counted as removed).
+        let missing = root.join("never-existed");
+        assert!(!restore_link_entry(&missing, "ABSENT", "").unwrap());
+
+        // Existing file returns Ok(true) and is actually deleted.
+        let present = root.join("link-present");
+        fs::write(&present, b"x").unwrap();
+        assert!(restore_link_entry(&present, "ABSENT", "").unwrap());
+        assert!(!present.exists());
+
+        // Non-empty directory cannot be removed by remove_file -> must return Err, not false success.
+        let non_empty_dir = root.join("dir-not-link");
+        fs::create_dir_all(&non_empty_dir).unwrap();
+        fs::write(non_empty_dir.join("child"), b"x").unwrap();
+        assert!(restore_link_entry(&non_empty_dir, "ABSENT", "").is_err());
+
+        let _ = fs::remove_dir_all(&root);
+    }
 }
