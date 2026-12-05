@@ -126,8 +126,6 @@ impl fmt::Display for DomainId {
 pub enum AdapterMode {
     /// Pure Rust native Linux implementation.
     Native,
-    /// Temporary hexagonal bridge to existing desired/host/zenbook scripts.
-    Legacy,
     /// Isolated experimental Rust implementation.
     Experimental,
 }
@@ -136,7 +134,6 @@ impl AdapterMode {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Native => "native",
-            Self::Legacy => "legacy",
             Self::Experimental => "experimental",
         }
     }
@@ -144,7 +141,6 @@ impl AdapterMode {
     pub fn parse(input: &str) -> Option<Self> {
         match input {
             "native" => Some(Self::Native),
-            "legacy" => Some(Self::Legacy),
             "experimental" => Some(Self::Experimental),
             _ => None,
         }
