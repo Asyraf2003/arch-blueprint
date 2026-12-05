@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use blueprint_domain::sync::unescape_json_string;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum JsonVal {
+pub enum JsonVal {
     Null,
     Bool(bool),
     Num(f64),
@@ -51,9 +51,116 @@ impl JsonVal {
             _ => None,
         }
     }
+
+    pub(crate) fn get(&self, key: &str) -> Option<&JsonVal> {
+        self.as_obj()?.get(key)
+    }
+
+    pub(crate) fn to_compact_json(&self) -> String {
+        let mut out = String::new();
+        self.write_json(&mut out, None, 0);
+        out
+    }
+
+    pub(crate) fn to_pretty_json(&self) -> String {
+        let mut out = String::new();
+        self.write_json(&mut out, Some(2), 0);
+        out
+    }
+
+    fn write_json(&self, out: &mut String, indent: Option<usize>, depth: usize) {
+        match self {
+            JsonVal::Null => out.push_str("null"),
+            JsonVal::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+            JsonVal::Num(n) => {
+                if !n.is_finite() {
+                    out.push_str("null");
+                } else if n.fract() == 0.0 && *n >= i64::MIN as f64 && *n <= i64::MAX as f64 {
+                    out.push_str(&format!("{}", *n as i64));
+                } else {
+                    out.push_str(&format!("{n}"));
+                }
+            }
+            JsonVal::Str(s) => write_json_escaped(out, s),
+            JsonVal::Arr(items) => {
+                if items.is_empty() {
+                    out.push_str("[]");
+                    return;
+                }
+                out.push('[');
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    if let Some(step) = indent {
+                        out.push('\n');
+                        for _ in 0..((depth + 1) * step) {
+                            out.push(' ');
+                        }
+                    }
+                    item.write_json(out, indent, depth + 1);
+                }
+                if let Some(step) = indent {
+                    out.push('\n');
+                    for _ in 0..(depth * step) {
+                        out.push(' ');
+                    }
+                }
+                out.push(']');
+            }
+            JsonVal::Obj(map) => {
+                if map.is_empty() {
+                    out.push_str("{}");
+                    return;
+                }
+                out.push('{');
+                for (i, (k, v)) in map.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    if let Some(step) = indent {
+                        out.push('\n');
+                        for _ in 0..((depth + 1) * step) {
+                            out.push(' ');
+                        }
+                    }
+                    write_json_escaped(out, k);
+                    if indent.is_some() {
+                        out.push_str(": ");
+                    } else {
+                        out.push(':');
+                    }
+                    v.write_json(out, indent, depth + 1);
+                }
+                if let Some(step) = indent {
+                    out.push('\n');
+                    for _ in 0..(depth * step) {
+                        out.push(' ');
+                    }
+                }
+                out.push('}');
+            }
+        }
+    }
 }
 
-pub(crate) struct JsonParser<'a> {
+pub(crate) fn write_json_escaped(out: &mut String, s: &str) {
+    out.push('"');
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+pub struct JsonParser<'a> {
     bytes: &'a [u8],
     pos: usize,
 }
