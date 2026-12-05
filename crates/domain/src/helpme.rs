@@ -89,6 +89,15 @@ pub const GUIDES: &[GuideGroup] = &[
         commands: &["media help", "audio help", "mic help", "vol help", "ai help"],
     },
     GuideGroup {
+        heading: "KAMERA AI",
+        commands: &[
+            "ai kamera [on|off]",
+            "ai bingkai [on|off]",
+            "ai mata [on|off]",
+            "ai help",
+        ],
+    },
+    GuideGroup {
         heading: "JARINGAN",
         commands: &["wifi help", "bt help", "hotspot help", "vpn help"],
     },
