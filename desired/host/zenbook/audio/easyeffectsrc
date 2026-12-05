@@ -5,22 +5,21 @@ processAllOutputs=true
 resetBypassOnDeviceChange=false
 
 [Presets]
-lastLoadedInputPreset=Blueprint Mic ANC
-lastLoadedOutputPreset=Blueprint Headphones Spatial ANC
+lastLoadedInputPreset=Blueprint Mic Flat
+lastLoadedOutputPreset=Blueprint Speaker
 
 [StreamInputs]
 inputDevice=alsa_input.pci-0000_63_00.6.analog-stereo
 mostUsedPresets=Blueprint Mic Flat,Blueprint Input Fallback,Blueprint Mic ANC
-plugins=rnnoise#0
-usedPresets=Blueprint Input Fallback:13,Blueprint Mic Flat:68,Blueprint Mic ANC:9
+usedPresets=Blueprint Input Fallback:25,Blueprint Mic Flat:199,Blueprint Mic ANC:13
 visiblePage=pluginsPage
 visiblePlugin=rnnoise#0
 
 [StreamOutputs]
-mostUsedPresets=Blueprint Speaker,Blueprint Output Fallback,Blueprint Headphones Spatial,Blueprint Headphones Spatial ANC,Blueprint Speaker ANC
+mostUsedPresets=Blueprint Speaker,Blueprint Headphones Spatial,Blueprint Output Fallback,Blueprint Headphones Spatial ANC,Blueprint Speaker ANC
 outputDevice=alsa_output.pci-0000_63_00.6.analog-stereo
-plugins=rnnoise#0,convolver#0,limiter#0
-usedPresets=Blueprint Output Fallback:13,Blueprint Speaker:68,Blueprint Speaker ANC:3,Blueprint Headphones Spatial:6,Blueprint Headphones Spatial ANC:3
+plugins=convolver#0,equalizer#0,equalizer#1,autogain#0,multiband_compressor#1,limiter#0
+usedPresets=Blueprint Output Fallback:27,Blueprint Speaker:135,Blueprint Speaker ANC:5,Blueprint Headphones Spatial:90,Blueprint Headphones Spatial ANC:6
 visiblePage=pluginsPage
 visiblePlugin=rnnoise#0
 
