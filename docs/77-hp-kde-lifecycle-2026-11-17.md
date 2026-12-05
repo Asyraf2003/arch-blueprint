@@ -6,7 +6,14 @@
   - **OFF:** mematikan mirroring Wi-Fi (`hp wireless off`) dan daemon KDE Connect (`hp kde off`) sekaligus memasang mask XDG autostart (`~/.config/autostart/org.kde.kdeconnect.daemon.desktop`, `Hidden=true`) dan mask D-Bus activation (`~/.local/share/dbus-1/services/org.kde.kdeconnect.service`, `Exec=/usr/bin/false` + `ReloadConfig`). Pairing di `~/.config/kdeconnect` tetap tersimpan.
 - Login Openbox (`desired/host/zenbook/openbox/autostart`) dan pergantian mode PC (`desired/host/zenbook/bin/pc`) **tidak** lagi menyalakan `hp kde on` secara otomatis.
 - **Batasan D-Bus activation saat OFF:** selama mask D-Bus user terpasang, `dbus-broker` mengabaikan `/usr/share/dbus-1/services/org.kde.kdeconnect.service` dan menjalankan `/usr/bin/false`, sehingga panggilan `kdeconnect-cli` saat OFF tidak menghidupkan kembali `kdeconnectd`. Batasan: menjalankan `/usr/bin/kdeconnectd` langsung atau sistem sebelum `hp kde off` pertama kali memasang mask tetap dapat menyalakan daemon.
-- CLI manual tetap tersedia: `hp kde on|off|status`, `hp wireless ...`, `hp hub`, `hp sms`, `hp on|off` (USB).
+- CLI manual tetap tersedia: `hp recover` (pemulihan pasti habis HP mati total/reboot), `hp kde on|off|status`, `hp wireless ...`, `hp hub`, `hp sms`, `hp on|off` (USB).
+- **Panduan pasti setelah HP mati total / reboot (tanpa trial-error):**
+  1. **Jalur paling pasti (10 detik):** colok kabel USB (USB debugging ON, mode Transfer file) -> jalankan `hp recover` -> otomatis aktifkan `adb tcpip 5555`, set `adb_allowed_connection_time=0`, pulihkan izin KDE Connect (`READ_LOGS`, `SYSTEM_ALERT_WINDOW`, `READ_CLIPBOARD` package & uid, HyperOS `MIUIOP 10008`/`10021`, `deviceidle whitelist`), restart bersih `org.kde.kdeconnect_tp` agar listener clipboard aktif pasca-unlock, simpan endpoint `<IP>:5555` -> cabut kabel USB -> tekan `Copilot + H`.
+  2. **Jalur tanpa kabel:** di HP buka *Settings -> Developer options -> Wireless debugging (ON)* -> tekan `Copilot + H` (Avahi menemukan port dinamis baru secara otomatis karena `adb_allowed_connection_time=0` mempertahankan pairing TLS).
+  3. **Ketangguhan clipboard 2 arah lapis ganda & reconnect:** `hp-wireless` menyalakan clipboard autosync native `scrcpy` (tanpa `--no-clipboard-autosync`, berjalan sebagai `shell` `uid=2000` sehingga kebal terhadap blokir clipboard background Android 16 pasca-reboot dan terbukti tidak menimbulkan loop dengan KDE Connect), sembari menjalankan `heal_kde_android()` otomatis pada tiap koneksi ADB dan mengulang `kdeconnect-cli --refresh` setiap 3,5 detik agar tidak terbuang oleh cooldown burst UDP Android `LanLinkProvider`.
+- **Bukti live 4 Desember 2026 (POCO F6 Android 16 / HyperOS OS3.0 ↔ Zenbook):**
+  - `adb_allowed_connection_time` diubah dari `604800000` (7 hari) ke `0`; port dinamis TLS (`38447` -> `40957`) tersambung tanpa pairing ulang.
+  - Uji live pasca-reboot penuh POCO F6: `hp recover` -> `HP_RECOVER=READY`, `Copilot + H` OFF -> ON tanpa kabel menghasilkan `HP ON: Tersambung penuh`, jendela `scrcpy` aktif tanpa loop clipboard (`LIVE_SCRCPY_PLUS_KDE_NO_LOOP=OK`), dan operator mengonfirmasi sinkronisasi copy-paste 2 arah (HP ↔ PC) berfungsi penuh.
 - **KDE pairing** dan **ADB pairing** berbeda; KDE reachable tidak mengaktifkan Android Wireless Debugging secara otomatis.
 - Jangan menggunakan endpoint ADB historical atau perangkat lain tanpa validasi KDE device ID yang sudah bound dan autentikasi ADB. Status `KDE_NOT_REACHABLE` pada jaringan berbeda (mis. host di `172.30.20.0/24` vs endpoint tersimpan `192.168.11.12`) adalah kondisi jaringan dan tidak diakali lewat kode.
 
@@ -85,3 +92,27 @@
 - Fix: run `avahi-browse -r -p -t _adb-tls-connect._tcp`; parse only resolved `IPv4` records and only the currently KDE-ID-bound Android IP; preserve ADB TLS authentication. Avahi errors and timeouts now propagate as `AVAHI_PROVIDER_ERROR/TIMEOUT/MISSING` and become `KDE_ADB_PROVIDER_FAILED` rather than fabricated empty discovery. Empty successful output remains a genuinely empty provider result.
 - Regression tests pin the supported CLI arguments, reject nonzero Avahi exit, distinguish absent service from broken provider, and ensure failure never results in adoption of other phones.
 - **Still pending:** rerun tests and real `hp wireless on` on Zenbook with the corrected provider. This source defect is proven; Android-side mDNS availability and actual scrcpy mirroring are not yet proven. Do not reset pairing or change Android settings without new evidence.
+
+## 23 November 2026: KDE dan ADB dapat melaporkan IP berbeda
+
+- Log operator pada jaringan sebelumnya menunjukkan IP gateway di KDE dan
+  transport ADB berstatus `device` di IP POCO yang berbeda. Filter IP tunggal
+  membuang kandidat yang sudah ditemukan dan melaporkannya sebagai discovery
+  kosong.
+- Gunakan jalur `hp wireless bind-adb` yang sudah tersedia untuk mengikat serial
+  dari transport wireless yang telah terotorisasi. Discovery sekarang membaca
+  nama layanan dan endpoint sekaligus dari ADB dan Avahi. Setelah KDE membuktikan
+  perangkat terikat dapat dijangkau, serial itu dapat mengikuti IP dan port baru
+  selama seluruh jendela retry. ADB tetap menentukan autentikasi setiap koneksi.
+  Iklan milik perangkat lain dilaporkan sebagai `KDE_ADB_IDENTITY_MISMATCH`,
+  berbeda dari hasil discovery kosong.
+- Tes mencakup gateway sebagai alamat KDE, iklan yang baru muncul setelah
+  polling kedua, perangkat lain di alamat gateway, dan transport terotorisasi
+  yang tetap tersedia ketika kedua penyedia discovery kosong. Semua 19 tes
+  discovery dan 10 tes KDE lulus.
+- Kondisi live saat pemeriksaan ini berbeda dari log sebelumnya. POCO merespons
+  ping dan Avahi melihat layanan KDE-nya, sementara ADB dan Avahi tidak melihat
+  iklan TLS ADB serta daftar transport ADB kosong. Perangkat Tailscale POCO juga
+  offline dan port SSH Termux di LAN menolak koneksi. Bukti ini melokalisasi
+  kegagalan saat ini ke ketersediaan endpoint ADB. Uji buka/tutup mirroring
+  menunggu endpoint wireless yang tersedia.
