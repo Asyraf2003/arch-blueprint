@@ -45,11 +45,11 @@ impl NativeAudioAdapter {
             )),
             MicAction::Level(LevelAction::Mute) => {
                 self.audio.set_mute(AudioEndpoint::Source, true)?;
-                let _ = self.audio.sync_ai_mic_mute(true);
+                self.audio.sync_ai_mic_mute(true)?;
                 Ok(CommandOutput::ok(""))
             }
             MicAction::Level(LevelAction::Unmute) => {
-                let _ = self.audio.sync_ai_mic_mute(false);
+                self.audio.sync_ai_mic_mute(false)?;
                 self.audio.set_mute(AudioEndpoint::Source, false)?;
                 Ok(CommandOutput::ok(""))
             }
