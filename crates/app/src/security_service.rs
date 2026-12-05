@@ -53,6 +53,9 @@ impl NativeSecurityAdapter {
                 self.sec.lock_daemon()?;
                 Ok(CommandOutput::ok(""))
             }
+            Some("_lock" | "_render") => Ok(CommandOutput::from_code(
+                self.sec.lock_internal(args)?,
+            )),
             Some(other) => Err(DomainError::InvalidArgument(format!(
                 "zenbook-lock: unknown `{other}` (expected status|now|lock|daemon|--available|help)"
             ))),
