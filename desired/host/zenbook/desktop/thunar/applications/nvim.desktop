@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Neovim
+Exec=alacritty -e nvim %F
+Terminal=false
+NoDisplay=true
