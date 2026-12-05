@@ -126,6 +126,7 @@ impl DomainAdapter for NativeDevAdapter {
         match invocation.command.as_str() {
             "maria" => self.run_maria(&invocation.args),
             "sai" => self.run_sai(&invocation.args),
+            "dev-db" => Ok(CommandOutput::ok(self.dev.run_dev_db(&invocation.args)?)),
             other => Err(DomainError::NotFound(format!(
                 "dev: unknown command `{other}`"
             ))),
@@ -187,6 +188,14 @@ impl DomainAdapter for NativeSyncAdapter {
         }
         if invocation.command == "mypc-sync" {
             return Ok(CommandOutput::ok(self.sync.run_mypc_sync(&invocation.args)?));
+        }
+        if invocation.command == "vaultwarden-backup" {
+            return Ok(CommandOutput::ok(
+                self.sync.run_vaultwarden_backup(&invocation.args)?,
+            ));
+        }
+        if invocation.command == "domain4" {
+            return Ok(CommandOutput::ok(self.sync.run_domain4(&invocation.args)?));
         }
         match parse_ds_args(&invocation.args)? {
             DsAction::Help => Ok(CommandOutput::ok(DS_HELP)),
@@ -263,6 +272,12 @@ impl DomainAdapter for NativeMaintenanceAdapter {
             MaintenanceRoute::HardwareSnapshot(args) => Ok(CommandOutput::ok(
                 self.maint.run_hardware_snapshot(&args)?,
             )),
+            MaintenanceRoute::Recovery(args) => {
+                Ok(CommandOutput::ok(self.maint.run_recovery(&args)?))
+            }
+            MaintenanceRoute::Hostname(args) => {
+                Ok(CommandOutput::ok(self.maint.run_hostname(&args)?))
+            }
         }
     }
 }
@@ -355,6 +370,11 @@ impl DomainAdapter for NativeGuestAdapter {
     }
 
     fn execute(&self, invocation: &CommandInvocation) -> DomainResult<CommandOutput> {
+        if invocation.command == "guest-session" {
+            return Ok(CommandOutput::ok(
+                self.guest.run_guest_session(&invocation.args)?,
+            ));
+        }
         match invocation.args.first().map(String::as_str) {
             Some("-h" | "--help" | "help") => Ok(CommandOutput::ok(
                 "guest [status|verify]\nVerifikasi akun guest ephemeral, helper PAM, dan kebijakan fitur.\n",
