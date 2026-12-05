@@ -102,6 +102,12 @@ impl DomainAdapter for NativeAiAdapter {
                 self.ai.run_ai_feature(&invocation.args)?,
             )),
             "ocr" => Ok(CommandOutput::ok(self.ai.run_ocr(&invocation.args)?)),
+            "copilot-mode-watch" => Ok(CommandOutput::ok(
+                self.ai.run_copilot_watch(&invocation.args)?,
+            )),
+            "emoji-sticky" | "emoji-picker" => Ok(CommandOutput::from_code(
+                self.ai.run_emoji(&invocation.args)?,
+            )),
             other => Err(DomainError::NotFound(format!(
                 "ai: unknown command `{other}`"
             ))),
