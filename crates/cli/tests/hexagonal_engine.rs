@@ -118,8 +118,8 @@ fn hexagonal_router_switches_and_rolls_back_safely() {
     // Unknown command dispatch fails and is captured in structured error log.
     assert!(engine.dispatch("nonexistent-cmd", vec![]).is_err());
     let logs = engine.read_logs(10).unwrap();
-    assert!(logs.iter().any(|l| l.contains("[WARN] [power/switch]")));
-    assert!(logs.iter().any(|l| l.contains("[ERROR] [router/nonexistent-cmd]")));
+    assert!(logs.iter().any(|l| l.contains("[RUST/WARN] [power/switch]")));
+    assert!(logs.iter().any(|l| l.contains("[RUST/ERROR] [router/nonexistent-cmd]")));
 
     // Helpme can switch to experimental and roll back to native cleanly.
     engine
@@ -864,4 +864,62 @@ fn camera_domain_parsing_and_native_opencv_kernel_have_parity() {
             );
         }
     }
+}
+
+#[test]
+fn daily_os_logs_retention_prunes_yesterday_and_preserves_today() {
+    use blueprint_adapters::native::logging::{prune_past_os_logs, FileLogAdapter};
+    use blueprint_domain::helpme::render_guides;
+    use blueprint_domain::logging::{is_past_daily_log, parse_daily_log_date};
+    use blueprint_domain::{LogEvent, LogLevel};
+    use blueprint_ports::LogPort;
+
+    assert_eq!(parse_daily_log_date("2026-12-05.log"), Some("2026-12-05"));
+    assert_eq!(parse_daily_log_date("today.log"), None);
+    assert!(is_past_daily_log("2026-12-04.log", "2026-12-05"));
+    assert!(is_past_daily_log("2025-11-30.log", "2026-12-05"));
+    assert!(!is_past_daily_log("2026-12-05.log", "2026-12-05"));
+    assert!(!is_past_daily_log("2026-12-06.log", "2026-12-05"));
+    assert!(!is_past_daily_log("today.log", "2026-12-05"));
+
+    // helpme must surface `blueprint logs --help`
+    assert!(render_guides().contains("blueprint logs --help"));
+
+    let tmp = std::env::temp_dir().join(format!("blueprint-oslogs-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+
+    // Seed old logs + today's log + today.log symlink
+    std::fs::write(tmp.join("2026-12-03.log"), "[ARCH-C/SYS] old1\n").unwrap();
+    std::fs::write(tmp.join("2026-12-04.log"), "[RUST/ERROR] old2\n").unwrap();
+    std::fs::write(tmp.join("2026-12-05.log"), "[RUST/ERROR] today_entry\n").unwrap();
+    std::os::unix::fs::symlink("2026-12-05.log", tmp.join("today.log")).unwrap();
+
+    // Preview does not delete anything
+    let (prev_cnt, prev_bytes) = prune_past_os_logs(&tmp, "2026-12-05", false);
+    assert_eq!(prev_cnt, 2);
+    assert!(prev_bytes > 0);
+    assert!(tmp.join("2026-12-04.log").is_file());
+
+    // Apply deletes strictly yesterday-and-older while preserving today and symlink
+    let (del_cnt, del_bytes) = prune_past_os_logs(&tmp, "2026-12-05", true);
+    assert_eq!(del_cnt, 2);
+    assert_eq!(del_bytes, prev_bytes);
+    assert!(!tmp.join("2026-12-03.log").exists());
+    assert!(!tmp.join("2026-12-04.log").exists());
+    assert!(tmp.join("2026-12-05.log").is_file());
+    assert!(tmp.join("today.log").is_symlink());
+
+    // Daily FileLogAdapter records Rust events and tails without duplicating symlink
+    let logger = FileLogAdapter::with_dir(tmp.clone());
+    logger.record(&LogEvent::now(
+        LogLevel::Error,
+        "power",
+        "vram",
+        "simulated error",
+    ));
+    let lines = logger.tail(20).unwrap();
+    assert!(lines.iter().any(|l| l.contains("[RUST/ERROR] [power/vram] simulated error")));
+
+    let _ = std::fs::remove_dir_all(&tmp);
 }
