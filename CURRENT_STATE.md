@@ -1,6 +1,6 @@
 # CURRENT_STATE — Personal Arch v2
 
-## Active checkpoint — 5 December 2026 (Camera RVM Zero-Aura Bokeh, DeepFilterNet3 ANC, & Pure-Rust Desktop Tools deployed — Partial Operator Acceptance PASS, Media Manual Acceptance OPEN)
+## Active checkpoint — 6 December 2026 (Camera AI Blur/Framing/Eye Contact & `helpme` ACCEPTED, DeepFilterNet3 ANC & Pure-Rust Desktop Tools deployed — Remaining Media Acceptance OPEN)
 
 DECISION (5 December 2026): operator directed full pure-Rust management of
 camera, microphone, and audio (`docs/79-rust-smart-media-architecture.md`),
@@ -30,8 +30,26 @@ Completed & verified in this delivery:
   - Fixed blur checksum verification (`verify_blur_model_sha`) and best-effort
     `/dev/video4` loopback adoption so `Copilot+C` toggles smoothly even while
     an app holds the virtual camera open.
-  - **Operator confirmed**: `"udah ok kamera"` (hands/gestures sharp, 6/10
-    bokeh, zero aura).
+  - **Center-Stage Auto-Framing (`ai bingkai`)** (`crates/adapters/csrc/camera_ml.cpp`):
+    rewritten to eliminate the old zoom-in/zoom-out hunting loop (`h / 0.28`)
+    and twitchy velocity limits; uses a fixed crisp `1.22x` pan-headroom crop
+    (`0.82`, `cv::INTER_CUBIC`, widening gently only if face exceeds `44%` height),
+    two-state hysteresis FSM (`LOCKED` deadzone `±6.5% X / ±8.5% Y` + `0.38s`
+    dwell ↔ `GLIDING` critically-damped `max 0.14/s` ease), YuNet threshold
+    `0.52`, and `5.0s` occlusion hold.
+  - **Iris-Relocation Eye Contact (`ai mata`)** (`crates/adapters/csrc/camera_ml.cpp`):
+    rewritten from the invisible ~1–2 px whole-lid warp to MediaPipe 5-point
+    iris-relocation (`center + radius`), keeping eyelids/lashes 100% stationary,
+    reconstructing shaded sclera behind the old iris, compositing the real
+    iris + pupil + catchlight toward the top-bezel lens (up to `55%` eye-height
+    upward for screen reading, `±32%` horizontal), with smooth blink fade.
+  - **`helpme` Camera AI guide & package manifest** (`crates/domain/src/helpme.rs`,
+    `crates/cli/tests/hexagonal_engine.rs`, `core/packages/pacman.explicit.txt`):
+    added dedicated `KAMERA AI` section (`ai kamera [on|off] · ai bingkai [on|off] · ai mata [on|off] · ai help`)
+    and captured `deepfilternet-ladspa` + `onnxruntime-cpu` in `pacman.explicit.txt`.
+  - **Operator confirmed**: `"udah ok kamera"` (RVM blur/bokeh/hands/zero-aura)
+    and `"bisa saya suka"` (`helpme` KAMERA AI, Center-Stage `ai bingkai`, and
+    iris-relocation `ai mata`).
 - **Pure-Rust Smart Media Engine (`blueprint-media.service`) + DeepFilterNet3 48 kHz ANC**
   (`crates/domain/src/media.rs`, `crates/adapters/src/native/media.rs`,
   `desired/host/zenbook/audio/blueprint-media.service`):
@@ -108,22 +126,23 @@ Completed & verified in this delivery:
     verified; `Copilot+H` live wireless `scrcpy` + Android permission heal on
     POCO F6 (`192.168.11.39:5555`) verified.
 - **Operator Manual Acceptance — PARTIAL PASS / REMAINING MEDIA ITEMS OPEN (must NOT be claimed PASS without live proof)**:
-  - **Operator ACCEPTED**: Camera AI blur/bokeh/hands/zero-aura (`"udah ok kamera"`),
-    Sleep/lid screen lock (`"lock sudah berfungsi"`), Thunar associations &
-    `~/bin/` click inspector (`"thunar ok"`), `Copilot+H` / KDE Connect wireless
-    (`"kde ok"`), core media routing plumbing.
+  - **Operator ACCEPTED**: Full Camera AI suite — RVM blur/bokeh/hands/zero-aura
+    (`"udah ok kamera"`), Center-Stage `ai bingkai` + iris-relocation `ai mata` +
+    `helpme` KAMERA AI (`"bisa saya suka"`), Sleep/lid screen lock
+    (`"lock sudah berfungsi"`), Thunar associations & `~/bin/` click inspector
+    (`"thunar ok"`), `Copilot+H` / KDE Connect wireless (`"kde ok"`), core media
+    routing plumbing.
   - **Bluetooth A2DP/HFP (KZ AZ15)**: **PENDING** — physical A2DP music ↔ HFP call transition untested.
   - **Simultaneous real call routing**: **PENDING** — only synthetic `paplay` split-routing verified technically; real Zoom/Meet/WhatsApp/Telegram + Spotify test still open.
   - **Mic AI / Speaker ANC subjective quality (DeepFilterNet3)**: **PENDING** — upgraded from RNNoise to full-band 48 kHz DeepFilterNet3 (technical PipeWire PASS), awaiting operator voice/call listening test.
-  - **Camera AI `ai bingkai` & `ai mata`**: **PENDING** — blur/bokeh accepted, framing & eye-contact live tests still open.
   - **OEM Speaker & Spatial AI quality optimization**: **PENDING** — tracked in Issue `#433` for measured, level-matched A/B evaluation (not blindly boosting effects).
   - **Full `pc ai` / `pc ai off` round-trip sync**: **PENDING** — live udev RGB/IR switch + broker stop/start + media override reset + reboot/resume not yet verified by operator.
   - **Tracking Issues**: `#432` (Rust Smart Media Engine & open manual acceptance), `#433` (OEM Speaker & Spatial AI measured A/B optimization).
 - **Next valid step**:
-  - Await operator manual acceptance tests on the remaining open media gates
+  - Await operator manual acceptance tests on the remaining open audio/sync gates
     (DeepFilterNet3 Mic AI voice test, Bluetooth KZ AZ15 A2DP/HFP, simultaneous
-    real call + Spotify, `ai bingkai`/`ai mata`, full `pc ai`/`pc ai off` sync,
-    and `#433` OEM/Spatial A/B measurement).
+    real call + Spotify, full `pc ai`/`pc ai off` sync, and `#433` OEM/Spatial
+    A/B measurement).
 
 ---
 
