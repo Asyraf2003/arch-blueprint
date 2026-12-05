@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 
 use blueprint_domain::{DomainError, DomainResult};
 
-const RTLD_LAZY: c_int = 1;
+use super::posix::DlLib;
+
 const LOCK_EX: c_int = 2;
 const LOCK_NB: c_int = 4;
 const LOCK_UN: c_int = 8;
@@ -30,10 +31,31 @@ struct XEvent {
 }
 
 extern "C" {
-    fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
-    fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
-    fn dlclose(handle: *mut c_void) -> c_int;
     fn flock(fd: c_int, operation: c_int) -> c_int;
+}
+
+/// RAII non-blocking advisory file lock guard.
+struct FileLockGuard {
+    file: fs::File,
+}
+
+impl FileLockGuard {
+    fn try_acquire(file: fs::File) -> Option<Self> {
+        let ok = unsafe { flock(file.as_raw_fd(), LOCK_EX | LOCK_NB) == 0 };
+        if ok {
+            Some(Self { file })
+        } else {
+            None
+        }
+    }
+}
+
+impl Drop for FileLockGuard {
+    fn drop(&mut self) {
+        unsafe {
+            flock(self.file.as_raw_fd(), LOCK_UN);
+        }
+    }
 }
 
 fn runtime_blueprint_dir() -> PathBuf {
@@ -41,16 +63,6 @@ fn runtime_blueprint_dir() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(format!("/run/user/{}", super::posix::current_uid())))
         .join("arch-blueprint")
-}
-
-fn try_lock_nonblocking(file: &fs::File) -> bool {
-    unsafe { flock(file.as_raw_fd(), LOCK_EX | LOCK_NB) == 0 }
-}
-
-fn unlock_file(file: &fs::File) {
-    unsafe {
-        flock(file.as_raw_fd(), LOCK_UN);
-    }
 }
 
 fn is_screen_locked() -> bool {
@@ -61,16 +73,11 @@ fn is_screen_locked() -> bool {
     let Ok(f) = OpenOptions::new().read(true).write(true).open(&lock_path) else {
         return false;
     };
-    if try_lock_nonblocking(&f) {
-        unlock_file(&f);
-        false
-    } else {
-        true
-    }
+    FileLockGuard::try_acquire(f).is_none()
 }
 
 struct X11CopilotHandle {
-    lib: *mut c_void,
+    // Field drop order matters: `Drop::drop` closes `dpy` BEFORE `_lib` is dropped (`dlclose`).
     dpy: *mut c_void,
     xkb_event: c_int,
     f23_keysym: c_ulong,
@@ -83,78 +90,73 @@ struct X11CopilotHandle {
     x_pending: unsafe extern "C" fn(*mut c_void) -> c_int,
     x_next_event: unsafe extern "C" fn(*mut c_void, *mut XEvent) -> c_int,
     x_close_display: unsafe extern "C" fn(*mut c_void) -> c_int,
+    _lib: DlLib,
 }
 
 impl X11CopilotHandle {
     fn open() -> DomainResult<Self> {
-        unsafe {
-            let name = CString::new("libX11.so.6").unwrap();
-            let lib = dlopen(name.as_ptr(), RTLD_LAZY);
-            if lib.is_null() {
-                return Err(DomainError::Unsupported("libX11.so.6 tidak tersedia".into()));
-            }
-            let sym = |s: &str| -> *mut c_void {
-                let c = CString::new(s).unwrap();
-                dlsym(lib, c.as_ptr())
-            };
-            type OpenFn = unsafe extern "C" fn(*const c_char) -> *mut c_void;
-            type KeysymFn = unsafe extern "C" fn(*const c_char) -> c_ulong;
-            type XkbQueryFn = unsafe extern "C" fn(
-                *mut c_void,
-                *mut c_int,
-                *mut c_int,
-                *mut c_int,
-                *mut c_int,
-                *mut c_int,
-            ) -> c_int;
-            type XkbSelectFn = unsafe extern "C" fn(*mut c_void, c_uint, c_uint, c_uint) -> c_int;
+        let lib = DlLib::open("libX11.so.6")?;
+        type OpenFn = unsafe extern "C" fn(*const c_char) -> *mut c_void;
+        type CloseFn = unsafe extern "C" fn(*mut c_void) -> c_int;
+        type KeysymFn = unsafe extern "C" fn(*const c_char) -> c_ulong;
+        type XkbQueryFn = unsafe extern "C" fn(
+            *mut c_void,
+            *mut c_int,
+            *mut c_int,
+            *mut c_int,
+            *mut c_int,
+            *mut c_int,
+        ) -> c_int;
+        type XkbSelectFn = unsafe extern "C" fn(*mut c_void, c_uint, c_uint, c_uint) -> c_int;
 
-            let x_open: OpenFn = std::mem::transmute(sym("XOpenDisplay"));
-            let x_keysym: KeysymFn = std::mem::transmute(sym("XStringToKeysym"));
-            let xkb_query: XkbQueryFn = std::mem::transmute(sym("XkbQueryExtension"));
-            let xkb_select: XkbSelectFn = std::mem::transmute(sym("XkbSelectEvents"));
+        unsafe {
+            let x_open: OpenFn = lib.symbol("XOpenDisplay")?;
+            let x_close_display: CloseFn = lib.symbol("XCloseDisplay")?;
+            let x_keysym: KeysymFn = lib.symbol("XStringToKeysym")?;
+            let xkb_query: XkbQueryFn = lib.symbol("XkbQueryExtension")?;
+            let xkb_select: XkbSelectFn = lib.symbol("XkbSelectEvents")?;
+            let x_query_keymap = lib.symbol("XQueryKeymap")?;
+            let x_get_keyboard_mapping = lib.symbol("XGetKeyboardMapping")?;
+            let x_get_modifier_mapping = lib.symbol("XGetModifierMapping")?;
+            let x_free_modifiermap = lib.symbol("XFreeModifiermap")?;
+            let x_free = lib.symbol("XFree")?;
+            let x_pending = lib.symbol("XPending")?;
+            let x_next_event = lib.symbol("XNextEvent")?;
 
             let dpy = x_open(std::ptr::null());
             if dpy.is_null() {
-                dlclose(lib);
                 return Err(DomainError::Unsupported("X11 display tidak ada".into()));
             }
+            let mut handle = Self {
+                dpy,
+                xkb_event: 0,
+                f23_keysym: 0,
+                x_query_keymap,
+                x_get_keyboard_mapping,
+                x_get_modifier_mapping,
+                x_free_modifiermap,
+                x_free,
+                x_pending,
+                x_next_event,
+                x_close_display,
+                _lib: lib,
+            };
+
             let (mut op, mut ev, mut err, mut maj, mut min) = (0, 0, 0, 1, 0);
-            if xkb_query(dpy, &mut op, &mut ev, &mut err, &mut maj, &mut min) == 0 {
-                let x_close: unsafe extern "C" fn(*mut c_void) -> c_int =
-                    std::mem::transmute(sym("XCloseDisplay"));
-                x_close(dpy);
-                dlclose(lib);
+            if xkb_query(handle.dpy, &mut op, &mut ev, &mut err, &mut maj, &mut min) == 0 {
                 return Err(DomainError::Unsupported(
                     "XKB extension tidak tersedia".into(),
                 ));
             }
-            if xkb_select(dpy, 0x0100, 3, 3) == 0 {
-                let x_close: unsafe extern "C" fn(*mut c_void) -> c_int =
-                    std::mem::transmute(sym("XCloseDisplay"));
-                x_close(dpy);
-                dlclose(lib);
+            if xkb_select(handle.dpy, 0x0100, 3, 3) == 0 {
                 return Err(DomainError::Unsupported(
                     "gagal mengikuti perubahan layout XKB".into(),
                 ));
             }
-            let f23_str = CString::new("F23").unwrap();
-            let f23_keysym = x_keysym(f23_str.as_ptr());
-
-            Ok(Self {
-                lib,
-                dpy,
-                xkb_event: ev,
-                f23_keysym,
-                x_query_keymap: std::mem::transmute(sym("XQueryKeymap")),
-                x_get_keyboard_mapping: std::mem::transmute(sym("XGetKeyboardMapping")),
-                x_get_modifier_mapping: std::mem::transmute(sym("XGetModifierMapping")),
-                x_free_modifiermap: std::mem::transmute(sym("XFreeModifiermap")),
-                x_free: std::mem::transmute(sym("XFree")),
-                x_pending: std::mem::transmute(sym("XPending")),
-                x_next_event: std::mem::transmute(sym("XNextEvent")),
-                x_close_display: std::mem::transmute(sym("XCloseDisplay")),
-            })
+            let f23_str = CString::new("F23").map_err(|_| DomainError::Io("invalid F23".into()))?;
+            handle.xkb_event = ev;
+            handle.f23_keysym = x_keysym(f23_str.as_ptr());
+            Ok(handle)
         }
     }
 
@@ -201,9 +203,15 @@ impl X11CopilotHandle {
             if map.is_null() {
                 return (false, Vec::new());
             }
-            let width = (*map).max_keypermod as usize;
-            let total = width * 8;
-            let slice = std::slice::from_raw_parts((*map).modifiermap, total);
+            let raw_width = (*map).max_keypermod;
+            let raw_ptr = (*map).modifiermap;
+            if raw_width <= 0 || raw_ptr.is_null() {
+                (self.x_free_modifiermap)(map);
+                return (false, Vec::new());
+            }
+            let width = raw_width as usize;
+            let total = width.saturating_mul(8);
+            let slice = std::slice::from_raw_parts(raw_ptr, total);
             let mut mods = Vec::new();
             for &kc in slice {
                 if kc != 0 && !mods.contains(&kc) {
@@ -274,11 +282,10 @@ impl Drop for X11CopilotHandle {
         unsafe {
             if !self.dpy.is_null() {
                 (self.x_close_display)(self.dpy);
-            }
-            if !self.lib.is_null() {
-                dlclose(self.lib);
+                self.dpy = std::ptr::null_mut();
             }
         }
+        // `_lib` is dropped automatically after `Drop::drop` completes.
     }
 }
 
@@ -332,9 +339,9 @@ pub fn run_copilot_mode_watch(args: &[String]) -> DomainResult<String> {
         .append(true)
         .open(rt.join("copilot-mode-watch.lock"))
         .map_err(|e| DomainError::Io(e.to_string()))?;
-    if !try_lock_nonblocking(&lock_file) {
+    let Some(_lock_guard) = FileLockGuard::try_acquire(lock_file) else {
         return Ok("WATCHER=ALREADY_RUNNING\n".into());
-    }
+    };
 
     let keys = X11CopilotHandle::open()?;
     let mut mapping_dirty = !keys.repair_mapping()?;
@@ -500,9 +507,9 @@ pub fn run_kbd_osd_watch(args: &[String]) -> DomainResult<String> {
         .append(true)
         .open(lock_root.join("zenbook-kbd-osd-watch.lock"))
         .map_err(|e| DomainError::Io(e.to_string()))?;
-    if !try_lock_nonblocking(&lock_file) {
+    let Some(_lock_guard) = FileLockGuard::try_acquire(lock_file) else {
         return Ok(String::new());
-    }
+    };
 
     let mut previous = fs::read_to_string(&led_path)
         .map_err(|e| DomainError::Io(format!("unreadable keyboard LED {led_path}: {e}")))?
