@@ -57,9 +57,16 @@ impl<R: CommandRunner> AudioPort for NativeWirePlumberAudio<R> {
             return Ok(());
         }
         let flag = if muted { "1" } else { "0" };
-        let _ = self
+        let out = self
             .runner
-            .run("pactl", &["set-source-mute", MIC_AI_SOURCE, flag]);
+            .run("pactl", &["set-source-mute", MIC_AI_SOURCE, flag])?;
+        if !out.success() {
+            return Err(DomainError::CommandFailed {
+                program: "pactl set-source-mute".into(),
+                code: out.status_code,
+                stderr: out.stderr,
+            });
+        }
         Ok(())
     }
 
@@ -70,15 +77,51 @@ impl<R: CommandRunner> AudioPort for NativeWirePlumberAudio<R> {
                 Ok(format!("MIC_AI={state}\n"))
             }
             MicAiMode::On => {
-                let _ = self
+                let out = self
                     .runner
-                    .run("systemctl", &["--user", "start", "blueprint-mic-ai.service"]);
+                    .run("systemctl", &["--user", "start", "blueprint-mic-ai.service"])?;
+                if !out.success() {
+                    return Err(DomainError::CommandFailed {
+                        program: "systemctl --user start blueprint-mic-ai.service".into(),
+                        code: out.status_code,
+                        stderr: if out.stderr.trim().is_empty() {
+                            out.stdout
+                        } else {
+                            out.stderr
+                        },
+                    });
+                }
+                let active = self.runner.run(
+                    "systemctl",
+                    &["--user", "is-active", "blueprint-mic-ai.service"],
+                )?;
+                if !active.success() {
+                    return Err(DomainError::CommandFailed {
+                        program: "systemctl --user is-active blueprint-mic-ai.service".into(),
+                        code: active.status_code,
+                        stderr: format!(
+                            "service failed to become active ({})",
+                            active.stdout.trim()
+                        ),
+                    });
+                }
                 Ok("MIC_AI=ON\n".into())
             }
             MicAiMode::Off => {
-                let _ = self
+                let out = self
                     .runner
-                    .run("systemctl", &["--user", "stop", "blueprint-mic-ai.service"]);
+                    .run("systemctl", &["--user", "stop", "blueprint-mic-ai.service"])?;
+                if !out.success() {
+                    return Err(DomainError::CommandFailed {
+                        program: "systemctl --user stop blueprint-mic-ai.service".into(),
+                        code: out.status_code,
+                        stderr: if out.stderr.trim().is_empty() {
+                            out.stdout
+                        } else {
+                            out.stderr
+                        },
+                    });
+                }
                 Ok("MIC_AI=OFF\n".into())
             }
         }
@@ -199,12 +242,12 @@ impl<R: CommandRunner> AudioPort for NativeWirePlumberAudio<R> {
                     "mute" => {
                         self.set_mute(endpoint, true)?;
                         if endpoint == AudioEndpoint::Source {
-                            let _ = self.sync_ai_mic_mute(true);
+                            self.sync_ai_mic_mute(true)?;
                         }
                     }
                     "unmute" => {
                         if endpoint == AudioEndpoint::Source {
-                            let _ = self.sync_ai_mic_mute(false);
+                            self.sync_ai_mic_mute(false)?;
                         }
                         self.set_mute(endpoint, false)?;
                     }
