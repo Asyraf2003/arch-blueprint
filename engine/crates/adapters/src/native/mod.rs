@@ -3,6 +3,7 @@ pub mod audio;
 pub mod daemons;
 pub mod display;
 pub mod logging;
+pub mod maintenance;
 pub mod network;
 pub mod openbox;
 pub mod ops;
