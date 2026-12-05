@@ -54,6 +54,13 @@ systemctl --user restart "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 &
 "$HOME/bin/zenbook-camera" start &
 # END arch-blueprint AI camera
 
+# BEGIN arch-blueprint Smart Rust Media Engine
+if [ -f "$HOME/.config/systemd/user/blueprint-media.service" ]; then
+  systemctl --user reset-failed blueprint-media.service >/dev/null 2>&1 || true
+  systemctl --user start blueprint-media.service >/dev/null 2>&1 &
+fi
+# END arch-blueprint Smart Rust Media Engine
+
 # BEGIN arch-blueprint Copilot persistent X11 startup
 # Mod3 is initialized by the common startup before this owner-only watcher.
 if [ -x "$HOME/bin/copilot-mode-watch" ]; then
