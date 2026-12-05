@@ -20,11 +20,15 @@ Completed & verified in this delivery:
     `ffmpeg` pipe thread with `PR_SET_PDEATHSIG`, and private
     `blueprint-camera` group isolation.
   - Native C++17 kernel (`camera_ml.cpp`, compiled via zero-crate `build.rs`
-    against `opencv5` when present, graceful CI fallback when absent):
-    OpenCV 5.1.0 TFLite portrait blur + `ximgproc::guidedFilter` + halo-free
-    background blur, OpenCV 5.1.0 YuNet ONNX speed-adaptive framing, and
-    MediaPipe C API (`libmediapipe.so` loaded with `RTLD_NODELETE`,
-    `file_descriptor = -1`) 478-landmark binocular eye-contact warp.
+    into an on-demand `libbp_camera_ml.so` installed to
+    `~/.local/lib/blueprint/libbp_camera_ml.so` and loaded lazily via `DlLib`
+    only when `zenbook-camera` executes — keeping `blueprint` linked solely
+    against `libc`/`libgcc_s` with zero OpenCV/OpenGL/LAPACK `DT_NEEDED`
+    overhead on CLI commands or daemons): OpenCV 5.1.0 TFLite portrait blur +
+    `ximgproc::guidedFilter` + halo-free background blur, OpenCV 5.1.0 YuNet
+    ONNX speed-adaptive framing, and MediaPipe C API (`libmediapipe.so` loaded
+    with `RTLD_NODELETE`, `file_descriptor = -1`) 478-landmark binocular
+    eye-contact warp.
 - **Obsolete legacy cleanup**:
   - Deleted entire `pilot/` directory (18 historical pilot files).
   - Deleted replaced camera & maintenance Python scripts
