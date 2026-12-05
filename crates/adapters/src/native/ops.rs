@@ -399,111 +399,15 @@ impl<R: CommandRunner, F: FileSystem> PhonePort for NativeOpsSystem<R, F> {
     }
 
     fn run_hp(&self, args: &[String]) -> DomainResult<String> {
-        match args.first().map(String::as_str) {
-            Some("-h" | "--help" | "help") => {
-                Ok("hp [status|on|off]\nKontrol mirroring HP Android via adb + scrcpy.\n".into())
-            }
-            None | Some("status") => {
-                let devs = self.runner.run("adb", &["devices", "-l"])?;
-                Ok(devs.stdout)
-            }
-            Some("on") => {
-                let _ = Command::new("scrcpy")
-                    .args(["--window-title", "HP Android"])
-                    .stdin(Stdio::null())
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .spawn()
-                    .map_err(|e| DomainError::Io(format!("spawn scrcpy failed: {e}")))?;
-                Ok("HP=ON (scrcpy started)\n".into())
-            }
-            Some("off") => {
-                let _ = self.runner.run("pkill", &["-x", "scrcpy"]);
-                Ok("HP=OFF\n".into())
-            }
-            Some(other) => Err(DomainError::InvalidArgument(format!("hp: invalid `{other}`"))),
-        }
+        super::hp::run_hp(args)
     }
 
     fn run_hp_kde(&self, args: &[String]) -> DomainResult<String> {
-        match args.first().map(String::as_str) {
-            Some("-h" | "--help" | "help") => {
-                Ok("hp-kde [status|refresh|ping|clip]\nKontrol KDE Connect native.\n".into())
-            }
-            None | Some("status") => Ok(self.runner.run("kdeconnect-cli", &["-l"])?.stdout),
-            Some("refresh") => Ok(self.runner.run("kdeconnect-cli", &["--refresh"])?.stdout),
-            Some("ping") => {
-                let id = self
-                    .runner
-                    .run("kdeconnect-cli", &["-a", "--id-only"])?
-                    .stdout
-                    .lines()
-                    .next()
-                    .unwrap_or("")
-                    .trim()
-                    .to_string();
-                if id.is_empty() {
-                    return Err(DomainError::NotFound(
-                        "tidak ada perangkat KDE Connect yang aktif.".into(),
-                    ));
-                }
-                Ok(self
-                    .runner
-                    .run("kdeconnect-cli", &["-d", &id, "--ping"])?
-                    .stdout)
-            }
-            Some("clip") => {
-                let id = self
-                    .runner
-                    .run("kdeconnect-cli", &["-a", "--id-only"])?
-                    .stdout
-                    .lines()
-                    .next()
-                    .unwrap_or("")
-                    .trim()
-                    .to_string();
-                if id.is_empty() {
-                    return Err(DomainError::NotFound(
-                        "tidak ada perangkat KDE Connect yang aktif.".into(),
-                    ));
-                }
-                Ok(self
-                    .runner
-                    .run("kdeconnect-cli", &["-d", &id, "--send-clipboard"])?
-                    .stdout)
-            }
-            Some(other) => Err(DomainError::InvalidArgument(format!(
-                "hp-kde: invalid `{other}`"
-            ))),
-        }
+        super::hp::run_hp_kde(args)
     }
 
     fn run_hp_wireless(&self, args: &[String]) -> DomainResult<String> {
-        match args.first().map(String::as_str) {
-            Some("-h" | "--help" | "help") => Ok(
-                "hp-wireless [status|scan|connect <host:port>]\nDiscovery Avahi ADB TLS + koneksi nirkabel.\n"
-                    .into(),
-            ),
-            None | Some("status" | "scan") => {
-                let out = self
-                    .runner
-                    .run("avahi-browse", &["-prt", "_adb-tls-connect._tcp"])?;
-                if out.stdout.trim().is_empty() {
-                    Ok("HP_WIRELESS=NO_ADB_TLS_ADVERTISEMENT\n".into())
-                } else {
-                    Ok(out.stdout)
-                }
-            }
-            Some("connect") => {
-                let endpoint = args.get(1).ok_or_else(|| {
-                    DomainError::InvalidArgument("Usage: hp-wireless connect <host:port>".into())
-                })?;
-                Ok(self.runner.run("adb", &["connect", endpoint])?.stdout)
-            }
-            Some(other) => Err(DomainError::InvalidArgument(format!(
-                "hp-wireless: invalid `{other}`"
-            ))),
-        }
+        super::hp::run_hp_wireless(args)
     }
 
     fn run_cast(&self, args: &[String]) -> DomainResult<String> {
