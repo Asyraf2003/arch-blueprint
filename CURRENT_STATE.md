@@ -1,82 +1,129 @@
 # CURRENT_STATE — Personal Arch v2
 
-## Active checkpoint — 5 December 2026 (Pure-Rust Smart Media Engine deployed — Technical PASS, Operator Manual Acceptance OPEN)
+## Active checkpoint — 5 December 2026 (Camera RVM Zero-Aura Bokeh, DeepFilterNet3 ANC, & Pure-Rust Desktop Tools deployed — Partial Operator Acceptance PASS, Media Manual Acceptance OPEN)
 
 DECISION (5 December 2026): operator directed full pure-Rust management of
-camera, microphone, and audio (Spatial AI, OEM Speaker Tuning, Mic AI ANC,
-Received-Voice ANC, Camera AI Blur/Framing/Eye) with real-time device & app
-context intelligence, simultaneous per-stream split routing (e.g. Spotify
-Spatial/OEM + Call RAW), automatic idle RAM reclaim, and default-RAW camera
-with manual AI toggles. Architecture & proof details are documented in
-`docs/79-rust-smart-media-architecture.md`.
+camera, microphone, and audio (`docs/79-rust-smart-media-architecture.md`),
+followed by live-feedback upgrades to Camera AI (sharp hands/gestures + 6/10
+optical bokeh without edge aura), Mic AI/Speaker ANC (full-band semantic neural
+suppression via DeepFilterNet3), and restoration of pure-Rust F8 emoji picker,
+sleep/lid screen lock, `ocr layar`, Thunar associations/`~/bin/` inspector, and
+`Copilot+H` wireless phone/KDE Connect auto-heal.
 
 Completed & verified in this delivery:
-- **Pure-Rust Smart Media Engine (`blueprint-media.service`)**
+- **Camera AI RVM MobileNetV3 ONNX + Zero-Aura 6/10 Optical Bokeh**
+  (`crates/adapters/csrc/camera_ml.cpp`, `crates/adapters/src/native/camera.rs`,
+  `crates/adapters/build.rs`, `desired/host/zenbook/camera/rvm_mobilenetv3_fp32.onnx`
+  SHA256 `88d4531297118f595bf2fd60f6f566aec2e559393802d1f436c380f0cbbd2828`,
+  `desired/host/zenbook/camera/rvm-model.json`):
+  - Upgraded from 256×144 `selfie_segmenter_landscape.tflite` to **Robust Video
+    Matting (`rvm_mobilenetv3_fp32.onnx`)** via lazy `dlopen("libonnxruntime.so.1")`
+    (`extra/onnxruntime-cpu 1.29.0-3`, 0 MiB ML RAM when RAW/idle; works cleanly
+    at both 500 MB default and 2 GB VRAM; local `xrt 2.25.0-2` vs
+    `xrt-plugin-amdxdna 2.21.75-2` has an upstream ABI mismatch preventing XDNA
+    NPU webcam inference).
+  - Real-time matting at `480×270` (`ds_ratio=0.75`) + fast single-channel
+    `guidedFilter(4, 0.0002)` snapping alpha directly onto body/hand/hair edges
+    with zero outward dilation (eliminating the ~1 cm sharp aura halo),
+    symmetric cubic S-curve `[0.12..0.88]`, and foreground-excluded 6/10 optical
+    disc bokeh (`r=6`).
+  - Fixed blur checksum verification (`verify_blur_model_sha`) and best-effort
+    `/dev/video4` loopback adoption so `Copilot+C` toggles smoothly even while
+    an app holds the virtual camera open.
+  - **Operator confirmed**: `"udah ok kamera"` (hands/gestures sharp, 6/10
+    bokeh, zero aura).
+- **Pure-Rust Smart Media Engine (`blueprint-media.service`) + DeepFilterNet3 48 kHz ANC**
   (`crates/domain/src/media.rs`, `crates/adapters/src/native/media.rs`,
   `desired/host/zenbook/audio/blueprint-media.service`):
-  - Native PipeWire `filter-chain` DSP workers managed on-demand by Rust
-    (replacing background `blueprint-easyeffects.service`, saving ~60-90 MiB
-    idle RAM; `blueprint-media` daemon uses `4.7 MiB` RSS and `0.0 MiB` DSP
-    RAM when idle via 15s output / 10s mic auto-reclaim).
-  - Real-time 5-class device classifier (`SPEAKER` ALC294, `JACK` 3.5mm KZ
-    Zenith, `BLUETOOTH_A2DP` KZ AZ15, `BLUETOOTH_HFP`, `RAW_EXTERNAL`
-    HDMI/USB) + 3-class mic classifier (`LAPTOP_MIC`, `BLUETOOTH_MIC`,
-    `EXTERNAL_MIC`).
-  - Per-stream + X11 window-title (`dlopen(libX11.so.6)`) context router:
-    - Spotify / YouTube / mpv → Spatial AI true-stereo 4-ch MIT KEMAR ±30°
-      (`gain=0.6055` loudness-matched + LSP limiter) on Jack/BT A2DP,
-      loudness-matched UM3406GA OEM tuning on Laptop Speaker, RAW on External
-      / BT HFP.
-    - Voice/Video Calls (Zoom/Meet/WhatsApp/Teams/Discord/Telegram) → RAW
-      output + automatic Mic AI (`80 Hz HPF → pre-gain → RNNoise natural →
-      3 kHz vocal presence → LSP limiter`, presets `natural|strong|raw`).
-    - Simultaneous Spotify + Call splits cleanly per-stream (Spotify stays
-      Spatial/OEM while Call stays RAW); OBS/recorders default to RAW.
-    - Session-scoped manual overrides (`audio`, `mic`, `ai`, `Copilot+A/C`)
-      win until the active call/media session ends or `media auto`, with
-      concise Dunst notifications on major transitions and live `media watch`
-      monitor.
-- **Rust Camera AI broker upgrade** (`crates/adapters/src/native/camera.rs`):
-  - Default **RAW** on startup/new session (Blur/Framing/Eye manual via
-    `Copilot+C` / `ai kamera|bingkai|mata on|off`).
-  - Pure-Rust BT.601 `bgr24_to_i420_pure` + lazy ML loading & 10s idle kernel
-    unloading (idle/RAW RAM `8.4 MiB`, zero OpenCV/TFLite loaded until AI
-    toggled ON).
-  - Auto-recovery from transient capture drops without deleting `/dev/video4`
-    and safe adoption of orphaned virtual `"Camera AI"` loopback nodes
-    (eliminating the live `Device or resource busy` crash state), plus camera
-    client opener detection and throttled `owner.json` writes.
-- **Unified CLI, shortcuts & `pc` transitions**
-  (`crates/adapters/src/native/{audio,ai,maintenance}.rs`,
-  `crates/cli/src/cutover.rs`):
-  - Fixed broken `easyeffects.service` / nonexistent `blueprint-mic-ai.service`
-    stubs; restored `audio`, `media`, `mic ai`, `ai mic/speaker/audio/auto`,
-    real toggle behavior for `Copilot+C` (`kamera`) and `Copilot+A` (`audio`),
-    and full `pc ai` / `pc ai off` camera udev + media transitions.
+  - Upgraded Mic AI & Received-Voice ANC from RNNoise to **DeepFilterNet3
+    full-band 48 kHz** (`extra/deepfilternet-ladspa 0.5.6-1` →
+    `/usr/lib/ladspa/libdeep_filter_ladspa.so`, `deep_filter_stereo`,
+    `natural` 45 dB / `strong` 100 dB, Speaker ANC 60 dB, RNNoise kept only as
+    automatic fallback), with `0.0 MiB` DSP RAM when idle (`15s` output / `10s`
+    mic auto-reclaim) and `4.7 MiB` daemon RSS.
+  - Preserves 5-class output (`SPEAKER`, `JACK`, `BLUETOOTH_A2DP`,
+    `BLUETOOTH_HFP`, `RAW_EXTERNAL`) + 3-class mic classification, X11
+    `_NET_CLIENT_LIST` call detection, per-stream simultaneous split routing
+    (Spotify Spatial/OEM + Call RAW), and session-scoped manual overrides.
+- **Restored Pure-Rust Desktop Tools (100% Rust, zero Python/Bash)**:
+  - **F8 / `Super+.` Emoji Picker (`emoji-sticky`)**
+    (`crates/domain/src/emoji.rs`, `crates/adapters/src/native/emoji.rs`,
+    `desired/host/zenbook/desktop/rofi/emoji-grid.rasi`): pure OLED black
+    `#000000` theme, centered on screen (`prompt=emoji` matching Openbox
+    `title="*emoji*"`), frozen session layout (`keep-selection` + `keep-filter`),
+    separate top Fav block (up to 20 slots, migrated from
+    `~/.local/share/rofimoji/frecency`) + duplicated full 1,913-entry catalog,
+    per-emoji skin-tone memory (`Shift+Enter` to change), native `libX11` +
+    `libXtst` fast paste (~11 ms), and background hold-Enter spam monitor
+    pulsing opposite Enter key (`KP_Enter`↔`Return`).
+  - **Screen Lock on Sleep / Lid-Close / DPMS Idle (`zenbook-lock` / `blueprint-lock.service`)**
+    (`crates/adapters/src/native/lock.rs`, `crates/adapters/src/native/security.rs`,
+    `crates/app/src/security_service.rs`, `crates/ports/src/security.rs`):
+    lazy `dlopen` of `libX11.so.6`, `libXext.so.6`, `libdbus-1.so.3`; holds
+    `systemd-logind` `sleep` delay inhibitor (`PrepareForSleep`), handles
+    `Session.Lock` and Xorg DPMS idle lock, fullscreen `override-redirect` black
+    cover + grabs, silent Howdy face scan, lazy embedded Alacritty PAM fallback,
+    stable `~/.local/bin/blueprint` path. **Operator confirmed**: `"lock sudah berfungsi"`.
+  - **`ocr layar` & `ocr <file>`** (`crates/adapters/csrc/camera_ml.cpp`,
+    `crates/adapters/src/native/{camera,ai}.rs`): OpenCV5 PP-OCRv3 DB +
+    PP-OCRv5 Latin ONNX (`~/bin/.ocr/`) + Tesseract `eng+ind` fallback +
+    `xfce4-screenshooter --region` + `xclip` UTF8_STRING clipboard
+    (`OCR=READY (MANUAL; CPU; eng+ind; PP-OCRv5+Tesseract)`).
+  - **Thunar File Associations, Open With & `~/bin/` Click Inspector**
+    (`desired/host/zenbook/desktop/thunar/*`, `crates/cli/src/main.rs`):
+    clean canonical handlers (`alacritty-nvim.desktop`, `alacritty-read.desktop`,
+    `feh-viewer.desktop`, `blueprint-open.desktop`, hidden broken `nvim.desktop`,
+    `mimeapps.list`, `uca.xml`, `helpers.rc`) plus `blueprint open-file <path>`
+    and `launched_directly_from_thunar()` so clicking any symlink/executable in
+    `~/bin/` opens Alacritty displaying symlink target, `--help`, and
+    `[r]/[f]/[q]` actions. **Operator confirmed**: `"thunar ok"`.
+  - **`Copilot+H` (`hp` / `hp-wireless` / `hp-kde`) + HyperOS Clipboard Auto-Heal**
+    (`crates/adapters/src/native/{hp,ops,ai}.rs`): discovers POCO F6 via Avahi
+    `_adb-tls-connect._tcp` / KDE LAN IP:5555 / saved endpoint / USB, manages
+    `kdeconnectd`, launches `scrcpy`, restores `hp recover`, and auto-grants
+    Android KDE Connect permissions (`READ_LOGS`, `SYSTEM_ALERT_WINDOW`,
+    `READ_CLIPBOARD`, HyperOS `10008`/`10021`, Doze whitelist,
+    `adb_allowed_connection_time=0`). **Operator confirmed**: `"kde ok"`.
+    Live-verified Android 16 + HyperOS 3.0 OS boundary: PC → HP sync over KDE
+    Connect remains active even after closing `scrcpy` (`Alt+F4`), whereas
+    background HP → PC auto-sync via official KDE Connect `1.37.5` is blocked
+    by Android 16 `logd`/`ClipboardService` (use `scrcpy` open, the 1-tap KDE
+    Connect Quick Settings "Send Clipboard" tile, or `kdeconnect-android-shizuku`).
 - **Live verification (Zenbook UM3406GA)**:
   - `cargo clippy --workspace --all-targets -- -D warnings`: **0 warnings**
-  - `cargo test --workspace`: **23/23 PASS** (`0.17s`)
-  - Release binary `3.2 MiB` (0 external crates; `ldd`: only `libc`/`libm`/`libgcc_s`)
-  - `CUTOVER_VERIFY=PASS (64/64 links -> Rust blueprint)` (including `~/bin/media`)
-  - `media test-dsp`: **PASS** (KEMAR/OEM SHA-256, RNNoise LADSPA, LSP LV2, 5/5 graphs)
-  - Live PipeWire 1.6.12 proof: all 4 filter-chain graphs (`blueprint_spatial_ai`,
-    `blueprint_speaker_oem`, `blueprint_mic_ai`, `blueprint_speaker_ai`) booted
-    with **0 log errors**; live simultaneous split routing verified
-    (`Spotify -> SPATIAL_AI`, `Telegram Desktop -> RAW`); idle auto-reclaim
-    verified back to `0.0 MiB DSP RAM` with session-scoped override expiration.
-  - Live Camera AI recovered from crashed `/dev/video4` -> `READY (IDLE) | mode=RAW | RAM=8.4 MiB`,
-    `ai kamera on/off` & `CAMERA_MODEL=PASS` verified.
-- **Operator Manual Acceptance — OPEN / NOT PASSED (must NOT be claimed PASS without live proof)**:
-  - **System plumbing**: operator confirmed core routing/switching system works.
+  - `cargo test --workspace`: **28/28 PASS** (`0.18s`)
+  - Release binary linked solely to `libc`/`libm`/`libgcc_s` (0 external crates);
+    `libbp_camera_ml.so` built cleanly with 0 C++ warnings.
+  - `media test-dsp`: **PASS** (`DEEPFILTER_LADSPA: PASS`, KEMAR/OEM SHA-256,
+    LSP LV2, `FILTER_GRAPHS: PASS (5/5 valid)`); live PipeWire 1.6.12
+    `blueprint_mic_ai` & `blueprint_speaker_ai` spawned cleanly at `48000Hz`.
+  - `zenbook-camera _verify-model`: **PASS** (`CAMERA_MODEL=PASS (RVM-ONNX+Bokeh)`);
+    live 35-frame real capture `/dev/video0 -> /dev/video4` verified `state=READY`,
+    `fps=14.5` on 15 fps low-light sensor, zero crashes, clean return to RAW.
+  - `emoji-sticky --check`: **PASS** (`catalog=1913 fav=20 spacer=0`, migrated
+    frecency to `~/.local/state/arch-blueprint/emoji-state.json`).
+  - `blueprint-lock.service`: `LOCK_INHIBITOR=HELD`, `LOCK_DAEMON=READY`.
+  - `ocr`: `OCR=READY (MANUAL; CPU; eng+ind; PP-OCRv5+Tesseract)`.
+  - Thunar `xdg-mime` defaults & `blueprint open-file /home/asyraf/bin/audio`
+    verified; `Copilot+H` live wireless `scrcpy` + Android permission heal on
+    POCO F6 (`192.168.11.39:5555`) verified.
+- **Operator Manual Acceptance — PARTIAL PASS / REMAINING MEDIA ITEMS OPEN (must NOT be claimed PASS without live proof)**:
+  - **Operator ACCEPTED**: Camera AI blur/bokeh/hands/zero-aura (`"udah ok kamera"`),
+    Sleep/lid screen lock (`"lock sudah berfungsi"`), Thunar associations &
+    `~/bin/` click inspector (`"thunar ok"`), `Copilot+H` / KDE Connect wireless
+    (`"kde ok"`), core media routing plumbing.
   - **Bluetooth A2DP/HFP (KZ AZ15)**: **PENDING** — physical A2DP music ↔ HFP call transition untested.
   - **Simultaneous real call routing**: **PENDING** — only synthetic `paplay` split-routing verified technically; real Zoom/Meet/WhatsApp/Telegram + Spotify test still open.
-  - **Mic AI / ANC subjective quality**: **NOT PASSED (deficiency observed)** — operator observed RNNoise makes human voice slightly muffled while residual noise leaks faintly (22-band Bark attenuation limitation vs semantic full-band enhancement such as DeepFilterNet).
-  - **Camera AI foreground segmentation & effects**: **OPEN / PARTIAL** — operator reports background blur looks good, but `selfie_segmenter_landscape.tflite` (256×144 head/shoulders model) blurs hands/gestures compared to Windows 11 Studio Effects; `ai bingkai` and `ai mata` live tests also remain pending.
+  - **Mic AI / Speaker ANC subjective quality (DeepFilterNet3)**: **PENDING** — upgraded from RNNoise to full-band 48 kHz DeepFilterNet3 (technical PipeWire PASS), awaiting operator voice/call listening test.
+  - **Camera AI `ai bingkai` & `ai mata`**: **PENDING** — blur/bokeh accepted, framing & eye-contact live tests still open.
   - **OEM Speaker & Spatial AI quality optimization**: **PENDING** — tracked in Issue `#433` for measured, level-matched A/B evaluation (not blindly boosting effects).
   - **Full `pc ai` / `pc ai off` round-trip sync**: **PENDING** — live udev RGB/IR switch + broker stop/start + media override reset + reboot/resume not yet verified by operator.
   - **Tracking Issues**: `#432` (Rust Smart Media Engine & open manual acceptance), `#433` (OEM Speaker & Spatial AI measured A/B optimization).
 - **Next valid step**:
-  - Continue focused Camera AI segmentation discussion (preserving hands/gestures/subject interaction vs W11 Studio Effects) while tracking OEM Speaker/Spatial A/B optimization and open manual acceptance gates in GitHub Issues.
+  - Await operator manual acceptance tests on the remaining open media gates
+    (DeepFilterNet3 Mic AI voice test, Bluetooth KZ AZ15 A2DP/HFP, simultaneous
+    real call + Spotify, `ai bingkai`/`ai mata`, full `pc ai`/`pc ai off` sync,
+    and `#433` OEM/Spatial A/B measurement).
 
 ---
 
