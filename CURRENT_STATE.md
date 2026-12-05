@@ -1,6 +1,59 @@
 # CURRENT_STATE — Personal Arch v2
 
-## Active checkpoint — 5 December 2026 (`~/.os-logs` daily Rust + Arch/C error logs, `clean pc` retention, `helpme` entry, and permanent Rust-only PC script mandate)
+## Active checkpoint — 5 December 2026 (Total Rust migration complete: 0% Python, 88.8% Rust, duplicates & legacy `tests/` purged)
+
+DECISION (5 December 2026): operator directed total migration of all remaining
+custom Python helpers/tools into the root Rust engine and removal of duplicated
+runtime snapshots (`desired/host/zenbook/usr-local/`, duplicate `home/` script
+copies) and legacy Python `tests/` / `scripts/` / non-Rust CI workflows so the
+repository cleanly contains the Arch C foundation configs + full Rust engine.
+
+Completed & verified in this delivery:
+- **Migrated all remaining custom helpers & operational tools into pure Rust (`crates/`)**:
+  - `oled-shift` (`crates/domain/src/display.rs`, `crates/adapters/src/native/oled_shift.rs`):
+    Picom XRender pixel-shift worker (`status|ready|probe|run|active-session|recover`),
+    `xrandr --current --verbose` + kernel DRM EDID fallback, X11 `_NET_WM_CM_S0` via `DlLib`,
+    `busctl` repaint, atomic `lease.json`/`native-probe.json`, RAII cleanup guard.
+  - `wifi-smart`, `wifi-portal`, `auto-portal` (`crates/domain/src/network.rs`,
+    `crates/adapters/src/native/wifi_smart.rs`): trust-gated MT7922 Wi-Fi selector
+    (`gate|tick|inspect|recover|record-throughput`), captive-portal worker (`link|open|skip|event`),
+    and `nmcli monitor` auto-portal daemon using native `nmcli`/`curl`/`dunstify`/`systemd-run`
+    (zero Python / PyGObject).
+  - `taskfirst` (`crates/domain/src/network.rs` `TaskfirstFeedback`,
+    `crates/adapters/src/native/taskfirst.rs`): CAKE + IFB QoS feedback daemon (`status|recover|run`).
+  - `vaultwarden-backup` & `domain4` (`crates/adapters/src/native/vaultwarden.rs`):
+    120s batching SHA-256 fingerprint backup watcher (skipping volatile caches, rejecting symlinks)
+    and off-GitHub Domain 4 recovery kit (`status|enroll|recover`).
+  - `recovery`, `hostname`, `dev-db`, `guest-session` (`crates/adapters/src/native/system_ops.rs`):
+    ext4 two-slot recovery manifests (`CURRENT`/`PREVIOUS-GREEN`), Xauthority-safe `zenbook`
+    hostname tool, local-only MariaDB/PHP-FPM/Nginx/phpMyAdmin verifier/applier, and root PAM
+    ephemeral tmpfs guest lifecycle controller.
+- **Purged all remaining Python scripts, duplicate snapshots, and legacy Python tests**:
+  - Removed `tests/` (8 legacy Python test files), `scripts/` (8 legacy Python/wrapper scripts),
+    `.github/workflows/{domain4-recovery,local-dev-db}.yml` (`.github/workflows/rust.yml` is the sole CI),
+    `desired/host/zenbook/usr-local/` (duplicate `/usr/local` & `guest-home{,.previous}` snapshots),
+    duplicate `desired/host/zenbook/home/{bin/.wifi-smart/{helper,portal,auto-portal},.local/libexec/arch-blueprint/oled-shift}`,
+    and all 19 migrated `.py`/`.sh` reconcilers & workers under `desired/`.
+  - Code composition after cleanup: **Rust 88.8% (933.7 KiB), Python 0.0% (0 files)**.
+- **Verification & live Zenbook cutover**:
+  - `cargo clippy --workspace --all-targets -- -D warnings`: **0 warnings**
+  - `cargo test --workspace`: **22/22 PASS** (`0.17s`), covering all 12 machine domains +
+    `TaskfirstFeedback`, `oled-shift` xrandr parser, `wifi-smart` scoring/confirmation scans,
+    `vaultwarden` fingerprint, `mypc-sync`, `zenbook-captions`, `zenbook-camera`, and `~/.os-logs`.
+  - Release binary: `target/release/blueprint` (`3.0 MiB`, 0 external Cargo crates, linked solely
+    against `libc.so.6`, `libm.so.6`, `libgcc_s.so.1`; `blueprint domains` median latency **`0.98 ms`**).
+  - Live host cutover: `CUTOVER_VERIFY=PASS (63/63 links -> Rust blueprint)` including
+    `~/.local/libexec/arch-blueprint/oled-shift` and `~/bin/.wifi-smart/{helper,portal,auto-portal}`;
+    `OLED_NATIVE_API=PASS`, `OLED_SHIFT=ACTIVE` (`PASS_FOR_THIS_SOURCE_AND_PANEL`),
+    all 5 user services (`blueprint-oled-shift`, `blueprint-wifi-smart.timer`, `blueprint-copilot`,
+    `blueprint-lock`, `drive-sync-watch`) verified `active`; temporary cutover backups removed.
+  - Physical root files (`/etc/pam.d/*`, `/usr/local/libexec/*`) left untouched per safety boundary.
+- **Next valid goal**:
+  - Fresh Arch reconstruction proof (`#393`) directly from `main` using the root Rust `blueprint` engine.
+
+---
+
+## Previous checkpoint — 5 December 2026 (`~/.os-logs` daily Rust + Arch/C error logs, `clean pc` retention, `helpme` entry, and permanent Rust-only PC script mandate)
 
 DECISION (5 December 2026):
 1. All future PC scripts and custom automation MUST be Rust-based inside the
