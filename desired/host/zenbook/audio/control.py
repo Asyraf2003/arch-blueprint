@@ -22,6 +22,8 @@ CONFIG=Path(os.environ.get('XDG_CONFIG_HOME',HOME/'.config'))
 DATA=Path(os.environ.get('XDG_DATA_HOME',HOME/'.local/share'))/'easyeffects'
 RUNTIME=Path(os.environ.get('XDG_RUNTIME_DIR','/nonexistent'))
 POLICY=CONFIG/'arch-blueprint/audio-settings.json'
+UNIT='blueprint-easyeffects.service'
+EXECUTABLE=Path('/usr/bin/easyeffects')
 SINK='alsa_output.pci-0000_63_00.6.analog-stereo'
 DEFAULT={'mode':'on','spatial':True,'mic':False,'received':False}
 
@@ -63,8 +65,18 @@ def save(value):
     if path==HERE/'audio-settings.json':path.chmod(0o644)
 
 def service_active():
-    return subprocess.run(['systemctl','--user','is-active','--quiet','blueprint-easyeffects.service'],
+    return subprocess.run(['systemctl','--user','is-active','--quiet',UNIT],
                           capture_output=True,timeout=5).returncode==0
+
+def running_previous_binary():
+    pid=command('systemctl','--user','show',UNIT,'--property=MainPID','--value')
+    if not pid.isdecimal() or int(pid)==0:
+        return False
+    try:
+        executable=Path('/proc',pid,'exe')
+        return os.readlink(executable)==str(EXECUTABLE)+' (deleted)'
+    except FileNotFoundError:
+        return False
 
 def request(message,reply=True):
     path=RUNTIME/'EasyEffectsServer'
@@ -73,7 +85,7 @@ def request(message,reply=True):
     with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
         conn.settimeout(3);conn.connect(str(path))
         pid,uid,gid=struct.unpack('3i',conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
-        if uid!=os.getuid() or Path('/proc',str(pid),'exe').resolve()!=Path('/usr/bin/easyeffects').resolve():
+        if uid!=os.getuid() or Path('/proc',str(pid),'exe').resolve()!=EXECUTABLE.resolve():
             raise Unavailable('EasyEffects socket owner/executable differs')
         conn.sendall((message+'\n').encode())
         if not reply:return ''
@@ -156,11 +168,17 @@ def configure(value):
     atomic(target,output.getvalue())
 
 def ensure():
-    if not service_active():command('systemctl','--user','start','blueprint-easyeffects.service')
-    for _ in range(80):
+    if not service_active():
+        command('systemctl','--user','start',UNIT)
+    elif running_previous_binary():
+        command('systemctl','--user','restart',UNIT)
+    deadline=time.monotonic()+4
+    while True:
         try:request('get_global_bypass');return
-        except (Unavailable,OSError):time.sleep(.05)
-    raise Unavailable('EasyEffects did not become ready; journalctl --user -u blueprint-easyeffects')
+        except (Unavailable,OSError) as exc:
+            if time.monotonic()>=deadline:
+                raise Unavailable(f'EasyEffects did not become ready: {exc}; journalctl --user -u {UNIT}') from exc
+            time.sleep(.05)
 
 def apply(value):
     speaker,headphones,mic=autoload(value)
