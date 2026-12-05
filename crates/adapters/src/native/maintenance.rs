@@ -488,7 +488,7 @@ pub fn run_info_pc_full<R: CommandRunner, F: FileSystem>(
         ("blueprint-oled-shift.service", true),
         ("drive-sync.timer", true),
         ("drive-sync-watch.service", true),
-        ("easyeffects.service", true),
+        ("blueprint-media.service", true),
         ("NetworkManager.service", false),
         ("bluetooth.service", false),
         ("vaultwarden-backup.path", false),
