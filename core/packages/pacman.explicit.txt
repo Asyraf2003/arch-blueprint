@@ -33,6 +33,7 @@ cups
 dbus
 ddrescue
 debtap
+deepfilternet-ladspa
 dmidecode
 dnsmasq
 docker
@@ -113,6 +114,7 @@ npm
 nvme-cli
 obs-studio
 onboard
+onnxruntime-cpu
 openbox
 openssl
 orca
