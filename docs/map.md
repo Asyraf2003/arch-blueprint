@@ -11,7 +11,8 @@
 | systemd enabled units | docs/10-services-baseline.md | High | Baseline service state |
 | account / sudo | docs/11-account-sudo.md | Critical | Zenbook operator identity + unrestricted NOPASSWD reconstruction contract |
 | package reconstruction | docs/12-package-reconstruction.md | Critical | Zenbook Model A manifests + pacman/AUR reconstruction contract |
-| audio stack | docs/20-audio.md | High | PipeWire + WirePlumber baseline |
+| audio stack | docs/20-audio.md | High | PipeWire + WirePlumber + Rust `blueprint-media` engine |
+| smart media architecture | docs/79-rust-smart-media-architecture.md | High | Pure-Rust Camera/Mic/Audio context & device engine + manual acceptance matrix |
 | cleanup policy | docs/30-cleanup-policy.md | Medium | Rules for removing orphans safely |
 | cleanup orphans | docs/31-cleanup-orphans.md | Medium | Decisions for orphan removal candidates |
 | orphan packages (KEEP set) | docs/31-cleanup-orphans.md | Medium | pacman -Qdtq snapshot tracked; do not remove without new evidence |
