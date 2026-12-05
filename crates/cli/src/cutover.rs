@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 
 use blueprint_domain::{DomainError, DomainResult};
 
-/// All CLI, Openbox shortcut, and Rust daemon entrypoints cut over to the multi-call Rust binary.
-/// Non-CLI shell init (`bash-init.bash`), static manual (`nvim-help`), and camera ML worker
-/// (`zenbook-camera`) remain outside until migrated.
+/// All CLI, Openbox shortcut, sync, captions, camera, and daemon entrypoints cut over to the
+/// multi-call Rust binary. Only Bash shell init (`bash-init.bash`) and static manual (`nvim-help`)
+/// remain outside the Rust engine.
 pub const HOME_BIN_LINKS: &[&str] = &[
     "blueprint",
     "helpme",
@@ -42,6 +42,7 @@ pub const HOME_BIN_LINKS: &[&str] = &[
     "pc-health",
     "ai",
     "ocr",
+    "zenbook-camera",
     "zenbook-captions",
     "zenbook-shortcut",
     "copilot-mode-watch",
