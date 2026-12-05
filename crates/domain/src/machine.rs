@@ -54,12 +54,17 @@ impl DomainId {
         match input {
             "helpme" => Some(Self::Helpme),
             "maintenance" | "update" | "update-pc" | "clean" | "clean-pc" | "info" | "info-pc"
-            | "ram-audit" | "laptop-hardware-snapshot" => Some(Self::Maintenance),
+            | "ram-audit" | "laptop-hardware-snapshot" | "recovery" | "hostname" => {
+                Some(Self::Maintenance)
+            }
             "power" | "bat" | "epp" | "vram" => Some(Self::Power),
-            "display" | "oled" | "layar" | "light" | "malam" | "baca" | "fokus" | "kbd" | "wp"
-            | "zenbook-kbd-osd-watch" | "openbox-session-start" => Some(Self::Display),
+            "display" | "oled" | "oled-shift" | "layar" | "light" | "malam" | "baca" | "fokus"
+            | "kbd" | "wp" | "zenbook-kbd-osd-watch" | "openbox-session-start" => {
+                Some(Self::Display)
+            }
             "audio" | "vol" | "mic" | "zenbook-osd" | "zenbook-f10" => Some(Self::Audio),
-            "network" | "wifi" | "bt" | "hotspot" | "vpn" => Some(Self::Network),
+            "network" | "wifi" | "wifi-smart" | "wifi-portal" | "auto-portal" | "taskfirst"
+            | "bt" | "hotspot" | "vpn" => Some(Self::Network),
             "security" | "zenbook-lock" | "secure-launch" | "boot" => Some(Self::Security),
             "ai" | "pc" | "pc-health" | "ai-launcher" | "app-lifecycle" | "ocr"
             | "zenbook-shortcut" | "copilot-mode-watch" | "emoji-sticky" | "emoji-picker"
@@ -69,9 +74,11 @@ impl DomainId {
             "phone" | "hp" | "hp-kde" | "hp-wireless" | "cast" | "kirim" | "terima" => {
                 Some(Self::Phone)
             }
-            "sync" | "ds" | "mypc-watch" | "mypc-sync" => Some(Self::Sync),
-            "dev" | "maria" | "sai" => Some(Self::Dev),
-            "guest" => Some(Self::Guest),
+            "sync" | "ds" | "mypc-watch" | "mypc-sync" | "vaultwarden-backup" | "domain4" => {
+                Some(Self::Sync)
+            }
+            "dev" | "maria" | "sai" | "dev-db" => Some(Self::Dev),
+            "guest" | "guest-session" => Some(Self::Guest),
             _ => None,
         }
     }
@@ -79,10 +86,19 @@ impl DomainId {
     pub fn commands(self) -> &'static [&'static str] {
         match self {
             Self::Helpme => &["helpme"],
-            Self::Maintenance => &["update", "info", "clean", "ram-audit", "laptop-hardware-snapshot"],
+            Self::Maintenance => &[
+                "update",
+                "info",
+                "clean",
+                "ram-audit",
+                "laptop-hardware-snapshot",
+                "recovery",
+                "hostname",
+            ],
             Self::Power => &["bat", "epp", "vram"],
             Self::Display => &[
                 "oled",
+                "oled-shift",
                 "layar",
                 "light",
                 "malam",
@@ -94,7 +110,16 @@ impl DomainId {
                 "openbox-session-start",
             ],
             Self::Audio => &["audio", "vol", "mic", "zenbook-osd", "zenbook-f10"],
-            Self::Network => &["wifi", "bt", "hotspot", "vpn"],
+            Self::Network => &[
+                "wifi",
+                "wifi-smart",
+                "wifi-portal",
+                "auto-portal",
+                "taskfirst",
+                "bt",
+                "hotspot",
+                "vpn",
+            ],
             Self::Security => &["zenbook-lock", "secure-launch"],
             Self::Ai => &[
                 "pc",
@@ -111,9 +136,15 @@ impl DomainId {
                 "zenbook-camera",
             ],
             Self::Phone => &["hp", "hp-kde", "hp-wireless", "cast", "kirim", "terima"],
-            Self::Sync => &["ds", "mypc-watch", "mypc-sync"],
-            Self::Dev => &["maria", "sai"],
-            Self::Guest => &["guest"],
+            Self::Sync => &[
+                "ds",
+                "mypc-watch",
+                "mypc-sync",
+                "vaultwarden-backup",
+                "domain4",
+            ],
+            Self::Dev => &["maria", "sai", "dev-db"],
+            Self::Guest => &["guest", "guest-session"],
         }
     }
 }
