@@ -11,7 +11,7 @@ Arch Blueprint is a single-binary, zero-external-dependency Rust control plane f
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
-# Build and install multi-call binary (~1.6 MiB) + atomic ~/bin & ~/.local/bin symlinks
+# Build and install multi-call binary (~3.0 MiB, 0 external crates) + atomic symlinks (63 links)
 cargo build --release
 ./target/release/blueprint install
 blueprint verify-cutover
@@ -19,14 +19,14 @@ blueprint verify-cutover
 
 ## Workspace Architecture (`crates/`)
 
-Hexagonal architecture enforced at the Cargo crate boundary:
+Hexagonal architecture enforced at the Cargo crate boundary (`0%` Python, `0` external Cargo dependencies):
 
 | Crate | Role |
 | --- | --- |
-| `crates/domain` | Pure Rust domain types, state machines, secret guards, and policy across all 12 machine boundaries (`helpme`, `power`, `audio`, `display`, `network`, `ai`, `security`, `dev`, `sync`, `maintenance`, `phone`, `guest`). |
+| `crates/domain` | Pure Rust domain types, state machines (`TaskfirstFeedback`, OLED xrandr/baseline, Wi-Fi scoring, daily `~/.os-logs`), secret guards, and policy across all 12 machine boundaries (`helpme`, `power`, `audio`, `display`, `network`, `ai`, `security`, `dev`, `sync`, `maintenance`, `phone`, `guest`). |
 | `crates/ports` | Dependency-inverted port traits (`PowerPort`, `AudioPort`, `DisplayPort`, `NetworkPort`, `AiPort`, `SecurityPort`, `DevPort`, `SyncPort`, `MaintenancePort`, `PhonePort`, `GuestPort`, `CommandRunner`, `FileSystem`, `LogPort`). |
-| `crates/adapters` | Native Linux adapters, resident daemons (`blueprint-copilot`, `blueprint-lock`, `mypc-watch`), RAII POSIX/X11/dlopen/termios FFI, bounded subprocess timeouts, and in-memory test adapters. |
-| `crates/app` | `BlueprintEngine` hexagonal router (per-domain `native`/`experimental` switch, structured error logging) and domain application services. |
+| `crates/adapters` | Native Linux adapters, resident daemons (`blueprint-copilot`, `blueprint-lock`, `mypc-watch`, `oled-shift`, `wifi-smart`, `wifi-portal`, `auto-portal`, `taskfirst`), on-demand C++ ML kernel (`libbp_camera_ml.so`), Vaultwarden/Domain 4 & ext4 recovery tooling, RAII POSIX/X11/dlopen/termios FFI, bounded subprocess timeouts, and in-memory test adapters. |
+| `crates/app` | `BlueprintEngine` hexagonal router (per-domain `native`/`experimental` switch, structured daily error logging to `~/.os-logs/YYYY-MM-DD.log`) and domain application services. |
 | `crates/cli` | Multi-call `blueprint` binary (`argv[0]` symlink dispatch + transactional cutover/rollback) and integration test suite. |
 
 Shell initialization (`bash-init.bash`), native Arch packages/applications, and static reference manuals remain owned by their native Linux layers.
