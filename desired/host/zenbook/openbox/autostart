@@ -68,6 +68,19 @@ if [ -x "$HOME/bin/copilot-mode-watch" ]; then
 fi
 # END arch-blueprint Copilot persistent X11 startup
 
+# BEGIN arch-blueprint sleep/resume screen lock
+if [ -x "$HOME/bin/zenbook-lock" ]; then
+  lock_log="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/zenbook-lock.log"
+  mkdir -p -- "$(dirname -- "$lock_log")"
+  if [ -f "$HOME/.config/systemd/user/blueprint-lock.service" ]; then
+    systemctl --user reset-failed blueprint-lock.service >/dev/null 2>&1 || true
+    systemctl --user start blueprint-lock.service
+  else
+    "$HOME/bin/zenbook-lock" daemon >>"$lock_log" 2>&1 &
+  fi
+fi
+# END arch-blueprint sleep/resume screen lock
+
 # BEGIN arch-blueprint MYPC startup
 # Apply the existing saved PC mode without invoking unrelated desktop providers.
 if [ -x "$HOME/.local/bin/ds" ]; then
