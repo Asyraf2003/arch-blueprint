@@ -16,6 +16,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import syslog
 import tempfile
 from urllib.parse import unquote, urlparse
 import xml.etree.ElementTree as ET
@@ -32,6 +33,7 @@ CAPTURE_LINK_REPO = None
 LAST_PUBLICATION_REPO = None
 STATIC = {
     'desired/host/zenbook/openbox/blueprint-copilot.service': '.config/systemd/user/blueprint-copilot.service',
+    'desired/host/zenbook/openbox/blueprint-lock.service': '.config/systemd/user/blueprint-lock.service',
     'desired/host/zenbook/audio/audio-settings.json': '.config/arch-blueprint/audio-settings.json',
     'desired/host/zenbook/audio/blueprint-easyeffects.service': '.config/systemd/user/blueprint-easyeffects.service',
     'desired/host/zenbook/audio/easyeffectsrc': '.config/easyeffects/db/easyeffectsrc',
@@ -1331,36 +1333,102 @@ def info(args):
 
 
 def refresh_features():
-    """Refresh only owned active effects; re-read keys without enabling an OFF effect."""
+    """Refresh active owners and check the installed camera model and keymap."""
     failures = []
-    for command in (('ai', 'mic', 'refresh'), ('ai', 'speaker', 'refresh'), ('audio', 'refresh')):
-        try:
-            result = run([HOME / 'bin' / command[0], *command[1:]],
-                         check=False, capture=False, timeout=45)
-            if result.returncode:
-                failures.append(':'.join(command[:-1]))
-        except (OSError, subprocess.SubprocessError) as exc:
-            print('FEATURE_REFRESH=PARTIAL ' + ':'.join(command) + ': ' + str(exc), file=sys.stderr)
-            failures.append(':'.join(command[:-1]))
+    checks = [
+        ('ai:mic', [HOME / 'bin/ai', 'mic', 'refresh'], 45),
+        ('ai:speaker', [HOME / 'bin/ai', 'speaker', 'refresh'], 45),
+        ('audio', [HOME / 'bin/audio', 'refresh'], 45),
+        ('camera-model', [HOME / 'bin/zenbook-camera', '_verify-model'], 20),
+    ]
     if os.environ.get('DISPLAY'):
-        try:
-            for command in ([HOME / 'bin/copilot-mode-watch', '--setup'],
-                            ['systemctl', '--user', 'import-environment', 'DISPLAY'],
-                            ['systemctl', '--user', 'daemon-reload'],
-                            ['systemctl', '--user', 'restart', 'blueprint-copilot.service']):
-                result = run(command, check=False, capture=False, timeout=15)
-                if result.returncode:
-                    failures.append('copilot-keys')
-            result = run(['openbox', '--reconfigure'], check=False, capture=False, timeout=10)
-            if result.returncode:
-                failures.append('openbox-keys')
-        except (OSError, subprocess.SubprocessError) as exc:
-            print('OPENBOX_KEYS=PARTIAL: ' + str(exc), file=sys.stderr)
-            failures.append('openbox-keys')
+        checks.extend([
+            ('copilot-setup', [HOME / 'bin/copilot-mode-watch', '--setup'], 15),
+            ('copilot-environment', ['systemctl', '--user', 'import-environment', 'DISPLAY'], 15),
+            ('copilot-daemon-reload', ['systemctl', '--user', 'daemon-reload'], 15),
+            ('copilot-service', ['systemctl', '--user', 'restart', 'blueprint-copilot.service'], 15),
+            ('openbox-keys', ['openbox', '--reconfigure'], 10),
+            ('copilot-service', ['systemctl', '--user', 'is-active', 'blueprint-copilot.service'], 10),
+            ('copilot-keymap', [HOME / 'bin/copilot-mode-watch', '--verify'], 10),
+        ])
     else:
         print('OPENBOX_KEYS=DEFERRED until the next X11 session')
+    for feature, command, timeout in checks:
+        reason = ''
+        try:
+            result = run(command, check=False, timeout=timeout)
+            if result.stdout:
+                print(result.stdout.rstrip())
+            if result.stderr:
+                print(result.stderr.rstrip(), file=sys.stderr)
+            if result.returncode:
+                detail = (result.stderr or result.stdout or '').strip()
+                reason = f'exit={result.returncode} {detail}'.strip()
+        except (OSError, subprocess.SubprocessError) as exc:
+            reason = str(exc)
+        if reason:
+            message = f'FEATURE_REFRESH=FAIL {feature} {reason}'
+            print(message, file=sys.stderr)
+            syslog.openlog('blueprint-update')
+            syslog.syslog(syslog.LOG_ERR, message[:4000])
+            if feature not in failures:
+                failures.append(feature)
     print('USER_FEATURES=' + ('PARTIAL ' + ','.join(failures) if failures else 'PASS'))
     return failures
+
+
+def upgrade_packages():
+    # Keep yay's normal official/AUR/devel update and native prompts.
+    ignored = 'python-dlib,python-dlib-cuda'
+    run(['yay', '-Syu', '--devel', '--ignore', ignored], capture=False, timeout=None)
+    installed = run(['pacman', '-Q', 'python-dlib'], check=False)
+    if installed.returncode:
+        return
+
+    # An isolated checkout never depends on manual edits to yay's PKGBUILD.
+    with tempfile.TemporaryDirectory(prefix='blueprint-python-dlib-') as tmp:
+        run(['git', 'clone', '--depth=1', '--', 'https://aur.archlinux.org/python-dlib.git', tmp],
+            timeout=120)
+        recipe = Path(tmp) / 'PKGBUILD'
+        source = recipe.read_text()
+        if not re.search(r'^_build_cpu=1$', source, re.M) or not re.search(
+                r'^\s*DLIB_USE_CUDA=OFF\s+python\s+setup\.py\s+build\s*$', source, re.M):
+            raise Refused('python-dlib: upstream CPU-only build changed; review PKGBUILD')
+        source, count = re.subn(r'^_build_cuda=[01]$', '_build_cuda=0', source, flags=re.M)
+        if count != 1:
+            raise Refused('python-dlib: upstream CUDA switch changed; review PKGBUILD')
+        recipe.write_text(source)
+
+        metadata = {}
+        for line in run(['makepkg', '--printsrcinfo'], cwd=tmp).stdout.splitlines():
+            key, separator, value = line.strip().partition(' = ')
+            if separator:
+                metadata.setdefault(key, []).append(value)
+        forbidden = {'python-dlib-cuda', 'cuda', 'cudnn', 'ccache-ext'}
+        dependencies = {
+            re.split(r'[<>=:]', value, maxsplit=1)[0]
+            for key, values in metadata.items()
+            if key.split('_', 1)[0] in {'depends', 'makedepends', 'checkdepends', 'optdepends'}
+            for value in values
+        }
+        if (metadata.get('pkgname') != ['python-dlib'] or dependencies & forbidden
+                or len(metadata.get('pkgver', [])) != 1 or len(metadata.get('pkgrel', [])) != 1):
+            raise Refused('python-dlib: CPU-only package metadata check failed')
+        version = f"{metadata['pkgver'][0]}-{metadata['pkgrel'][0]}"
+        if 'epoch' in metadata:
+            version = f"{metadata['epoch'][0]}:{version}"
+        current = installed.stdout.split()[1]
+        if int(run(['vercmp', version, current]).stdout) <= 0:
+            print(f'PYTHON_DLIB_CPU=UP_TO_DATE {current}', flush=True)
+            return
+
+        print(f'PYTHON_DLIB_CPU=BUILD {current} -> {version}', flush=True)
+        archive_dir = Path(os.environ.get('XDG_CACHE_HOME', HOME / '.cache')) / 'yay/python-dlib-cpu-only'
+        archive_dir.mkdir(parents=True, exist_ok=True)
+        # All build deps are already present on this baseline. Omitting --syncdeps
+        # prevents dependency installation if a future recipe adds new requirements.
+        run(['env', f'PKGDEST={archive_dir}', 'makepkg', '--cleanbuild', '--force',
+             '--install'], cwd=tmp, capture=False, timeout=None)
 
 
 def update(args):
@@ -1397,9 +1465,7 @@ def update(args):
     source = LAST_PUBLICATION_REPO or REPO
     run(['python3', provider, '--repo', source, 'capture', '--before-update'], capture=False)
     try:
-        # yay invokes pacman for the official repositories and then handles AUR/devel.
-        # No --noconfirm: native package prompts remain the operator's decision.
-        run(['yay', '-Syu', '--devel'], capture=False, timeout=None)
+        upgrade_packages()
     finally:
         # Only reassert paths that were verified canonical before the package run.
         # Back up any replaced regular file; never overwrite an unreviewed symlink.
