@@ -1,14 +1,14 @@
 # CURRENT_STATE — Personal Arch v2
 
-## Active checkpoint — 5 December 2026 (Pure-Rust Smart Media Engine: Camera + Mic + Audio + Context/Device Intelligence deployed, awaiting operator 1-by-1 subjective test)
+## Active checkpoint — 5 December 2026 (Pure-Rust Smart Media Engine deployed — Technical PASS, Operator Manual Acceptance OPEN)
 
 DECISION (5 December 2026): operator directed full pure-Rust management of
 camera, microphone, and audio (Spatial AI, OEM Speaker Tuning, Mic AI ANC,
 Received-Voice ANC, Camera AI Blur/Framing/Eye) with real-time device & app
 context intelligence, simultaneous per-stream split routing (e.g. Spotify
 Spatial/OEM + Call RAW), automatic idle RAM reclaim, and default-RAW camera
-with manual AI toggles — implemented end-to-end first for consolidated 1-by-1
-operator testing and critique.
+with manual AI toggles. Architecture & proof details are documented in
+`docs/79-rust-smart-media-architecture.md`.
 
 Completed & verified in this delivery:
 - **Pure-Rust Smart Media Engine (`blueprint-media.service`)**
@@ -66,9 +66,17 @@ Completed & verified in this delivery:
     verified back to `0.0 MiB DSP RAM` with session-scoped override expiration.
   - Live Camera AI recovered from crashed `/dev/video4` -> `READY (IDLE) | mode=RAW | RAM=8.4 MiB`,
     `ai kamera on/off` & `CAMERA_MODEL=PASS` verified.
+- **Operator Manual Acceptance — OPEN / NOT PASSED (must NOT be claimed PASS without live proof)**:
+  - **System plumbing**: operator confirmed core routing/switching system works.
+  - **Bluetooth A2DP/HFP (KZ AZ15)**: **PENDING** — physical A2DP music ↔ HFP call transition untested.
+  - **Simultaneous real call routing**: **PENDING** — only synthetic `paplay` split-routing verified technically; real Zoom/Meet/WhatsApp/Telegram + Spotify test still open.
+  - **Mic AI / ANC subjective quality**: **NOT PASSED (deficiency observed)** — operator observed RNNoise makes human voice slightly muffled while residual noise leaks faintly (22-band Bark attenuation limitation vs semantic full-band enhancement such as DeepFilterNet).
+  - **Camera AI foreground segmentation & effects**: **OPEN / PARTIAL** — operator reports background blur looks good, but `selfie_segmenter_landscape.tflite` (256×144 head/shoulders model) blurs hands/gestures compared to Windows 11 Studio Effects; `ai bingkai` and `ai mata` live tests also remain pending.
+  - **OEM Speaker & Spatial AI quality optimization**: **PENDING** — tracked in Issue `#433` for measured, level-matched A/B evaluation (not blindly boosting effects).
+  - **Full `pc ai` / `pc ai off` round-trip sync**: **PENDING** — live udev RGB/IR switch + broker stop/start + media override reset + reboot/resume not yet verified by operator.
+  - **Tracking Issues**: `#432` (Rust Smart Media Engine & open manual acceptance), `#433` (OEM Speaker & Spatial AI measured A/B optimization).
 - **Next valid step**:
-  - Operator 1-by-1 live subjective listening/camera/call testing using `media watch`
-    and consolidated critique/tuning before committing & pushing to `main`.
+  - Continue focused Camera AI segmentation discussion (preserving hands/gestures/subject interaction vs W11 Studio Effects) while tracking OEM Speaker/Spatial A/B optimization and open manual acceptance gates in GitHub Issues.
 
 ---
 
