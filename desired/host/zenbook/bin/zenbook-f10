@@ -1,6 +1,0 @@
-#!/usr/bin/env bash
-set -euo pipefail
-case "${1:-}" in
-  -h|--help|help) printf '%s\n' 'zenbook-f10: F10 menyalakan/unmute mic yang dipilih, termasuk Mic AI.' 'Idempotent: tidak men-toggle mute atau mengubah mode peredam.'; exit 0 ;;
-esac
-exec "$HOME/bin/zenbook-osd" mic unmute
