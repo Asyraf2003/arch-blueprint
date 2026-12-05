@@ -86,7 +86,7 @@ pub const GUIDES: &[GuideGroup] = &[
     },
     GuideGroup {
         heading: "AUDIO DAN MIC",
-        commands: &["audio help", "mic help", "vol help", "ai help"],
+        commands: &["media help", "audio help", "mic help", "vol help", "ai help"],
     },
     GuideGroup {
         heading: "JARINGAN",
