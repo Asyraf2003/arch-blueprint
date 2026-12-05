@@ -9,6 +9,7 @@ pub trait DevPort: Send + Sync {
     fn git_staged_files(&self) -> DomainResult<Vec<String>>;
     fn git_commit(&self, message: &str) -> DomainResult<()>;
     fn git_push(&self) -> DomainResult<i32>;
+    fn run_dev_db(&self, args: &[String]) -> DomainResult<String>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,6 +26,8 @@ pub trait SyncPort: Send + Sync {
     fn drive_sync_now(&self) -> DomainResult<()>;
     fn run_mypc_watch(&self) -> DomainResult<i32>;
     fn run_mypc_sync(&self, args: &[String]) -> DomainResult<String>;
+    fn run_vaultwarden_backup(&self, args: &[String]) -> DomainResult<String>;
+    fn run_domain4(&self, args: &[String]) -> DomainResult<String>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +44,8 @@ pub trait MaintenancePort: Send + Sync {
     fn run_update_pc(&self, args: &[String]) -> DomainResult<String>;
     fn run_ram_audit(&self, args: &[String]) -> DomainResult<String>;
     fn run_hardware_snapshot(&self, args: &[String]) -> DomainResult<String>;
+    fn run_recovery(&self, args: &[String]) -> DomainResult<String>;
+    fn run_hostname(&self, args: &[String]) -> DomainResult<String>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,4 +76,5 @@ pub struct GuestSnapshot {
 pub trait GuestPort: Send + Sync {
     fn guest_status(&self) -> DomainResult<GuestSnapshot>;
     fn verify_guest(&self) -> DomainResult<String>;
+    fn run_guest_session(&self, args: &[String]) -> DomainResult<String>;
 }
