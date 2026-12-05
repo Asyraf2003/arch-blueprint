@@ -19,6 +19,7 @@ pub const HOME_BIN_LINKS: &[&str] = &[
     "vol",
     "mic",
     "audio",
+    "media",
     "zenbook-osd",
     "zenbook-f10",
     "light",
