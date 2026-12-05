@@ -227,6 +227,10 @@ impl<R: CommandRunner, F: FileSystem> SyncPort for NativeOpsSystem<R, F> {
         }
         Ok(())
     }
+
+    fn run_mypc_watch(&self) -> DomainResult<i32> {
+        super::daemons::run_mypc_watch()
+    }
 }
 
 impl<R: CommandRunner, F: FileSystem> MaintenancePort for NativeOpsSystem<R, F> {
@@ -585,6 +589,10 @@ impl<R: CommandRunner, F: FileSystem> MaintenancePort for NativeOpsSystem<R, F> 
             ));
         }
         Ok(out)
+    }
+
+    fn run_hardware_snapshot(&self, args: &[String]) -> DomainResult<String> {
+        super::daemons::run_hardware_snapshot(args)
     }
 }
 
