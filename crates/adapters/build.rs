@@ -39,16 +39,20 @@ fn main() {
             "-o",
         ])
         .arg(&so_path)
-        .args(&cflags)
-        .args([
-            "-lopencv_ximgproc",
-            "-lopencv_objdetect",
-            "-lopencv_dnn",
-            "-lopencv_geometry",
-            "-lopencv_imgproc",
-            "-lopencv_core",
-            "-ldl",
-        ]);
+        .args(&cflags);
+    if PathBuf::from("/usr/include/onnxruntime/onnxruntime_c_api.h").is_file() {
+        compile.arg("-I/usr/include/onnxruntime");
+    }
+    compile.args([
+        "-lopencv_ximgproc",
+        "-lopencv_objdetect",
+        "-lopencv_dnn",
+        "-lopencv_geometry",
+        "-lopencv_imgcodecs",
+        "-lopencv_imgproc",
+        "-lopencv_core",
+        "-ldl",
+    ]);
     let status = compile.status().expect("failed to invoke g++");
     if !status.success() {
         panic!("g++ failed compiling csrc/camera_ml.cpp into libbp_camera_ml.so");
