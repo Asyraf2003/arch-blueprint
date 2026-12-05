@@ -41,6 +41,9 @@ const _: () = assert!(std::mem::size_of::<Termios>() == 60);
 
 extern "C" {
     fn getuid() -> c_uint;
+    fn geteuid() -> c_uint;
+    fn umask(mask: c_uint) -> c_uint;
+    fn flock(fd: c_int, operation: c_int) -> c_int;
     fn kill(pid: c_int, sig: c_int) -> c_int;
     fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
@@ -49,6 +52,56 @@ extern "C" {
     fn tcsetattr(fd: c_int, optional_actions: c_int, termios_p: *const Termios) -> c_int;
     fn isatty(fd: c_int) -> c_int;
     fn poll(fds: *mut PollFd, nfds: c_ulong, timeout: c_int) -> c_int;
+}
+
+const LOCK_EX: c_int = 2;
+const LOCK_NB: c_int = 4;
+const LOCK_UN: c_int = 8;
+
+/// RAII non-blocking exclusive `flock` guard.
+pub struct FileLockGuard {
+    file: std::fs::File,
+}
+
+impl FileLockGuard {
+    pub fn try_acquire(path: &Path) -> Option<Self> {
+        use std::os::unix::io::AsRawFd;
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .ok()?;
+        let ok = unsafe { flock(file.as_raw_fd(), LOCK_EX | LOCK_NB) == 0 };
+        if ok {
+            Some(Self { file })
+        } else {
+            None
+        }
+    }
+
+    pub fn acquire_blocking(path: &Path) -> DomainResult<Self> {
+        use std::os::unix::io::AsRawFd;
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .map_err(|e| DomainError::Io(format!("open lock {}: {e}", path.display())))?;
+        let ok = unsafe { flock(file.as_raw_fd(), LOCK_EX) == 0 };
+        if ok {
+            Ok(Self { file })
+        } else {
+            Err(DomainError::Io(format!("flock {}: {}", path.display(), io::Error::last_os_error())))
+        }
+    }
+}
+
+impl Drop for FileLockGuard {
+    fn drop(&mut self) {
+        use std::os::unix::io::AsRawFd;
+        unsafe {
+            flock(self.file.as_raw_fd(), LOCK_UN);
+        }
+    }
 }
 
 /// RAII dynamic library handle with null-checked symbol resolution and automatic `dlclose`.
@@ -189,7 +242,7 @@ impl Drop for RawTerminalGuard {
     }
 }
 
-fn wait_fd_readable(fd: c_int, timeout_ms: c_int) -> bool {
+pub(crate) fn wait_fd_readable(fd: c_int, timeout_ms: c_int) -> bool {
     let mut pfd = PollFd {
         fd,
         events: POLLIN,
@@ -203,6 +256,14 @@ pub fn current_uid() -> u32 {
     unsafe { getuid() }
 }
 
+pub fn current_euid() -> u32 {
+    unsafe { geteuid() }
+}
+
+pub fn set_umask(mask: u32) -> u32 {
+    unsafe { umask(mask) }
+}
+
 pub fn is_tty_stdin_stdout() -> bool {
     unsafe { isatty(0) == 1 && isatty(1) == 1 }
 }
@@ -214,6 +275,29 @@ pub fn send_sigterm(pid: i32) -> DomainResult<()> {
     } else {
         Err(DomainError::Io(format!("SIGTERM to pid {pid} failed")))
     }
+}
+
+pub fn send_sigusr1(pid: i32) -> DomainResult<()> {
+    const SIGUSR1: c_int = 10;
+    let rc = unsafe { kill(pid, SIGUSR1) };
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(DomainError::Io(format!("SIGUSR1 to pid {pid} failed")))
+    }
+}
+
+pub fn random_hex_16() -> DomainResult<String> {
+    let mut f = fs::File::open("/dev/urandom")
+        .map_err(|e| DomainError::Io(format!("open /dev/urandom: {e}")))?;
+    let mut buf = [0u8; 16];
+    f.read_exact(&mut buf)
+        .map_err(|e| DomainError::Io(format!("read /dev/urandom: {e}")))?;
+    let mut out = String::with_capacity(32);
+    for b in buf {
+        out.push_str(&format!("{b:02x}"));
+    }
+    Ok(out)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
