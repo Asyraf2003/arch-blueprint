@@ -62,13 +62,14 @@ impl DomainId {
             "network" | "wifi" | "bt" | "hotspot" | "vpn" => Some(Self::Network),
             "security" | "zenbook-lock" | "secure-launch" | "boot" => Some(Self::Security),
             "ai" | "pc" | "pc-health" | "ai-launcher" | "app-lifecycle" | "ocr"
-            | "zenbook-shortcut" | "copilot-mode-watch" | "emoji-sticky" | "emoji-picker" => {
+            | "zenbook-shortcut" | "copilot-mode-watch" | "emoji-sticky" | "emoji-picker"
+            | "zenbook-captions" => {
                 Some(Self::Ai)
             }
             "phone" | "hp" | "hp-kde" | "hp-wireless" | "cast" | "kirim" | "terima" => {
                 Some(Self::Phone)
             }
-            "sync" | "ds" | "mypc-watch" => Some(Self::Sync),
+            "sync" | "ds" | "mypc-watch" | "mypc-sync" => Some(Self::Sync),
             "dev" | "maria" | "sai" => Some(Self::Dev),
             "guest" => Some(Self::Guest),
             _ => None,
@@ -106,9 +107,10 @@ impl DomainId {
                 "copilot-mode-watch",
                 "emoji-sticky",
                 "emoji-picker",
+                "zenbook-captions",
             ],
             Self::Phone => &["hp", "hp-kde", "hp-wireless", "cast", "kirim", "terima"],
-            Self::Sync => &["ds", "mypc-watch"],
+            Self::Sync => &["ds", "mypc-watch", "mypc-sync"],
             Self::Dev => &["maria", "sai"],
             Self::Guest => &["guest"],
         }
