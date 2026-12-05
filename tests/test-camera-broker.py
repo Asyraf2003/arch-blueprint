@@ -166,12 +166,23 @@ class CameraBroker(unittest.TestCase):
         cam.load_model(cv)
         cv.dnn.readNetFromTFLite.assert_called_once_with(str(cam.MODEL))
 
-    def test_opencv5_without_classic_never_falls_back_to_auto(self):
+    def test_opencv5_without_classic_uses_builtin_cpu_engine(self):
         self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/selfie_segmenter_landscape.tflite')
         cv = Mock()
-        cv.__version__ = '5.0.0'
+        cv.__version__ = '5.1.0'
         del cv.dnn.ENGINE_CLASSIC
-        with self.assertRaisesRegex(cam.Unavailable, 'classic engine tidak tersedia'):
+        result = cam.load_model(cv)
+        cv.dnn.readNetFromTFLite.assert_called_once_with(str(cam.MODEL), cv.dnn.ENGINE_OPENCV)
+        result.setPreferableBackend.assert_not_called()
+        result.setPreferableTarget.assert_not_called()
+
+    def test_opencv5_without_supported_engine_never_falls_back_to_auto(self):
+        self.patch('MODEL', ROOT / 'desired/host/zenbook/camera/selfie_segmenter_landscape.tflite')
+        cv = Mock()
+        cv.__version__ = '5.1.0'
+        del cv.dnn.ENGINE_CLASSIC
+        del cv.dnn.ENGINE_OPENCV
+        with self.assertRaisesRegex(cam.Unavailable, 'CPU engine tidak tersedia'):
             cam.load_model(cv)
         cv.dnn.readNetFromTFLite.assert_not_called()
 
