@@ -394,3 +394,333 @@ pub const KBD_HELP: &str = "\
 kbd on   aktifkan lampu otomatis: gelap level 3, terang mati
 kbd off  hentikan otomatis, pertahankan level lampu saat ini
 F4: hentikan auto dan pertahankan level manual.\n";
+
+pub const OLED_OUTPUT: &str = "eDP-1";
+pub const OLED_INTERVAL_SECS: u64 = 60;
+pub const OLED_IDENTITY: [f64; 9] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+pub const OLED_POSITIONS: [(i32, i32); 9] = [
+    (0, 0),
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+    (-1, 0),
+    (-1, -1),
+    (0, -1),
+    (1, -1),
+];
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct OledPanel {
+    pub name: String,
+    pub geometry: [i32; 4],
+    pub crtc: i32,
+    pub edid_sha256: String,
+    pub matrix: [f64; 9],
+    pub filter: String,
+    pub panning: bool,
+    pub orientation: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct OledView {
+    pub frame: [i32; 2],
+    pub panel: OledPanel,
+    pub active: Vec<String>,
+}
+
+pub fn oled_offset_matrix(offset: (i32, i32)) -> [f64; 9] {
+    [
+        1.0,
+        0.0,
+        offset.0 as f64,
+        0.0,
+        1.0,
+        offset.1 as f64,
+        0.0,
+        0.0,
+        1.0,
+    ]
+}
+
+pub fn oled_is_neutral(view: &OledView) -> bool {
+    view.panel
+        .matrix
+        .iter()
+        .zip(OLED_IDENTITY.iter())
+        .all(|(a, b)| (*a - *b).abs() < 1e-9)
+        && view.panel.filter.is_empty()
+}
+
+pub fn oled_validate_baseline(view: &OledView) -> DomainResult<()> {
+    let p = &view.panel;
+    if view.active != [OLED_OUTPUT] || p.geometry[2] != 0 || p.geometry[3] != 0 {
+        return Err(DomainError::Unsupported(
+            "pilot memerlukan satu output aktif eDP-1 di 0,0; layar eksternal tidak diuji.".into(),
+        ));
+    }
+    if p.geometry[0] != view.frame[0] || p.geometry[1] != view.frame[1] || p.panning {
+        return Err(DomainError::Unsupported(
+            "framebuffer/panning bukan konfigurasi native satu panel.".into(),
+        ));
+    }
+    if !matches!(p.orientation.as_str(), "" | "normal") {
+        return Err(DomainError::Unsupported(
+            "rotasi/refleksi aktif belum didukung.".into(),
+        ));
+    }
+    if !oled_is_neutral(view) {
+        return Err(DomainError::Unsupported(
+            "transform/filter yang sudah ada tidak akan ditimpa; jalankan oled off bila milik pilot."
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
+fn parse_signed_geometry(header: &str) -> Option<([i32; 4], usize)> {
+    let bytes = header.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if !bytes[i].is_ascii_digit() {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i >= bytes.len() || bytes[i] != b'x' {
+            continue;
+        }
+        let w: i32 = header[start..i].parse().ok()?;
+        i += 1;
+        let h_start = i;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        if h_start == i || i >= bytes.len() || !matches!(bytes[i], b'+' | b'-') {
+            continue;
+        }
+        let h: i32 = header[h_start..i].parse().ok()?;
+        let x_start = i;
+        i += 1;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i <= x_start + 1 || i >= bytes.len() || !matches!(bytes[i], b'+' | b'-') {
+            continue;
+        }
+        let x: i32 = header[x_start..i].parse().ok()?;
+        let y_start = i;
+        i += 1;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i <= y_start + 1 {
+            continue;
+        }
+        let y: i32 = header[y_start..i].parse().ok()?;
+        let after_ok = i == bytes.len() || !bytes[i].is_ascii_alphanumeric();
+        if after_ok {
+            return Some(([w, h, x, y], i));
+        }
+    }
+    None
+}
+
+fn decode_hex_bytes(hex: &str) -> Option<Vec<u8>> {
+    if !hex.len().is_multiple_of(2) {
+        return None;
+    }
+    let mut out = Vec::with_capacity(hex.len() / 2);
+    let bytes = hex.as_bytes();
+    for pair in bytes.as_chunks::<2>().0 {
+        let s = std::str::from_utf8(pair).ok()?;
+        out.push(u8::from_str_radix(s, 16).ok()?);
+    }
+    Some(out)
+}
+
+/// Pure parser for `xrandr --current --verbose` used by OLED pixel-shift validation.
+pub fn parse_xrandr_verbose<R, H>(
+    text: &str,
+    edid_reader: Option<R>,
+    sha256_fn: H,
+) -> DomainResult<OledView>
+where
+    R: Fn(&str) -> DomainResult<Vec<u8>>,
+    H: Fn(&[u8]) -> String,
+{
+    let mut frame: Option<[i32; 2]> = None;
+    for line in text.lines() {
+        if line.starts_with("Screen ") {
+            if let Some(after) = line.split_once("current ").map(|(_, r)| r) {
+                let seg = after.split(',').next().unwrap_or("");
+                let parts: Vec<&str> = seg.split_whitespace().collect();
+                if parts.len() >= 3 && parts[1] == "x" {
+                    if let (Ok(w), Ok(h)) = (parts[0].parse::<i32>(), parts[2].parse::<i32>()) {
+                        frame = Some([w, h]);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    let frame = frame
+        .ok_or_else(|| DomainError::Unsupported("ukuran framebuffer tidak terbaca.".into()))?;
+
+    // Split text into top-level sections starting at column 0.
+    let lines: Vec<&str> = text.lines().collect();
+    let mut outputs: Vec<OledPanel> = Vec::new();
+    let mut idx = 0usize;
+    while idx < lines.len() {
+        let line = lines[idx];
+        if line.starts_with(' ') || line.starts_with('\t') {
+            idx += 1;
+            continue;
+        }
+        let Some((name, after_name)) = line.split_once(' ') else {
+            idx += 1;
+            continue;
+        };
+        let Some(header) = after_name.strip_prefix("connected") else {
+            idx += 1;
+            continue;
+        };
+        let body_start = idx + 1;
+        let mut body_end = body_start;
+        while body_end < lines.len()
+            && (lines[body_end].starts_with(' ')
+                || lines[body_end].starts_with('\t')
+                || lines[body_end].is_empty())
+        {
+            body_end += 1;
+        }
+        idx = body_end;
+
+        let Some((geometry, geom_end)) = parse_signed_geometry(header) else {
+            continue;
+        };
+
+        let body = &lines[body_start..body_end];
+        let mut crtc: Option<i32> = None;
+        let mut matrix: Option<[f64; 9]> = None;
+        let mut filter: Option<String> = None;
+        let mut panning = false;
+        let mut edid_seen = false;
+        let mut edid_hex = String::new();
+
+        let mut bi = 0usize;
+        while bi < body.len() {
+            let bl = body[bi].trim();
+            if let Some(rest) = bl.strip_prefix("CRTC:") {
+                if let Ok(v) = rest.trim().parse::<i32>() {
+                    crtc = Some(v);
+                }
+            } else if let Some(rest) = bl.strip_prefix("Transform:") {
+                if bi + 2 < body.len() {
+                    let combined = format!(
+                        "{} {} {}",
+                        rest.trim(),
+                        body[bi + 1].trim(),
+                        body[bi + 2].trim()
+                    );
+                    let nums: Result<Vec<f64>, _> =
+                        combined.split_whitespace().map(str::parse::<f64>).collect();
+                    if let Ok(v) = nums {
+                        if v.len() == 9 {
+                            let mut arr = [0.0f64; 9];
+                            arr.copy_from_slice(&v);
+                            matrix = Some(arr);
+                        }
+                    }
+                    bi += 2;
+                }
+            } else if let Some(rest) = bl.strip_prefix("filter:") {
+                filter = Some(rest.trim().to_string());
+            } else if bl.starts_with("Panning:") {
+                panning = true;
+            } else if bl == "EDID:" || bl.starts_with("EDID:") {
+                edid_seen = true;
+                let mut ei = bi + 1;
+                while ei < body.len() {
+                    let h = body[ei].trim();
+                    if h.len() == 32 && h.bytes().all(|b| b.is_ascii_hexdigit()) {
+                        edid_hex.push_str(h);
+                        ei += 1;
+                    } else {
+                        break;
+                    }
+                }
+                bi = ei - 1;
+            }
+            bi += 1;
+        }
+
+        let (Some(crtc_val), Some(mat_val), Some(flt_val)) = (crtc, matrix, filter) else {
+            return Err(DomainError::Unsupported(format!(
+                "identitas/transform/filter {name} tidak lengkap."
+            )));
+        };
+
+        let raw_edid = if !edid_hex.is_empty() {
+            decode_hex_bytes(&edid_hex)
+                .ok_or_else(|| DomainError::Unsupported("EDID hex tidak valid.".into()))?
+        } else {
+            if edid_seen || edid_reader.is_none() {
+                return Err(DomainError::Unsupported(format!(
+                    "identitas/transform/filter {name} tidak lengkap: EDID."
+                )));
+            }
+            match edid_reader.as_ref().unwrap()(name) {
+                Ok(raw) => raw,
+                Err(exc) => {
+                    return Err(DomainError::Unsupported(format!(
+                        "identitas/transform/filter {name} tidak lengkap: EDID: {exc}"
+                    )));
+                }
+            }
+        };
+        if raw_edid.len() < 128 {
+            return Err(DomainError::Unsupported("EDID tidak lengkap.".into()));
+        }
+
+        let mut tail = header[geom_end..].trim_start();
+        if let Some(after_lp) = tail.strip_prefix("(0x") {
+            if let Some((_, rest)) = after_lp.split_once(')') {
+                tail = rest.trim_start();
+            }
+        }
+        let orientation = tail
+            .split('(')
+            .next()
+            .unwrap_or("")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+
+        outputs.push(OledPanel {
+            name: name.to_string(),
+            geometry,
+            crtc: crtc_val,
+            edid_sha256: sha256_fn(&raw_edid),
+            matrix: mat_val,
+            filter: flt_val,
+            panning,
+            orientation,
+        });
+    }
+
+    let active: Vec<String> = outputs.iter().map(|o| o.name.clone()).collect();
+    let panel = outputs
+        .into_iter()
+        .find(|o| o.name == OLED_OUTPUT)
+        .ok_or_else(|| DomainError::Unsupported("panel eDP-1 tidak aktif.".into()))?;
+
+    Ok(OledView {
+        frame,
+        panel,
+        active,
+    })
+}
