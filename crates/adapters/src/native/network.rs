@@ -1,7 +1,6 @@
 use std::env;
 use std::io::{self, Write};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
 use std::thread;
 use std::time::Duration;
 
@@ -16,7 +15,6 @@ use blueprint_ports::{CommandRunner, FileSystem, NetworkPort, WifiStatusSnapshot
 use super::posix::read_masked_password;
 
 const HOTSPOT_PROFILE: &str = "arch-blueprint-hotspot";
-const PORTAL_URL: &str = "http://neverssl.com/";
 
 pub struct NativeNetworkManager<R: CommandRunner, F: FileSystem> {
     runner: R,
@@ -397,29 +395,7 @@ impl<R: CommandRunner, F: FileSystem> NetworkPort for NativeNetworkManager<R, F>
     }
 
     fn wifi_portal(&self, action: PortalAction) -> DomainResult<String> {
-        let state_dir = env::var_os("XDG_RUNTIME_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("/tmp"))
-            .join("arch-blueprint");
-        let skip_file = state_dir.join("wifi-portal-skip");
-        match action {
-            PortalAction::Link => Ok(format!("PORTAL_URL={PORTAL_URL}\n")),
-            PortalAction::Skip => {
-                let st = self.wifi_status()?;
-                self.fs.write_string(&skip_file, &format!("{}\n", st.active_connection))?;
-                Ok(format!("WIFI_PORTAL=SKIPPED ({})\n", st.active_connection))
-            }
-            PortalAction::Open => {
-                let _ = Command::new("/usr/bin/brave")
-                    .args(["--password-store=basic", "--new-tab", PORTAL_URL])
-                    .stdin(Stdio::null())
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .spawn()
-                    .map_err(|e| DomainError::Io(format!("open portal in Brave failed: {e}")))?;
-                Ok(format!("WIFI_PORTAL=OPENED ({PORTAL_URL})\n"))
-            }
-        }
+        super::wifi_smart::run_wifi_portal_action(&self.runner, action)
     }
 
     fn wifi_forget(&self, profile: &str) -> DomainResult<String> {
@@ -494,5 +470,21 @@ impl<R: CommandRunner, F: FileSystem> NetworkPort for NativeNetworkManager<R, F>
                 Ok(format!("HOTSPOT=ON (profile={HOTSPOT_PROFILE})\n"))
             }
         }
+    }
+
+    fn run_wifi_smart(&self, args: &[String]) -> DomainResult<String> {
+        super::wifi_smart::run_wifi_smart(&self.runner, args)
+    }
+
+    fn run_wifi_portal_worker(&self, args: &[String]) -> DomainResult<String> {
+        super::wifi_smart::run_wifi_portal_worker(&self.runner, args)
+    }
+
+    fn run_auto_portal(&self, args: &[String]) -> DomainResult<i32> {
+        super::wifi_smart::run_auto_portal(&self.runner, args)
+    }
+
+    fn run_taskfirst(&self, args: &[String]) -> DomainResult<String> {
+        super::taskfirst::run_taskfirst(&self.runner, args)
     }
 }
