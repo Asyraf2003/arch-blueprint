@@ -1127,3 +1127,258 @@ fn vaultwarden_fingerprint_skips_volatile_caches_and_rejects_symlinks() {
 
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn smart_media_device_context_split_routing_overrides_and_filter_chains_work() {
+    use blueprint_adapters::native::camera::bgr24_to_i420_pure;
+    use blueprint_domain::media::{
+        build_mic_ai_filter_conf, build_spatial_filter_conf, build_speaker_anc_filter_conf,
+        build_speaker_oem_filter_conf, classify_input_device, classify_output_device,
+        parse_media_args, plan_media_routing, AudioOverrideMode, CaptureStreamInfo,
+        InputDeviceKind, InputTarget, MediaAction, MediaOverrides, MicPreset, OutputDeviceKind,
+        OutputTarget, PlaybackStreamInfo, StreamIntent, ToggleOverride, X11WindowInfo,
+        LAPTOP_ALSA_SINK, LAPTOP_ALSA_SOURCE,
+    };
+
+    // 1. Device classification: Speaker vs 3.5mm Jack vs BT A2DP vs BT HFP vs RAW External
+    assert_eq!(
+        classify_output_device(LAPTOP_ALSA_SINK, "analog-output-speaker", 2, "", ""),
+        OutputDeviceKind::LaptopSpeaker
+    );
+    assert_eq!(
+        classify_output_device(LAPTOP_ALSA_SINK, "analog-output-headphones", 2, "", ""),
+        OutputDeviceKind::WiredJack
+    );
+    assert_eq!(
+        classify_output_device(
+            "bluez_output.A8_99_DC_5F_79_C9.1",
+            "headset-output",
+            2,
+            "headset",
+            "a2dp-sink"
+        ),
+        OutputDeviceKind::BluetoothA2dp
+    );
+    assert_eq!(
+        classify_output_device(
+            "bluez_output.A8_99_DC_5F_79_C9.1",
+            "headset-output",
+            1,
+            "headset",
+            "headset-head-unit"
+        ),
+        OutputDeviceKind::BluetoothHfp
+    );
+    assert_eq!(
+        classify_output_device("alsa_output.pci-0000_63_00.1.hdmi-stereo", "hdmi-output-0", 2, "", ""),
+        OutputDeviceKind::RawExternal
+    );
+    assert_eq!(
+        classify_input_device(LAPTOP_ALSA_SOURCE, "analog-input-mic"),
+        InputDeviceKind::LaptopMic
+    );
+    assert_eq!(
+        classify_input_device("bluez_input.A8_99_DC_5F_79_C9.0", ""),
+        InputDeviceKind::BluetoothMic
+    );
+
+    // 2. Simultaneous Spotify + Telegram Call split routing on Wired Jack!
+    let spotify = PlaybackStreamInfo {
+        index: 10,
+        sink_index: 52,
+        sink_name: LAPTOP_ALSA_SINK.into(),
+        app_name: "Spotify".into(),
+        binary: "spotify".into(),
+        media_name: "Music".into(),
+        media_role: "music".into(),
+        node_name: "spotify".into(),
+        pid: Some(1001),
+        corked: false,
+    };
+    let tg_play = PlaybackStreamInfo {
+        index: 11,
+        sink_index: 52,
+        sink_name: LAPTOP_ALSA_SINK.into(),
+        app_name: "Telegram Desktop".into(),
+        binary: "Telegram".into(),
+        media_name: "Call".into(),
+        media_role: "Phone".into(),
+        node_name: "telegram".into(),
+        pid: Some(1002),
+        corked: false,
+    };
+    let tg_cap = CaptureStreamInfo {
+        index: 20,
+        source_index: 53,
+        source_name: LAPTOP_ALSA_SOURCE.into(),
+        app_name: "Telegram Desktop".into(),
+        binary: "Telegram".into(),
+        media_name: "Call".into(),
+        media_role: "Phone".into(),
+        node_name: "telegram".into(),
+        pid: Some(1002),
+        corked: false,
+    };
+    let obs_play = PlaybackStreamInfo {
+        index: 12,
+        sink_index: 52,
+        sink_name: LAPTOP_ALSA_SINK.into(),
+        app_name: "OBS Studio".into(),
+        binary: "obs".into(),
+        media_name: "Monitor".into(),
+        media_role: "".into(),
+        node_name: "obs".into(),
+        pid: Some(1003),
+        corked: false,
+    };
+
+    let ov = MediaOverrides::default();
+    let split = plan_media_routing(
+        OutputDeviceKind::WiredJack,
+        InputDeviceKind::LaptopMic,
+        &[spotify.clone(), tg_play.clone(), obs_play.clone()],
+        std::slice::from_ref(&tg_cap),
+        &[],
+        &ov,
+    );
+    assert!(split.has_active_call && split.has_active_media);
+    assert!(split.need_spatial && split.need_mic_ai && !split.need_speaker_anc);
+    assert_eq!(split.sink_routes[0].target, OutputTarget::DspSpatial); // Spotify -> Spatial!
+    assert_eq!(split.sink_routes[1].target, OutputTarget::DirectHardware); // Telegram Call -> RAW!
+    assert_eq!(split.sink_routes[2].target, OutputTarget::DirectHardware); // OBS -> RAW!
+    assert_eq!(split.source_routes[0].target, InputTarget::MicAi); // Telegram mic -> Mic AI!
+
+    // 3. Laptop Speaker routes Spotify to OEM Speaker Tuning, RawExternal routes Spotify to RAW!
+    let spk_plan = plan_media_routing(
+        OutputDeviceKind::LaptopSpeaker,
+        InputDeviceKind::LaptopMic,
+        std::slice::from_ref(&spotify),
+        &[],
+        &[],
+        &ov,
+    );
+    assert!(spk_plan.need_speaker_oem && !spk_plan.need_spatial);
+    assert_eq!(spk_plan.sink_routes[0].target, OutputTarget::DspSpeakerOem);
+
+    let ext_plan = plan_media_routing(
+        OutputDeviceKind::RawExternal,
+        InputDeviceKind::LaptopMic,
+        std::slice::from_ref(&spotify),
+        &[],
+        &[],
+        &ov,
+    );
+    assert!(!ext_plan.need_spatial && !ext_plan.need_speaker_oem);
+    assert_eq!(ext_plan.sink_routes[0].target, OutputTarget::DirectHardware);
+
+    // 4. Brave YouTube (Spatial) vs Brave Google Meet with Mic Capture (RAW + Mic AI)
+    let brave_play = PlaybackStreamInfo {
+        index: 30,
+        sink_index: 52,
+        sink_name: LAPTOP_ALSA_SINK.into(),
+        app_name: "Brave".into(),
+        binary: "brave".into(),
+        media_name: "Playback".into(),
+        media_role: "".into(),
+        node_name: "brave".into(),
+        pid: Some(2000),
+        corked: false,
+    };
+    let yt_win = X11WindowInfo {
+        pid: Some(2000),
+        title: "Lo-Fi Radio - YouTube - Brave".into(),
+    };
+    let yt_plan = plan_media_routing(
+        OutputDeviceKind::BluetoothA2dp,
+        InputDeviceKind::LaptopMic,
+        std::slice::from_ref(&brave_play),
+        &[],
+        &[yt_win],
+        &ov,
+    );
+    assert_eq!(yt_plan.sink_routes[0].intent, StreamIntent::MusicMedia);
+    assert_eq!(yt_plan.sink_routes[0].target, OutputTarget::DspSpatial);
+
+    let brave_cap = CaptureStreamInfo {
+        index: 31,
+        source_index: 53,
+        source_name: LAPTOP_ALSA_SOURCE.into(),
+        app_name: "Brave".into(),
+        binary: "brave".into(),
+        media_name: "Audio Input".into(),
+        media_role: "".into(),
+        node_name: "brave".into(),
+        pid: Some(2000),
+        corked: false,
+    };
+    let meet_win = X11WindowInfo {
+        pid: Some(2000),
+        title: "Meet - abc-defg-hij - Brave".into(),
+    };
+    let meet_plan = plan_media_routing(
+        OutputDeviceKind::BluetoothA2dp,
+        InputDeviceKind::LaptopMic,
+        &[brave_play],
+        &[brave_cap],
+        &[meet_win],
+        &ov,
+    );
+    assert_eq!(meet_plan.sink_routes[0].intent, StreamIntent::Call);
+    assert_eq!(meet_plan.sink_routes[0].target, OutputTarget::DirectHardware);
+    assert_eq!(meet_plan.source_routes[0].target, InputTarget::MicAi);
+
+    // 5. Manual override wins during active session & expires cleanly when session ends!
+    let mut ov_raw = MediaOverrides {
+        output: AudioOverrideMode::ForceRaw,
+        mic_ai: ToggleOverride::ForceOff,
+        scoped_to_call: true,
+        scoped_to_media: true,
+        saw_call_active: true,
+        saw_media_active: true,
+        ..MediaOverrides::default()
+    };
+    let forced = plan_media_routing(
+        OutputDeviceKind::WiredJack,
+        InputDeviceKind::LaptopMic,
+        &[spotify, tg_play],
+        &[tg_cap],
+        &[],
+        &ov_raw,
+    );
+    assert_eq!(forced.sink_routes[0].target, OutputTarget::DirectHardware);
+    assert_eq!(forced.source_routes[0].target, InputTarget::DirectHardware);
+    assert!(!forced.expired_call_overrides && !forced.expired_media_overrides);
+
+    let idle = plan_media_routing(
+        OutputDeviceKind::WiredJack,
+        InputDeviceKind::LaptopMic,
+        &[],
+        &[],
+        &[],
+        &ov_raw,
+    );
+    assert!(idle.expired_call_overrides && idle.expired_media_overrides);
+    assert!(!idle.need_spatial && !idle.need_speaker_oem && !idle.need_mic_ai);
+    ov_raw.reset_to_auto();
+    assert!(!ov_raw.has_any_manual());
+
+    // 6. PipeWire filter-chain config generation & media CLI parsing
+    let base = "context.properties = {\n    log.level = 0\n}\ncontext.modules = [\n    { name = libpipewire-module-adapter }\n]\n";
+    let c_sp = build_spatial_filter_conf(base, "/tmp/kemar.irs", LAPTOP_ALSA_SINK).unwrap();
+    assert!(c_sp.contains("blueprint_spatial_ai") && c_sp.contains("gain = 0.6055"));
+    let c_oem = build_speaker_oem_filter_conf(base, "/tmp/oem.irs", LAPTOP_ALSA_SINK).unwrap();
+    assert!(c_oem.contains("blueprint_speaker_oem") && c_oem.contains("mb_compressor_stereo"));
+    let c_mic = build_mic_ai_filter_conf(base, MicPreset::Natural, LAPTOP_ALSA_SOURCE).unwrap();
+    assert!(c_mic.contains("bq_highpass") && c_mic.contains("librnnoise_ladspa") && c_mic.contains("Input (L)"));
+    let c_anc = build_speaker_anc_filter_conf(base, LAPTOP_ALSA_SINK).unwrap();
+    assert!(c_anc.contains("blueprint_speaker_ai") && c_anc.contains("librnnoise_ladspa"));
+    assert_eq!(parse_media_args(&["watch".into()]).unwrap(), MediaAction::Watch);
+    assert_eq!(parse_media_args(&["test-dsp".into()]).unwrap(), MediaAction::TestDsp);
+
+    // 7. Pure-Rust BGR24 -> I420 conversion (zero OpenCV needed for RAW/idle camera)
+    let black_bgr = vec![0u8; 4 * 4 * 3];
+    let mut yuv = vec![0u8; 4 * 4 * 3 / 2];
+    bgr24_to_i420_pure(&black_bgr, 4, 4, &mut yuv).unwrap();
+    assert!(yuv[..16].iter().all(|&y| y == 16));
+    assert!(yuv[16..].iter().all(|&uv| uv == 128));
+}
