@@ -24,6 +24,7 @@ pub trait SyncPort: Send + Sync {
     fn drive_sync_off(&self) -> DomainResult<()>;
     fn drive_sync_now(&self) -> DomainResult<()>;
     fn run_mypc_watch(&self) -> DomainResult<i32>;
+    fn run_mypc_sync(&self, args: &[String]) -> DomainResult<String>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
