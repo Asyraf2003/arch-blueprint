@@ -386,7 +386,7 @@ class BashHygieneTests(MockEnvironment):
         self.assertNotIn("MANUAL PERINTAH", result.stdout)
         self.assertNotIn("vol --help", result.stdout)
         for route in ("audio help", "wifi help", "mic help", "clean pc --help", "helpme commands",
-                      "app-lifecycle help", "Saklar HP", "Dev stack"):
+                      "app-lifecycle help", "Saklar HP", "Pulih reboot", "hp recover", "Dev stack"):
             self.assertIn(route, result.stdout)
 
     def test_helpme_command_index_needs_no_desktop_and_starts_no_features(self):
