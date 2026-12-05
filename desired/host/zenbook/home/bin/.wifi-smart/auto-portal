@@ -58,9 +58,14 @@ check_portal() {
 
     echo "CAPTIVE_PORTAL=$connection"
 
-    if command -v notify-send >/dev/null; then
-        notify-send 'WiFi perlu login' \
-            'Membuka halaman captive portal...' || true
+    if command -v dunstify >/dev/null; then
+        dunstify -t 10000 -h string:x-dunst-stack-tag:blueprint-wifi-portal \
+            'WiFi perlu login' \
+            '<a href="http://neverssl.com/">Klik untuk buka halaman login</a>' || true
+    elif command -v notify-send >/dev/null; then
+        notify-send -t 10000 -h string:x-dunst-stack-tag:blueprint-wifi-portal \
+            'WiFi perlu login' \
+            '<a href="http://neverssl.com/">Klik untuk buka halaman login</a>' || true
     fi
 
     (
