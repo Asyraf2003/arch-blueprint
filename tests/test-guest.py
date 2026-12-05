@@ -77,7 +77,7 @@ class BaselineTests(unittest.TestCase):
             SourceFileLoader('shortcut_contract', str(source)).exec_module(module)
         policy = json.dumps(manage.features())
         with patch.object(module.pwd, 'getpwuid', return_value=types.SimpleNamespace(pw_name='guest')), patch.object(Path, 'read_text', return_value=policy), patch.object(module, 'call', side_effect=AssertionError('private provider invoked')):
-            for args in (['_pc_event'], ['pc'], ['sync'], ['server']):
+            for args in (['_pc_event'], ['pc'], ['sync'], ['server'], ['_exec', 'sudo', 'anything']):
                 with self.assertRaisesRegex(module.Unavailable, 'pribadi'):
                     module.run(args)
 
@@ -88,11 +88,13 @@ class BaselineTests(unittest.TestCase):
 <keybind key="W-b"><action name="Execute"><command>sudo anything</command></action></keybind>
 <keybind key="W-c"><action name="Execute"><command>systemctl start private.service</command></action></keybind>
 <keybind key="W-d"><action name="Execute"><command>unclassified-new-app</command></action></keybind>
+<keybind key="W-e"><action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/ai dikte toggle</command></action></keybind>
 </keyboard></openbox_config>'''
         rendered = manage.render_openbox(text, policy)
         self.assertNotIn('~/bin/ds', rendered)
         self.assertNotIn('private.service', rendered)
         self.assertNotIn('unclassified-new-app', rendered)
+        self.assertNotIn('ai dikte', rendered)
         self.assertEqual(len(ET.fromstring(rendered).find(manage.NS + 'keyboard')), 1)
 
     def test_new_shared_feature_flows_from_manifest_without_second_copy(self):
@@ -172,34 +174,28 @@ class BaselineTests(unittest.TestCase):
     def test_spotify_shortcut_uses_existing_howdy_gate(self):
         rc = (manage.HOST / 'openbox/rc.xml').read_text()
         launcher = (manage.HOST / 'bin/secure-launch').read_text()
-        self.assertIn('<command>~/.local/bin/secure-launch spotify</command>', rc)
+        self.assertIn('<command>~/bin/zenbook-shortcut _exec ~/.local/bin/secure-launch spotify</command>', rc)
         self.assertNotIn('<command>spotify-launcher</command>', rc)
         self.assertIn('spotify)\n    cmd=(/usr/bin/spotify-launcher)', launcher)
         self.assertLess(launcher.index('spotify)'), launcher.index('pamtester browser-auth'))
         self.assertIn('pamtester system-auth "$USER" authenticate', launcher)
         self.assertIn('--password-store=basic', launcher)
 
-    def test_operator_password_fallback_uses_minimal_centered_cli_ui(self):
+    def test_operator_password_fallback_uses_fullscreen_alacritty_cli_ui(self):
         text = (manage.HOST / 'bin/secure-launch').read_text()
         self.assertIn('/usr/bin/sudo -n /usr/bin/pamtester browser-auth', text)
         self.assertIn('pamtester system-auth "$USER" authenticate', text)
-        self.assertIn('-password', text)
-        self.assertIn('$(hostname -s):~$ Face ID failed, Input password : ', text)
-        self.assertNotIn('-mesg "Face ID failed"', text)
-        self.assertIn('-theme-str', text)
-        self.assertIn('font: "monospace 13"', text)
-        self.assertIn('location: center', text)
-        self.assertIn('anchor: center', text)
-        self.assertIn('width: 850px', text)
-        self.assertIn('background-color: #000000', text)
-        self.assertIn('children: [inputbar]', text)
-        self.assertIn('children: [prompt, entry]', text)
-        self.assertNotIn('children: [message, inputbar]', text)
-        self.assertIn('expand: false;', text)
+        self.assertIn('Face not recognized. Enter password: ', text)
+        self.assertIn('sys.stderr.write("*")', text)
+        self.assertIn('alacritty', text)
+        self.assertIn('--class Alacritty,blueprint-auth', text)
+        self.assertIn('window.startup_mode="Fullscreen"', text)
+        self.assertNotIn('rofi -dmenu', text)
+        self.assertNotIn('font.size=', text)
         self.assertIn('</dev/null', text)
         self.assertEqual(text.count('--password-store=basic'), 3)
         self.assertNotIn('--password-store=gnome-libsecret', text)
-        self.assertLess(text.index('pamtester browser-auth'), text.index('rofi -dmenu'))
+        self.assertLess(text.index('pamtester browser-auth'), text.index('alacritty'))
 
     def test_password_gate_preserves_owner_password_and_root_rotation(self):
         text = 'account required pam_unix.so\n-password [success=1 default=ignore] pam_systemd_home.so\npassword required pam_unix.so\n'
