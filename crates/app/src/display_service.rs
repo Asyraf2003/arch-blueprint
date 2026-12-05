@@ -166,6 +166,9 @@ impl DomainAdapter for NativeDisplayAdapter {
             "openbox-session-start" => Ok(CommandOutput::from_code(
                 self.display.run_openbox_session()?,
             )),
+            "oled-shift" => Ok(CommandOutput::ok(
+                self.display.run_oled_shift(&invocation.args)?,
+            )),
             other => Err(DomainError::NotFound(format!(
                 "display: unknown command `{other}`"
             ))),
