@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Touchegg
+Hidden=true
+# arch-blueprint-openbox-shared already starts touchegg --client; prevent duplicate instance.

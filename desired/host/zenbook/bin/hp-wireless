@@ -7,7 +7,7 @@ No pairing bypass, network scan, ADB server shutdown, or saved ON preference.
 # Help exits before initializing a provider or accessing hardware.
 import sys as _help_sys
 if __name__ == '__main__' and _help_sys.argv[1:] in (['--help'], ['-h'], ['help']):
-    print('hp-wireless [status|on|off|toggle]\nhp-wireless setup\nhp-wireless bind-kde ID\nhp-wireless adopt IP:port\nMirror Android Wi-Fi memakai ADB/scrcpy, KDE Connect dan Avahi bawaan Linux.\nCopilot + H mengubah on/off. IP KDE terikat ke identitas HP; port ADB ditemukan via mDNS ADB atau Avahi, lalu diautentikasi TLS. Pairing ADB tetap wajib.\nHP dan PC harus saling terjangkau di LAN, dengan Debugging nirkabel diizinkan pada jaringan saat ini.\nsetup untuk otorisasi awal. adopt mencatat endpoint yang sudah tersambung melalui adb connect/scrcpy.\nTanpa argumen: status. off menghentikan sesi milik provider ini tanpa menutup ADB global.')
+    print('hp-wireless [status|on|off|toggle]\nhp-wireless setup\nhp-wireless bind-kde ID\nhp-wireless adopt IP:port\nMirror Android Wi-Fi memakai ADB/scrcpy, KDE Connect dan Avahi bawaan Linux.\nCopilot + H menyalakan KDE Connect (clipboard 2 arah, notifikasi, media, kontrol) + mirroring Wi-Fi (KDE tetap ON bila mirroring belum tersambung) dan mematikan keduanya saat OFF. IP KDE terikat ke identitas HP; port ADB ditemukan via mDNS ADB atau Avahi, lalu diautentikasi TLS. Pairing ADB tetap wajib.\nHP dan PC harus saling terjangkau di LAN, dengan Debugging nirkabel diizinkan pada jaringan saat ini.\nsetup untuk otorisasi awal. adopt mencatat endpoint yang sudah tersambung melalui adb connect/scrcpy.\nTanpa argumen: status. off menghentikan sesi milik provider ini tanpa menutup ADB global.')
     raise SystemExit(0)
 import fcntl
 import getpass

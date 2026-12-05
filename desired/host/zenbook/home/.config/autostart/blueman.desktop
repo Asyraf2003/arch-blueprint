@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Blueman Applet
+Hidden=true
+# Bluetooth is controlled via Copilot+B / bt CLI without a resident tray applet.

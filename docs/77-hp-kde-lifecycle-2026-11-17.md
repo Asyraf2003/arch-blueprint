@@ -1,11 +1,14 @@
 # Zenbook ↔ POCO F6 KDE Connect / scrcpy lifecycle (2026-11-17)
 
-## Goal dan owner
-- CLI `hp kde on|off|status`: background KDE Connect untuk perangkat paired (clipboard, notifikasi, transfer). Tidak membuka mirroring.
-- `hp hub`: KDE Connect app/settings. `hp wireless ...`: kontrol mirroring via Wi-Fi. Copilot + H hanya toggle mirroring.
-- Login Openbox memulihkan KDE background ON; perubahan PC mode menerapkan kebijakan background ON tanpa override manual permanen.
+## Goal dan owner (diperbarui 2026-12-03)
+- **Keputusan 2026-12-03 (membalik kebijakan 2026-11-17):** `Copilot + H` adalah satu-satunya saklar fitur HP.
+  - **ON:** menyalakan daemon KDE Connect (`hp kde on`) untuk sinkronisasi 2 arah (clipboard, notifikasi, kontrol media MPRIS, remote kontrol/file) lalu mencoba mirroring layar Wi-Fi (`hp wireless on`). Jika mirroring layar belum tersedia (mis. `KDE_NOT_REACHABLE` karena beda subnet atau `KDE_ADB_DISCOVERY_MISSING` saat Wireless Debugging belum mengiklankan port), KDE Connect **tetap ON** agar fitur sinkronisasi langsung bisa dipakai sambil menampilkan status mirroring dengan jelas. Menekan `Copilot + H` lagi mematikan keduanya.
+  - **OFF:** mematikan mirroring Wi-Fi (`hp wireless off`) dan daemon KDE Connect (`hp kde off`) sekaligus memasang mask XDG autostart (`~/.config/autostart/org.kde.kdeconnect.daemon.desktop`, `Hidden=true`) dan mask D-Bus activation (`~/.local/share/dbus-1/services/org.kde.kdeconnect.service`, `Exec=/usr/bin/false` + `ReloadConfig`). Pairing di `~/.config/kdeconnect` tetap tersimpan.
+- Login Openbox (`desired/host/zenbook/openbox/autostart`) dan pergantian mode PC (`desired/host/zenbook/bin/pc`) **tidak** lagi menyalakan `hp kde on` secara otomatis.
+- **Batasan D-Bus activation saat OFF:** selama mask D-Bus user terpasang, `dbus-broker` mengabaikan `/usr/share/dbus-1/services/org.kde.kdeconnect.service` dan menjalankan `/usr/bin/false`, sehingga panggilan `kdeconnect-cli` saat OFF tidak menghidupkan kembali `kdeconnectd`. Batasan: menjalankan `/usr/bin/kdeconnectd` langsung atau sistem sebelum `hp kde off` pertama kali memasang mask tetap dapat menyalakan daemon.
+- CLI manual tetap tersedia: `hp kde on|off|status`, `hp wireless ...`, `hp hub`, `hp sms`, `hp on|off` (USB).
 - **KDE pairing** dan **ADB pairing** berbeda; KDE reachable tidak mengaktifkan Android Wireless Debugging secara otomatis.
-- Jangan menggunakan endpoint ADB historical atau perangkat lain tanpa validasi KDE device ID yang sudah bound dan autentikasi ADB.
+- Jangan menggunakan endpoint ADB historical atau perangkat lain tanpa validasi KDE device ID yang sudah bound dan autentikasi ADB. Status `KDE_NOT_REACHABLE` pada jaringan berbeda (mis. host di `172.30.20.0/24` vs endpoint tersimpan `192.168.11.12`) adalah kondisi jaringan dan tidak diakali lewat kode.
 
 ## Evidence asli dari host (tidak dipalsukan)
 - Arch `kdeconnect 26.08.3-2`, `scrcpy 5.0.1-1`, `android-tools 37.0.0.p1-1`, `avahi 1:0.9rc5-2`.

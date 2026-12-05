@@ -79,7 +79,7 @@ source_packages() {
 
 apply() {
     source_packages apply
-    sudo systemctl enable --now cups.socket clamav-freshclam.service fstrim.timer
+    sudo systemctl enable --now fstrim.timer
     sudo install -Dm0755 "$SCRIPT_DIR/openbox/autostart-shared" /usr/local/libexec/arch-blueprint-openbox-shared
     if sudo test -f /var/lib/arch-blueprint/boot/current.json; then
         sudo python3 "$BOOT_RECONCILE" reconstruct
@@ -149,7 +149,7 @@ verify() {
         sudo python3 "$BOOT_RECONCILE" verify
     fi
     source_packages verify
-    for unit in cups.socket clamav-freshclam.service fstrim.timer; do
+    for unit in fstrim.timer; do
         systemctl is-enabled --quiet "$unit" || fail "standard service not enabled: $unit"
         systemctl is-active --quiet "$unit" || fail "standard service not active: $unit"
     done
