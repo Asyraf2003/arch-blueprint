@@ -358,15 +358,29 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 let act = args.get(1).map(String::as_str).unwrap_or("status");
                 match act {
                     "on" => {
-                        let _ = self
+                        let out = self
                             .runner
-                            .run("systemctl", &["--user", "start", "blueprint-mic-ai.service"]);
+                            .run("systemctl", &["--user", "start", "blueprint-mic-ai.service"])?;
+                        if !out.success() {
+                            return Err(DomainError::CommandFailed {
+                                program: "systemctl --user start blueprint-mic-ai.service".into(),
+                                code: out.status_code,
+                                stderr: out.stderr,
+                            });
+                        }
                         Ok("AI_MIC=ON\n".into())
                     }
                     "off" => {
-                        let _ = self
+                        let out = self
                             .runner
-                            .run("systemctl", &["--user", "stop", "blueprint-mic-ai.service"]);
+                            .run("systemctl", &["--user", "stop", "blueprint-mic-ai.service"])?;
+                        if !out.success() {
+                            return Err(DomainError::CommandFailed {
+                                program: "systemctl --user stop blueprint-mic-ai.service".into(),
+                                code: out.status_code,
+                                stderr: out.stderr,
+                            });
+                        }
                         Ok("AI_MIC=OFF\n".into())
                     }
                     _ => {
@@ -379,7 +393,31 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                     }
                 }
             }
-            other => Ok(format!("AI_FEATURE={other} (ready)\n")),
+            "teks" => super::captions::run_captions(&args[1..]),
+            "dikte" => super::captions::run_captions(args),
+            "kamera" | "mata" | "bingkai" => {
+                let cam = self
+                    .fs
+                    .home_dir()
+                    .ok_or_else(|| DomainError::NotFound("HOME unset".into()))?
+                    .join("bin/zenbook-camera");
+                if !cam.exists() {
+                    return Err(DomainError::NotFound("zenbook-camera not found".into()));
+                }
+                let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+                let out = self.runner.run(&cam.to_string_lossy(), &refs)?;
+                if !out.success() {
+                    return Err(DomainError::CommandFailed {
+                        program: "zenbook-camera".into(),
+                        code: out.status_code,
+                        stderr: out.stderr,
+                    });
+                }
+                Ok(out.stdout)
+            }
+            other => Err(DomainError::InvalidArgument(format!(
+                "ai: fitur tidak dikenal `{other}` (gunakan status|mic|teks|dikte|kamera|mata|bingkai)"
+            ))),
         }
     }
 
@@ -418,5 +456,9 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
 
     fn run_emoji(&self, args: &[String]) -> DomainResult<i32> {
         super::daemons::run_emoji(args)
+    }
+
+    fn run_captions(&self, args: &[String]) -> DomainResult<String> {
+        super::captions::run_captions(args)
     }
 }
