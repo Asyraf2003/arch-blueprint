@@ -1,4 +1,5 @@
 use std::env;
+use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -21,42 +22,43 @@ fn main() {
         .map(String::from)
         .collect();
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
-    let obj = out_dir.join("camera_ml.o");
-    let lib = out_dir.join("libbp_camera_ml.a");
+    let so_path = out_dir.join("libbp_camera_ml.so");
 
+    // Compile as a standalone on-demand shared library so core CLI commands and
+    // resident daemons never load OpenCV/OpenGL/LAPACK via DT_NEEDED.
     let mut compile = Command::new("g++");
     compile
-        .args(["-std=c++17", "-O2", "-fPIC", "-Wall", "-Wextra", "-c", "csrc/camera_ml.cpp", "-o"])
-        .arg(&obj)
-        .args(&cflags);
+        .args([
+            "-std=c++17",
+            "-O2",
+            "-fPIC",
+            "-shared",
+            "-Wall",
+            "-Wextra",
+            "csrc/camera_ml.cpp",
+            "-o",
+        ])
+        .arg(&so_path)
+        .args(&cflags)
+        .args([
+            "-lopencv_ximgproc",
+            "-lopencv_objdetect",
+            "-lopencv_dnn",
+            "-lopencv_geometry",
+            "-lopencv_imgproc",
+            "-lopencv_core",
+            "-ldl",
+        ]);
     let status = compile.status().expect("failed to invoke g++");
     if !status.success() {
-        panic!("g++ failed compiling csrc/camera_ml.cpp");
+        panic!("g++ failed compiling csrc/camera_ml.cpp into libbp_camera_ml.so");
     }
 
-    let ar_status = Command::new("ar")
-        .arg("crus")
-        .arg(&lib)
-        .arg(&obj)
-        .status()
-        .expect("failed to invoke ar");
-    if !ar_status.success() {
-        panic!("ar failed building libbp_camera_ml.a");
+    // Also mirror next to the target/{debug,release} binary if discoverable.
+    if let Some(profile_dir) = out_dir.ancestors().nth(3) {
+        let _ = fs::copy(&so_path, profile_dir.join("libbp_camera_ml.so"));
     }
 
     println!("cargo:rustc-cfg=has_camera_ml");
-    println!("cargo:rustc-link-search=native={}", out_dir.display());
-    println!("cargo:rustc-link-lib=static=bp_camera_ml");
-    for lib_name in [
-        "opencv_ximgproc",
-        "opencv_objdetect",
-        "opencv_dnn",
-        "opencv_geometry",
-        "opencv_imgproc",
-        "opencv_core",
-        "stdc++",
-        "dl",
-    ] {
-        println!("cargo:rustc-link-lib={lib_name}");
-    }
+    println!("cargo:rustc-env=BP_CAMERA_ML_BUILD_PATH={}", so_path.display());
 }
