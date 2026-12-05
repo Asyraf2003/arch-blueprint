@@ -180,6 +180,27 @@ pub fn install_cutover() -> DomainResult<String> {
             .map_err(|e| DomainError::Io(format!("install {}: {e}", dest_bin.display())))?;
     }
 
+    // Install on-demand camera ML shared library if built alongside or embedded from build.rs.
+    let src_so = source_exe
+        .parent()
+        .map(|p| p.join("libbp_camera_ml.so"))
+        .filter(|p| p.is_file())
+        .or_else(blueprint_adapters::native::camera::camera_ml_build_path);
+    if let Some(src_so) = src_so {
+        let dest_so = home.join(".local/lib/blueprint/libbp_camera_ml.so");
+        if let Some(parent) = dest_so.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", parent.display())))?;
+        }
+        let tmp_so = dest_so.with_file_name(".libbp_camera_ml.so.tmp");
+        fs::copy(&src_so, &tmp_so)
+            .map_err(|e| DomainError::Io(format!("copy {} -> {}: {e}", src_so.display(), tmp_so.display())))?;
+        fs::set_permissions(&tmp_so, fs::Permissions::from_mode(0o755))
+            .map_err(|e| DomainError::Io(format!("chmod {}: {e}", tmp_so.display())))?;
+        fs::rename(&tmp_so, &dest_so)
+            .map_err(|e| DomainError::Io(format!("install {}: {e}", dest_so.display())))?;
+    }
+
     let backup_path = backup_file_path(&home);
     let mut backup = load_backup(&backup_path);
     let links = managed_link_paths(&home);
