@@ -3,9 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use blueprint_domain::maintenance::{
-    detect_secret, infopc_semantically_equal, render_infopc_html,
-};
+use blueprint_domain::maintenance::{detect_secret, infopc_semantically_equal};
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{CommandRunner, FileSystem};
 
@@ -265,10 +263,9 @@ pub fn run_info_pc_full<R: CommandRunner, F: FileSystem>(
         return Ok(
             "info pc [--full | --open]\n\
              Menampilkan ringkasan inti PC di terminal dan memperbarui laporan lengkap di:\n\
-               ~/documents/infopc.md  (Markdown)\n\
-               ~/documents/infopc.html (tampilan web statis, 0 KB RAM idle, klik untuk buka di browser)\n\
-             File hanya ditulis ulang bila ada perubahan data aktual.\n\
-             --open : buka laporan web langsung di browser\n\
+               ~/documents/infopc.md (Markdown murni; hanya ditulis ulang bila ada perubahan data)\n\
+             Klik link INFO_MD atau INFO_FOLDER untuk membuka file/foldernya (bebas ke nvim, file manager, atau browser).\n\
+             --open : buka folder ~/documents lewat xdg-open\n\
              --full : cetak seluruh isi infopc.md di terminal\n"
                 .into(),
         );
@@ -578,30 +575,26 @@ pub fn run_info_pc_full<R: CommandRunner, F: FileSystem>(
 
     let docs_dir = home.join("documents");
     let md_path = docs_dir.join("infopc.md");
-    let html_path = docs_dir.join("infopc.html");
 
     let existing_md = fs::read_to_string(&md_path).ok();
-    let html_missing = !html_path.is_file();
     let needs_write = match &existing_md {
-        Some(prev) => !infopc_semantically_equal(prev, &md) || html_missing,
+        Some(prev) => !infopc_semantically_equal(prev, &md),
         None => true,
     };
 
     let report_status = if needs_write {
         atomic_write(&md_path, &md)?;
-        let html = render_infopc_html(&md, "infopc.md");
-        atomic_write(&html_path, &html)?;
         "UPDATED"
     } else {
         "UP_TO_DATE"
     };
 
-    let html_url = format!("file://{}", html_path.display());
     let md_url = format!("file://{}", md_path.display());
+    let folder_url = format!("file://{}", docs_dir.display());
 
     if open_browser {
-        let _ = Command::new("/usr/bin/brave")
-            .args(["--password-store=basic", "--new-tab", &html_url])
+        let _ = Command::new("xdg-open")
+            .arg(&docs_dir)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -610,7 +603,7 @@ pub fn run_info_pc_full<R: CommandRunner, F: FileSystem>(
 
     if show_full {
         return Ok(format!(
-            "{md}\nWEB_INFO        : {html_url}\nMD_INFO         : {md_url}\nREPORT_SYNC     : {report_status}\n"
+            "{md}\nINFO_MD         : {md_url}\nINFO_FOLDER     : {folder_url}\nREPORT_SYNC     : {report_status}\n"
         ));
     }
 
@@ -625,8 +618,8 @@ pub fn run_info_pc_full<R: CommandRunner, F: FileSystem>(
          SYSTEM_HEALTH   : failed_sys={} · failed_user={} · PC_MODE={pc_mode}\n\
          GIT_BLUEPRINT   : {git_branch}@{git_head} (dirty={git_dirty})\n\
          REPORT_SYNC     : {report_status}\n\
-         WEB_INFO        : {html_url}\n\
-         MD_INFO         : {md_url}\n",
+         INFO_MD         : {md_url}\n\
+         INFO_FOLDER     : {folder_url}\n",
         orphan_list.len(),
         failed_sys_lines.len(),
         failed_user_lines.len(),
@@ -877,7 +870,7 @@ pub fn run_update_pc_full<R: CommandRunner, F: FileSystem>(
              2) Secret-guard scan setiap file yang berubah sebelum commit.\n\
              3) Publish 1 file per commit (Asyraf + Co-authored-by Enliani) + git push.\n\
              4) Upgrade paket native (yay -Syu, skip python-dlib/cuda) + cek python-dlib CPU-only.\n\
-             5) Verifikasi layanan pasca-update & sinkronkan ~/documents/infopc.md + infopc.html.\n"
+             5) Verifikasi layanan pasca-update & sinkronkan ~/documents/infopc.md.\n"
                 .into(),
         );
     }
