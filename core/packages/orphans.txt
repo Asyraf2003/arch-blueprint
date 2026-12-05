@@ -1,1 +1,10 @@
+boost
+ccache
+libhandy
+lua54
 pamtester-debug
+python-bcc
+python-proton-vpn-api-core
+python-tabulate
+wireguard-tools
+xcb-util-xrm
