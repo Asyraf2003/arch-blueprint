@@ -203,7 +203,8 @@ fn format_single_part(part: &str) -> String {
 fn feature_label(name: &str) -> &'static str {
     match name {
         "kamera" => "Kamera AI",
-        "audio" => "Mic AI: saya + lawan bicara",
+        "audio" | "mic" => "Mic AI: saya + lawan bicara",
+        "tuning" => "Audio AI (tuning/spatial)",
         "teks" => "Teks audio",
         "wallpaper" => "Wallpaper",
         "bluetooth" => "Bluetooth",
