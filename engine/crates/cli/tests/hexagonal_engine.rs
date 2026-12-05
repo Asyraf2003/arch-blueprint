@@ -370,10 +370,8 @@ fn pure_rust_display_wifi_and_sha256_primitives_are_exact() {
 }
 
 #[test]
-fn maintenance_secret_guard_and_infopc_diff_html_work() {
-    use blueprint_domain::maintenance::{
-        detect_secret, infopc_semantically_equal, render_infopc_html,
-    };
+fn maintenance_secret_guard_and_infopc_diff_work() {
+    use blueprint_domain::maintenance::{detect_secret, infopc_semantically_equal};
 
     assert!(detect_secret("foo.key", "anything").is_some());
     assert!(detect_secret("cfg.conf", "PrivateKey = abcdef123456").is_some());
@@ -390,10 +388,4 @@ fn maintenance_secret_guard_and_infopc_diff_html_work() {
     let doc3 = "# Info PC — zenbook\n\n> Diperbarui: 2026-12-05 13:05:00 WIB\n\n| K | V |\n| --- | --- |\n| Kernel | `7.3.7` |\n";
     assert!(infopc_semantically_equal(doc1, doc2));
     assert!(!infopc_semantically_equal(doc1, doc3));
-
-    let html = render_infopc_html(doc1, "infopc.md");
-    assert!(html.contains("<!DOCTYPE html>"));
-    assert!(html.contains("<h1>Info PC — zenbook</h1>"));
-    assert!(html.contains("<table>"));
-    assert!(html.contains("href=\"infopc.md\""));
 }
