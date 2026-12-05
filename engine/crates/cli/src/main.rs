@@ -25,7 +25,7 @@ use blueprint_domain::{AdapterMode, DomainError, DomainId, DomainResult};
 
 fn build_engine() -> BlueprintEngine {
     let fs = OsFileSystem;
-    let runner = OsCommandRunner;
+    let runner = OsCommandRunner::default();
 
     let switches = Arc::new(FileSwitchConfigAdapter::new(fs));
     let logger = Arc::new(FileLogAdapter::default_user_path());
@@ -95,7 +95,7 @@ fn usage() -> &'static str {
      USAGE:\n\
        blueprint status                          Show live status of all domains\n\
        blueprint domains                         List domains, active mode, and commands\n\
-       blueprint switch <domain> <mode>          Switch adapter (native|legacy|experimental)\n\
+       blueprint switch <domain> <mode>          Switch adapter (native|experimental)\n\
        blueprint logs [N|--path]                 Show recent engine error/diagnostic logs\n\
        blueprint install                         Install Rust binary & cut over ~/bin symlinks (with backup)\n\
        blueprint verify-cutover                  Verify all managed ~/bin symlinks point to Rust blueprint\n\
@@ -205,7 +205,7 @@ fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult
             })?;
             let mode = AdapterMode::parse(mode_raw).ok_or_else(|| {
                 DomainError::InvalidArgument(format!(
-                    "unknown mode `{mode_raw}` (expected native, legacy, or experimental)"
+                    "unknown mode `{mode_raw}` (expected native or experimental)"
                 ))
             })?;
             engine.switch_mode(domain, mode)?;
