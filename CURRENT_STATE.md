@@ -1,6 +1,62 @@
 # CURRENT_STATE — Personal Arch v2
 
-## Active checkpoint — 5 December 2026 (Rust promoted to main repo root + mypc-sync & zenbook-captions migrated)
+## Active checkpoint — 5 December 2026 (100% Rust control plane + native C++ camera ML + legacy cleanup complete)
+
+DECISION (5 December 2026): completed full migration of the last remaining
+custom Blueprint worker (`zenbook-camera`) into the root Rust hexagonal engine
+with native OpenCV 5.1.0 + MediaPipe C API kernels, and purged obsolete legacy
+pilots, superseded scripts, superseded Python tests, and dead CI workflows.
+
+Completed & verified in this delivery:
+- **`zenbook-camera` migrated to Rust + native C++ ML backend**
+  (`crates/domain/src/ai.rs`, `crates/adapters/src/native/camera.rs`,
+  `crates/adapters/csrc/camera_ml.cpp`, `crates/adapters/build.rs`):
+  - Rust owns the full CLI (`zenbook-camera`, `ai kamera`, `ai bingkai`,
+    `ai mata`), `pc-mode` gating, SHA-256 verification of all 3 model assets,
+    `udevadm` unique ASUS RGB source discovery (no IR fallback), `v4l2loopback`
+    RAII lifecycle + `node.json` recovery receipt, V4L2 ioctls
+    (`VIDIOC_S_CTRL`/`VIDIOC_G_CTRL`, `CLIENT_USAGE = 0x10E00001` with
+    compile-time `size_of::<V4l2Event>() == 136` assertion), `LatestCapture`
+    `ffmpeg` pipe thread with `PR_SET_PDEATHSIG`, and private
+    `blueprint-camera` group isolation.
+  - Native C++17 kernel (`camera_ml.cpp`, compiled via zero-crate `build.rs`
+    against `opencv5` when present, graceful CI fallback when absent):
+    OpenCV 5.1.0 TFLite portrait blur + `ximgproc::guidedFilter` + halo-free
+    background blur, OpenCV 5.1.0 YuNet ONNX speed-adaptive framing, and
+    MediaPipe C API (`libmediapipe.so` loaded with `RTLD_NODELETE`,
+    `file_descriptor = -1`) 478-landmark binocular eye-contact warp.
+- **Obsolete legacy cleanup**:
+  - Deleted entire `pilot/` directory (18 historical pilot files).
+  - Deleted replaced camera & maintenance Python scripts
+    (`desired/host/zenbook/bin/zenbook-camera`, `eye_contact.py`,
+    `desired/host/zenbook/maintenance/{manage,navigation}.py`).
+  - Deleted 14 one-off historical migration scripts in `scripts/`, 16 dead
+    legacy `.github/workflows/*.yml`, and 94 superseded legacy tests in
+    `tests/`.
+  - Preserved intentionally: `bash-init.bash` (Bash shell init), `nvim-help`
+    (static manual), personal helpers (`auth`, `idn/*`, `project/school`),
+    declarative configs/models under `desired/`, and the 8 recovery/guest/
+    dev-db scripts + tests (`domain4-recovery`, `setup-guest`,
+    `setup-local-dev-db`, Vaultwarden backup/restore, hostname recovery).
+- **Verification & live Zenbook cutover**:
+  - `csrc/camera_ml.cpp`: **0 warnings** (`-Wall -Wextra`)
+  - `cargo clippy --workspace --all-targets -- -D warnings`: **0 warnings**
+  - `cargo test --workspace`: **17/17 PASS** (16 integration + 1 unit,
+    including real end-to-end OpenCV5 TFLite blur + YuNet ONNX framing +
+    MediaPipe C API eye-contact + `BGR2YUV_I420` kernel probe in `0.15s`)
+  - Release binary: `target/release/blueprint` (`2.3 MiB`, 0 external Cargo
+    crates)
+  - Live cutover: `CUTOVER_VERIFY=PASS (59/59 links -> Rust blueprint)`,
+    `zenbook-camera _verify-model` -> `CAMERA_MODEL=PASS`, resident services
+    (`blueprint-copilot`, `blueprint-lock`, `drive-sync-watch`) all `active`;
+    temporary `cutover-backup.tsv` removed.
+- **Next valid goal**:
+  - Fresh Arch reconstruction proof (`#393`) directly from `main` using the
+    root Rust `blueprint` control plane.
+
+---
+
+## Previous checkpoint — 5 December 2026 (Rust promoted to main repo root + mypc-sync & zenbook-captions migrated)
 
 DECISION (5 December 2026): operator promoted Rust from sidecar `engine/` to
 the **primary root workspace** of `Asyraf2003/arch-blueprint` (`main` branch,
