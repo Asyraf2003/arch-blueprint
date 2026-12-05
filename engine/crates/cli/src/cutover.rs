@@ -30,11 +30,13 @@ pub const HOME_BIN_LINKS: &[&str] = &[
     "baca",
     "fokus",
     "kbd",
+    "zenbook-kbd-osd-watch",
     "wifi",
     "bt",
     "vpn",
     "hotspot",
     "secure-launch",
+    "zenbook-lock",
     "ai-launcher",
     "app-lifecycle",
     "pc",
@@ -42,6 +44,9 @@ pub const HOME_BIN_LINKS: &[&str] = &[
     "ai",
     "ocr",
     "zenbook-shortcut",
+    "copilot-mode-watch",
+    "emoji-sticky",
+    "emoji-picker",
     "maria",
     "sai",
     "ds",
@@ -52,6 +57,7 @@ pub const HOME_BIN_LINKS: &[&str] = &[
     "clean",
     "clean-pc",
     "ram-audit",
+    "laptop-hardware-snapshot",
     "hp",
     "hp-kde",
     "hp-wireless",
@@ -60,7 +66,12 @@ pub const HOME_BIN_LINKS: &[&str] = &[
     "terima",
 ];
 
-pub const LOCAL_BIN_LINKS: &[&str] = &["ds", "secure-launch"];
+pub const LOCAL_BIN_LINKS: &[&str] = &[
+    "ds",
+    "secure-launch",
+    "openbox-session-start",
+    "mypc-watch",
+];
 
 fn home_dir() -> DomainResult<PathBuf> {
     env::var_os("HOME")
