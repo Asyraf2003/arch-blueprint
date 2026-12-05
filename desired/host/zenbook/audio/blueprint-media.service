@@ -1,0 +1,15 @@
+[Unit]
+Description=Arch Blueprint Smart Rust Media Engine (Audio/Mic/Spatial/Context)
+After=pipewire.service pipewire-pulse.service wireplumber.service
+Wants=pipewire.service pipewire-pulse.service wireplumber.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/blueprint media daemon
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target
