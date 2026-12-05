@@ -321,7 +321,7 @@ impl<R: CommandRunner, F: FileSystem> MaintenancePort for NativeOpsSystem<R, F> 
                 }
             }
         }
-        slices.sort_by(|a, b| b.2.cmp(&a.2));
+        slices.sort_by_key(|a| std::cmp::Reverse(a.2));
         let mut out = String::from("RAM AUDIT (PSS decimal)\n");
         for (name, count, bytes) in slices.iter().take(20) {
             out.push_str(&format!(
