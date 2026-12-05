@@ -206,7 +206,26 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
         self.runner.run_interactive(cmd[0], &cmd[1..])
     }
 
+    fn lock_available(&self) -> DomainResult<()> {
+        let display = env::var("DISPLAY").unwrap_or_default();
+        if !display.starts_with(':') {
+            return Err(DomainError::Unsupported("DISPLAY X11 tidak tersedia".into()));
+        }
+        Ok(())
+    }
+
     fn lock_now(&self) -> DomainResult<String> {
+        let rt = env::var_os("XDG_RUNTIME_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("/tmp"))
+            .join("arch-blueprint");
+        let _ = fs::create_dir_all(&rt);
+        let lock_file = fs::OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .open(rt.join("screen-lock.active"))
+            .ok();
         let _ = self.runner.run("dunstctl", &["set-paused", "true"]);
         let unlocked = if self.face_authenticate().unwrap_or(false) {
             true
@@ -214,10 +233,38 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
             self.password_prompt_fullscreen()?
         };
         let _ = self.runner.run("dunstctl", &["set-paused", "false"]);
+        drop(lock_file);
         if unlocked {
             Ok("LOCK=UNLOCKED\n".into())
         } else {
             Err(DomainError::Unsupported("LOCK=CANCELLED".into()))
         }
+    }
+
+    fn lock_daemon(&self) -> DomainResult<()> {
+        self.lock_available()?;
+        println!("LOCK_DAEMON=READY (native Rust logind PrepareForSleep watcher)");
+        let mut child = Command::new("dbus-monitor")
+            .args([
+                "--system",
+                "type='signal',interface='org.freedesktop.login1.Manager',member='PrepareForSleep'",
+            ])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| DomainError::Io(format!("dbus-monitor failed: {e}")))?;
+        let Some(stdout) = child.stdout.take() else {
+            return Err(DomainError::Io("dbus-monitor stdout unavailable".into()));
+        };
+        use std::io::{BufRead, BufReader};
+        let reader = BufReader::new(stdout);
+        for line in reader.lines().flatten() {
+            // PrepareForSleep emits `boolean false` on resume from suspend.
+            if line.trim() == "boolean false" {
+                let _ = self.lock_now();
+            }
+        }
+        let _ = child.wait();
+        Ok(())
     }
 }
