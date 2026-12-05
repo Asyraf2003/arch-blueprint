@@ -164,6 +164,18 @@ impl DomainAdapter for NativeNetworkAdapter {
             "bt" => self.run_bt(&invocation.args),
             "wifi" => self.run_wifi(&invocation.args),
             "hotspot" => self.run_hotspot(&invocation.args),
+            "wifi-smart" => Ok(CommandOutput::ok(
+                self.net.run_wifi_smart(&invocation.args)?,
+            )),
+            "wifi-portal" => Ok(CommandOutput::ok(
+                self.net.run_wifi_portal_worker(&invocation.args)?,
+            )),
+            "auto-portal" => Ok(CommandOutput::from_code(
+                self.net.run_auto_portal(&invocation.args)?,
+            )),
+            "taskfirst" => Ok(CommandOutput::ok(
+                self.net.run_taskfirst(&invocation.args)?,
+            )),
             other => Err(DomainError::NotFound(format!(
                 "network: unknown command `{other}`"
             ))),
