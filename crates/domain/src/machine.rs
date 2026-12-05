@@ -63,7 +63,7 @@ impl DomainId {
             "security" | "zenbook-lock" | "secure-launch" | "boot" => Some(Self::Security),
             "ai" | "pc" | "pc-health" | "ai-launcher" | "app-lifecycle" | "ocr"
             | "zenbook-shortcut" | "copilot-mode-watch" | "emoji-sticky" | "emoji-picker"
-            | "zenbook-captions" => {
+            | "zenbook-captions" | "zenbook-camera" => {
                 Some(Self::Ai)
             }
             "phone" | "hp" | "hp-kde" | "hp-wireless" | "cast" | "kirim" | "terima" => {
@@ -108,6 +108,7 @@ impl DomainId {
                 "emoji-sticky",
                 "emoji-picker",
                 "zenbook-captions",
+                "zenbook-camera",
             ],
             Self::Phone => &["hp", "hp-kde", "hp-wireless", "cast", "kirim", "terima"],
             Self::Sync => &["ds", "mypc-watch", "mypc-sync"],
