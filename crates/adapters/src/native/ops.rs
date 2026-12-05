@@ -117,6 +117,10 @@ impl<R: CommandRunner, F: FileSystem> DevPort for NativeOpsSystem<R, F> {
     fn git_push(&self) -> DomainResult<i32> {
         self.runner.run_interactive("git", &["push"])
     }
+
+    fn run_dev_db(&self, args: &[String]) -> DomainResult<String> {
+        super::system_ops::run_dev_db(&self.runner, self.repo_root.as_deref(), args)
+    }
 }
 
 impl<R: CommandRunner, F: FileSystem> SyncPort for NativeOpsSystem<R, F> {
@@ -192,6 +196,14 @@ impl<R: CommandRunner, F: FileSystem> SyncPort for NativeOpsSystem<R, F> {
 
     fn run_mypc_sync(&self, args: &[String]) -> DomainResult<String> {
         super::mypc_sync::run_mypc_sync(args)
+    }
+
+    fn run_vaultwarden_backup(&self, args: &[String]) -> DomainResult<String> {
+        super::vaultwarden::run_vaultwarden_backup(&self.runner, args)
+    }
+
+    fn run_domain4(&self, args: &[String]) -> DomainResult<String> {
+        super::vaultwarden::run_domain4(&self.runner, args)
     }
 }
 
@@ -366,6 +378,14 @@ impl<R: CommandRunner, F: FileSystem> MaintenancePort for NativeOpsSystem<R, F> 
 
     fn run_hardware_snapshot(&self, args: &[String]) -> DomainResult<String> {
         super::daemons::run_hardware_snapshot(args)
+    }
+
+    fn run_recovery(&self, args: &[String]) -> DomainResult<String> {
+        super::system_ops::run_recovery(&self.runner, self.repo_root.as_deref(), args)
+    }
+
+    fn run_hostname(&self, args: &[String]) -> DomainResult<String> {
+        super::system_ops::run_hostname(&self.runner, args)
     }
 }
 
@@ -606,5 +626,9 @@ impl<R: CommandRunner, F: FileSystem> GuestPort for NativeOpsSystem<R, F> {
             if snap.pam_gate_present { "CONFIGURED" } else { "ABSENT" },
             if snap.policy_present { "READY" } else { "MISSING" }
         ))
+    }
+
+    fn run_guest_session(&self, args: &[String]) -> DomainResult<String> {
+        super::system_ops::run_guest_session(&self.runner, args)
     }
 }
