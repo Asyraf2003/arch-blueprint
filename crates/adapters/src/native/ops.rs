@@ -189,6 +189,10 @@ impl<R: CommandRunner, F: FileSystem> SyncPort for NativeOpsSystem<R, F> {
     fn run_mypc_watch(&self) -> DomainResult<i32> {
         super::daemons::run_mypc_watch()
     }
+
+    fn run_mypc_sync(&self, args: &[String]) -> DomainResult<String> {
+        super::mypc_sync::run_mypc_sync(args)
+    }
 }
 
 impl<R: CommandRunner, F: FileSystem> MaintenancePort for NativeOpsSystem<R, F> {
