@@ -8,7 +8,6 @@ use blueprint_ports::{CommandInvocation, CommandOutput, DomainAdapter, LogPort, 
 
 struct DomainSlot {
     native: Option<Arc<dyn DomainAdapter>>,
-    legacy: Option<Arc<dyn DomainAdapter>>,
     experimental: Option<Arc<dyn DomainAdapter>>,
 }
 
@@ -16,7 +15,6 @@ impl DomainSlot {
     fn new() -> Self {
         Self {
             native: None,
-            legacy: None,
             experimental: None,
         }
     }
@@ -24,7 +22,6 @@ impl DomainSlot {
     fn get(&self, mode: AdapterMode) -> Option<&Arc<dyn DomainAdapter>> {
         match mode {
             AdapterMode::Native => self.native.as_ref(),
-            AdapterMode::Legacy => self.legacy.as_ref(),
             AdapterMode::Experimental => self.experimental.as_ref(),
         }
     }
@@ -63,7 +60,6 @@ impl BlueprintEngine {
         let slot = self.slots.entry(domain).or_insert_with(DomainSlot::new);
         match mode {
             AdapterMode::Native => slot.native = Some(adapter),
-            AdapterMode::Legacy => slot.legacy = Some(adapter),
             AdapterMode::Experimental => slot.experimental = Some(adapter),
         }
     }
@@ -77,7 +73,7 @@ impl BlueprintEngine {
         if slot.and_then(|s| s.native.as_ref()).is_some() {
             Ok(AdapterMode::Native)
         } else {
-            Ok(AdapterMode::Legacy)
+            Ok(AdapterMode::Experimental)
         }
     }
 
