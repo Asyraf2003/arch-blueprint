@@ -1,6 +1,65 @@
 # CURRENT_STATE — Personal Arch v2
 
-## Active checkpoint — 5 December 2026 (Rust Hexagonal Engine priority shift)
+## Active checkpoint — 5 December 2026 (Rust promoted to main repo root + mypc-sync & zenbook-captions migrated)
+
+DECISION (5 December 2026): operator promoted Rust from sidecar `engine/` to
+the **primary root workspace** of `Asyraf2003/arch-blueprint` (`main` branch,
+local checkout cleanly on `main`) and directed full migration of remaining
+custom Python automation into Rust (`mypc-sync`, `zenbook-captions`, then
+`zenbook-camera`) while keeping Bash shell init (`bash-init.bash`), static
+manual (`nvim-help`), and native Linux applications intact.
+
+Completed & verified in this delivery:
+- **Rust promoted to repo root**: moved Cargo workspace out of `engine/` to
+  root `Cargo.toml`, `Cargo.lock`, and `crates/{domain,ports,adapters,app,cli}`
+  (`rust 1.100.1`, `0` external Cargo dependencies, offline compilable).
+  Updated `discover_repo_root()` (`Cargo.toml` + `crates/cli/Cargo.toml`),
+  `.gitignore` (`/target/`), Rust-first `README.md`, and added
+  `.github/workflows/rust.yml` (`cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test --workspace`, `cargo build --release`).
+- **Legacy CLI/daemon duplicates removed**: deleted 55 already-replaced legacy
+  Bash/Python scripts (`51` in `desired/host/zenbook/bin/*` + `mypc-watch` +
+  `openbox-session-start` + `mypc-sync` + `zenbook-captions`), preserving
+  `bash-init.bash`, `nvim-help`, personal project helpers (`auth`, `idn/*`,
+  `project/school`), and `zenbook-camera` pending its ML backend migration.
+- **`mypc-sync` migrated to pure Rust** (`crates/domain/src/sync.rs`,
+  `crates/adapters/src/native/mypc_sync.rs`, `crates/adapters/src/native/json.rs`):
+  full 7-folder Google Drive asymmetric sync policy (PC new upload, Drive new
+  download, PC delete tombstone `(0,5)`, Drive delete archive to
+  `~/.history/mypc` + local delete `(0,0)`, simultaneous edit `.conflictN`
+  preservation), legacy `.path1.lst`/`.path2.lst` upgrade support, atomic
+  `0o600` `snapshot.json`, `rclone.conf` INI validation, `FileLockGuard`
+  single-instance locking, and direct in-process `watch_paths` inside
+  `mypc-watch` (zero Python subprocess).
+- **`zenbook-captions` migrated to pure Rust** (`crates/domain/src/ai.rs`,
+  `crates/adapters/src/native/captions.rs`): live playback captions (`ai teks`),
+  8s clipboard dictation (`ai dikte on`), and Win+H toggle voice typing
+  (`ai dikte toggle`/`off`) using native PipeWire (`pw-dump`/`pw-record`),
+  RAII `libfvad.so.0` WebRTC VAD via `DlLib`, `whisper-cli` with pure-Rust
+  RIFF/WAVE encoding, native `libgtk-3.so.0` floating overlay via `DlLib`, and
+  `libX11.so.6` Escape grab; also wired `ai teks`/`ai dikte`/`ai kamera` and
+  fixed `ai voice|mic` false-success in `crates/adapters/src/native/ai.rs`.
+- **Verification & live Zenbook cutover**:
+  - `cargo clippy --workspace --all-targets -- -D warnings`: **0 warnings**
+  - `cargo test --workspace`: **16/16 PASS** (15 integration + 1 cutover unit,
+    including `mypc-sync` asymmetric policy/snapshot round-trip and live
+    `libfvad.so.0` FFI parity tests)
+  - Release binary: `target/release/blueprint` (`2.1 MiB`, 0 external deps)
+  - Live cutover: `CUTOVER_VERIFY=PASS (58/58 links -> Rust blueprint)`
+    including `~/.local/bin/mypc-sync` and `~/bin/zenbook-captions`;
+    `blueprint-copilot.service`, `blueprint-lock.service`,
+    `drive-sync-watch.service` all `active`; temporary `cutover-backup.tsv`
+    removed.
+- **Remaining migration queue**:
+  1. `zenbook-camera` (Rust broker/V4L2/v4l2loopback + native OpenCV/ML backend
+     preserving blur, YuNet framing, and MediaPipe eye-contact parity)
+  2. Final legacy repository cleanup (`pilot/`, superseded `scripts/` and
+     superseded Python `tests/`/`.github/workflows/`)
+  3. Fresh Arch reconstruction proof (`#393`) using root Rust `blueprint`.
+
+---
+
+## Previous checkpoint — 5 December 2026 (Rust Hexagonal Engine priority shift)
 
 DECISION (5 December 2026): operator shifted active priority to building a
 side-by-side full-Rust Hexagonal Architecture engine inside one dedicated folder
