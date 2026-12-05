@@ -392,7 +392,7 @@ fn maintenance_secret_guard_and_infopc_diff_work() {
     let doc_url = format!("url = {}://{}:{}@example.com/repo", "https", "user", "pass");
     assert!(detect_secret("cfg.conf", &doc_url).is_none());
     assert!(detect_secret("cfg.conf", "password = $MY_VAR").is_none());
-    assert!(detect_secret("engine/crates/domain/src/maintenance.rs", "password = \"literal\"").is_none());
+    assert!(detect_secret("crates/domain/src/maintenance.rs", "password = \"literal\"").is_none());
 
     let doc1 = "# Info PC — zenbook\n\n> Diperbarui: 2026-12-05 13:00:00 WIB\n\n| K | V |\n| --- | --- |\n| Kernel | `7.3.6` |\n";
     let doc2 = "# Info PC — zenbook\n\n> Diperbarui: 2026-12-05 13:05:00 WIB\n\n| K | V |\n| --- | --- |\n| Kernel | `7.3.6` |\n";
@@ -645,4 +645,166 @@ fn dllib_null_checks_missing_symbols_and_command_runner_enforces_timeout() {
         "timeout must kill subprocess promptly"
     );
     assert!(res.unwrap_err().to_string().contains("timed out"));
+}
+
+#[test]
+fn mypc_sync_asymmetric_policy_parsers_and_snapshot_roundtrip_have_parity() {
+    use blueprint_adapters::native::mypc_sync::{
+        load_snapshot, local_path, save_snapshot, watch_paths,
+    };
+    use blueprint_domain::sync::{
+        canonical_bisync_path, codex_generated, conflict_name, format_utc_stamp_from_unix,
+        parse_bisync_listing, parse_mypc_args, parse_rclone_ini_section, parse_rclone_rfc3339,
+        plan_mypc_actions, MypcAction, SyncEntry, MYPC_ROOT_ID,
+    };
+    use std::collections::{BTreeMap, BTreeSet};
+
+    // CLI arg parsing parity
+    assert_eq!(parse_mypc_args(&["run".into()]).unwrap(), MypcAction::Run);
+    assert_eq!(
+        parse_mypc_args(&["recover".into(), "documents".into()]).unwrap(),
+        MypcAction::Recover("documents".into())
+    );
+    assert!(parse_mypc_args(&["recover".into()]).is_err());
+    assert!(parse_mypc_args(&["run".into(), "documents".into()]).is_err());
+
+    // Asymmetric 5-rule sync planner
+    let e = |size, mtime| SyncEntry { size, mtime };
+    let mut local = BTreeMap::new();
+    let mut drive = BTreeMap::new();
+    let mut prev_l = BTreeMap::new();
+    let mut prev_d = BTreeMap::new();
+    let mut prev_del = BTreeMap::new();
+
+    // 1. New on PC -> upload
+    local.insert("new_pc.txt".into(), e(10, 100.0));
+    // 2. New on Drive -> download
+    drive.insert("new_drive.txt".into(), e(20, 100.0));
+    // 3. Deleted on PC -> keep on Drive via tombstone (0, 5)
+    prev_l.insert("del_pc.txt".into(), e(30, 100.0));
+    prev_d.insert("del_pc.txt".into(), e(30, 100.0));
+    drive.insert("del_pc.txt".into(), e(30, 100.0));
+    // 3b. Previously tombstoned & unchanged on Drive -> stays tombstoned (NOT re-downloaded)
+    prev_del.insert("tomb_same.txt".into(), e(40, 100.0));
+    drive.insert("tomb_same.txt".into(), e(40, 100.0));
+    // 3c. Previously tombstoned & updated on Drive -> re-downloaded
+    prev_del.insert("tomb_updated.txt".into(), e(40, 100.0));
+    drive.insert("tomb_updated.txt".into(), e(45, 200.0));
+    // 4. Deleted on Drive -> archive local & delete locally (0, 0)
+    prev_l.insert("del_drive.txt".into(), e(50, 100.0));
+    prev_d.insert("del_drive.txt".into(), e(50, 100.0));
+    local.insert("del_drive.txt".into(), e(50, 100.0));
+    // 5. Simultaneous conflict where local is newer -> preserve Drive loser & upload local
+    prev_l.insert("conf.md".into(), e(10, 100.0));
+    prev_d.insert("conf.md".into(), e(10, 100.0));
+    local.insert("conf.md".into(), e(12, 300.0));
+    drive.insert("conf.md".into(), e(15, 250.0));
+
+    let plan = plan_mypc_actions(&local, &drive, &prev_l, &prev_d, &prev_del);
+    assert_eq!(plan.uploads, vec!["conf.md", "new_pc.txt"]);
+    assert_eq!(plan.downloads, vec!["new_drive.txt", "tomb_updated.txt"]);
+    assert_eq!(plan.local_deletes, vec!["del_drive.txt"]);
+    assert_eq!(plan.archive_local, vec!["del_drive.txt"]);
+    assert_eq!(plan.archive_drive, vec!["conf.md"]);
+    assert_eq!(
+        plan.conflicts_drive_loser,
+        vec![("conf.md".into(), "conf.conflict1.md".into())]
+    );
+    assert!(plan.new_deleted.contains_key("del_pc.txt"));
+    assert!(plan.new_deleted.contains_key("tomb_same.txt"));
+    assert!(!plan.new_deleted.contains_key("tomb_updated.txt"));
+
+    // Codex exclusion, conflict numbering, canonical path, RFC3339, INI, bisync listing
+    assert!(codex_generated("documents", "Codex/a/b/work/file.txt"));
+    assert!(!codex_generated("media", "Codex/a/b/work/file.txt"));
+    let existing = BTreeSet::from(["dir/a.conflict1.txt".to_string()]);
+    assert_eq!(conflict_name("dir/a.txt", &existing), "dir/a.conflict2.txt");
+    assert_eq!(canonical_bisync_path("/home/asyraf/media/"), "home_asyraf_media");
+
+    let t_utc = parse_rclone_rfc3339("2026-12-05T07:00:00.123456789Z").unwrap();
+    let t_wib = parse_rclone_rfc3339("2026-12-05T14:00:00.123456789+07:00").unwrap();
+    assert!((t_utc - t_wib).abs() < 0.001);
+    assert_eq!(format_utc_stamp_from_unix(0, 42), "19700101T000000.000042Z");
+
+    let ini = format!("[MYPC]\ntype = drive\nroot_folder_id = {MYPC_ROOT_ID}\ntoken = {{\"a\":1}}\n");
+    let sec = parse_rclone_ini_section(&ini, "MYPC").unwrap().unwrap();
+    assert_eq!(sec.get("type").map(String::as_str), Some("drive"));
+
+    let listing = "# bisync listing v1 2026-12-05\n- 123 - - 2026-12-05T07:00:00Z \"sub/note.txt\"\n- -1 - - - \"dir\"\n";
+    let parsed_lst = parse_bisync_listing(listing).unwrap();
+    assert_eq!(parsed_lst.len(), 1);
+    assert_eq!(parsed_lst["sub/note.txt"].size, 123);
+
+    // Tempdir local_path, watch_paths deduplication, and atomic snapshot round-trip
+    let tmp = std::env::temp_dir().join(format!("blueprint-mypc-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(tmp.join("media/music")).unwrap();
+    std::fs::create_dir_all(tmp.join("documents/templates")).unwrap();
+    assert_eq!(local_path(&tmp, "music").unwrap(), tmp.join("media/music"));
+    let watched = watch_paths(&tmp).unwrap();
+    assert!(watched.contains(&tmp.join("media")));
+    assert!(!watched.contains(&tmp.join("media/music")));
+    assert!(watched.contains(&tmp.join("documents")));
+    assert!(!watched.contains(&tmp.join("documents/templates")));
+
+    // Dual-location conflict guard
+    std::fs::create_dir_all(tmp.join("music")).unwrap();
+    assert!(local_path(&tmp, "music").is_err());
+
+    let pair_state = tmp.join("state/media");
+    std::fs::create_dir_all(&pair_state).unwrap();
+    save_snapshot(&pair_state, "media", &local, &drive, &plan.new_deleted).unwrap();
+    let loaded = load_snapshot(&pair_state, "media").unwrap().unwrap();
+    assert_eq!(loaded.local.len(), local.len());
+    assert_eq!(loaded.drive.len(), drive.len());
+    assert_eq!(loaded.local_deleted.len(), plan.new_deleted.len());
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn captions_domain_wav_base64_and_native_libfvad_vad_have_parity() {
+    use blueprint_adapters::native::captions::{has_speech, VoiceActivity};
+    use blueprint_domain::ai::{
+        base64_encode, build_wav_pcm16_mono, is_blocked_dictation_wm_class, is_terminal_wm_class,
+        normalize_whisper_text, parse_captions_args, pcm16_is_audible, whisper_cli_args,
+        CaptionsAction, CAPTIONS_RATE,
+    };
+
+    assert_eq!(parse_captions_args(&[]).unwrap(), CaptionsAction::Status);
+    assert_eq!(
+        parse_captions_args(&["on".into(), "en".into()]).unwrap(),
+        CaptionsAction::On { translate: true }
+    );
+    assert_eq!(
+        parse_captions_args(&["dikte".into(), "toggle".into()]).unwrap(),
+        CaptionsAction::DictateToggle
+    );
+    assert!(parse_captions_args(&["dikte".into(), "bogus".into()]).is_err());
+
+    let silence = vec![0u8; 320 * 25];
+    assert!(!pcm16_is_audible(&silence));
+    let loud: Vec<u8> = (0..160)
+        .flat_map(|_| 4000i16.to_le_bytes())
+        .collect();
+    assert!(pcm16_is_audible(&loud));
+
+    let wav = build_wav_pcm16_mono(CAPTIONS_RATE, &loud);
+    assert_eq!(&wav[0..4], b"RIFF");
+    assert_eq!(&wav[8..12], b"WAVE");
+    assert_eq!(&wav[36..40], b"data");
+    assert_eq!(wav.len(), 44 + loud.len());
+
+    assert_eq!(base64_encode(b"hello world"), "aGVsbG8gd29ybGQ=");
+    assert!(is_blocked_dictation_wm_class("keepassxc"));
+    assert!(!is_blocked_dictation_wm_class("alacritty"));
+    assert!(is_terminal_wm_class("alacritty"));
+    assert_eq!(normalize_whisper_text("  halo   dunia\n"), "halo dunia");
+    assert!(whisper_cli_args("/m.bin", true).contains(&"-tr".to_string()));
+    assert!(!whisper_cli_args("/m.bin", false).contains(&"-tr".to_string()));
+
+    // Native libfvad.so.0 RAII FFI check (when installed on host)
+    if let Ok(vad) = VoiceActivity::new(CAPTIONS_RATE, 2) {
+        assert!(!vad.process_frame_10ms(&[0u8; 320]).unwrap());
+        assert!(!has_speech(&silence).unwrap());
+    }
 }
