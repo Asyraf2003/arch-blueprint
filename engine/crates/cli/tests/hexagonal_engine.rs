@@ -9,28 +9,31 @@ use blueprint_domain::helpme::{build_shortcuts, format_key_label, HelpmeArea};
 use blueprint_domain::{AdapterMode, DomainId, DomainResult, DomainStatus};
 use blueprint_ports::{CommandInvocation, CommandOutput, DomainAdapter, OpenboxSnapshot};
 
-struct DummyLegacyAdapter(DomainId);
+struct DummyExperimentalAdapter(DomainId);
 
-impl DomainAdapter for DummyLegacyAdapter {
+impl DomainAdapter for DummyExperimentalAdapter {
     fn domain(&self) -> DomainId {
         self.0
     }
 
     fn mode(&self) -> AdapterMode {
-        AdapterMode::Legacy
+        AdapterMode::Experimental
     }
 
     fn status(&self) -> DomainResult<DomainStatus> {
         Ok(DomainStatus {
             domain: self.0,
-            mode: AdapterMode::Legacy,
+            mode: AdapterMode::Experimental,
             healthy: true,
-            summary: "dummy legacy".into(),
+            summary: "dummy experimental".into(),
         })
     }
 
     fn execute(&self, invocation: &CommandInvocation) -> DomainResult<CommandOutput> {
-        Ok(CommandOutput::ok(format!("legacy:{}", invocation.command)))
+        Ok(CommandOutput::ok(format!(
+            "experimental:{}",
+            invocation.command
+        )))
     }
 }
 
@@ -89,7 +92,7 @@ fn hexagonal_router_switches_and_rolls_back_safely() {
     let mut engine = BlueprintEngine::new(switches, logger);
 
     for &domain in DomainId::ALL {
-        engine.register(Arc::new(DummyLegacyAdapter(domain)));
+        engine.register(Arc::new(DummyExperimentalAdapter(domain)));
     }
     let openbox = Arc::new(InMemoryOpenboxAdapter::new(OpenboxSnapshot {
         home_dir: "/home/asyraf".into(),
@@ -105,9 +108,12 @@ fn hexagonal_router_switches_and_rolls_back_safely() {
 
     // Helpme defaults to native because a native adapter is registered.
     assert_eq!(engine.active_mode(DomainId::Helpme).unwrap(), AdapterMode::Native);
-    // Power defaults to legacy because native is not yet registered.
-    assert_eq!(engine.active_mode(DomainId::Power).unwrap(), AdapterMode::Legacy);
-    // Switching an unported domain to native is rejected safely and logged.
+    // Power defaults to experimental because native is not registered in this test fixture.
+    assert_eq!(
+        engine.active_mode(DomainId::Power).unwrap(),
+        AdapterMode::Experimental
+    );
+    // Switching an unregistered native domain is rejected safely and logged.
     assert!(engine.switch_mode(DomainId::Power, AdapterMode::Native).is_err());
     // Unknown command dispatch fails and is captured in structured error log.
     assert!(engine.dispatch("nonexistent-cmd", vec![]).is_err());
@@ -115,11 +121,16 @@ fn hexagonal_router_switches_and_rolls_back_safely() {
     assert!(logs.iter().any(|l| l.contains("[WARN] [power/switch]")));
     assert!(logs.iter().any(|l| l.contains("[ERROR] [router/nonexistent-cmd]")));
 
-    // Helpme can roll back to legacy and switch back to native cleanly.
-    engine.switch_mode(DomainId::Helpme, AdapterMode::Legacy).unwrap();
-    assert_eq!(engine.active_mode(DomainId::Helpme).unwrap(), AdapterMode::Legacy);
+    // Helpme can switch to experimental and roll back to native cleanly.
+    engine
+        .switch_mode(DomainId::Helpme, AdapterMode::Experimental)
+        .unwrap();
+    assert_eq!(
+        engine.active_mode(DomainId::Helpme).unwrap(),
+        AdapterMode::Experimental
+    );
     let out = engine.dispatch("helpme", vec![]).unwrap();
-    assert_eq!(out.stdout, "legacy:helpme");
+    assert_eq!(out.stdout, "experimental:helpme");
     engine.switch_mode(DomainId::Helpme, AdapterMode::Native).unwrap();
     let out = engine.dispatch("helpme", vec!["commands".into()]).unwrap();
     assert!(out.stdout.contains("BUKA PANDUAN"));
@@ -388,4 +399,250 @@ fn maintenance_secret_guard_and_infopc_diff_work() {
     let doc3 = "# Info PC — zenbook\n\n> Diperbarui: 2026-12-05 13:05:00 WIB\n\n| K | V |\n| --- | --- |\n| Kernel | `7.3.7` |\n";
     assert!(infopc_semantically_equal(doc1, doc2));
     assert!(!infopc_semantically_equal(doc1, doc3));
+}
+
+// --- Failure-injection tests for hardened native adapters & runtime safety ---
+
+type MockRunHandler =
+    Box<dyn Fn(&str, &[&str]) -> DomainResult<blueprint_ports::ProcessOutput> + Send + Sync>;
+
+struct MockRunner {
+    handler: MockRunHandler,
+}
+
+impl blueprint_ports::CommandRunner for MockRunner {
+    fn run(&self, program: &str, args: &[&str]) -> DomainResult<blueprint_ports::ProcessOutput> {
+        (self.handler)(program, args)
+    }
+
+    fn run_interactive(&self, _program: &str, _args: &[&str]) -> DomainResult<i32> {
+        Ok(0)
+    }
+}
+
+#[test]
+fn audio_adapter_rejects_false_success_on_mic_ai_and_mute_sync_failures() {
+    use blueprint_adapters::native::audio::NativeWirePlumberAudio;
+    use blueprint_app::NativeAudioAdapter;
+    use blueprint_domain::audio::MicAiMode;
+    use blueprint_ports::{AudioPort, ProcessOutput};
+
+    // Case 1: systemctl start fails -> MicAiMode::On must return Err, not MIC_AI=ON.
+    let fail_start = NativeWirePlumberAudio::new(MockRunner {
+        handler: Box::new(|prog, args| {
+            if prog == "systemctl" && args.contains(&"start") {
+                Ok(ProcessOutput {
+                    status_code: Some(1),
+                    stdout: String::new(),
+                    stderr: "unit not found".into(),
+                })
+            } else {
+                Ok(ProcessOutput {
+                    status_code: Some(0),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                })
+            }
+        }),
+    });
+    assert!(fail_start.set_mic_ai(MicAiMode::On).is_err());
+
+    // Case 2: systemctl start returns 0 but is-active reports failed -> must return Err.
+    let fail_active = NativeWirePlumberAudio::new(MockRunner {
+        handler: Box::new(|prog, args| {
+            if prog == "systemctl" && args.contains(&"is-active") {
+                Ok(ProcessOutput {
+                    status_code: Some(3),
+                    stdout: "failed\n".into(),
+                    stderr: String::new(),
+                })
+            } else {
+                Ok(ProcessOutput {
+                    status_code: Some(0),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                })
+            }
+        }),
+    });
+    assert!(fail_active.set_mic_ai(MicAiMode::On).is_err());
+
+    // Case 3: pactl mute sync fails when blueprint_mic_ai is present -> mic mute must fail.
+    let fail_mute_sync = Arc::new(NativeWirePlumberAudio::new(MockRunner {
+        handler: Box::new(|prog, args| match (prog, args) {
+            ("wpctl", _) => Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout: "Volume: 0.50 [MUTED]\n".into(),
+                stderr: String::new(),
+            }),
+            ("pactl", ["list", "short", "sources"]) => Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout: "42\tblueprint_mic_ai\tPipeWire\n".into(),
+                stderr: String::new(),
+            }),
+            ("pactl", ["set-source-mute", ..]) => Ok(ProcessOutput {
+                status_code: Some(1),
+                stdout: String::new(),
+                stderr: "connection refused".into(),
+            }),
+            _ => Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+            }),
+        }),
+    }));
+    assert!(fail_mute_sync.sync_ai_mic_mute(true).is_err());
+    let adapter = NativeAudioAdapter::new(fail_mute_sync);
+    let err = adapter
+        .execute(&CommandInvocation {
+            command: "mic".into(),
+            args: vec!["mute".into()],
+        })
+        .unwrap_err();
+    assert!(err.to_string().contains("pactl set-source-mute"));
+}
+
+#[test]
+fn network_adapter_rejects_bt_power_off_when_all_backends_fail() {
+    use blueprint_adapters::native::network::NativeNetworkManager;
+    use blueprint_adapters::native::system::OsFileSystem;
+    use blueprint_ports::{NetworkPort, ProcessOutput};
+
+    let failing = NativeNetworkManager::new(
+        MockRunner {
+            handler: Box::new(|prog, _| {
+                if prog == "id" {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "asyraf\n".into(),
+                        stderr: String::new(),
+                    })
+                } else {
+                    Ok(ProcessOutput {
+                        status_code: Some(1),
+                        stdout: String::new(),
+                        stderr: "controller unavailable".into(),
+                    })
+                }
+            }),
+        },
+        OsFileSystem,
+    );
+    assert!(failing.bt_power_off().is_err());
+}
+
+#[test]
+fn power_service_verifies_and_reports_thermal_rollback_status() {
+    use blueprint_app::NativePowerAdapter;
+    use blueprint_domain::power::{EppLevel, IdlePolicy, ThermalProfile, VramPreset};
+    use blueprint_domain::DomainError;
+    use blueprint_ports::{BatterySnapshot, EppSnapshot, PowerPort, VramSnapshot};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct FaultyPowerPort {
+        fail_rollback: bool,
+        profile_calls: AtomicUsize,
+    }
+
+    impl PowerPort for FaultyPowerPort {
+        fn battery_status(&self) -> DomainResult<BatterySnapshot> {
+            Ok(BatterySnapshot {
+                capacity_percent: 80,
+                state: "Discharging".into(),
+                charge_limit_percent: 80,
+                thermal_profile: Some("balanced".into()),
+                idle: IdlePolicy {
+                    off_minutes: 5,
+                    suspend_minutes: 20,
+                },
+            })
+        }
+        fn set_charge_limit(&self, l: u8) -> DomainResult<u8> {
+            Ok(l)
+        }
+        fn set_thermal_profile(&self, p: ThermalProfile) -> DomainResult<ThermalProfile> {
+            let call = self.profile_calls.fetch_add(1, Ordering::SeqCst);
+            if call >= 1 && self.fail_rollback {
+                return Err(DomainError::Io("sysfs write denied".into()));
+            }
+            Ok(p)
+        }
+        fn load_idle_policy(&self) -> DomainResult<IdlePolicy> {
+            Ok(IdlePolicy {
+                off_minutes: 5,
+                suspend_minutes: 20,
+            })
+        }
+        fn save_idle_policy(&self, _: IdlePolicy) -> DomainResult<()> {
+            Ok(())
+        }
+        fn apply_display_idle(&self, _: u32) -> DomainResult<()> {
+            Ok(())
+        }
+        fn run_idle_daemon(&self) -> DomainResult<()> {
+            Ok(())
+        }
+        fn epp_status(&self) -> DomainResult<EppSnapshot> {
+            Err(DomainError::Unsupported("unused".into()))
+        }
+        fn set_epp(&self, _: EppLevel) -> DomainResult<EppSnapshot> {
+            Err(DomainError::Unsupported("epp write rejected".into()))
+        }
+        fn vram_status(&self) -> DomainResult<VramSnapshot> {
+            Err(DomainError::Unsupported("unused".into()))
+        }
+        fn set_vram(&self, _: VramPreset) -> DomainResult<VramSnapshot> {
+            Err(DomainError::Unsupported("unused".into()))
+        }
+    }
+
+    let ok_rb = NativePowerAdapter::new(Arc::new(FaultyPowerPort {
+        fail_rollback: false,
+        profile_calls: AtomicUsize::new(0),
+    }));
+    let err_ok = ok_rb
+        .execute(&CommandInvocation {
+            command: "bat".into(),
+            args: vec!["power3".into()],
+        })
+        .unwrap_err();
+    assert!(err_ok.to_string().contains("thermal rollback verified"));
+
+    let bad_rb = NativePowerAdapter::new(Arc::new(FaultyPowerPort {
+        fail_rollback: true,
+        profile_calls: AtomicUsize::new(0),
+    }));
+    let err_bad = bad_rb
+        .execute(&CommandInvocation {
+            command: "bat".into(),
+            args: vec!["power3".into()],
+        })
+        .unwrap_err();
+    assert!(err_bad.to_string().contains("thermal rollback failed"));
+}
+
+#[test]
+fn dllib_null_checks_missing_symbols_and_command_runner_enforces_timeout() {
+    use blueprint_adapters::native::posix::DlLib;
+    use blueprint_adapters::native::system::OsCommandRunner;
+    use blueprint_ports::CommandRunner;
+    use std::time::{Duration, Instant};
+
+    assert!(DlLib::open("libdefinitely_missing_blueprint_999.so").is_err());
+
+    let libc = DlLib::open("libc.so.6").expect("libc.so.6 should load on Linux");
+    let missing: DomainResult<unsafe extern "C" fn()> =
+        unsafe { libc.symbol("blueprint_nonexistent_symbol_xyz") };
+    assert!(missing.is_err());
+
+    let runner = OsCommandRunner::with_timeout(Duration::from_millis(150));
+    let started = Instant::now();
+    let res = runner.run("sleep", &["5"]);
+    assert!(res.is_err(), "hung subprocess must time out");
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "timeout must kill subprocess promptly"
+    );
+    assert!(res.unwrap_err().to_string().contains("timed out"));
 }
