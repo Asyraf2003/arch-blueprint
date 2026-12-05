@@ -923,3 +923,207 @@ fn daily_os_logs_retention_prunes_yesterday_and_preserves_today() {
 
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn taskfirst_feedback_adapts_probes_reduces_and_releases_on_idle() {
+    use blueprint_domain::network::{TaskfirstFeedback, TaskfirstFeedbackAction};
+
+    let mut fb = TaskfirstFeedback::default();
+    // Learn idle baseline RTT = 5.0ms
+    let rate = fb.observe(0.0, Some((0, 0)), Some(300.0));
+    assert_eq!(rate, 0.0);
+    let (act, _) = fb.update(0.0, Some(5.0), rate, Some(300.0));
+    assert_eq!(act, TaskfirstFeedbackAction::Unchanged);
+    assert_eq!(fb.baseline_ms, Some(5.0));
+
+    // High traffic (>=3 Mbps) + elevated RTT (>17ms) twice after cooldown enters probe
+    let rate1 = fb.observe(10.0, Some((50_000_000, 0)), Some(300.0));
+    assert!(rate1 > 10.0);
+    let (a1, _) = fb.update(10.0, Some(30.0), rate1, Some(300.0));
+    assert_eq!(a1, TaskfirstFeedbackAction::Unchanged); // cooldown < 15s
+
+    let rate2 = fb.observe(20.0, Some((100_000_000, 0)), Some(300.0));
+    let (a2, r2) = fb.update(20.0, Some(30.0), rate2, Some(300.0));
+    assert_eq!(a2, TaskfirstFeedbackAction::Changed);
+    assert_eq!(r2, "enter_probe");
+    assert!(fb.rate().is_some());
+
+    // Continued high delay reduces cap rate
+    let _ = fb.observe(30.0, Some((150_000_000, 0)), Some(300.0));
+    let _ = fb.update(30.0, Some(32.0), 40.0, Some(300.0));
+    let _ = fb.observe(40.0, Some((200_000_000, 0)), Some(300.0));
+    let (a3, r3) = fb.update(40.0, Some(32.0), 40.0, Some(300.0));
+    assert_eq!(a3, TaskfirstFeedbackAction::Changed);
+    assert_eq!(r3, "reduce_delay");
+    let capped = fb.cap_rate.unwrap();
+    assert!(capped < 46.0);
+
+    // Idle for >= 45s releases cap
+    let _ = fb.observe(41.0, Some((200_000_000, 0)), Some(300.0));
+    let (a4, r4) = fb.update(90.0, Some(5.0), 0.0, Some(300.0));
+    assert_eq!(a4, TaskfirstFeedbackAction::Changed);
+    assert_eq!(r4, "idle_release");
+    assert_eq!(fb.rate(), None);
+}
+
+#[test]
+fn oled_xrandr_parser_validates_baseline_and_rejects_foreign_transform() {
+    use blueprint_adapters::native::posix::sha256_hex;
+    use blueprint_domain::display::{oled_validate_baseline, parse_xrandr_verbose};
+
+    let edid_lines = (0..8)
+        .map(|_| "\t\t00ffffffffffff000000000000000000")
+        .collect::<Vec<_>>()
+        .join("\n");
+    let sample = format!(
+        "Screen 0: minimum 320 x 200, current 1920 x 1200, maximum 16384 x 16384\n\
+         eDP-1 connected primary 1920x1200+0+0 (0x55) normal (normal left inverted right x axis y axis)\n\
+         \tCRTC: 0\n\
+         \tTransform: 1.000000 0.000000 0.000000\n\
+         \t           0.000000 1.000000 0.000000\n\
+         \t           0.000000 0.000000 1.000000\n\
+         \t           filter: \n\
+         \tEDID:\n\
+         {edid_lines}\n"
+    );
+
+    let view = parse_xrandr_verbose::<fn(&str) -> DomainResult<Vec<u8>>, _>(
+        &sample,
+        None,
+        sha256_hex,
+    )
+    .unwrap();
+    assert_eq!(view.frame, [1920, 1200]);
+    assert_eq!(view.panel.crtc, 0);
+    assert!(oled_validate_baseline(&view).is_ok());
+
+    let rotated = sample.replace("normal (", "left (");
+    let rot_view = parse_xrandr_verbose::<fn(&str) -> DomainResult<Vec<u8>>, _>(
+        &rotated,
+        None,
+        sha256_hex,
+    )
+    .unwrap();
+    assert!(oled_validate_baseline(&rot_view).is_err());
+}
+
+#[test]
+fn wifi_smart_scoring_and_confirmation_scans_preserve_contract() {
+    use blueprint_adapters::native::wifi_smart::{
+        choose_candidate, ApEvidence, ChooseContext, WifiSmartPolicy,
+    };
+    use blueprint_domain::network::wifi_band_score;
+    use std::collections::BTreeMap;
+
+    // 5 GHz strong beats 2.4 GHz strong; weak 5 GHz penalized
+    assert!(wifi_band_score(65, 5180) > wifi_band_score(75, 2412));
+    assert!(wifi_band_score(40, 5180) < wifi_band_score(60, 2412));
+    assert_eq!(wifi_band_score(70, 900), -1000);
+
+    let policy = WifiSmartPolicy::default();
+    let cur = ApEvidence {
+        uuid: "u-slow".into(),
+        ssid: "Wifi jauh".into(),
+        bssid: "aa:bb:cc:dd:ee:01".into(),
+        signal: 40,
+        frequency: 2412,
+        security: "wpa-psk|WPA2".into(),
+        profile_hash: "h1".into(),
+        trusted: true,
+        advertised_link_mbps: 72.0,
+        metered: Some(false),
+        active_path: "/org/nm/1".into(),
+        group: Some("home".into()),
+        device: "wlan0".into(),
+    };
+    let fast = ApEvidence {
+        uuid: "u-fast".into(),
+        ssid: "Wifi deket".into(),
+        bssid: "aa:bb:cc:dd:ee:02".into(),
+        signal: 75,
+        frequency: 5180,
+        security: "wpa-psk|WPA2".into(),
+        profile_hash: "h2".into(),
+        trusted: true,
+        advertised_link_mbps: 866.0,
+        metered: Some(false),
+        active_path: String::new(),
+        group: Some("home".into()),
+        device: "wlan0".into(),
+    };
+
+    let mut state = BTreeMap::new();
+    // First scan confirms count=1 (< 2), does not switch yet
+    assert!(choose_candidate(
+        &cur,
+        std::slice::from_ref(&fast),
+        &mut state,
+        &policy,
+        ChooseContext {
+            now: 1000.0,
+            scan: 1,
+            healthy: true,
+            wall: 1000.0,
+        },
+    )
+    .is_none());
+    // Same scan id does not advance confirmation count
+    assert!(choose_candidate(
+        &cur,
+        std::slice::from_ref(&fast),
+        &mut state,
+        &policy,
+        ChooseContext {
+            now: 1005.0,
+            scan: 1,
+            healthy: true,
+            wall: 1005.0,
+        },
+    )
+    .is_none());
+    // Distinct second scan advances count=2 -> selects faster trusted peer
+    let chosen = choose_candidate(
+        &cur,
+        &[fast],
+        &mut state,
+        &policy,
+        ChooseContext {
+            now: 1020.0,
+            scan: 2,
+            healthy: true,
+            wall: 1020.0,
+        },
+    );
+    assert_eq!(chosen.as_ref().map(|a| a.uuid.as_str()), Some("u-fast"));
+}
+
+#[test]
+fn vaultwarden_fingerprint_skips_volatile_caches_and_rejects_symlinks() {
+    use blueprint_adapters::native::vaultwarden::vaultwarden_fingerprint;
+
+    let tmp = std::env::temp_dir().join(format!("bp-vw-fp-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(tmp.join("icon_cache")).unwrap();
+    std::fs::create_dir_all(tmp.join("tmp")).unwrap();
+    std::fs::write(tmp.join("db.sqlite3"), b"sqlite-v1").unwrap();
+    std::fs::write(tmp.join("db.sqlite3-shm"), b"volatile-shm-1").unwrap();
+    std::fs::write(tmp.join("icon_cache/a.ico"), b"icon1").unwrap();
+    std::fs::write(tmp.join("tmp/work"), b"tmp1").unwrap();
+
+    let fp1 = vaultwarden_fingerprint(&tmp).unwrap();
+    // Mutating skipped volatile files keeps fingerprint identical
+    std::fs::write(tmp.join("db.sqlite3-shm"), b"volatile-shm-2-changed").unwrap();
+    std::fs::write(tmp.join("icon_cache/a.ico"), b"icon2-changed").unwrap();
+    std::fs::write(tmp.join("tmp/work"), b"tmp2-changed").unwrap();
+    assert_eq!(vaultwarden_fingerprint(&tmp).unwrap(), fp1);
+
+    // Mutating real DB changes fingerprint
+    std::fs::write(tmp.join("db.sqlite3"), b"sqlite-v2").unwrap();
+    assert_ne!(vaultwarden_fingerprint(&tmp).unwrap(), fp1);
+
+    // Symlink inside vault data is strictly rejected
+    std::os::unix::fs::symlink("/etc/hostname", tmp.join("evil-link")).unwrap();
+    assert!(vaultwarden_fingerprint(&tmp).is_err());
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}
