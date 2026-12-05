@@ -41,25 +41,17 @@ versi terpasang/CURRENT/PREVIOUS-GREEN juga dipertahankan. Cache baru dapat tumb
 saat aplikasi masih dipakai; aplikasi/build berikutnya dapat mengunduh ulang data.
 Rincian kebijakan dan recovery: [perawatan dan home](75-maintenance-and-home.md).
 
-## Audio dan mic
+## Audio, mic, dan kamera
 
 | Bantuan | Pemakaian dan hasil |
 | --- | --- |
-| `audio help` | `audio ai` mengaktifkan tuning playback dan pilihan spatial; `audio flat` melepas tuning. `audio spatial on/off` memilih spatial headset; `audio refresh` mengenali endpoint baru; `audio status` membaca. Speaker memakai tuning OEM; jack/AZ15 memakai stereo dan optional KEMAR. Ini berbeda dari ANC mic. |
-| `mic help` | `mic status`, `mic 50`, `mic mute`, `mic unmute` mengontrol input terpilih. F9 mematikan mic; F10 menyalakan, aman diulang. `mic ai on/off` mengontrol ANC mic sendiri dan suara lawan. |
+| `media help` | `media status` melihat perangkat aktif (`SPEAKER`/`JACK`/`BLUETOOTH_A2DP`/`BLUETOOTH_HFP`/`RAW_EXTERNAL`), konteks, routing per-stream, RAM worker DSP, dan status Kamera AI. `media watch` memantau live tiap 1 detik. `media auto` mereset semua override manual ke mode cerdas; `media test-dsp` memverifikasi aset IR/plugin/graph PipeWire. |
+| `audio help` | `audio auto` mengaktifkan mode cerdas (Jack/BT A2DP → Spatial KEMAR, Speaker → OEM tuning, HDMI/USB/Call → RAW; tabrakan Spotify+Call dipisah per-stream). `audio on`/`audio flat`/`audio raw`, `audio spatial on/off/auto`, `audio speaker on/off/auto`, `audio refresh`, `audio gui` (fallback EasyEffects manual). Tambahkan `--lock` untuk mengunci override. |
+| `mic help` | `mic status`, `mic 50`, `mic mute`, `mic unmute` mengontrol input terpilih (F9 bisu, F10 bunyi, deterministik). `mic ai on/off/auto/status` dan `mic ai preset natural\|strong\|raw` mengontrol Mic AI (PipeWire HPF 80Hz + RNNoise, otomatis saat call, RAW untuk OBS/rekaman). |
 | `vol help` | `vol 50` mengatur volume output terpilih; `vol mute/unmute` mengatur bisu; tanpa argumen membaca status. Mengubah volume tidak melepas mute. F1 bisu/bunyi, F2 turun, F3 naik. |
-| `ai help` | `ai mic on/off` hanya ANC mic sendiri; `ai speaker on/off` hanya audio diterima. `ai audio on/off` keduanya. Kontrol kamera: `ai kamera`, `ai bingkai`, `ai mata` dengan `on/off`. Baca bantuan sebelum mencoba dikte atau teks audio. |
+| `ai help` | `ai mic on/off/auto/preset ...` hanya ANC mic sendiri; `ai speaker on/off/auto` hanya suara lawan (manual); `ai audio on/off/auto` keduanya; `ai auto` reset semua override. Kamera AI (bawaan **RAW**): `ai kamera on/off` (blur BG, `Copilot + C`), `ai bingkai on/off`, `ai mata on/off`. Dikte/teks: `ai dikte`, `ai teks`. |
 
-Mic AI menggunakan ANC digital RNNoise ringan; Audio AI menggunakan PipeWire dan
-EasyEffects untuk tuning/spatial. Bluetooth mengikuti codec yang dinegosiasikan
-kedua perangkat, tanpa memaksa varian aptX atau mengklaim Dolby Atmos berlisensi.
-ANC diterima juga dapat memengaruhi musik. Uji subjektif suara tetap melalui
-pemakaian nyata. Sumber, perangkat dan batasnya: `audio help` serta
-[audio Blueprint](../desired/host/zenbook/audio/README.md).
-
-Dikte/teks audio mempunyai batas verifikasi tersendiri; shortcut teks audio
-yang ditunda tetap ditunda. Daftar perintah bukan pengesahan semua fitur sebagai
-sudah teruji. Lihat catatan penerimaan pada [CURRENT_STATE](../CURRENT_STATE.md).
+Engine utama dikelola daemon Rust `blueprint-media.service` dengan worker PipeWire `filter-chain` on-demand (otomatis turun ke `0.0 MiB` DSP RAM saat idle; `blueprint-easyeffects.service` tidak dijalankan di background). Bluetooth mengikuti codec/profil native (A2DP musik vs HFP telepon) tanpa memaksa aptX proprietary. Rincian arsitektur dan status penerimaan manual yang masih terbuka (termasuk A2DP/HFP, call simultan, kualitas Mic AI/ANC, segmentasi tangan Kamera AI, A/B Speaker/Spatial, dan sync penuh `pc ai`/`pc ai off`): [docs/79-rust-smart-media-architecture.md](79-rust-smart-media-architecture.md) dan [CURRENT_STATE](../CURRENT_STATE.md).
 
 ## Jaringan
 
