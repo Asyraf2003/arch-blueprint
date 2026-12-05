@@ -1,0 +1,419 @@
+use std::env;
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use blueprint_domain::power::{
+    validate_uma_options, EppLevel, IdlePolicy, ThermalProfile, VramPreset,
+};
+use blueprint_domain::{DomainError, DomainResult};
+use blueprint_ports::{BatterySnapshot, EppSnapshot, PowerPort, VramSnapshot};
+
+const BAT_DIR: &str = "/sys/class/power_supply/BAT0";
+const PLATFORM_PROFILE: &str = "/sys/firmware/acpi/platform_profile";
+const CPUFREQ_DIR: &str = "/sys/devices/system/cpu/cpufreq";
+const DRM_DIR: &str = "/sys/class/drm";
+const DMI_PRODUCT: &str = "/sys/class/dmi/id/product_name";
+
+#[derive(Debug, Default, Clone, Copy)]
+pub struct NativePowerHardware;
+
+impl NativePowerHardware {
+    fn idle_conf_path() -> DomainResult<PathBuf> {
+        let base = env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+            .ok_or_else(|| DomainError::NotFound("HOME/XDG_CONFIG_HOME unset".into()))?;
+        Ok(base.join("arch-blueprint/power-idle.conf"))
+    }
+
+    fn read_trimmed(path: &Path) -> DomainResult<String> {
+        fs::read_to_string(path)
+            .map(|s| s.trim().to_string())
+            .map_err(|e| DomainError::Io(format!("read {}: {e}", path.display())))
+    }
+
+    fn sudo_write(path: &Path, value: &str) -> DomainResult<()> {
+        let mut child = Command::new("sudo")
+            .args(["-n", "tee", "--"])
+            .arg(path)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| DomainError::Io(format!("spawn sudo tee: {e}")))?;
+
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin
+                .write_all(format!("{value}\n").as_bytes())
+                .map_err(|e| DomainError::Io(format!("write stdin: {e}")))?;
+        }
+        let out = child
+            .wait_with_output()
+            .map_err(|e| DomainError::Io(format!("wait sudo tee: {e}")))?;
+        if !out.status.success() {
+            return Err(DomainError::CommandFailed {
+                program: "sudo -n tee".into(),
+                code: out.status.code(),
+                stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+            });
+        }
+        Ok(())
+    }
+
+    fn list_epp_policies() -> DomainResult<Vec<PathBuf>> {
+        let mut policies = Vec::new();
+        let entries = fs::read_dir(CPUFREQ_DIR)
+            .map_err(|e| DomainError::Io(format!("read {CPUFREQ_DIR}: {e}")))?;
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if let Some(num) = name.strip_prefix("policy") {
+                if !num.is_empty() && num.chars().all(|c| c.is_ascii_digit()) {
+                    policies.push(entry.path());
+                }
+            }
+        }
+        policies.sort();
+        if policies.is_empty() {
+            return Err(DomainError::Unsupported(
+                "tidak ada CPU policy yang mengekspos EPP.".into(),
+            ));
+        }
+        Ok(policies)
+    }
+
+    fn discover_um3406_uma_device() -> DomainResult<PathBuf> {
+        let product = Self::read_trimmed(Path::new(DMI_PRODUCT))?;
+        if product != "Zenbook 14 UM3406GA" {
+            return Err(DomainError::Unsupported(
+                "preset ini hanya diverifikasi untuk Zenbook 14 UM3406GA.".into(),
+            ));
+        }
+        let mut matches = Vec::new();
+        let entries = fs::read_dir(DRM_DIR)
+            .map_err(|e| DomainError::Io(format!("read {DRM_DIR}: {e}")))?;
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let Some(num) = name.strip_prefix("card") else {
+                continue;
+            };
+            if num.is_empty() || !num.chars().all(|c| c.is_ascii_digit()) {
+                continue;
+            }
+            let Ok(dev) = fs::canonicalize(entry.path().join("device")) else {
+                continue;
+            };
+            if !dev.join("uma/carveout").is_file() {
+                continue;
+            }
+            let vendor = Self::read_trimmed(&dev.join("vendor")).unwrap_or_default();
+            let device = Self::read_trimmed(&dev.join("device")).unwrap_or_default();
+            let sub_vendor = Self::read_trimmed(&dev.join("subsystem_vendor")).unwrap_or_default();
+            let driver = fs::canonicalize(dev.join("driver"))
+                .ok()
+                .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+                .unwrap_or_default();
+            if vendor == "0x1002"
+                && device == "0x1902"
+                && sub_vendor == "0x1043"
+                && driver == "amdgpu"
+                && !matches.contains(&dev)
+            {
+                matches.push(dev);
+            }
+        }
+        if matches.len() != 1 {
+            return Err(DomainError::Unsupported(
+                "perlu tepat 1 iGPU amdgpu 1902/ASUS dengan interface UMA; tidak tersedia/ambigu."
+                    .into(),
+            ));
+        }
+        Ok(matches.remove(0))
+    }
+}
+
+impl PowerPort for NativePowerHardware {
+    fn battery_status(&self) -> DomainResult<BatterySnapshot> {
+        let bat = Path::new(BAT_DIR);
+        let capacity = Self::read_trimmed(&bat.join("capacity"))?
+            .parse::<u8>()
+            .map_err(|_| DomainError::Io("invalid BAT0 capacity".into()))?;
+        let state = Self::read_trimmed(&bat.join("status"))?;
+        let charge_limit = Self::read_trimmed(&bat.join("charge_control_end_threshold"))?
+            .parse::<u8>()
+            .map_err(|_| DomainError::Io("invalid BAT0 charge_control_end_threshold".into()))?;
+        let profile_path = Path::new(PLATFORM_PROFILE);
+        let thermal_profile = if profile_path.is_file() {
+            Some(Self::read_trimmed(profile_path)?)
+        } else {
+            None
+        };
+        let idle = self.load_idle_policy()?;
+        Ok(BatterySnapshot {
+            capacity_percent: capacity,
+            state,
+            charge_limit_percent: charge_limit,
+            thermal_profile,
+            idle,
+        })
+    }
+
+    fn set_charge_limit(&self, limit: u8) -> DomainResult<u8> {
+        let path = Path::new(BAT_DIR).join("charge_control_end_threshold");
+        Self::sudo_write(&path, &limit.to_string())?;
+        let readback = Self::read_trimmed(&path)?
+            .parse::<u8>()
+            .map_err(|_| DomainError::Io("invalid charge_limit readback".into()))?;
+        Ok(readback)
+    }
+
+    fn set_thermal_profile(&self, profile: ThermalProfile) -> DomainResult<ThermalProfile> {
+        let path = Path::new(PLATFORM_PROFILE);
+        if !path.is_file() {
+            return Err(DomainError::Unsupported(
+                "platform_profile tidak didukung di mesin ini.".into(),
+            ));
+        }
+        Self::sudo_write(path, profile.as_sysfs())?;
+        let readback = Self::read_trimmed(path)?;
+        if readback != profile.as_sysfs() {
+            return Err(DomainError::Unsupported(
+                "platform profile readback tidak cocok.".into(),
+            ));
+        }
+        Ok(profile)
+    }
+
+    fn load_idle_policy(&self) -> DomainResult<IdlePolicy> {
+        let path = Self::idle_conf_path()?;
+        let mut policy = IdlePolicy::default();
+        if !path.is_file() {
+            return Ok(policy);
+        }
+        let raw = fs::read_to_string(&path)
+            .map_err(|e| DomainError::Io(format!("read {}: {e}", path.display())))?;
+        for line in raw.lines() {
+            if let Some((k, v)) = line.trim().split_once('=') {
+                match k.trim() {
+                    "OFF_MINUTES" => {
+                        if let Ok(n) = v.trim().parse::<u32>() {
+                            policy.off_minutes = n;
+                        }
+                    }
+                    "SUSPEND_MINUTES" => {
+                        if let Ok(n) = v.trim().parse::<u32>() {
+                            policy.suspend_minutes = n;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Ok(policy)
+    }
+
+    fn save_idle_policy(&self, policy: IdlePolicy) -> DomainResult<()> {
+        let path = Self::idle_conf_path()?;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", parent.display())))?;
+        }
+        let tmp = path.with_extension("conf.tmp");
+        let content = format!(
+            "OFF_MINUTES={}\nSUSPEND_MINUTES={}\n",
+            policy.off_minutes, policy.suspend_minutes
+        );
+        fs::write(&tmp, content)
+            .map_err(|e| DomainError::Io(format!("write {}: {e}", tmp.display())))?;
+        fs::rename(&tmp, &path)
+            .map_err(|e| DomainError::Io(format!("rename {}: {e}", path.display())))?;
+        Ok(())
+    }
+
+    fn apply_display_idle(&self, off_minutes: u32) -> DomainResult<()> {
+        let seconds = (off_minutes * 60).to_string();
+        for args in [
+            vec!["s", "off"],
+            vec!["+dpms"],
+            vec!["dpms", "0", "0", &seconds],
+        ] {
+            let status = Command::new("xset")
+                .args(&args)
+                .status()
+                .map_err(|e| DomainError::Io(format!("xset failed: {e}")))?;
+            if !status.success() {
+                return Err(DomainError::CommandFailed {
+                    program: "xset".into(),
+                    code: status.code(),
+                    stderr: "xset dpms update failed".into(),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn run_idle_daemon(&self) -> DomainResult<()> {
+        let mut policy = self.load_idle_policy()?;
+        let _ = self.apply_display_idle(policy.off_minutes);
+        let mut applied_off = policy.off_minutes;
+        let mut suspended_for_idle = false;
+        loop {
+            if let Ok(latest) = self.load_idle_policy() {
+                policy = latest;
+                if policy.off_minutes != applied_off {
+                    let _ = self.apply_display_idle(policy.off_minutes);
+                    applied_off = policy.off_minutes;
+                }
+            }
+            if let Ok(out) = Command::new("xprintidle").output() {
+                if out.status.success() {
+                    if let Ok(idle_ms) = String::from_utf8_lossy(&out.stdout).trim().parse::<u64>() {
+                        let suspend_ms = u64::from(policy.suspend_minutes) * 60_000;
+                        if idle_ms >= suspend_ms {
+                            if !suspended_for_idle {
+                                suspended_for_idle = true;
+                                let _ = Command::new("systemctl").arg("suspend").status();
+                            }
+                        } else {
+                            suspended_for_idle = false;
+                        }
+                    }
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+    }
+
+    fn epp_status(&self) -> DomainResult<EppSnapshot> {
+        let policies = Self::list_epp_policies()?;
+        let mut results = Vec::with_capacity(policies.len());
+        for policy in &policies {
+            let name = policy
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let driver = Self::read_trimmed(&policy.join("scaling_driver"))?;
+            if driver != "amd-pstate-epp" {
+                return Err(DomainError::Unsupported(format!(
+                    "{name}: driver {driver}, perlu amd-pstate-epp."
+                )));
+            }
+            let val = Self::read_trimmed(&policy.join("energy_performance_preference"))?;
+            results.push((name, val));
+        }
+        let first = results[0].1.clone();
+        let all_same = results.iter().all(|(_, v)| v == &first);
+        Ok(EppSnapshot {
+            summary_value: if all_same { first } else { "MIXED".into() },
+            policies: results,
+        })
+    }
+
+    fn set_epp(&self, level: EppLevel) -> DomainResult<EppSnapshot> {
+        let policies = Self::list_epp_policies()?;
+        let target = level.as_sysfs();
+        let mut previous = Vec::with_capacity(policies.len());
+
+        for policy in &policies {
+            let name = policy
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let driver = Self::read_trimmed(&policy.join("scaling_driver"))?;
+            if driver != "amd-pstate-epp" {
+                return Err(DomainError::Unsupported(format!(
+                    "{name}: driver {driver}, perlu amd-pstate-epp."
+                )));
+            }
+            let choices =
+                Self::read_trimmed(&policy.join("energy_performance_available_preferences"))?;
+            if !choices.split_whitespace().any(|c| c == target) {
+                return Err(DomainError::Unsupported(format!(
+                    "{name}: {target} tidak didukung ({choices})."
+                )));
+            }
+            let governor = Self::read_trimmed(&policy.join("scaling_governor"))?;
+            if !(governor == "powersave"
+                || (governor == "performance" && target == "performance"))
+            {
+                return Err(DomainError::Unsupported(format!(
+                    "{name}: governor {governor} membatasi EPP; governor tidak diubah."
+                )));
+            }
+            let prev = Self::read_trimmed(&policy.join("energy_performance_preference"))?;
+            previous.push((policy.clone(), prev));
+        }
+
+        let mut attempted = 0usize;
+        let write_result: DomainResult<()> = (|| {
+            for (policy, _) in &previous {
+                attempted += 1;
+                Self::sudo_write(&policy.join("energy_performance_preference"), target)?;
+            }
+            for (policy, _) in &previous {
+                let readback = Self::read_trimmed(&policy.join("energy_performance_preference"))?;
+                if readback != target {
+                    return Err(DomainError::Unsupported(format!(
+                        "{}: readback `{readback}` tidak cocok dengan `{target}`.",
+                        policy.display()
+                    )));
+                }
+            }
+            Ok(())
+        })();
+
+        if let Err(err) = write_result {
+            for (policy, prev) in previous.iter().take(attempted) {
+                let _ = Self::sudo_write(&policy.join("energy_performance_preference"), prev);
+            }
+            return Err(err);
+        }
+
+        self.epp_status()
+    }
+
+    fn vram_status(&self) -> DomainResult<VramSnapshot> {
+        let dev = Self::discover_um3406_uma_device()?;
+        let raw_opts = fs::read_to_string(dev.join("uma/carveout_options"))
+            .map_err(|e| DomainError::Io(format!("read carveout_options: {e}")))?;
+        validate_uma_options(&raw_opts)?;
+        let idx = Self::read_trimmed(&dev.join("uma/carveout"))?
+            .parse::<usize>()
+            .map_err(|_| DomainError::Io("invalid uma/carveout".into()))?;
+        let preset = VramPreset::from_kernel_index(idx)
+            .ok_or_else(|| DomainError::Unsupported("nilai setting VRAM kernel tidak valid.".into()))?;
+        let actual_bytes = Self::read_trimmed(&dev.join("mem_info_vram_total"))?
+            .parse::<u64>()
+            .map_err(|_| DomainError::Io("invalid mem_info_vram_total".into()))?;
+        let actual_mib = actual_bytes / (1024 * 1024);
+        let matches_effective = actual_bytes == u64::from(preset.size_mib()) * 1024 * 1024;
+        Ok(VramSnapshot {
+            setting: preset,
+            actual_mib,
+            matches_effective,
+        })
+    }
+
+    fn set_vram(&self, preset: VramPreset) -> DomainResult<VramSnapshot> {
+        let dev = Self::discover_um3406_uma_device()?;
+        let before = self.vram_status()?;
+        if before.setting == preset {
+            return Ok(before);
+        }
+        let path = dev.join("uma/carveout");
+        let target_idx = preset.kernel_index().to_string();
+        if let Err(err) = Self::sudo_write(&path, &target_idx) {
+            let _ = Self::sudo_write(&path, &before.setting.kernel_index().to_string());
+            return Err(err);
+        }
+        let after = self.vram_status()?;
+        if after.setting != preset {
+            let _ = Self::sudo_write(&path, &before.setting.kernel_index().to_string());
+            return Err(DomainError::Unsupported(
+                "readback firmware UMA request tidak cocok; rollback dicoba.".into(),
+            ));
+        }
+        Ok(after)
+    }
+}
