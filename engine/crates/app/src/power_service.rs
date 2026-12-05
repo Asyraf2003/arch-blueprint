@@ -1,0 +1,208 @@
+use std::sync::Arc;
+
+use blueprint_domain::power::{
+    parse_bat_args, parse_epp_args, parse_vram_args, BatAction, EppAction, IdlePolicy,
+    ThermalProfile, VramAction, BAT_HELP, EPP_HELP, VRAM_HELP,
+};
+use blueprint_domain::{AdapterMode, DomainError, DomainId, DomainResult, DomainStatus};
+use blueprint_ports::{CommandInvocation, CommandOutput, DomainAdapter, PowerPort};
+
+pub struct NativePowerAdapter {
+    hw: Arc<dyn PowerPort>,
+}
+
+impl NativePowerAdapter {
+    pub fn new(hw: Arc<dyn PowerPort>) -> Self {
+        Self { hw }
+    }
+
+    fn run_bat(&self, args: &[String]) -> DomainResult<CommandOutput> {
+        let actions = parse_bat_args(args)?;
+        let mut out = String::new();
+        for action in actions {
+            match action {
+                BatAction::Help => return Ok(CommandOutput::ok(BAT_HELP)),
+                BatAction::IdleDaemon => {
+                    self.hw.run_idle_daemon()?;
+                    return Ok(CommandOutput::ok(""));
+                }
+                BatAction::Status => {
+                    let st = self.hw.battery_status()?;
+                    out.push_str(&format!("BATTERY={}%\n", st.capacity_percent));
+                    out.push_str(&format!("STATE={}\n", st.state));
+                    out.push_str(&format!("CHARGE_LIMIT={}%\n", st.charge_limit_percent));
+                    if let Some(prof) = st.thermal_profile {
+                        out.push_str(&format!("PROFILE={prof}\n"));
+                    }
+                    out.push_str(&format!("DISPLAY_OFF={}min\n", st.idle.off_minutes));
+                    out.push_str(&format!("SUSPEND_IDLE={}min\n", st.idle.suspend_minutes));
+                }
+                BatAction::SetChargeLimit(limit) => {
+                    let actual = self.hw.set_charge_limit(limit)?;
+                    out.push_str(&format!("CHARGE_LIMIT={actual}%\n"));
+                }
+                BatAction::SetProfile(profile) => {
+                    let actual = self.hw.set_thermal_profile(profile)?;
+                    out.push_str(&format!("PROFILE={actual}\n"));
+                }
+                BatAction::SetPowerMode(profile, epp) => {
+                    let prev_prof = self
+                        .hw
+                        .battery_status()
+                        .ok()
+                        .and_then(|s| s.thermal_profile)
+                        .and_then(|s| ThermalProfile::from_sysfs(&s));
+                    let actual_prof = self.hw.set_thermal_profile(profile)?;
+                    match self.hw.set_epp(epp) {
+                        Ok(epp_snap) => {
+                            out.push_str(&format!("PROFILE={actual_prof}\n"));
+                            out.push_str(&format!(
+                                "EPP={} ({}, policy={})\n",
+                                epp.index(),
+                                epp.as_sysfs(),
+                                epp_snap.policies.len()
+                            ));
+                            out.push_str(&format!(
+                                "POWER_MODE={} (thermal + CPU EPP)\n",
+                                epp.index()
+                            ));
+                        }
+                        Err(err) => {
+                            if let Some(prev) = prev_prof {
+                                let _ = self.hw.set_thermal_profile(prev);
+                            }
+                            return Err(err);
+                        }
+                    }
+                }
+                BatAction::SetIdle {
+                    off_minutes,
+                    suspend_minutes,
+                } => {
+                    let current = self.hw.load_idle_policy()?;
+                    let raw_off = off_minutes.unwrap_or(current.off_minutes);
+                    let raw_suspend = suspend_minutes.unwrap_or(current.suspend_minutes);
+                    let (normalized, swapped) = IdlePolicy::normalize(raw_off, raw_suspend)?;
+                    if swapped {
+                        out.push_str(&format!(
+                            "IDLE_ORDER_NORMALIZED=off:{} suspend:{}\n",
+                            normalized.off_minutes, normalized.suspend_minutes
+                        ));
+                    }
+                    self.hw.save_idle_policy(normalized)?;
+                    self.hw.apply_display_idle(normalized.off_minutes)?;
+                    out.push_str(&format!(
+                        "DISPLAY_OFF={}min\nSUSPEND_IDLE={}min\n",
+                        normalized.off_minutes, normalized.suspend_minutes
+                    ));
+                }
+            }
+        }
+        Ok(CommandOutput::ok(out))
+    }
+
+    fn run_epp(&self, args: &[String]) -> DomainResult<CommandOutput> {
+        match parse_epp_args(args)? {
+            EppAction::Help => Ok(CommandOutput::ok(EPP_HELP)),
+            EppAction::Status => {
+                let snap = self.hw.epp_status()?;
+                let mut out = format!(
+                    "EPP={} (policy={})\n",
+                    snap.summary_value,
+                    snap.policies.len()
+                );
+                if snap.summary_value == "MIXED" {
+                    for (name, val) in &snap.policies {
+                        out.push_str(&format!("  {name}={val}\n"));
+                    }
+                }
+                out.push_str(EPP_HELP);
+                Ok(CommandOutput::ok(out))
+            }
+            EppAction::Set(level) => {
+                let snap = self.hw.set_epp(level)?;
+                Ok(CommandOutput::ok(format!(
+                    "EPP={} ({}, policy={})\n",
+                    level.index(),
+                    level.as_sysfs(),
+                    snap.policies.len()
+                )))
+            }
+        }
+    }
+
+    fn run_vram(&self, args: &[String]) -> DomainResult<CommandOutput> {
+        match parse_vram_args(args)? {
+            VramAction::Help => Ok(CommandOutput::ok(VRAM_HELP)),
+            VramAction::Status => {
+                let snap = self.hw.vram_status()?;
+                let eff = if snap.matches_effective {
+                    "MATCH"
+                } else {
+                    "PENDING_OR_MISMATCH (setting belum sama dengan VRAM efektif; verifikasi setelah reboot)"
+                };
+                let mut out = format!(
+                    "VRAM_SETTING={} ({} MiB)\nVRAM_ACTIVE={} MiB\nVRAM_EFFECTIVE={eff}\n",
+                    snap.setting.user_num(),
+                    snap.setting.size_mib(),
+                    snap.actual_mib
+                );
+                out.push_str(VRAM_HELP);
+                Ok(CommandOutput::ok(out))
+            }
+            VramAction::Set(preset) => {
+                let snap = self.hw.set_vram(preset)?;
+                Ok(CommandOutput::ok(format!(
+                    "VRAM_SETTING={} ({} MiB)\nVRAM_ACTIVE={} MiB\nVRAM_REQUEST=ACCEPTED_REBOOT_REQUIRED\n",
+                    snap.setting.user_num(),
+                    snap.setting.size_mib(),
+                    snap.actual_mib
+                )))
+            }
+        }
+    }
+}
+
+impl DomainAdapter for NativePowerAdapter {
+    fn domain(&self) -> DomainId {
+        DomainId::Power
+    }
+
+    fn mode(&self) -> AdapterMode {
+        AdapterMode::Native
+    }
+
+    fn status(&self) -> DomainResult<DomainStatus> {
+        match self.hw.battery_status() {
+            Ok(bat) => Ok(DomainStatus {
+                domain: DomainId::Power,
+                mode: AdapterMode::Native,
+                healthy: true,
+                summary: format!(
+                    "native Rust (BAT0 {}% {}, limit {}%, profile {})",
+                    bat.capacity_percent,
+                    bat.state,
+                    bat.charge_limit_percent,
+                    bat.thermal_profile.as_deref().unwrap_or("n/a")
+                ),
+            }),
+            Err(err) => Ok(DomainStatus {
+                domain: DomainId::Power,
+                mode: AdapterMode::Native,
+                healthy: false,
+                summary: format!("native Rust (sysfs unavailable: {err})"),
+            }),
+        }
+    }
+
+    fn execute(&self, invocation: &CommandInvocation) -> DomainResult<CommandOutput> {
+        match invocation.command.as_str() {
+            "bat" => self.run_bat(&invocation.args),
+            "epp" => self.run_epp(&invocation.args),
+            "vram" => self.run_vram(&invocation.args),
+            other => Err(DomainError::NotFound(format!(
+                "power: unknown command `{other}`"
+            ))),
+        }
+    }
+}
