@@ -882,8 +882,12 @@ fn daily_os_logs_retention_prunes_yesterday_and_preserves_today() {
     assert!(!is_past_daily_log("2026-12-06.log", "2026-12-05"));
     assert!(!is_past_daily_log("today.log", "2026-12-05"));
 
-    // helpme must surface `blueprint logs --help`
-    assert!(render_guides().contains("blueprint logs --help"));
+    // helpme must surface `blueprint logs --help` and Camera AI controls
+    let guides = render_guides();
+    assert!(guides.contains("blueprint logs --help"));
+    assert!(guides.contains("KAMERA AI"));
+    assert!(guides.contains("ai bingkai [on|off]"));
+    assert!(guides.contains("ai mata [on|off]"));
 
     let tmp = std::env::temp_dir().join(format!("blueprint-oslogs-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
