@@ -1,19 +1,19 @@
-/* Native Rofimoji grid: black panel, dark square tiles, search above. */
+/* Native Rust sticky emoji grid: pure black OLED panel, old dark square tiles, search above. */
 @theme "default"
 * {
     font: "Noto Sans 12";
-    background: #080a0f;
+    background: #000000;
     foreground: #e9edf5;
-    normal-background: #080a0f;
+    normal-background: #000000;
     normal-foreground: #e9edf5;
     alternate-normal-background: #242832;
     alternate-normal-foreground: #e9edf5;
     selected-normal-background: #465978;
     selected-normal-foreground: #ffffff;
-    background-color: #080a0f;
+    background-color: #000000;
     text-color: #e9edf5;
     border-color: #343b49;
-    separatorcolor: #080a0f;
+    separatorcolor: #000000;
 }
 window {
     location: center;
@@ -24,13 +24,13 @@ window {
     padding: 18px;
     border: 1px;
     border-radius: 12px;
-    background-color: #080a0f;
+    background-color: #000000;
 }
 mainbox {
     expand: true;
     children: [ inputbar, listview ];
     spacing: 14px;
-    background-color: #080a0f;
+    background-color: #000000;
 }
 inputbar {
     children: [ entry ];
@@ -64,7 +64,7 @@ listview {
     fixed-columns: true;
     scrollbar: false;
     spacing: 6px;
-    background-color: #080a0f;
+    background-color: #000000;
     border: 0px;
     padding: 0px;
 }
@@ -80,6 +80,14 @@ element {
 element normal.normal { background-color: #242832; text-color: #e9edf5; }
 element alternate.normal { background-color: #242832; text-color: #e9edf5; }
 element selected.normal { background-color: #465978; text-color: #ffffff; }
+/* Top "Sering Dipakai / Fav" section: subtle dark slate accent, identical geometry. */
+element normal.active { background-color: #1c2536; text-color: #e9edf5; }
+element alternate.active { background-color: #1c2536; text-color: #e9edf5; }
+element selected.active { background-color: #465978; text-color: #ffffff; }
+/* Invisible row-alignment fillers between Fav and full Catalog. */
+element normal.urgent { background-color: #000000; text-color: #000000; }
+element alternate.urgent { background-color: #000000; text-color: #000000; }
+element selected.urgent { background-color: #000000; text-color: #000000; }
 element-text {
     font: "Noto Sans 22";
     horizontal-align: 0.5;
