@@ -5,7 +5,9 @@ use std::process::{Command, Stdio};
 
 use blueprint_domain::maintenance::{detect_secret, infopc_semantically_equal};
 use blueprint_domain::{DomainError, DomainResult};
-use blueprint_ports::{CommandRunner, FileSystem};
+use blueprint_ports::{CommandRunner, FileSystem, LogPort};
+
+use super::logging::{default_os_logs_dir, prune_past_os_logs, today_local_ymd, FileLogAdapter};
 
 const CO_AUTHOR_TRAILER: &str =
     "Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>";
@@ -589,6 +591,10 @@ pub fn run_info_pc_full<R: CommandRunner, F: FileSystem>(
         "UP_TO_DATE"
     };
 
+    let os_logs_dir = default_os_logs_dir(&home);
+    let _ = FileLogAdapter::with_dir(os_logs_dir.clone()).sync_system_errors();
+    let os_logs_url = format!("file://{}", os_logs_dir.join("today.log").display());
+
     let md_url = format!("file://{}", md_path.display());
     let folder_url = format!("file://{}", docs_dir.display());
 
@@ -603,7 +609,7 @@ pub fn run_info_pc_full<R: CommandRunner, F: FileSystem>(
 
     if show_full {
         return Ok(format!(
-            "{md}\nINFO_MD         : {md_url}\nINFO_FOLDER     : {folder_url}\nREPORT_SYNC     : {report_status}\n"
+            "{md}\nINFO_MD         : {md_url}\nINFO_FOLDER     : {folder_url}\nOS_LOGS         : {os_logs_url}\nREPORT_SYNC     : {report_status}\n"
         ));
     }
 
@@ -619,7 +625,8 @@ pub fn run_info_pc_full<R: CommandRunner, F: FileSystem>(
          GIT_BLUEPRINT   : {git_branch}@{git_head} (dirty={git_dirty})\n\
          REPORT_SYNC     : {report_status}\n\
          INFO_MD         : {md_url}\n\
-         INFO_FOLDER     : {folder_url}\n",
+         INFO_FOLDER     : {folder_url}\n\
+         OS_LOGS         : {os_logs_url}\n",
         orphan_list.len(),
         failed_sys_lines.len(),
         failed_user_lines.len(),
@@ -637,7 +644,8 @@ pub fn run_clean_pc_full<R: CommandRunner, F: FileSystem>(
     ) {
         return Ok(
             "clean pc [--preview | --apply]\n\
-             Membersihkan cache disposable secara menyeluruh sambil menjaga cookies/login/site-storage\n\
+             Membersihkan cache disposable secara menyeluruh dan log error ~/.os-logs kemarin ke belakang\n\
+             sambil menjaga log hari ini (~/.os-logs/YYYY-MM-DD.log), cookies/login/site-storage\n\
              browser, runtime/model terpasang, dan arsip recovery.\n\
              Tanpa argumen: mode preview (read-only).\n"
                 .into(),
@@ -729,6 +737,15 @@ pub fn run_clean_pc_full<R: CommandRunner, F: FileSystem>(
         out.push_str(&format!("  {:<32} {:>10}\n", label, fmt_bytes(bytes)));
     }
 
+    let today_ymd = today_local_ymd();
+    let os_logs_dir = default_os_logs_dir(&home);
+    let (old_logs_count, old_logs_bytes) = prune_past_os_logs(&os_logs_dir, &today_ymd, apply);
+    if old_logs_count > 0 {
+        user_total = user_total.saturating_add(old_logs_bytes);
+        let lbl = format!("os-logs (< {today_ymd}, {old_logs_count} file)");
+        out.push_str(&format!("  {:<32} {:>10}\n", lbl, fmt_bytes(old_logs_bytes)));
+    }
+
     if apply {
         if program_in_path("paccache") {
             let _ = runner.run_interactive("sudo", &["paccache", "-rk2"]);
@@ -768,6 +785,7 @@ pub fn run_clean_pc_full<R: CommandRunner, F: FileSystem>(
     }
     out.push_str(&format!(
         "ORPHAN_PACKAGES={orphans} (read-only; tidak dihapus otomatis)\n\
+         OS_LOGS_TODAY=PRESERVED (~/.os-logs/{today_ymd}.log)\n\
          BROWSER_LOGINS_AND_RECOVERY=PRESERVED\n"
     ));
     Ok(out)
