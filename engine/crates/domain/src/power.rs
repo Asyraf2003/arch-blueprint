@@ -1,0 +1,411 @@
+use std::fmt;
+
+use crate::{DomainError, DomainResult};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThermalProfile {
+    Quiet,
+    Balanced,
+    Performance,
+}
+
+impl ThermalProfile {
+    pub fn as_sysfs(self) -> &'static str {
+        match self {
+            Self::Quiet => "quiet",
+            Self::Balanced => "balanced",
+            Self::Performance => "performance",
+        }
+    }
+
+    pub fn from_num(n: &str) -> Option<Self> {
+        match n {
+            "1" => Some(Self::Quiet),
+            "2" => Some(Self::Balanced),
+            "3" => Some(Self::Performance),
+            _ => None,
+        }
+    }
+
+    pub fn from_sysfs(s: &str) -> Option<Self> {
+        match s.trim() {
+            "quiet" => Some(Self::Quiet),
+            "balanced" => Some(Self::Balanced),
+            "performance" => Some(Self::Performance),
+            _ => None,
+        }
+    }
+}
+
+impl fmt::Display for ThermalProfile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_sysfs())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EppLevel {
+    Power,
+    BalancePerformance,
+    Performance,
+}
+
+impl EppLevel {
+    pub fn as_sysfs(self) -> &'static str {
+        match self {
+            Self::Power => "power",
+            Self::BalancePerformance => "balance_performance",
+            Self::Performance => "performance",
+        }
+    }
+
+    pub fn index(self) -> u8 {
+        match self {
+            Self::Power => 1,
+            Self::BalancePerformance => 2,
+            Self::Performance => 3,
+        }
+    }
+
+    pub fn from_num(n: &str) -> Option<Self> {
+        match n {
+            "1" => Some(Self::Power),
+            "2" => Some(Self::BalancePerformance),
+            "3" => Some(Self::Performance),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VramPreset {
+    Mb512 = 0,
+    Gb1 = 1,
+    Gb2 = 2,
+    Gb4 = 3,
+    Gb6 = 4,
+}
+
+impl VramPreset {
+    pub const SIZES_MIB: [u32; 5] = [512, 1024, 2048, 4096, 6144];
+
+    pub fn from_user_num(n: &str) -> Option<Self> {
+        match n {
+            "1" => Some(Self::Mb512),
+            "2" => Some(Self::Gb1),
+            "3" => Some(Self::Gb2),
+            "4" => Some(Self::Gb4),
+            "5" => Some(Self::Gb6),
+            _ => None,
+        }
+    }
+
+    pub fn from_kernel_index(idx: usize) -> Option<Self> {
+        match idx {
+            0 => Some(Self::Mb512),
+            1 => Some(Self::Gb1),
+            2 => Some(Self::Gb2),
+            3 => Some(Self::Gb4),
+            4 => Some(Self::Gb6),
+            _ => None,
+        }
+    }
+
+    pub fn kernel_index(self) -> usize {
+        self as usize
+    }
+
+    pub fn user_num(self) -> usize {
+        self.kernel_index() + 1
+    }
+
+    pub fn size_mib(self) -> u32 {
+        Self::SIZES_MIB[self.kernel_index()]
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IdlePolicy {
+    pub off_minutes: u32,
+    pub suspend_minutes: u32,
+}
+
+impl Default for IdlePolicy {
+    fn default() -> Self {
+        Self {
+            off_minutes: 3,
+            suspend_minutes: 30,
+        }
+    }
+}
+
+impl IdlePolicy {
+    pub fn normalize(off: u32, suspend: u32) -> DomainResult<(Self, bool)> {
+        if off < 1 || suspend < 1 {
+            return Err(DomainError::InvalidArgument(
+                "idle minutes must be >= 1".into(),
+            ));
+        }
+        if off == suspend {
+            return Err(DomainError::InvalidArgument(
+                "display-off and suspend timers cannot be equal".into(),
+            ));
+        }
+        if off > suspend {
+            Ok((
+                Self {
+                    off_minutes: suspend,
+                    suspend_minutes: off,
+                },
+                true,
+            ))
+        } else {
+            Ok((
+                Self {
+                    off_minutes: off,
+                    suspend_minutes: suspend,
+                },
+                false,
+            ))
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BatAction {
+    Help,
+    Status,
+    IdleDaemon,
+    SetProfile(ThermalProfile),
+    SetPowerMode(ThermalProfile, EppLevel),
+    SetChargeLimit(u8),
+    SetIdle {
+        off_minutes: Option<u32>,
+        suspend_minutes: Option<u32>,
+    },
+}
+
+pub fn parse_bat_args(args: &[String]) -> DomainResult<Vec<BatAction>> {
+    if args.is_empty() || (args.len() == 1 && args[0] == "status") {
+        return Ok(vec![BatAction::Status]);
+    }
+    if matches!(args[0].as_str(), "-h" | "--help" | "help") {
+        return Ok(vec![BatAction::Help]);
+    }
+    if args.len() == 1 && args[0] == "idle-daemon" {
+        return Ok(vec![BatAction::IdleDaemon]);
+    }
+
+    let mut actions = Vec::new();
+    let mut req_off: Option<u32> = None;
+    let mut req_suspend: Option<u32> = None;
+
+    for raw in args {
+        let s = raw.as_str();
+        if let Some(num) = s.strip_prefix("power") {
+            let Some(profile) = ThermalProfile::from_num(num) else {
+                return Err(DomainError::InvalidArgument(format!("bat: invalid `{s}`")));
+            };
+            let epp = EppLevel::from_num(num).expect("power1..3 maps to epp1..3");
+            actions.push(BatAction::SetPowerMode(profile, epp));
+            continue;
+        }
+        if let Some(profile) = ThermalProfile::from_num(s) {
+            actions.push(BatAction::SetProfile(profile));
+            continue;
+        }
+        match s {
+            "desk" => {
+                actions.push(BatAction::SetChargeLimit(60));
+                continue;
+            }
+            "mobile" => {
+                actions.push(BatAction::SetChargeLimit(80));
+                continue;
+            }
+            "full" => {
+                actions.push(BatAction::SetChargeLimit(100));
+                continue;
+            }
+            _ => {}
+        }
+
+        if let Some(n) = s.strip_prefix("..").or_else(|| s.strip_suffix("..")) {
+            let mins = n
+                .parse::<u32>()
+                .map_err(|_| DomainError::InvalidArgument(format!("bat: invalid `{s}`")))?;
+            req_suspend = Some(mins);
+            continue;
+        }
+        if let Some(n) = s.strip_prefix('.').or_else(|| s.strip_suffix('.')) {
+            if n.contains('.') {
+                return Err(DomainError::InvalidArgument(format!("bat: invalid `{s}`")));
+            }
+            let mins = n
+                .parse::<u32>()
+                .map_err(|_| DomainError::InvalidArgument(format!("bat: invalid `{s}`")))?;
+            req_off = Some(mins);
+            continue;
+        }
+
+        if let Ok(limit) = s.parse::<u8>() {
+            if (40..=100).contains(&limit) {
+                actions.push(BatAction::SetChargeLimit(limit));
+                continue;
+            }
+        }
+        return Err(DomainError::InvalidArgument(format!(
+            "bat: Argumen tidak valid: {s}"
+        )));
+    }
+
+    if req_off.is_some() || req_suspend.is_some() {
+        actions.push(BatAction::SetIdle {
+            off_minutes: req_off,
+            suspend_minutes: req_suspend,
+        });
+    }
+    Ok(actions)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EppAction {
+    Help,
+    Status,
+    Set(EppLevel),
+}
+
+pub fn parse_epp_args(args: &[String]) -> DomainResult<EppAction> {
+    if args.is_empty() {
+        return Ok(EppAction::Status);
+    }
+    if args.len() > 1 {
+        return Err(DomainError::InvalidArgument("epp: too many arguments".into()));
+    }
+    match args[0].as_str() {
+        "-h" | "--help" | "help" => Ok(EppAction::Help),
+        other => EppLevel::from_num(other)
+            .map(EppAction::Set)
+            .ok_or_else(|| DomainError::InvalidArgument(format!("epp: invalid `{other}`"))),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VramAction {
+    Help,
+    Status,
+    Set(VramPreset),
+}
+
+pub fn parse_vram_args(args: &[String]) -> DomainResult<VramAction> {
+    if args.is_empty() {
+        return Ok(VramAction::Status);
+    }
+    if args.len() > 1 {
+        return Err(DomainError::InvalidArgument(
+            "vram: too many arguments".into(),
+        ));
+    }
+    match args[0].as_str() {
+        "-h" | "--help" | "help" => Ok(VramAction::Help),
+        other => VramPreset::from_user_num(other)
+            .map(VramAction::Set)
+            .ok_or_else(|| DomainError::InvalidArgument(format!("vram: invalid `{other}`"))),
+    }
+}
+
+/// Validates Zenbook 14 UM3406GA UMA carveout_options format:
+/// `0: ... (512 MB)`, `1: ... (1 GB)`, `2: ... (2 GB)`, `3: ... (4 GB)`, `4: ... (6 GB)`.
+pub fn validate_uma_options(raw: &str) -> DomainResult<()> {
+    let mut found = [None; 5];
+    let mut count = 0usize;
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Some((idx_str, rest)) = trimmed.split_once(':') else {
+            return Err(DomainError::Unsupported(
+                "format carveout_options berubah; perlu review kernel/firmware.".into(),
+            ));
+        };
+        let idx = idx_str.trim().parse::<usize>().map_err(|_| {
+            DomainError::Unsupported(
+                "format carveout_options berubah; indeks tidak valid.".into(),
+            )
+        })?;
+        let Some(open) = rest.rfind('(') else {
+            return Err(DomainError::Unsupported(
+                "format carveout_options tidak memiliki ukuran.".into(),
+            ));
+        };
+        let Some(close) = rest[open + 1..].find(')') else {
+            return Err(DomainError::Unsupported(
+                "format carveout_options tidak memiliki tutup kurung.".into(),
+            ));
+        };
+        let size_tokens: Vec<&str> = rest[open + 1..open + 1 + close].split_whitespace().collect();
+        if size_tokens.len() != 2 {
+            return Err(DomainError::Unsupported(
+                "format ukuran carveout_options berubah.".into(),
+            ));
+        }
+        let amount = size_tokens[0].parse::<u32>().map_err(|_| {
+            DomainError::Unsupported("angka ukuran carveout_options tidak valid.".into())
+        })?;
+        let mib = match size_tokens[1] {
+            "MB" => amount,
+            "GB" => amount * 1024,
+            _ => {
+                return Err(DomainError::Unsupported(
+                    "satuan ukuran carveout_options tidak dikenali.".into(),
+                ))
+            }
+        };
+        if idx >= 5 || found[idx].is_some() {
+            return Err(DomainError::Unsupported("indeks UMA ambigu.".into()));
+        }
+        found[idx] = Some(mib);
+        count += 1;
+    }
+    if count != 5 {
+        return Err(DomainError::Unsupported(
+            "opsi UMA berbeda dari 512MB/1/2/4/6GB; tidak memaksakan preset host ini.".into(),
+        ));
+    }
+    for (i, expected) in VramPreset::SIZES_MIB.iter().enumerate() {
+        if found[i] != Some(*expected) {
+            return Err(DomainError::Unsupported(
+                "opsi UMA berbeda dari 512MB/1/2/4/6GB; tidak memaksakan preset host ini.".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub const BAT_HELP: &str = "\
+bat
+bat {1|2|3}              profil quiet/balanced/performance
+bat power{1|2|3}         profil + CPU EPP
+bat {40..100|desk|mobile|full}  batas pengisian baterai
+bat .N | N.             matikan layar setelah N menit idle
+bat ..N | N..           suspend setelah N menit idle
+Tanpa argumen: status baterai dan pengaturan idle.\n";
+
+pub const EPP_HELP: &str = "\
+epp 1  hemat      (power)
+epp 2  seimbang   (balance_performance)
+epp 3  performa   (performance)
+Tanpa argumen: nilai saat ini dan pilihan.
+Berlaku runtime; tidak menyimpan pilihan untuk boot berikutnya.
+Contoh: epp 1; epp 2\n";
+
+pub const VRAM_HELP: &str = "\
+vram 1   512 MB (baseline awal)
+vram 2   1 GB
+vram 3   2 GB
+vram 4   4 GB
+vram 5   6 GB
+Tanpa argumen: setting firmware dan VRAM efektif.
+Perubahan baru efektif setelah reboot dan mengurangi RAM sistem.
+Recovery: pilih nomor sebelumnya lalu reboot. Tidak melakukan reboot otomatis.\n";
