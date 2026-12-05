@@ -17,4 +17,6 @@ pub trait DisplayPort: Send + Sync {
     fn run_baca(&self, action: ToggleAction) -> DomainResult<String>;
     fn run_fokus(&self, action: ToggleAction) -> DomainResult<String>;
     fn run_kbd(&self, action: ToggleAction) -> DomainResult<String>;
+    fn run_kbd_osd_watch(&self, args: &[String]) -> DomainResult<String>;
+    fn run_openbox_session(&self) -> DomainResult<i32>;
 }
