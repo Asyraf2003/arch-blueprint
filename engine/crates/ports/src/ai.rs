@@ -12,4 +12,6 @@ pub trait AiPort: Send + Sync {
     fn run_shortcut(&self, args: &[String]) -> DomainResult<String>;
     fn run_ai_feature(&self, args: &[String]) -> DomainResult<String>;
     fn run_ocr(&self, args: &[String]) -> DomainResult<String>;
+    fn run_copilot_watch(&self, args: &[String]) -> DomainResult<String>;
+    fn run_emoji(&self, args: &[String]) -> DomainResult<i32>;
 }
