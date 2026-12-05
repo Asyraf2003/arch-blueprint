@@ -58,9 +58,42 @@ LIVE CUTOVER COMPLETED & VERIFIED (5 December 2026 — Pure-Rust Engine + Daemon
   OpenCV/ONNX workers (`zenbook-camera`, `zenbook-captions`), and static manual
   (`nvim-help`).
 
+RUST ENGINE HARDENING & BENCHMARK PASS (5 December 2026):
+- P1 false-success eliminated: `set_mic_ai` verifies `systemctl` start/stop and
+  `is-active`, `sync_ai_mic_mute` propagates `pactl` errors (including from
+  `mic mute`/`unmute` and `zenbook-osd`), `HotspotAction::Setup` applies
+  `nmcli connection modify` before saving `hotspot.conf`, `bt_power_off` fails
+  when both `bluetoothctl`/`pkexec` and `rfkill` fail, `run_idle_daemon` only
+  marks `suspended_for_idle` after `systemctl suspend` succeeds, and
+  `rollback_cutover` reports real removal errors instead of discarding them.
+- P1 verified rollback: `set_epp` and `set_vram` roll back on write, status, or
+  readback mismatch and verify readback after rollback (`ROLLBACK=VERIFIED` vs
+  `ROLLBACK=FAILED`); `BatAction::SetPowerMode` verifies thermal rollback on
+  EPP failure.
+- P1 FFI & terminal RAII: added `DlLib` RAII loader with mandatory null-pointer
+  checks before function-pointer cast and automatic `dlclose` (`posix.rs`,
+  `daemons.rs`), `X11DisplayGuard` + null-checked `modifiermap`, `FileLockGuard`
+  RAII for `flock`, `Termios` compile-time 60-byte ABI assertion, and
+  `RawTerminalGuard` (`Drop` restoration, `ISIG` cleared for safe Ctrl-C,
+  checked restore, and `poll()` 25ms Escape disambiguation).
+- P2 reliability: transactional cutover auto-rollback on mid-flight symlink
+  error (`cutover.rs`), bounded 90s default (configurable) subprocess timeout
+  with pipe-reader threads + kill/reap in `OsCommandRunner::run` (`system.rs`),
+  and failure-injection tests (`14/14 PASS`: 13 integration + 1 unit).
+- P3 cleanup: removed dead `AdapterMode::Legacy` contract (keeping `Native` and
+  `Experimental`).
+- Verification & live Zenbook metrics: `cargo test` **14/14 PASS**,
+  `cargo clippy --all-targets -- -D warnings` **0 warnings**, release binary
+  `1.59 MiB` (`1,664,584` bytes, 0 external deps), `CUTOVER_VERIFY=PASS (56/56)`,
+  median latency (10 runs): `blueprint domains` `0.79ms`, `bat` `0.81ms`,
+  `helpme shortcuts` `1.31ms`, `vol` (`wpctl`) `22.24ms`, `info pc` `878.34ms`;
+  resident daemons (`active`): `blueprint-copilot.service` `PSS 0.75 MiB`,
+  `blueprint-lock.service` `PSS 0.56 MiB`, `drive-sync-watch.service`
+  `PSS 0.56 MiB` (total `1.87 MiB` PSS).
+
 ---
 
-## Active checkpoint — 16 November 2026
+## Previous checkpoint — 16 November 2026
 
 GOAL: finish relevant Arch Blueprint work and close PR/Issue backlog until v2 is
 independently GREEN, stable, recoverable and reconstructable. PHASE: finish
