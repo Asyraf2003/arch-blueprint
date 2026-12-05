@@ -1,0 +1,724 @@
+use std::env;
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::Duration;
+
+use blueprint_domain::display::{
+    kbd_target_level, next_wp_cycle, parse_xrandr_query, redshift_config, LayarMode, MalamAction,
+    OledAction, RandrOutput, ToggleAction, WpAction, CTM_GRAY, CTM_IDENTITY,
+};
+use blueprint_domain::{DomainError, DomainResult};
+use blueprint_ports::{CommandRunner, DisplayPort, FileSystem};
+
+use super::posix::{
+    randr_ctm_read_or_write, read_proc_identity, send_sigterm, sha256_hex, x11_server_identity,
+};
+
+const BACKLIGHT_DEV: &str = "amdgpu_bl1";
+const KBD_LED_DIR: &str = "/sys/class/leds/asus::kbd_backlight";
+const IIO_DIR: &str = "/sys/bus/iio/devices";
+const OLED_UNIT: &str = "blueprint-oled-shift.service";
+const OLED_PROBE: &str = "blueprint-oled-shift-probe.service";
+
+pub struct NativeDisplayHardware<R: CommandRunner, F: FileSystem> {
+    runner: R,
+    fs: F,
+}
+
+impl<R: CommandRunner, F: FileSystem> NativeDisplayHardware<R, F> {
+    pub fn new(runner: R, fs: F) -> Self {
+        Self { runner, fs }
+    }
+
+    fn runtime_dir() -> DomainResult<PathBuf> {
+        let dir = env::var("XDG_RUNTIME_DIR")
+            .map_err(|_| DomainError::Unsupported("XDG_RUNTIME_DIR tidak tersedia.".into()))?;
+        if !dir.starts_with('/') {
+            return Err(DomainError::Unsupported(
+                "XDG_RUNTIME_DIR tidak valid.".into(),
+            ));
+        }
+        Ok(PathBuf::from(dir))
+    }
+
+    fn display_var() -> DomainResult<String> {
+        env::var("DISPLAY").map_err(|_| {
+            DomainError::Unsupported("sesi X11 tidak tersedia; jalankan dari terminal Openbox".into())
+        })
+    }
+
+    fn read_xprop_pixmaps(&self) -> DomainResult<(String, String)> {
+        let out = self
+            .runner
+            .run("xprop", &["-root", "_XROOTPMAP_ID", "ESETROOT_PMAP_ID"])?;
+        if !out.success() {
+            return Err(DomainError::Unsupported("xprop gagal membaca pixmap.".into()));
+        }
+        let mut ids = Vec::new();
+        for line in out.stdout.lines() {
+            if let Some((_, rhs)) = line.split_once("pixmap id # ") {
+                let id = rhs.trim();
+                if id.starts_with("0x") {
+                    ids.push(id.to_string());
+                }
+            }
+        }
+        if ids.len() != 2 || ids[0] != ids[1] {
+            return Err(DomainError::Unsupported(
+                "properti pixmap X11 tidak cocok.".into(),
+            ));
+        }
+        Ok((ids[0].clone(), ids[1].clone()))
+    }
+
+    fn parse_edp1_xid(&self) -> DomainResult<u64> {
+        let out = self.runner.run("xrandr", &["--verbose"])?;
+        if !out.success() {
+            return Err(DomainError::CommandFailed {
+                program: "xrandr --verbose".into(),
+                code: out.status_code,
+                stderr: out.stderr,
+            });
+        }
+        let mut in_edp = false;
+        for line in out.stdout.lines() {
+            if !line.starts_with(' ') && !line.starts_with('\t') {
+                in_edp = line.starts_with("eDP-1 connected");
+                continue;
+            }
+            if in_edp {
+                if let Some((_, hex)) = line.split_once("Identifier:") {
+                    let trimmed = hex.trim().trim_start_matches("0x");
+                    return u64::from_str_radix(trimmed, 16).map_err(|_| {
+                        DomainError::Unsupported("Identifier RandR eDP-1 tidak valid.".into())
+                    });
+                }
+            }
+        }
+        Err(DomainError::Unsupported(
+            "layar laptop eDP-1 tidak terhubung atau Identifier tidak terbaca.".into(),
+        ))
+    }
+
+    fn read_als_lux() -> DomainResult<f64> {
+        let entries = fs::read_dir(IIO_DIR)
+            .map_err(|e| DomainError::Io(format!("read {IIO_DIR}: {e}")))?;
+        let mut sensors = Vec::new();
+        for entry in entries.flatten() {
+            let p = entry.path();
+            let name = fs::read_to_string(p.join("name"))
+                .unwrap_or_default()
+                .trim()
+                .to_string();
+            if name == "als" && p.join("in_illuminance_raw").is_file() {
+                sensors.push(p);
+            }
+        }
+        if sensors.len() != 1 {
+            return Err(DomainError::Unsupported(
+                "perlu tepat satu IIO ALS yang mengekspos illuminance.".into(),
+            ));
+        }
+        let s = &sensors[0];
+        let read_f = |name: &str| -> DomainResult<f64> {
+            let v = fs::read_to_string(s.join(name))
+                .map_err(|e| DomainError::Io(format!("read {name}: {e}")))?
+                .trim()
+                .parse::<f64>()
+                .map_err(|_| DomainError::Unsupported(format!("nilai {name} tidak valid")))?;
+            if !v.is_finite() {
+                return Err(DomainError::Unsupported(format!("{name} tidak finite")));
+            }
+            Ok(v)
+        };
+        let raw = read_f("in_illuminance_raw")?;
+        let offset = read_f("in_illuminance_offset").unwrap_or(0.0);
+        let scale = read_f("in_illuminance_scale")?;
+        let lux = (raw + offset) * scale;
+        if scale <= 0.0 || !lux.is_finite() || lux < 0.0 {
+            return Err(DomainError::Unsupported(
+                "illuminance/scale di luar rentang valid.".into(),
+            ));
+        }
+        Ok(lux)
+    }
+
+    fn read_kbd_level() -> DomainResult<u8> {
+        let raw = fs::read_to_string(Path::new(KBD_LED_DIR).join("brightness"))
+            .map_err(|e| DomainError::Io(format!("read kbd brightness: {e}")))?;
+        let lvl = raw
+            .trim()
+            .parse::<u8>()
+            .map_err(|_| DomainError::Unsupported("level keyboard tidak valid.".into()))?;
+        if lvl > 3 {
+            return Err(DomainError::Unsupported(
+                "level keyboard bukan 0..3.".into(),
+            ));
+        }
+        Ok(lvl)
+    }
+
+    fn write_kbd_level(level: u8) -> DomainResult<()> {
+        let path = Path::new(KBD_LED_DIR).join("brightness");
+        let mut child = Command::new("sudo")
+            .args(["-n", "tee", "--"])
+            .arg(&path)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| DomainError::Io(format!("spawn sudo tee: {e}")))?;
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(format!("{level}\n").as_bytes());
+        }
+        let out = child
+            .wait_with_output()
+            .map_err(|e| DomainError::Io(format!("wait sudo tee: {e}")))?;
+        if !out.status.success() {
+            return Err(DomainError::CommandFailed {
+                program: "sudo -n tee kbd_backlight".into(),
+                code: out.status.code(),
+                stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+            });
+        }
+        if Self::read_kbd_level()? != level {
+            return Err(DomainError::Unsupported(
+                "readback LED keyboard tidak cocok.".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F> {
+    fn backlight_status(&self) -> DomainResult<String> {
+        let out = self
+            .runner
+            .run("brightnessctl", &["-d", BACKLIGHT_DEV, "info"])?;
+        if !out.success() {
+            return Err(DomainError::CommandFailed {
+                program: "brightnessctl".into(),
+                code: out.status_code,
+                stderr: out.stderr,
+            });
+        }
+        Ok(out.stdout)
+    }
+
+    fn set_backlight_percent(&self, percent: u8) -> DomainResult<String> {
+        let pct = format!("{percent}%");
+        let out = self.runner.run(
+            "brightnessctl",
+            &["-d", BACKLIGHT_DEV, "--min-value=0", "set", &pct],
+        )?;
+        if !out.success() {
+            return Err(DomainError::CommandFailed {
+                program: "brightnessctl".into(),
+                code: out.status_code,
+                stderr: out.stderr,
+            });
+        }
+        Ok(out.stdout)
+    }
+
+    fn query_randr(&self) -> DomainResult<Vec<RandrOutput>> {
+        let out = self.runner.run("xrandr", &["--query"])?;
+        if !out.success() {
+            return Err(DomainError::CommandFailed {
+                program: "xrandr".into(),
+                code: out.status_code,
+                stderr: out.stderr,
+            });
+        }
+        let parsed = parse_xrandr_query(&out.stdout);
+        if parsed.is_empty() {
+            return Err(DomainError::Unsupported(
+                "output RandR tidak terbaca.".into(),
+            ));
+        }
+        Ok(parsed)
+    }
+
+    fn apply_layar_mode(
+        &self,
+        mode: LayarMode,
+        panel: &RandrOutput,
+        external: Option<&RandrOutput>,
+    ) -> DomainResult<()> {
+        let mut args: Vec<&str> = Vec::new();
+        match mode {
+            LayarMode::Laptop => {
+                args.extend(["--output", &panel.name, "--auto", "--primary"]);
+                if let Some(ext) = external {
+                    args.extend(["--output", &ext.name, "--off"]);
+                }
+            }
+            LayarMode::Duplikat => {
+                let ext = external.ok_or_else(|| {
+                    DomainError::Unsupported("tidak ada layar eksternal untuk duplikat.".into())
+                })?;
+                args.extend([
+                    "--output",
+                    &panel.name,
+                    "--auto",
+                    "--primary",
+                    "--output",
+                    &ext.name,
+                    "--auto",
+                    "--same-as",
+                    &panel.name,
+                ]);
+            }
+            LayarMode::Perluas => {
+                let ext = external.ok_or_else(|| {
+                    DomainError::Unsupported("tidak ada layar eksternal untuk perluas.".into())
+                })?;
+                args.extend([
+                    "--output",
+                    &panel.name,
+                    "--auto",
+                    "--primary",
+                    "--output",
+                    &ext.name,
+                    "--auto",
+                    "--right-of",
+                    &panel.name,
+                ]);
+            }
+            LayarMode::Eksternal => {
+                let ext = external.ok_or_else(|| {
+                    DomainError::Unsupported("tidak ada layar eksternal.".into())
+                })?;
+                args.extend([
+                    "--output",
+                    &ext.name,
+                    "--auto",
+                    "--primary",
+                    "--output",
+                    &panel.name,
+                    "--off",
+                ]);
+            }
+        }
+        let out = self.runner.run("xrandr", &args)?;
+        if !out.success() {
+            return Err(DomainError::CommandFailed {
+                program: "xrandr".into(),
+                code: out.status_code,
+                stderr: out.stderr,
+            });
+        }
+        Ok(())
+    }
+
+    fn run_wp(&self, action: WpAction) -> DomainResult<String> {
+        let display = Self::display_var()?;
+        let (server, _, _) = x11_server_identity(&display)?;
+        let home = self
+            .fs
+            .home_dir()
+            .ok_or_else(|| DomainError::NotFound("HOME unset".into()))?;
+        let media = home.join("bin/.wp");
+        let state_root = Self::runtime_dir()?.join("arch-blueprint/wp");
+        fs::create_dir_all(&state_root)
+            .map_err(|e| DomainError::Io(format!("mkdir wp state: {e}")))?;
+
+        let resolved = if action == WpAction::Cycle {
+            let choice_path = state_root.join("choice.tsv");
+            let prev = if choice_path.is_file() {
+                fs::read_to_string(&choice_path)
+                    .ok()
+                    .and_then(|s| s.split('\t').nth(1).map(String::from))
+                    .unwrap_or_else(|| "off".to_string())
+            } else {
+                "off".to_string()
+            };
+            next_wp_cycle(&prev)
+        } else {
+            action
+        };
+
+        let (file, layout, receipt_mode, label) = match resolved {
+            WpAction::On => ("mountain.jpg", "--bg-max", "ON", "ON"),
+            WpAction::Nakal => ("nakal.png", "--bg-max", "ON", "NAKAL"),
+            WpAction::Off => ("black.ppm", "--bg-fill", "OFF", "OFF"),
+            _ => return Err(DomainError::InvalidArgument("wp: invalid mode".into())),
+        };
+        let image = media.join(file);
+        if !image.is_file() {
+            return Err(DomainError::NotFound(format!(
+                "media tidak tersedia: {}",
+                image.display()
+            )));
+        }
+        let img_str = image.to_string_lossy().into_owned();
+        let out = self
+            .runner
+            .run("feh", &["--no-fehbg", "--image-bg", "black", layout, &img_str])?;
+        if !out.success() {
+            return Err(DomainError::CommandFailed {
+                program: "feh".into(),
+                code: out.status_code,
+                stderr: out.stderr,
+            });
+        }
+        let (pix, _) = self.read_xprop_pixmaps()?;
+        let last_line = format!("1\t{receipt_mode}\t{display}\t{server}\t{pix}\n");
+        let choice_line = format!("1\t{label}\t{display}\t{server}\t{pix}\n");
+        self.fs.write_string(&state_root.join("choice.tsv"), &choice_line)?;
+        self.fs.write_string(&state_root.join("last.tsv"), &last_line)?;
+        Ok(format!("WALLPAPER={label}\n"))
+    }
+
+    fn run_oled(&self, action: OledAction) -> DomainResult<String> {
+        let home = self
+            .fs
+            .home_dir()
+            .ok_or_else(|| DomainError::NotFound("HOME unset".into()))?;
+        let helper = home.join(".local/libexec/arch-blueprint/oled-shift");
+        if !helper.is_file() {
+            return Err(DomainError::NotFound(
+                "pasang pilot OLED dari Arch Blueprint terlebih dahulu.".into(),
+            ));
+        }
+        let helper_str = helper.to_string_lossy().into_owned();
+        match action {
+            OledAction::Help => Ok(String::new()),
+            OledAction::Status => {
+                let out = self.runner.run(&helper_str, &["status"])?;
+                if !out.success() {
+                    return Err(DomainError::CommandFailed {
+                        program: "oled-shift status".into(),
+                        code: out.status_code,
+                        stderr: out.stderr,
+                    });
+                }
+                Ok(out.stdout)
+            }
+            OledAction::Off => {
+                let _ = self
+                    .runner
+                    .run("systemctl", &["--user", "stop", OLED_UNIT, OLED_PROBE]);
+                let _ = self.runner.run(&helper_str, &["recover"]);
+                Ok("OLED_SHIFT=OFF\n".into())
+            }
+            OledAction::Test => {
+                let active = self
+                    .runner
+                    .run("systemctl", &["--user", "is-active", "--quiet", OLED_UNIT])?
+                    .success();
+                if active {
+                    return Err(DomainError::Unsupported(
+                        "jalankan oled off sebelum menguji.".into(),
+                    ));
+                }
+                let _ = Self::display_var()?;
+                let _ = self
+                    .runner
+                    .run("systemctl", &["--user", "import-environment", "DISPLAY", "XAUTHORITY"]);
+                let _ = self.runner.run("systemctl", &["--user", "daemon-reload"]);
+                let out = self
+                    .runner
+                    .run("systemctl", &["--user", "start", OLED_PROBE])?;
+                if !out.success() {
+                    return Err(DomainError::CommandFailed {
+                        program: "systemctl start oled probe".into(),
+                        code: out.status_code,
+                        stderr: out.stderr,
+                    });
+                }
+                let ready = self.runner.run(&helper_str, &["ready"])?;
+                if !ready.success() {
+                    return Err(DomainError::CommandFailed {
+                        program: "oled-shift ready".into(),
+                        code: ready.status_code,
+                        stderr: ready.stderr,
+                    });
+                }
+                Ok("OLED_NATIVE_API=PASS; OLED_SHIFT=OFF; uji visual masih perlu diperiksa.\n".into())
+            }
+            OledAction::On | OledAction::Session => {
+                let _ = Self::display_var()?;
+                let _ = self
+                    .runner
+                    .run("systemctl", &["--user", "import-environment", "DISPLAY", "XAUTHORITY"]);
+                let _ = self.runner.run("systemctl", &["--user", "daemon-reload"]);
+                if action == OledAction::Session {
+                    let active = self
+                        .runner
+                        .run("systemctl", &["--user", "is-active", "--quiet", OLED_UNIT])?
+                        .success();
+                    if active && self.runner.run(&helper_str, &["active-session"])?.success() {
+                        return Ok(String::new());
+                    }
+                    let _ = self
+                        .runner
+                        .run("systemctl", &["--user", "stop", OLED_UNIT, OLED_PROBE]);
+                    let _ = self.runner.run(&helper_str, &["recover"]);
+                    let _ = self
+                        .runner
+                        .run("systemctl", &["--user", "reset-failed", OLED_UNIT, OLED_PROBE]);
+                    if !self.runner.run(&helper_str, &["ready"])?.success() {
+                        let _ = self
+                            .runner
+                            .run("systemctl", &["--user", "start", OLED_PROBE]);
+                        let _ = self.runner.run(&helper_str, &["ready"])?;
+                    }
+                }
+                let start = self
+                    .runner
+                    .run("systemctl", &["--user", "start", OLED_UNIT])?;
+                if !start.success() {
+                    return Err(DomainError::CommandFailed {
+                        program: "systemctl start oled".into(),
+                        code: start.status_code,
+                        stderr: start.stderr,
+                    });
+                }
+                Ok("OLED_SHIFT=ACTIVE; INTERVAL=60s; RADIUS=1px; BACKEND=PICOM_XRENDER\n".into())
+            }
+        }
+    }
+
+    fn run_malam(&self, action: MalamAction) -> DomainResult<String> {
+        let display = Self::display_var()?;
+        let (session_id, _, _) = x11_server_identity(&display)?;
+        let key = &sha256_hex(display.trim_end_matches(".0").as_bytes())[..12];
+        let root = Self::runtime_dir()?
+            .join("arch-blueprint")
+            .join(format!("malam-{key}"));
+        let state_path = root.join("owner.tsv");
+
+        let read_owner = || -> Option<(String, String, i32, String)> {
+            let raw = fs::read_to_string(&state_path).ok()?;
+            let parts: Vec<&str> = raw.trim().split('\t').collect();
+            if parts.len() != 4 {
+                return None;
+            }
+            let pid = parts[2].parse::<i32>().ok()?;
+            Some((
+                parts[0].to_string(),
+                parts[1].to_string(),
+                pid,
+                parts[3].to_string(),
+            ))
+        };
+
+        let existing = read_owner().filter(|(sess, _, _, _)| sess == &session_id);
+        let alive_owner = existing.as_ref().and_then(|(_, mode, pid, start)| {
+            let proc_id = read_proc_identity(*pid)?;
+            if &proc_id.start_time == start {
+                Some((mode.clone(), *pid))
+            } else {
+                None
+            }
+        });
+
+        match action {
+            MalamAction::Help => Ok(String::new()),
+            MalamAction::Status => {
+                if let Some((mode, _)) = alive_owner {
+                    Ok(format!("MALAM={}\n", mode.to_uppercase()))
+                } else {
+                    Ok("MALAM=OFF\n".into())
+                }
+            }
+            MalamAction::Off => {
+                if let Some((_, pid)) = alive_owner {
+                    send_sigterm(pid)?;
+                    for _ in 0..80 {
+                        if read_proc_identity(pid).is_none() {
+                            break;
+                        }
+                        thread::sleep(Duration::from_millis(25));
+                    }
+                    let _ = fs::remove_file(&state_path);
+                    Ok("MALAM=OFF (warna awal dipulihkan; jadwal berhenti)\n".into())
+                } else {
+                    let _ = fs::remove_file(&state_path);
+                    Ok("MALAM=OFF (efek controller tidak aktif)\n".into())
+                }
+            }
+            MalamAction::On | MalamAction::Auto => {
+                let mode = if action == MalamAction::On {
+                    "on"
+                } else {
+                    "auto"
+                };
+                if let Some((cur_mode, _)) = &alive_owner {
+                    if cur_mode == mode {
+                        return Ok(format!(
+                            "MALAM={} (sudah aktif, tidak menduplikasi proses)\n",
+                            mode.to_uppercase()
+                        ));
+                    }
+                }
+                if let Some((_, pid)) = alive_owner {
+                    let _ = send_sigterm(pid);
+                    for _ in 0..60 {
+                        if read_proc_identity(pid).is_none() {
+                            break;
+                        }
+                        thread::sleep(Duration::from_millis(25));
+                    }
+                    let _ = fs::remove_file(&state_path);
+                }
+                fs::create_dir_all(&root)
+                    .map_err(|e| DomainError::Io(format!("mkdir malam: {e}")))?;
+                let cfg_path = root.join("redshift.conf");
+                self.fs.write_string(&cfg_path, &redshift_config(mode))?;
+                let child = Command::new("redshift")
+                    .args(["-v", "-r", "-m", "randr", "-c"])
+                    .arg(&cfg_path)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .spawn()
+                    .map_err(|e| DomainError::Io(format!("spawn redshift: {e}")))?;
+                let pid = child.id() as i32;
+                let start = read_proc_identity(pid)
+                    .map(|p| p.start_time)
+                    .unwrap_or_default();
+                self.fs.write_string(
+                    &state_path,
+                    &format!("{session_id}\t{mode}\t{pid}\t{start}\n"),
+                )?;
+                Ok(format!("MALAM={}\n", mode.to_uppercase()))
+            }
+        }
+    }
+
+    fn run_baca(&self, action: ToggleAction) -> DomainResult<String> {
+        let _ = Self::display_var()?;
+        let xid = self.parse_edp1_xid()?;
+        match action {
+            ToggleAction::Help => Ok(String::new()),
+            ToggleAction::Status => {
+                let current = randr_ctm_read_or_write(xid, None)?;
+                if current == CTM_GRAY {
+                    Ok("BACA=ON\n".into())
+                } else {
+                    Ok("BACA=OFF\n".into())
+                }
+            }
+            ToggleAction::On => {
+                let after = randr_ctm_read_or_write(xid, Some(CTM_GRAY))?;
+                if after != CTM_GRAY {
+                    return Err(DomainError::Unsupported(
+                        "readback CTM baca on tidak cocok.".into(),
+                    ));
+                }
+                Ok("BACA=ON\n".into())
+            }
+            ToggleAction::Off => {
+                let after = randr_ctm_read_or_write(xid, Some(CTM_IDENTITY))?;
+                if after != CTM_IDENTITY {
+                    return Err(DomainError::Unsupported(
+                        "readback CTM baca off tidak cocok.".into(),
+                    ));
+                }
+                Ok("BACA=OFF\n".into())
+            }
+        }
+    }
+
+    fn run_fokus(&self, action: ToggleAction) -> DomainResult<String> {
+        let display = Self::display_var()?;
+        let (session_id, _, _) = x11_server_identity(&display)?;
+        let key = &sha256_hex(display.trim_end_matches(".0").as_bytes())[..12];
+        let root = Self::runtime_dir()?
+            .join("arch-blueprint")
+            .join(format!("fokus-{key}"));
+        let owner = root.join("owner.tsv");
+
+        let current_pid = fs::read_to_string(&owner).ok().and_then(|s| {
+            let parts: Vec<&str> = s.trim().split('\t').collect();
+            if parts.len() == 3 && parts[0] == session_id {
+                let pid = parts[1].parse::<i32>().ok()?;
+                let p = read_proc_identity(pid)?;
+                if p.start_time == parts[2] {
+                    return Some(pid);
+                }
+            }
+            None
+        });
+
+        match action {
+            ToggleAction::Help => Ok(String::new()),
+            ToggleAction::Status => Ok(if current_pid.is_some() {
+                "FOKUS=ON\n".into()
+            } else {
+                "FOKUS=OFF\n".into()
+            }),
+            ToggleAction::Off => {
+                if let Some(pid) = current_pid {
+                    let _ = send_sigterm(pid);
+                }
+                let _ = fs::remove_file(&owner);
+                Ok("FOKUS=OFF\n".into())
+            }
+            ToggleAction::On => {
+                if current_pid.is_some() {
+                    return Ok("FOKUS=ON\n".into());
+                }
+                let home = self
+                    .fs
+                    .home_dir()
+                    .ok_or_else(|| DomainError::NotFound("HOME unset".into()))?;
+                let overlay = home.join("bin/.fokus/overlay");
+                if !overlay.is_file() {
+                    return Err(DomainError::NotFound(
+                        "helper overlay fokus belum dimaterialisasi.".into(),
+                    ));
+                }
+                fs::create_dir_all(&root)
+                    .map_err(|e| DomainError::Io(format!("mkdir fokus: {e}")))?;
+                let picom_cfg = root.join("picom.conf");
+                self.fs.write_string(
+                    &picom_cfg,
+                    "backend = \"xrender\";\nvsync = false;\nshadow = false;\nfading = false;\nunredir-if-possible = false;\ndetect-client-opacity = true;\n",
+                )?;
+                let token = &sha256_hex(format!("{session_id}:{key}").as_bytes())[..32];
+                let child = Command::new(&overlay)
+                    .args([
+                        &display,
+                        token,
+                        &root.join("status.json").to_string_lossy(),
+                        &picom_cfg.to_string_lossy(),
+                    ])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .spawn()
+                    .map_err(|e| DomainError::Io(format!("spawn fokus overlay: {e}")))?;
+                let pid = child.id() as i32;
+                let start = read_proc_identity(pid)
+                    .map(|p| p.start_time)
+                    .unwrap_or_default();
+                self.fs
+                    .write_string(&owner, &format!("{session_id}\t{pid}\t{start}\n"))?;
+                Ok("FOKUS=ON\n".into())
+            }
+        }
+    }
+
+    fn run_kbd(&self, action: ToggleAction) -> DomainResult<String> {
+        let lvl = Self::read_kbd_level()?;
+        let lux = Self::read_als_lux()?;
+        match action {
+            ToggleAction::Help => Ok(String::new()),
+            ToggleAction::Status => Ok(format!("KBD_LEVEL={lvl}\nKBD_LUX={lux:.1}\n")),
+            ToggleAction::Off => Ok(format!("KBD=OFF (level={lvl})\n")),
+            ToggleAction::On => {
+                let target = kbd_target_level(lux, lvl);
+                if target != lvl {
+                    Self::write_kbd_level(target)?;
+                }
+                Ok(format!("KBD=ON (level={target}, lux={lux:.1})\n"))
+            }
+        }
+    }
+}
