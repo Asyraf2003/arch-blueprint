@@ -75,6 +75,14 @@ pub const LOCAL_BIN_LINKS: &[&str] = &[
     "mypc-sync",
 ];
 
+/// Relative paths under `$HOME` for legacy runtime workers migrated into the Rust multi-call binary.
+pub const USER_RUNTIME_HELPER_LINKS: &[&str] = &[
+    ".local/libexec/arch-blueprint/oled-shift",
+    "bin/.wifi-smart/helper",
+    "bin/.wifi-smart/portal",
+    "bin/.wifi-smart/auto-portal",
+];
+
 fn home_dir() -> DomainResult<PathBuf> {
     env::var_os("HOME")
         .map(PathBuf::from)
@@ -93,7 +101,9 @@ fn installed_binary_path(home: &Path) -> PathBuf {
 }
 
 fn managed_link_paths(home: &Path) -> Vec<PathBuf> {
-    let mut paths = Vec::with_capacity(HOME_BIN_LINKS.len() + LOCAL_BIN_LINKS.len());
+    let mut paths = Vec::with_capacity(
+        HOME_BIN_LINKS.len() + LOCAL_BIN_LINKS.len() + USER_RUNTIME_HELPER_LINKS.len(),
+    );
     let home_bin = home.join("bin");
     for name in HOME_BIN_LINKS {
         paths.push(home_bin.join(name));
@@ -102,7 +112,23 @@ fn managed_link_paths(home: &Path) -> Vec<PathBuf> {
     for name in LOCAL_BIN_LINKS {
         paths.push(local_bin.join(name));
     }
+    for rel in USER_RUNTIME_HELPER_LINKS {
+        paths.push(home.join(rel));
+    }
     paths
+}
+
+fn is_runtime_helper_path(home: &Path, path: &Path) -> bool {
+    USER_RUNTIME_HELPER_LINKS
+        .iter()
+        .any(|rel| home.join(rel) == path)
+}
+
+fn backup_legacy_dir(home: &Path) -> PathBuf {
+    env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".local/state"))
+        .join("arch-blueprint/cutover-legacy-files")
 }
 
 fn atomic_symlink(target: &Path, link_path: &Path) -> DomainResult<()> {
@@ -218,6 +244,30 @@ pub fn install_cutover() -> DomainResult<String> {
                         );
                     }
                 }
+                Ok(meta) if meta.file_type().is_file() && is_runtime_helper_path(&home, link) => {
+                    let head = fs::read(link).unwrap_or_default();
+                    if !head.starts_with(b"#!") {
+                        return Err(DomainError::Unsupported(format!(
+                            "refusing to overwrite non-script file: {}",
+                            link.display()
+                        )));
+                    }
+                    let legacy_dir = backup_legacy_dir(&home);
+                    fs::create_dir_all(&legacy_dir)
+                        .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", legacy_dir.display())))?;
+                    let flat_name = link
+                        .strip_prefix(&home)
+                        .unwrap_or(link)
+                        .to_string_lossy()
+                        .replace('/', "_");
+                    let saved = legacy_dir.join(flat_name);
+                    fs::copy(link, &saved)
+                        .map_err(|e| DomainError::Io(format!("backup {}: {e}", link.display())))?;
+                    backup.insert(
+                        link.clone(),
+                        ("FILE".to_string(), saved.display().to_string()),
+                    );
+                }
                 Ok(_) => {
                     return Err(DomainError::Unsupported(format!(
                         "refusing to overwrite regular non-symlink file: {}",
@@ -269,6 +319,19 @@ fn restore_link_entry(link: &Path, kind: &str, orig: &str) -> DomainResult<bool>
     match kind {
         "SYMLINK" if !orig.is_empty() => {
             atomic_symlink(Path::new(orig), link)?;
+            Ok(true)
+        }
+        "FILE" if !orig.is_empty() => {
+            let tmp = link.with_file_name(format!(
+                ".bp-restore-{}.tmp",
+                link.file_name().and_then(|s| s.to_str()).unwrap_or("file")
+            ));
+            fs::copy(orig, &tmp)
+                .map_err(|e| DomainError::Io(format!("restore copy {orig}: {e}")))?;
+            fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755))
+                .map_err(|e| DomainError::Io(format!("chmod {}: {e}", tmp.display())))?;
+            fs::rename(&tmp, link)
+                .map_err(|e| DomainError::Io(format!("restore rename {}: {e}", link.display())))?;
             Ok(true)
         }
         "ABSENT" => match fs::remove_file(link) {
@@ -330,7 +393,7 @@ pub fn rollback_cutover() -> DomainResult<String> {
     let mut removed = 0usize;
     for (link, (kind, orig)) in &backup {
         match kind.as_str() {
-            "SYMLINK" if !orig.is_empty() && restore_link_entry(link, kind, orig)? => {
+            "SYMLINK" | "FILE" if !orig.is_empty() && restore_link_entry(link, kind, orig)? => {
                 restored += 1;
             }
             "ABSENT" if restore_link_entry(link, kind, orig)? => {
