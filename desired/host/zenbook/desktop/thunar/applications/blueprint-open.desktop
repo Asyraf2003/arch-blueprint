@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Info / Jalankan di Alacritty
+Comment=Tampilkan info file, tujuan symlink, --help CLI, atau alasan tidak bisa dibuka
+Exec=alacritty -e /home/asyraf/.local/bin/blueprint open-file %f
+Icon=Alacritty
+Terminal=false
+Categories=Utility;System;
+MimeType=application/x-pie-executable;application/x-executable;application/x-sharedlib;application/octet-stream;
