@@ -1,5 +1,72 @@
 # CURRENT_STATE — Personal Arch v2
 
+## Active checkpoint — 5 December 2026 (Rust Hexagonal Engine priority shift)
+
+DECISION (5 December 2026): operator shifted active priority to building a
+side-by-side full-Rust Hexagonal Architecture engine inside one dedicated folder
+(`engine/`, no docs clutter, `helpme` included) while temporarily pausing P0
+#393 fresh reconstruction and preserving all 78 live links / existing GREEN
+baseline intact.
+
+Scaffolded, ported, and release-built `engine/` Cargo workspace (`rust 1.100.1`,
+zero external crate dependencies, offline compilable, `1.3M` release binary
+`engine/target/release/blueprint`) with **ALL 12/12 machine boundaries running
+100% pure Rust native adapters (ZERO Python/Bash script delegation inside any
+native adapter)** while preserving `LegacyScriptAdapter` solely on the `legacy`
+hexagonal rollback slot:
+- `engine/crates/domain`: pure-Rust domain logic for all 12 boundaries
+  (`helpme`, `power`, `audio`, `display`, `network`, `ai`/shortcuts, `security`,
+  `dev`, `sync`, `maintenance`, `phone`, `guest`), `AdapterMode` (`native` |
+  `legacy` | `experimental`), and structured `LogEvent`/`LogLevel`.
+- `engine/crates/ports`: hexagonal port traits (`OpenboxConfigPort`, `PowerPort`,
+  `AudioPort`, `DisplayPort`, `NetworkPort`, `AiPort`, `SecurityPort`, `DevPort`,
+  `SyncPort`, `MaintenancePort`, `PhonePort`, `GuestPort`, `LogPort`,
+  `SwitchConfigPort`, `DomainAdapter`, `CommandRunner`, `FileSystem`,
+  `SystemdPort`).
+- `engine/crates/adapters`: 100% pure-Rust native Linux adapters across all 12
+  domains + zero-crate `posix.rs` (FIPS SHA-256, `/proc` identity, X11 server
+  identity, POSIX `SIGTERM`, raw `termios` masked `*` password reader & TUI
+  menu, runtime `dlopen` `libX11`/`libXrandr` CTM grayscale engine) +
+  `FileSwitchConfigAdapter` (`~/.config/arch-blueprint/engine-switches.conf`) +
+  `FileLogAdapter` (`~/.local/state/arch-blueprint/engine.log`) +
+  `LegacyScriptAdapter` rollback bridge + in-memory test adapters.
+- `engine/crates/app`: `BlueprintEngine` hexagonal router (per-domain
+  `native`/`legacy`/`experimental` switch, automatic error logging, safe
+  rollback) + all 12 native Rust domain services.
+- `engine/crates/cli`: multi-call `blueprint` binary (`status`, `domains`,
+  `switch`, `logs`, `helpme`, `<command>`, plus `argv[0]` symlink dispatch) and
+  integration test suite (`engine/crates/cli/tests/hexagonal_engine.rs`, 8/8 PASS,
+  0 warnings, `target/release/blueprint` 1.3M verified on `info pc`, `clean pc`,
+  `guest verify`, `update pc --dry-run`).
+
+LIVE CUTOVER COMPLETED & VERIFIED (5 December 2026):
+- Operator explicitly approved live cutover (`langsung ubah pc ini pake
+  blueprint berbasis rust itu aja deh, langsung eksekusi" aja sampe kesana total`).
+- Installed release binary at `/home/asyraf/.local/bin/blueprint` (`0755`,
+  1.3M, 0 external deps, 8/8 tests PASS) with multi-call `argv[0]` dispatch and
+  canonical repo-root fallback (`~/projects/arch-blueprint`).
+- Atomic symlink cutover: `CUTOVER_VERIFY=PASS (48/48 links -> Rust blueprint)`
+  covering `~/bin/*` (`blueprint`, `helpme`, `bat` incl. `idle-daemon`, `epp`,
+  `vram`, `vol`, `mic`, `audio`, `zenbook-osd`, `zenbook-f10`, `light`, `layar`,
+  `wp`, `oled`, `malam`, `baca`, `fokus`, `kbd`, `wifi`, `bt`, `vpn`, `hotspot`,
+  `secure-launch`, `ai-launcher`, `app-lifecycle`, `pc`, `pc-health`, `ai`,
+  `ocr`, `zenbook-shortcut`, `maria`, `sai`, `ds`, `update`, `update-pc`,
+  `info`, `info-pc`, `clean`, `clean-pc`, `ram-audit`, `hp`, `hp-kde`,
+  `hp-wireless`, `cast`, `kirim`, `terima`) and `~/.local/bin/{ds,secure-launch}`.
+- Instant rollback backup preserved at
+  `/home/asyraf/.local/state/arch-blueprint/cutover-backup.tsv` (`blueprint
+  rollback` restores all original pre-Rust symlinks atomically; proven in
+  isolated temp-HOME test).
+- Live host verification PASS: all 12/12 domains `native OK`, `SYSTEM_FAILED: 0`,
+  `LOCK_SERVICE: active`, `OLED_SHIFT: active`, `DRIVE_SYNC: active`,
+  `NETWORK_MANAGER: active`, `BLUETOOTH: active`, `AI apps ready 4/4`.
+- Intentionally preserved untouched: `~/bin/bash-init.bash` (shell source file)
+  and specialized resident X11/ML daemons (`zenbook-lock`, `copilot-mode-watch`,
+  `zenbook-kbd-osd-watch`, `zenbook-camera`, `zenbook-captions`, `emoji-picker`,
+  `emoji-sticky`, `nvim-help`, `laptop-hardware-snapshot`).
+
+---
+
 ## Active checkpoint — 16 November 2026
 
 GOAL: finish relevant Arch Blueprint work and close PR/Issue backlog until v2 is
