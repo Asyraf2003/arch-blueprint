@@ -1,0 +1,1918 @@
+use std::collections::BTreeMap;
+use std::env;
+use std::ffi::{c_char, c_int, c_long, c_ulong, c_void, CStr, CString};
+use std::fs::{self, File, OpenOptions};
+use std::io;
+use std::os::unix::fs::{FileTypeExt, MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::io::AsRawFd;
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use blueprint_domain::ai::{
+    parse_camera_args, CameraAction, CameraTarget, CAMERA_EYE_MODEL_SHA, CAMERA_FACE_SHA,
+    CAMERA_FPS, CAMERA_GROUP, CAMERA_HEIGHT, CAMERA_HELP, CAMERA_LABEL, CAMERA_MODEL_ID,
+    CAMERA_MODEL_SHA, CAMERA_RGB_PATH, CAMERA_VENDOR_ID, CAMERA_WIDTH,
+};
+use blueprint_domain::sync::escape_json_string;
+use blueprint_domain::{DomainError, DomainResult};
+
+use super::json::{JsonParser, JsonVal};
+use super::posix::{
+    current_uid, random_hex_16, read_proc_identity, send_sigterm, sha256_hex, wait_fd_readable,
+    x11_server_identity, FileLockGuard,
+};
+
+const CLIENT_USAGE: u32 = 0x10E0_0001;
+const VIDIOC_G_CTRL: c_ulong = 0xC008_561B;
+const VIDIOC_S_CTRL: c_ulong = 0xC008_561C;
+const VIDIOC_SUBSCRIBE_EVENT: c_ulong = 0x4020_565A;
+const VIDIOC_DQEVENT: c_ulong = 0x8088_5659;
+const V4L2_CID_SUSTAIN_FRAMERATE: u32 = 0x0098_F901;
+
+const POLLPRI: i16 = 0x0002;
+const PR_SET_PDEATHSIG: c_int = 1;
+const SIGHUP: c_int = 1;
+const SIGINT: c_int = 2;
+const SIGTERM: c_int = 15;
+const O_NONBLOCK: c_int = 0o4000;
+
+static CAM_STOP: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn on_cam_stop(_sig: c_int) {
+    CAM_STOP.store(true, Ordering::SeqCst);
+}
+
+#[repr(C)]
+struct V4l2Control {
+    id: u32,
+    value: i32,
+}
+
+#[repr(C)]
+struct V4l2EventSubscription {
+    event_type: u32,
+    id: u32,
+    flags: u32,
+    reserved: [u32; 5],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct V4l2Event {
+    event_type: u32,
+    _pad: u32,
+    data: [u64; 8],
+    pending: u32,
+    sequence: u32,
+    timestamp: [c_long; 2],
+    id: u32,
+    reserved: [u32; 8],
+    _tail_pad: u32,
+}
+
+// Compile-time ABI check matching Linux x86_64 `struct v4l2_event` (136 bytes).
+const _: () = assert!(std::mem::size_of::<V4l2Event>() == 136);
+
+#[repr(C)]
+struct PollFd {
+    fd: c_int,
+    events: i16,
+    revents: i16,
+}
+
+#[repr(C)]
+struct Passwd {
+    pw_name: *const c_char,
+    pw_passwd: *const c_char,
+    pw_uid: u32,
+    pw_gid: u32,
+    pw_gecos: *const c_char,
+    pw_dir: *const c_char,
+    pw_shell: *const c_char,
+}
+
+#[repr(C)]
+struct Group {
+    gr_name: *const c_char,
+    gr_passwd: *const c_char,
+    gr_gid: u32,
+    gr_mem: *const *const c_char,
+}
+
+extern "C" {
+    fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
+    fn poll(fds: *mut PollFd, nfds: c_ulong, timeout: c_int) -> c_int;
+    fn read(fd: c_int, buf: *mut c_void, count: usize) -> isize;
+    fn write(fd: c_int, buf: *const c_void, count: usize) -> isize;
+    fn prctl(option: c_int, arg2: c_ulong, arg3: c_ulong, arg4: c_ulong, arg5: c_ulong) -> c_int;
+    fn getppid() -> c_int;
+    fn getgid() -> u32;
+    fn getegid() -> u32;
+    fn getgroups(size: c_int, list: *mut u32) -> c_int;
+    fn getgrnam(name: *const c_char) -> *const Group;
+    fn getpwuid(uid: u32) -> *const Passwd;
+    fn setsid() -> c_int;
+    fn signal(sig: c_int, handler: extern "C" fn(c_int)) -> usize;
+}
+
+// --- Native OpenCV 5.1.0 + MediaPipe C API kernel FFI ---
+
+#[cfg(has_camera_ml)]
+mod ml_ffi {
+    use super::*;
+
+    extern "C" {
+        fn bp_cam_bgr_to_i420(bgr: *const u8, w: c_int, h: c_int, out_yuv: *mut u8) -> c_int;
+        fn bp_cam_blur_create(model: *const c_char, err: *mut c_char, err_len: usize) -> *mut c_void;
+        fn bp_cam_blur_destroy(ctx: *mut c_void);
+        fn bp_cam_blur_process(
+            ctx: *mut c_void,
+            bgr: *mut u8,
+            w: c_int,
+            h: c_int,
+            err: *mut c_char,
+            err_len: usize,
+        ) -> c_int;
+        fn bp_cam_framing_create(
+            model: *const c_char,
+            err: *mut c_char,
+            err_len: usize,
+        ) -> *mut c_void;
+        fn bp_cam_framing_destroy(ctx: *mut c_void);
+        fn bp_cam_framing_process(
+            ctx: *mut c_void,
+            bgr: *mut u8,
+            w: c_int,
+            h: c_int,
+            now_sec: f64,
+            out_state: *mut c_int,
+            out_zoom: *mut f64,
+            err: *mut c_char,
+            err_len: usize,
+        ) -> c_int;
+        fn bp_cam_eye_create(model: *const c_char, err: *mut c_char, err_len: usize) -> *mut c_void;
+        fn bp_cam_eye_reset(ctx: *mut c_void);
+        fn bp_cam_eye_destroy(ctx: *mut c_void);
+        fn bp_cam_eye_process(
+            ctx: *mut c_void,
+            bgr: *mut u8,
+            w: c_int,
+            h: c_int,
+            now_sec: f64,
+            out_state: *mut c_int,
+            err: *mut c_char,
+            err_len: usize,
+        ) -> c_int;
+    }
+
+    fn read_err(buf: &[c_char]) -> String {
+        unsafe { CStr::from_ptr(buf.as_ptr()) }
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    pub fn bgr_to_i420(bgr: &[u8], w: usize, h: usize, out: &mut [u8]) -> DomainResult<()> {
+        if bgr.len() != w * h * 3 || out.len() != w * h * 3 / 2 {
+            return Err(DomainError::InvalidArgument("ukuran buffer frame tidak cocok".into()));
+        }
+        let rc = unsafe { bp_cam_bgr_to_i420(bgr.as_ptr(), w as c_int, h as c_int, out.as_mut_ptr()) };
+        if rc != 0 {
+            return Err(DomainError::Unsupported("konversi BGR->YUV_I420 gagal.".into()));
+        }
+        Ok(())
+    }
+
+    pub struct BlurKernel {
+        ptr: *mut c_void,
+    }
+
+    impl BlurKernel {
+        pub fn new(model: &Path) -> DomainResult<Self> {
+            let c_path = CString::new(model.to_string_lossy().as_bytes())
+                .map_err(|_| DomainError::InvalidArgument("path model invalid".into()))?;
+            let mut err = [0 as c_char; 512];
+            let ptr = unsafe { bp_cam_blur_create(c_path.as_ptr(), err.as_mut_ptr(), err.len()) };
+            if ptr.is_null() {
+                return Err(DomainError::Unsupported(read_err(&err)));
+            }
+            Ok(Self { ptr })
+        }
+
+        pub fn process(&mut self, bgr: &mut [u8], w: usize, h: usize) -> DomainResult<()> {
+            let mut err = [0 as c_char; 512];
+            let rc = unsafe {
+                bp_cam_blur_process(
+                    self.ptr,
+                    bgr.as_mut_ptr(),
+                    w as c_int,
+                    h as c_int,
+                    err.as_mut_ptr(),
+                    err.len(),
+                )
+            };
+            if rc != 0 {
+                return Err(DomainError::Unsupported(read_err(&err)));
+            }
+            Ok(())
+        }
+    }
+
+    impl Drop for BlurKernel {
+        fn drop(&mut self) {
+            if !self.ptr.is_null() {
+                unsafe { bp_cam_blur_destroy(self.ptr) };
+                self.ptr = std::ptr::null_mut();
+            }
+        }
+    }
+
+    pub struct FramingKernel {
+        ptr: *mut c_void,
+    }
+
+    impl FramingKernel {
+        pub fn new(model: &Path) -> DomainResult<Self> {
+            let c_path = CString::new(model.to_string_lossy().as_bytes())
+                .map_err(|_| DomainError::InvalidArgument("path model framing invalid".into()))?;
+            let mut err = [0 as c_char; 512];
+            let ptr =
+                unsafe { bp_cam_framing_create(c_path.as_ptr(), err.as_mut_ptr(), err.len()) };
+            if ptr.is_null() {
+                return Err(DomainError::Unsupported(read_err(&err)));
+            }
+            Ok(Self { ptr })
+        }
+
+        pub fn process(
+            &mut self,
+            bgr: &mut [u8],
+            w: usize,
+            h: usize,
+            now_sec: f64,
+        ) -> DomainResult<(&'static str, f64)> {
+            let mut err = [0 as c_char; 512];
+            let mut st: c_int = 0;
+            let mut zoom: f64 = 1.0;
+            let rc = unsafe {
+                bp_cam_framing_process(
+                    self.ptr,
+                    bgr.as_mut_ptr(),
+                    w as c_int,
+                    h as c_int,
+                    now_sec,
+                    &mut st,
+                    &mut zoom,
+                    err.as_mut_ptr(),
+                    err.len(),
+                )
+            };
+            if rc != 0 {
+                return Err(DomainError::Unsupported(read_err(&err)));
+            }
+            let label = match st {
+                1 => "TRACKING",
+                2 => "LOST",
+                _ => "SEARCHING",
+            };
+            Ok((label, zoom))
+        }
+    }
+
+    impl Drop for FramingKernel {
+        fn drop(&mut self) {
+            if !self.ptr.is_null() {
+                unsafe { bp_cam_framing_destroy(self.ptr) };
+                self.ptr = std::ptr::null_mut();
+            }
+        }
+    }
+
+    pub struct EyeKernel {
+        ptr: *mut c_void,
+    }
+
+    impl EyeKernel {
+        pub fn new(model: &Path) -> DomainResult<Self> {
+            let c_path = CString::new(model.to_string_lossy().as_bytes())
+                .map_err(|_| DomainError::InvalidArgument("path model eye invalid".into()))?;
+            let mut err = [0 as c_char; 512];
+            let ptr = unsafe { bp_cam_eye_create(c_path.as_ptr(), err.as_mut_ptr(), err.len()) };
+            if ptr.is_null() {
+                return Err(DomainError::Unsupported(read_err(&err)));
+            }
+            Ok(Self { ptr })
+        }
+
+        pub fn reset(&mut self) {
+            unsafe { bp_cam_eye_reset(self.ptr) };
+        }
+
+        pub fn process(
+            &mut self,
+            bgr: &mut [u8],
+            w: usize,
+            h: usize,
+            now_sec: f64,
+        ) -> DomainResult<&'static str> {
+            let mut err = [0 as c_char; 512];
+            let mut st: c_int = 0;
+            let rc = unsafe {
+                bp_cam_eye_process(
+                    self.ptr,
+                    bgr.as_mut_ptr(),
+                    w as c_int,
+                    h as c_int,
+                    now_sec,
+                    &mut st,
+                    err.as_mut_ptr(),
+                    err.len(),
+                )
+            };
+            if rc != 0 {
+                return Err(DomainError::Unsupported(read_err(&err)));
+            }
+            Ok(if st == 1 { "FACE_FOUND" } else { "NO_FACE" })
+        }
+    }
+
+    impl Drop for EyeKernel {
+        fn drop(&mut self) {
+            if !self.ptr.is_null() {
+                unsafe { bp_cam_eye_destroy(self.ptr) };
+                self.ptr = std::ptr::null_mut();
+            }
+        }
+    }
+}
+
+#[cfg(not(has_camera_ml))]
+mod ml_ffi {
+    use super::*;
+
+    pub fn bgr_to_i420(_bgr: &[u8], _w: usize, _h: usize, _out: &mut [u8]) -> DomainResult<()> {
+        Err(DomainError::Unsupported(
+            "binary dibangun tanpa OpenCV5 camera ML backend.".into(),
+        ))
+    }
+
+    pub struct BlurKernel;
+    impl BlurKernel {
+        pub fn new(_model: &Path) -> DomainResult<Self> {
+            Err(DomainError::Unsupported(
+                "binary dibangun tanpa OpenCV5 camera ML backend.".into(),
+            ))
+        }
+        pub fn process(&mut self, _bgr: &mut [u8], _w: usize, _h: usize) -> DomainResult<()> {
+            Err(DomainError::Unsupported("camera ML backend unavailable".into()))
+        }
+    }
+
+    pub struct FramingKernel;
+    impl FramingKernel {
+        pub fn new(_model: &Path) -> DomainResult<Self> {
+            Err(DomainError::Unsupported(
+                "binary dibangun tanpa OpenCV5 camera ML backend.".into(),
+            ))
+        }
+        pub fn process(
+            &mut self,
+            _bgr: &mut [u8],
+            _w: usize,
+            _h: usize,
+            _now_sec: f64,
+        ) -> DomainResult<(&'static str, f64)> {
+            Err(DomainError::Unsupported("camera ML backend unavailable".into()))
+        }
+    }
+
+    pub struct EyeKernel;
+    impl EyeKernel {
+        pub fn new(_model: &Path) -> DomainResult<Self> {
+            Err(DomainError::Unsupported(
+                "binary dibangun tanpa OpenCV5 camera ML backend.".into(),
+            ))
+        }
+        pub fn reset(&mut self) {}
+        pub fn process(
+            &mut self,
+            _bgr: &mut [u8],
+            _w: usize,
+            _h: usize,
+            _now_sec: f64,
+        ) -> DomainResult<&'static str> {
+            Err(DomainError::Unsupported("camera ML backend unavailable".into()))
+        }
+    }
+}
+
+use ml_ffi::{bgr_to_i420, BlurKernel, EyeKernel, FramingKernel};
+
+/// Runs a synthetic single-frame probe through all three native ML kernels (blur, framing, eye).
+pub fn probe_ml_kernels(blur_model: &Path, face_model: &Path, eye_model: &Path) -> DomainResult<()> {
+    let w = 640usize;
+    let h = 360usize;
+    let mut frame = vec![0u8; w * h * 3];
+    let mut yuv = vec![0u8; w * h * 3 / 2];
+
+    let mut blur = BlurKernel::new(blur_model)?;
+    blur.process(&mut frame, w, h)?;
+
+    let mut framing = FramingKernel::new(face_model)?;
+    let (track_state, zoom) = framing.process(&mut frame, w, h, 0.1)?;
+    if track_state.is_empty() || zoom < 1.0 {
+        return Err(DomainError::Unsupported("framing output invalid".into()));
+    }
+
+    let mut eye = EyeKernel::new(eye_model)?;
+    let eye_state = eye.process(&mut frame, w, h, 0.1)?;
+    if eye_state.is_empty() {
+        return Err(DomainError::Unsupported("eye output invalid".into()));
+    }
+
+    bgr_to_i420(&frame, w, h, &mut yuv)?;
+    Ok(())
+}
+
+fn is_symlink(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .map(|m| m.file_type().is_symlink())
+        .unwrap_or(false)
+}
+
+fn verify_sha(path: &Path, expected: &str, err_msg: &str) -> DomainResult<()> {
+    let meta = fs::symlink_metadata(path).map_err(|_| DomainError::NotFound(err_msg.into()))?;
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return Err(DomainError::Unsupported(err_msg.into()));
+    }
+    let bytes = fs::read(path).map_err(|_| DomainError::Unsupported(err_msg.into()))?;
+    if sha256_hex(&bytes) != expected {
+        return Err(DomainError::Unsupported(err_msg.into()));
+    }
+    Ok(())
+}
+
+fn home_dir() -> DomainResult<PathBuf> {
+    env::var_os("HOME")
+        .map(PathBuf::from)
+        .ok_or_else(|| DomainError::NotFound("HOME unset".into()))
+}
+
+fn recovery_path(home: &Path) -> PathBuf {
+    env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".local/state"))
+        .join("arch-blueprint/ai-camera/node.json")
+}
+
+fn boot_id() -> DomainResult<String> {
+    fs::read_to_string("/proc/sys/kernel/random/boot_id")
+        .map(|s| s.trim().to_string())
+        .map_err(|e| DomainError::Io(format!("read boot_id: {e}")))
+}
+
+fn current_session() -> DomainResult<String> {
+    let display = env::var("DISPLAY").unwrap_or_default();
+    let (_, pid, start) = x11_server_identity(&display)?;
+    Ok(format!("{pid}:{start}"))
+}
+
+fn run_cmd_capture(program: &str, args: &[&str]) -> DomainResult<String> {
+    let out = Command::new(program)
+        .args(args)
+        .output()
+        .map_err(|e| DomainError::Io(format!("{program}: {e}")))?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        return Err(DomainError::Unsupported(format!(
+            "{program}: {}",
+            if stderr.is_empty() { stdout } else { stderr }
+        )));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+fn read_json_obj(path: &Path) -> BTreeMap<String, JsonVal> {
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|t| JsonParser::parse(&t))
+        .and_then(|v| match v {
+            JsonVal::Obj(m) => Some(m),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+fn save_json_atomic(path: &Path, json: &str) -> DomainResult<()> {
+    if is_symlink(path) {
+        return Err(DomainError::Unsupported("receipt berupa symlink.".into()));
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", parent.display())))?;
+        let _ = fs::set_permissions(parent, fs::Permissions::from_mode(0o700));
+    }
+    let tmp = path.with_file_name(format!(
+        "{}.{}.tmp",
+        path.file_name().unwrap_or_default().to_string_lossy(),
+        std::process::id()
+    ));
+    fs::write(&tmp, json).map_err(|e| DomainError::Io(format!("write {}: {e}", tmp.display())))?;
+    fs::rename(&tmp, path)
+        .map_err(|e| DomainError::Io(format!("rename {}: {e}", path.display())))?;
+    Ok(())
+}
+
+fn raw_source() -> DomainResult<PathBuf> {
+    let mut entries: Vec<PathBuf> = fs::read_dir("/sys/class/video4linux")
+        .map_err(|e| DomainError::Io(format!("read /sys/class/video4linux: {e}")))?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("video"))
+        })
+        .collect();
+    entries.sort();
+
+    let mut matches = Vec::new();
+    for path in entries {
+        let info = match run_cmd_capture(
+            "udevadm",
+            &["info", "--query=property", &format!("--path={}", path.display())],
+        ) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        let mut props = BTreeMap::new();
+        for line in info.lines() {
+            if let Some((k, v)) = line.split_once('=') {
+                props.insert(k, v);
+            }
+        }
+        let idx = fs::read_to_string(path.join("index"))
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        if props.get("ID_PATH").copied() == Some(CAMERA_RGB_PATH)
+            && props.get("ID_VENDOR_ID").copied() == Some(CAMERA_VENDOR_ID)
+            && props.get("ID_MODEL_ID").copied() == Some(CAMERA_MODEL_ID)
+            && idx == "0"
+        {
+            if let Some(name) = path.file_name() {
+                matches.push(Path::new("/dev").join(name));
+            }
+        }
+    }
+    if matches.len() != 1 {
+        return Err(DomainError::Unsupported(
+            "RGB onboard ASUS tidak ditemukan secara unik; IR tidak digunakan sebagai fallback."
+                .into(),
+        ));
+    }
+    Ok(matches.remove(0))
+}
+
+fn worker_alive(record: &BTreeMap<String, JsonVal>) -> bool {
+    let Some(pid) = record.get("pid").and_then(JsonVal::as_i64) else {
+        return false;
+    };
+    let Some(start) = record.get("start").and_then(JsonVal::as_str) else {
+        return false;
+    };
+    let Some(token) = record.get("token").and_then(JsonVal::as_str) else {
+        return false;
+    };
+    let Some(proc) = read_proc_identity(pid as i32) else {
+        return false;
+    };
+    proc.start_time == start
+        && proc.cmdline.iter().any(|a| a == "_watch")
+        && proc.cmdline.iter().any(|a| a == token)
+}
+
+fn group_info(name: &str) -> DomainResult<(u32, bool)> {
+    let cname = CString::new(name).unwrap();
+    let ptr = unsafe { getgrnam(cname.as_ptr()) };
+    if ptr.is_null() {
+        return Err(DomainError::NotFound(format!("group `{name}` tidak ada.")));
+    }
+    let gid = unsafe { (*ptr).gr_gid };
+    let has_members = unsafe { !(*ptr).gr_mem.is_null() && !(*(*ptr).gr_mem).is_null() };
+    Ok((gid, has_members))
+}
+
+fn current_username() -> DomainResult<String> {
+    let pw = unsafe { getpwuid(current_uid()) };
+    if pw.is_null() || unsafe { (*pw).pw_name.is_null() } {
+        return Err(DomainError::NotFound("username operator tidak ditemukan.".into()));
+    }
+    Ok(unsafe { CStr::from_ptr((*pw).pw_name) }
+        .to_string_lossy()
+        .into_owned())
+}
+
+fn current_groups() -> Vec<u32> {
+    let mut buf = vec![0u32; 64];
+    let n = unsafe { getgroups(buf.len() as c_int, buf.as_mut_ptr()) };
+    if n > 0 {
+        buf.truncate(n as usize);
+        buf
+    } else {
+        Vec::new()
+    }
+}
+
+fn recover_node(home: &Path) -> DomainResult<()> {
+    let rec_path = recovery_path(home);
+    let record = read_json_obj(&rec_path);
+    if record.is_empty() {
+        return Ok(());
+    }
+    if record.get("uid").and_then(JsonVal::as_i64) != Some(current_uid() as i64) {
+        return Err(DomainError::Unsupported(
+            "recovery node bukan milik controller ini.".into(),
+        ));
+    }
+    if record.get("boot").and_then(JsonVal::as_str) != Some(boot_id()?.as_str()) {
+        let _ = fs::remove_file(&rec_path);
+        return Ok(());
+    }
+    if let (Some(pid), Some(start)) = (
+        record.get("pid").and_then(JsonVal::as_i64),
+        record.get("start").and_then(JsonVal::as_str),
+    ) {
+        if let Some(info) = read_proc_identity(pid as i32) {
+            if info.start_time == start {
+                return Err(DomainError::Unsupported(
+                    "owner node masih hidup; tidak mengambil alih proses lain.".into(),
+                ));
+            }
+        }
+    }
+    let name = record.get("name").and_then(JsonVal::as_str).unwrap_or("");
+    if !name.starts_with("video") || !name[5..].chars().all(|c| c.is_ascii_digit()) || name.len() <= 5 {
+        return Err(DomainError::Unsupported(
+            "nama node recovery tidak valid.".into(),
+        ));
+    }
+    let node = Path::new("/dev").join(name);
+    if node.exists() {
+        let meta = fs::metadata(&node)
+            .map_err(|e| DomainError::Io(format!("stat {}: {e}", node.display())))?;
+        let sys_name = fs::read_to_string(Path::new("/sys/class/video4linux").join(name).join("name"))
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        if !meta.file_type().is_char_device()
+            || Some(meta.rdev() as i64) != record.get("rdev").and_then(JsonVal::as_i64)
+            || sys_name != CAMERA_LABEL
+        {
+            return Err(DomainError::Unsupported(
+                "identitas node recovery berubah; tidak menghapus device asing.".into(),
+            ));
+        }
+        let node_s = node.to_string_lossy().into_owned();
+        let _ = run_cmd_capture("sudo", &["-n", "v4l2loopback-ctl", "query", &node_s])?;
+        let _ = run_cmd_capture("sudo", &["-n", "v4l2loopback-ctl", "delete", &node_s])?;
+        if node.exists() {
+            return Err(DomainError::Unsupported(
+                "node lama masih ada; tutup pemakai Camera AI lalu ulangi.".into(),
+            ));
+        }
+    }
+    let _ = fs::remove_file(&rec_path);
+    Ok(())
+}
+
+struct V4l2Output {
+    home: PathBuf,
+    node: Option<PathBuf>,
+    rdev: u64,
+    file: Option<File>,
+    introduced: bool,
+    marker_json: Option<String>,
+}
+
+impl V4l2Output {
+    fn open(home: &Path) -> DomainResult<Self> {
+        let introduced = !Path::new("/sys/module/v4l2loopback").exists();
+        let mut out = Self {
+            home: home.to_path_buf(),
+            node: None,
+            rdev: 0,
+            file: None,
+            introduced,
+            marker_json: None,
+        };
+        let init_res = (|| -> DomainResult<()> {
+            if introduced {
+                let _ = run_cmd_capture("sudo", &["-n", "modprobe", "v4l2loopback", "devices=0"])?;
+            }
+            if let Ok(rd) = fs::read_dir("/sys/class/video4linux") {
+                for entry in rd.flatten() {
+                    if let Ok(lbl) = fs::read_to_string(entry.path().join("name")) {
+                        if lbl.trim() == CAMERA_LABEL {
+                            return Err(DomainError::Unsupported(
+                                "Camera AI ada tanpa ownership baru; hentikan pemakai/review recovery.".into(),
+                            ));
+                        }
+                    }
+                }
+            }
+            let added = run_cmd_capture("sudo", &["-n", "v4l2loopback-ctl", "add", "-n", CAMERA_LABEL, "-x", "1"])?;
+            let node = PathBuf::from(&added);
+            let meta = fs::metadata(&node).map_err(|_| {
+                DomainError::Unsupported("output v4l2loopback-ctl bukan device video.".into())
+            })?;
+            if !added.starts_with("/dev/video") || !meta.file_type().is_char_device() {
+                return Err(DomainError::Unsupported(
+                    "output v4l2loopback-ctl bukan device video.".into(),
+                ));
+            }
+            out.node = Some(node.clone());
+            out.rdev = meta.rdev();
+            let rec_path = recovery_path(home);
+            if !read_json_obj(&rec_path).is_empty() {
+                return Err(DomainError::Unsupported(
+                    "node recovery lama belum dibersihkan.".into(),
+                ));
+            }
+            let pid = std::process::id();
+            let start = read_proc_identity(pid as i32)
+                .map(|p| p.start_time)
+                .unwrap_or_default();
+            let marker = format!(
+                "{{\"name\":{},\"rdev\":{},\"uid\":{},\"boot\":{},\"pid\":{},\"start\":{}}}\n",
+                escape_json_string(&node.file_name().unwrap_or_default().to_string_lossy()),
+                out.rdev,
+                current_uid(),
+                escape_json_string(&boot_id()?),
+                pid,
+                escape_json_string(&start),
+            );
+            save_json_atomic(&rec_path, &marker)?;
+            out.marker_json = Some(marker);
+
+            let caps = format!("YU12:{CAMERA_WIDTH}x{CAMERA_HEIGHT}@{CAMERA_FPS}");
+            let _ = run_cmd_capture("sudo", &["-n", "v4l2loopback-ctl", "set-caps", &added, &caps])?;
+            for _ in 0..30 {
+                if OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .custom_flags(O_NONBLOCK)
+                    .open(&node)
+                    .is_ok()
+                {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(100));
+            }
+            let file = OpenOptions::new()
+                .read(true)
+                .write(true)
+                .custom_flags(O_NONBLOCK)
+                .open(&node)
+                .map_err(|e| DomainError::Io(format!("open {}: {e}", node.display())))?;
+            let fd = file.as_raw_fd();
+            let mut ctrl = V4l2Control {
+                id: V4L2_CID_SUSTAIN_FRAMERATE,
+                value: 0,
+            };
+            unsafe {
+                if ioctl(fd, VIDIOC_S_CTRL, &mut ctrl) != 0
+                    || ioctl(fd, VIDIOC_G_CTRL, &mut ctrl) != 0
+                {
+                    return Err(DomainError::Unsupported(
+                        "ioctl VIDIOC_S_CTRL/G_CTRL v4l2loopback gagal.".into(),
+                    ));
+                }
+            }
+            if ctrl.value != 0 {
+                return Err(DomainError::Unsupported(
+                    "output masih menduplikasi timestamp frame lama.".into(),
+                ));
+            }
+            let sub = V4l2EventSubscription {
+                event_type: CLIENT_USAGE,
+                id: 0,
+                flags: 1,
+                reserved: [0; 5],
+            };
+            if unsafe { ioctl(fd, VIDIOC_SUBSCRIBE_EVENT, &sub) } != 0 {
+                return Err(DomainError::Unsupported(
+                    "VIDIOC_SUBSCRIBE_EVENT CLIENT_USAGE gagal.".into(),
+                ));
+            }
+            out.file = Some(file);
+            Ok(())
+        })();
+        if let Err(err) = init_res {
+            if let Err(rec_err) = out.close_checked() {
+                return Err(DomainError::Unsupported(format!(
+                    "{err}; RECOVERY_FAILED: {rec_err}"
+                )));
+            }
+            return Err(err);
+        }
+        Ok(out)
+    }
+
+    fn poll_demand(&self, mut previous: bool) -> DomainResult<bool> {
+        let Some(ref file) = self.file else {
+            return Ok(previous);
+        };
+        let fd = file.as_raw_fd();
+        let mut pfd = PollFd {
+            fd,
+            events: POLLPRI,
+            revents: 0,
+        };
+        if unsafe { poll(&mut pfd, 1, 0) } <= 0 {
+            return Ok(previous);
+        }
+        loop {
+            let mut ev = V4l2Event {
+                event_type: 0,
+                _pad: 0,
+                data: [0; 8],
+                pending: 0,
+                sequence: 0,
+                timestamp: [0; 2],
+                id: 0,
+                reserved: [0; 8],
+                _tail_pad: 0,
+            };
+            if unsafe { ioctl(fd, VIDIOC_DQEVENT, &mut ev) } != 0 {
+                let err = io::Error::last_os_error();
+                if matches!(err.raw_os_error(), Some(2 | 11)) {
+                    return Ok(previous);
+                }
+                return Err(DomainError::Io(format!("VIDIOC_DQEVENT: {err}")));
+            }
+            if ev.event_type == CLIENT_USAGE {
+                previous = (ev.data[0] & 0xFFFF_FFFF) != 0;
+            }
+        }
+    }
+
+    fn write_frame(&self, yuv: &[u8]) -> DomainResult<()> {
+        let Some(ref file) = self.file else {
+            return Err(DomainError::Io("v4l2 output closed".into()));
+        };
+        let n = unsafe { write(file.as_raw_fd(), yuv.as_ptr() as *const c_void, yuv.len()) };
+        if n != yuv.len() as isize {
+            return Err(DomainError::Unsupported(
+                "frame virtual ditulis sebagian; bukan sukses.".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn close_checked(&mut self) -> DomainResult<()> {
+        self.file = None;
+        if let Some(node) = self.node.take() {
+            let meta = fs::metadata(&node).map_err(|_| {
+                DomainError::Unsupported(
+                    "identitas output berubah; tidak menghapus device asing.".into(),
+                )
+            })?;
+            if meta.rdev() != self.rdev {
+                return Err(DomainError::Unsupported(
+                    "identitas output berubah; tidak menghapus device asing.".into(),
+                ));
+            }
+            let _ = run_cmd_capture(
+                "sudo",
+                &["-n", "v4l2loopback-ctl", "delete", &node.to_string_lossy()],
+            )?;
+            if self.marker_json.take().is_some() {
+                let _ = fs::remove_file(recovery_path(&self.home));
+            }
+        }
+        if self.introduced && Path::new("/sys/module/v4l2loopback").exists() {
+            let has_virtual = fs::read_dir("/sys/class/video4linux")
+                .ok()
+                .map(|rd| {
+                    rd.flatten().any(|e| {
+                        fs::canonicalize(e.path())
+                            .map(|p| p.starts_with("/sys/devices/virtual/video4linux"))
+                            .unwrap_or(false)
+                    })
+                })
+                .unwrap_or(false);
+            if !has_virtual {
+                let _ = run_cmd_capture("sudo", &["-n", "modprobe", "-r", "v4l2loopback"])?;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Drop for V4l2Output {
+    fn drop(&mut self) {
+        let _ = self.close_checked();
+    }
+}
+
+struct LatestSlot {
+    latest: Option<(Vec<u8>, Instant)>,
+    error: Option<String>,
+    dropped: u64,
+}
+
+struct LatestCapture {
+    child: Option<Child>,
+    halt: Arc<AtomicBool>,
+    slot: Arc<(Mutex<LatestSlot>, Condvar)>,
+    reader: Option<thread::JoinHandle<()>>,
+}
+
+impl LatestCapture {
+    fn start(source: &Path, root: &Path) -> DomainResult<Self> {
+        let log_file = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(root.join("capture.log"))
+            .map_err(|e| DomainError::Io(format!("open capture.log: {e}")))?;
+        let parent_pid = std::process::id() as c_int;
+        let mut cmd = Command::new("/usr/bin/ffmpeg");
+        cmd.args([
+            "-nostdin",
+            "-hide_banner",
+            "-loglevel",
+            "warning",
+            "-fflags",
+            "nobuffer",
+            "-flags",
+            "low_delay",
+            "-probesize",
+            "32",
+            "-analyzeduration",
+            "0",
+            "-threads",
+            "2",
+            "-f",
+            "v4l2",
+            "-input_format",
+            "mjpeg",
+            "-video_size",
+            &format!("{CAMERA_WIDTH}x{CAMERA_HEIGHT}"),
+            "-framerate",
+            &CAMERA_FPS.to_string(),
+            "-i",
+            &source.to_string_lossy(),
+            "-an",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "bgr24",
+            "-threads",
+            "1",
+            "-flush_packets",
+            "1",
+            "pipe:1",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::from(log_file));
+        unsafe {
+            cmd.pre_exec(move || {
+                if prctl(PR_SET_PDEATHSIG, SIGTERM as c_ulong, 0, 0, 0) != 0
+                    || getppid() != parent_pid
+                {
+                    return Err(io::Error::other("capture parent hilang"));
+                }
+                Ok(())
+            });
+        }
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| DomainError::Io(format!("spawn ffmpeg capture: {e}")))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| DomainError::Io("ffmpeg stdout unavailable".into()))?;
+
+        let halt = Arc::new(AtomicBool::new(false));
+        let slot = Arc::new((
+            Mutex::new(LatestSlot {
+                latest: None,
+                error: None,
+                dropped: 0,
+            }),
+            Condvar::new(),
+        ));
+        let h_clone = halt.clone();
+        let s_clone = slot.clone();
+        let reader = thread::spawn(move || {
+            let fd = stdout.as_raw_fd();
+            let frame_bytes = CAMERA_WIDTH * CAMERA_HEIGHT * 3;
+            let mut buf = Vec::with_capacity(frame_bytes);
+            let mut chunk = vec![0u8; 65_536];
+            let mut deadline = Instant::now() + Duration::from_secs(4);
+
+            while !h_clone.load(Ordering::SeqCst) {
+                if Instant::now() > deadline {
+                    let (lock, cv) = &*s_clone;
+                    if let Ok(mut g) = lock.lock() {
+                        g.error = Some(
+                            "kamera tidak mengirim frame dalam 4 detik; tidak fallback raw/IR."
+                                .into(),
+                        );
+                    }
+                    cv.notify_all();
+                    return;
+                }
+                if !wait_fd_readable(fd, 50) {
+                    continue;
+                }
+                let need = (frame_bytes - buf.len()).min(chunk.len());
+                let n = unsafe { read(fd, chunk.as_mut_ptr() as *mut c_void, need) };
+                if n <= 0 {
+                    if !h_clone.load(Ordering::SeqCst) {
+                        let (lock, cv) = &*s_clone;
+                        if let Ok(mut g) = lock.lock() {
+                            g.error = Some(
+                                "capture berhenti; lihat capture.log, tidak memakai kamera IR."
+                                    .into(),
+                            );
+                        }
+                        cv.notify_all();
+                    }
+                    return;
+                }
+                buf.extend_from_slice(&chunk[..n as usize]);
+                if buf.len() == frame_bytes {
+                    let ready = std::mem::replace(&mut buf, Vec::with_capacity(frame_bytes));
+                    deadline = Instant::now() + Duration::from_secs(4);
+                    let (lock, cv) = &*s_clone;
+                    if let Ok(mut g) = lock.lock() {
+                        if g.latest.is_some() {
+                            g.dropped += 1;
+                        }
+                        g.latest = Some((ready, Instant::now()));
+                    }
+                    cv.notify_all();
+                }
+            }
+        });
+        Ok(Self {
+            child: Some(child),
+            halt,
+            slot,
+            reader: Some(reader),
+        })
+    }
+
+    fn next_frame(&self) -> DomainResult<Option<(Vec<u8>, Instant, u64)>> {
+        let (lock, cv) = &*self.slot;
+        let Ok(guard) = lock.lock() else {
+            return Ok(None);
+        };
+        let (mut guard, _) = cv
+            .wait_timeout_while(guard, Duration::from_millis(50), |s| {
+                s.latest.is_none() && s.error.is_none()
+            })
+            .unwrap_or_else(|e| e.into_inner());
+        if let Some(ref err) = guard.error {
+            return Err(DomainError::Unsupported(err.clone()));
+        }
+        let dropped = guard.dropped;
+        Ok(guard.latest.take().map(|(f, ts)| (f, ts, dropped)))
+    }
+
+    fn close(&mut self) -> DomainResult<()> {
+        self.halt.store(true, Ordering::SeqCst);
+        if let Some(mut child) = self.child.take() {
+            if child.try_wait().ok().flatten().is_none() {
+                let _ = send_sigterm(child.id() as i32);
+            }
+            let deadline = Instant::now() + Duration::from_secs(3);
+            while Instant::now() < deadline {
+                if child.try_wait().ok().flatten().is_some() {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(25));
+            }
+            if child.try_wait().ok().flatten().is_none() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+        if let Some(reader) = self.reader.take() {
+            let _ = reader.join();
+        }
+        Ok(())
+    }
+}
+
+impl Drop for LatestCapture {
+    fn drop(&mut self) {
+        let _ = self.close();
+    }
+}
+
+struct CameraOwnerState {
+    token: String,
+    session: String,
+    pid: u32,
+    start: String,
+    state: String,
+    node: Option<String>,
+    rdev: Option<u64>,
+    source: Option<String>,
+    active: bool,
+    enabled: bool,
+    framing: bool,
+    eye: bool,
+    tracking: String,
+    eye_state: String,
+    zoom: f64,
+    fps: Option<f64>,
+    applied: String,
+    dropped: u64,
+    reason: Option<String>,
+}
+
+impl CameraOwnerState {
+    fn to_json(&self) -> String {
+        let mut fields = vec![
+            format!("\"token\":{}", escape_json_string(&self.token)),
+            format!("\"session\":{}", escape_json_string(&self.session)),
+            format!("\"pid\":{}", self.pid),
+            format!("\"start\":{}", escape_json_string(&self.start)),
+            format!("\"state\":{}", escape_json_string(&self.state)),
+            "\"backend\":\"OpenCV5 C++/Rust CPU\"".into(),
+            format!("\"active\":{}", self.active),
+            format!("\"enabled\":{}", self.enabled),
+            format!("\"framing\":{}", self.framing),
+            format!("\"eye\":{}", self.eye),
+            format!("\"tracking\":{}", escape_json_string(&self.tracking)),
+            format!("\"eye_state\":{}", escape_json_string(&self.eye_state)),
+            format!("\"zoom\":{:.2}", self.zoom),
+            format!("\"applied\":{}", escape_json_string(&self.applied)),
+            format!("\"dropped_frames\":{}", self.dropped),
+        ];
+        if let Some(ref n) = self.node {
+            fields.push(format!("\"node\":{}", escape_json_string(n)));
+        }
+        if let Some(r) = self.rdev {
+            fields.push(format!("\"rdev\":{r}"));
+        }
+        if let Some(ref s) = self.source {
+            fields.push(format!("\"source\":{}", escape_json_string(s)));
+        }
+        if let Some(f) = self.fps {
+            fields.push(format!("\"fps\":{f:.1}"));
+        }
+        if let Some(ref r) = self.reason {
+            fields.push(format!("\"reason\":{}", escape_json_string(r)));
+        }
+        format!("{{{}}}\n", fields.join(","))
+    }
+}
+
+fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
+    CAM_STOP.store(false, Ordering::SeqCst);
+    unsafe {
+        signal(SIGTERM, on_cam_stop);
+        signal(SIGINT, on_cam_stop);
+        signal(SIGHUP, on_cam_stop);
+    }
+    let _run_lock = FileLockGuard::try_acquire(&root.join("run.lock"))
+        .ok_or_else(|| DomainError::Unsupported("camera worker lock aktif.".into()))?;
+    let owner_path = root.join("owner.json");
+    let req_path = root.join("request.json");
+    let rec = read_json_obj(&owner_path);
+    let (group_gid, _) = group_info(CAMERA_GROUP)?;
+    if rec.get("token").and_then(JsonVal::as_str) != Some(token)
+        || unsafe { getegid() } != group_gid
+    {
+        return Err(DomainError::Unsupported(
+            "worker token/private capture group tidak cocok.".into(),
+        ));
+    }
+
+    let pid = std::process::id();
+    let start = read_proc_identity(pid as i32)
+        .map(|p| p.start_time)
+        .unwrap_or_default();
+    let sid = rec
+        .get("session")
+        .and_then(JsonVal::as_str)
+        .unwrap_or("")
+        .to_string();
+
+    let mut owner = CameraOwnerState {
+        token: token.to_string(),
+        session: sid.clone(),
+        pid,
+        start,
+        state: "STARTING".into(),
+        node: None,
+        rdev: None,
+        source: None,
+        active: false,
+        enabled: true,
+        framing: false,
+        eye: false,
+        tracking: "IDLE".into(),
+        eye_state: "OFF".into(),
+        zoom: 1.0,
+        fps: None,
+        applied: String::new(),
+        dropped: 0,
+        reason: None,
+    };
+    let _ = save_json_atomic(&owner_path, &owner.to_json());
+
+    let assets = home.join("bin/.ai");
+    let blur_model = assets.join("selfie_segmenter_landscape.tflite");
+    let face_model = assets.join("face_detection_yunet_2023mar.onnx");
+    let eye_model = assets.join("face_landmarker.task");
+
+    let black_bgr = vec![0u8; CAMERA_WIDTH * CAMERA_HEIGHT * 3];
+    let mut black_yuv = vec![0u8; CAMERA_WIDTH * CAMERA_HEIGHT * 3 / 2];
+    let mut yuv_buf = vec![0u8; CAMERA_WIDTH * CAMERA_HEIGHT * 3 / 2];
+    let mut output: Option<V4l2Output> = None;
+    let mut capture: Option<LatestCapture> = None;
+    let mut framing: Option<FramingKernel> = None;
+    let mut eye: Option<EyeKernel> = None;
+
+    let loop_res = (|| -> DomainResult<()> {
+        verify_sha(
+            &blur_model,
+            CAMERA_MODEL_SHA,
+            "checksum model salah; apply ulang model canonical, tidak fallback raw.",
+        )?;
+        let mut blur = BlurKernel::new(&blur_model)?;
+        bgr_to_i420(&black_bgr, CAMERA_WIDTH, CAMERA_HEIGHT, &mut black_yuv)?;
+        let source = raw_source()?;
+        let out_dev = V4l2Output::open(home)?;
+        out_dev.write_frame(&black_yuv)?;
+        owner.node = out_dev.node.as_ref().map(|p| p.to_string_lossy().into_owned());
+        owner.rdev = Some(out_dev.rdev);
+        owner.source = Some(source.to_string_lossy().into_owned());
+        output = Some(out_dev);
+
+        let init_req = read_json_obj(&req_path);
+        owner.enabled = init_req.get("enabled").and_then(JsonVal::as_bool).unwrap_or(true);
+        owner.framing = init_req.get("framing").and_then(JsonVal::as_bool).unwrap_or(false);
+        owner.eye = init_req.get("eye").and_then(JsonVal::as_bool).unwrap_or(false);
+        owner.applied = init_req
+            .get("sequence")
+            .and_then(JsonVal::as_str)
+            .unwrap_or("")
+            .to_string();
+        owner.state = "READY".into();
+        let _ = save_json_atomic(&owner_path, &owner.to_json());
+
+        let mut demand = false;
+        let mut count = 0u64;
+        let mut started = Instant::now();
+        let origin = Instant::now();
+
+        while !CAM_STOP.load(Ordering::SeqCst) {
+            if current_session().ok().as_deref() != Some(sid.as_str()) {
+                break;
+            }
+            let req = read_json_obj(&req_path);
+            let req_tok = req.get("token").and_then(JsonVal::as_str);
+            let Some(req_en) = req.get("enabled").and_then(JsonVal::as_bool) else {
+                return Err(DomainError::Unsupported("request kamera tidak valid.".into()));
+            };
+            if req_tok != Some(token) {
+                return Err(DomainError::Unsupported("request kamera tidak valid.".into()));
+            }
+            let req_fr = req.get("framing").and_then(JsonVal::as_bool).unwrap_or(false);
+            let req_eye = req.get("eye").and_then(JsonVal::as_bool).unwrap_or(false);
+            let req_seq = req
+                .get("sequence")
+                .and_then(JsonVal::as_str)
+                .unwrap_or("")
+                .to_string();
+
+            if req_fr && framing.is_none() {
+                verify_sha(
+                    &face_model,
+                    CAMERA_FACE_SHA,
+                    "checksum detektor bingkai salah; apply asset canonical dahulu.",
+                )?;
+                framing = Some(FramingKernel::new(&face_model)?);
+            } else if !req_fr {
+                framing = None;
+            }
+            if req_eye && eye.is_none() {
+                verify_sha(
+                    &eye_model,
+                    CAMERA_EYE_MODEL_SHA,
+                    "checksum asset eye contact salah; apply/verify blueprint dahulu.",
+                )?;
+                eye = Some(EyeKernel::new(&eye_model)?);
+            } else if !req_eye {
+                eye = None;
+            }
+
+            owner.enabled = req_en;
+            owner.framing = req_fr;
+            owner.eye = req_eye;
+            owner.applied = req_seq;
+
+            let out_ref = output.as_ref().unwrap();
+            demand = out_ref.poll_demand(demand)?;
+            if !demand {
+                if let Some(mut cap) = capture.take() {
+                    cap.close()?;
+                    if framing.is_some() {
+                        framing = Some(FramingKernel::new(&face_model)?);
+                    }
+                    if let Some(ref mut e) = eye {
+                        e.reset();
+                    }
+                }
+                out_ref.write_frame(&black_yuv)?;
+                owner.active = false;
+                owner.state = "READY".into();
+                owner.tracking = "IDLE".into();
+                owner.zoom = 1.0;
+                owner.eye_state = if eye.is_some() { "IDLE" } else { "OFF" }.into();
+                let _ = save_json_atomic(&owner_path, &owner.to_json());
+                thread::sleep(Duration::from_millis(100));
+                continue;
+            }
+
+            if capture.is_none() {
+                capture = Some(LatestCapture::start(&source, root)?);
+                count = 0;
+                started = Instant::now();
+            }
+            let Some((mut frame, _received, dropped)) = capture.as_ref().unwrap().next_frame()? else {
+                continue;
+            };
+            let now_sec = origin.elapsed().as_secs_f64();
+            let eye_st = if let Some(ref mut e) = eye {
+                e.process(&mut frame, CAMERA_WIDTH, CAMERA_HEIGHT, now_sec)?
+            } else {
+                "OFF"
+            };
+            if owner.enabled {
+                blur.process(&mut frame, CAMERA_WIDTH, CAMERA_HEIGHT)?;
+            }
+            let (track_st, zoom) = if let Some(ref mut f) = framing {
+                f.process(&mut frame, CAMERA_WIDTH, CAMERA_HEIGHT, now_sec)?
+            } else {
+                ("OFF", 1.0)
+            };
+            bgr_to_i420(&frame, CAMERA_WIDTH, CAMERA_HEIGHT, &mut yuv_buf)?;
+            out_ref.write_frame(&yuv_buf)?;
+            count += 1;
+            let elapsed = started.elapsed().as_secs_f64().max(0.001);
+            owner.active = true;
+            owner.state = "READY".into();
+            owner.fps = Some((count as f64) / elapsed);
+            owner.tracking = track_st.into();
+            owner.zoom = zoom;
+            owner.dropped = dropped;
+            owner.eye_state = eye_st.into();
+            let _ = save_json_atomic(&owner_path, &owner.to_json());
+        }
+        Ok(())
+    })();
+
+    let mut errors = Vec::new();
+    drop(eye);
+    drop(framing);
+    if let Some(mut cap) = capture.take() {
+        if let Err(e) = cap.close() {
+            errors.push(format!("capture: {e}"));
+        }
+    }
+    if let Some(mut out_dev) = output.take() {
+        let _ = out_dev.write_frame(&black_yuv);
+        if let Err(e) = out_dev.close_checked() {
+            errors.push(format!("output close: {e}"));
+        }
+    }
+    if let Err(err) = loop_res {
+        owner.state = "UNAVAILABLE".into();
+        owner.reason = Some(err.to_string());
+    }
+    if !errors.is_empty() {
+        let joined = errors.join("; ");
+        let prev = owner.reason.take().unwrap_or_default();
+        owner.state = "UNAVAILABLE".into();
+        owner.reason = Some(if prev.is_empty() {
+            format!("RECOVERY_FAILED: {joined}")
+        } else {
+            format!("{prev}; RECOVERY_FAILED: {joined}")
+        });
+    } else if owner.state != "UNAVAILABLE" {
+        owner.state = "STOPPED".into();
+    }
+    let _ = save_json_atomic(&owner_path, &owner.to_json());
+    if owner.state == "UNAVAILABLE" {
+        return Err(DomainError::Unsupported(
+            owner.reason.unwrap_or_else(|| "camera worker failed".into()),
+        ));
+    }
+    Ok(String::new())
+}
+
+fn stop_broker(home: &Path, root: &Path, record: &BTreeMap<String, JsonVal>) -> DomainResult<()> {
+    let owner_path = root.join("owner.json");
+    if !worker_alive(record) {
+        recover_node(home)?;
+        if let Some(node) = record.get("node").and_then(JsonVal::as_str) {
+            if Path::new(node).exists() {
+                return Err(DomainError::Unsupported(
+                    "owner kamera hilang; review device/receipt, tidak menebak cleanup.".into(),
+                ));
+            }
+        }
+        let st = record.get("state").and_then(JsonVal::as_str);
+        if !matches!(st, None | Some("STOPPED")) && record.get("node").is_none() {
+            let reason = record
+                .get("reason")
+                .and_then(JsonVal::as_str)
+                .unwrap_or("owner kamera hilang sebelum output tercatat.");
+            return Err(DomainError::Unsupported(reason.to_string()));
+        }
+        if !record.is_empty() {
+            let _ = save_json_atomic(&owner_path, "{\"state\":\"STOPPED\",\"active\":false}\n");
+        }
+        return Ok(());
+    }
+    let pid = record.get("pid").and_then(JsonVal::as_i64).unwrap_or(0) as i32;
+    send_sigterm(pid)?;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        if !worker_alive(record) {
+            let final_rec = read_json_obj(&owner_path);
+            if final_rec.get("state").and_then(JsonVal::as_str) == Some("UNAVAILABLE") {
+                let reason = final_rec
+                    .get("reason")
+                    .and_then(JsonVal::as_str)
+                    .unwrap_or("recovery kamera gagal.");
+                return Err(DomainError::Unsupported(reason.to_string()));
+            }
+            return Ok(());
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    Err(DomainError::Unsupported(
+        "owner belum berhenti; tutup pemakai kamera lalu review recovery.".into(),
+    ))
+}
+
+pub fn run_camera(args: &[String]) -> DomainResult<String> {
+    let action = parse_camera_args(args)?;
+    let home = home_dir()?;
+    let assets = home.join("bin/.ai");
+
+    match action {
+        CameraAction::Help => Ok(CAMERA_HELP.to_string()),
+        CameraAction::VerifyModel => {
+            let blur_model = assets.join("selfie_segmenter_landscape.tflite");
+            verify_sha(
+                &blur_model,
+                CAMERA_MODEL_SHA,
+                "checksum model salah; apply ulang model canonical, tidak fallback raw.",
+            )?;
+            let mut blur = BlurKernel::new(&blur_model)?;
+            let mut blank = vec![0u8; CAMERA_WIDTH * CAMERA_HEIGHT * 3];
+            blur.process(&mut blank, CAMERA_WIDTH, CAMERA_HEIGHT)?;
+            Ok("CAMERA_MODEL=PASS\n".into())
+        }
+        CameraAction::InternalCapture { parent, source } => {
+            let cur_src = raw_source()?;
+            if cur_src.to_string_lossy() != source {
+                return Err(DomainError::Unsupported("identitas source RGB berubah.".into()));
+            }
+            if unsafe { prctl(PR_SET_PDEATHSIG, SIGTERM as c_ulong, 0, 0, 0) } != 0
+                || unsafe { getppid() } != parent
+            {
+                return Err(DomainError::Unsupported("capture parent hilang.".into()));
+            }
+            let err = Command::new("/usr/bin/ffmpeg")
+                .args([
+                    "-nostdin",
+                    "-hide_banner",
+                    "-loglevel",
+                    "warning",
+                    "-fflags",
+                    "nobuffer",
+                    "-flags",
+                    "low_delay",
+                    "-probesize",
+                    "32",
+                    "-analyzeduration",
+                    "0",
+                    "-threads",
+                    "2",
+                    "-f",
+                    "v4l2",
+                    "-input_format",
+                    "mjpeg",
+                    "-video_size",
+                    &format!("{CAMERA_WIDTH}x{CAMERA_HEIGHT}"),
+                    "-framerate",
+                    &CAMERA_FPS.to_string(),
+                    "-i",
+                    &source,
+                    "-an",
+                    "-f",
+                    "rawvideo",
+                    "-pix_fmt",
+                    "bgr24",
+                    "-threads",
+                    "1",
+                    "-flush_packets",
+                    "1",
+                    "pipe:1",
+                ])
+                .exec();
+            Err(DomainError::Io(format!("exec ffmpeg failed: {err}")))
+        }
+        CameraAction::InternalWatch { token } => {
+            let runtime = env::var("XDG_RUNTIME_DIR")
+                .map_err(|_| DomainError::Unsupported("XDG_RUNTIME_DIR tidak tersedia.".into()))?;
+            let root = PathBuf::from(runtime).join("arch-blueprint/ai-camera");
+            fs::create_dir_all(&root)
+                .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", root.display())))?;
+            let _ = fs::set_permissions(&root, fs::Permissions::from_mode(0o700));
+            watch_worker(&home, &root, &token)
+        }
+        CameraAction::Status(_)
+        | CameraAction::Set { .. }
+        | CameraAction::Start
+        | CameraAction::Stop => {
+            let policy_path = env::var_os("XDG_CONFIG_HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| home.join(".config"))
+                .join("arch-blueprint/pc-mode");
+            let policy = fs::read_to_string(&policy_path)
+                .ok()
+                .map(|s| s.trim().to_string());
+            let enabling = matches!(
+                action,
+                CameraAction::Start | CameraAction::Set { enabled: true, .. }
+            );
+            if enabling {
+                if let Some(ref p) = policy {
+                    if p != "ai" && p != "off" {
+                        return Err(DomainError::Unsupported(
+                            "pemulihan perangkat belum selesai; gunakan pc ai off atau pc ai."
+                                .into(),
+                        ));
+                    }
+                }
+            }
+            if policy.as_deref() == Some("default")
+                && matches!(
+                    action,
+                    CameraAction::Status(_) | CameraAction::Set { enabled: false, .. }
+                )
+            {
+                let prefix = match action {
+                    CameraAction::Status(t) | CameraAction::Set { target: t, .. } => t.prefix(),
+                    _ => "AI_CAMERA",
+                };
+                return Ok(format!("{prefix}=OFF (pemulihan; kamera RGB native)\n"));
+            }
+
+            let runtime = env::var("XDG_RUNTIME_DIR")
+                .map_err(|_| DomainError::Unsupported("XDG_RUNTIME_DIR tidak tersedia.".into()))?;
+            let root = PathBuf::from(&runtime).join("arch-blueprint/ai-camera");
+            fs::create_dir_all(&root)
+                .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", root.display())))?;
+            let _ = fs::set_permissions(&root, fs::Permissions::from_mode(0o700));
+
+            let _api_lock = FileLockGuard::acquire_blocking(&root.join("api.lock"))?;
+            let owner_path = root.join("owner.json");
+            let req_path = root.join("request.json");
+            let mut record = read_json_obj(&owner_path);
+
+            if let CameraAction::Status(t) = action {
+                let st = record.get("state").and_then(JsonVal::as_str);
+                if policy.as_deref() == Some("off")
+                    && !worker_alive(&record)
+                    && matches!(st, None | Some("STOPPED"))
+                {
+                    return Ok(format!(
+                        "{}=OFF (manual; kamera RGB native)\n{CAMERA_HELP}",
+                        t.prefix()
+                    ));
+                }
+                if !worker_alive(&record) || st != Some("READY") {
+                    let reason = record
+                        .get("reason")
+                        .and_then(JsonVal::as_str)
+                        .unwrap_or("broker kamera belum berjalan; ai kamera on.");
+                    return Err(DomainError::Unsupported(reason.to_string()));
+                }
+                let active = record.get("active").and_then(JsonVal::as_bool).unwrap_or(false);
+                let line = match t {
+                    CameraTarget::Eye => {
+                        let on = record.get("eye").and_then(JsonVal::as_bool).unwrap_or(false);
+                        let est = record
+                            .get("eye_state")
+                            .and_then(JsonVal::as_str)
+                            .unwrap_or("OFF");
+                        format!("AI_EYE={} (CPU; {est})", if on { "ON" } else { "OFF" })
+                    }
+                    CameraTarget::Framing => {
+                        let on = record.get("framing").and_then(JsonVal::as_bool).unwrap_or(false);
+                        let trk = record
+                            .get("tracking")
+                            .and_then(JsonVal::as_str)
+                            .unwrap_or("IDLE");
+                        let zoom = record.get("zoom").and_then(JsonVal::as_f64).unwrap_or(1.0);
+                        format!(
+                            "AI_FRAMING={} (CPU; {}; {trk}; zoom={zoom:.2}x)",
+                            if on { "ON" } else { "OFF" },
+                            if active { "ACTIVE" } else { "IDLE" }
+                        )
+                    }
+                    CameraTarget::Blur => {
+                        let on = record.get("enabled").and_then(JsonVal::as_bool).unwrap_or(false);
+                        let backend = record
+                            .get("backend")
+                            .and_then(JsonVal::as_str)
+                            .unwrap_or("OpenCV5 C++/Rust CPU");
+                        format!(
+                            "AI_CAMERA={} ({backend}; {})",
+                            if on { "ON" } else { "OFF" },
+                            if active { "ACTIVE" } else { "IDLE" }
+                        )
+                    }
+                };
+                let fps_str = record
+                    .get("fps")
+                    .and_then(JsonVal::as_f64)
+                    .map(|f| format!("{f:.1}"))
+                    .unwrap_or_else(|| "belum diukur".into());
+                return Ok(format!(
+                    "{line}\nINPUT={CAMERA_LABEL}; {CAMERA_WIDTH}x{CAMERA_HEIGHT}; FPS={fps_str}\n{CAMERA_HELP}"
+                ));
+            }
+
+            if matches!(action, CameraAction::Stop) {
+                stop_broker(&home, &root, &record)?;
+                return Ok("CAMERA_BROKER=STOPPED\n".into());
+            }
+
+            let cur_sid = current_session()?;
+            // Preflight native models before altering live request
+            if matches!(
+                action,
+                CameraAction::Set {
+                    target: CameraTarget::Eye,
+                    enabled: true
+                }
+            ) {
+                let eye_model = assets.join("face_landmarker.task");
+                verify_sha(
+                    &eye_model,
+                    CAMERA_EYE_MODEL_SHA,
+                    "checksum asset eye contact salah; apply/verify blueprint dahulu.",
+                )?;
+                let _probe = EyeKernel::new(&eye_model)?;
+            }
+            if matches!(
+                action,
+                CameraAction::Set {
+                    target: CameraTarget::Framing,
+                    enabled: true
+                }
+            ) {
+                let face_model = assets.join("face_detection_yunet_2023mar.onnx");
+                verify_sha(
+                    &face_model,
+                    CAMERA_FACE_SHA,
+                    "checksum detektor bingkai salah; apply asset canonical dahulu.",
+                )?;
+                let _probe = FramingKernel::new(&face_model)?;
+            }
+
+            if worker_alive(&record)
+                && record.get("session").and_then(JsonVal::as_str) != Some(cur_sid.as_str())
+            {
+                stop_broker(&home, &root, &record)?;
+                record = read_json_obj(&owner_path);
+            }
+
+            if !worker_alive(&record) {
+                let _check_lock = FileLockGuard::try_acquire(&root.join("run.lock"))
+                    .ok_or_else(|| DomainError::Unsupported("worker lock masih dipegang.".into()))?;
+                drop(_check_lock);
+                recover_node(&home)?;
+                if let Some(node) = record.get("node").and_then(JsonVal::as_str) {
+                    if Path::new(node).exists() {
+                        return Err(DomainError::Unsupported(
+                            "node owner lama masih ada; tidak menganggap broker aktif.".into(),
+                        ));
+                    }
+                }
+                let (grp_gid, has_mem) = group_info(CAMERA_GROUP)?;
+                if has_mem
+                    || unsafe { getgid() } == grp_gid
+                    || current_groups().contains(&grp_gid)
+                {
+                    return Err(DomainError::Unsupported(
+                        "private capture group sudah berisi anggota; raw bypass perlu review."
+                            .into(),
+                    ));
+                }
+                let token = random_hex_16()?;
+                let seq = random_hex_16()?;
+                let init_owner = format!(
+                    "{{\"token\":{},\"session\":{},\"state\":\"STARTING\"}}\n",
+                    escape_json_string(&token),
+                    escape_json_string(&cur_sid),
+                );
+                save_json_atomic(&owner_path, &init_owner)?;
+                let (init_en, init_fr, init_eye) = match action {
+                    CameraAction::Set {
+                        target: CameraTarget::Blur,
+                        enabled,
+                    } => (enabled, false, false),
+                    CameraAction::Set {
+                        target: CameraTarget::Framing,
+                        enabled,
+                    } => (true, enabled, false),
+                    CameraAction::Set {
+                        target: CameraTarget::Eye,
+                        enabled,
+                    } => (true, false, enabled),
+                    _ => (true, false, false),
+                };
+                let init_req = format!(
+                    "{{\"token\":{},\"sequence\":{},\"enabled\":{},\"framing\":{},\"eye\":{}}}\n",
+                    escape_json_string(&token),
+                    escape_json_string(&seq),
+                    init_en,
+                    init_fr,
+                    init_eye
+                );
+                save_json_atomic(&req_path, &init_req)?;
+
+                let user = current_username()?;
+                let exe = env::current_exe()
+                    .map_err(|e| DomainError::Io(format!("current_exe: {e}")))?;
+                let display = env::var("DISPLAY").unwrap_or_default();
+                let xdg_state = env::var_os("XDG_STATE_HOME")
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| home.join(".local/state"));
+                let log_out = OpenOptions::new()
+                    .write(true)
+                    .create(true)
+                    .truncate(true)
+                    .open(root.join("worker.log"))
+                    .map_err(|e| DomainError::Io(format!("open worker.log: {e}")))?;
+                let log_err = log_out
+                    .try_clone()
+                    .map_err(|e| DomainError::Io(format!("clone worker.log: {e}")))?;
+
+                let mut cmd = Command::new("sudo");
+                cmd.args([
+                    "-n",
+                    "-u",
+                    &user,
+                    "-g",
+                    CAMERA_GROUP,
+                    "--",
+                    "/usr/bin/env",
+                    &format!("HOME={}", home.display()),
+                    &format!("DISPLAY={display}"),
+                    &format!("XDG_RUNTIME_DIR={runtime}"),
+                    "PATH=/usr/bin:/bin",
+                    &format!("XDG_STATE_HOME={}", xdg_state.display()),
+                    &exe.to_string_lossy(),
+                    "zenbook-camera",
+                    "_watch",
+                    &token,
+                ])
+                .stdin(Stdio::null())
+                .stdout(Stdio::from(log_out))
+                .stderr(Stdio::from(log_err));
+                unsafe {
+                    cmd.pre_exec(|| {
+                        let _ = setsid();
+                        Ok(())
+                    });
+                }
+                let mut child = cmd
+                    .spawn()
+                    .map_err(|e| DomainError::Io(format!("spawn camera worker: {e}")))?;
+                let mut ready = false;
+                for _ in 0..70 {
+                    record = read_json_obj(&owner_path);
+                    if worker_alive(&record)
+                        && record.get("state").and_then(JsonVal::as_str) == Some("READY")
+                    {
+                        ready = true;
+                        break;
+                    }
+                    if child.try_wait().ok().flatten().is_some() {
+                        let reason = record
+                            .get("reason")
+                            .and_then(JsonVal::as_str)
+                            .map(String::from)
+                            .unwrap_or_else(|| {
+                                format!("worker gagal; lihat {}", root.join("worker.log").display())
+                            });
+                        return Err(DomainError::Unsupported(reason));
+                    }
+                    thread::sleep(Duration::from_millis(100));
+                }
+                if !ready {
+                    let _ = stop_broker(&home, &root, &record);
+                    return Err(DomainError::Unsupported(
+                        "worker belum siap; start dibatalkan.".into(),
+                    ));
+                }
+            }
+
+            if record.get("state").and_then(JsonVal::as_str) != Some("READY") {
+                let reason = record
+                    .get("reason")
+                    .and_then(JsonVal::as_str)
+                    .unwrap_or("broker tidak siap.");
+                return Err(DomainError::Unsupported(reason.to_string()));
+            }
+
+            if matches!(action, CameraAction::Start) {
+                return Ok("CAMERA_BROKER=READY (default AI ON pada sesi baru)\n".into());
+            }
+
+            if let CameraAction::Set { target, enabled } = action {
+                let tok = record
+                    .get("token")
+                    .and_then(JsonVal::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                let seq = random_hex_16()?;
+                let cur_en = record.get("enabled").and_then(JsonVal::as_bool).unwrap_or(true);
+                let cur_fr = record.get("framing").and_then(JsonVal::as_bool).unwrap_or(false);
+                let cur_eye = record.get("eye").and_then(JsonVal::as_bool).unwrap_or(false);
+                let (next_en, next_fr, next_eye) = match target {
+                    CameraTarget::Blur => (enabled, cur_fr, cur_eye),
+                    CameraTarget::Framing => (cur_en, enabled, cur_eye),
+                    CameraTarget::Eye => (cur_en, cur_fr, enabled),
+                };
+                let req_json = format!(
+                    "{{\"token\":{},\"sequence\":{},\"enabled\":{},\"framing\":{},\"eye\":{}}}\n",
+                    escape_json_string(&tok),
+                    escape_json_string(&seq),
+                    next_en,
+                    next_fr,
+                    next_eye
+                );
+                save_json_atomic(&req_path, &req_json)?;
+                for _ in 0..60 {
+                    let cur = read_json_obj(&owner_path);
+                    if !worker_alive(&cur)
+                        || cur.get("state").and_then(JsonVal::as_str) != Some("READY")
+                    {
+                        let reason = cur
+                            .get("reason")
+                            .and_then(JsonVal::as_str)
+                            .unwrap_or("worker berhenti.");
+                        return Err(DomainError::Unsupported(reason.to_string()));
+                    }
+                    if cur.get("applied").and_then(JsonVal::as_str) == Some(seq.as_str()) {
+                        let field = match target {
+                            CameraTarget::Blur => "enabled",
+                            CameraTarget::Framing => "framing",
+                            CameraTarget::Eye => "eye",
+                        };
+                        let actual = cur.get(field).and_then(JsonVal::as_bool).unwrap_or(!enabled);
+                        if actual != enabled {
+                            return Err(DomainError::Unsupported(
+                                "mode readback tidak cocok; bukan sukses.".into(),
+                            ));
+                        }
+                        return Ok(format!(
+                            "{}={} (Camera AI; CPU; capture sesuai pemakai)\n",
+                            target.prefix(),
+                            if actual { "ON" } else { "OFF" }
+                        ));
+                    }
+                    thread::sleep(Duration::from_millis(100));
+                }
+                return Err(DomainError::Unsupported(
+                    "request belum diterapkan; baca status sebelum menganggap sukses.".into(),
+                ));
+            }
+            Ok(String::new())
+        }
+    }
+}
