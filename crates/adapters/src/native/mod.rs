@@ -1,9 +1,12 @@
 pub mod ai;
 pub mod audio;
+pub mod captions;
 pub mod daemons;
 pub mod display;
+pub(crate) mod json;
 pub mod logging;
 pub mod maintenance;
+pub mod mypc_sync;
 pub mod network;
 pub mod openbox;
 pub mod ops;
