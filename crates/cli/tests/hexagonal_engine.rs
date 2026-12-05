@@ -1369,9 +1369,9 @@ fn smart_media_device_context_split_routing_overrides_and_filter_chains_work() {
     let c_oem = build_speaker_oem_filter_conf(base, "/tmp/oem.irs", LAPTOP_ALSA_SINK).unwrap();
     assert!(c_oem.contains("blueprint_speaker_oem") && c_oem.contains("mb_compressor_stereo"));
     let c_mic = build_mic_ai_filter_conf(base, MicPreset::Natural, LAPTOP_ALSA_SOURCE).unwrap();
-    assert!(c_mic.contains("bq_highpass") && c_mic.contains("librnnoise_ladspa") && c_mic.contains("Input (L)"));
+    assert!(c_mic.contains("bq_highpass") && c_mic.contains("deep_filter_stereo") && c_mic.contains("Audio In L"));
     let c_anc = build_speaker_anc_filter_conf(base, LAPTOP_ALSA_SINK).unwrap();
-    assert!(c_anc.contains("blueprint_speaker_ai") && c_anc.contains("librnnoise_ladspa"));
+    assert!(c_anc.contains("blueprint_speaker_ai") && c_anc.contains("deep_filter_stereo"));
     assert_eq!(parse_media_args(&["watch".into()]).unwrap(), MediaAction::Watch);
     assert_eq!(parse_media_args(&["test-dsp".into()]).unwrap(), MediaAction::TestDsp);
 
