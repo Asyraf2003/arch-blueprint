@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use blueprint_adapters::legacy::LegacyScriptAdapter;
 use blueprint_adapters::native::ai::NativeAiSystem;
 use blueprint_adapters::native::audio::NativeWirePlumberAudio;
 use blueprint_adapters::native::display::NativeDisplayHardware;
@@ -33,19 +32,8 @@ fn build_engine() -> BlueprintEngine {
     let mut engine = BlueprintEngine::new(switches, logger);
 
     let repo_root = discover_repo_root();
-    let bin_dirs = discover_legacy_bin_dirs(repo_root.as_deref());
 
-    // Keep legacy adapters registered on every slot for instant hexagonal rollback.
-    for &domain in DomainId::ALL {
-        engine.register(Arc::new(LegacyScriptAdapter::new(
-            domain,
-            runner,
-            fs,
-            bin_dirs.clone(),
-        )));
-    }
-
-    // Native Rust adapters across all 12 machine boundaries (zero Python/Bash delegation).
+    // Pure-Rust hexagonal adapters across all 12 machine boundaries (zero legacy scripts).
     engine.register(Arc::new(NativeHelpmeAdapter::new(Arc::new(
         OpenboxXmlAdapter::new(fs),
     ))));
@@ -100,26 +88,6 @@ fn discover_repo_root() -> Option<PathBuf> {
         }
     }
     None
-}
-
-fn discover_legacy_bin_dirs(repo_root: Option<&Path>) -> Vec<PathBuf> {
-    let mut dirs = Vec::new();
-    if let Ok(custom) = env::var("ARCH_BLUEPRINT_LEGACY_BIN") {
-        dirs.push(PathBuf::from(custom));
-    }
-    if let Some(root) = repo_root {
-        let candidate = root.join("desired/host/zenbook/bin");
-        if candidate.is_dir() && !dirs.contains(&candidate) {
-            dirs.push(candidate);
-        }
-    }
-    if let Some(home) = env::var_os("HOME") {
-        let user_bin = PathBuf::from(home).join("bin");
-        if user_bin.is_dir() && !dirs.contains(&user_bin) {
-            dirs.push(user_bin);
-        }
-    }
-    dirs
 }
 
 fn usage() -> &'static str {
