@@ -77,7 +77,8 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
             .runner
             .run("systemctl", &["--user", "is-active", "blueprint-lock.service"])
             .map(|o| o.success())
-            .unwrap_or(false);
+            .unwrap_or(false)
+            || super::lock::is_lock_daemon_active();
         Ok(SecuritySnapshot {
             lock_service_active,
             face_auth_ready: self.howdy_ready(),
@@ -127,8 +128,13 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
     }
 
     fn password_prompt_fullscreen(&self) -> DomainResult<bool> {
-        let exe = env::current_exe()
-            .map_err(|e| DomainError::Io(format!("current_exe failed: {e}")))?;
+        let exe = self
+            .fs
+            .home_dir()
+            .map(|h| h.join(".local/bin/blueprint"))
+            .filter(|p| p.is_file())
+            .or_else(|| env::current_exe().ok())
+            .ok_or_else(|| DomainError::Io("blueprint executable not found".into()))?;
         let runtime = env::var_os("XDG_RUNTIME_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("/tmp"));
@@ -215,27 +221,8 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
     }
 
     fn lock_now(&self) -> DomainResult<String> {
-        let rt = env::var_os("XDG_RUNTIME_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("/tmp"))
-            .join("arch-blueprint");
-        let _ = fs::create_dir_all(&rt);
-        let lock_file = fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .read(true)
-            .write(true)
-            .open(rt.join("screen-lock.active"))
-            .ok();
-        let _ = self.runner.run("dunstctl", &["set-paused", "true"]);
-        let unlocked = if self.face_authenticate().unwrap_or(false) {
-            true
-        } else {
-            self.password_prompt_fullscreen()?
-        };
-        let _ = self.runner.run("dunstctl", &["set-paused", "false"]);
-        drop(lock_file);
-        if unlocked {
+        let code = super::lock::run_lock("manual", None)?;
+        if code == 0 {
             Ok("LOCK=UNLOCKED\n".into())
         } else {
             Err(DomainError::Unsupported("LOCK=CANCELLED".into()))
@@ -243,29 +230,10 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
     }
 
     fn lock_daemon(&self) -> DomainResult<()> {
-        self.lock_available()?;
-        println!("LOCK_DAEMON=READY (native Rust logind PrepareForSleep watcher)");
-        let mut child = Command::new("dbus-monitor")
-            .args([
-                "--system",
-                "type='signal',interface='org.freedesktop.login1.Manager',member='PrepareForSleep'",
-            ])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| DomainError::Io(format!("dbus-monitor failed: {e}")))?;
-        let Some(stdout) = child.stdout.take() else {
-            return Err(DomainError::Io("dbus-monitor stdout unavailable".into()));
-        };
-        use std::io::{BufRead, BufReader};
-        let reader = BufReader::new(stdout);
-        for line in reader.lines().map_while(Result::ok) {
-            // PrepareForSleep emits `boolean false` on resume from suspend.
-            if line.trim() == "boolean false" {
-                let _ = self.lock_now();
-            }
-        }
-        let _ = child.wait();
-        Ok(())
+        super::lock::run_lock_daemon()
+    }
+
+    fn lock_internal(&self, args: &[String]) -> DomainResult<i32> {
+        super::lock::run_lock_internal(args)
     }
 }
