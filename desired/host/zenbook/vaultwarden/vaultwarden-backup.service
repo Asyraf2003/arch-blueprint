@@ -8,7 +8,7 @@ PartOf=vaultwarden-backup.path
 [Service]
 Type=oneshot
 EnvironmentFile=/home/asyraf/.config/arch-blueprint/vaultwarden/backup.env
-ExecStart=/usr/bin/python3 /usr/local/libexec/arch-blueprint-vaultwarden-backup
+ExecStart=/usr/local/bin/blueprint vaultwarden-backup run
 Restart=on-failure
 RestartSec=120
 SuccessExitStatus=SIGTERM
