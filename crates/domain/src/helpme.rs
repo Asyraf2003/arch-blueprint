@@ -79,6 +79,7 @@ pub const GUIDES: &[GuideGroup] = &[
             "update pc --help",
             "info pc --help",
             "clean pc --help",
+            "blueprint logs --help",
             "pc help",
             "pc-health help",
         ],
