@@ -120,54 +120,123 @@ extern "C" {
     fn signal(sig: c_int, handler: extern "C" fn(c_int)) -> usize;
 }
 
-// --- Native OpenCV 5.1.0 + MediaPipe C API kernel FFI ---
+// --- Native OpenCV 5.1.0 + MediaPipe C API kernel FFI (lazy dlopen, zero DT_NEEDED overhead) ---
 
-#[cfg(has_camera_ml)]
 mod ml_ffi {
     use super::*;
+    use crate::native::posix::DlLib;
+    use std::sync::OnceLock;
 
-    extern "C" {
-        fn bp_cam_bgr_to_i420(bgr: *const u8, w: c_int, h: c_int, out_yuv: *mut u8) -> c_int;
-        fn bp_cam_blur_create(model: *const c_char, err: *mut c_char, err_len: usize) -> *mut c_void;
-        fn bp_cam_blur_destroy(ctx: *mut c_void);
-        fn bp_cam_blur_process(
-            ctx: *mut c_void,
-            bgr: *mut u8,
-            w: c_int,
-            h: c_int,
-            err: *mut c_char,
-            err_len: usize,
-        ) -> c_int;
-        fn bp_cam_framing_create(
-            model: *const c_char,
-            err: *mut c_char,
-            err_len: usize,
-        ) -> *mut c_void;
-        fn bp_cam_framing_destroy(ctx: *mut c_void);
-        fn bp_cam_framing_process(
-            ctx: *mut c_void,
-            bgr: *mut u8,
-            w: c_int,
-            h: c_int,
-            now_sec: f64,
-            out_state: *mut c_int,
-            out_zoom: *mut f64,
-            err: *mut c_char,
-            err_len: usize,
-        ) -> c_int;
-        fn bp_cam_eye_create(model: *const c_char, err: *mut c_char, err_len: usize) -> *mut c_void;
-        fn bp_cam_eye_reset(ctx: *mut c_void);
-        fn bp_cam_eye_destroy(ctx: *mut c_void);
-        fn bp_cam_eye_process(
-            ctx: *mut c_void,
-            bgr: *mut u8,
-            w: c_int,
-            h: c_int,
-            now_sec: f64,
-            out_state: *mut c_int,
-            err: *mut c_char,
-            err_len: usize,
-        ) -> c_int;
+    type FnBgrToI420 = unsafe extern "C" fn(*const u8, c_int, c_int, *mut u8) -> c_int;
+    type FnBlurCreate = unsafe extern "C" fn(*const c_char, *mut c_char, usize) -> *mut c_void;
+    type FnBlurDestroy = unsafe extern "C" fn(*mut c_void);
+    type FnBlurProcess =
+        unsafe extern "C" fn(*mut c_void, *mut u8, c_int, c_int, *mut c_char, usize) -> c_int;
+    type FnFramingCreate = unsafe extern "C" fn(*const c_char, *mut c_char, usize) -> *mut c_void;
+    type FnFramingDestroy = unsafe extern "C" fn(*mut c_void);
+    type FnFramingProcess = unsafe extern "C" fn(
+        *mut c_void,
+        *mut u8,
+        c_int,
+        c_int,
+        f64,
+        *mut c_int,
+        *mut f64,
+        *mut c_char,
+        usize,
+    ) -> c_int;
+    type FnEyeCreate = unsafe extern "C" fn(*const c_char, *mut c_char, usize) -> *mut c_void;
+    type FnEyeReset = unsafe extern "C" fn(*mut c_void);
+    type FnEyeDestroy = unsafe extern "C" fn(*mut c_void);
+    type FnEyeProcess = unsafe extern "C" fn(
+        *mut c_void,
+        *mut u8,
+        c_int,
+        c_int,
+        f64,
+        *mut c_int,
+        *mut c_char,
+        usize,
+    ) -> c_int;
+
+    struct CameraMlLib {
+        bgr_to_i420: FnBgrToI420,
+        blur_create: FnBlurCreate,
+        blur_destroy: FnBlurDestroy,
+        blur_process: FnBlurProcess,
+        framing_create: FnFramingCreate,
+        framing_destroy: FnFramingDestroy,
+        framing_process: FnFramingProcess,
+        eye_create: FnEyeCreate,
+        eye_reset: FnEyeReset,
+        eye_destroy: FnEyeDestroy,
+        eye_process: FnEyeProcess,
+        _lib: DlLib,
+    }
+
+    // SAFETY: Function pointers loaded from an immutable process-lifetime shared library.
+    unsafe impl Send for CameraMlLib {}
+    unsafe impl Sync for CameraMlLib {}
+
+    static ML_LIB: OnceLock<Result<CameraMlLib, String>> = OnceLock::new();
+
+    fn candidate_paths() -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        if let Some(home) = env::var_os("HOME") {
+            out.push(PathBuf::from(home).join(".local/lib/blueprint/libbp_camera_ml.so"));
+        }
+        if let Ok(exe) = env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                out.push(dir.join("libbp_camera_ml.so"));
+            }
+        }
+        if let Some(build_path) = option_env!("BP_CAMERA_ML_BUILD_PATH") {
+            out.push(PathBuf::from(build_path));
+        }
+        out
+    }
+
+    fn load_lib() -> DomainResult<&'static CameraMlLib> {
+        let res = ML_LIB.get_or_init(|| {
+            let mut last_err = String::from("binary dibangun tanpa OpenCV5 camera ML backend.");
+            for cand in candidate_paths() {
+                if !cand.is_file() {
+                    continue;
+                }
+                let path_s = cand.to_string_lossy().into_owned();
+                let lib = match DlLib::open(&path_s) {
+                    Ok(l) => l,
+                    Err(e) => {
+                        last_err = e.to_string();
+                        continue;
+                    }
+                };
+                let loaded = unsafe {
+                    (|| -> DomainResult<CameraMlLib> {
+                        Ok(CameraMlLib {
+                            bgr_to_i420: lib.symbol("bp_cam_bgr_to_i420")?,
+                            blur_create: lib.symbol("bp_cam_blur_create")?,
+                            blur_destroy: lib.symbol("bp_cam_blur_destroy")?,
+                            blur_process: lib.symbol("bp_cam_blur_process")?,
+                            framing_create: lib.symbol("bp_cam_framing_create")?,
+                            framing_destroy: lib.symbol("bp_cam_framing_destroy")?,
+                            framing_process: lib.symbol("bp_cam_framing_process")?,
+                            eye_create: lib.symbol("bp_cam_eye_create")?,
+                            eye_reset: lib.symbol("bp_cam_eye_reset")?,
+                            eye_destroy: lib.symbol("bp_cam_eye_destroy")?,
+                            eye_process: lib.symbol("bp_cam_eye_process")?,
+                            _lib: lib,
+                        })
+                    })()
+                };
+                match loaded {
+                    Ok(api) => return Ok(api),
+                    Err(e) => last_err = e.to_string(),
+                }
+            }
+            Err(last_err)
+        });
+        res.as_ref().map_err(|e| DomainError::Unsupported(e.clone()))
     }
 
     fn read_err(buf: &[c_char]) -> String {
@@ -178,9 +247,12 @@ mod ml_ffi {
 
     pub fn bgr_to_i420(bgr: &[u8], w: usize, h: usize, out: &mut [u8]) -> DomainResult<()> {
         if bgr.len() != w * h * 3 || out.len() != w * h * 3 / 2 {
-            return Err(DomainError::InvalidArgument("ukuran buffer frame tidak cocok".into()));
+            return Err(DomainError::InvalidArgument(
+                "ukuran buffer frame tidak cocok".into(),
+            ));
         }
-        let rc = unsafe { bp_cam_bgr_to_i420(bgr.as_ptr(), w as c_int, h as c_int, out.as_mut_ptr()) };
+        let lib = load_lib()?;
+        let rc = unsafe { (lib.bgr_to_i420)(bgr.as_ptr(), w as c_int, h as c_int, out.as_mut_ptr()) };
         if rc != 0 {
             return Err(DomainError::Unsupported("konversi BGR->YUV_I420 gagal.".into()));
         }
@@ -188,25 +260,27 @@ mod ml_ffi {
     }
 
     pub struct BlurKernel {
+        lib: &'static CameraMlLib,
         ptr: *mut c_void,
     }
 
     impl BlurKernel {
         pub fn new(model: &Path) -> DomainResult<Self> {
+            let lib = load_lib()?;
             let c_path = CString::new(model.to_string_lossy().as_bytes())
                 .map_err(|_| DomainError::InvalidArgument("path model invalid".into()))?;
             let mut err = [0 as c_char; 512];
-            let ptr = unsafe { bp_cam_blur_create(c_path.as_ptr(), err.as_mut_ptr(), err.len()) };
+            let ptr = unsafe { (lib.blur_create)(c_path.as_ptr(), err.as_mut_ptr(), err.len()) };
             if ptr.is_null() {
                 return Err(DomainError::Unsupported(read_err(&err)));
             }
-            Ok(Self { ptr })
+            Ok(Self { lib, ptr })
         }
 
         pub fn process(&mut self, bgr: &mut [u8], w: usize, h: usize) -> DomainResult<()> {
             let mut err = [0 as c_char; 512];
             let rc = unsafe {
-                bp_cam_blur_process(
+                (self.lib.blur_process)(
                     self.ptr,
                     bgr.as_mut_ptr(),
                     w as c_int,
@@ -225,27 +299,29 @@ mod ml_ffi {
     impl Drop for BlurKernel {
         fn drop(&mut self) {
             if !self.ptr.is_null() {
-                unsafe { bp_cam_blur_destroy(self.ptr) };
+                unsafe { (self.lib.blur_destroy)(self.ptr) };
                 self.ptr = std::ptr::null_mut();
             }
         }
     }
 
     pub struct FramingKernel {
+        lib: &'static CameraMlLib,
         ptr: *mut c_void,
     }
 
     impl FramingKernel {
         pub fn new(model: &Path) -> DomainResult<Self> {
+            let lib = load_lib()?;
             let c_path = CString::new(model.to_string_lossy().as_bytes())
                 .map_err(|_| DomainError::InvalidArgument("path model framing invalid".into()))?;
             let mut err = [0 as c_char; 512];
             let ptr =
-                unsafe { bp_cam_framing_create(c_path.as_ptr(), err.as_mut_ptr(), err.len()) };
+                unsafe { (lib.framing_create)(c_path.as_ptr(), err.as_mut_ptr(), err.len()) };
             if ptr.is_null() {
                 return Err(DomainError::Unsupported(read_err(&err)));
             }
-            Ok(Self { ptr })
+            Ok(Self { lib, ptr })
         }
 
         pub fn process(
@@ -259,7 +335,7 @@ mod ml_ffi {
             let mut st: c_int = 0;
             let mut zoom: f64 = 1.0;
             let rc = unsafe {
-                bp_cam_framing_process(
+                (self.lib.framing_process)(
                     self.ptr,
                     bgr.as_mut_ptr(),
                     w as c_int,
@@ -286,30 +362,32 @@ mod ml_ffi {
     impl Drop for FramingKernel {
         fn drop(&mut self) {
             if !self.ptr.is_null() {
-                unsafe { bp_cam_framing_destroy(self.ptr) };
+                unsafe { (self.lib.framing_destroy)(self.ptr) };
                 self.ptr = std::ptr::null_mut();
             }
         }
     }
 
     pub struct EyeKernel {
+        lib: &'static CameraMlLib,
         ptr: *mut c_void,
     }
 
     impl EyeKernel {
         pub fn new(model: &Path) -> DomainResult<Self> {
+            let lib = load_lib()?;
             let c_path = CString::new(model.to_string_lossy().as_bytes())
                 .map_err(|_| DomainError::InvalidArgument("path model eye invalid".into()))?;
             let mut err = [0 as c_char; 512];
-            let ptr = unsafe { bp_cam_eye_create(c_path.as_ptr(), err.as_mut_ptr(), err.len()) };
+            let ptr = unsafe { (lib.eye_create)(c_path.as_ptr(), err.as_mut_ptr(), err.len()) };
             if ptr.is_null() {
                 return Err(DomainError::Unsupported(read_err(&err)));
             }
-            Ok(Self { ptr })
+            Ok(Self { lib, ptr })
         }
 
         pub fn reset(&mut self) {
-            unsafe { bp_cam_eye_reset(self.ptr) };
+            unsafe { (self.lib.eye_reset)(self.ptr) };
         }
 
         pub fn process(
@@ -322,7 +400,7 @@ mod ml_ffi {
             let mut err = [0 as c_char; 512];
             let mut st: c_int = 0;
             let rc = unsafe {
-                bp_cam_eye_process(
+                (self.lib.eye_process)(
                     self.ptr,
                     bgr.as_mut_ptr(),
                     w as c_int,
@@ -343,74 +421,21 @@ mod ml_ffi {
     impl Drop for EyeKernel {
         fn drop(&mut self) {
             if !self.ptr.is_null() {
-                unsafe { bp_cam_eye_destroy(self.ptr) };
+                unsafe { (self.lib.eye_destroy)(self.ptr) };
                 self.ptr = std::ptr::null_mut();
             }
         }
     }
 }
 
-#[cfg(not(has_camera_ml))]
-mod ml_ffi {
-    use super::*;
-
-    pub fn bgr_to_i420(_bgr: &[u8], _w: usize, _h: usize, _out: &mut [u8]) -> DomainResult<()> {
-        Err(DomainError::Unsupported(
-            "binary dibangun tanpa OpenCV5 camera ML backend.".into(),
-        ))
-    }
-
-    pub struct BlurKernel;
-    impl BlurKernel {
-        pub fn new(_model: &Path) -> DomainResult<Self> {
-            Err(DomainError::Unsupported(
-                "binary dibangun tanpa OpenCV5 camera ML backend.".into(),
-            ))
-        }
-        pub fn process(&mut self, _bgr: &mut [u8], _w: usize, _h: usize) -> DomainResult<()> {
-            Err(DomainError::Unsupported("camera ML backend unavailable".into()))
-        }
-    }
-
-    pub struct FramingKernel;
-    impl FramingKernel {
-        pub fn new(_model: &Path) -> DomainResult<Self> {
-            Err(DomainError::Unsupported(
-                "binary dibangun tanpa OpenCV5 camera ML backend.".into(),
-            ))
-        }
-        pub fn process(
-            &mut self,
-            _bgr: &mut [u8],
-            _w: usize,
-            _h: usize,
-            _now_sec: f64,
-        ) -> DomainResult<(&'static str, f64)> {
-            Err(DomainError::Unsupported("camera ML backend unavailable".into()))
-        }
-    }
-
-    pub struct EyeKernel;
-    impl EyeKernel {
-        pub fn new(_model: &Path) -> DomainResult<Self> {
-            Err(DomainError::Unsupported(
-                "binary dibangun tanpa OpenCV5 camera ML backend.".into(),
-            ))
-        }
-        pub fn reset(&mut self) {}
-        pub fn process(
-            &mut self,
-            _bgr: &mut [u8],
-            _w: usize,
-            _h: usize,
-            _now_sec: f64,
-        ) -> DomainResult<&'static str> {
-            Err(DomainError::Unsupported("camera ML backend unavailable".into()))
-        }
-    }
-}
-
 use ml_ffi::{bgr_to_i420, BlurKernel, EyeKernel, FramingKernel};
+
+/// Path to the built on-demand `libbp_camera_ml.so` shared library, if compiled with OpenCV5.
+pub fn camera_ml_build_path() -> Option<PathBuf> {
+    option_env!("BP_CAMERA_ML_BUILD_PATH")
+        .map(PathBuf::from)
+        .filter(|p| p.is_file())
+}
 
 /// Runs a synthetic single-frame probe through all three native ML kernels (blur, framing, eye).
 pub fn probe_ml_kernels(blur_model: &Path, face_model: &Path, eye_model: &Path) -> DomainResult<()> {
