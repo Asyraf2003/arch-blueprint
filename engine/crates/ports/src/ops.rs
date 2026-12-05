@@ -23,6 +23,7 @@ pub trait SyncPort: Send + Sync {
     fn drive_sync_on(&self) -> DomainResult<()>;
     fn drive_sync_off(&self) -> DomainResult<()>;
     fn drive_sync_now(&self) -> DomainResult<()>;
+    fn run_mypc_watch(&self) -> DomainResult<i32>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +39,7 @@ pub trait MaintenancePort: Send + Sync {
     fn run_clean_pc(&self, args: &[String]) -> DomainResult<String>;
     fn run_update_pc(&self, args: &[String]) -> DomainResult<String>;
     fn run_ram_audit(&self, args: &[String]) -> DomainResult<String>;
+    fn run_hardware_snapshot(&self, args: &[String]) -> DomainResult<String>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
