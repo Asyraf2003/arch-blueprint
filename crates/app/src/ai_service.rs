@@ -111,6 +111,9 @@ impl DomainAdapter for NativeAiAdapter {
             "zenbook-captions" => Ok(CommandOutput::ok(
                 self.ai.run_captions(&invocation.args)?,
             )),
+            "zenbook-camera" => Ok(CommandOutput::ok(
+                self.ai.run_camera(&invocation.args)?,
+            )),
             other => Err(DomainError::NotFound(format!(
                 "ai: unknown command `{other}`"
             ))),
