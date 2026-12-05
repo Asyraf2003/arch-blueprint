@@ -1,3 +1,4 @@
+use crate::media::MicPreset;
 use crate::{DomainError, DomainResult};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +30,8 @@ pub enum MicAiMode {
     Status,
     On,
     Off,
+    Auto,
+    Preset(MicPreset),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,14 +75,28 @@ pub fn parse_mic_args(args: &[String]) -> DomainResult<MicAction> {
         return Ok(MicAction::Level(LevelAction::Status));
     }
     if args[0] == "ai" {
+        if args.get(1).map(String::as_str) == Some("preset") {
+            let Some(raw) = args.get(2) else {
+                return Err(DomainError::InvalidArgument(
+                    "mic ai preset: gunakan natural, strong, atau raw".into(),
+                ));
+            };
+            let preset = MicPreset::parse(raw).ok_or_else(|| {
+                DomainError::InvalidArgument(format!(
+                    "mic ai preset: `{raw}` tidak dikenal (gunakan natural|strong|raw)"
+                ))
+            })?;
+            return Ok(MicAction::Ai(MicAiMode::Preset(preset)));
+        }
         if args.len() > 2 {
             return Err(DomainError::InvalidArgument(
-                "mic ai: expected on, off, or status".into(),
+                "mic ai: expected on, off, auto, status, atau preset <natural|strong|raw>".into(),
             ));
         }
         let mode = match args.get(1).map(String::as_str).unwrap_or("status") {
             "on" => MicAiMode::On,
             "off" => MicAiMode::Off,
+            "auto" => MicAiMode::Auto,
             "status" => MicAiMode::Status,
             other => {
                 return Err(DomainError::InvalidArgument(format!(
@@ -112,8 +129,8 @@ Tombol: F1 bisu/bunyi, F2 turun, F3 naik. Tuning/spatial: audio help.\n";
 
 pub const MIC_HELP: &str = "\
 Usage: mic [0..100 | mute | unmute | status]
-       mic ai [on|off|status]  Mic AI untuk mic sendiri dan suara lawan (ANC digital adaptif ringan).
-F9=mute, F10=unmute; tidak mengubah pilihan Audio AI/Flat.
-Contoh: mic 50 mengatur gain input terpilih; mic mute dan mic unmute aman diulang.
-Tanpa argumen: status. mic ai on mengaktifkan ANC percakapan, mic ai off memulihkannya.
-Tuning speaker/headset dan spatial memiliki kontrol sendiri: audio help.\n";
+       mic ai [on | off | auto | status | preset <natural|strong|raw>]
+Mic AI: High-Pass 80Hz + RNNoise natural + limiter (PipeWire native, hemat RAM saat idle).
+Otomatis ON saat telepon/meeting (Zoom/Meet/WA/Discord/Telegram), RAW untuk OBS/rekaman.
+F9=mute, F10=unmute (aman diulang). Preset: natural (bawaan), strong (tempat ramai), raw.
+Kontrol tuning/spatial & monitor: audio help, media watch.\n";
