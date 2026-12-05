@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Alacritty (Baca / cat)
+Comment=Baca isi file teks di Alacritty (q untuk menutup)
+Exec=alacritty -e less -R -M %f
+Icon=Alacritty
+Terminal=false
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/markdown;text/x-markdown;text/x-log;text/csv;text/css;text/javascript;text/html;text/xml;text/x-shellscript;text/x-python;text/x-rust;application/json;application/toml;application/x-yaml;application/yaml;application/xml;application/javascript;application/x-shellscript;application/sql;
