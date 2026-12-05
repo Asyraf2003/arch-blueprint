@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod audio;
+pub mod daemons;
 pub mod display;
 pub mod logging;
 pub mod network;
