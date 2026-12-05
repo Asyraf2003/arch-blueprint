@@ -34,4 +34,10 @@ pub trait NetworkPort: Send + Sync {
 
     // Hotspot (100% pure Rust)
     fn run_hotspot(&self, action: HotspotAction) -> DomainResult<String>;
+
+    // Wi-Fi Smart, Portal Worker, Auto-Portal, Taskfirst QoS (100% pure Rust)
+    fn run_wifi_smart(&self, args: &[String]) -> DomainResult<String>;
+    fn run_wifi_portal_worker(&self, args: &[String]) -> DomainResult<String>;
+    fn run_auto_portal(&self, args: &[String]) -> DomainResult<i32>;
+    fn run_taskfirst(&self, args: &[String]) -> DomainResult<String>;
 }
