@@ -19,4 +19,5 @@ pub trait DisplayPort: Send + Sync {
     fn run_kbd(&self, action: ToggleAction) -> DomainResult<String>;
     fn run_kbd_osd_watch(&self, args: &[String]) -> DomainResult<String>;
     fn run_openbox_session(&self) -> DomainResult<i32>;
+    fn run_oled_shift(&self, args: &[String]) -> DomainResult<String>;
 }
