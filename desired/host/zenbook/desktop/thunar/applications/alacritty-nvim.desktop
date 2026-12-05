@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Neovim (Alacritty)
+Comment=Edit file teks atau kode dengan Neovim di Alacritty
+Exec=alacritty -e nvim %F
+Icon=nvim
+Terminal=false
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/markdown;text/x-markdown;text/x-log;text/csv;text/css;text/javascript;text/html;text/xml;text/x-shellscript;text/x-python;text/x-rust;text/x-csrc;text/x-c++src;text/x-chdr;text/x-c++hdr;text/x-makefile;application/json;application/toml;application/x-yaml;application/yaml;application/xml;application/javascript;application/x-shellscript;application/sql;
