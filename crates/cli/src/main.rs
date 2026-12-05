@@ -114,9 +114,18 @@ fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult
         .and_then(|s| s.to_str())
         .unwrap_or("blueprint");
 
-    // Multi-call symlink dispatch (e.g. symlink `helpme` -> `blueprint`)
-    if invoked_name != "blueprint" && DomainId::parse(invoked_name).is_some() {
-        let out = engine.dispatch(invoked_name, args)?;
+    // Multi-call symlink dispatch (e.g. symlink `helpme` -> `blueprint`,
+    // `~/bin/.wifi-smart/helper` -> `wifi-smart`, `~/.local/libexec/arch-blueprint/oled-shift` -> `oled-shift`)
+    let canonical_invoked = match invoked_name {
+        "helper" => "wifi-smart",
+        "portal" => "wifi-portal",
+        "arch-blueprint-vaultwarden-backup" => "vaultwarden-backup",
+        "arch-guest-session" => "guest-session",
+        "arch-blueprint-taskfirst" => "taskfirst",
+        other => other,
+    };
+    if canonical_invoked != "blueprint" && DomainId::parse(canonical_invoked).is_some() {
+        let out = engine.dispatch(canonical_invoked, args)?;
         if !out.stdout.is_empty() {
             print!("{}", out.stdout);
         }
