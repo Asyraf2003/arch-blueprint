@@ -27,6 +27,9 @@ use super::posix::{
     x11_server_identity, FileLockGuard,
 };
 
+const CAMERA_RVM_SHA: &str = "88d4531297118f595bf2fd60f6f566aec2e559393802d1f436c380f0cbbd2828";
+const CAMERA_RVM_FILE: &str = "rvm_mobilenetv3_fp32.onnx";
+
 const CLIENT_USAGE: u32 = 0x10E0_0001;
 const VIDIOC_G_CTRL: c_ulong = 0xC008_561B;
 const VIDIOC_S_CTRL: c_ulong = 0xC008_561C;
@@ -158,6 +161,16 @@ mod ml_ffi {
         *mut c_char,
         usize,
     ) -> c_int;
+    type FnOcrRecognize = unsafe extern "C" fn(
+        *const c_char,
+        *const c_char,
+        *const c_char,
+        *const c_char,
+        *mut c_char,
+        usize,
+        *mut c_char,
+        usize,
+    ) -> c_int;
 
     struct CameraMlLib {
         bgr_to_i420: FnBgrToI420,
@@ -171,6 +184,7 @@ mod ml_ffi {
         eye_reset: FnEyeReset,
         eye_destroy: FnEyeDestroy,
         eye_process: FnEyeProcess,
+        ocr_recognize: Option<FnOcrRecognize>,
         _lib: DlLib,
     }
 
@@ -225,6 +239,7 @@ mod ml_ffi {
                             eye_reset: lib.symbol("bp_cam_eye_reset")?,
                             eye_destroy: lib.symbol("bp_cam_eye_destroy")?,
                             eye_process: lib.symbol("bp_cam_eye_process")?,
+                            ocr_recognize: lib.symbol("bp_ocr_recognize").ok(),
                             _lib: lib,
                         })
                     })()
@@ -426,9 +441,95 @@ mod ml_ffi {
             }
         }
     }
+
+    pub fn ocr_recognize(
+        image: &Path,
+        det_model: &Path,
+        rec_model: &Path,
+        chars_json: &Path,
+    ) -> DomainResult<String> {
+        let lib = load_lib()?;
+        let Some(func) = lib.ocr_recognize else {
+            return Err(DomainError::Unsupported(
+                "libbp_camera_ml.so belum memuat simbol bp_ocr_recognize.".into(),
+            ));
+        };
+        let to_c = |p: &Path| {
+            CString::new(p.to_string_lossy().as_bytes())
+                .map_err(|_| DomainError::InvalidArgument("path OCR tidak valid".into()))
+        };
+        let c_img = to_c(image)?;
+        let c_det = to_c(det_model)?;
+        let c_rec = to_c(rec_model)?;
+        let c_chr = to_c(chars_json)?;
+        let mut out = vec![0 as c_char; 256 * 1024];
+        let mut err = [0 as c_char; 512];
+        let rc = unsafe {
+            func(
+                c_img.as_ptr(),
+                c_det.as_ptr(),
+                c_rec.as_ptr(),
+                c_chr.as_ptr(),
+                out.as_mut_ptr(),
+                out.len(),
+                err.as_mut_ptr(),
+                err.len(),
+            )
+        };
+        if rc != 0 {
+            return Err(DomainError::Unsupported(read_err(&err)));
+        }
+        Ok(read_err(&out))
+    }
 }
 
 use ml_ffi::{bgr_to_i420, BlurKernel, EyeKernel, FramingKernel};
+
+pub(crate) fn native_ocr_recognize(
+    image: &Path,
+    det_model: &Path,
+    rec_model: &Path,
+    chars_json: &Path,
+) -> DomainResult<String> {
+    ml_ffi::ocr_recognize(image, det_model, rec_model, chars_json)
+}
+
+fn verify_blur_model_sha(path: &Path) -> DomainResult<()> {
+    let expected = if path.extension().and_then(|e| e.to_str()) == Some("onnx") {
+        CAMERA_RVM_SHA
+    } else {
+        CAMERA_MODEL_SHA
+    };
+    verify_sha(
+        path,
+        expected,
+        "checksum model salah; apply ulang model canonical, tidak fallback raw.",
+    )
+}
+
+fn resolve_blur_model(home: &Path) -> DomainResult<PathBuf> {
+    let assets = home.join("bin/.ai");
+    let has_ort = Path::new("/usr/lib/libonnxruntime.so.1").is_file()
+        || Path::new("/usr/lib/libonnxruntime.so").is_file();
+    if has_ort {
+        let rvm_candidates = [
+            assets.join(CAMERA_RVM_FILE),
+            home.join("projects/arch-blueprint/desired/host/zenbook/camera").join(CAMERA_RVM_FILE),
+        ];
+        for cand in rvm_candidates {
+            if cand.is_file() && verify_sha(&cand, CAMERA_RVM_SHA, "rvm sha mismatch").is_ok() {
+                return Ok(cand);
+            }
+        }
+    }
+    let fallback = assets.join("selfie_segmenter_landscape.tflite");
+    verify_sha(
+        &fallback,
+        CAMERA_MODEL_SHA,
+        "checksum model salah; apply ulang model canonical, tidak fallback raw.",
+    )?;
+    Ok(fallback)
+}
 
 /// Fast pure-Rust BT.601 BGR24 -> YUV420P (I420) conversion so RAW/idle Camera AI
 /// never needs to `dlopen` `libbp_camera_ml.so` or OpenCV5 (saves ~100 MiB RAM when RAW/idle).
@@ -1393,7 +1494,7 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
     let _ = save_json_atomic(&owner_path, &owner.to_json());
 
     let assets = home.join("bin/.ai");
-    let blur_model = assets.join("selfie_segmenter_landscape.tflite");
+    let blur_model = resolve_blur_model(home)?;
     let face_model = assets.join("face_detection_yunet_2023mar.onnx");
     let eye_model = assets.join("face_landmarker.task");
 
@@ -1407,12 +1508,7 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
     let mut eye: Option<EyeKernel> = None;
 
     let loop_res = (|| -> DomainResult<()> {
-        verify_sha(
-            &blur_model,
-            CAMERA_MODEL_SHA,
-            "checksum model salah; apply ulang model canonical, tidak fallback raw.",
-        )?;
-        // Pure-Rust black I420 frame: zero OpenCV/TFLite RAM while RAW or IDLE!
+        // Pure-Rust black I420 frame: zero OpenCV/TFLite/ONNX RAM while RAW or IDLE!
         bgr24_to_i420_pure(&black_bgr, CAMERA_WIDTH, CAMERA_HEIGHT, &mut black_yuv)?;
         let mut source = raw_source()?;
         let out_dev = V4l2Output::open(home)?;
@@ -1523,11 +1619,7 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
 
             // Lazily load ML models ONLY when active demand AND effect enabled.
             if owner.enabled && blur.is_none() {
-                verify_sha(
-                    &blur_model,
-                    CAMERA_MODEL_SHA,
-                    "checksum model salah; apply ulang model canonical, tidak fallback raw.",
-                )?;
+                verify_blur_model_sha(&blur_model)?;
                 blur = Some(BlurKernel::new(&blur_model)?);
             }
             if owner.framing && framing.is_none() {
@@ -1734,16 +1826,20 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
     match action {
         CameraAction::Help => Ok(CAMERA_HELP.to_string()),
         CameraAction::VerifyModel => {
-            let blur_model = assets.join("selfie_segmenter_landscape.tflite");
-            verify_sha(
-                &blur_model,
-                CAMERA_MODEL_SHA,
-                "checksum model salah; apply ulang model canonical, tidak fallback raw.",
-            )?;
+            let blur_model = resolve_blur_model(&home)?;
             let mut blur = BlurKernel::new(&blur_model)?;
             let mut blank = vec![0u8; CAMERA_WIDTH * CAMERA_HEIGHT * 3];
             blur.process(&mut blank, CAMERA_WIDTH, CAMERA_HEIGHT)?;
-            Ok("CAMERA_MODEL=PASS\n".into())
+            let engine = if blur_model
+                .extension()
+                .and_then(|e| e.to_str())
+                == Some("onnx")
+            {
+                "RVM-ONNX+Bokeh"
+            } else {
+                "TFLite+Bokeh"
+            };
+            Ok(format!("CAMERA_MODEL=PASS ({engine})\n"))
         }
         CameraAction::InternalCapture { parent, source } => {
             let cur_src = raw_source()?;
@@ -1971,7 +2067,10 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                 let _check_lock = FileLockGuard::try_acquire(&root.join("run.lock"))
                     .ok_or_else(|| DomainError::Unsupported("worker lock masih dipegang.".into()))?;
                 drop(_check_lock);
-                recover_node(&home)?;
+                // Best-effort node cleanup: if a camera app still holds `/dev/video4`
+                // open, keep the existing verified "Camera AI" loopback node so
+                // `V4l2Output::open` adopts it seamlessly without killing the app.
+                let _ = recover_node(&home);
                 if let Some(node) = record.get("node").and_then(JsonVal::as_str) {
                     let node_path = Path::new(node);
                     if node_path.exists()
@@ -2026,8 +2125,13 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                 save_json_atomic(&req_path, &init_req)?;
 
                 let user = current_username()?;
-                let exe = env::current_exe()
-                    .map_err(|e| DomainError::Io(format!("current_exe: {e}")))?;
+                let installed = home.join(".local/bin/blueprint");
+                let exe = if installed.is_file() {
+                    installed
+                } else {
+                    env::current_exe()
+                        .map_err(|e| DomainError::Io(format!("current_exe: {e}")))?
+                };
                 let display = env::var("DISPLAY").unwrap_or_default();
                 let xdg_state = env::var_os("XDG_STATE_HOME")
                     .map(PathBuf::from)
