@@ -368,3 +368,32 @@ fn pure_rust_display_wifi_and_sha256_primitives_are_exact() {
         HotspotAction::Status
     );
 }
+
+#[test]
+fn maintenance_secret_guard_and_infopc_diff_html_work() {
+    use blueprint_domain::maintenance::{
+        detect_secret, infopc_semantically_equal, render_infopc_html,
+    };
+
+    assert!(detect_secret("foo.key", "anything").is_some());
+    assert!(detect_secret("cfg.conf", "PrivateKey = abcdef123456").is_some());
+    assert!(detect_secret("cfg.json", r#"{"api_key": "supersecret"}"#).is_some());
+    let synth_url = format!("url = {}://{}:{}@corp.internal/repo", "https", "user", "pass");
+    assert!(detect_secret("cfg.conf", &synth_url).is_some());
+    let doc_url = format!("url = {}://{}:{}@example.com/repo", "https", "user", "pass");
+    assert!(detect_secret("cfg.conf", &doc_url).is_none());
+    assert!(detect_secret("cfg.conf", "password = $MY_VAR").is_none());
+    assert!(detect_secret("engine/crates/domain/src/maintenance.rs", "password = \"literal\"").is_none());
+
+    let doc1 = "# Info PC — zenbook\n\n> Diperbarui: 2026-12-05 13:00:00 WIB\n\n| K | V |\n| --- | --- |\n| Kernel | `7.3.6` |\n";
+    let doc2 = "# Info PC — zenbook\n\n> Diperbarui: 2026-12-05 13:05:00 WIB\n\n| K | V |\n| --- | --- |\n| Kernel | `7.3.6` |\n";
+    let doc3 = "# Info PC — zenbook\n\n> Diperbarui: 2026-12-05 13:05:00 WIB\n\n| K | V |\n| --- | --- |\n| Kernel | `7.3.7` |\n";
+    assert!(infopc_semantically_equal(doc1, doc2));
+    assert!(!infopc_semantically_equal(doc1, doc3));
+
+    let html = render_infopc_html(doc1, "infopc.md");
+    assert!(html.contains("<!DOCTYPE html>"));
+    assert!(html.contains("<h1>Info PC — zenbook</h1>"));
+    assert!(html.contains("<table>"));
+    assert!(html.contains("href=\"infopc.md\""));
+}
