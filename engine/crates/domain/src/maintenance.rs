@@ -7,6 +7,7 @@ pub enum MaintenanceRoute {
     InfoPc(Vec<String>),
     CleanPc(Vec<String>),
     RamAudit(Vec<String>),
+    HardwareSnapshot(Vec<String>),
 }
 
 pub fn parse_maintenance_args(command: &str, args: &[String]) -> DomainResult<MaintenanceRoute> {
@@ -37,6 +38,7 @@ pub fn parse_maintenance_args(command: &str, args: &[String]) -> DomainResult<Ma
         },
         "clean-pc" => Ok(MaintenanceRoute::CleanPc(args.to_vec())),
         "ram-audit" => Ok(MaintenanceRoute::RamAudit(args.to_vec())),
+        "laptop-hardware-snapshot" => Ok(MaintenanceRoute::HardwareSnapshot(args.to_vec())),
         other => Err(DomainError::NotFound(format!(
             "maintenance: unknown command `{other}`"
         ))),
