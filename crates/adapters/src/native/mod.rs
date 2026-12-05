@@ -7,6 +7,7 @@ pub mod display;
 pub mod json;
 pub mod logging;
 pub mod maintenance;
+pub mod media;
 pub mod mypc_sync;
 pub mod network;
 pub mod oled_shift;
