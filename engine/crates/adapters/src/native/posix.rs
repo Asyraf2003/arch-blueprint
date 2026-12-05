@@ -9,8 +9,12 @@ use blueprint_domain::{DomainError, DomainResult};
 const SIGTERM: c_int = 15;
 const RTLD_LAZY: c_int = 1;
 const TCSANOW: c_int = 0;
+const ISIG: c_uint = 0x0000_0001;
 const ICANON: c_uint = 0x0000_0002;
 const ECHO: c_uint = 0x0000_0008;
+const VTIME_IDX: usize = 5;
+const VMIN_IDX: usize = 6;
+const POLLIN: i16 = 0x0001;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -25,6 +29,16 @@ struct Termios {
     c_ospeed: c_uint,
 }
 
+#[repr(C)]
+struct PollFd {
+    fd: c_int,
+    events: i16,
+    revents: i16,
+}
+
+// Compile-time ABI sanity check for Linux x86_64 glibc `struct termios` (60 bytes).
+const _: () = assert!(std::mem::size_of::<Termios>() == 60);
+
 extern "C" {
     fn getuid() -> c_uint;
     fn kill(pid: c_int, sig: c_int) -> c_int;
@@ -34,6 +48,155 @@ extern "C" {
     fn tcgetattr(fd: c_int, termios_p: *mut Termios) -> c_int;
     fn tcsetattr(fd: c_int, optional_actions: c_int, termios_p: *const Termios) -> c_int;
     fn isatty(fd: c_int) -> c_int;
+    fn poll(fds: *mut PollFd, nfds: c_ulong, timeout: c_int) -> c_int;
+}
+
+/// RAII dynamic library handle with null-checked symbol resolution and automatic `dlclose`.
+pub struct DlLib {
+    handle: *mut c_void,
+    name: &'static str,
+}
+
+impl DlLib {
+    pub fn open(name: &'static str) -> DomainResult<Self> {
+        let c_name = CString::new(name)
+            .map_err(|_| DomainError::InvalidArgument(format!("invalid library name `{name}`")))?;
+        let handle = unsafe { dlopen(c_name.as_ptr(), RTLD_LAZY) };
+        if handle.is_null() {
+            return Err(DomainError::Unsupported(format!(
+                "{name} tidak tersedia."
+            )));
+        }
+        Ok(Self { handle, name })
+    }
+
+    /// Resolve a C function symbol with mandatory null-pointer validation before casting.
+    ///
+    /// # Safety
+    /// Caller must supply the exact C ABI function pointer type `T` for `symbol`.
+    pub unsafe fn symbol<T: Copy>(&self, symbol: &str) -> DomainResult<T> {
+        if std::mem::size_of::<T>() != std::mem::size_of::<*mut c_void>() {
+            return Err(DomainError::Unsupported(format!(
+                "ukuran tipe simbol `{symbol}` tidak sesuai pointer FFI"
+            )));
+        }
+        let c_sym = CString::new(symbol).map_err(|_| {
+            DomainError::InvalidArgument(format!("invalid symbol name `{symbol}`"))
+        })?;
+        let ptr = dlsym(self.handle, c_sym.as_ptr());
+        if ptr.is_null() {
+            return Err(DomainError::Unsupported(format!(
+                "simbol `{symbol}` tidak ditemukan di {}",
+                self.name
+            )));
+        }
+        Ok(std::mem::transmute_copy::<*mut c_void, T>(&ptr))
+    }
+}
+
+impl Drop for DlLib {
+    fn drop(&mut self) {
+        if !self.handle.is_null() {
+            unsafe {
+                dlclose(self.handle);
+            }
+        }
+    }
+}
+
+/// RAII raw-terminal guard that disables `ICANON | ECHO | ISIG` and guarantees restoration
+/// both on normal completion (with error checking) and on early return / panic unwind.
+struct RawTerminalGuard {
+    fd: c_int,
+    original: Termios,
+    hide_cursor: bool,
+    restored: bool,
+}
+
+impl RawTerminalGuard {
+    fn enter(fd: c_int, hide_cursor: bool) -> DomainResult<Self> {
+        let mut original = Termios {
+            c_iflag: 0,
+            c_oflag: 0,
+            c_cflag: 0,
+            c_lflag: 0,
+            c_line: 0,
+            c_cc: [0; 32],
+            c_ispeed: 0,
+            c_ospeed: 0,
+        };
+        if unsafe { tcgetattr(fd, &mut original) } != 0 {
+            return Err(DomainError::Io(format!(
+                "tcgetattr failed on fd {fd}: {}",
+                io::Error::last_os_error()
+            )));
+        }
+        let mut raw = original;
+        raw.c_lflag &= !(ICANON | ECHO | ISIG);
+        raw.c_cc[VMIN_IDX] = 1;
+        raw.c_cc[VTIME_IDX] = 0;
+        if unsafe { tcsetattr(fd, TCSANOW, &raw) } != 0 {
+            return Err(DomainError::Io(format!(
+                "tcsetattr failed on fd {fd}: {}",
+                io::Error::last_os_error()
+            )));
+        }
+        if hide_cursor {
+            let mut stdout = io::stdout();
+            let _ = write!(stdout, "\x1b[?25l");
+            let _ = stdout.flush();
+        }
+        Ok(Self {
+            fd,
+            original,
+            hide_cursor,
+            restored: false,
+        })
+    }
+
+    fn restore(mut self) -> DomainResult<()> {
+        if self.hide_cursor {
+            let mut stdout = io::stdout();
+            let _ = write!(stdout, "\x1b[?25h\x1b[H\x1b[2J");
+            let _ = stdout.flush();
+        }
+        self.restored = true;
+        if unsafe { tcsetattr(self.fd, TCSANOW, &self.original) } != 0 {
+            return Err(DomainError::Io(format!(
+                "tcsetattr restore failed on fd {}: {}",
+                self.fd,
+                io::Error::last_os_error()
+            )));
+        }
+        Ok(())
+    }
+}
+
+impl Drop for RawTerminalGuard {
+    fn drop(&mut self) {
+        if self.restored {
+            return;
+        }
+        if self.hide_cursor {
+            let mut stdout = io::stdout();
+            let _ = write!(stdout, "\x1b[?25h\x1b[H\x1b[2J");
+            let _ = stdout.flush();
+        }
+        unsafe {
+            tcsetattr(self.fd, TCSANOW, &self.original);
+        }
+        self.restored = true;
+    }
+}
+
+fn wait_fd_readable(fd: c_int, timeout_ms: c_int) -> bool {
+    let mut pfd = PollFd {
+        fd,
+        events: POLLIN,
+        revents: 0,
+    };
+    let rc = unsafe { poll(&mut pfd, 1, timeout_ms) };
+    rc > 0 && (pfd.revents & POLLIN) != 0
 }
 
 pub fn current_uid() -> u32 {
@@ -149,7 +312,7 @@ pub fn sha256_hex(data: &[u8]) -> String {
     }
     msg.extend_from_slice(&bit_len.to_be_bytes());
 
-    for chunk in msg.chunks_exact(64) {
+    for chunk in msg.as_chunks::<64>().0 {
         let mut w = [0u32; 64];
         for i in 0..16 {
             w[i] = u32::from_be_bytes([
@@ -211,26 +374,7 @@ pub fn read_masked_password(prompt: &str) -> DomainResult<Option<String>> {
     write!(stderr, "{prompt}").map_err(|e| DomainError::Io(e.to_string()))?;
     let _ = stderr.flush();
 
-    let mut old = Termios {
-        c_iflag: 0,
-        c_oflag: 0,
-        c_cflag: 0,
-        c_lflag: 0,
-        c_line: 0,
-        c_cc: [0; 32],
-        c_ispeed: 0,
-        c_ospeed: 0,
-    };
-    if unsafe { tcgetattr(0, &mut old) } != 0 {
-        return Err(DomainError::Io("tcgetattr failed on stdin".into()));
-    }
-    let mut raw = old;
-    raw.c_lflag &= !(ICANON | ECHO);
-    raw.c_cc[6] = 1; // VMIN
-    raw.c_cc[5] = 0; // VTIME
-    if unsafe { tcsetattr(0, TCSANOW, &raw) } != 0 {
-        return Err(DomainError::Io("tcsetattr failed on stdin".into()));
-    }
+    let guard = RawTerminalGuard::enter(0, false)?;
 
     let mut stdin = io::stdin();
     let mut buf = String::new();
@@ -264,10 +408,12 @@ pub fn read_masked_password(prompt: &str) -> DomainResult<Option<String>> {
         }
     };
 
-    unsafe {
-        tcsetattr(0, TCSANOW, &old);
+    let restore_res = guard.restore();
+    match (result, restore_res) {
+        (Ok(val), Ok(())) => Ok(val),
+        (Err(err), _) => Err(err),
+        (Ok(_), Err(rb_err)) => Err(rb_err),
     }
-    result
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -286,29 +432,9 @@ pub fn run_terminal_menu(title: &str, items: &[(String, bool)]) -> DomainResult<
             "Gunakan menu lewat terminal atau --check".into(),
         ));
     }
-    let mut old = Termios {
-        c_iflag: 0,
-        c_oflag: 0,
-        c_cflag: 0,
-        c_lflag: 0,
-        c_line: 0,
-        c_cc: [0; 32],
-        c_ispeed: 0,
-        c_ospeed: 0,
-    };
-    if unsafe { tcgetattr(0, &mut old) } != 0 {
-        return Err(DomainError::Io("tcgetattr failed".into()));
-    }
-    let mut raw = old;
-    raw.c_lflag &= !(ICANON | ECHO);
-    raw.c_cc[6] = 1;
-    raw.c_cc[5] = 0;
-    if unsafe { tcsetattr(0, TCSANOW, &raw) } != 0 {
-        return Err(DomainError::Io("tcsetattr failed".into()));
-    }
+    let guard = RawTerminalGuard::enter(0, true)?;
 
     let mut stdout = io::stdout();
-    let _ = write!(stdout, "\x1b[?25l");
     let mut idx = 0usize;
     let mut stdin = io::stdin();
 
@@ -344,11 +470,7 @@ pub fn run_terminal_menu(title: &str, items: &[(String, bool)]) -> DomainResult<
         }
     };
 
-    let _ = write!(stdout, "\x1b[?25h\x1b[H\x1b[2J");
-    let _ = stdout.flush();
-    unsafe {
-        tcsetattr(0, TCSANOW, &old);
-    }
+    guard.restore()?;
     Ok(selection)
 }
 
@@ -363,15 +485,21 @@ fn read_tui_key(stdin: &mut io::Stdin) -> TuiKey {
         b'\r' | b'\n' => TuiKey::Enter,
         3 | 4 => TuiKey::Escape,
         27 => {
+            // Standalone Escape produces no follow-up bytes; poll briefly to distinguish CSI arrows.
+            if !wait_fd_readable(0, 25) {
+                return TuiKey::Escape;
+            }
             let mut seq = [0u8; 2];
-            if stdin.read(&mut seq[0..1]).unwrap_or(0) == 1 && seq[0] == b'[' {
-                if stdin.read(&mut seq[1..2]).unwrap_or(0) == 1 {
-                    return match seq[1] {
-                        b'A' => TuiKey::Up,
-                        b'B' => TuiKey::Down,
-                        _ => TuiKey::Other,
-                    };
-                }
+            if stdin.read(&mut seq[0..1]).unwrap_or(0) == 1
+                && seq[0] == b'['
+                && wait_fd_readable(0, 25)
+                && stdin.read(&mut seq[1..2]).unwrap_or(0) == 1
+            {
+                return match seq[1] {
+                    b'A' => TuiKey::Up,
+                    b'B' => TuiKey::Down,
+                    _ => TuiKey::Other,
+                };
             }
             TuiKey::Escape
         }
@@ -379,82 +507,79 @@ fn read_tui_key(stdin: &mut io::Stdin) -> TuiKey {
     }
 }
 
+struct X11DisplayGuard {
+    dpy: *mut c_void,
+    close_fn: unsafe extern "C" fn(*mut c_void) -> c_int,
+}
+
+impl Drop for X11DisplayGuard {
+    fn drop(&mut self) {
+        if !self.dpy.is_null() {
+            unsafe {
+                (self.close_fn)(self.dpy);
+            }
+        }
+    }
+}
+
 /// Pure-Rust runtime `dlopen` wrapper for RandR CTM property (`baca` grayscale mode).
 pub fn randr_ctm_read_or_write(output_xid: u64, write_words: Option<[u32; 18]>) -> DomainResult<[u32; 18]> {
+    let x11 = DlLib::open("libX11.so.6")?;
+    let xrr = DlLib::open("libXrandr.so.2")?;
+
+    type OpenDisplayFn = unsafe extern "C" fn(*const c_char) -> *mut c_void;
+    type CloseDisplayFn = unsafe extern "C" fn(*mut c_void) -> c_int;
+    type InternAtomFn = unsafe extern "C" fn(*mut c_void, *const c_char, c_int) -> c_ulong;
+    type SyncFn = unsafe extern "C" fn(*mut c_void, c_int) -> c_int;
+    type FreeFn = unsafe extern "C" fn(*mut c_void) -> c_int;
+    type GetPropFn = unsafe extern "C" fn(
+        *mut c_void,
+        c_ulong,
+        c_ulong,
+        i64,
+        i64,
+        c_int,
+        c_int,
+        c_ulong,
+        *mut c_ulong,
+        *mut c_int,
+        *mut c_ulong,
+        *mut c_ulong,
+        *mut *mut c_void,
+    ) -> c_int;
+    type ChangePropFn = unsafe extern "C" fn(
+        *mut c_void,
+        c_ulong,
+        c_ulong,
+        c_ulong,
+        c_int,
+        c_int,
+        *const u8,
+        c_int,
+    );
+
     unsafe {
-        let x11_name = CString::new("libX11.so.6").unwrap();
-        let xrr_name = CString::new("libXrandr.so.2").unwrap();
-        let x11 = dlopen(x11_name.as_ptr(), RTLD_LAZY);
-        let xrr = dlopen(xrr_name.as_ptr(), RTLD_LAZY);
-        if x11.is_null() || xrr.is_null() {
-            if !x11.is_null() {
-                dlclose(x11);
-            }
-            if !xrr.is_null() {
-                dlclose(xrr);
-            }
-            return Err(DomainError::Unsupported(
-                "libX11/libXrandr tidak tersedia.".into(),
-            ));
-        }
+        let x_open: OpenDisplayFn = x11.symbol("XOpenDisplay")?;
+        let x_close: CloseDisplayFn = x11.symbol("XCloseDisplay")?;
+        let x_atom: InternAtomFn = x11.symbol("XInternAtom")?;
+        let x_sync: SyncFn = x11.symbol("XSync")?;
+        let x_free: FreeFn = x11.symbol("XFree")?;
+        let xrr_get: GetPropFn = xrr.symbol("XRRGetOutputProperty")?;
+        let xrr_set: ChangePropFn = xrr.symbol("XRRChangeOutputProperty")?;
 
-        type OpenDisplayFn = unsafe extern "C" fn(*const c_char) -> *mut c_void;
-        type CloseDisplayFn = unsafe extern "C" fn(*mut c_void) -> c_int;
-        type InternAtomFn = unsafe extern "C" fn(*mut c_void, *const c_char, c_int) -> c_ulong;
-        type SyncFn = unsafe extern "C" fn(*mut c_void, c_int) -> c_int;
-        type FreeFn = unsafe extern "C" fn(*mut c_void) -> c_int;
-        type GetPropFn = unsafe extern "C" fn(
-            *mut c_void,
-            c_ulong,
-            c_ulong,
-            i64,
-            i64,
-            c_int,
-            c_int,
-            c_ulong,
-            *mut c_ulong,
-            *mut c_int,
-            *mut c_ulong,
-            *mut c_ulong,
-            *mut *mut c_void,
-        ) -> c_int;
-        type ChangePropFn = unsafe extern "C" fn(
-            *mut c_void,
-            c_ulong,
-            c_ulong,
-            c_ulong,
-            c_int,
-            c_int,
-            *const u8,
-            c_int,
-        );
-
-        let sym = |lib: *mut c_void, name: &str| -> *mut c_void {
-            let c = CString::new(name).unwrap();
-            dlsym(lib, c.as_ptr())
-        };
-
-        let x_open: OpenDisplayFn = std::mem::transmute(sym(x11, "XOpenDisplay"));
-        let x_close: CloseDisplayFn = std::mem::transmute(sym(x11, "XCloseDisplay"));
-        let x_atom: InternAtomFn = std::mem::transmute(sym(x11, "XInternAtom"));
-        let x_sync: SyncFn = std::mem::transmute(sym(x11, "XSync"));
-        let x_free: FreeFn = std::mem::transmute(sym(x11, "XFree"));
-        let xrr_get: GetPropFn = std::mem::transmute(sym(xrr, "XRRGetOutputProperty"));
-        let xrr_set: ChangePropFn = std::mem::transmute(sym(xrr, "XRRChangeOutputProperty"));
-
-        let dpy = x_open(std::ptr::null());
-        if dpy.is_null() {
-            dlclose(xrr);
-            dlclose(x11);
+        let raw_dpy = x_open(std::ptr::null());
+        if raw_dpy.is_null() {
             return Err(DomainError::Unsupported("X11 tidak dapat dibuka.".into()));
         }
+        // Dropped before `x11` and `xrr` (reverse declaration order).
+        let dpy_guard = X11DisplayGuard {
+            dpy: raw_dpy,
+            close_fn: x_close,
+        };
 
-        let ctm_name = CString::new("CTM").unwrap();
-        let atom = x_atom(dpy, ctm_name.as_ptr(), 1);
+        let ctm_name = CString::new("CTM").map_err(|_| DomainError::Io("invalid CTM string".into()))?;
+        let atom = x_atom(dpy_guard.dpy, ctm_name.as_ptr(), 1);
         if atom == 0 {
-            x_close(dpy);
-            dlclose(xrr);
-            dlclose(x11);
             return Err(DomainError::Unsupported(
                 "property CTM tidak tersedia.".into(),
             ));
@@ -466,7 +591,7 @@ pub fn randr_ctm_read_or_write(output_xid: u64, write_words: Option<[u32; 18]>) 
                 raw[i] = *w as c_ulong;
             }
             xrr_set(
-                dpy,
+                dpy_guard.dpy,
                 output_xid as c_ulong,
                 atom,
                 19, // XA_INTEGER
@@ -475,7 +600,7 @@ pub fn randr_ctm_read_or_write(output_xid: u64, write_words: Option<[u32; 18]>) 
                 raw.as_ptr() as *const u8,
                 18,
             );
-            x_sync(dpy, 0);
+            x_sync(dpy_guard.dpy, 0);
         }
 
         let mut actual: c_ulong = 0;
@@ -485,7 +610,7 @@ pub fn randr_ctm_read_or_write(output_xid: u64, write_words: Option<[u32; 18]>) 
         let mut data: *mut c_void = std::ptr::null_mut();
 
         let rc = xrr_get(
-            dpy,
+            dpy_guard.dpy,
             output_xid as c_ulong,
             atom,
             0,
@@ -499,7 +624,7 @@ pub fn randr_ctm_read_or_write(output_xid: u64, write_words: Option<[u32; 18]>) 
             &mut after,
             &mut data,
         );
-        x_sync(dpy, 0);
+        x_sync(dpy_guard.dpy, 0);
 
         let result = if rc != 0 || actual != 19 || fmt != 32 || count != 18 || after != 0 || data.is_null() {
             Err(DomainError::Unsupported(
@@ -517,9 +642,6 @@ pub fn randr_ctm_read_or_write(output_xid: u64, write_words: Option<[u32; 18]>) 
         if !data.is_null() {
             x_free(data);
         }
-        x_close(dpy);
-        dlclose(xrr);
-        dlclose(x11);
         result
     }
 }
