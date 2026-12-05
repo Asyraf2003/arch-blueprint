@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod audio;
+pub mod camera;
 pub mod captions;
 pub mod daemons;
 pub mod display;
