@@ -9,9 +9,6 @@ use blueprint_ports::{
     MaintenancePort, MaintenanceSnapshot, PhonePort, PhoneSnapshot, SyncPort,
 };
 
-const CO_AUTHOR_TRAILER: &str =
-    "Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>";
-
 pub struct NativeOpsSystem<R: CommandRunner, F: FileSystem> {
     runner: R,
     fs: F,
@@ -37,45 +34,6 @@ impl<R: CommandRunner, F: FileSystem> NativeOpsSystem<R, F> {
             }
         }
         false
-    }
-
-    fn dir_size_bytes(path: &Path) -> u64 {
-        let Ok(meta) = fs::symlink_metadata(path) else {
-            return 0;
-        };
-        if meta.file_type().is_symlink() {
-            return 0;
-        }
-        if meta.is_file() {
-            return meta.len();
-        }
-        let mut total = 0u64;
-        if let Ok(entries) = fs::read_dir(path) {
-            for entry in entries.flatten() {
-                total = total.saturating_add(Self::dir_size_bytes(&entry.path()));
-            }
-        }
-        total
-    }
-
-    fn clear_dir_contents(path: &Path) -> u64 {
-        let Ok(entries) = fs::read_dir(path) else {
-            return 0;
-        };
-        let mut freed = 0u64;
-        for entry in entries.flatten() {
-            let p = entry.path();
-            let size = Self::dir_size_bytes(&p);
-            let removed = if p.is_dir() && !p.is_symlink() {
-                fs::remove_dir_all(&p).is_ok()
-            } else {
-                fs::remove_file(&p).is_ok()
-            };
-            if removed {
-                freed = freed.saturating_add(size);
-            }
-        }
-        freed
     }
 }
 
@@ -281,214 +239,25 @@ impl<R: CommandRunner, F: FileSystem> MaintenancePort for NativeOpsSystem<R, F> 
     }
 
     fn run_info_pc(&self, args: &[String]) -> DomainResult<String> {
-        if matches!(
-            args.first().map(String::as_str),
-            Some("-h" | "--help" | "help")
-        ) {
-            return Ok(
-                "info pc\nMenampilkan ringkasan kernel, memori, disk, paket pacman, failed units, dan status git.\n"
-                    .into(),
-            );
-        }
-        let snap = self.snapshot()?;
-        let kernel = self
-            .runner
-            .run("uname", &["-r"])
-            .map(|o| o.stdout.trim().to_string())
-            .unwrap_or_else(|_| "unknown".into());
-        let foreign = self
-            .runner
-            .run("pacman", &["-Qm"])
-            .ok()
-            .filter(|o| o.success())
-            .map(|o| o.stdout.lines().filter(|l| !l.trim().is_empty()).count())
-            .unwrap_or(0);
-        let root_disk = self
-            .runner
-            .run("df", &["-h", "/"])
-            .ok()
-            .and_then(|o| o.stdout.lines().nth(1).map(String::from))
-            .unwrap_or_else(|| "unavailable".into());
-        let mem_avail = fs::read_to_string("/proc/meminfo")
-            .ok()
-            .and_then(|txt| {
-                txt.lines()
-                    .find(|l| l.starts_with("MemAvailable:"))
-                    .map(|l| l.trim().to_string())
-            })
-            .unwrap_or_else(|| "MemAvailable: n/a".into());
-        Ok(format!(
-            "KERNEL          : {kernel}\n\
-             PACKAGES        : {} total ({foreign} foreign/AUR)\n\
-             FAILED_UNITS    : {}\n\
-             GIT_BRANCH      : {}\n\
-             MEMORY          : {mem_avail}\n\
-             DISK_ROOT       : {root_disk}\n",
-            snap.installed_packages, snap.failed_system_units, snap.git_branch
-        ))
+        super::maintenance::run_info_pc_full(
+            &self.runner,
+            &self.fs,
+            self.repo_root.as_deref(),
+            args,
+        )
     }
 
     fn run_clean_pc(&self, args: &[String]) -> DomainResult<String> {
-        if matches!(
-            args.first().map(String::as_str),
-            Some("-h" | "--help" | "help")
-        ) {
-            return Ok(
-                "clean pc [--preview | --apply]\n\
-                 Membersihkan cache disposable yang aman (thumbnails, pip, fontconfig, shader cache, paccache).\n\
-                 Mempertahankan cookies/login browser, runtime/model terpasang, dan arsip recovery.\n"
-                    .into(),
-            );
-        }
-        let apply = args.iter().any(|a| a == "--apply" || a == "--yes");
-        let home = self
-            .fs
-            .home_dir()
-            .ok_or_else(|| DomainError::NotFound("HOME unset".into()))?;
-        let cache = home.join(".cache");
-        // Strictly allowlisted disposable caches; never touches browser login/cookies/sessions or models.
-        let targets = [
-            cache.join("thumbnails"),
-            cache.join("pip"),
-            cache.join("fontconfig"),
-            cache.join("mesa_shader_cache"),
-            cache.join("mesa_shader_cache_db"),
-        ];
-
-        let mut total_bytes = 0u64;
-        let mut out = String::new();
-        out.push_str(if apply {
-            "CLEAN_MODE=APPLY\n"
-        } else {
-            "CLEAN_MODE=PREVIEW (jalankan `clean pc --apply` untuk eksekusi)\n"
-        });
-        for dir in &targets {
-            if !dir.is_dir() {
-                continue;
-            }
-            let bytes = if apply {
-                Self::clear_dir_contents(dir)
-            } else {
-                Self::dir_size_bytes(dir)
-            };
-            total_bytes = total_bytes.saturating_add(bytes);
-            out.push_str(&format!(
-                "  {:<45} {:.2} MiB\n",
-                dir.display(),
-                bytes as f64 / (1024.0 * 1024.0)
-            ));
-        }
-        if apply && Self::program_in_path("paccache") {
-            let _ = self.runner.run_interactive("sudo", &["paccache", "-rk2"]);
-        }
-        out.push_str(&format!(
-            "CLEAN_TOTAL={:.2} MiB\nBROWSER_AND_RECOVERY=PRESERVED\n",
-            total_bytes as f64 / (1024.0 * 1024.0)
-        ));
-        Ok(out)
+        super::maintenance::run_clean_pc_full(&self.runner, &self.fs, args)
     }
 
     fn run_update_pc(&self, args: &[String]) -> DomainResult<String> {
-        if matches!(
-            args.first().map(String::as_str),
-            Some("-h" | "--help" | "help")
-        ) {
-            return Ok(
-                "update pc [--git-only | --packages-only | --dry-run]\n\
-                 1) Publish perubahan repo satu file per commit (dengan Co-authored-by Enliani).\n\
-                 2) Jalankan native package update (yay -Syu, lewati python-dlib/cuda).\n"
-                    .into(),
-            );
-        }
-        let git_only = args.iter().any(|a| a == "--git-only");
-        let packages_only = args.iter().any(|a| a == "--packages-only");
-        let dry_run = args.iter().any(|a| a == "--dry-run");
-        let mut out = String::new();
-
-        if !packages_only {
-            let repo = self
-                .repo_root
-                .as_ref()
-                .ok_or_else(|| DomainError::NotFound("arch-blueprint repo root not found".into()))?;
-            let repo_str = repo.to_string_lossy().into_owned();
-            let status = self
-                .runner
-                .run("git", &["-C", &repo_str, "status", "--porcelain"])?;
-            let changed: Vec<String> = status
-                .stdout
-                .lines()
-                .filter(|l| l.len() > 3)
-                .map(|l| l[3..].trim().to_string())
-                .collect();
-            if changed.is_empty() {
-                out.push_str("GIT_PUBLISH=CLEAN (0 pending files)\n");
-            } else if dry_run {
-                out.push_str(&format!(
-                    "GIT_PUBLISH=DRY_RUN ({} files pending one-file-per-commit)\n",
-                    changed.len()
-                ));
-            } else {
-                for file in &changed {
-                    let add = self
-                        .runner
-                        .run("git", &["-C", &repo_str, "add", "--", file])?;
-                    if !add.success() {
-                        return Err(DomainError::CommandFailed {
-                            program: "git add".into(),
-                            code: add.status_code,
-                            stderr: add.stderr,
-                        });
-                    }
-                    let msg = format!("Update {file}\n\n{CO_AUTHOR_TRAILER}");
-                    let commit = self
-                        .runner
-                        .run("git", &["-C", &repo_str, "commit", "-m", &msg])?;
-                    if !commit.success() {
-                        return Err(DomainError::CommandFailed {
-                            program: "git commit".into(),
-                            code: commit.status_code,
-                            stderr: commit.stderr,
-                        });
-                    }
-                }
-                let push_code = self
-                    .runner
-                    .run_interactive("git", &["-C", &repo_str, "push"])?;
-                if push_code != 0 {
-                    return Err(DomainError::CommandFailed {
-                        program: "git push".into(),
-                        code: Some(push_code),
-                        stderr: "git push failed".into(),
-                    });
-                }
-                out.push_str(&format!(
-                    "GIT_PUBLISH=PASS ({} one-file commits pushed)\n",
-                    changed.len()
-                ));
-            }
-        }
-
-        if !git_only {
-            if dry_run {
-                out.push_str("PACKAGE_UPDATE=DRY_RUN (yay -Syu --ignore python-dlib,python-dlib-cuda)\n");
-            } else {
-                let code = self.runner.run_interactive(
-                    "yay",
-                    &["-Syu", "--ignore", "python-dlib,python-dlib-cuda"],
-                )?;
-                if code != 0 {
-                    return Err(DomainError::CommandFailed {
-                        program: "yay -Syu".into(),
-                        code: Some(code),
-                        stderr: "package update failed".into(),
-                    });
-                }
-                out.push_str("PACKAGE_UPDATE=PASS\n");
-            }
-        }
-
-        out.push_str("UPDATE_PC=PASS\n");
-        Ok(out)
+        super::maintenance::run_update_pc_full(
+            &self.runner,
+            &self.fs,
+            self.repo_root.as_deref(),
+            args,
+        )
     }
 
     fn run_ram_audit(&self, args: &[String]) -> DomainResult<String> {
