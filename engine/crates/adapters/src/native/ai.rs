@@ -411,4 +411,12 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         }
         Ok(out.stdout)
     }
+
+    fn run_copilot_watch(&self, args: &[String]) -> DomainResult<String> {
+        super::daemons::run_copilot_mode_watch(args)
+    }
+
+    fn run_emoji(&self, args: &[String]) -> DomainResult<i32> {
+        super::daemons::run_emoji(args)
+    }
 }
