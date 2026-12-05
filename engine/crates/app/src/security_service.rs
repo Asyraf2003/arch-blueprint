@@ -36,6 +36,10 @@ impl NativeSecurityAdapter {
     fn run_lock(&self, args: &[String]) -> DomainResult<CommandOutput> {
         match args.first().map(String::as_str) {
             Some("-h" | "--help" | "help") => Ok(CommandOutput::ok(LOCK_HELP)),
+            Some("--available") => {
+                self.sec.lock_available()?;
+                Ok(CommandOutput::ok(""))
+            }
             None | Some("status") => {
                 let snap = self.sec.security_status()?;
                 Ok(CommandOutput::ok(format!(
@@ -44,9 +48,13 @@ impl NativeSecurityAdapter {
                     if snap.face_auth_ready { "READY" } else { "OFF" }
                 )))
             }
-            Some("lock") => Ok(CommandOutput::ok(self.sec.lock_now()?)),
+            Some("lock" | "now") => Ok(CommandOutput::ok(self.sec.lock_now()?)),
+            Some("daemon") => {
+                self.sec.lock_daemon()?;
+                Ok(CommandOutput::ok(""))
+            }
             Some(other) => Err(DomainError::InvalidArgument(format!(
-                "zenbook-lock: unknown `{other}` (expected status|lock|help)"
+                "zenbook-lock: unknown `{other}` (expected status|now|lock|daemon|--available|help)"
             ))),
         }
     }
