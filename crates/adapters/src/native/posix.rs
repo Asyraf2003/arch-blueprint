@@ -1,12 +1,18 @@
 use std::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void, CString};
 use std::fs;
 use std::io::{self, Read, Write};
-use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use blueprint_domain::{DomainError, DomainResult};
 
+const SIGHUP: c_int = 1;
+const SIGINT: c_int = 2;
+const SIGKILL: c_int = 9;
 const SIGTERM: c_int = 15;
+const CLOCK_BOOTTIME: c_int = 7;
 const RTLD_LAZY: c_int = 1;
 const TCSANOW: c_int = 0;
 const ISIG: c_uint = 0x0000_0001;
@@ -51,16 +57,26 @@ struct Tm {
     tm_zone: *const c_char,
 }
 
+#[repr(C)]
+struct Timespec {
+    tv_sec: c_long,
+    tv_nsec: c_long,
+}
+
 // Compile-time ABI sanity checks for Linux x86_64 glibc structs.
 const _: () = assert!(std::mem::size_of::<Termios>() == 60);
 const _: () = assert!(std::mem::size_of::<Tm>() == 56);
+const _: () = assert!(std::mem::size_of::<Timespec>() == 16);
 
 extern "C" {
     fn getuid() -> c_uint;
     fn geteuid() -> c_uint;
+    fn getppid() -> c_int;
     fn umask(mask: c_uint) -> c_uint;
     fn flock(fd: c_int, operation: c_int) -> c_int;
     fn kill(pid: c_int, sig: c_int) -> c_int;
+    fn signal(sig: c_int, handler: extern "C" fn(c_int)) -> usize;
+    fn clock_gettime(clk_id: c_int, tp: *mut Timespec) -> c_int;
     fn localtime_r(timep: *const c_long, result: *mut Tm) -> *mut Tm;
     fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
@@ -327,6 +343,179 @@ pub fn send_sigterm(pid: i32) -> DomainResult<()> {
         Ok(())
     } else {
         Err(DomainError::Io(format!("SIGTERM to pid {pid} failed")))
+    }
+}
+
+pub fn send_sigkill(pid: i32) -> DomainResult<()> {
+    let rc = unsafe { kill(pid, SIGKILL) };
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(DomainError::Io(format!("SIGKILL to pid {pid} failed")))
+    }
+}
+
+pub fn parent_pid() -> i32 {
+    unsafe { getppid() }
+}
+
+pub fn boottime_secs() -> f64 {
+    let mut ts = Timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    if unsafe { clock_gettime(CLOCK_BOOTTIME, &mut ts) } == 0 {
+        ts.tv_sec as f64 + (ts.tv_nsec as f64 / 1_000_000_000.0)
+    } else {
+        unix_now_secs()
+    }
+}
+
+pub fn boottime_nanos() -> u64 {
+    let mut ts = Timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    if unsafe { clock_gettime(CLOCK_BOOTTIME, &mut ts) } == 0 && ts.tv_sec >= 0 && ts.tv_nsec >= 0 {
+        (ts.tv_sec as u64)
+            .saturating_mul(1_000_000_000)
+            .saturating_add(ts.tv_nsec as u64)
+    } else {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0)
+    }
+}
+
+pub fn unix_now_secs() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0)
+}
+
+static STOP_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn on_stop_signal(_sig: c_int) {
+    STOP_REQUESTED.store(true, Ordering::SeqCst);
+}
+
+pub fn install_stop_signals() -> &'static AtomicBool {
+    STOP_REQUESTED.store(false, Ordering::SeqCst);
+    unsafe {
+        signal(SIGTERM, on_stop_signal);
+        signal(SIGINT, on_stop_signal);
+        signal(SIGHUP, on_stop_signal);
+    }
+    &STOP_REQUESTED
+}
+
+/// Ensures `path` and every ancestor is non-symlinked, owned by current user, and mode 0700.
+pub fn ensure_private_dir(path: &Path) -> DomainResult<()> {
+    for ancestor in path.ancestors() {
+        if ancestor.as_os_str().is_empty() {
+            continue;
+        }
+        if let Ok(meta) = fs::symlink_metadata(ancestor) {
+            if meta.file_type().is_symlink() {
+                return Err(DomainError::Unsupported(format!(
+                    "direktori berupa symlink: {}",
+                    ancestor.display()
+                )));
+            }
+        }
+    }
+    fs::create_dir_all(path)
+        .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", path.display())))?;
+    let meta = fs::symlink_metadata(path)
+        .map_err(|e| DomainError::Io(format!("stat {}: {e}", path.display())))?;
+    if meta.file_type().is_symlink() {
+        return Err(DomainError::Unsupported(format!(
+            "direktori berupa symlink: {}",
+            path.display()
+        )));
+    }
+    if meta.uid() != current_uid() {
+        return Err(DomainError::Unsupported(format!(
+            "direktori bukan milik pengguna: {}",
+            path.display()
+        )));
+    }
+    if (meta.mode() & 0o077) != 0 {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700))
+            .map_err(|e| DomainError::Io(format!("chmod 0700 {}: {e}", path.display())))?;
+    }
+    Ok(())
+}
+
+/// Refuses symlink targets and atomically writes `data` with permissions `mode` and fsync.
+pub fn atomic_write_private(path: &Path, data: &[u8], mode: u32) -> DomainResult<()> {
+    if let Some(parent) = path.parent() {
+        ensure_private_dir(parent)?;
+    }
+    if let Ok(meta) = fs::symlink_metadata(path) {
+        if meta.file_type().is_symlink() {
+            return Err(DomainError::Unsupported(format!(
+                "file berupa symlink: {}",
+                path.display()
+            )));
+        }
+    }
+    let name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("state");
+    let suffix = random_hex_16().unwrap_or_else(|_| format!("{}", std::process::id()));
+    let tmp = path.with_file_name(format!(".{name}.{suffix}.tmp"));
+    let write_res = (|| -> DomainResult<()> {
+        let mut f = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+            .map_err(|e| DomainError::Io(format!("create {}: {e}", tmp.display())))?;
+        f.set_permissions(fs::Permissions::from_mode(mode))
+            .map_err(|e| DomainError::Io(format!("chmod {}: {e}", tmp.display())))?;
+        f.write_all(data)
+            .map_err(|e| DomainError::Io(format!("write {}: {e}", tmp.display())))?;
+        f.sync_all()
+            .map_err(|e| DomainError::Io(format!("fsync {}: {e}", tmp.display())))?;
+        fs::rename(&tmp, path)
+            .map_err(|e| DomainError::Io(format!("rename {} -> {}: {e}", tmp.display(), path.display())))?;
+        Ok(())
+    })();
+    if write_res.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    write_res
+}
+
+/// Checks X11 `_NET_WM_CM_S0` selection owner via runtime `dlopen(libX11.so.6)`.
+pub fn x11_compositor_owner() -> DomainResult<u64> {
+    let x11 = DlLib::open("libX11.so.6")?;
+    type OpenDisplayFn = unsafe extern "C" fn(*const c_char) -> *mut c_void;
+    type CloseDisplayFn = unsafe extern "C" fn(*mut c_void) -> c_int;
+    type InternAtomFn = unsafe extern "C" fn(*mut c_void, *const c_char, c_int) -> c_ulong;
+    type GetSelOwnerFn = unsafe extern "C" fn(*mut c_void, c_ulong) -> c_ulong;
+
+    unsafe {
+        let x_open: OpenDisplayFn = x11.symbol("XOpenDisplay")?;
+        let x_close: CloseDisplayFn = x11.symbol("XCloseDisplay")?;
+        let x_atom: InternAtomFn = x11.symbol("XInternAtom")?;
+        let x_owner: GetSelOwnerFn = x11.symbol("XGetSelectionOwner")?;
+
+        let raw_dpy = x_open(std::ptr::null());
+        if raw_dpy.is_null() {
+            return Err(DomainError::Unsupported("X11 tidak dapat dibuka.".into()));
+        }
+        let dpy_guard = X11DisplayGuard {
+            dpy: raw_dpy,
+            close_fn: x_close,
+        };
+        let atom_name =
+            CString::new("_NET_WM_CM_S0").map_err(|_| DomainError::Io("invalid atom".into()))?;
+        let atom = x_atom(dpy_guard.dpy, atom_name.as_ptr(), 0);
+        Ok(x_owner(dpy_guard.dpy, atom) as u64)
     }
 }
 
