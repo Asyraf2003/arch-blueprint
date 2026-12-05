@@ -1,0 +1,159 @@
+use std::fmt;
+
+/// Every operational boundary owned by the Arch Blueprint machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum DomainId {
+    Helpme,
+    Maintenance,
+    Power,
+    Display,
+    Audio,
+    Network,
+    Security,
+    Ai,
+    Phone,
+    Sync,
+    Dev,
+    Guest,
+}
+
+impl DomainId {
+    pub const ALL: &'static [DomainId] = &[
+        DomainId::Helpme,
+        DomainId::Maintenance,
+        DomainId::Power,
+        DomainId::Display,
+        DomainId::Audio,
+        DomainId::Network,
+        DomainId::Security,
+        DomainId::Ai,
+        DomainId::Phone,
+        DomainId::Sync,
+        DomainId::Dev,
+        DomainId::Guest,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Helpme => "helpme",
+            Self::Maintenance => "maintenance",
+            Self::Power => "power",
+            Self::Display => "display",
+            Self::Audio => "audio",
+            Self::Network => "network",
+            Self::Security => "security",
+            Self::Ai => "ai",
+            Self::Phone => "phone",
+            Self::Sync => "sync",
+            Self::Dev => "dev",
+            Self::Guest => "guest",
+        }
+    }
+
+    pub fn parse(input: &str) -> Option<Self> {
+        match input {
+            "helpme" => Some(Self::Helpme),
+            "maintenance" | "update" | "update-pc" | "clean" | "clean-pc" | "info" | "info-pc"
+            | "ram-audit" => Some(Self::Maintenance),
+            "power" | "bat" | "epp" | "vram" => Some(Self::Power),
+            "display" | "oled" | "layar" | "light" | "malam" | "baca" | "fokus" | "kbd" | "wp" => {
+                Some(Self::Display)
+            }
+            "audio" | "vol" | "mic" | "zenbook-osd" | "zenbook-f10" => Some(Self::Audio),
+            "network" | "wifi" | "bt" | "hotspot" | "vpn" => Some(Self::Network),
+            "security" | "zenbook-lock" | "secure-launch" | "boot" => Some(Self::Security),
+            "ai" | "pc" | "pc-health" | "ai-launcher" | "app-lifecycle" | "ocr"
+            | "zenbook-shortcut" => Some(Self::Ai),
+            "phone" | "hp" | "hp-kde" | "hp-wireless" | "cast" | "kirim" | "terima" => {
+                Some(Self::Phone)
+            }
+            "sync" | "ds" => Some(Self::Sync),
+            "dev" | "maria" | "sai" => Some(Self::Dev),
+            "guest" => Some(Self::Guest),
+            _ => None,
+        }
+    }
+
+    pub fn commands(self) -> &'static [&'static str] {
+        match self {
+            Self::Helpme => &["helpme"],
+            Self::Maintenance => &["update", "info", "clean", "ram-audit"],
+            Self::Power => &["bat", "epp", "vram"],
+            Self::Display => &["oled", "layar", "light", "malam", "baca", "fokus", "kbd", "wp"],
+            Self::Audio => &["audio", "vol", "mic", "zenbook-osd", "zenbook-f10"],
+            Self::Network => &["wifi", "bt", "hotspot", "vpn"],
+            Self::Security => &["zenbook-lock", "secure-launch"],
+            Self::Ai => &[
+                "pc",
+                "pc-health",
+                "ai",
+                "ai-launcher",
+                "app-lifecycle",
+                "ocr",
+                "zenbook-shortcut",
+            ],
+            Self::Phone => &["hp", "hp-kde", "hp-wireless", "cast", "kirim", "terima"],
+            Self::Sync => &["ds"],
+            Self::Dev => &["maria", "sai"],
+            Self::Guest => &["guest"],
+        }
+    }
+}
+
+impl fmt::Display for DomainId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Hexagonal switch mode per domain boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AdapterMode {
+    /// Pure Rust native Linux implementation.
+    Native,
+    /// Temporary hexagonal bridge to existing desired/host/zenbook scripts.
+    Legacy,
+    /// Isolated experimental Rust implementation.
+    Experimental,
+}
+
+impl AdapterMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Native => "native",
+            Self::Legacy => "legacy",
+            Self::Experimental => "experimental",
+        }
+    }
+
+    pub fn parse(input: &str) -> Option<Self> {
+        match input {
+            "native" => Some(Self::Native),
+            "legacy" => Some(Self::Legacy),
+            "experimental" => Some(Self::Experimental),
+            _ => None,
+        }
+    }
+}
+
+impl fmt::Display for AdapterMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Capability {
+    pub domain: DomainId,
+    pub mode: AdapterMode,
+    pub native_ready: bool,
+    pub commands: &'static [&'static str],
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DomainStatus {
+    pub domain: DomainId,
+    pub mode: AdapterMode,
+    pub healthy: bool,
+    pub summary: String,
+}
