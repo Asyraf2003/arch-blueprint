@@ -316,18 +316,21 @@ class Maintenance(unittest.TestCase):
             (str(self.home/'bin/ai'),'mic','refresh'),
             (str(self.home/'bin/ai'),'speaker','refresh'),
             (str(self.home/'bin/audio'),'refresh'),
+            (str(self.home/'bin/zenbook-camera'),'_verify-model'),
             (str(self.home/'bin/copilot-mode-watch'),'--setup'),
             ('systemctl','--user','import-environment','DISPLAY'),
             ('systemctl','--user','daemon-reload'),
             ('systemctl','--user','restart','blueprint-copilot.service'),
-            ('openbox','--reconfigure')])
+            ('openbox','--reconfigure'),
+            ('systemctl','--user','is-active','blueprint-copilot.service'),
+            (str(self.home/'bin/copilot-mode-watch'),'--verify')])
 
     def test_user_refresh_collects_failures_and_continues(self):
         with patch.object(m,'run',side_effect=[OSError('blocked'),subprocess.CompletedProcess([],1),
-                *[subprocess.CompletedProcess([],0) for _ in range(6)]]) as run, \
+                *[subprocess.CompletedProcess([],0) for _ in range(9)]]) as run, \
                 patch.dict(os.environ,DISPLAY=':99'):
             self.assertEqual(m.refresh_features(),['ai:mic','ai:speaker'])
-        self.assertEqual(run.call_count,8)
+        self.assertEqual(run.call_count,11)
 
     def test_recovery_tracks_source_published_after_package_update(self):
         revision = ['initial']
@@ -342,9 +345,11 @@ class Maintenance(unittest.TestCase):
         args = SimpleNamespace(features_only=False, repo_preflight=False,
                                check=False, git_only=False, journal_days=None)
         with patch.object(m, 'synchronize', side_effect=synchronize), \
+                patch.object(m, 'upgrade_packages') as upgrade, \
                 patch.object(m, 'run', side_effect=run), \
                 patch.object(m, 'refresh_features', return_value=[]):
             self.assertEqual(m.update(args), 0)
+        upgrade.assert_called_once_with()
         self.assertEqual(captures, [('before-packages', True),
                                     ('before-packages', False), ('after-packages', False)])
 
