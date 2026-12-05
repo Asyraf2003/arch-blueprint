@@ -421,6 +421,12 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             self.notify("Audio AI", Some(summary));
             return Ok(out);
         }
+        if first == "hp" {
+            let out = super::hp::hp_wireless_toggle()?;
+            let summary = out.lines().next().unwrap_or("HP");
+            self.notify("HP (KDE + Wi-Fi)", Some(summary));
+            return Ok(out);
+        }
         if first == "teks" {
             let msg = "Fitur ditunda";
             self.notify("Teks audio", Some(msg));
@@ -500,32 +506,171 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
     }
 
     fn run_ocr(&self, args: &[String]) -> DomainResult<String> {
+        const OCR_USAGE: &str =
+            "ocr layar  : pilih area layar, salin tulisan ke clipboard\n\
+             ocr <file> : salin tulisan dari gambar; contoh ocr ~/Pictures/nota.png\n\
+             Tanpa argumen: kesiapan dan petunjuk. Lokal, CPU, Indonesia/Inggris (PP-OCRv5 + Tesseract).\n";
         if matches!(
             args.first().map(String::as_str),
             Some("-h" | "--help" | "help")
         ) {
-            return Ok(
-                "ocr [image_path]\n\
-                 Ekstrak teks lokal memakai Tesseract (ind+eng). Tanpa argumen: baca info tesseract.\n"
-                    .into(),
-            );
+            return Ok(OCR_USAGE.into());
         }
-        let Some(image_path) = args.first() else {
-            let ver = self.runner.run("tesseract", &["--version"])?;
-            let first = ver.stdout.lines().next().unwrap_or("tesseract ready");
-            return Ok(format!("OCR={first}\n"));
+        if args.len() > 1 {
+            return Err(DomainError::InvalidArgument(OCR_USAGE.into()));
+        }
+
+        let home = self
+            .fs
+            .home_dir()
+            .ok_or_else(|| DomainError::NotFound("HOME tidak diset".into()))?;
+        let ocr_dir = home.join("bin/.ocr");
+        let det_model = ocr_dir.join("text_detection_en_ppocrv3_2023may.onnx");
+        let rec_model = ocr_dir.join("latin_PP-OCRv5_rec_mobile.onnx");
+        let chars_json = ocr_dir.join("latin-characters.json");
+        let has_onnx = det_model.is_file() && rec_model.is_file() && chars_json.is_file();
+
+        if args.is_empty() {
+            let langs = self.runner.run("tesseract", &["--list-langs"])?;
+            if !langs.stdout.contains("eng") || !langs.stdout.contains("ind") {
+                return Err(DomainError::Unsupported(
+                    "data OCR Inggris/Indonesia belum tersedia di tesseract.".into(),
+                ));
+            }
+            for bin in ["xclip", "xfce4-screenshooter"] {
+                if Self::which(bin).is_none() {
+                    return Err(DomainError::NotFound(format!(
+                        "provider OCR belum tersedia: {bin}"
+                    )));
+                }
+            }
+            let engine = if has_onnx {
+                "PP-OCRv5+Tesseract"
+            } else {
+                "Tesseract"
+            };
+            return Ok(format!(
+                "OCR=READY (MANUAL; CPU; eng+ind; {engine})\n{OCR_USAGE}"
+            ));
+        }
+
+        let arg = args[0].as_str();
+        let (img_path, cleanup_temp): (PathBuf, bool) = if arg == "layar" {
+            let display = env::var("DISPLAY").unwrap_or_default();
+            if !display.starts_with(':') {
+                return Err(DomainError::Unsupported(
+                    "ocr layar memerlukan sesi X11 lokal.".into(),
+                ));
+            }
+            let rt = env::var_os("XDG_RUNTIME_DIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("/tmp"))
+                .join("arch-blueprint");
+            fs::create_dir_all(&rt).map_err(|e| DomainError::Io(e.to_string()))?;
+            let _ = fs::set_permissions(&rt, fs::Permissions::from_mode(0o700));
+            let tmp_img = rt.join(format!("ocr-region-{}.png", std::process::id()));
+            let _ = fs::remove_file(&tmp_img);
+            let tmp_s = tmp_img.to_string_lossy().into_owned();
+            let shot = Command::new("xfce4-screenshooter")
+                .args(["--region", "--save", &tmp_s])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .map_err(|e| DomainError::Io(format!("xfce4-screenshooter gagal: {e}")))?;
+            if !shot.success()
+                || !tmp_img.is_file()
+                || fs::metadata(&tmp_img).map(|m| m.len()).unwrap_or(0) == 0
+            {
+                let _ = fs::remove_file(&tmp_img);
+                return Ok("OCR=CANCELLED\n".into());
+            }
+            let _ = fs::set_permissions(&tmp_img, fs::Permissions::from_mode(0o600));
+            (tmp_img, true)
+        } else {
+            let p = if let Some(rest) = arg.strip_prefix("~/") {
+                home.join(rest)
+            } else {
+                PathBuf::from(arg)
+            };
+            let meta = fs::metadata(&p)
+                .map_err(|_| DomainError::NotFound("gambar tidak dapat dibaca.".into()))?;
+            if !meta.is_file() || meta.len() == 0 || meta.len() > 40 * 1024 * 1024 {
+                return Err(DomainError::InvalidArgument(
+                    "gambar kosong atau lebih dari 40 MiB.".into(),
+                ));
+            }
+            (p, false)
         };
-        let out = self
-            .runner
-            .run("tesseract", &[image_path, "stdout", "-l", "ind+eng"])?;
-        if !out.success() {
-            return Err(DomainError::CommandFailed {
-                program: "tesseract".into(),
-                code: out.status_code,
-                stderr: out.stderr,
-            });
+
+        let recognize_res = (|| -> DomainResult<String> {
+            let mut text = if has_onnx {
+                super::camera::native_ocr_recognize(&img_path, &det_model, &rec_model, &chars_json)
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            };
+            text = text.replace('\x0c', "").trim().to_string();
+            if text.is_empty() {
+                let path_s = img_path.to_string_lossy().into_owned();
+                let out = self.runner.run(
+                    "tesseract",
+                    &[&path_s, "stdout", "-l", "eng+ind", "--psm", "3"],
+                )?;
+                if !out.success() {
+                    return Err(DomainError::CommandFailed {
+                        program: "tesseract".into(),
+                        code: out.status_code,
+                        stderr: out.stderr,
+                    });
+                }
+                text = out.stdout.replace('\x0c', "").trim().to_string();
+            }
+            if text.is_empty() {
+                return Err(DomainError::Unsupported(
+                    "tidak ada tulisan terbaca; clipboard tidak diubah.".into(),
+                ));
+            }
+            Ok(text)
+        })();
+
+        if cleanup_temp {
+            let _ = fs::remove_file(&img_path);
         }
-        Ok(out.stdout)
+        let text = recognize_res?;
+
+        if env::var("DISPLAY")
+            .map(|d| d.starts_with(':'))
+            .unwrap_or(false)
+        {
+            use std::io::Write;
+            let mut child = Command::new("xclip")
+                .args(["-selection", "clipboard", "-in", "-target", "UTF8_STRING"])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|e| DomainError::Io(format!("xclip gagal: {e}")))?;
+            if let Some(mut stdin) = child.stdin.take() {
+                stdin
+                    .write_all(text.as_bytes())
+                    .map_err(|e| DomainError::Io(format!("tulis clipboard OCR gagal: {e}")))?;
+            }
+            let st = child
+                .wait()
+                .map_err(|e| DomainError::Io(format!("wait xclip gagal: {e}")))?;
+            if !st.success() {
+                return Err(DomainError::Unsupported(
+                    "clipboard tidak menerima hasil OCR.".into(),
+                ));
+            }
+            Ok(format!(
+                "OCR=COPIED ({} karakter; Ctrl+V untuk menempel)\n",
+                text.chars().count()
+            ))
+        } else {
+            Ok(format!("{text}\n"))
+        }
     }
 
     fn run_copilot_watch(&self, args: &[String]) -> DomainResult<String> {
