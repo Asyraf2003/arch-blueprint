@@ -1,6 +1,6 @@
 {
   "mode": "on",
   "spatial": true,
-  "mic": true,
-  "received": true
+  "mic": false,
+  "received": false
 }
