@@ -104,7 +104,8 @@ Pilih aplikasi AI memakai panah dan Enter; Esc membatalkan. Tidak menyimpan kred
 
 pub const SHORTCUT_HELP: &str = "\
 zenbook-shortcut {kamera|audio|mic|tuning|teks|wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc}
-Mic AI: ANC percakapan. Audio AI: tuning/spatial EasyEffects.
+Kamera AI (Copilot+C): toggle Blur ON/OFF (bawaan RAW).
+Mic AI (Copilot+A): toggle ANC mic + lawan bicara. Audio AI: tuning/spatial PipeWire native.
 Binding keyboard aktif: helpme shortcuts.\n";
 
 pub const CAPTIONS_MODEL_SHA: &str =
@@ -312,11 +313,11 @@ pub const CAMERA_EYE_MODEL_SHA: &str =
 
 pub const CAMERA_HELP: &str = "\
 ai kamera on   blur latar (CPU), satu kontrol untuk Camera AI
-ai kamera off  gambar normal di input Camera AI yang sama
-Bawaan ON saat startx dalam mode pc ai; pc ai off memakai RGB native.
+ai kamera off  gambar normal RAW di input Camera AI yang sama
+Bawaan RAW (efek AI OFF) saat startx; nyalakan manual lewat Copilot+C atau perintah ini.
 ai mata on/off : koreksi arah mata CPU; bawaan OFF, bukan NPU
 ai bingkai on/off : ikuti wajah dengan crop/pan CPU; bawaan OFF
-Contoh: ai kamera on; ai bingkai on; ai bingkai off\n";
+Saat RAW/idle, model ML tidak dimuat di RAM. Contoh: ai kamera on; ai bingkai on\n";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CameraTarget {
