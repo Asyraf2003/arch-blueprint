@@ -388,3 +388,266 @@ hotspot setup   simpan nama, password dan band 2.4/5 GHz tanpa menyalakan
 hotspot on      nyalakan; Enter mempertahankan nama/password tersimpan
 hotspot off     matikan hotspot dan lepas antarmuka miliknya
 hotspot status  baca keadaan; tidak mengubah koneksi\n";
+
+/// Band-aware Wi-Fi ranking heuristic (2.4 GHz, 5 GHz, 6 GHz).
+/// Explicit host heuristic; never a direct Internet speed measurement.
+pub fn wifi_band_score(signal: i32, frequency_mhz: i32) -> i32 {
+    if (4900..5900).contains(&frequency_mhz) {
+        if signal >= 55 {
+            signal.min(75) + 25
+        } else {
+            signal - 10
+        }
+    } else if (2400..2500).contains(&frequency_mhz) {
+        signal.min(75)
+    } else if (5925..=7125).contains(&frequency_mhz) {
+        if signal >= 55 {
+            signal.min(75) + 20
+        } else {
+            signal - 10
+        }
+    } else {
+        -1000
+    }
+}
+
+/// Pure RTT-feedback controller for Taskfirst CAKE bandwidth pacing.
+/// Direct Rust port of `desired/host/zenbook/taskfirst/feedback.py`.
+#[derive(Debug, Clone)]
+pub struct TaskfirstFeedback {
+    pub baseline_ms: Option<f64>,
+    pub probe_rate: Option<f64>,
+    pub cap_rate: Option<f64>,
+    pub last_adjust: f64,
+    pub last_idle: Option<f64>,
+    pub idle_since: Option<f64>,
+    pub high_count: u32,
+    pub low_count: u32,
+    pub last_bytes: Option<(u64, u64)>,
+    pub last_at: Option<f64>,
+    pub loaded: bool,
+    pub bad_probes: u32,
+    pub step_up: f64,
+    pub step_down: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskfirstFeedbackAction {
+    Disabled,
+    Unchanged,
+    Changed,
+}
+
+impl Default for TaskfirstFeedback {
+    fn default() -> Self {
+        Self {
+            baseline_ms: None,
+            probe_rate: None,
+            cap_rate: None,
+            last_adjust: 0.0,
+            last_idle: None,
+            idle_since: None,
+            high_count: 0,
+            low_count: 0,
+            last_bytes: None,
+            last_at: None,
+            loaded: false,
+            bad_probes: 0,
+            step_up: 0.05,
+            step_down: 0.15,
+        }
+    }
+}
+
+impl TaskfirstFeedback {
+    pub const MIN_MBPS: f64 = 10.0;
+    pub const START_MBPS: f64 = 250.0;
+    pub const CEILING_MBPS: f64 = 1000.0;
+    pub const THRESHOLD_MS: f64 = 12.0;
+    pub const LOAD_MBPS: f64 = 3.0;
+    pub const ADJUST_SECS: f64 = 15.0;
+    pub const IDLE_RELEASE_SECS: f64 = 45.0;
+    pub const PROBE_FAIL_LIMIT: u32 = 3;
+
+    pub fn observe(
+        &mut self,
+        now: f64,
+        bytes_pair: Option<(u64, u64)>,
+        phy_mbps: Option<f64>,
+    ) -> f64 {
+        let mut rate = 0.0;
+        if let (Some((rx, tx)), Some((prev_rx, prev_tx)), Some(prev_at)) =
+            (bytes_pair, self.last_bytes, self.last_at)
+        {
+            if now > prev_at && rx >= prev_rx && tx >= prev_tx {
+                let delta = rx.saturating_sub(prev_rx).max(tx.saturating_sub(prev_tx));
+                rate = (delta as f64) * 8.0 / ((now - prev_at) * 1_000_000.0);
+            }
+        }
+        self.last_bytes = bytes_pair;
+        self.last_at = Some(now);
+        self.loaded = rate >= Self::LOAD_MBPS;
+        if self.loaded {
+            self.idle_since = None;
+        } else if self.idle_since.is_none() {
+            self.idle_since = Some(now);
+        }
+        if let Some(phy) = phy_mbps {
+            if phy.is_finite() && phy > 0.0 {
+                let ceiling = Self::CEILING_MBPS.min((phy * 0.90).max(Self::MIN_MBPS));
+                if let Some(cap) = self.cap_rate {
+                    self.cap_rate = Some(cap.min(ceiling));
+                }
+                if let Some(probe) = self.probe_rate {
+                    self.probe_rate = Some(probe.min(ceiling));
+                }
+            }
+        }
+        rate
+    }
+
+    pub fn low_delay(&self, rtt_ms: f64) -> bool {
+        self.baseline_ms
+            .is_some_and(|base| rtt_ms - base <= Self::THRESHOLD_MS * 0.5)
+    }
+
+    pub fn rate(&self) -> Option<f64> {
+        self.cap_rate.or(self.probe_rate)
+    }
+
+    pub fn step(&self, base: f64, factor: f64, phy_mbps: Option<f64>) -> f64 {
+        let ceiling = match phy_mbps {
+            Some(phy) if phy.is_finite() && phy > 0.0 => {
+                Self::CEILING_MBPS.min((phy * 0.90).max(Self::MIN_MBPS))
+            }
+            _ => Self::CEILING_MBPS,
+        };
+        let target = (base * factor).clamp(Self::MIN_MBPS, ceiling);
+        (target * 10.0).round() / 10.0
+    }
+
+    pub fn reset_idle(&mut self) {
+        self.probe_rate = None;
+        self.cap_rate = None;
+        self.high_count = 0;
+        self.low_count = 0;
+        self.step_up = 0.05;
+        self.step_down = 0.15;
+    }
+
+    pub fn update(
+        &mut self,
+        now: f64,
+        rtt_ms: Option<f64>,
+        traffic_mbps: f64,
+        phy_mbps: Option<f64>,
+    ) -> (TaskfirstFeedbackAction, String) {
+        let Some(rtt) = rtt_ms else {
+            self.bad_probes += 1;
+            if self.bad_probes >= Self::PROBE_FAIL_LIMIT {
+                self.reset_idle();
+                return (TaskfirstFeedbackAction::Disabled, "probe_unavailable".into());
+            }
+            return (TaskfirstFeedbackAction::Unchanged, "probe_retry".into());
+        };
+
+        self.bad_probes = 0;
+        if !self.loaded {
+            self.high_count = 0;
+            self.low_count = 0;
+            self.baseline_ms = Some(match self.baseline_ms {
+                None => rtt,
+                Some(b) => b.min(rtt).max(b * 0.8 + rtt * 0.2),
+            });
+            self.last_idle = Some(now);
+            if self.rate().is_some()
+                && self
+                    .idle_since
+                    .is_some_and(|t| now - t >= Self::IDLE_RELEASE_SECS)
+            {
+                self.reset_idle();
+                return (TaskfirstFeedbackAction::Changed, "idle_release".into());
+            }
+            return (TaskfirstFeedbackAction::Unchanged, "idle".into());
+        }
+
+        let Some(base) = self.baseline_ms else {
+            return (TaskfirstFeedbackAction::Unchanged, "no_baseline".into());
+        };
+        if self.last_idle.is_none_or(|t| now - t > 1800.0) {
+            return (TaskfirstFeedbackAction::Unchanged, "stale_baseline".into());
+        }
+
+        let excess = rtt - base;
+        if excess > Self::THRESHOLD_MS {
+            self.high_count += 1;
+            self.low_count = 0;
+        } else if self.low_delay(rtt) {
+            self.low_count += 1;
+            self.high_count = 0;
+        } else {
+            self.high_count = 0;
+            self.low_count = 0;
+        }
+
+        if now - self.last_adjust < Self::ADJUST_SECS {
+            return (TaskfirstFeedbackAction::Unchanged, "cooldown".into());
+        }
+
+        if self.high_count >= 2 {
+            self.high_count = 0;
+            self.step_up = 0.05;
+            if self.rate().is_none() {
+                let start = match phy_mbps {
+                    Some(phy) if phy > 0.0 => Self::START_MBPS.min(phy * 0.90),
+                    _ => Self::START_MBPS,
+                };
+                let seed = start.max(traffic_mbps * 1.10);
+                self.probe_rate = Some(self.step(seed, 1.0, phy_mbps));
+                self.last_adjust = now;
+                return (TaskfirstFeedbackAction::Changed, "enter_probe".into());
+            }
+            let current = self.rate().unwrap();
+            let basis = if traffic_mbps >= Self::MIN_MBPS {
+                current.min(traffic_mbps * 1.15)
+            } else {
+                current
+            };
+            let next_rate = self.step(basis, 1.0 - self.step_down, phy_mbps);
+            self.step_down = (self.step_down * 1.5).min(0.35);
+            self.probe_rate = None;
+            if Some(next_rate) != self.cap_rate {
+                self.cap_rate = Some(next_rate);
+                self.last_adjust = now;
+                return (TaskfirstFeedbackAction::Changed, "reduce_delay".into());
+            }
+            return (TaskfirstFeedbackAction::Unchanged, "at_floor".into());
+        }
+
+        if self.low_count >= 4 && self.rate().is_some() {
+            self.low_count = 0;
+            self.step_down = 0.15;
+            let current = self.rate().unwrap();
+            let ceiling = match phy_mbps {
+                Some(phy) if phy > 0.0 => Self::CEILING_MBPS.min((phy * 0.90).max(Self::MIN_MBPS)),
+                _ => Self::CEILING_MBPS,
+            };
+            if current >= ceiling - 0.1 {
+                self.reset_idle();
+                self.last_adjust = now;
+                return (TaskfirstFeedbackAction::Changed, "ceiling_release".into());
+            }
+            let next_rate = self.step(current, 1.0 + self.step_up, phy_mbps);
+            self.step_up = (self.step_up * 1.5).min(0.25);
+            if self.cap_rate.is_some() {
+                self.cap_rate = Some(next_rate);
+            } else {
+                self.probe_rate = Some(next_rate);
+            }
+            self.last_adjust = now;
+            return (TaskfirstFeedbackAction::Changed, "explore_capacity".into());
+        }
+
+        (TaskfirstFeedbackAction::Unchanged, "steady".into())
+    }
+}
