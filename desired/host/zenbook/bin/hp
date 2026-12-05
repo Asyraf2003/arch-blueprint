@@ -231,7 +231,8 @@ def worker(root, token):
 
 def usage():
     print('hp [on|off] : tampilkan/kendalikan HP Android melalui USB; bawaan OFF\n'
-          'hp wireless {status|on|off|toggle|setup}: mirroring layar HP via Wi-Fi.\n'
+          'hp wireless {status|on|off|toggle|recover|setup}: mirroring layar HP via Wi-Fi.\n'
+          'hp recover: pulihkan wireless + clipboard 2 arah setelah HP mati total/reboot (colok USB sebentar -> hp recover -> cabut kabel -> Copilot + H).\n'
           'Copilot + H: satu-satunya saklar fitur HP (ON = KDE Connect [clipboard 2 arah, notifikasi, media, kontrol] + layar Wi-Fi; KDE tetap ON jika layar belum tersambung; OFF = keduanya mati, tidak auto-start, pairing tetap).\n'
           'hp kde {status|on|off}: kontrol manual KDE Connect (clipboard 2 arah, notifikasi, media, kontrol, file); bawaan OFF, tidak auto-start saat login.\n'
           'KDE OFF: daemon berhenti, autostart XDG & aktivasi D-Bus diblokir; pairing tetap disimpan.\n'
@@ -248,6 +249,9 @@ def run(args):
     if args and args[0] in ('kde', 'wireless'):
         helper = Path(__file__).resolve().with_name('hp-kde' if args[0] == 'kde' else 'hp-wireless')
         return subprocess.run([sys.executable, str(helper), *args[1:]], check=False).returncode
+    if args == ['recover']:
+        helper = Path(__file__).resolve().with_name('hp-wireless')
+        return subprocess.run([sys.executable, str(helper), 'recover'], check=False).returncode
     if args in (['hub'], ['sms']):
         provider = 'kdeconnect-app' if args == ['hub'] else 'kdeconnect-sms'
         if not shutil.which(provider): raise Unavailable('KDE Connect belum tersedia dari Blueprint.')
