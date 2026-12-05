@@ -108,6 +108,9 @@ impl DomainAdapter for NativeAiAdapter {
             "emoji-sticky" | "emoji-picker" => Ok(CommandOutput::from_code(
                 self.ai.run_emoji(&invocation.args)?,
             )),
+            "zenbook-captions" => Ok(CommandOutput::ok(
+                self.ai.run_captions(&invocation.args)?,
+            )),
             other => Err(DomainError::NotFound(format!(
                 "ai: unknown command `{other}`"
             ))),
