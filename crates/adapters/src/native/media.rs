@@ -12,14 +12,14 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use blueprint_domain::media::{
-    build_mic_ai_filter_conf, build_spatial_filter_conf, build_speaker_anc_filter_conf,
-    build_speaker_oem_filter_conf, classify_input_device, classify_output_device,
-    is_virtual_blueprint_node, parse_media_args, plan_media_routing, AudioOverrideMode,
-    CaptureStreamInfo, InputDeviceKind, InputTarget, MediaAction, MediaOverrides, MicPreset,
-    OutputDeviceKind, OutputTarget, PlaybackStreamInfo, RoutingPlan, ToggleOverride,
-    X11WindowInfo, AUDIO_HELP, KEMAR_IR_SHA, LAPTOP_ALSA_SINK, LAPTOP_ALSA_SOURCE, MEDIA_HELP,
-    MIC_AI_IDLE_SECS, MIC_AI_SOURCE, OEM_IR_SHA, OUTPUT_DSP_IDLE_SECS, SPATIAL_SINK,
-    SPEAKER_ANC_SINK, SPEAKER_OEM_SINK,
+    build_mic_ai_filter_conf_with_backend, build_spatial_filter_conf,
+    build_speaker_anc_filter_conf_with_backend, build_speaker_oem_filter_conf,
+    classify_input_device, classify_output_device, is_virtual_blueprint_node, parse_media_args,
+    plan_media_routing, AudioOverrideMode, CaptureStreamInfo, InputDeviceKind, InputTarget,
+    MediaAction, MediaOverrides, MicPreset, OutputDeviceKind, OutputTarget, PlaybackStreamInfo,
+    RoutingPlan, ToggleOverride, X11WindowInfo, AUDIO_HELP, DEEPFILTER_LADSPA_PATH, KEMAR_IR_SHA,
+    LAPTOP_ALSA_SINK, LAPTOP_ALSA_SOURCE, MEDIA_HELP, MIC_AI_IDLE_SECS, MIC_AI_SOURCE, OEM_IR_SHA,
+    OUTPUT_DSP_IDLE_SECS, SPATIAL_SINK, SPEAKER_ANC_SINK, SPEAKER_OEM_SINK,
 };
 use blueprint_domain::sync::escape_json_string;
 use blueprint_domain::{DomainError, DomainResult};
@@ -848,14 +848,17 @@ impl WorkerPool {
                     find_ir_asset("BlueprintOEM-Dynamic-Balanced-90e204a0.irs", OEM_IR_SHA)?;
                 build_speaker_oem_filter_conf(&self.base_conf, &irs.to_string_lossy(), target)?
             }
-            WorkerKind::SpeakerAnc => build_speaker_anc_filter_conf(&self.base_conf, target)?,
-            WorkerKind::MicAi => {
-                build_mic_ai_filter_conf(
-                    &self.base_conf,
-                    preset.unwrap_or(MicPreset::Natural),
-                    target,
-                )?
-            }
+            WorkerKind::SpeakerAnc => build_speaker_anc_filter_conf_with_backend(
+                &self.base_conf,
+                target,
+                Path::new(DEEPFILTER_LADSPA_PATH).is_file(),
+            )?,
+            WorkerKind::MicAi => build_mic_ai_filter_conf_with_backend(
+                &self.base_conf,
+                preset.unwrap_or(MicPreset::Natural),
+                target,
+                Path::new(DEEPFILTER_LADSPA_PATH).is_file(),
+            )?,
         };
 
         let conf_path = self.dir.join(format!("{}.conf", kind.key()));
@@ -1696,12 +1699,17 @@ pub fn run_media_test_dsp() -> DomainResult<String> {
     let oem = find_ir_asset("BlueprintOEM-Dynamic-Balanced-90e204a0.irs", OEM_IR_SHA)?;
     out.push_str(&format!("OEM_IR_SHA256   : PASS ({})\n", oem.display()));
 
-    if !Path::new("/usr/lib/ladspa/librnnoise_ladspa.so").is_file() {
+    let has_deepfilter = Path::new(DEEPFILTER_LADSPA_PATH).is_file();
+    if has_deepfilter {
+        out.push_str(&format!("DEEPFILTER_LADSPA: PASS ({DEEPFILTER_LADSPA_PATH})\n"));
+    } else if !Path::new("/usr/lib/ladspa/librnnoise_ladspa.so").is_file() {
         return Err(DomainError::NotFound(
-            "/usr/lib/ladspa/librnnoise_ladspa.so tidak ditemukan.".into(),
+            "Plugin LADSPA DeepFilterNet maupun RNNoise tidak ditemukan.".into(),
         ));
     }
-    out.push_str("RNNOISE_LADSPA  : PASS\n");
+    if Path::new("/usr/lib/ladspa/librnnoise_ladspa.so").is_file() {
+        out.push_str("RNNOISE_LADSPA  : PASS (fallback)\n");
+    }
 
     if !Path::new("/usr/lib/lv2/lsp-plugins.lv2").is_dir() {
         return Err(DomainError::NotFound(
@@ -1712,9 +1720,19 @@ pub fn run_media_test_dsp() -> DomainResult<String> {
 
     let _ = build_spatial_filter_conf(&base, &kemar.to_string_lossy(), LAPTOP_ALSA_SINK)?;
     let _ = build_speaker_oem_filter_conf(&base, &oem.to_string_lossy(), LAPTOP_ALSA_SINK)?;
-    let _ = build_mic_ai_filter_conf(&base, MicPreset::Natural, LAPTOP_ALSA_SOURCE)?;
-    let _ = build_mic_ai_filter_conf(&base, MicPreset::Strong, LAPTOP_ALSA_SOURCE)?;
-    let _ = build_speaker_anc_filter_conf(&base, LAPTOP_ALSA_SINK)?;
+    let _ = build_mic_ai_filter_conf_with_backend(
+        &base,
+        MicPreset::Natural,
+        LAPTOP_ALSA_SOURCE,
+        has_deepfilter,
+    )?;
+    let _ = build_mic_ai_filter_conf_with_backend(
+        &base,
+        MicPreset::Strong,
+        LAPTOP_ALSA_SOURCE,
+        has_deepfilter,
+    )?;
+    let _ = build_speaker_anc_filter_conf_with_backend(&base, LAPTOP_ALSA_SINK, has_deepfilter)?;
     out.push_str("FILTER_GRAPHS   : PASS (5/5 valid)\n");
     out.push_str("MEDIA_TEST_DSP  : PASS\n");
     Ok(out)
