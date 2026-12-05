@@ -549,23 +549,9 @@ pub fn run_mypc_watch() -> DomainResult<i32> {
     let home = env::var_os("HOME")
         .map(PathBuf::from)
         .ok_or_else(|| DomainError::NotFound("HOME unset".into()))?;
-    let sync_bin = home.join(".local/bin/mypc-sync");
-    let out = Command::new(&sync_bin)
-        .arg("watch-paths")
-        .output()
-        .map_err(|e| DomainError::Io(format!("mypc-sync watch-paths: {e}")))?;
-    if !out.status.success() {
-        return Err(DomainError::CommandFailed {
-            program: "mypc-sync watch-paths".into(),
-            code: out.status.code(),
-            stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
-        });
-    }
-    let paths: Vec<String> = String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .map(String::from)
+    let paths: Vec<String> = super::mypc_sync::watch_paths(&home)?
+        .into_iter()
+        .map(|p| p.to_string_lossy().into_owned())
         .collect();
     if paths.is_empty() {
         return Err(DomainError::NotFound("mypc-sync watch-paths empty".into()));
