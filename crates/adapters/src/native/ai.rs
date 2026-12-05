@@ -395,26 +395,8 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             }
             "teks" => super::captions::run_captions(&args[1..]),
             "dikte" => super::captions::run_captions(args),
-            "kamera" | "mata" | "bingkai" => {
-                let cam = self
-                    .fs
-                    .home_dir()
-                    .ok_or_else(|| DomainError::NotFound("HOME unset".into()))?
-                    .join("bin/zenbook-camera");
-                if !cam.exists() {
-                    return Err(DomainError::NotFound("zenbook-camera not found".into()));
-                }
-                let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-                let out = self.runner.run(&cam.to_string_lossy(), &refs)?;
-                if !out.success() {
-                    return Err(DomainError::CommandFailed {
-                        program: "zenbook-camera".into(),
-                        code: out.status_code,
-                        stderr: out.stderr,
-                    });
-                }
-                Ok(out.stdout)
-            }
+            "kamera" => super::camera::run_camera(&args[1..]),
+            "mata" | "bingkai" => super::camera::run_camera(args),
             other => Err(DomainError::InvalidArgument(format!(
                 "ai: fitur tidak dikenal `{other}` (gunakan status|mic|teks|dikte|kamera|mata|bingkai)"
             ))),
@@ -460,5 +442,9 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
 
     fn run_captions(&self, args: &[String]) -> DomainResult<String> {
         super::captions::run_captions(args)
+    }
+
+    fn run_camera(&self, args: &[String]) -> DomainResult<String> {
+        super::camera::run_camera(args)
     }
 }
