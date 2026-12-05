@@ -222,6 +222,7 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
         let _ = fs::create_dir_all(&rt);
         let lock_file = fs::OpenOptions::new()
             .create(true)
+            .truncate(false)
             .read(true)
             .write(true)
             .open(rt.join("screen-lock.active"))
@@ -258,7 +259,7 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
         };
         use std::io::{BufRead, BufReader};
         let reader = BufReader::new(stdout);
-        for line in reader.lines().flatten() {
+        for line in reader.lines().map_while(Result::ok) {
             // PrepareForSleep emits `boolean false` on resume from suspend.
             if line.trim() == "boolean false" {
                 let _ = self.lock_now();
