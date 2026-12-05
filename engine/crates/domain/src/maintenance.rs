@@ -145,9 +145,9 @@ pub fn detect_secret(path: &str, content: &str) -> Option<&'static str> {
             }
             let val = trimmed[pos + 1..]
                 .trim()
-                .trim_end_matches(|c| matches!(c, ',' | '}' | ']' | ';'))
+                .trim_end_matches([',', '}', ']', ';'])
                 .trim()
-                .trim_matches(|c| matches!(c, '"' | '\'' | ';'));
+                .trim_matches(['"', '\'', ';']);
             let is_placeholder = val.is_empty()
                 || val.starts_with('$')
                 || val.starts_with('%')
