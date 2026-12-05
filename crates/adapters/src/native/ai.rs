@@ -88,6 +88,78 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
             .map_err(|e| DomainError::Io(format!("systemd-run failed: {e}")))?;
         Ok(status.code().unwrap_or(0))
     }
+
+    fn apply_camera_udev_rule(&self, target: &str) -> DomainResult<()> {
+        let Some(home) = self.fs.home_dir() else {
+            return Ok(());
+        };
+        let rule_src = [
+            home.join(format!("bin/.pc/camera-{target}.rules")),
+            home.join(format!(
+                "projects/arch-blueprint/desired/host/zenbook/pc/camera-{target}.rules"
+            )),
+        ]
+        .into_iter()
+        .find(|p| p.is_file());
+        let Some(src) = rule_src else {
+            return Ok(());
+        };
+        let dest = "/etc/udev/rules.d/71-zenbook-camera-ai.rules";
+        let src_s = src.to_string_lossy().into_owned();
+        let inst = self.runner.run(
+            "sudo",
+            &["-n", "install", "-o", "root", "-g", "root", "-m", "0644", &src_s, dest],
+        )?;
+        if !inst.success() {
+            return Err(DomainError::CommandFailed {
+                program: "sudo install camera udev rule".into(),
+                code: inst.status_code,
+                stderr: inst.stderr,
+            });
+        }
+        let _ = self.runner.run("sudo", &["-n", "udevadm", "control", "--reload"]);
+        let _ = self.runner.run(
+            "sudo",
+            &[
+                "-n",
+                "udevadm",
+                "trigger",
+                "--subsystem-match=video4linux",
+                "--action=change",
+            ],
+        );
+        let _ = self
+            .runner
+            .run("sudo", &["-n", "udevadm", "settle", "--timeout=5"]);
+        Ok(())
+    }
+
+    fn transition_pc_mode(&self, mode: PcMode) -> DomainResult<String> {
+        let mut out = String::new();
+        match mode {
+            PcMode::Ai => {
+                let _ = self.apply_camera_udev_rule("ai");
+                self.set_pc_mode(PcMode::Ai)?;
+                let _ = self
+                    .runner
+                    .run("systemctl", &["--user", "start", "blueprint-media.service"]);
+                let _ = super::media::run_media_command(&["auto".into()]);
+                let cam_msg = super::camera::run_camera(&["start".into()])
+                    .unwrap_or_else(|e| format!("CAMERA_BROKER=DEFERRED ({e})\n"));
+                out.push_str("PC_MODE=AI\n");
+                out.push_str(&cam_msg);
+            }
+            PcMode::Default => {
+                let _ = super::captions::run_captions(&["off".into()]);
+                let _ = super::media::control_ai_audio("off");
+                let _ = super::camera::run_camera(&["stop".into()]);
+                let _ = self.apply_camera_udev_rule("default");
+                self.set_pc_mode(PcMode::Default)?;
+                out.push_str("PC_MODE=DEFAULT (kamera RGB native; Mic/Speaker AI OFF)\n");
+            }
+        }
+        Ok(out)
+    }
 }
 
 impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
@@ -193,11 +265,27 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         match args.first().map(String::as_str) {
             None | Some("status") => {
                 let mode = self.read_pc_mode()?;
-                Ok(format!("PC_MODE={}\n", mode.as_str().to_uppercase()))
+                let media_st = super::media::format_media_status().unwrap_or_default();
+                Ok(format!(
+                    "PC_MODE={}\n{media_st}",
+                    mode.as_str().to_uppercase()
+                ))
+            }
+            Some("_toggle") => {
+                let next = match self.read_pc_mode().unwrap_or(PcMode::Ai) {
+                    PcMode::Ai => PcMode::Default,
+                    PcMode::Default => PcMode::Ai,
+                };
+                let mut res = self.transition_pc_mode(next)?;
+                res.push_str(&format!(
+                    "PC_SHORTCUT_MODE={}\n",
+                    if next == PcMode::Ai { "ai" } else { "off" }
+                ));
+                Ok(res)
             }
             Some("ai") => match args.get(1).map(String::as_str) {
-                None | Some("on") => self.set_pc_mode(PcMode::Ai),
-                Some("off") => self.set_pc_mode(PcMode::Default),
+                None | Some("on") => self.transition_pc_mode(PcMode::Ai),
+                Some("off") => self.transition_pc_mode(PcMode::Default),
                 Some(other) => Err(DomainError::InvalidArgument(format!("pc ai: invalid `{other}`"))),
             },
             Some("wifi") => match args.get(1).map(String::as_str).unwrap_or("status") {
@@ -277,12 +365,14 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             .unwrap_or(0);
         let lock = unit(&["--user"], "blueprint-lock.service");
         let oled = unit(&["--user"], "blueprint-oled-shift.service");
+        let media_svc = unit(&["--user"], "blueprint-media.service");
         let sync = unit(&["--user"], "drive-sync.timer");
         let nm = unit(&[], "NetworkManager.service");
         let bt = unit(&[], "bluetooth.service");
         Ok(format!(
             "PC_MODE         : {mode}\n\
              SYSTEM_FAILED   : {failed}\n\
+             MEDIA_DAEMON    : {media_svc}\n\
              LOCK_SERVICE    : {lock}\n\
              OLED_SHIFT      : {oled}\n\
              DRIVE_SYNC      : {sync}\n\
@@ -305,6 +395,36 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         }
         if first == "_super" {
             return Ok(String::new());
+        }
+        if first == "_pc_event" || first == "pc" {
+            let out = self.run_pc_subcommand(&["_toggle".into()])?;
+            let is_ai = out.contains("PC_SHORTCUT_MODE=ai");
+            let msg = if is_ai { "PC AI" } else { "PC non-AI" };
+            self.notify("Mode PC", Some(msg));
+            return Ok(out);
+        }
+        if first == "kamera" {
+            let out = super::camera::toggle_camera_shortcut()?;
+            let summary = out.lines().next().unwrap_or("Kamera AI");
+            self.notify("Kamera AI", Some(summary));
+            return Ok(out);
+        }
+        if matches!(first, "audio" | "mic") {
+            let out = super::media::toggle_voice_ai_shortcut()?;
+            let summary = out.lines().next().unwrap_or("Mic AI");
+            self.notify("Mic AI", Some(summary));
+            return Ok(out);
+        }
+        if first == "tuning" {
+            let out = super::media::toggle_tuning_shortcut()?;
+            let summary = out.lines().next().unwrap_or("Audio AI");
+            self.notify("Audio AI", Some(summary));
+            return Ok(out);
+        }
+        if first == "teks" {
+            let msg = "Fitur ditunda";
+            self.notify("Teks audio", Some(msg));
+            return Ok(format!("{msg}\n"));
         }
         let label = shortcut_label(first).ok_or_else(|| {
             DomainError::InvalidArgument(format!("zenbook-shortcut: unknown feature `{first}`"))
@@ -338,67 +458,43 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         let sub = args.first().map(String::as_str).unwrap_or("status");
         match sub {
             "-h" | "--help" | "help" => Ok(
-                "ai [status | voice|mic|speaker|kamera|teks|dikte [on|off|status]]\n\
-                 Kontrol fitur AI lokal Zenbook.\n"
+                "ai [status | auto | mic|speaker|audio [on|off|auto|status] | kamera|bingkai|mata [on|off] | teks|dikte]\n\
+                 Kontrol terpadu AI lokal Zenbook (100% Rust):\n\
+                   ai mic [on|off|auto|preset <natural|strong|raw>]  ANC mic sendiri (otomatis saat call)\n\
+                   ai speaker [on|off|auto]                         ANC suara lawan bicara (manual)\n\
+                   ai audio [on|off|auto]                           Gabungan ANC mic + suara lawan\n\
+                   ai auto                                          Reset semua override ke otomatis\n\
+                   ai kamera [on|off]                               Blur latar Camera AI (bawaan RAW)\n\
+                   ai bingkai [on|off] / ai mata [on|off]           Auto-framing & Eye contact CPU\n\
+                   ai teks / ai dikte                               Live captions & dikte lokal\n\
+                 Monitor real-time: media watch | media status.\n"
                     .into(),
             ),
             "status" => {
                 let mode = self.read_pc_mode().map(|m| m.as_str()).unwrap_or("unknown");
-                let mic_ai = self
-                    .runner
-                    .run("pactl", &["list", "short", "sources"])
-                    .map(|o| o.stdout.contains("blueprint_mic_ai"))
-                    .unwrap_or(false);
-                Ok(format!(
-                    "AI_PC_MODE={mode}\nAI_MIC={}\n",
-                    if mic_ai { "ON" } else { "OFF" }
-                ))
+                let media_st = super::media::format_media_status().unwrap_or_default();
+                Ok(format!("AI_PC_MODE={mode}\n{media_st}"))
             }
+            "auto" => super::media::run_media_command(&["auto".into()]),
             "voice" | "mic" => {
                 let act = args.get(1).map(String::as_str).unwrap_or("status");
-                match act {
-                    "on" => {
-                        let out = self
-                            .runner
-                            .run("systemctl", &["--user", "start", "blueprint-mic-ai.service"])?;
-                        if !out.success() {
-                            return Err(DomainError::CommandFailed {
-                                program: "systemctl --user start blueprint-mic-ai.service".into(),
-                                code: out.status_code,
-                                stderr: out.stderr,
-                            });
-                        }
-                        Ok("AI_MIC=ON\n".into())
-                    }
-                    "off" => {
-                        let out = self
-                            .runner
-                            .run("systemctl", &["--user", "stop", "blueprint-mic-ai.service"])?;
-                        if !out.success() {
-                            return Err(DomainError::CommandFailed {
-                                program: "systemctl --user stop blueprint-mic-ai.service".into(),
-                                code: out.status_code,
-                                stderr: out.stderr,
-                            });
-                        }
-                        Ok("AI_MIC=OFF\n".into())
-                    }
-                    _ => {
-                        let active = self
-                            .runner
-                            .run("pactl", &["list", "short", "sources"])
-                            .map(|o| o.stdout.contains("blueprint_mic_ai"))
-                            .unwrap_or(false);
-                        Ok(format!("AI_MIC={}\n", if active { "ON" } else { "OFF" }))
-                    }
-                }
+                let preset = args.get(2).map(String::as_str);
+                super::media::control_mic_ai(act, preset)
+            }
+            "speaker" => {
+                let act = args.get(1).map(String::as_str).unwrap_or("status");
+                super::media::control_speaker_anc(act)
+            }
+            "audio" => {
+                let act = args.get(1).map(String::as_str).unwrap_or("status");
+                super::media::control_ai_audio(act)
             }
             "teks" => super::captions::run_captions(&args[1..]),
             "dikte" => super::captions::run_captions(args),
             "kamera" => super::camera::run_camera(&args[1..]),
             "mata" | "bingkai" => super::camera::run_camera(args),
             other => Err(DomainError::InvalidArgument(format!(
-                "ai: fitur tidak dikenal `{other}` (gunakan status|mic|teks|dikte|kamera|mata|bingkai)"
+                "ai: fitur tidak dikenal `{other}` (gunakan status|auto|mic|speaker|audio|teks|dikte|kamera|mata|bingkai)"
             ))),
         }
     }
