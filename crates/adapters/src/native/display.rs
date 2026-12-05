@@ -374,35 +374,15 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
     }
 
     fn run_oled(&self, action: OledAction) -> DomainResult<String> {
-        let home = self
-            .fs
-            .home_dir()
-            .ok_or_else(|| DomainError::NotFound("HOME unset".into()))?;
-        let helper = home.join(".local/libexec/arch-blueprint/oled-shift");
-        if !helper.is_file() {
-            return Err(DomainError::NotFound(
-                "pasang pilot OLED dari Arch Blueprint terlebih dahulu.".into(),
-            ));
-        }
-        let helper_str = helper.to_string_lossy().into_owned();
+        let shift = |arg: &str| super::oled_shift::run_oled_shift(&self.runner, &[arg.to_string()]);
         match action {
             OledAction::Help => Ok(String::new()),
-            OledAction::Status => {
-                let out = self.runner.run(&helper_str, &["status"])?;
-                if !out.success() {
-                    return Err(DomainError::CommandFailed {
-                        program: "oled-shift status".into(),
-                        code: out.status_code,
-                        stderr: out.stderr,
-                    });
-                }
-                Ok(out.stdout)
-            }
+            OledAction::Status => shift("status"),
             OledAction::Off => {
                 let _ = self
                     .runner
                     .run("systemctl", &["--user", "stop", OLED_UNIT, OLED_PROBE]);
-                let _ = self.runner.run(&helper_str, &["recover"]);
+                let _ = shift("recover");
                 Ok("OLED_SHIFT=OFF\n".into())
             }
             OledAction::Test => {
@@ -430,14 +410,7 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                         stderr: out.stderr,
                     });
                 }
-                let ready = self.runner.run(&helper_str, &["ready"])?;
-                if !ready.success() {
-                    return Err(DomainError::CommandFailed {
-                        program: "oled-shift ready".into(),
-                        code: ready.status_code,
-                        stderr: ready.stderr,
-                    });
-                }
+                let _ = shift("ready")?;
                 Ok("OLED_NATIVE_API=PASS; OLED_SHIFT=OFF; uji visual masih perlu diperiksa.\n".into())
             }
             OledAction::On | OledAction::Session => {
@@ -451,21 +424,21 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                         .runner
                         .run("systemctl", &["--user", "is-active", "--quiet", OLED_UNIT])?
                         .success();
-                    if active && self.runner.run(&helper_str, &["active-session"])?.success() {
+                    if active && shift("active-session").is_ok() {
                         return Ok(String::new());
                     }
                     let _ = self
                         .runner
                         .run("systemctl", &["--user", "stop", OLED_UNIT, OLED_PROBE]);
-                    let _ = self.runner.run(&helper_str, &["recover"]);
+                    let _ = shift("recover");
                     let _ = self
                         .runner
                         .run("systemctl", &["--user", "reset-failed", OLED_UNIT, OLED_PROBE]);
-                    if !self.runner.run(&helper_str, &["ready"])?.success() {
+                    if shift("ready").is_err() {
                         let _ = self
                             .runner
                             .run("systemctl", &["--user", "start", OLED_PROBE]);
-                        let _ = self.runner.run(&helper_str, &["ready"])?;
+                        let _ = shift("ready")?;
                     }
                 }
                 let start = self
@@ -728,5 +701,9 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
 
     fn run_openbox_session(&self) -> DomainResult<i32> {
         super::daemons::run_openbox_session_start()
+    }
+
+    fn run_oled_shift(&self, args: &[String]) -> DomainResult<String> {
+        super::oled_shift::run_oled_shift(&self.runner, args)
     }
 }
