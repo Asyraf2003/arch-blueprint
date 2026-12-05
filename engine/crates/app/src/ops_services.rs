@@ -182,6 +182,9 @@ impl DomainAdapter for NativeSyncAdapter {
     }
 
     fn execute(&self, invocation: &CommandInvocation) -> DomainResult<CommandOutput> {
+        if invocation.command == "mypc-watch" {
+            return Ok(CommandOutput::from_code(self.sync.run_mypc_watch()?));
+        }
         match parse_ds_args(&invocation.args)? {
             DsAction::Help => Ok(CommandOutput::ok(DS_HELP)),
             DsAction::On => {
@@ -254,6 +257,9 @@ impl DomainAdapter for NativeMaintenanceAdapter {
             MaintenanceRoute::RamAudit(args) => {
                 Ok(CommandOutput::ok(self.maint.run_ram_audit(&args)?))
             }
+            MaintenanceRoute::HardwareSnapshot(args) => Ok(CommandOutput::ok(
+                self.maint.run_hardware_snapshot(&args)?,
+            )),
         }
     }
 }
