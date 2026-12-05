@@ -185,6 +185,9 @@ impl DomainAdapter for NativeSyncAdapter {
         if invocation.command == "mypc-watch" {
             return Ok(CommandOutput::from_code(self.sync.run_mypc_watch()?));
         }
+        if invocation.command == "mypc-sync" {
+            return Ok(CommandOutput::ok(self.sync.run_mypc_sync(&invocation.args)?));
+        }
         match parse_ds_args(&invocation.args)? {
             DsAction::Help => Ok(CommandOutput::ok(DS_HELP)),
             DsAction::On => {
