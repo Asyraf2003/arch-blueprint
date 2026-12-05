@@ -15,4 +15,5 @@ pub trait AiPort: Send + Sync {
     fn run_copilot_watch(&self, args: &[String]) -> DomainResult<String>;
     fn run_emoji(&self, args: &[String]) -> DomainResult<i32>;
     fn run_captions(&self, args: &[String]) -> DomainResult<String>;
+    fn run_camera(&self, args: &[String]) -> DomainResult<String>;
 }
