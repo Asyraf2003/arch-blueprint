@@ -1,0 +1,7 @@
+[package]
+name = "blueprint-ports"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+blueprint-domain = { path = "../domain" }
