@@ -14,5 +14,7 @@ pub trait SecurityPort: Send + Sync {
     fn password_prompt_fullscreen(&self) -> DomainResult<bool>;
     fn run_inline_password_prompt(&self) -> DomainResult<i32>;
     fn launch_protected_app(&self, app: ProtectedApp) -> DomainResult<i32>;
+    fn lock_available(&self) -> DomainResult<()>;
     fn lock_now(&self) -> DomainResult<String>;
+    fn lock_daemon(&self) -> DomainResult<()>;
 }
