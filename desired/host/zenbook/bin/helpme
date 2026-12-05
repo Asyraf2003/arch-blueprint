@@ -1,6 +1,0 @@
-#!/usr/bin/env bash
-# ChatGPT Web + Codex CLI; actual bindings come from the native Openbox file.
-set -euo pipefail
-[[ ${1:-} == help ]] && set -- --help
-source_file=$(readlink -f -- "${BASH_SOURCE[0]}")
-exec python3 -B "$(dirname -- "$source_file")/../maintenance/navigation.py" "$@"
