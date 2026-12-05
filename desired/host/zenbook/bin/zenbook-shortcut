@@ -85,11 +85,15 @@ def call(*args, query=False, limit=None, cwd=None):
     return out.strip()
 
 
-def notify(message):
+def notify(message, timeout_ms=None):
     try:
-        subprocess.run(['notify-send','-a','zenbook-shortcut','-t','2200',
-                        '-h','string:x-dunst-stack-tag:zenbook-feature', message],
-                       capture_output=True, timeout=2, check=False)
+        summary, _, body = message.partition('\n')
+        ms = timeout_ms if timeout_ms is not None else (4500 if body else 2200)
+        cmd = ['notify-send', '-a', 'zenbook-shortcut', '-t', str(ms),
+               '-h', 'string:x-dunst-stack-tag:zenbook-feature', summary]
+        if body:
+            cmd.append(body)
+        subprocess.run(cmd, capture_output=True, timeout=2, check=False)
     except (OSError, subprocess.SubprocessError): pass
 
 
@@ -303,15 +307,28 @@ def dev_stack_active():
             or bool(dev_running_containers()))
 
 
-def _mirror_reason(exc):
+def _hp_mirror_status_message(exc):
     text = ' '.join(str(exc).splitlines()).strip()
-    match = re.search(r'\b(KDE_[A-Z0-9_]+)\b', text)
-    if match:
-        code = match.group(1)
-        if text.startswith(code):
-            return text[:160]
-        return f'{code}: {text[:130]}'
-    return text[:160] or 'mirroring tidak tersedia'
+    match = re.search(r'\b(KDE_[A-Z0-9_]+|ADB_[A-Z0-9_]+|SETUP_REQUIRED|SAVED_ENDPOINT_UNREACHABLE)\b', text)
+    code = match.group(1) if match else ''
+    if code == 'KDE_NOT_REACHABLE':
+        return (
+            'HP belum tersambung (KDE_NOT_REACHABLE)\n'
+            'Daemon KDE ON, tapi HP belum terjangkau. Buka/refresh KDE Connect di HP; tekan Copilot+H lagi untuk OFF.'
+        )
+    if code == 'KDE_ADB_DISCOVERY_MISSING':
+        return (
+            'HP: Sync ON, Layar OFF (KDE_ADB_DISCOVERY_MISSING)\n'
+            'KDE Connect tersambung. HP belum iklan ADB mDNS — cek Wireless Debugging / IP:port di HP.'
+        )
+    if code == 'KDE_ADB_UNAVAILABLE':
+        return (
+            'HP: Sync ON, Layar OFF (KDE_ADB_UNAVAILABLE)\n'
+            'KDE Connect tersambung. Port ADB terlihat tapi autentikasi/koneksi gagal.'
+        )
+    short = text[:120] or 'mirroring tidak tersedia'
+    tag = f' ({code})' if code else ''
+    return f'HP: Sync ON, Layar OFF{tag}\nKDE Connect tersambung. {short}'
 
 
 def toggle_hp():
@@ -328,7 +345,7 @@ def toggle_hp():
         if errors: raise Unavailable('; '.join(errors))
         if hp_wireless_on() or hp_kde_state()!='OFF':
             raise Unavailable('HP OFF belum terverifikasi (mirroring atau mask KDE masih aktif).')
-        message='HP OFF (KDE Connect + layar Wi-Fi mati)'
+        message='HP OFF\nKDE Connect dan layar Wi-Fi dimatikan.'
         print(message); notify(message)
         return
     call(BIN/'hp','kde','on',limit=20)
@@ -341,14 +358,14 @@ def toggle_hp():
     except (Unavailable,OSError,subprocess.SubprocessError) as exc:
         if hp_kde_state()!='ON':
             raise Unavailable(f'{exc}; KDE Connect juga tidak aktif.') from exc
-        reason=_mirror_reason(exc)
-        syslog.syslog(syslog.LOG_WARNING, f'shortcut=hp KDE_ON_MIRROR_UNAVAILABLE {reason}')
-        message=f'HP ON (KDE Connect aktif: clipboard/notif/media/kontrol; layar Wi-Fi: {reason})'
+        detail=' '.join(str(exc).splitlines()).strip()[:200]
+        syslog.syslog(syslog.LOG_WARNING, f'shortcut=hp KDE_ON_MIRROR_UNAVAILABLE {detail}')
+        message=_hp_mirror_status_message(exc)
         print(message); notify(message)
         return
     if hp_kde_state()!='ON':
         raise Unavailable('status HP ON belum terverifikasi setelah aktivasi.')
-    message='HP ON (KDE Connect: clipboard/notif/media/kontrol + layar Wi-Fi)'
+    message='HP ON: Tersambung penuh\nKDE Connect (clipboard/notif/media/kontrol) + layar Wi-Fi aktif.'
     print(message); notify(message)
 
 
