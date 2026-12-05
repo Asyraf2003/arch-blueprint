@@ -294,3 +294,105 @@ pub fn is_terminal_wm_class(wm_class_lower: &str) -> bool {
 pub fn normalize_whisper_text(raw: &str) -> String {
     raw.split_whitespace().collect::<Vec<_>>().join(" ")
 }
+
+pub const CAMERA_GROUP: &str = "blueprint-camera";
+pub const CAMERA_LABEL: &str = "Camera AI";
+pub const CAMERA_RGB_PATH: &str = "pci-0000:63:00.4-usb-0:1:1.0";
+pub const CAMERA_VENDOR_ID: &str = "3277";
+pub const CAMERA_MODEL_ID: &str = "0055";
+pub const CAMERA_WIDTH: usize = 1920;
+pub const CAMERA_HEIGHT: usize = 1080;
+pub const CAMERA_FPS: u32 = 30;
+pub const CAMERA_MODEL_SHA: &str =
+    "490e9ea734313e0de10fa0cd9e3c6133e36ea4db2b7a49bde9ef019f72796b8e";
+pub const CAMERA_FACE_SHA: &str =
+    "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4";
+pub const CAMERA_EYE_MODEL_SHA: &str =
+    "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff";
+
+pub const CAMERA_HELP: &str = "\
+ai kamera on   blur latar (CPU), satu kontrol untuk Camera AI
+ai kamera off  gambar normal di input Camera AI yang sama
+Bawaan ON saat startx dalam mode pc ai; pc ai off memakai RGB native.
+ai mata on/off : koreksi arah mata CPU; bawaan OFF, bukan NPU
+ai bingkai on/off : ikuti wajah dengan crop/pan CPU; bawaan OFF
+Contoh: ai kamera on; ai bingkai on; ai bingkai off\n";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CameraTarget {
+    Blur,
+    Framing,
+    Eye,
+}
+
+impl CameraTarget {
+    pub fn prefix(self) -> &'static str {
+        match self {
+            Self::Blur => "AI_CAMERA",
+            Self::Framing => "AI_FRAMING",
+            Self::Eye => "AI_EYE",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CameraAction {
+    Help,
+    VerifyModel,
+    InternalCapture { parent: i32, source: String },
+    InternalWatch { token: String },
+    Status(CameraTarget),
+    Set { target: CameraTarget, enabled: bool },
+    Start,
+    Stop,
+}
+
+pub fn parse_camera_args(args: &[String]) -> DomainResult<CameraAction> {
+    let strs: Vec<&str> = args.iter().map(String::as_str).collect();
+    match strs.as_slice() {
+        ["-h"] | ["--help"] | ["help"] => Ok(CameraAction::Help),
+        ["_verify-model"] => Ok(CameraAction::VerifyModel),
+        ["_capture", parent, source] => {
+            let pid: i32 = parent
+                .parse()
+                .map_err(|_| DomainError::InvalidArgument("invalid parent pid".into()))?;
+            Ok(CameraAction::InternalCapture {
+                parent: pid,
+                source: (*source).to_string(),
+            })
+        }
+        ["_watch", token] => Ok(CameraAction::InternalWatch {
+            token: (*token).to_string(),
+        }),
+        [] => Ok(CameraAction::Status(CameraTarget::Blur)),
+        ["on"] => Ok(CameraAction::Set {
+            target: CameraTarget::Blur,
+            enabled: true,
+        }),
+        ["off"] => Ok(CameraAction::Set {
+            target: CameraTarget::Blur,
+            enabled: false,
+        }),
+        ["start"] => Ok(CameraAction::Start),
+        ["stop"] => Ok(CameraAction::Stop),
+        ["bingkai"] => Ok(CameraAction::Status(CameraTarget::Framing)),
+        ["bingkai", "on"] => Ok(CameraAction::Set {
+            target: CameraTarget::Framing,
+            enabled: true,
+        }),
+        ["bingkai", "off"] => Ok(CameraAction::Set {
+            target: CameraTarget::Framing,
+            enabled: false,
+        }),
+        ["mata"] => Ok(CameraAction::Status(CameraTarget::Eye)),
+        ["mata", "on"] => Ok(CameraAction::Set {
+            target: CameraTarget::Eye,
+            enabled: true,
+        }),
+        ["mata", "off"] => Ok(CameraAction::Set {
+            target: CameraTarget::Eye,
+            enabled: false,
+        }),
+        _ => Err(DomainError::InvalidArgument(CAMERA_HELP.to_string())),
+    }
+}
