@@ -62,7 +62,9 @@ impl DomainId {
             | "kbd" | "wp" | "zenbook-kbd-osd-watch" | "openbox-session-start" => {
                 Some(Self::Display)
             }
-            "audio" | "vol" | "mic" | "zenbook-osd" | "zenbook-f10" => Some(Self::Audio),
+            "audio" | "media" | "vol" | "mic" | "zenbook-osd" | "zenbook-f10" => {
+                Some(Self::Audio)
+            }
             "network" | "wifi" | "wifi-smart" | "wifi-portal" | "auto-portal" | "taskfirst"
             | "bt" | "hotspot" | "vpn" => Some(Self::Network),
             "security" | "zenbook-lock" | "secure-launch" | "boot" => Some(Self::Security),
@@ -109,7 +111,7 @@ impl DomainId {
                 "zenbook-kbd-osd-watch",
                 "openbox-session-start",
             ],
-            Self::Audio => &["audio", "vol", "mic", "zenbook-osd", "zenbook-f10"],
+            Self::Audio => &["audio", "media", "vol", "mic", "zenbook-osd", "zenbook-f10"],
             Self::Network => &[
                 "wifi",
                 "wifi-smart",
