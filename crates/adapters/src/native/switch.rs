@@ -38,7 +38,15 @@ impl<F: FileSystem> FileSwitchConfigAdapter<F> {
 
 impl<F: FileSystem> SwitchConfigPort for FileSwitchConfigAdapter<F> {
     fn load_modes(&self) -> DomainResult<SwitchMap> {
-        let path = self.config_path()?;
+        let path = match self.config_path() {
+            Ok(p) => p,
+            // Root system services (e.g. vaultwarden-backup.service) run without HOME; default
+            // cleanly to native adapters instead of failing CLI bootstrap.
+            Err(DomainError::NotFound(_)) if self.path_override.is_none() => {
+                return Ok(BTreeMap::new());
+            }
+            Err(e) => return Err(e),
+        };
         let mut map = BTreeMap::new();
         if !self.fs.exists(&path) {
             return Ok(map);
