@@ -158,13 +158,11 @@ Materialize the accepted desired payloads:
 
 Use the existing bounded pilot/materialization contracts where applicable. Do not turn them into a generalized config manager during reconstruction.
 
-Wallpaper materialization: after the native packages and CLI/session payloads are present, run `bash desired/host/zenbook/wallpaper/reconcile.sh apply` and its `verify` command. This supplies the canonical `wp` CLI, all three artworks (mountain, black and Nakal), owner startup and accepted help text without depending on Downloads. Existing main `wp cycle` and session-bound pixmap receipts remain supported. The host's PC mode remains the owner of aggregate on/off choices; test visual changes deliberately in Openbox. See `docs/32-zenbook-feature-checklist.md` for the earlier feature acceptance. Existing startup must match a reviewed baseline/current candidate; unknown drift is refused. Guarded rollback preserves both current six-asset and earlier five-asset snapshots.
+Wallpaper materialization: managed via the Rust `blueprint` binary (`wp` CLI + artworks under `desired/host/zenbook/wallpaper/`). The host's PC mode remains the owner of aggregate on/off choices; test visual changes deliberately in Openbox.
 
-For maintenance, establish the reviewed main links with
-`scripts/bootstrap-main-maintenance.sh`; follow `docs/75-maintenance-and-home.md`.
+For maintenance, install the Rust binary via `./target/release/blueprint install`; follow `docs/75-maintenance-and-home.md`.
 Explicit `update pc` captures approved live intent and uses native package owners.
-Orphan handling is report-only. Cleanup retains installed/CURRENT/PREVIOUS-GREEN
-archives, browser login/site storage, runtimes, models and actual recovery inputs.
+Orphan handling is report-only. Cleanup retains recent package archives (`paccache -rk2`), browser login/site storage, runtimes, and models.
 The historical `clean-system` and `update` wrappers are not required payloads.
 
 For the UM3406GA daily battery/power boundary, canonical `bat` owns the proven native charge-threshold/platform-profile controls plus the accepted Openbox/X11 idle policy: display DPMS off after 3 minutes and idle suspend request after 10 minutes. The policy uses `xorg-xset` and `xprintidle`; Openbox autostart launches `bat idle-daemon`. Do not add a full desktop power manager merely to reproduce this bounded behavior.
