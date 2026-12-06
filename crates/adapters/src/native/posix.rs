@@ -1,8 +1,10 @@
+use std::env;
 use std::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void, CString};
 use std::fs;
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -85,6 +87,7 @@ extern "C" {
     fn tcsetattr(fd: c_int, optional_actions: c_int, termios_p: *const Termios) -> c_int;
     fn isatty(fd: c_int) -> c_int;
     fn poll(fds: *mut PollFd, nfds: c_ulong, timeout: c_int) -> c_int;
+    fn read(fd: c_int, buf: *mut c_void, count: usize) -> isize;
 }
 
 const LOCK_EX: c_int = 2;
@@ -199,11 +202,12 @@ struct RawTerminalGuard {
     fd: c_int,
     original: Termios,
     hide_cursor: bool,
+    clear_on_exit: bool,
     restored: bool,
 }
 
 impl RawTerminalGuard {
-    fn enter(fd: c_int, hide_cursor: bool) -> DomainResult<Self> {
+    fn enter(fd: c_int, hide_cursor: bool, clear_on_exit: bool) -> DomainResult<Self> {
         let mut original = Termios {
             c_iflag: 0,
             c_oflag: 0,
@@ -239,16 +243,26 @@ impl RawTerminalGuard {
             fd,
             original,
             hide_cursor,
+            clear_on_exit,
             restored: false,
         })
     }
 
-    fn restore(mut self) -> DomainResult<()> {
-        if self.hide_cursor {
+    fn emit_exit_sequences(&self) {
+        if self.hide_cursor || self.clear_on_exit {
             let mut stdout = io::stdout();
-            let _ = write!(stdout, "\x1b[?25h\x1b[H\x1b[2J");
+            if self.hide_cursor {
+                let _ = write!(stdout, "\x1b[?25h");
+            }
+            if self.clear_on_exit {
+                let _ = write!(stdout, "\x1b[H\x1b[2J");
+            }
             let _ = stdout.flush();
         }
+    }
+
+    fn restore(mut self) -> DomainResult<()> {
+        self.emit_exit_sequences();
         self.restored = true;
         if unsafe { tcsetattr(self.fd, TCSANOW, &self.original) } != 0 {
             return Err(DomainError::Io(format!(
@@ -266,11 +280,7 @@ impl Drop for RawTerminalGuard {
         if self.restored {
             return;
         }
-        if self.hide_cursor {
-            let mut stdout = io::stdout();
-            let _ = write!(stdout, "\x1b[?25h\x1b[H\x1b[2J");
-            let _ = stdout.flush();
-        }
+        self.emit_exit_sequences();
         unsafe {
             tcsetattr(self.fd, TCSANOW, &self.original);
         }
@@ -611,6 +621,76 @@ pub fn x11_server_identity(display: &str) -> DomainResult<(String, i32, String)>
     Ok((format!("{boot_id}:{pid}:{}", fields[19]), pid, fields[19].to_string()))
 }
 
+/// Parses `DISPLAY` and `XAUTHORITY` from `systemctl --user show-environment` output.
+pub fn parse_systemd_x11_env(raw: &str) -> (Option<String>, Option<String>) {
+    let mut display = None;
+    let mut xauthority = None;
+    for line in raw.lines() {
+        if let Some(val) = line.strip_prefix("DISPLAY=") {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                display = Some(trimmed.to_string());
+            }
+        } else if let Some(val) = line.strip_prefix("XAUTHORITY=") {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                xauthority = Some(trimmed.to_string());
+            }
+        }
+    }
+    (display, xauthority)
+}
+
+/// Returns `(DISPLAY, XAUTHORITY)` only when a live local X11 session is active for this user.
+/// Background daemons started before `startx` (under `default.target`) may lack `DISPLAY` in
+/// their own environment, so this falls back to `systemctl --user show-environment` and verifies
+/// the local X11 socket and server process are actually alive (preventing headless D-Bus
+/// activation of `dunst.service` or crashing GUI apps with `Cannot open X11 display`).
+pub fn active_x11_session() -> Option<(String, Option<String>)> {
+    let mut display = env::var("DISPLAY")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let mut xauthority = env::var("XAUTHORITY")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    if display.is_none() {
+        if let Ok(out) = Command::new("systemctl")
+            .args(["--user", "show-environment"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .output()
+        {
+            if out.status.success() {
+                let (sd_disp, sd_xauth) =
+                    parse_systemd_x11_env(&String::from_utf8_lossy(&out.stdout));
+                display = sd_disp;
+                if xauthority.is_none() {
+                    xauthority = sd_xauth;
+                }
+            }
+        }
+    }
+
+    let disp = display?;
+    if let Some(rest) = disp.strip_prefix(':') {
+        let num = rest.split('.').next().unwrap_or("");
+        if num.is_empty() || !num.chars().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        if !Path::new(&format!("/tmp/.X11-unix/X{num}")).exists() {
+            return None;
+        }
+        if x11_server_identity(&disp).is_err() {
+            return None;
+        }
+    }
+    Some((disp, xauthority))
+}
+
 /// Pure-Rust SHA-256 (FIPS 180-4) with zero external crate dependencies.
 pub fn sha256_hex(data: &[u8]) -> String {
     const K: [u32; 64] = [
@@ -700,7 +780,7 @@ pub fn read_masked_password(prompt: &str) -> DomainResult<Option<String>> {
     write!(stderr, "{prompt}").map_err(|e| DomainError::Io(e.to_string()))?;
     let _ = stderr.flush();
 
-    let guard = RawTerminalGuard::enter(0, false)?;
+    let guard = RawTerminalGuard::enter(0, false, false)?;
 
     let mut stdin = io::stdin();
     let mut buf = String::new();
@@ -758,11 +838,10 @@ pub fn run_terminal_menu(title: &str, items: &[(String, bool)]) -> DomainResult<
             "Gunakan menu lewat terminal atau --check".into(),
         ));
     }
-    let guard = RawTerminalGuard::enter(0, true)?;
+    let guard = RawTerminalGuard::enter(0, true, true)?;
 
     let mut stdout = io::stdout();
     let mut idx = 0usize;
-    let mut stdin = io::stdin();
 
     let selection = loop {
         let _ = write!(stdout, "\x1b[H\x1b[2J{title}\r\n\r\n");
@@ -776,7 +855,7 @@ pub fn run_terminal_menu(title: &str, items: &[(String, bool)]) -> DomainResult<
         }
         let _ = stdout.flush();
 
-        let key = read_tui_key(&mut stdin);
+        let key = read_tui_key();
         match key {
             TuiKey::Up => {
                 idx = if idx == 0 {
@@ -800,37 +879,138 @@ pub fn run_terminal_menu(title: &str, items: &[(String, bool)]) -> DomainResult<
     Ok(selection)
 }
 
-fn read_tui_key(stdin: &mut io::Stdin) -> TuiKey {
-    let mut b = [0u8; 1];
-    if stdin.read(&mut b).unwrap_or(0) == 0 {
-        return TuiKey::Escape;
+/// Interactive inline arrow-key selector rendered directly below existing terminal output
+/// without clearing the screen (arrows/j/k/Tab + Enter, Esc/q/Ctrl-C cancels).
+pub fn run_inline_menu(
+    prompt: &str,
+    items: &[&str],
+    default_index: usize,
+) -> DomainResult<Option<usize>> {
+    if items.is_empty() {
+        return Ok(None);
     }
-    match b[0] {
-        b'k' | b'K' => TuiKey::Up,
-        b'j' | b'J' => TuiKey::Down,
-        b'\r' | b'\n' => TuiKey::Enter,
-        3 | 4 => TuiKey::Escape,
-        27 => {
-            // Standalone Escape produces no follow-up bytes; poll briefly to distinguish CSI arrows.
-            if !wait_fd_readable(0, 25) {
-                return TuiKey::Escape;
+    if !is_tty_stdin_stdout() {
+        return Err(DomainError::Unsupported(
+            "Menu interaktif memerlukan terminal TTY.".into(),
+        ));
+    }
+
+    let mut stdout = io::stdout();
+    writeln!(stdout, "\n{prompt}").map_err(|e| DomainError::Io(e.to_string()))?;
+    let _ = stdout.flush();
+
+    let guard = RawTerminalGuard::enter(0, true, false)?;
+    let mut idx = default_index.min(items.len() - 1);
+    let mut first_draw = true;
+
+    let selection = loop {
+        if !first_draw {
+            let _ = write!(stdout, "\x1b[{}A\r", items.len());
+        }
+        first_draw = false;
+        for (i, label) in items.iter().enumerate() {
+            if i == idx {
+                let _ = write!(stdout, "\x1b[2K\x1b[1;7m > {label} \x1b[0m\r\n");
+            } else {
+                let _ = write!(stdout, "\x1b[2K   {label}\r\n");
             }
-            let mut seq = [0u8; 2];
-            if stdin.read(&mut seq[0..1]).unwrap_or(0) == 1
-                && seq[0] == b'['
-                && wait_fd_readable(0, 25)
-                && stdin.read(&mut seq[1..2]).unwrap_or(0) == 1
-            {
-                return match seq[1] {
-                    b'A' => TuiKey::Up,
-                    b'B' => TuiKey::Down,
-                    _ => TuiKey::Other,
+        }
+        let _ = stdout.flush();
+
+        match read_tui_key() {
+            TuiKey::Up => {
+                idx = if idx == 0 {
+                    items.len() - 1
+                } else {
+                    idx - 1
                 };
             }
-            TuiKey::Escape
+            TuiKey::Down => {
+                idx = (idx + 1) % items.len();
+            }
+            TuiKey::Enter => break Some(idx),
+            TuiKey::Escape => break None,
+            TuiKey::Other => {}
         }
-        _ => TuiKey::Other,
+    };
+
+    // Replace the highlighted option block with a single clean line, preserving scrollback.
+    let _ = write!(stdout, "\x1b[{}A\r\x1b[J", items.len());
+    match selection {
+        Some(chosen) => {
+            let _ = write!(stdout, "  > {}\r\n", items[chosen]);
+        }
+        None => {
+            let _ = write!(stdout, "  > Cancel (dibatalkan)\r\n");
+        }
     }
+    let _ = stdout.flush();
+
+    guard.restore()?;
+    Ok(selection)
+}
+
+pub fn decode_tui_single_byte(byte: u8) -> Option<TuiKey> {
+    match byte {
+        b'k' | b'K' => Some(TuiKey::Up),
+        b'j' | b'J' | b'\t' => Some(TuiKey::Down),
+        b'\r' | b'\n' => Some(TuiKey::Enter),
+        3 | 4 | b'q' | b'Q' => Some(TuiKey::Escape),
+        27 => None,
+        _ => Some(TuiKey::Other),
+    }
+}
+
+pub fn decode_tui_escape_seq(prefix: u8, code: u8) -> TuiKey {
+    if prefix == b'[' || prefix == b'O' {
+        match code {
+            b'A' => TuiKey::Up,
+            b'B' => TuiKey::Down,
+            _ => TuiKey::Other,
+        }
+    } else {
+        TuiKey::Other
+    }
+}
+
+/// Unbuffered single-byte POSIX `read(fd)` so `poll(fd)` stays in sync with kernel input
+/// (unlike `std::io::stdin()`, whose internal `BufReader` drains multi-byte escape sequences).
+fn read_raw_byte(fd: c_int) -> Option<u8> {
+    let mut b: u8 = 0;
+    loop {
+        let rc = unsafe { read(fd, (&mut b as *mut u8).cast::<c_void>(), 1) };
+        if rc == 1 {
+            return Some(b);
+        }
+        if rc == 0 {
+            return None;
+        }
+        if io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
+            return None;
+        }
+    }
+}
+
+fn read_tui_key() -> TuiKey {
+    let Some(first) = read_raw_byte(0) else {
+        return TuiKey::Escape;
+    };
+    if let Some(key) = decode_tui_single_byte(first) {
+        return key;
+    }
+    // Standalone Escape produces no follow-up bytes; poll briefly to distinguish CSI/SS3 arrows.
+    if !wait_fd_readable(0, 25) {
+        return TuiKey::Escape;
+    }
+    let Some(prefix) = read_raw_byte(0) else {
+        return TuiKey::Escape;
+    };
+    if (prefix == b'[' || prefix == b'O') && wait_fd_readable(0, 25) {
+        if let Some(code) = read_raw_byte(0) {
+            return decode_tui_escape_seq(prefix, code);
+        }
+    }
+    TuiKey::Escape
 }
 
 struct X11DisplayGuard {
