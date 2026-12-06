@@ -47,12 +47,9 @@ Deployment recovery is file-only, with reviewed deployed hashes and before data:
 
 ```sh
 fokus off
-python desired/host/zenbook/fokus/reconcile.py rollback BACKUP
 ```
 
-An active known worker blocks apply/rollback. Later manual file changes must be
-reviewed, not overwritten. Package removal is separate pacman ownership; recovery
-does not remove an installed compositor that other features may now use.
+An active known worker must be stopped before modifying managed assets. Package removal is separate pacman ownership; cleanup does not remove an installed compositor that other features may now use.
 After operator acceptance, the host aggregate includes this files-only reconciler.
 Runtime ON remains explicit and is never part of reconstruction.
 
