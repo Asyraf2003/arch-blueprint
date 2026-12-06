@@ -102,9 +102,8 @@ fn usage() -> &'static str {
        blueprint domains                         List domains, active mode, and commands\n\
        blueprint switch <domain> <mode>          Switch adapter (native|experimental)\n\
        blueprint logs [N|sync|--path|--help]     Show/sync daily Rust + Arch/C error logs (~/.os-logs)\n\
-       blueprint install                         Install Rust binary & cut over ~/bin symlinks (with backup)\n\
+       blueprint install                         Install Rust binary & update ~/bin symlinks\n\
        blueprint verify-cutover                  Verify all managed ~/bin symlinks point to Rust blueprint\n\
-       blueprint rollback                        Restore original pre-Rust symlinks from backup\n\
        blueprint helpme [shortcuts|commands]     Show active shortcuts and command guides\n\
        blueprint <command> [args...]             Dispatch command via hexagonal router\n"
 }
@@ -257,10 +256,6 @@ fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult
         }
         "verify-cutover" => {
             print!("{}", cutover::verify_cutover()?);
-            Ok(0)
-        }
-        "rollback" => {
-            print!("{}", cutover::rollback_cutover()?);
             Ok(0)
         }
         "switch" => {
