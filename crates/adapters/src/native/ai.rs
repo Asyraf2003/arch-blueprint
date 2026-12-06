@@ -346,14 +346,14 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 "on" => {
                     self.runner.run(
                         "sudo",
-                        &["-n", "systemctl", "enable", "--now", "vaultwarden-backup.path"],
+                        &["-n", "systemctl", "start", "vaultwarden-backup.path"],
                     )?;
                     Ok("VAULT_BACKUP=ON\n".into())
                 }
                 "off" => {
                     self.runner.run(
                         "sudo",
-                        &["-n", "systemctl", "disable", "--now", "vaultwarden-backup.path"],
+                        &["-n", "systemctl", "stop", "vaultwarden-backup.path"],
                     )?;
                     Ok("VAULT_BACKUP=OFF\n".into())
                 }

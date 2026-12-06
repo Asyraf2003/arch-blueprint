@@ -7,14 +7,11 @@
   "avahi-daemon.socket",
   "blueprint-taskfirst.service",
   "bluetooth.service",
-  "docker.service",
   "fstrim.timer",
   "getty@.service",
   "linux-modules-cleanup.service",
   "remote-fs.target",
   "systemd-timesyncd.service",
   "systemd-userdbd.socket",
-  "tailscaled.service",
-  "touchegg.service",
-  "vaultwarden-backup.path"
+  "touchegg.service"
 ]

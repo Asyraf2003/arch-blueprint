@@ -1862,3 +1862,247 @@ fn ai_launcher_drun_and_detached_session_prevent_sighup_and_rofi_failures() {
     );
     let _ = std::fs::remove_file(&marker);
 }
+
+#[test]
+fn vaultwarden_backup_batching_attachments_retry_and_concurrency() {
+    use blueprint_adapters::native::posix::FileLockGuard;
+    use blueprint_adapters::native::vaultwarden::{
+        run_vaultwarden_backup_with_config, vaultwarden_fingerprint, VaultwardenBackupConfig,
+    };
+    use blueprint_domain::DomainResult;
+    use blueprint_ports::{CommandRunner, ProcessOutput};
+    use std::sync::Mutex;
+
+    struct ScriptMockRunner {
+        backup_calls: Mutex<usize>,
+        push_calls: Mutex<usize>,
+        fail_push: Mutex<bool>,
+        mutate_on_push: Mutex<Option<std::path::PathBuf>>,
+    }
+
+    impl CommandRunner for ScriptMockRunner {
+        fn run(&self, program: &str, args: &[&str]) -> DomainResult<ProcessOutput> {
+            let joined = format!("{program} {}", args.join(" "));
+            if joined.contains("push-backup.sh") {
+                *self.push_calls.lock().unwrap() += 1;
+                if *self.fail_push.lock().unwrap() {
+                    return Ok(ProcessOutput {
+                        status_code: Some(1),
+                        stdout: String::new(),
+                        stderr: "network unreachable".into(),
+                    });
+                }
+                if let Some(p) = self.mutate_on_push.lock().unwrap().take() {
+                    std::fs::write(&p, b"db-changed-during-upload").unwrap();
+                }
+                return Ok(ProcessOutput {
+                    status_code: Some(0),
+                    stdout: "GITHUB_BACKUP_PUSH=PASS\n".into(),
+                    stderr: String::new(),
+                });
+            }
+            if joined.contains("backup.sh") {
+                *self.backup_calls.lock().unwrap() += 1;
+                return Ok(ProcessOutput {
+                    status_code: Some(0),
+                    stdout: "SQLITE_INTEGRITY=PASS\nENCRYPTED_BACKUP=PASS\n".into(),
+                    stderr: String::new(),
+                });
+            }
+            Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+            })
+        }
+
+        fn run_interactive(&self, _program: &str, _args: &[&str]) -> DomainResult<i32> {
+            Ok(0)
+        }
+    }
+
+    let root = std::env::temp_dir().join(format!("bp-vw-flow-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let data_dir = root.join("data");
+    let state_dir = root.join("state");
+    let vault_repo = root.join("vault");
+    std::fs::create_dir_all(data_dir.join("attachments/nested")).unwrap();
+    std::fs::create_dir_all(&state_dir).unwrap();
+    std::fs::write(data_dir.join("db.sqlite3"), b"db-initial").unwrap();
+
+    // Seed published.json to simulate clean boot / unchanged vault.
+    let initial_fp = vaultwarden_fingerprint(&data_dir).unwrap();
+    std::fs::write(
+        state_dir.join("published.json"),
+        format!("{{\"fingerprint\":\"{initial_fp}\",\"published_at\":900}}\n"),
+    )
+    .unwrap();
+
+    let runner = ScriptMockRunner {
+        backup_calls: Mutex::new(0),
+        push_calls: Mutex::new(0),
+        fail_push: Mutex::new(false),
+        mutate_on_push: Mutex::new(None),
+    };
+
+    let make_cfg = |now: i64| VaultwardenBackupConfig {
+        data_dir: data_dir.clone(),
+        state_dir: state_dir.clone(),
+        vault_repo: vault_repo.clone(),
+        batch_secs: 120,
+        push_user: None,
+        now_override: Some(now),
+    };
+
+    // 1. No pending changes -> immediate UP_TO_DATE, no backup executed.
+    let out = run_vaultwarden_backup_with_config(&runner, &make_cfg(1000), false).unwrap();
+    assert_eq!(out, "VAULTWARDEN_BACKUP=UP_TO_DATE\n");
+    assert_eq!(*runner.backup_calls.lock().unwrap(), 0);
+    assert_eq!(*runner.push_calls.lock().unwrap(), 0);
+
+    // 2. DB modification -> non-blocking BATCH_WAITING (120s remaining).
+    std::fs::write(data_dir.join("db.sqlite3"), b"db-v2").unwrap();
+    let out = run_vaultwarden_backup_with_config(&runner, &make_cfg(1000), false).unwrap();
+    assert_eq!(out, "VAULTWARDEN_BACKUP=BATCH_WAITING (120s remaining)\n");
+    assert_eq!(*runner.backup_calls.lock().unwrap(), 0);
+
+    // 3. Nested attachment edit during batch window -> coalesces without resetting first_seen.
+    std::fs::write(data_dir.join("attachments/nested/doc.bin"), b"att-v1").unwrap();
+    let out = run_vaultwarden_backup_with_config(&runner, &make_cfg(1050), false).unwrap();
+    assert_eq!(out, "VAULTWARDEN_BACKUP=BATCH_WAITING (70s remaining)\n");
+    assert_eq!(*runner.backup_calls.lock().unwrap(), 0);
+
+    // 4. Batch expires at t=1120, push fails (simulated network outage) -> backup.sh ran ONCE,
+    //    archived=true persisted so retry reuses ciphertext without creating another archive.
+    *runner.fail_push.lock().unwrap() = true;
+    let err = run_vaultwarden_backup_with_config(&runner, &make_cfg(1120), false).unwrap_err();
+    assert!(err.to_string().contains("push-backup.sh"));
+    assert_eq!(*runner.backup_calls.lock().unwrap(), 1);
+    assert_eq!(*runner.push_calls.lock().unwrap(), 1);
+    let pending_raw = std::fs::read_to_string(state_dir.join("pending.json")).unwrap();
+    assert!(pending_raw.contains("\"archived\":true"));
+
+    // 5. Outage clears at t=1240 -> retries push ONLY (backup_calls stays 1), publishes cleanly.
+    *runner.fail_push.lock().unwrap() = false;
+    let out = run_vaultwarden_backup_with_config(&runner, &make_cfg(1240), false).unwrap();
+    assert_eq!(out, "VAULTWARDEN_BACKUP=PUBLISHED\n");
+    assert_eq!(*runner.backup_calls.lock().unwrap(), 1);
+    assert_eq!(*runner.push_calls.lock().unwrap(), 2);
+    assert!(!state_dir.join("pending.json").exists());
+
+    // 6. Missed-event recovery + concurrent modification during upload:
+    //    DB changed while watcher was down, detected at t=2000, published at t=2120 while
+    //    another write happens during push -> follow-up edit is queued, never lost.
+    std::fs::write(data_dir.join("db.sqlite3"), b"db-missed-while-down").unwrap();
+    let out = run_vaultwarden_backup_with_config(&runner, &make_cfg(2000), false).unwrap();
+    assert_eq!(out, "VAULTWARDEN_BACKUP=BATCH_WAITING (120s remaining)\n");
+    *runner.mutate_on_push.lock().unwrap() = Some(data_dir.join("db.sqlite3"));
+    let out = run_vaultwarden_backup_with_config(&runner, &make_cfg(2120), false).unwrap();
+    assert_eq!(out, "VAULTWARDEN_BACKUP=PUBLISHED_AND_QUEUED\n");
+    assert!(state_dir.join("pending.json").exists());
+    let queued_raw = std::fs::read_to_string(state_dir.join("pending.json")).unwrap();
+    assert!(queued_raw.contains("\"archived\":false"));
+    let out = run_vaultwarden_backup_with_config(&runner, &make_cfg(2240), false).unwrap();
+    assert_eq!(out, "VAULTWARDEN_BACKUP=PUBLISHED\n");
+    assert!(!state_dir.join("pending.json").exists());
+
+    // 7. Concurrent invocation while watcher.lock is held returns LOCKED_BUSY cleanly.
+    let _held = FileLockGuard::try_acquire(&state_dir.join("watcher.lock")).unwrap();
+    let out = run_vaultwarden_backup_with_config(&runner, &make_cfg(2300), false).unwrap();
+    assert_eq!(out, "VAULTWARDEN_BACKUP=LOCKED_BUSY\n");
+    drop(_held);
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn startx_lifecycle_unit_contracts_decouple_boot_and_tty() {
+    let repo = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf();
+
+    let vw_path = std::fs::read_to_string(
+        repo.join("desired/host/zenbook/vaultwarden/vaultwarden-backup.path"),
+    )
+    .unwrap();
+    assert!(
+        vw_path.contains("Wants=vaultwarden-backup-check.timer"),
+        "vaultwarden-backup.path must arm non-blocking recovery timer"
+    );
+    assert!(
+        !vw_path
+            .lines()
+            .any(|l| l.trim_start().starts_with("Wants=") && l.contains("vaultwarden-backup.service")),
+        "vaultwarden-backup.path must not unconditionally start vaultwarden-backup.service"
+    );
+    assert!(
+        !vw_path.contains("WantedBy=multi-user.target"),
+        "vaultwarden-backup.path must activate in startx phase, not boot/multi-user.target"
+    );
+    assert!(vw_path.contains("PathModified=/home/asyraf/projects/infrastructure/vaultwarden/data/db.sqlite3"));
+    assert!(vw_path.contains("PathModified=/home/asyraf/projects/infrastructure/vaultwarden/data/db.sqlite3-wal"));
+    assert!(vw_path.contains("PathChanged=/home/asyraf/projects/infrastructure/vaultwarden/data/attachments"));
+
+    let vw_timer = std::fs::read_to_string(
+        repo.join("desired/host/zenbook/vaultwarden/vaultwarden-backup-check.timer"),
+    )
+    .unwrap();
+    assert!(vw_timer.contains("PartOf=vaultwarden-backup.path"));
+    assert!(vw_timer.contains("OnActiveSec=120s"));
+    assert!(vw_timer.contains("OnUnitInactiveSec=120s"));
+
+    let media_svc = std::fs::read_to_string(
+        repo.join("desired/host/zenbook/audio/blueprint-media.service"),
+    )
+    .unwrap();
+    assert!(!media_svc.contains("WantedBy=default.target"));
+    assert!(media_svc.contains("PartOf=graphical-session.target"));
+
+    let drive_timer = std::fs::read_to_string(
+        repo.join("desired/host/zenbook/systemd/user/drive-sync.timer"),
+    )
+    .unwrap();
+    assert!(!drive_timer.contains("WantedBy=timers.target"));
+
+    let sys_enabled = std::fs::read_to_string(
+        repo.join("desired/host/zenbook/maintenance/system-enabled-units.json"),
+    )
+    .unwrap();
+    for forbidden in ["vaultwarden-backup.path", "docker.service", "tailscaled.service"] {
+        assert!(
+            !sys_enabled.contains(forbidden),
+            "system-enabled-units.json must not enable {forbidden} at boot"
+        );
+    }
+
+    let user_enabled = std::fs::read_to_string(
+        repo.join("desired/host/zenbook/maintenance/user-enabled-units.json"),
+    )
+    .unwrap();
+    assert!(
+        !user_enabled.contains("blueprint-media.service"),
+        "user-enabled-units.json must not enable blueprint-media.service in TTY default.target"
+    );
+
+    // Root systemd services run with HOME unset; switch config must fall back cleanly to defaults.
+    struct NoHomeFs;
+    impl blueprint_ports::FileSystem for NoHomeFs {
+        fn read_to_string(&self, _path: &std::path::Path) -> blueprint_domain::DomainResult<String> {
+            Err(blueprint_domain::DomainError::NotFound("unused".into()))
+        }
+        fn write_string(&self, _path: &std::path::Path, _content: &str) -> blueprint_domain::DomainResult<()> {
+            Ok(())
+        }
+        fn exists(&self, _path: &std::path::Path) -> bool {
+            false
+        }
+        fn home_dir(&self) -> Option<std::path::PathBuf> {
+            None
+        }
+    }
+    let sw = blueprint_adapters::native::switch::FileSwitchConfigAdapter::new(NoHomeFs);
+    assert!(blueprint_ports::SwitchConfigPort::load_modes(&sw).unwrap().is_empty());
+}

@@ -547,15 +547,52 @@ pub fn run_kbd_osd_watch(args: &[String]) -> DomainResult<String> {
 }
 
 pub fn run_openbox_session_start() -> DomainResult<i32> {
-    let exe = env::current_exe().unwrap_or_else(|_| PathBuf::from("blueprint"));
+    let exe = super::posix::stable_blueprint_exe();
     let _ = Command::new(&exe).args(["ds", "on"]).status();
+    // Start Vaultwarden + Tailscale + non-blocking backup path watcher only in the startx phase
+    // (never at boot/TTY), without blocking Openbox session startup.
+    let _ = Command::new("sudo")
+        .args([
+            "-n",
+            "systemctl",
+            "start",
+            "--no-block",
+            "tailscaled.service",
+            "docker.service",
+            "vaultwarden-backup.path",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
     let status = Command::new("/usr/bin/openbox-session")
         .status()
         .map_err(|e| DomainError::Io(format!("openbox-session failed: {e}")))?;
-    // Stop Dunst cleanly before xinit terminates Xorg (preventing XIOError exit=1)
-    // and clear DISPLAY/XAUTHORITY so headless daemons do not see stale X11 env.
+    // Stop graphical/session services cleanly before xinit terminates Xorg so TTY stays clean:
+    // Dunst, PC AI (media + camera + copilot/lock/oled), HP sync (kdeconnectd without altering
+    // Copilot+H mask), GDrive sync (ds off), and Vaultwarden stack (watcher + docker + tailscale).
+    let _ = Command::new(&exe)
+        .args(["zenbook-camera", "stop"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
     let _ = Command::new("systemctl")
-        .args(["--user", "stop", "dunst.service"])
+        .args([
+            "--user",
+            "stop",
+            "dunst.service",
+            "blueprint-media.service",
+            "blueprint-copilot.service",
+            "blueprint-lock.service",
+            "blueprint-oled-shift.service",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let _ = Command::new("pkill")
+        .args(["-u", &super::posix::current_uid().to_string(), "-x", "kdeconnectd"])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -567,6 +604,23 @@ pub fn run_openbox_session_start() -> DomainResult<i32> {
         .stderr(Stdio::null())
         .status();
     let _ = Command::new(&exe).args(["ds", "off"]).status();
+    let _ = Command::new("sudo")
+        .args([
+            "-n",
+            "systemctl",
+            "stop",
+            "--no-block",
+            "vaultwarden-backup.path",
+            "vaultwarden-backup-check.timer",
+            "vaultwarden-backup.service",
+            "docker.service",
+            "docker.socket",
+            "tailscaled.service",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
     Ok(status.code().unwrap_or(0))
 }
 
