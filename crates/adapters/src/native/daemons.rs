@@ -541,6 +541,20 @@ pub fn run_openbox_session_start() -> DomainResult<i32> {
     let status = Command::new("/usr/bin/openbox-session")
         .status()
         .map_err(|e| DomainError::Io(format!("openbox-session failed: {e}")))?;
+    // Stop Dunst cleanly before xinit terminates Xorg (preventing XIOError exit=1)
+    // and clear DISPLAY/XAUTHORITY so headless daemons do not see stale X11 env.
+    let _ = Command::new("systemctl")
+        .args(["--user", "stop", "dunst.service"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let _ = Command::new("systemctl")
+        .args(["--user", "unset-environment", "DISPLAY", "XAUTHORITY"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
     let _ = Command::new(&exe).args(["ds", "off"]).status();
     Ok(status.code().unwrap_or(0))
 }
