@@ -1,5 +1,88 @@
 use crate::{DomainError, DomainResult};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct InfoPcOptions {
+    pub help: bool,
+    pub features: bool,
+    pub full: bool,
+    pub json: bool,
+    pub open: bool,
+}
+
+pub fn parse_info_pc_args(args: &[String]) -> DomainResult<InfoPcOptions> {
+    let mut opts = InfoPcOptions::default();
+    for arg in args {
+        match arg.as_str() {
+            "-h" | "--help" | "help" => {
+                opts.help = true;
+                return Ok(opts);
+            }
+            "--features" => opts.features = true,
+            "--full" => opts.full = true,
+            "--json" => opts.json = true,
+            "--open" => opts.open = true,
+            other => {
+                return Err(DomainError::InvalidArgument(format!(
+                    "info pc: opsi tidak dikenal `{other}` (gunakan `--features`, `--full`, `--json`, atau `--open`)"
+                )));
+            }
+        }
+    }
+    Ok(opts)
+}
+
+/// Formats `path` using a leading `~` when inside `home` (never `file:///home/...`).
+pub fn tilde_path(path: &str, home: &str) -> String {
+    let home_trimmed = home.trim_end_matches('/');
+    if home_trimmed.is_empty() {
+        return path.to_string();
+    }
+    if path == home_trimmed {
+        "~".to_string()
+    } else if let Some(rest) = path.strip_prefix(home_trimmed) {
+        if rest.starts_with('/') {
+            format!("~{rest}")
+        } else {
+            path.to_string()
+        }
+    } else {
+        path.to_string()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CleanPcMode {
+    Help,
+    Preview,
+    Interactive,
+    Apply,
+}
+
+pub fn parse_clean_pc_args(args: &[String]) -> DomainResult<CleanPcMode> {
+    let mut saw_preview = false;
+    let mut saw_apply = false;
+    for arg in args {
+        match arg.as_str() {
+            "-h" | "--help" | "help" => return Ok(CleanPcMode::Help),
+            "--preview" | "--dry-run" => saw_preview = true,
+            "--yes" | "-y" | "--apply" => saw_apply = true,
+            other => {
+                return Err(DomainError::InvalidArgument(format!(
+                    "clean pc: opsi tidak dikenal `{other}` (gunakan `--preview`, `--yes`, atau tanpa argumen untuk konfirmasi interaktif)"
+                )));
+            }
+        }
+    }
+    match (saw_preview, saw_apply) {
+        (true, true) => Err(DomainError::InvalidArgument(
+            "clean pc: tidak bisa menggabungkan `--preview` dan `--yes`".into(),
+        )),
+        (true, false) => Ok(CleanPcMode::Preview),
+        (false, true) => Ok(CleanPcMode::Apply),
+        (false, false) => Ok(CleanPcMode::Interactive),
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MaintenanceRoute {
     Help(&'static str),
@@ -25,7 +108,7 @@ pub fn parse_maintenance_args(command: &str, args: &[String]) -> DomainResult<Ma
         "info" => match args.first().map(String::as_str) {
             Some("pc") => Ok(MaintenanceRoute::InfoPc(args[1..].to_vec())),
             Some("-h" | "--help" | "help") => {
-                Ok(MaintenanceRoute::Help("Usage: info pc [--full | --open]\nDetails: info-pc --help\n"))
+                Ok(MaintenanceRoute::Help("Usage: info pc [--features | --full | --json | --open]\nDetails: info-pc --help\n"))
             }
             _ => Err(DomainError::InvalidArgument("Usage: info pc [options]".into())),
         },
@@ -34,7 +117,7 @@ pub fn parse_maintenance_args(command: &str, args: &[String]) -> DomainResult<Ma
             None => Ok(MaintenanceRoute::CleanPc(vec!["--preview".to_string()])),
             Some("pc" | "system") => Ok(MaintenanceRoute::CleanPc(args[1..].to_vec())),
             Some("-h" | "--help" | "help") => {
-                Ok(MaintenanceRoute::Help("Usage: clean pc [--preview | --apply]\nDetails: clean-pc --help\n"))
+                Ok(MaintenanceRoute::Help("Usage: clean pc [--preview | --yes]\nDetails: clean-pc --help\n"))
             }
             _ => Err(DomainError::InvalidArgument("Usage: clean pc [options]".into())),
         },
@@ -168,19 +251,45 @@ pub fn detect_secret(path: &str, content: &str) -> Option<&'static str> {
 }
 
 /// Compare two `infopc.md` documents ignoring volatile per-second ticks
-/// (`Diperbarui`, `Uptime / Load`, `RAM Terpakai`, `Swap`) so files are rewritten
-/// only when actual machine state/config/packages/services change.
+/// (`Diperbarui`, uptime/load, battery live draw/percent, RAM/Swap, live sensors/free/wpctl)
+/// so files are rewritten only when actual machine state/config/packages/services change.
 pub fn infopc_semantically_equal(existing: &str, candidate: &str) -> bool {
     fn normalize(text: &str) -> Vec<&str> {
-        text.lines()
-            .filter(|l| {
-                !l.starts_with("> Diperbarui:")
-                    && !l.starts_with("<!-- updated:")
-                    && !l.starts_with("| Uptime / Load |")
-                    && !l.starts_with("| RAM Terpakai / Total |")
-                    && !l.starts_with("| Swap |")
-            })
-            .collect()
+        let mut out = Vec::new();
+        let mut skip_section = false;
+        for line in text.lines() {
+            if let Some(heading) = line.strip_prefix("### ") {
+                skip_section = matches!(
+                    heading.trim(),
+                    "Baterai (sysfs)"
+                        | "Memori (free -h)"
+                        | "Sensor (sensors)"
+                        | "Audio (wpctl status)"
+                );
+                out.push(line);
+                continue;
+            }
+            if line.starts_with("## ") {
+                skip_section = false;
+            }
+            if skip_section {
+                continue;
+            }
+            if line.starts_with("> Diperbarui:")
+                || line.starts_with("<!-- updated:")
+                || line.starts_with("| Uptime / Load |")
+                || line.starts_with("| Lama Menyala / Load |")
+                || line.starts_with("| Baterai |")
+                || line.starts_with("| Perkiraan Durasi |")
+                || line.starts_with("| RAM Terpakai / Total |")
+                || line.starts_with("| RAM |")
+                || line.starts_with("| Swap |")
+            {
+                continue;
+            }
+            out.push(line);
+        }
+        out
     }
     normalize(existing) == normalize(candidate)
 }
