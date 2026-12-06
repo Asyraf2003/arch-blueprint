@@ -102,9 +102,8 @@ The immediate project mission is to turn the current working Arch installation i
 
 Borrow these ideas when a boundary actually benefits from them:
 
-- stable/current/experiment/previous-GREEN states;
+- stable/experiment adapter states;
 - explicit promotion of a tested experiment;
-- fast rollback to a known-good implementation;
 - portability across machines by separating portable intent from host-specific adapters;
 - isolation of experiments from the stable path;
 - deterministic selection of which implementation is active.
@@ -120,7 +119,7 @@ Implement the idea with the smallest native primitive that fits the boundary, fo
 - explicit materialized file;
 - bounded adapter switch.
 
-Package updates and local creativity are separate concerns. A broken experiment should be switchable back to stock or previous-GREEN without requiring the whole Arch system to stop updating.
+Package updates and local creativity are separate concerns. A broken experiment should be switchable back to stock without requiring the whole Arch system to stop updating.
 
 #### Foundation 3 — Gentoo-inspired specialization
 
@@ -152,7 +151,7 @@ stable capability / operator intent
           +-- optimized/specialized adapter
 ```
 
-The center should not depend on one experimental implementation. If an edge breaks, the system should be able to select a previous-GREEN or stock adapter where the boundary permits it.
+The center should not depend on one experimental implementation. If an edge breaks, the system should be able to select a stock adapter where the boundary permits it.
 
 Do not add switches to stable one-path configuration merely for architectural aesthetics.
 
@@ -163,8 +162,7 @@ Git is the history and collaboration mechanism for operator-authored canonical s
 - use Git history instead of manual `version-1/version-2/final2` archives;
 - use a separate experimental branch/ref only when a real parallel experiment needs one;
 - promotion means the chosen state becomes canonical intent;
-- historical rollback means selecting/reverting to a known-good Git state;
-- deployment rollback remains a separate short-term safety mechanism for a failed live apply.
+- reverting canonical state means checking out or reverting in Git history (separate cutover-rollback or two-slot generation machinery is intentionally retired).
 
 Git history is not a reason to symlink every live file into a repository. Live representation remains boundary-specific and follows the explicit materialization policy.
 
@@ -424,7 +422,6 @@ For each concrete boundary, reason from:
 - state complexity;
 - recovery cost;
 - reproducibility value;
-- rollback value;
 - reconciliation burden;
 - hardware specificity;
 - experiment frequency;
@@ -449,23 +446,23 @@ For one decision-bearing boundary at a time:
 3. **Candidate implementation models**
    Consider only candidates justified by that boundary:
    - preserve the stock Arch-native path;
-   - add a bounded Nix-inspired switch/variant semantic using ordinary Git/Linux primitives when experimentation, portability, or quick rollback has concrete value;
+   - add a bounded Nix-inspired switch/variant semantic using ordinary Git/Linux primitives when experimentation or portability has concrete value;
    - add a bounded Gentoo-inspired specialization adapter when tuning, patching, build options, or hardware/workload optimization has concrete value;
    - preserve intentional local/generated/secret state outside canonical desired ownership when that is the correct native boundary.
 
 4. **Decision gate**
    Prefer the least permanent machinery that satisfies the proven need.
    - Arch remains the actual base and native lifecycle owner.
-   - Nix-inspired means generation/switch/rollback/portability semantics, not a requirement to install or adopt Nix tooling.
+   - Nix-inspired means switch/portability semantics, not a requirement to install or adopt Nix tooling.
    - Gentoo-inspired means bounded specialization, not a requirement to install Gentoo or source-build the whole system.
-   - Keep stock/previous-GREEN fallback where a replaceable experimental or specialized adapter justifies it.
+   - Keep stock fallback where a replaceable experimental or specialized adapter justifies it.
    - Do not invent an experimental/specialization layer for a stable single-path boundary merely because the pattern exists.
 
 5. **Cross-boundary coherence check**
    Before accepting a boundary decision, check whether it:
    - duplicates ownership;
    - creates bidirectional reconciliation;
-   - weakens rollback or recovery;
+   - weakens clean reconstruction;
    - introduces hidden coupling;
    - converts stable local state into unnecessary abstraction;
    - creates a system-wide concern from a local problem.
@@ -478,7 +475,6 @@ For one decision-bearing boundary at a time:
    - decision and owner;
    - rationale;
    - preserved GREEN;
-   - rollback expectation;
    - proof required before any later implementation.
 
 7. **Planning progression**
@@ -518,17 +514,17 @@ During ARCHITECTURE PLANNING, do not:
 Mutation becomes eligible only after:
 1. the relevant boundary decision is explicit;
 2. the operator approves the implementation direction;
-3. rollback/proof requirements are known.
+3. proof requirements are known.
 
 Existing GREEN remains a contract throughout planning.
 
 ### Phase exit
 
-Architecture Planning ends only when the operator has an evidence-backed target ownership model and an ordered implementation plan with rollback/proof gates.
+Architecture Planning ends only when the operator has an evidence-backed target ownership model and an ordered implementation plan with proof gates.
 
 Implementation must not begin merely because one boundary has an obvious-looking solution.
 
-When a phase exit is satisfied, record the transition in `CURRENT_STATE.md`. Live implementation remains gated per slice: ownership, candidate validation, rollback/recovery, preflight, bounded apply, live proof, failure handling, and checkpoint requirements must be explicit before mutation.
+When a phase exit is satisfied, record the transition in `CURRENT_STATE.md`. Live implementation remains gated per slice: ownership, candidate validation, preflight, bounded apply, live proof, failure handling, and checkpoint requirements must be explicit before mutation.
 
 Architecture is a result of evidence and operator decisions, not distro ideology.
 
@@ -573,7 +569,7 @@ A future agent should be able to read the current handoff quickly enough to iden
 - Arch is the actual base for Personal Arch v2.
 - The first major success criterion is faithful clean reconstruction of the current Arch machine to GREEN from explicit repository intent plus explicitly classified recovery inputs.
 - Nix-inspired and Gentoo-inspired are conceptual patterns only unless the operator later explicitly requests an actual tool for a concrete need.
-- Nix-inspired semantics cover portability, stable/current/experiment/previous-GREEN selection, promotion, and rollback using the simplest appropriate Git/Linux primitive.
+- Nix-inspired semantics cover portability, stable/experiment selection, and promotion using the simplest appropriate Git/Linux primitive (dedicated rollback/generation-slot machinery is retired).
 - Gentoo-inspired semantics cover bounded optimization/specialization using flags, wrappers, patches, PKGBUILD/build options, or source-level tuning where evidence justifies it.
 - Hexagonal switching is used only at boundaries that genuinely benefit from replaceable stock/experimental/optimized adapters.
 - `pacman -Syu` remains the normal package-update path; local experiments should not unnecessarily freeze the base lifecycle.
