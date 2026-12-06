@@ -1,18 +1,24 @@
-/* Native Rust sticky emoji grid: pure black OLED panel, old dark square tiles, search above. */
+/* Native Rust sticky emoji grid: pure OLED black (#000000) everywhere, white border only on selected tile. */
 @theme "default"
 * {
     font: "Noto Sans 12";
     background: #000000;
-    foreground: #e9edf5;
+    foreground: #ffffff;
     normal-background: #000000;
-    normal-foreground: #e9edf5;
-    alternate-normal-background: #242832;
-    alternate-normal-foreground: #e9edf5;
-    selected-normal-background: #465978;
+    normal-foreground: #ffffff;
+    alternate-normal-background: #000000;
+    alternate-normal-foreground: #ffffff;
+    selected-normal-background: #000000;
     selected-normal-foreground: #ffffff;
+    active-background: #000000;
+    active-foreground: #ffffff;
+    alternate-active-background: #000000;
+    alternate-active-foreground: #ffffff;
+    selected-active-background: #000000;
+    selected-active-foreground: #ffffff;
     background-color: #000000;
-    text-color: #e9edf5;
-    border-color: #343b49;
+    text-color: #ffffff;
+    border-color: #262626;
     separatorcolor: #000000;
 }
 window {
@@ -23,6 +29,7 @@ window {
     width: 672px;
     padding: 18px;
     border: 1px;
+    border-color: #262626;
     border-radius: 12px;
     background-color: #000000;
 }
@@ -37,20 +44,25 @@ inputbar {
     padding: 12px 14px;
     spacing: 0px;
     border: 1px;
-    border-color: #343b49;
+    border-color: #262626;
     border-radius: 8px;
-    background-color: #171b23;
-    text-color: #e9edf5;
+    background-color: #000000;
+    text-color: #ffffff;
 }
-prompt { padding: 0px; vertical-align: 0.5; background-color: transparent; text-color: #aab7cf; }
+prompt {
+    padding: 0px;
+    vertical-align: 0.5;
+    background-color: #000000;
+    text-color: #ffffff;
+}
 entry {
     padding: 0px;
     vertical-align: 0.5;
     placeholder: "Cari emoji...";
-    placeholder-color: #8e9aaf;
+    placeholder-color: #666666;
     cursor-width: 1px;
-    background-color: transparent;
-    text-color: #e9edf5;
+    background-color: #000000;
+    text-color: #ffffff;
 }
 listview {
     expand: true;
@@ -71,27 +83,65 @@ listview {
 element {
     font: "Noto Sans 22";
     children: [ element-text ];
-    padding: 11px 4px;
-    border: 0px;
-    border-radius: 7px;
-    background-color: #242832;
-    text-color: #e9edf5;
+    /* 2px border on all states prevents hover/selection layout jitter; only selected turns white. */
+    padding: 9px 4px;
+    border: 2px;
+    border-color: #000000;
+    border-radius: 8px;
+    background-color: #000000;
+    text-color: #ffffff;
 }
-element normal.normal { background-color: #242832; text-color: #e9edf5; }
-element alternate.normal { background-color: #242832; text-color: #e9edf5; }
-element selected.normal { background-color: #465978; text-color: #ffffff; }
-/* Top "Sering Dipakai / Fav" section: subtle dark slate accent, identical geometry. */
-element normal.active { background-color: #1c2536; text-color: #e9edf5; }
-element alternate.active { background-color: #1c2536; text-color: #e9edf5; }
-element selected.active { background-color: #465978; text-color: #ffffff; }
+element normal.normal {
+    background-color: #000000;
+    border-color: #000000;
+    text-color: #ffffff;
+}
+element alternate.normal {
+    background-color: #000000;
+    border-color: #000000;
+    text-color: #ffffff;
+}
+element selected.normal {
+    background-color: #000000;
+    border-color: #ffffff;
+    text-color: #ffffff;
+}
+/* Top "Sering Dipakai / Fav" section: pure black, white border only when selected. */
+element normal.active {
+    background-color: #000000;
+    border-color: #000000;
+    text-color: #ffffff;
+}
+element alternate.active {
+    background-color: #000000;
+    border-color: #000000;
+    text-color: #ffffff;
+}
+element selected.active {
+    background-color: #000000;
+    border-color: #ffffff;
+    text-color: #ffffff;
+}
 /* Invisible row-alignment fillers between Fav and full Catalog. */
-element normal.urgent { background-color: #000000; text-color: #000000; }
-element alternate.urgent { background-color: #000000; text-color: #000000; }
-element selected.urgent { background-color: #000000; text-color: #000000; }
+element normal.urgent {
+    background-color: #000000;
+    border-color: #000000;
+    text-color: #000000;
+}
+element alternate.urgent {
+    background-color: #000000;
+    border-color: #000000;
+    text-color: #000000;
+}
+element selected.urgent {
+    background-color: #000000;
+    border-color: #000000;
+    text-color: #000000;
+}
 element-text {
     font: "Noto Sans 22";
     horizontal-align: 0.5;
     vertical-align: 0.5;
     background-color: transparent;
-    text-color: #e9edf5;
+    text-color: inherit;
 }
