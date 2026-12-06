@@ -345,15 +345,19 @@ pub fn run_copilot_mode_watch(args: &[String]) -> DomainResult<String> {
 
     let keys = X11CopilotHandle::open()?;
     let mut mapping_dirty = !keys.repair_mapping()?;
-    let exe = env::current_exe().unwrap_or_else(|_| PathBuf::from("blueprint"));
+    let exe = super::posix::stable_blueprint_exe();
     let (tx, rx) = mpsc::sync_channel::<&'static str>(8);
 
     let worker_exe = exe.clone();
     thread::spawn(move || {
         while let Ok(job) = rx.recv() {
             if job == "launcher" {
-                let _ = Command::new("alacritty")
-                    .args([
+                let exe_str = super::posix::stable_blueprint_exe()
+                    .to_string_lossy()
+                    .into_owned();
+                match super::posix::spawn_detached_child(
+                    "alacritty",
+                    &[
                         "--class",
                         "Alacritty,blueprint-ai-launcher",
                         "--title",
@@ -361,14 +365,21 @@ pub fn run_copilot_mode_watch(args: &[String]) -> DomainResult<String> {
                         "-o",
                         "window.startup_mode=\"Fullscreen\"",
                         "-e",
-                        &worker_exe.to_string_lossy(),
+                        &exe_str,
                         "ai-launcher",
-                    ])
-                    .stdin(Stdio::null())
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .spawn();
-                println!("AI_PICKER=STARTED");
+                    ],
+                    &[],
+                ) {
+                    Ok(mut child) => {
+                        thread::spawn(move || {
+                            let _ = child.wait();
+                        });
+                        println!("AI_PICKER=STARTED");
+                    }
+                    Err(err) => {
+                        eprintln!("AI_PICKER=FAIL {err}");
+                    }
+                }
             } else {
                 let mode_now = Command::new(&worker_exe)
                     .args(["pc", "status"])
