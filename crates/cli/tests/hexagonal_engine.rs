@@ -1680,6 +1680,11 @@ fn info_pc_renders_helpme_style_rich_raw_data_with_tilde_paths_and_no_info_folde
     assert!(out.contains("AUDIO (WPCTL STATUS)"));
     assert!(out.contains("SENSOR (SENSORS)"));
     assert!(out.contains("0 update (database lokal terakhir)"));
+    assert!(out.contains("BLUEPRINT (GIT)"));
+    assert!(!out.contains("PREVIOUS-GREEN"));
+    // Rollback/recovery feature removed per operator directive.
+    assert!(DomainId::parse("recovery").is_none());
+    assert!(DomainId::parse("rollback").is_none());
     // Tilde paths only, no INFO_FOLDER, no file:// URLs.
     assert!(out.contains("~/documents/infopc.md (UPDATED)"));
     assert!(out.contains("~/.os-logs/today.log"));
