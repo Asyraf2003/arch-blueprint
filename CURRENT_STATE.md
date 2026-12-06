@@ -1,6 +1,19 @@
 # CURRENT_STATE — Personal Arch v2
 
-## Active checkpoint — 6 December 2026 (Camera AI Blur/Framing/Eye Contact & `helpme` ACCEPTED, DeepFilterNet3 ANC & Pure-Rust Desktop Tools deployed — Remaining Media Acceptance OPEN)
+## Active checkpoint — 6 December 2026 (Interactive `clean pc`, Rich `helpme`-Style `info pc`, Pure-OLED F8 Emoji Picker, and Rollback/Two-Slot Recovery Retired — Remaining Media Acceptance OPEN)
+
+DECISION (6 December 2026): operator directed four UX & simplification deliveries:
+1. **Interactive `clean pc`** (`crates/domain/src/maintenance.rs`, `crates/adapters/src/native/{maintenance,posix}.rs`): bare `clean pc` previews disposable caches, old `~/.os-logs`, `paccache -dk2`, and `journalctl --disk-usage`, then renders an inline raw-terminal arrow-key menu (`OK, bersihkan sekarang` / `Cancel`) directly below without clearing scrollback (`--preview` & `--yes` non-interactive flags preserved; fixed `read_tui_key` to use unbuffered POSIX `read(0)` so `poll(0)` stays in sync with CSI/SS3 arrows).
+2. **Rich `helpme`-style `info pc` with `~/` paths & no `INFO_FOLDER`** (`crates/domain/src/maintenance.rs`, `crates/adapters/src/native/maintenance.rs`, `crates/cli/src/main.rs`): restored complete raw hardware/system probes (`lscpu`, `free -h`, `lsblk`, `df -hT`, `lspci`, `lsusb`, `nmcli`/`ip`, `wpctl status`, `sensors`, battery sysfs Wh/design/health/duration, `pacman -Qu`, `systemctl --failed`, `--features`, `--full`, `--json`, `--open`), formatted in `helpme`'s aligned `Label → Value` layout; retains `~/documents/infopc.md` sync without `INFO_FOLDER`, and formats paths with `~/` (no `file:///home/...`) in terminal, `infopc.md`, and `blueprint logs`.
+3. **Pure-OLED F8 Emoji Picker (`emoji-grid.rasi`)** (`desired/host/zenbook/desktop/rofi/emoji-grid.rasi`, symlinked at `~/.config/rofi/emoji-grid.rasi`): pure `#000000` background across window, search input, and all emoji tiles; hovered/selected tile keeps `#000000` background with a jitter-free `2px` `#ffffff` white border only.
+4. **Rollback & two-slot generation recovery permanently removed**: operator confirmed never using rollback/two-slot generation features and directed full removal across code, docs, and live OS while preserving real backups (Vaultwarden/Domain 4, MYPC Drive sync, Secure Boot/LUKS, guest) and internal runtime error guards (CPU/Wi-Fi):
+   - Removed `blueprint rollback`, `cutover-backup.tsv` generation, and `recovery` (`CURRENT`/`PREVIOUS-GREEN`) CLI/domain/port/adapter code (`crates/cli/src/{cutover,main}.rs`, `crates/domain/src/{machine,maintenance}.rs`, `crates/ports/src/ops.rs`, `crates/app/src/ops_services.rs`, `crates/adapters/src/native/{ops,system_ops,maintenance}.rs`).
+   - Deleted `docs/74-ext4-recovery.md` and updated `README.md`, `AGENTS.md`, `PROJECT_DOCTRINE.md`, `docs/{21,29,60,75,76}-*.md`, and `desired/` READMEs.
+   - Cleaned live rollback/pre-deploy artifacts in `~/.local/state/arch-blueprint/` (`cutover-backup.tsv`, `recovery*`, old Nov pre-deploy backup dirs) and `/var/lib/arch-blueprint/` (`hostname-before-*`, `recovery-20261108`, `vaultwarden-*-before*`), preserving Vaultwarden, Secure Boot/LUKS, guest, and active runtime state.
+
+---
+
+## Previous checkpoint — 6 December 2026 (Camera AI Blur/Framing/Eye Contact & `helpme` ACCEPTED, DeepFilterNet3 ANC & Pure-Rust Desktop Tools deployed — Remaining Media Acceptance OPEN)
 
 DECISION (5 December 2026): operator directed full pure-Rust management of
 camera, microphone, and audio (`docs/79-rust-smart-media-architecture.md`),
