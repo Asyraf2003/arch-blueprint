@@ -119,14 +119,8 @@ readiness as MANUAL/on-demand, never ON screen observation.
    Operator testing is active from19October; explain one step at a time and
    append helpme only after acceptance, with existing sections retained.
 
-Cancel a running command with Escape/Ctrl+C as applicable. File rollback requires
-no active OCR invocation; compare installed hashes with the deployed candidate,
-remove only the matching new ocr file and restore backed-up pc-health, then
-refresh the full CLI receipt. Refuse changed files. For detector assets use `python3 -B reconcile.py rollback BACKUP`: it checks
-active receipt, deployed hashes, backup hashes and previous receipt before mutation;
-changed files are refused. Update rollback restores previous management receipt.
-No input image, user
-clipboard/history, audio/network setting or document needs restoring. Packages
+Cancel a running command with Escape/Ctrl+C as applicable. No input image, user
+clipboard/history, audio/network setting or document is modified by OCR. Packages
 remain normal pacman-owned and should be removed only if no longer needed.
 
 ## Proof
