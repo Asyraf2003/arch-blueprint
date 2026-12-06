@@ -10,7 +10,9 @@ use blueprint_domain::security::{is_howdy_disabled, ProtectedApp};
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{CommandRunner, FileSystem, SecurityPort, SecuritySnapshot};
 
-use super::posix::{read_masked_password, sha256_hex};
+use super::posix::{
+    read_masked_password, sha256_hex, spawn_scoped_detached, stable_blueprint_exe,
+};
 
 const HOWDY_COMPARE: &str = "/usr/lib/howdy/compare.py";
 const HOWDY_CONFIG: &str = "/etc/howdy/config.ini";
@@ -128,13 +130,7 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
     }
 
     fn password_prompt_fullscreen(&self) -> DomainResult<bool> {
-        let exe = self
-            .fs
-            .home_dir()
-            .map(|h| h.join(".local/bin/blueprint"))
-            .filter(|p| p.is_file())
-            .or_else(|| env::current_exe().ok())
-            .ok_or_else(|| DomainError::Io("blueprint executable not found".into()))?;
+        let exe = stable_blueprint_exe();
         let runtime = env::var_os("XDG_RUNTIME_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("/tmp"));
@@ -149,7 +145,11 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
 
         let _ = Command::new("alacritty")
             .args([
-                "--option",
+                "--class",
+                "Alacritty,blueprint-auth",
+                "--title",
+                "blueprint-auth",
+                "-o",
                 "window.startup_mode=\"Fullscreen\"",
                 "-e",
                 &exe.to_string_lossy(),
@@ -158,6 +158,9 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
             ])
             .env("BLUEPRINT_AUTH_FILE", &token_file)
             .env("BLUEPRINT_AUTH_TOKEN", &token)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
             .status();
 
         let written = fs::read_to_string(&token_file).unwrap_or_default();
@@ -192,24 +195,9 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
     }
 
     fn launch_protected_app(&self, app: ProtectedApp) -> DomainResult<i32> {
-        let cmd = app.command();
-        if env::var("APP_LIFECYCLE_ACTIVE").is_err() {
-            let ts = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
-            let unit = format!("blueprint-app-{}-{ts}.scope", app.lifecycle_scope());
-            let mut args = vec!["--user", "--scope", "--unit", &unit, "--"];
-            args.extend_from_slice(cmd);
-            let status = Command::new("systemd-run")
-                .args(&args)
-                .env("APP_LIFECYCLE_ACTIVE", "1")
-                .status();
-            if let Ok(st) = status {
-                return Ok(st.code().unwrap_or(0));
-            }
-        }
-        self.runner.run_interactive(cmd[0], &cmd[1..])
+        let cmd: Vec<String> = app.command().iter().map(|s| (*s).to_string()).collect();
+        spawn_scoped_detached(app.lifecycle_scope(), &cmd)?;
+        Ok(0)
     }
 
     fn lock_available(&self) -> DomainResult<()> {
