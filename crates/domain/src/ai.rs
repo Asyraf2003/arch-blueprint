@@ -47,6 +47,257 @@ impl AiApp {
             Self::Traycer => "Traycer",
         }
     }
+
+    pub fn scope(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+            Self::Antigravity => "antigravity",
+            Self::Gpt => "chatgpt",
+            Self::Traycer => "traycer",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LifecycleTarget {
+    Direct(Vec<String>),
+    Scoped { scope: String, command: Vec<String> },
+}
+
+/// Sanitizes an application scope name for systemd transient scope/slice unit naming.
+pub fn sanitize_lifecycle_scope(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut prev_dash = false;
+    for ch in raw.chars() {
+        if ch.is_ascii_alphanumeric() {
+            out.push(ch.to_ascii_lowercase());
+            prev_dash = false;
+        } else if !prev_dash && !out.is_empty() {
+            out.push('-');
+            prev_dash = true;
+        }
+    }
+    while out.ends_with('-') {
+        out.pop();
+    }
+    if out.is_empty() {
+        "app".to_string()
+    } else {
+        out
+    }
+}
+
+/// Pure-Rust POSIX shell word splitter for `rofi` `{cmd}` strings passed to `app-lifecycle _drun`.
+pub fn split_shell_words(input: &str) -> DomainResult<Vec<String>> {
+    let mut words = Vec::new();
+    let mut current = String::new();
+    let mut in_token = false;
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut chars = input.chars().peekable();
+
+    while let Some(ch) = chars.next() {
+        if in_single {
+            if ch == '\'' {
+                in_single = false;
+            } else {
+                current.push(ch);
+            }
+            continue;
+        }
+        if in_double {
+            match ch {
+                '"' => in_double = false,
+                '\\' => {
+                    if let Some(&next) = chars.peek() {
+                        if matches!(next, '"' | '\\' | '$' | '`' | '\n') {
+                            let _ = chars.next();
+                            if next != '\n' {
+                                current.push(next);
+                            }
+                        } else {
+                            current.push('\\');
+                        }
+                    } else {
+                        return Err(DomainError::InvalidArgument(
+                            "app-lifecycle: trailing backslash in quoted command".into(),
+                        ));
+                    }
+                }
+                _ => current.push(ch),
+            }
+            continue;
+        }
+        match ch {
+            '\'' => {
+                in_single = true;
+                in_token = true;
+            }
+            '"' => {
+                in_double = true;
+                in_token = true;
+            }
+            '\\' => {
+                in_token = true;
+                if let Some(next) = chars.next() {
+                    if next != '\n' {
+                        current.push(next);
+                    }
+                } else {
+                    return Err(DomainError::InvalidArgument(
+                        "app-lifecycle: trailing backslash in command".into(),
+                    ));
+                }
+            }
+            c if c.is_ascii_whitespace() => {
+                if in_token {
+                    words.push(std::mem::take(&mut current));
+                    in_token = false;
+                }
+            }
+            c => {
+                current.push(c);
+                in_token = true;
+            }
+        }
+    }
+
+    if in_single || in_double {
+        return Err(DomainError::InvalidArgument(
+            "app-lifecycle: unclosed quote in command".into(),
+        ));
+    }
+    if in_token {
+        words.push(current);
+    }
+    Ok(words)
+}
+
+fn path_basename(raw: &str) -> &str {
+    raw.rsplit('/').next().unwrap_or(raw)
+}
+
+fn path_stem(raw: &str) -> &str {
+    let base = path_basename(raw);
+    match base.rsplit_once('.') {
+        Some((stem, _)) if !stem.is_empty() => stem,
+        _ => base,
+    }
+}
+
+/// Maps known desktop GUI executables to their canonical per-app systemd scope name.
+pub fn known_gui_scope(program: &str, args: &[String]) -> Option<&'static str> {
+    let head = path_basename(program);
+    match head {
+        "brave" => {
+            let _ = args;
+            Some("brave")
+        }
+        "chromium" => Some("chromium"),
+        "spotify-launcher" | "spotify" => Some("spotify"),
+        "Telegram" | "telegram-desktop" => Some("telegram"),
+        "chatgpt" | "ChatGPT" | "codex-launcher" => Some("chatgpt"),
+        "claude-desktop" => Some("claude"),
+        "Antigravity" | "antigravity" => Some("antigravity"),
+        "Traycer.AppImage" | "traycer" => Some("traycer"),
+        "AppFlowy.AppImage" | "appflowy" => Some("appflowy"),
+        "alacritty" | "Alacritty" => Some("alacritty"),
+        "thunar" | "Thunar" => Some("thunar"),
+        "obs" => Some("obs"),
+        "gimp" => Some("gimp"),
+        "pavucontrol" => Some("pavucontrol"),
+        "remmina" => Some("remmina"),
+        "xfce4-settings-manager" => Some("xfce4-settings"),
+        "xfce4-accessibility-settings" => Some("xfce4-a11y"),
+        "onboard" => Some("onboard"),
+        "kmag" => Some("kmag"),
+        _ => None,
+    }
+}
+
+/// Resolves a `rofi -show drun` command passed to `app-lifecycle _drun <cmd...>` into either
+/// a direct detached launch (e.g. `secure-launch`) or a canonical per-app systemd scope.
+pub fn resolve_drun_command(argv: &[String]) -> DomainResult<LifecycleTarget> {
+    let mut args = if argv.len() == 1
+        && argv[0]
+            .chars()
+            .any(|c| c.is_ascii_whitespace() || c == '\'' || c == '"')
+    {
+        split_shell_words(&argv[0])?
+    } else {
+        argv.to_vec()
+    };
+
+    loop {
+        if args.is_empty() {
+            return Err(DomainError::InvalidArgument(
+                "Usage: app-lifecycle _drun <command> [args...]".into(),
+            ));
+        }
+
+        // Locate the actual executable past leading `env` and `KEY=VALUE` assignments.
+        let mut idx = 0usize;
+        while idx < args.len() {
+            let head = path_basename(&args[idx]);
+            if head == "env" || (args[idx].contains('=') && !args[idx].starts_with('/')) {
+                idx += 1;
+            } else {
+                break;
+            }
+        }
+        if idx >= args.len() {
+            return Err(DomainError::InvalidArgument(
+                "Usage: app-lifecycle _drun <command> [args...]".into(),
+            ));
+        }
+
+        if idx > 0 && path_basename(&args[0]) != "env" {
+            args.insert(0, "env".to_string());
+            idx += 1;
+        }
+
+        let cmd_head = path_basename(&args[idx]);
+        let tail = &args[idx + 1..];
+
+        // Unwrap nested `app-lifecycle <scope> <cmd...>` or `app-lifecycle _drun <cmd...>`
+        // (e.g. desktop entries whose Exec already references ~/bin/app-lifecycle).
+        if cmd_head == "app-lifecycle" && tail.len() >= 2 {
+            if tail[0] == "_drun" {
+                let mut next = args[..idx].to_vec();
+                next.extend_from_slice(&tail[1..]);
+                args = next;
+                continue;
+            }
+            let scope = sanitize_lifecycle_scope(&tail[0]);
+            let mut command = args[..idx].to_vec();
+            command.extend_from_slice(&tail[1..]);
+            return Ok(LifecycleTarget::Scoped { scope, command });
+        }
+
+        // Unwrap `zenbook-shortcut _exec <cmd...>`.
+        if cmd_head == "zenbook-shortcut" && tail.len() >= 2 && tail[0] == "_exec" {
+            let mut next = args[..idx].to_vec();
+            next.extend_from_slice(&tail[1..]);
+            args = next;
+            continue;
+        }
+
+        if cmd_head == "secure-launch" && !tail.is_empty() {
+            return Ok(LifecycleTarget::Direct(args));
+        }
+
+        if tail.iter().any(|a| a == "-quit" || a == "--quit") {
+            return Ok(LifecycleTarget::Direct(args));
+        }
+
+        let scope = known_gui_scope(&args[idx], tail)
+            .map(str::to_string)
+            .unwrap_or_else(|| sanitize_lifecycle_scope(path_stem(cmd_head)));
+        return Ok(LifecycleTarget::Scoped {
+            scope,
+            command: args,
+        });
+    }
 }
 
 pub fn shortcut_label(feature: &str) -> Option<&'static str> {

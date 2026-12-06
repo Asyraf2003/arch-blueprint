@@ -3,13 +3,17 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use blueprint_domain::ai::{shortcut_label, AiApp, PcMode};
+use blueprint_domain::ai::{
+    known_gui_scope, resolve_drun_command, shortcut_label, AiApp, LifecycleTarget, PcMode,
+};
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{AiPort, CommandRunner, FileSystem};
 
-use super::posix::run_terminal_menu;
+use super::posix::{
+    expand_tilde_path, run_terminal_menu, spawn_detached, spawn_scoped_detached,
+    stable_blueprint_exe,
+};
 
 pub struct NativeAiSystem<R: CommandRunner, F: FileSystem> {
     runner: R,
@@ -66,30 +70,8 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
     }
 
     fn spawn_scoped(scope: &str, cmd: &[String]) -> DomainResult<i32> {
-        if cmd.is_empty() {
-            return Err(DomainError::InvalidArgument(
-                "app-lifecycle: missing command".into(),
-            ));
-        }
-        let ts = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        let clean_scope: String = scope
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' })
-            .collect();
-        let unit = format!("blueprint-app-{clean_scope}-{ts}.scope");
-        let mut args = vec!["--user", "--scope", "--unit", &unit, "--"];
-        for part in cmd {
-            args.push(part.as_str());
-        }
-        let status = Command::new("systemd-run")
-            .args(&args)
-            .env("APP_LIFECYCLE_ACTIVE", "1")
-            .status()
-            .map_err(|e| DomainError::Io(format!("systemd-run failed: {e}")))?;
-        Ok(status.code().unwrap_or(0))
+        spawn_scoped_detached(scope, cmd)?;
+        Ok(0)
     }
 
     fn apply_camera_udev_rule(&self, target: &str) -> DomainResult<()> {
@@ -190,7 +172,12 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
     fn resolve_ai_app(&self, app: AiApp) -> Option<Vec<String>> {
         let home = self.fs.home_dir()?;
         match app {
-            AiApp::Claude => Self::which("claude-desktop").map(|p| vec![p.display().to_string()]),
+            AiApp::Claude => Self::which("claude-desktop")
+                .or_else(|| {
+                    let fallback = PathBuf::from("/usr/bin/claude-desktop");
+                    Self::is_executable(&fallback).then_some(fallback)
+                })
+                .map(|p| vec![p.display().to_string()]),
             AiApp::Antigravity => {
                 for candidate in [
                     home.join(".local/opt/antigravity/Antigravity"),
@@ -202,6 +189,14 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 }
                 Self::which("Antigravity")
                     .or_else(|| Self::which("antigravity"))
+                    .or_else(|| {
+                        [
+                            PathBuf::from("/usr/bin/antigravity"),
+                            PathBuf::from("/opt/Antigravity/antigravity"),
+                        ]
+                        .into_iter()
+                        .find(|p| Self::is_executable(p))
+                    })
                     .map(|p| vec![p.display().to_string()])
             }
             AiApp::Traycer => {
@@ -213,11 +208,8 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 }
             }
             AiApp::Gpt => {
-                if Path::new("/usr/bin/chatgpt").is_file() {
-                    let exe = env::current_exe()
-                        .ok()
-                        .map(|p| p.display().to_string())
-                        .unwrap_or_else(|| "blueprint".to_string());
+                if Self::is_executable(Path::new("/usr/bin/chatgpt")) {
+                    let exe = stable_blueprint_exe().display().to_string();
                     Some(vec![exe, "secure-launch".to_string(), "chatgpt".to_string()])
                 } else {
                     None
@@ -241,20 +233,40 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 app.name()
             )));
         };
-        let _ = Command::new(&cmd[0])
-            .args(&cmd[1..])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| DomainError::Io(format!("failed to launch {}: {e}", app.name())))?;
+        // Detach into a fresh POSIX session (`setsid()`) and per-app systemd scope so closing
+        // the Copilot fullscreen Alacritty (or exiting an interactive terminal) never sends
+        // SIGHUP to the launched desktop app or `secure-launch chatgpt` handoff.
+        match app {
+            AiApp::Gpt => {
+                let arg_refs: Vec<&str> = cmd[1..].iter().map(String::as_str).collect();
+                spawn_detached(&cmd[0], &arg_refs, &[])
+                    .map_err(|e| DomainError::Io(format!("failed to launch {}: {e}", app.name())))?;
+            }
+            AiApp::Claude | AiApp::Antigravity | AiApp::Traycer => {
+                spawn_scoped_detached(app.scope(), &cmd)
+                    .map_err(|e| DomainError::Io(format!("failed to launch {}: {e}", app.name())))?;
+            }
+        }
         Ok(0)
     }
 
     fn run_app_lifecycle(&self, args: &[String]) -> DomainResult<i32> {
         if args.is_empty() || matches!(args[0].as_str(), "-h" | "--help" | "help") {
-            println!("Usage: app-lifecycle <scope> <command> [args...]");
+            println!("Usage: app-lifecycle <scope> <command> [args...]\n       app-lifecycle _drun <command> [args...]");
             return Ok(0);
+        }
+        if args[0] == "_drun" {
+            match resolve_drun_command(&args[1..])? {
+                LifecycleTarget::Direct(cmd) => {
+                    let prog = expand_tilde_path(&cmd[0]);
+                    let arg_refs: Vec<&str> = cmd[1..].iter().map(String::as_str).collect();
+                    spawn_detached(&prog, &arg_refs, &[])?;
+                    return Ok(0);
+                }
+                LifecycleTarget::Scoped { scope, command } => {
+                    return Self::spawn_scoped(&scope, &command);
+                }
+            }
         }
         if args.len() < 2 {
             return Err(DomainError::InvalidArgument(
@@ -387,13 +399,32 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
     fn run_shortcut(&self, args: &[String]) -> DomainResult<String> {
         let first = args.first().map(String::as_str).unwrap_or("");
         if first == "_exec" && args.len() >= 2 {
-            let _ = Command::new(&args[1])
-                .args(&args[2..])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .map_err(|e| DomainError::Io(format!("shortcut _exec `{}` failed: {e}", args[1])))?;
+            let prog = expand_tilde_path(&args[1]);
+            let rest = &args[2..];
+            let head = Path::new(&prog)
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or(prog.as_str());
+            if head == "secure-launch" {
+                let arg_refs: Vec<&str> = rest.iter().map(String::as_str).collect();
+                spawn_detached(&prog, &arg_refs, &[]).map_err(|e| {
+                    DomainError::Io(format!("shortcut _exec `{}` failed: {e}", args[1]))
+                })?;
+                return Ok(String::new());
+            }
+            if let Some(scope) = known_gui_scope(&prog, rest) {
+                let mut full = Vec::with_capacity(args.len() - 1);
+                full.push(prog);
+                full.extend(rest.iter().cloned());
+                spawn_scoped_detached(scope, &full).map_err(|e| {
+                    DomainError::Io(format!("shortcut _exec `{}` failed: {e}", args[1]))
+                })?;
+                return Ok(String::new());
+            }
+            let arg_refs: Vec<&str> = rest.iter().map(String::as_str).collect();
+            spawn_detached(&prog, &arg_refs, &[]).map_err(|e| {
+                DomainError::Io(format!("shortcut _exec `{}` failed: {e}", args[1]))
+            })?;
             return Ok(String::new());
         }
         if first == "_super" {
