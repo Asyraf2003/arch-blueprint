@@ -10,6 +10,11 @@ DECISION (6 December 2026): operator directed four UX & simplification deliverie
    - Removed `blueprint rollback`, `cutover-backup.tsv` generation, and `recovery` (`CURRENT`/`PREVIOUS-GREEN`) CLI/domain/port/adapter code (`crates/cli/src/{cutover,main}.rs`, `crates/domain/src/{machine,maintenance}.rs`, `crates/ports/src/ops.rs`, `crates/app/src/ops_services.rs`, `crates/adapters/src/native/{ops,system_ops,maintenance}.rs`).
    - Deleted `docs/74-ext4-recovery.md` and updated `README.md`, `AGENTS.md`, `PROJECT_DOCTRINE.md`, `docs/{21,29,60,75,76}-*.md`, and `desired/` READMEs.
    - Cleaned live rollback/pre-deploy artifacts in `~/.local/state/arch-blueprint/` (`cutover-backup.tsv`, `recovery*`, old Nov pre-deploy backup dirs) and `/var/lib/arch-blueprint/` (`hostname-before-*`, `recovery-20261108`, `vaultwarden-*-before*`), preserving Vaultwarden, Secure Boot/LUKS, guest, and active runtime state.
+5. **Detached Copilot AI Picker, Rofi `_drun`, `zenbook-shortcut _exec`, and `secure-launch` fix** (`crates/domain/src/ai.rs`, `crates/adapters/src/native/{posix,ai,daemons,security}.rs`, `crates/cli/tests/hexagonal_engine.rs`):
+   - Fixed PTY `SIGHUP` kill when launching Claude Desktop, Antigravity Desktop, ChatGPT (`secure-launch chatgpt`), or Traycer from Copilot's fullscreen Alacritty (`ai-launcher`) or an interactive Alacritty shell by detaching launches into a new POSIX session (`setsid()`) and isolated `systemd --user` per-app scopes (`--collect --slice=app-blueprint-<scope>.slice`, unique `<ts>-<pid>-<seq>` units).
+   - Restored `app-lifecycle _drun` shell-word parsing, nested `app-lifecycle` unwrapping (for `com.anthropic.Claude.desktop` / `traycer.desktop`), and known GUI scope routing (`claude`, `chatgpt`, `antigravity`, `alacritty`, etc.) for Rofi (`Super+Space`).
+   - Hardened `copilot-mode-watch` to resolve stable `~/.local/bin/blueprint` and reap Alacritty picker children (zero `<defunct>` zombies), and restored `--class Alacritty,blueprint-auth --title blueprint-auth` on `secure-launch` password prompts.
+   - Verified `cargo clippy --workspace --all-targets -- -D warnings` (0 warnings), `cargo test --workspace` (31/31 PASS), `CUTOVER_VERIFY=PASS (64/64)`, `COPILOT_KEYS=VERIFIED`, live PTY teardown survival into `app-blueprint-claude.slice`, and 0 failed app scopes.
 
 ---
 
