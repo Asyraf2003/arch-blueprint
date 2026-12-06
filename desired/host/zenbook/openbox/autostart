@@ -1,4 +1,11 @@
 dbus-update-activation-environment --systemd --all
+# BEGIN arch-blueprint Dunst systemd ownership
+# Clear any stale failed state and let systemd own dunst before portal/shared startup.
+systemctl --user reset-failed dunst.service >/dev/null 2>&1 || true
+if ! pgrep -u "$USER" -x dunst >/dev/null; then
+  systemctl --user start dunst.service >/dev/null 2>&1 || true
+fi
+# END arch-blueprint Dunst systemd ownership
 # BEGIN arch-blueprint OLED pixel shift
 # Panel protection belongs to both PC modes and starts only after X11 is ready.
 if [ -x "$HOME/bin/oled" ]; then
