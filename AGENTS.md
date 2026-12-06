@@ -15,8 +15,15 @@
   `journalctl -p err..emerg` and failed units) are written per local calendar
   day to `~/.os-logs/YYYY-MM-DD.log` (with `~/.os-logs/today.log` symlinked to
   today's file), exposed via `blueprint logs` and `helpme` (`blueprint logs --help`).
-  `clean pc --apply` removes yesterday-and-older daily log files (`< today`)
-  while preserving today's log.
+  `clean pc` (after interactive confirmation, or `clean pc --yes`) removes
+  yesterday-and-older daily log files (`< today`) while preserving today's log.
+- **No rollback or two-slot generation recovery feature (6 December 2026)**:
+  operator permanently removed `blueprint rollback`, `cutover-backup.tsv`, and
+  two-slot `CURRENT`/`PREVIOUS-GREEN` `recovery` manifests across the Rust
+  engine, docs, and live OS. Do not re-introduce rollback commands, cutover
+  backup files, or generation-slot recovery state. Preserve real private backups
+  (Vaultwarden/Domain 4, MYPC Drive sync, Secure Boot/LUKS) and internal runtime
+  error guards (CPU/Wi-Fi).
 
 ## Operator maintenance instruction — 14 November 2026
 
@@ -47,7 +54,7 @@ out of scope.
 
 The current operator authorizes explicit `update pc` capture of approved live script/style/configuration intent into Blueprint, followed by native package updates. This supersedes old exclusions of that explicit capture; unattended continuous reconciliation remains out of scope. Use the existing component owners and registered maintenance map. Publish meaningful changes one file per commit to main as authenticated Asyraf, with `Co-authored-by: Enliani <349168006+enliani01@users.noreply.github.com>`. Liya is co-author for this delivery. Preserve existing published history.
 
-Report delivered milestones with approximate goal progress as requested by the operator. When access fails, identify the boundary and provide the minimum host command; continue independent authorized work. Never infer that all-access consent removes a sandbox restriction. Remove temporary work backups after successful verification, but retain rollback for an unfinished or failed live cutover and preserve actual recovery generations. `helpme` navigates shortcuts; details belong to each script's `--help`.
+Report delivered milestones with approximate goal progress as requested by the operator. When access fails, identify the boundary and provide the minimum host command; continue independent authorized work. Never infer that all-access consent removes a sandbox restriction. Remove temporary work backups after successful verification. `helpme` navigates shortcuts; details belong to each script's `--help`.
 
 Read `PROJECT_DOCTRINE.md` and `CURRENT_STATE.md` before doing any project work.
 
@@ -82,7 +89,7 @@ execution and communication; do not turn routine installations into research.
   configuration and fixtures when sufficient. Do not require a physical LAN cable
   as an acceptance gate unless the missing hardware observation is truly necessary.
 - Continue authorized work autonomously. Preserve working features, privacy,
-  rollback and explicit safety boundaries; those remain in force.
+  and explicit safety boundaries; those remain in force.
 - Keep the active goal locked. Record unrelated requests for after that goal;
   if a new request conflicts with the current goal, confirm priority before
   switching or expanding work. Copilot shortcuts/F8/Wi-Fi web-trigger requests
@@ -323,7 +330,7 @@ Do not "solve" the conflict by searching for external approval.
 
 ## Current operational state authority
 
-Do not duplicate mutable phase, selected slice, prepared rollback-artifact path, or next-task status in this file.
+Do not duplicate mutable phase, selected slice, or next-task status in this file.
 
 `CURRENT_STATE.md` is the single operational handoff for:
 - current phase;
@@ -345,7 +352,7 @@ Current architecture invariants remain:
 - native package/system/application mechanisms retain lifecycle ownership;
 - continuous reconciliation and automatic live→canonical reverse sync are out of scope;
 - `Nix-inspired` and `Gentoo-inspired` are design-pattern labels, not authorization to install Nix/NixOS/Gentoo or propose a distro migration;
-- Nix-inspired work means bounded switch/generation/rollback/portability semantics using the simplest suitable Git/Linux primitive;
+- Nix-inspired work means bounded switch/portability semantics using the simplest suitable Git/Linux primitive (dedicated rollback/generation-slot machinery is intentionally retired);
 - Gentoo-inspired work means bounded specialization/optimization at a concrete component when justified;
 - existing GREEN remains a contract;
 - P2/P3 findings do not become side quests.
@@ -358,7 +365,7 @@ Current architecture invariants remain:
 - A GAP/CONFLICT/UNKNOWN-GAP blocks only its dependent branch; unrelated independent decisions may continue.
 - Do not create operator gates for semantics already implied by closed architecture decisions, deterministic consequences, or premature implementation details.
 - After an operator answers a batch, persist all decisions, update the planning state, and immediately derive the next valid independent batch.
-- Live mutation and irreversible/high-blast-radius changes still require explicit operator approval and applicable proof/rollback gates.
+- Live mutation and irreversible/high-blast-radius changes still require explicit operator approval and applicable proof gates.
 
 ## Output discipline
 
