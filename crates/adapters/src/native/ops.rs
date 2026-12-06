@@ -380,10 +380,6 @@ impl<R: CommandRunner, F: FileSystem> MaintenancePort for NativeOpsSystem<R, F> 
         super::daemons::run_hardware_snapshot(args)
     }
 
-    fn run_recovery(&self, args: &[String]) -> DomainResult<String> {
-        super::system_ops::run_recovery(&self.runner, self.repo_root.as_deref(), args)
-    }
-
     fn run_hostname(&self, args: &[String]) -> DomainResult<String> {
         super::system_ops::run_hostname(&self.runner, args)
     }
