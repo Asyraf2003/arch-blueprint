@@ -12,7 +12,7 @@ Isi log:
   [RUST/*]   : error & event mesin kontrol Rust Arch Blueprint
   [ARCH-C/*] : error pondasi Arch Linux / kernel / systemd (journalctl -p err..emerg)
 Retensi clean pc:
-  `clean pc --apply` menghapus log kemarin ke belakang dan mempertahankan log hari ini.\n";
+  `clean pc` (setelah dikonfirmasi, atau `clean pc --yes`) menghapus log kemarin ke belakang dan mempertahankan log hari ini.\n";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LogLevel {
@@ -98,7 +98,7 @@ pub fn parse_daily_log_date(filename: &str) -> Option<&str> {
 }
 
 /// Returns true iff `filename` is a daily log file strictly older than `today_ymd`
-/// (yesterday and earlier — safe to prune on `clean pc --apply` while keeping today).
+/// (yesterday and earlier — safe to prune on confirmed `clean pc` while keeping today).
 pub fn is_past_daily_log(filename: &str, today_ymd: &str) -> bool {
     match parse_daily_log_date(filename) {
         Some(date) => date < today_ymd,
