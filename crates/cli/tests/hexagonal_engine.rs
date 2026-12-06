@@ -1386,3 +1386,329 @@ fn smart_media_device_context_split_routing_overrides_and_filter_chains_work() {
     assert!(yuv[..16].iter().all(|&y| y == 16));
     assert!(yuv[16..].iter().all(|&uv| uv == 128));
 }
+
+#[test]
+fn headless_x11_guard_parses_systemd_env_and_defers_dunst_activation() {
+    use blueprint_adapters::native::posix::parse_systemd_x11_env;
+
+    let (disp, xauth) = parse_systemd_x11_env(
+        "HOME=/home/asyraf\nDISPLAY=:0\nXAUTHORITY=/home/asyraf/.Xauthority\nPATH=/usr/bin\n",
+    );
+    assert_eq!(disp.as_deref(), Some(":0"));
+    assert_eq!(xauth.as_deref(), Some("/home/asyraf/.Xauthority"));
+
+    let (none_disp, none_xauth) = parse_systemd_x11_env("HOME=/home/asyraf\nDISPLAY=\n");
+    assert_eq!(none_disp, None);
+    assert_eq!(none_xauth, None);
+
+    // Canonical Openbox autostart must reset/start dunst.service before autostart-shared.
+    let autostart = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../desired/host/zenbook/openbox/autostart"),
+    )
+    .unwrap();
+    let dunst_pos = autostart
+        .find("systemctl --user reset-failed dunst.service")
+        .expect("autostart resets failed dunst.service");
+    let start_pos = autostart
+        .find("systemctl --user start dunst.service")
+        .expect("autostart starts dunst.service");
+    let shared_pos = autostart
+        .find("/usr/local/libexec/arch-blueprint-openbox-shared")
+        .expect("autostart calls openbox-shared");
+    assert!(dunst_pos < start_pos && start_pos < shared_pos);
+}
+
+#[test]
+fn clean_pc_parses_interactive_modes_decodes_tui_keys_and_preserves_protected_data() {
+    use blueprint_adapters::native::logging::today_local_ymd;
+    use blueprint_adapters::native::maintenance::run_clean_pc_full;
+    use blueprint_adapters::native::posix::{
+        decode_tui_escape_seq, decode_tui_single_byte, TuiKey,
+    };
+    use blueprint_domain::maintenance::{parse_clean_pc_args, CleanPcMode};
+    use blueprint_domain::DomainError;
+    use blueprint_ports::{FileSystem, ProcessOutput};
+    use std::path::{Path, PathBuf};
+
+    // 1. Mode parsing: bare `clean pc` is interactive (not forced --apply).
+    assert_eq!(parse_clean_pc_args(&[]).unwrap(), CleanPcMode::Interactive);
+    assert_eq!(
+        parse_clean_pc_args(&["--preview".into()]).unwrap(),
+        CleanPcMode::Preview
+    );
+    assert_eq!(
+        parse_clean_pc_args(&["--dry-run".into()]).unwrap(),
+        CleanPcMode::Preview
+    );
+    assert_eq!(
+        parse_clean_pc_args(&["--yes".into()]).unwrap(),
+        CleanPcMode::Apply
+    );
+    assert_eq!(
+        parse_clean_pc_args(&["-y".into()]).unwrap(),
+        CleanPcMode::Apply
+    );
+    assert_eq!(
+        parse_clean_pc_args(&["--apply".into()]).unwrap(),
+        CleanPcMode::Apply
+    );
+    assert_eq!(
+        parse_clean_pc_args(&["--help".into()]).unwrap(),
+        CleanPcMode::Help
+    );
+    assert!(parse_clean_pc_args(&["--preview".into(), "--yes".into()]).is_err());
+    assert!(parse_clean_pc_args(&["--unknown".into()]).is_err());
+
+    // 2. Arrow key + Cancel/Enter decoder covers CSI, SS3, Vim, Tab, and Esc/Ctrl-C/q.
+    assert_eq!(decode_tui_escape_seq(b'[', b'A'), TuiKey::Up);
+    assert_eq!(decode_tui_escape_seq(b'[', b'B'), TuiKey::Down);
+    assert_eq!(decode_tui_escape_seq(b'O', b'A'), TuiKey::Up);
+    assert_eq!(decode_tui_escape_seq(b'O', b'B'), TuiKey::Down);
+    assert_eq!(decode_tui_single_byte(b'k'), Some(TuiKey::Up));
+    assert_eq!(decode_tui_single_byte(b'j'), Some(TuiKey::Down));
+    assert_eq!(decode_tui_single_byte(b'\t'), Some(TuiKey::Down));
+    assert_eq!(decode_tui_single_byte(b'\r'), Some(TuiKey::Enter));
+    assert_eq!(decode_tui_single_byte(b'\n'), Some(TuiKey::Enter));
+    assert_eq!(decode_tui_single_byte(b'q'), Some(TuiKey::Escape));
+    assert_eq!(decode_tui_single_byte(3), Some(TuiKey::Escape));
+    assert_eq!(decode_tui_single_byte(27), None);
+
+    // 3. End-to-end clean pc against an isolated temp HOME with mock runner.
+    struct TempHomeFs(PathBuf);
+    impl FileSystem for TempHomeFs {
+        fn read_to_string(&self, path: &Path) -> DomainResult<String> {
+            std::fs::read_to_string(path).map_err(|e| DomainError::Io(e.to_string()))
+        }
+        fn write_string(&self, path: &Path, content: &str) -> DomainResult<()> {
+            std::fs::write(path, content).map_err(|e| DomainError::Io(e.to_string()))
+        }
+        fn exists(&self, path: &Path) -> bool {
+            path.exists()
+        }
+        fn home_dir(&self) -> Option<PathBuf> {
+            Some(self.0.clone())
+        }
+    }
+
+    let tmp = std::env::temp_dir().join(format!("bp-cleanpc-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let thumbs = tmp.join(".cache/thumbnails");
+    let brave_cache = tmp.join(".cache/BraveSoftware/Brave-Browser/Default/Cache");
+    let brave_profile = tmp.join(".config/BraveSoftware/Brave-Browser/Default");
+    let os_logs = tmp.join(".os-logs");
+    std::fs::create_dir_all(&thumbs).unwrap();
+    std::fs::create_dir_all(&brave_cache).unwrap();
+    std::fs::create_dir_all(&brave_profile).unwrap();
+    std::fs::create_dir_all(&os_logs).unwrap();
+
+    let today = today_local_ymd();
+    std::fs::write(thumbs.join("thumb.png"), vec![b'a'; 2048]).unwrap();
+    std::fs::write(brave_cache.join("f_0001"), vec![b'b'; 4096]).unwrap();
+    std::fs::write(brave_profile.join("Cookies"), b"session-secret").unwrap();
+    std::fs::write(os_logs.join("2020-01-01.log"), b"old log\n").unwrap();
+    std::fs::write(os_logs.join(format!("{today}.log")), b"today log\n").unwrap();
+    std::os::unix::fs::symlink(format!("{today}.log"), os_logs.join("today.log")).unwrap();
+
+    let runner = MockRunner {
+        handler: Box::new(|prog, args| match (prog, args) {
+            ("df", _) => Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout: "Avail\n107374182400\n".into(),
+                stderr: String::new(),
+            }),
+            ("paccache", _) => Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout: "==> no candidate packages found for pruning\n".into(),
+                stderr: String::new(),
+            }),
+            ("journalctl", _) => Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout: "Archived and active journals take up 120.0M in the file system.\n".into(),
+                stderr: String::new(),
+            }),
+            ("pacman", _) => Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+            }),
+            _ => Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+            }),
+        }),
+    };
+    let fs_port = TempHomeFs(tmp.clone());
+
+    // Help text describes interactive confirmation and never tells operator to run `--apply`.
+    let help = run_clean_pc_full(&runner, &fs_port, &["--help".into()]).unwrap();
+    assert!(help.contains("OK / Cancel"));
+    assert!(!help.contains("--apply"));
+
+    // Preview does not delete anything and reports disposable cache + old log + journal.
+    let preview = run_clean_pc_full(&runner, &fs_port, &["--preview".into()]).unwrap();
+    assert!(preview.contains("CLEAN_MODE=PREVIEW"));
+    assert!(preview.contains("thumbnails"));
+    assert!(preview.contains("Brave HTTP Cache"));
+    assert!(preview.contains("os-logs"));
+    assert!(preview.contains("systemd journal"));
+    assert!(!preview.contains("--apply"));
+    assert!(thumbs.join("thumb.png").is_file());
+    assert!(os_logs.join("2020-01-01.log").is_file());
+
+    // `--yes` clears allowlisted disposable caches + past os-logs, preserving today's log and Cookies.
+    let applied = run_clean_pc_full(&runner, &fs_port, &["--yes".into()]).unwrap();
+    assert!(applied.contains("CLEAN_MODE=APPLY"));
+    assert!(applied.contains("SYSTEM_CLEAN="));
+    assert!(!thumbs.join("thumb.png").exists());
+    assert!(!brave_cache.join("f_0001").exists());
+    assert!(!os_logs.join("2020-01-01.log").exists());
+    assert!(os_logs.join(format!("{today}.log")).is_file());
+    assert!(os_logs.join("today.log").is_symlink());
+    assert!(brave_profile.join("Cookies").is_file());
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn info_pc_renders_helpme_style_rich_raw_data_with_tilde_paths_and_no_info_folder() {
+    use blueprint_adapters::native::maintenance::run_info_pc_full;
+    use blueprint_domain::maintenance::{
+        infopc_semantically_equal, parse_info_pc_args, tilde_path,
+    };
+    use blueprint_domain::DomainError;
+    use blueprint_ports::{FileSystem, ProcessOutput};
+    use std::path::{Path, PathBuf};
+
+    // 1. Tilde path formatting & boundary safety.
+    assert_eq!(
+        tilde_path("/home/asyraf/documents/infopc.md", "/home/asyraf"),
+        "~/documents/infopc.md"
+    );
+    assert_eq!(
+        tilde_path("/home/asyraf/.os-logs/today.log", "/home/asyraf/"),
+        "~/.os-logs/today.log"
+    );
+    assert_eq!(
+        tilde_path("/home/asyraf2/other", "/home/asyraf"),
+        "/home/asyraf2/other"
+    );
+
+    // 2. Option parser supports --features, --full, --json, --open, --help and rejects typos.
+    let opts = parse_info_pc_args(&["--features".into(), "--json".into()]).unwrap();
+    assert!(opts.features && opts.json && !opts.full);
+    assert!(parse_info_pc_args(&["--help".into()]).unwrap().help);
+    assert!(parse_info_pc_args(&["--bogus".into()]).is_err());
+
+    // 3. Semantic diff ignores live sensors/battery/RAM ticks while detecting real changes.
+    let md_a = "# Info PC — zenbook\n\n> Diperbarui: 2026-12-06 12:00:00 WIB\n\n| Kernel Aktif | `7.3.6` |\n| Baterai | 83% |\n\n### Sensor (sensors)\n\n```text\ntemp1: +43.0°C\n```\n";
+    let md_b = "# Info PC — zenbook\n\n> Diperbarui: 2026-12-06 12:05:00 WIB\n\n| Kernel Aktif | `7.3.6` |\n| Baterai | 81% |\n\n### Sensor (sensors)\n\n```text\ntemp1: +47.5°C\n```\n";
+    let md_c = "# Info PC — zenbook\n\n> Diperbarui: 2026-12-06 12:05:00 WIB\n\n| Kernel Aktif | `7.3.7` |\n| Baterai | 81% |\n\n### Sensor (sensors)\n\n```text\ntemp1: +47.5°C\n```\n";
+    assert!(infopc_semantically_equal(md_a, md_b));
+    assert!(!infopc_semantically_equal(md_a, md_c));
+
+    // 4. End-to-end info pc with isolated temp HOME and mock probes.
+    struct TempHomeFs(PathBuf);
+    impl FileSystem for TempHomeFs {
+        fn read_to_string(&self, path: &Path) -> DomainResult<String> {
+            std::fs::read_to_string(path).map_err(|e| DomainError::Io(e.to_string()))
+        }
+        fn write_string(&self, path: &Path, content: &str) -> DomainResult<()> {
+            std::fs::write(path, content).map_err(|e| DomainError::Io(e.to_string()))
+        }
+        fn exists(&self, path: &Path) -> bool {
+            path.exists()
+        }
+        fn home_dir(&self) -> Option<PathBuf> {
+            Some(self.0.clone())
+        }
+    }
+
+    let tmp = std::env::temp_dir().join(format!("bp-infopc-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+    let tmp_str = tmp.to_string_lossy().into_owned();
+
+    let runner = MockRunner {
+        handler: Box::new(|prog, args| match (prog, args) {
+            ("uname", ["-r"]) => Ok(ProcessOutput { status_code: Some(0), stdout: "7.3.6-arch1-1\n".into(), stderr: String::new() }),
+            ("uname", ["-m"]) => Ok(ProcessOutput { status_code: Some(0), stdout: "x86_64\n".into(), stderr: String::new() }),
+            ("date", _) => Ok(ProcessOutput { status_code: Some(0), stdout: "2026-12-06 12:15:00 WIB\n".into(), stderr: String::new() }),
+            ("df", ["-B1", ..]) => Ok(ProcessOutput { status_code: Some(0), stdout: "Size Used Avail Use%\n1000000000000 200000000000 750000000000 21%\n".into(), stderr: String::new() }),
+            ("df", ["-h", ..]) => Ok(ProcessOutput { status_code: Some(0), stdout: "Source Size Used Avail Use%\n/dev/nvme0n1p1 2.0G 300M 1.7G 15%\n".into(), stderr: String::new() }),
+            ("df", ["-hT", ..]) => Ok(ProcessOutput { status_code: Some(0), stdout: "Filesystem Type Size Used Avail Use% Mounted on\n/dev/mapper/root ext4 935G 186G 700G 21% /\n".into(), stderr: String::new() }),
+            ("lscpu", _) => Ok(ProcessOutput { status_code: Some(0), stdout: "Architecture: x86_64\nModel name: AMD Ryzen AI 7 350\n".into(), stderr: String::new() }),
+            ("free", _) => Ok(ProcessOutput { status_code: Some(0), stdout: "total used free\nMem: 27Gi 6Gi 21Gi\n".into(), stderr: String::new() }),
+            ("lsblk", _) => Ok(ProcessOutput { status_code: Some(0), stdout: "NAME TYPE SIZE FSTYPE MOUNTPOINTS MODEL\nnvme0n1 disk 953.9G SAMSUNG\n".into(), stderr: String::new() }),
+            ("lspci", _) => Ok(ProcessOutput { status_code: Some(0), stdout: "63:00.0 Display controller: AMD Krackan2\n".into(), stderr: String::new() }),
+            ("lsusb", _) => Ok(ProcessOutput { status_code: Some(0), stdout: "Bus 001 Device 002: Shinetech WebCam\n".into(), stderr: String::new() }),
+            ("nmcli", ["-t", "-f", "DEVICE,TYPE,STATE", "device"]) => Ok(ProcessOutput { status_code: Some(0), stdout: "wlan0:wifi:connected\n".into(), stderr: String::new() }),
+            ("nmcli", ["-t", "-f", "WIFI", "general"]) => Ok(ProcessOutput { status_code: Some(0), stdout: "enabled\n".into(), stderr: String::new() }),
+            ("nmcli", ["-t", "-f", "NAME,TYPE", "connection", "show", "--active"]) => Ok(ProcessOutput { status_code: Some(0), stdout: "HomeWiFi:802-11-wireless\n".into(), stderr: String::new() }),
+            ("ip", _) => Ok(ProcessOutput { status_code: Some(0), stdout: "wlan0 UP 192.168.1.10/24\n".into(), stderr: String::new() }),
+            ("wpctl", ["status"]) => Ok(ProcessOutput { status_code: Some(0), stdout: "PipeWire 'pipewire-0'\nAudio Sinks:\n * 52. Speaker\n".into(), stderr: String::new() }),
+            ("wpctl", ["get-volume", ..]) => Ok(ProcessOutput { status_code: Some(0), stdout: "Volume: 0.50\n".into(), stderr: String::new() }),
+            ("sensors", _) => Ok(ProcessOutput { status_code: Some(0), stdout: "nvme-pci-6100\nComposite: +44.9°C\n".into(), stderr: String::new() }),
+            ("pacman", ["-Q"]) => Ok(ProcessOutput { status_code: Some(0), stdout: "linux 7.3.6.arch1-1\nlinux-lts 6.18.65-1\npython-dlib 20.1-1\n".into(), stderr: String::new() }),
+            ("pacman", ["-Qe"]) => Ok(ProcessOutput { status_code: Some(0), stdout: "linux 7.3.6.arch1-1\n".into(), stderr: String::new() }),
+            ("pacman", ["-Qm"]) => Ok(ProcessOutput { status_code: Some(0), stdout: "python-dlib 20.1-1\n".into(), stderr: String::new() }),
+            ("pacman", ["-Qdtq"]) => Ok(ProcessOutput { status_code: Some(0), stdout: String::new(), stderr: String::new() }),
+            ("pacman", ["-Qu"]) => Ok(ProcessOutput { status_code: Some(1), stdout: String::new(), stderr: String::new() }),
+            ("systemctl", ["--failed", "--no-pager"]) | ("systemctl", ["--user", "--failed", "--no-pager"]) => {
+                Ok(ProcessOutput { status_code: Some(0), stdout: "0 loaded units listed.\n".into(), stderr: String::new() })
+            }
+            ("systemctl", [.., "is-active", _]) => Ok(ProcessOutput { status_code: Some(0), stdout: "active\n".into(), stderr: String::new() }),
+            ("pc-health", _) => Ok(ProcessOutput { status_code: Some(0), stdout: "PC_MODE : ai\n".into(), stderr: String::new() }),
+            _ => Ok(ProcessOutput { status_code: Some(0), stdout: String::new(), stderr: String::new() }),
+        }),
+    };
+    let fs_port = TempHomeFs(tmp.clone());
+
+    let out = run_info_pc_full(&runner, &fs_port, None, &[]).unwrap();
+    // Helpme-style structure & rich raw technical sections are present.
+    assert!(out.contains("RINGKASAN PC —"));
+    assert!(out.contains("SISTEM & HARDWARE"));
+    assert!(out.contains("  Host / Kernel                  → "));
+    assert!(out.contains("7.3.6.arch1-1 (utama) · 6.18.65-1 (LTS)"));
+    assert!(out.contains("DATA TEKNIS — rincian mentah untuk pemeriksaan"));
+    assert!(out.contains("CPU (LSCPU)"));
+    assert!(out.contains("AMD Ryzen AI 7 350"));
+    assert!(out.contains("PENYIMPANAN (LSBLK)"));
+    assert!(out.contains("GPU & PERANGKAT PCI (LSPCI)"));
+    assert!(out.contains("PERANGKAT USB (LSUSB)"));
+    assert!(out.contains("AUDIO (WPCTL STATUS)"));
+    assert!(out.contains("SENSOR (SENSORS)"));
+    assert!(out.contains("0 update (database lokal terakhir)"));
+    // Tilde paths only, no INFO_FOLDER, no file:// URLs.
+    assert!(out.contains("~/documents/infopc.md (UPDATED)"));
+    assert!(out.contains("~/.os-logs/today.log"));
+    assert!(!out.contains("INFO_FOLDER"));
+    assert!(!out.contains("file://"));
+    assert!(!out.contains(&tmp_str));
+
+    // Saved ~/documents/infopc.md also uses `~/` paths and contains raw blocks.
+    let md_saved = std::fs::read_to_string(tmp.join("documents/infopc.md")).unwrap();
+    assert!(md_saved.contains("`~/.local/bin/blueprint`"));
+    assert!(md_saved.contains("`~/.os-logs/today.log`"));
+    assert!(md_saved.contains("### CPU (lscpu)"));
+    assert!(md_saved.contains("### Sensor (sensors)"));
+    assert!(!md_saved.contains("file://"));
+    assert!(!md_saved.contains(&tmp_str));
+
+    // Second run detects semantic equality -> UP_TO_DATE.
+    let out2 = run_info_pc_full(&runner, &fs_port, None, &[]).unwrap();
+    assert!(out2.contains("~/documents/infopc.md (UP_TO_DATE)"));
+
+    // `--json` and `--full` work cleanly.
+    let json_out = run_info_pc_full(&runner, &fs_port, None, &["--json".into()]).unwrap();
+    assert!(json_out.contains("\"report_md\": \"~/documents/infopc.md\""));
+    assert!(json_out.contains("\"os_logs\": \"~/.os-logs/today.log\""));
+
+    let full_out = run_info_pc_full(&runner, &fs_port, None, &["--full".into()]).unwrap();
+    assert!(full_out.contains("FITUR AKTIF"));
+    assert!(full_out.contains("DAFTAR PAKET TERPASANG (PACMAN -Q)"));
+    assert!(full_out.contains("python-dlib 20.1-1"));
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}
