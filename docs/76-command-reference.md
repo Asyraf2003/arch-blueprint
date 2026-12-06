@@ -10,8 +10,8 @@ fiturnya. Super dan Copilot mengikuti tulisan/logo di keyboard laptop.
 | Bantuan | Pemakaian dan hasil |
 | --- | --- |
 | `update pc --help` | `update pc` menangkap konfigurasi live yang aman, menerbitkannya per file ke main, memperbarui paket melalui yay, memverifikasi owner native, lalu menangkap versi baru. PC aktif adalah sumber intent: termasuk eksperimen, docs, tests, perubahan staged/unstaged dan file baru yang aman untuk Git. Saat checkout bukan main, worktree publikasi terpisah menyimpan histori kedua sisi, otomatis menggabungkan histori main yang divergen tanpa force-push, kemudian menjadikan state PC sebagai versi terbaru. Workspace live dan symlink tetap utuh. Secret, credential, cache dan runtime dikecualikan. Setelah yay, symlink tuning yang sudah terverifikasi sebelum upgrade dipulihkan jika tertimpa, dengan backup bytes lama di state; file paket di /usr tetap milik pacman, gunakan wrapper/drop-in/adapter native daripada mengubah paket langsung. `--check` memeriksa repo/link; `--git-only` menangkap tanpa upgrade; `--features-only` menyegarkan fitur aktif dan keyboard. |
-| `info pc --help` | `info pc` membuka ringkasan baterai/RAM/disk, lalu data teknis. `--features` menambah status fitur; `--full` menambah semua paket; `--json` mengekspor data. Hanya membaca; daftar update mengikuti database lokal terakhir. |
-| `clean pc --help` | `--preview` memperlihatkan cakupan; `clean pc` meminta konfirmasi; `--yes` menerapkan tanpa pertanyaan. Ringkasan akhir menunjukkan sebelum/sesudah, selisih dan alasan sisa besar disimpan. |
+| `info pc --help` | `info pc` menampilkan ringkasan bergaya `helpme` (baterai/kesehatan/durasi, RAM, disk, CPU, jaringan, paket, layanan, Git) diikuti data teknis mentah lengkap (`lscpu`, `free`, `lsblk`, `df`, `lspci`, `lsusb`, `nmcli/ip`, `wpctl`, `sensors`, `systemd`), serta menyinkronkan `~/documents/infopc.md` dan `~/.os-logs/today.log`. `--features` menambah status fitur; `--full` menambah seluruh daftar paket; `--json` mengekspor JSON; `--open` membuka `~/documents/infopc.md`. |
+| `clean pc --help` | `clean pc` menampilkan rencana pembersihan lalu pilihan panah naik/turun interaktif (`OK, bersihkan sekarang` / `Cancel`); `--preview` hanya melihat; `--yes` menerapkan tanpa pertanyaan. Ringkasan akhir menunjukkan hasil sebelum/sesudah dan item yang dipertahankan. |
 | `pc help` | `pc` membaca mode. `pc ai` memilih AI; `pc ai off` memilih Default. Super + Copilot berganti mode. MYPC sync dan backup Vaultwarden otomatis tetap independen pada kedua mode. `pc wifi/sync/vault {status\|on\|off}` mengendalikan Wi-Fi, jadwal MYPC, dan watcher backup Vaultwarden (bukan container). Pergantian mode PC tidak lagi mengubah status backup Vaultwarden maupun KDE Connect. |
 | `pc-health help` | `pc-health` membaca kesehatan; `--features` menampilkan status fitur. Fitur belum tersedia tetap dilaporkan sebagai gap. |
 
@@ -37,7 +37,7 @@ dipangkas berdasarkan identitas/versi asli paket, termasuk di build cache lokal.
 Cookie, token, Local Storage, Session Storage, IndexedDB, keyring dan profil
 browser tetap disimpan. Login yang kedaluwarsa atau dicabut situs tetap perlu
 login ulang. Model, runtime aplikasi, dokumen, recipe/source paket dan arsip
-versi terpasang/CURRENT/PREVIOUS-GREEN juga dipertahankan. Cache baru dapat tumbuh
+versi terbaru (`paccache -rk2`) juga dipertahankan. Cache baru dapat tumbuh
 saat aplikasi masih dipakai; aplikasi/build berikutnya dapat mengunduh ulang data.
 Rincian kebijakan dan recovery: [perawatan dan home](75-maintenance-and-home.md).
 
