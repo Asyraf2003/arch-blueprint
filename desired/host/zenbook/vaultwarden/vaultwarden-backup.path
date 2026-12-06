@@ -1,14 +1,11 @@
 [Unit]
 Description=Watch native Vaultwarden database changes for encrypted backup
 RequiresMountsFor=/home/asyraf/projects/infrastructure/vaultwarden/data
-# Check for changes missed while the machine or watcher was stopped.
-Wants=vaultwarden-backup.service vaultwarden-backup-check.timer
+# Arm the non-blocking 120s recovery timer without unconditionally firing backup at activation.
+Wants=vaultwarden-backup-check.timer
 
 [Path]
 PathModified=/home/asyraf/projects/infrastructure/vaultwarden/data/db.sqlite3
 PathModified=/home/asyraf/projects/infrastructure/vaultwarden/data/db.sqlite3-wal
 PathChanged=/home/asyraf/projects/infrastructure/vaultwarden/data/attachments
 Unit=vaultwarden-backup.service
-
-[Install]
-WantedBy=multi-user.target
