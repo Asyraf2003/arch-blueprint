@@ -121,18 +121,20 @@ impl<R: CommandRunner> AudioPort for NativeWirePlumberAudio<R> {
 
     fn run_osd(&self, kind: &str, op: &str) -> DomainResult<String> {
         let notify = |val: &str| {
-            let _ = self.runner.run(
-                "notify-send",
-                &[
-                    "-a",
-                    "zenbook-osd",
-                    "-t",
-                    "800",
-                    "-h",
-                    "string:x-dunst-stack-tag:zenbook-hardware",
-                    val,
-                ],
-            );
+            if super::posix::active_x11_session().is_some() {
+                let _ = self.runner.run(
+                    "notify-send",
+                    &[
+                        "-a",
+                        "zenbook-osd",
+                        "-t",
+                        "800",
+                        "-h",
+                        "string:x-dunst-stack-tag:zenbook-hardware",
+                        val,
+                    ],
+                );
+            }
             format!("{val}\n")
         };
 
