@@ -1717,3 +1717,148 @@ fn info_pc_renders_helpme_style_rich_raw_data_with_tilde_paths_and_no_info_folde
 
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn ai_launcher_drun_and_detached_session_prevent_sighup_and_rofi_failures() {
+    use blueprint_adapters::native::ai::NativeAiSystem;
+    use blueprint_adapters::native::posix::spawn_detached_child;
+    use blueprint_adapters::native::system::{OsCommandRunner, OsFileSystem};
+    use blueprint_domain::ai::{
+        known_gui_scope, resolve_drun_command, sanitize_lifecycle_scope, split_shell_words, AiApp,
+        LifecycleTarget,
+    };
+    use blueprint_ports::AiPort;
+
+    // 1. AiApp scope mapping
+    assert_eq!(AiApp::Claude.scope(), "claude");
+    assert_eq!(AiApp::Antigravity.scope(), "antigravity");
+    assert_eq!(AiApp::Gpt.scope(), "chatgpt");
+    assert_eq!(AiApp::Traycer.scope(), "traycer");
+
+    // 2. Scope sanitization eliminates ugly leading/repeated dashes (`_drun` -> `drun`).
+    assert_eq!(sanitize_lifecycle_scope("_drun"), "drun");
+    assert_eq!(sanitize_lifecycle_scope("Claude_Desktop!!"), "claude-desktop");
+    assert_eq!(sanitize_lifecycle_scope("---"), "app");
+
+    // 3. Shell word splitting handles quoted paths and arguments from Rofi `{cmd}`.
+    assert_eq!(
+        split_shell_words(r#"/home/asyraf/bin/app-lifecycle claude "/usr/bin/claude-desktop" 'a b'"#)
+            .unwrap(),
+        vec![
+            "/home/asyraf/bin/app-lifecycle",
+            "claude",
+            "/usr/bin/claude-desktop",
+            "a b"
+        ]
+    );
+    assert!(split_shell_words("unterminated 'quote").is_err());
+
+    // 4. Rofi `_drun` resolution for Claude, ChatGPT, Antigravity, Alacritty, Traycer, secure-launch.
+    assert_eq!(
+        resolve_drun_command(&[
+            "/home/asyraf/bin/app-lifecycle claude /usr/bin/claude-desktop".into()
+        ])
+        .unwrap(),
+        LifecycleTarget::Scoped {
+            scope: "claude".into(),
+            command: vec!["/usr/bin/claude-desktop".into()],
+        }
+    );
+    assert_eq!(
+        resolve_drun_command(&[
+            "/home/asyraf/bin/app-lifecycle".into(),
+            "traycer".into(),
+            "/home/asyraf/projects/ai/traycer/Traycer.AppImage".into(),
+        ])
+        .unwrap(),
+        LifecycleTarget::Scoped {
+            scope: "traycer".into(),
+            command: vec!["/home/asyraf/projects/ai/traycer/Traycer.AppImage".into()],
+        }
+    );
+    assert_eq!(
+        resolve_drun_command(&["/usr/bin/antigravity".into()]).unwrap(),
+        LifecycleTarget::Scoped {
+            scope: "antigravity".into(),
+            command: vec!["/usr/bin/antigravity".into()],
+        }
+    );
+    assert_eq!(
+        resolve_drun_command(&["chatgpt".into()]).unwrap(),
+        LifecycleTarget::Scoped {
+            scope: "chatgpt".into(),
+            command: vec!["chatgpt".into()],
+        }
+    );
+    assert_eq!(
+        resolve_drun_command(&["alacritty".into()]).unwrap(),
+        LifecycleTarget::Scoped {
+            scope: "alacritty".into(),
+            command: vec!["alacritty".into()],
+        }
+    );
+    assert_eq!(
+        resolve_drun_command(&[
+            "/home/asyraf/bin/zenbook-shortcut".into(),
+            "_exec".into(),
+            "/home/asyraf/.local/bin/secure-launch".into(),
+            "chatgpt".into(),
+        ])
+        .unwrap(),
+        LifecycleTarget::Direct(vec![
+            "/home/asyraf/.local/bin/secure-launch".into(),
+            "chatgpt".into(),
+        ])
+    );
+    assert_eq!(
+        resolve_drun_command(&["FOO=bar /usr/bin/antigravity".into()]).unwrap(),
+        LifecycleTarget::Scoped {
+            scope: "antigravity".into(),
+            command: vec!["env".into(), "FOO=bar".into(), "/usr/bin/antigravity".into()],
+        }
+    );
+    assert_eq!(known_gui_scope("/usr/bin/claude-desktop", &[]), Some("claude"));
+    assert_eq!(known_gui_scope("/usr/bin/antigravity", &[]), Some("antigravity"));
+    assert_eq!(known_gui_scope("/usr/bin/chatgpt", &[]), Some("chatgpt"));
+    assert_eq!(known_gui_scope("alacritty", &[]), Some("alacritty"));
+
+    // 5. Real POSIX `setsid()` detachment check: spawned child runs in its own session (`sid == pid`)
+    //    with no controlling terminal (`tty_nr == 0`), so closing a picker PTY cannot SIGHUP it.
+    let mut child = spawn_detached_child("/bin/sh", &["-c", "sleep 2"], &[]).unwrap();
+    let child_pid = child.id();
+    let stat = std::fs::read_to_string(format!("/proc/{child_pid}/stat")).unwrap();
+    let after = stat.rsplit_once(')').unwrap().1;
+    let fields: Vec<&str> = after.split_whitespace().collect();
+    // /proc/pid/stat fields after comm: [0]=state, [1]=ppid, [2]=pgrp, [3]=session, [4]=tty_nr
+    let pgrp: u32 = fields[2].parse().unwrap();
+    let session: u32 = fields[3].parse().unwrap();
+    let tty_nr: i32 = fields[4].parse().unwrap();
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_eq!(pgrp, child_pid, "detached child must lead its own process group");
+    assert_eq!(session, child_pid, "detached child must lead its own POSIX session");
+    assert_eq!(tty_nr, 0, "detached child must have no controlling terminal");
+
+    // 6. Real `app-lifecycle _drun` end-to-end execution writes marker file cleanly & non-blocking.
+    let marker = std::env::temp_dir().join(format!("blueprint-drun-test-{}.ok", std::process::id()));
+    let _ = std::fs::remove_file(&marker);
+    let ai = NativeAiSystem::new(OsCommandRunner::default(), OsFileSystem);
+    let quoted_cmd = format!(
+        "/home/asyraf/bin/app-lifecycle testapp /bin/sh -c 'echo ok > {}'",
+        marker.display()
+    );
+    let code = ai
+        .run_app_lifecycle(&["_drun".into(), quoted_cmd])
+        .unwrap();
+    assert_eq!(code, 0);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while !marker.is_file() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    assert_eq!(
+        std::fs::read_to_string(&marker).unwrap_or_default().trim(),
+        "ok",
+        "app-lifecycle _drun must unwrap nested app-lifecycle and execute detached command"
+    );
+    let _ = std::fs::remove_file(&marker);
+}
