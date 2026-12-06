@@ -47,6 +47,9 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
     }
 
     fn notify(&self, summary: &str, body: Option<&str>) {
+        if super::posix::active_x11_session().is_none() {
+            return;
+        }
         let mut args = vec![
             "-a",
             "zenbook-shortcut",
