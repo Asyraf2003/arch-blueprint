@@ -221,14 +221,10 @@ fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult
                 }
                 Some("sync") => {
                     let added = engine.sync_logs()?;
-                    let loc = engine.log_location();
-                    let dir = Path::new(&loc)
-                        .parent()
-                        .map(|p| p.display().to_string())
-                        .unwrap_or_else(|| loc.clone());
+                    let home = env::var("HOME").unwrap_or_default();
+                    let loc = blueprint_domain::maintenance::tilde_path(&engine.log_location(), &home);
                     println!("OS_LOGS_SYNC=PASS (new_arch_c={added})");
-                    println!("LOG_TODAY : file://{loc}");
-                    println!("LOG_DIR   : file://{dir}");
+                    println!("LOG_TODAY : {loc}");
                     return Ok(0);
                 }
                 _ => {}
@@ -243,11 +239,8 @@ fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult
             };
             let _ = engine.sync_logs();
             let lines = engine.read_logs(max_lines)?;
-            let loc = engine.log_location();
-            let dir = Path::new(&loc)
-                .parent()
-                .map(|p| p.display().to_string())
-                .unwrap_or_else(|| loc.clone());
+            let home = env::var("HOME").unwrap_or_default();
+            let loc = blueprint_domain::maintenance::tilde_path(&engine.log_location(), &home);
             if lines.is_empty() {
                 println!("(tidak ada error log hari ini)");
             } else {
@@ -255,8 +248,7 @@ fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult
                     println!("{line}");
                 }
             }
-            println!("LOG_TODAY : file://{loc}");
-            println!("LOG_DIR   : file://{dir}");
+            println!("LOG_TODAY : {loc}");
             Ok(0)
         }
         "install" | "cutover" => {
