@@ -2,24 +2,18 @@
 
 Akun `guest` sudah diprovision pada host, dengan password pilihan pemilik melalui input tersembunyi. Aplikasi memakai instalasi sistem yang sama. HOME, browser, cache, Downloads dan konfigurasi runtime guest terpisah dari operator dan dibuang sebelum sesi berikutnya diterima. Tidak ada password plaintext, token, SSH key atau profil login operator dalam source/baseline.
 
-## Apply, verify, reset dan rollback
+## Verify dan reset
 
 ```sh
-bash scripts/setup-guest.sh apply
-bash scripts/setup-guest.sh verify
-bash scripts/setup-guest.sh reset
-bash scripts/setup-guest.sh rollback
+sudo blueprint guest-session verify
+sudo blueprint guest-session reset
 ```
 
-Apply adalah entry point tunggal. Prasyarat paket: `python nftables acl pam systemd util-linux networkmanager openbox xorg-xinit polkit bluez-utils dbus`, aplikasi desktop baseline yang sudah terpasang, serta akses root melalui sudo. Paket yang hilang dilaporkan tanpa menjalankan upgrade diam-diam; bila perlu gunakan transaksi penuh `pacman -Syu --needed`. Tidak ada instalasi aplikasi kedua untuk guest.
+Prasyarat paket: `nftables acl pam systemd util-linux networkmanager openbox xorg-xinit polkit bluez-utils dbus`, aplikasi desktop baseline yang sudah terpasang, serta akses root melalui sudo. Tidak ada instalasi aplikasi kedua untuk guest.
 
-Provisioning pertama dan apply setelah rollback meminta password pilihan pemilik melalui prompt tersembunyi. Replay mempertahankan password aktif. Bootstrap root dapat memakai `python3 desired/host/zenbook/guest/manage.py apply --password-stdin` dengan FD private; nilainya tidak menjadi argv, log, file canonical, baseline atau journal. Guest tidak boleh mengganti password akun permanennya; root tetap dapat merotasinya melalui provider native.
+Guest tidak boleh mengganti password akun permanennya; root tetap dapat merotasinya melalui provider native.
 
 Login dari TTY lokal menjalankan `exec startx`; keluar Openbox juga logout TTY. Gunakan `Super+Shift+X` atau menu Guest → Logout. Account gate hanya menerima `login` lokal dan `systemd-user`, bukan SSH/su/runuser. Guest tidak mendapat supplementary group, sudo, SSH/GitHub agent, Drive timer, private provider atau administrasi service.
-
-Apply menolak guest aktif. Setelah provisioning pertama, host `reconcile.sh apply/verify` dan `update-pc` merekonsiliasi guest yang enabled. Entry point installer yang masih berada di branch terpisah tidak dipindah; assembly installer dapat memanggil command apply di atas setelah paket tersedia.
-
-Rollback menolak guest aktif, membersihkan runtime guest, mengunci akun dan mengganti shell ke nologin sebelum mengembalikan PAM serta menghapus policy/unit/helper/firewall/baseline guest. UID tetap disimpan terkunci untuk mencegah reuse. Backup/journal root 0600 berada di `/var/lib/arch-blueprint/guest/`, tanpa shadow/password. Edit manual pada file managed menyebabkan penolakan, bukan ditimpa. Rollback dapat diulang dan apply dapat dipakai kembali. Helper startup desktop umum tetap tersedia karena dimiliki boundary shared dan dipakai operator, bukan oleh akun guest.
 
 ## Lifecycle dan gagal aman
 
