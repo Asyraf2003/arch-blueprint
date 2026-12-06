@@ -14,8 +14,8 @@ use blueprint_ports::CommandRunner;
 
 use super::json::{JsonParser, JsonVal};
 use super::posix::{
-    atomic_write_private, boottime_secs, current_uid, ensure_private_dir, install_stop_signals,
-    random_hex_16, sha256_hex, unix_now_secs, FileLockGuard,
+    active_x11_session, atomic_write_private, boottime_secs, current_uid, ensure_private_dir,
+    install_stop_signals, random_hex_16, sha256_hex, unix_now_secs, FileLockGuard,
 };
 
 const TIMER_UNIT: &str = "blueprint-wifi-smart.timer";
@@ -1516,7 +1516,9 @@ pub fn run_wifi_smart<R: CommandRunner>(runner: &R, args: &[String]) -> DomainRe
                     });
                     if !has_usable {
                         let key = format!("{}|{}", cur.uuid, cur.active_path);
-                        if state.get("no_internet_notified").and_then(JsonVal::as_str) != Some(key.as_str()) {
+                        if state.get("no_internet_notified").and_then(JsonVal::as_str) != Some(key.as_str())
+                            && active_x11_session().is_some()
+                        {
                             state.insert("no_internet_notified".into(), JsonVal::Str(key));
                             save_state(&root, &state)?;
                             let _ = runner.run(
@@ -1648,46 +1650,61 @@ fn portal_active_key<R: CommandRunner>(runner: &R) -> Option<(String, String, bo
 }
 
 fn open_portal_browser<R: CommandRunner>(runner: &R) -> DomainResult<()> {
+    let Some((disp, xauth)) = active_x11_session() else {
+        return Err(DomainError::Unsupported(
+            "tidak ada sesi X11 aktif untuk membuka browser portal.".into(),
+        ));
+    };
     let profile = portal_state_dir()?.join("profile");
     ensure_private_dir(&profile)?;
     let unit = format!("blueprint-portal-browser-{}", &random_hex_16()?[..8]);
-    let disp = env::var("DISPLAY").unwrap_or_else(|_| ":0".into());
+    let unit_arg = format!("--unit={unit}");
+    let disp_env = format!("DISPLAY={disp}");
+    let xauth_env = xauth.as_ref().map(|x| format!("XAUTHORITY={x}"));
     let prof_arg = format!("--user-data-dir={}", profile.display());
-    let run = runner.run(
-        "systemd-run",
-        &[
-            "--user",
-            "--quiet",
-            "--no-block",
-            "--collect",
-            &format!("--unit={unit}"),
-            "--setenv",
-            &format!("DISPLAY={disp}"),
-            "--",
-            "/usr/bin/brave",
-            &prof_arg,
-            "--no-first-run",
-            "--no-default-browser-check",
-            "--new-window",
-            PORTAL_URL,
-        ],
-    );
+    let mut sd_args = vec![
+        "--user",
+        "--quiet",
+        "--no-block",
+        "--collect",
+        &unit_arg,
+        "--setenv",
+        &disp_env,
+    ];
+    if let Some(ref xa) = xauth_env {
+        sd_args.push("--setenv");
+        sd_args.push(xa);
+    }
+    sd_args.extend_from_slice(&[
+        "--",
+        "/usr/bin/brave",
+        &prof_arg,
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--new-window",
+        PORTAL_URL,
+    ]);
+    let run = runner.run("systemd-run", &sd_args);
     if run.map(|o| o.success()).unwrap_or(false) {
         return Ok(());
     }
-    Command::new("/usr/bin/brave")
-        .args([
-            &prof_arg,
-            "--no-first-run",
-            "--no-default-browser-check",
-            "--new-window",
-            PORTAL_URL,
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| DomainError::Io(format!("spawn brave portal: {e}")))?;
+    let mut cmd = Command::new("/usr/bin/brave");
+    cmd.env("DISPLAY", &disp);
+    if let Some(ref xa) = xauth {
+        cmd.env("XAUTHORITY", xa);
+    }
+    cmd.args([
+        &prof_arg,
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--new-window",
+        PORTAL_URL,
+    ])
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::null())
+    .spawn()
+    .map_err(|e| DomainError::Io(format!("spawn brave portal: {e}")))?;
     Ok(())
 }
 
@@ -1760,6 +1777,9 @@ pub fn run_wifi_portal_worker<R: CommandRunner>(
                 {
                     return Ok("WIFI_PORTAL=SKIPPED\n".into());
                 }
+            }
+            if active_x11_session().is_none() {
+                return Ok("WIFI_PORTAL=DEFERRED_NO_GUI\n".into());
             }
             let notif = runner.run(
                 "dunstify",
@@ -1890,6 +1910,11 @@ pub fn run_auto_portal<R: CommandRunner>(runner: &R, args: &[String]) -> DomainR
             _ => return,
         }
         if *notified == conn {
+            return;
+        }
+        if active_x11_session().is_none() {
+            // No GUI session yet: defer notification/browser launch without
+            // triggering headless D-Bus activation of dunst.service.
             return;
         }
         *notified = conn.clone();
