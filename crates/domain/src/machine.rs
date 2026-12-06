@@ -54,7 +54,7 @@ impl DomainId {
         match input {
             "helpme" => Some(Self::Helpme),
             "maintenance" | "update" | "update-pc" | "clean" | "clean-pc" | "info" | "info-pc"
-            | "ram-audit" | "laptop-hardware-snapshot" | "recovery" | "hostname" => {
+            | "ram-audit" | "laptop-hardware-snapshot" | "hostname" => {
                 Some(Self::Maintenance)
             }
             "power" | "bat" | "epp" | "vram" => Some(Self::Power),
@@ -94,7 +94,6 @@ impl DomainId {
                 "clean",
                 "ram-audit",
                 "laptop-hardware-snapshot",
-                "recovery",
                 "hostname",
             ],
             Self::Power => &["bat", "epp", "vram"],
