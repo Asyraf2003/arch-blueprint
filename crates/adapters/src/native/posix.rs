@@ -3,9 +3,10 @@ use std::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void, CString};
 use std::fs;
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
-use std::path::Path;
-use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use blueprint_domain::{DomainError, DomainResult};
@@ -74,6 +75,7 @@ extern "C" {
     fn getuid() -> c_uint;
     fn geteuid() -> c_uint;
     fn getppid() -> c_int;
+    fn setsid() -> c_int;
     fn umask(mask: c_uint) -> c_uint;
     fn flock(fd: c_int, operation: c_int) -> c_int;
     fn kill(pid: c_int, sig: c_int) -> c_int;
@@ -367,6 +369,131 @@ pub fn send_sigkill(pid: i32) -> DomainResult<()> {
 
 pub fn parent_pid() -> i32 {
     unsafe { getppid() }
+}
+
+/// Returns the canonical installed `~/.local/bin/blueprint` binary when present, falling back
+/// to `env::current_exe()`. Long-lived daemons (such as `blueprint-copilot.service`) must use
+/// this so an atomic `blueprint install` update never turns their exec target into `(deleted)`.
+pub fn stable_blueprint_exe() -> PathBuf {
+    env::var_os("HOME")
+        .map(|h| PathBuf::from(h).join(".local/bin/blueprint"))
+        .filter(|p| p.is_file())
+        .or_else(|| env::current_exe().ok())
+        .unwrap_or_else(|| PathBuf::from("blueprint"))
+}
+
+/// Expands a leading `~/` against `$HOME` when present.
+pub fn expand_tilde_path(raw: &str) -> String {
+    if let Some(rest) = raw.strip_prefix("~/") {
+        if let Some(home) = env::var_os("HOME") {
+            return PathBuf::from(home).join(rest).to_string_lossy().into_owned();
+        }
+    }
+    raw.to_string()
+}
+
+/// Spawns a child process in a brand-new POSIX session (`setsid()`) with `/dev/null` stdio so
+/// closing the parent terminal/PTY never sends `SIGHUP` to the launched application.
+pub fn spawn_detached_child(
+    program: &str,
+    args: &[&str],
+    extra_env: &[(&str, &str)],
+) -> DomainResult<Child> {
+    let mut cmd = Command::new(program);
+    cmd.args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    for (k, v) in extra_env {
+        cmd.env(k, v);
+    }
+    // SAFETY: `setsid()` is async-signal-safe (POSIX.1-2008) and creates a new session with no
+    // controlling terminal immediately after `fork()` and before `execve()`.
+    unsafe {
+        cmd.pre_exec(|| {
+            if setsid() < 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    cmd.spawn()
+        .map_err(|e| DomainError::Io(format!("failed to spawn detached `{program}`: {e}")))
+}
+
+/// Spawns a detached (`setsid()`, `/dev/null` stdio) child process and returns its PID.
+pub fn spawn_detached(
+    program: &str,
+    args: &[&str],
+    extra_env: &[(&str, &str)],
+) -> DomainResult<u32> {
+    spawn_detached_child(program, args, extra_env).map(|child| child.id())
+}
+
+static SCOPED_LAUNCH_SEQ: AtomicU64 = AtomicU64::new(0);
+
+fn systemd_user_bus_available() -> bool {
+    if env::var_os("DBUS_SESSION_BUS_ADDRESS")
+        .is_some_and(|v| !v.is_empty())
+    {
+        return true;
+    }
+    let bus = format!("/run/user/{}/bus", current_uid());
+    Path::new(&bus).exists()
+}
+
+/// Spawns a GUI application detached (`setsid()`, `/dev/null` stdio) inside its own transient
+/// `systemd --user` scope and per-app slice when a user systemd bus is active. Falls back
+/// cleanly to direct detached launch if already inside an app lifecycle scope or headless.
+pub fn spawn_scoped_detached(scope: &str, cmd: &[String]) -> DomainResult<u32> {
+    if cmd.is_empty() {
+        return Err(DomainError::InvalidArgument(
+            "app-lifecycle: missing command".into(),
+        ));
+    }
+    let expanded_prog = expand_tilde_path(&cmd[0]);
+    let mut owned_args = Vec::with_capacity(cmd.len());
+    owned_args.push(expanded_prog);
+    owned_args.extend(cmd[1..].iter().cloned());
+
+    let use_systemd = env::var_os("APP_LIFECYCLE_ACTIVE").is_none()
+        && systemd_user_bus_available()
+        && Path::new("/usr/bin/systemd-run").is_file();
+
+    if use_systemd {
+        let clean_scope = blueprint_domain::ai::sanitize_lifecycle_scope(scope);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let pid = std::process::id();
+        let seq = SCOPED_LAUNCH_SEQ.fetch_add(1, Ordering::Relaxed);
+        let slice = format!("app-blueprint-{clean_scope}.slice");
+        let unit = format!("blueprint-app-{clean_scope}-{ts}-{pid}-{seq}.scope");
+
+        let mut sd_args = Vec::with_capacity(owned_args.len() + 8);
+        sd_args.extend([
+            "--user",
+            "--scope",
+            "--collect",
+            "--slice",
+            slice.as_str(),
+            "--unit",
+            unit.as_str(),
+            "--",
+        ]);
+        for part in &owned_args {
+            sd_args.push(part.as_str());
+        }
+        if let Ok(child_pid) =
+            spawn_detached("/usr/bin/systemd-run", &sd_args, &[("APP_LIFECYCLE_ACTIVE", "1")])
+        {
+            return Ok(child_pid);
+        }
+    }
+
+    let direct_args: Vec<&str> = owned_args[1..].iter().map(String::as_str).collect();
+    spawn_detached(&owned_args[0], &direct_args, &[("APP_LIFECYCLE_ACTIVE", "1")])
 }
 
 pub fn boottime_secs() -> f64 {
