@@ -272,9 +272,6 @@ impl DomainAdapter for NativeMaintenanceAdapter {
             MaintenanceRoute::HardwareSnapshot(args) => Ok(CommandOutput::ok(
                 self.maint.run_hardware_snapshot(&args)?,
             )),
-            MaintenanceRoute::Recovery(args) => {
-                Ok(CommandOutput::ok(self.maint.run_recovery(&args)?))
-            }
             MaintenanceRoute::Hostname(args) => {
                 Ok(CommandOutput::ok(self.maint.run_hostname(&args)?))
             }
