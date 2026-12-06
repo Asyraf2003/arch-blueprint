@@ -101,10 +101,7 @@ cache/history/databases, native package defaults and generated runtime are outsi
 publication. Mixed JSON/INI-style settings keep their non-secret configuration while literal
 authentication fields are omitted from the Git snapshot. The live file stays
 byte-identical. Primary authentication stores and source containing actual keys
-remain private; references to external credentials remain configuration. Ordinary file discovery
-never uploads personal documents or broad application-data directories. This is
-an explicit command, not continuous live-to-Git reconciliation. Git history is
-the rollback source; no per-run configuration backup tree is created.
+remain private; references to external credentials remain configuration. Ordinary file discovery never uploads personal documents or broad application-data directories. This is an explicit command, not continuous live-to-Git reconciliation. Git history tracks canonical changes; no per-run configuration backup tree is created.
 
 One file is committed/pushed at a time as Asyraf with Enliani co-author. A normal
 configuration file's meaningful whitespace is not a Git-style approval gate.
@@ -160,12 +157,7 @@ when space is needed; the policy does not add a scheduled cleanup or clear RAM.
 See [uv cache safety](https://docs.astral.sh/uv/concepts/cache/) and
 [Chromium user data/cache locations](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/docs/user_data_dir.md).
 
-Package archives are parsed with `pacman -Qp`, never guessed from filenames.
-Keep every archive matching an installed version, CURRENT, or PREVIOUS-GREEN,
-including signatures. Invalid/unrecognized/symlink/partial archives are retained.
-Only other exact parsed versions are candidates. A missing/malformed recovery
-manifest refuses cleanup before deleting user caches. The shared maintenance lock
-and pacman lock check prevent ordinary overlapping maintenance.
+Package archives are parsed with `pacman -Qp` / managed via `paccache -rk2` (retaining recent installed versions); invalid/symlink/partial files are left untouched.
 
 ## Native deployment and repair
 
