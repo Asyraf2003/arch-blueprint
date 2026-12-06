@@ -78,12 +78,9 @@ A stale worker receipt must be cleared through OFF before ON, not adopted.
 
 Runtime recovery: `ai teks off`, inspect any UNAVAILABLE cause, then retry ON.
 An explicit RECOVERY_FAILED is not silently cleared as success. Do not kill
-other PipeWire/Whisper processes or reset the sound server. File rollback:
-OFF/recovery first, review deployed hashes, restore exact prior CLI files and
-refresh the existing full CLI receipt. Run `reconcile.py rollback BACKUP` for
-the matching unchanged asset deployment; drift/foreign backup is refused.
-Packages remain pacman-owned and are not removed by file rollback. Updating
-provider/model requires this same offline/native/cleanup proof before promotion.
+other PipeWire/Whisper processes or reset the sound server. Packages remain
+pacman-owned; updating provider/model requires offline/native/cleanup proof
+before promotion.
 
 ## Proof and remaining acceptance
 
