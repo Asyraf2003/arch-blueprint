@@ -138,8 +138,8 @@ This replaces a policy signing key, not the SSD volume key or password. It does
 not change partitions, boot order, Secure Boot, or clear the TPM. If preparation
 fails and LUKS metadata is unchanged, backed-up files are restored. If metadata
 has changed, all repair artifacts are retained and execution stops; no LUKS
-header is restored automatically. The existing explicit boot rollback below
-still selects the retained original boot path and preserves password recovery.
+header is restored automatically. Password recovery on LUKS slot 0 and the
+retained LTS UKI remain available.
 
 ## Retained fatal token and slot priority
 
@@ -176,19 +176,9 @@ Generated/machine-private state stays outside Git:
 - `/var/lib/arch-blueprint/boot/current.json` and its private before snapshot;
 - encrypted LUKS header backup (root0600), password and TPM token state.
 
-The private current receipt selects its exact before snapshot.
-Boot rollback refuses changed inputs/firmware order, restores the previous native
-files and firmware selection, and never overwrites a LUKS header or removes the
-password slot:
-
-```sh
-sudo python3 desired/host/zenbook/boot/reconcile.py rollback
-```
-
-This is boot rollback. It retains the newly added TPM slot explicitly; removing
-that owned token is a separate credential operation. A retained password slot
-and off-machine recovery copy remain essential. Do not publish a header backup,
-private signing key, password, or raw private recovery evidence.
+A retained password slot and off-machine recovery copy remain essential. Do not
+publish a header backup, private signing key, password, or raw private recovery
+evidence.
 
 The implementation follows native
 [systemd-cryptenroll](https://www.freedesktop.org/software/systemd/man/latest/systemd-cryptenroll.html)
