@@ -44,7 +44,6 @@ pub trait MaintenancePort: Send + Sync {
     fn run_update_pc(&self, args: &[String]) -> DomainResult<String>;
     fn run_ram_audit(&self, args: &[String]) -> DomainResult<String>;
     fn run_hardware_snapshot(&self, args: &[String]) -> DomainResult<String>;
-    fn run_recovery(&self, args: &[String]) -> DomainResult<String>;
     fn run_hostname(&self, args: &[String]) -> DomainResult<String>;
 }
 
