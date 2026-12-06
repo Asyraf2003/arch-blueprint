@@ -173,11 +173,7 @@ the listener with the loopback backend. Compose removes the obsolete container;
 its CA/config volumes and the vault data volume are retained. Unrelated Docker
 projects and Serve routes are not taken over.
 
-Previous localhost configuration is privately retained at
-`~/.local/state/arch-blueprint/vaultwarden-before-tailscale/` with compose,
-Caddyfile and helper. For a reviewed rollback, stop the managed Serve443 route,
-stop the current vault container, and run Compose from that snapshot. Preserve
-all data volumes. Setup also retains its preexisting Serve config and runtime
+Setup also retains its preexisting Serve config and runtime state.
 environment in `~/.local/state/arch-blueprint/vaultwarden-tailscale/before-*`.
 Retiring the earlier unused local CA trust is a separate bounded cleanup; the
 Tailscale path uses its publicly trusted certificate and needs no local CA import.
