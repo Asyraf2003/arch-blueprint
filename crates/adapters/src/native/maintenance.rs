@@ -12,7 +12,7 @@ use blueprint_domain::maintenance::{
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{CommandRunner, FileSystem, LogPort};
 
-use super::json::{JsonParser, JsonVal};
+use super::json::JsonVal;
 use super::logging::{default_os_logs_dir, prune_past_os_logs, today_local_ymd, FileLogAdapter};
 use super::posix::{is_tty_stdin_stdout, run_inline_menu};
 
@@ -386,86 +386,6 @@ fn format_battery_human(bat: Option<&BatteryInfo>) -> (String, Option<String>, O
     (main, health, duration)
 }
 
-#[derive(Debug, Clone)]
-struct RecoverySlotSummary {
-    slot: String,
-    id: String,
-    recorded_green: bool,
-    captured_at: String,
-    blueprint_commit: String,
-    matches_live_source: bool,
-    matches_live_packages: bool,
-}
-
-fn read_recovery_summary(
-    home: &Path,
-    live_head: &str,
-    live_packages: &BTreeMap<String, String>,
-) -> Option<Vec<RecoverySlotSummary>> {
-    let state_path = env::var_os("XDG_STATE_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".local/state"))
-        .join("arch-blueprint/recovery/state.json");
-    let raw = fs::read_to_string(state_path).ok()?;
-    let parsed = JsonParser::parse(&raw)?;
-    let obj = parsed.as_obj()?;
-    let mut out = Vec::new();
-    for slot in ["CURRENT", "PREVIOUS-GREEN"] {
-        let Some(item) = obj.get(slot) else {
-            continue;
-        };
-        if item.as_obj().is_none() {
-            continue;
-        }
-        let id = item
-            .get("id")
-            .and_then(JsonVal::as_str)
-            .unwrap_or("-")
-            .to_string();
-        let recorded_green = item
-            .get("green")
-            .and_then(JsonVal::as_bool)
-            .unwrap_or(false);
-        let captured_at = item
-            .get("captured_at")
-            .and_then(JsonVal::as_str)
-            .unwrap_or("-")
-            .to_string();
-        let commit = item
-            .get("snapshot")
-            .and_then(|s| s.get("blueprint"))
-            .and_then(|b| b.get("commit"))
-            .and_then(JsonVal::as_str)
-            .unwrap_or("")
-            .to_string();
-        let matches_live_source = !live_head.is_empty() && commit == live_head;
-        let matches_live_packages = item
-            .get("snapshot")
-            .and_then(|s| s.get("packages"))
-            .and_then(JsonVal::as_obj)
-            .map(|snap_pkgs| {
-                snap_pkgs.len() == live_packages.len()
-                    && snap_pkgs.iter().all(|(k, v)| {
-                        v.as_str()
-                            .map(|ver| live_packages.get(k).map(String::as_str) == Some(ver))
-                            .unwrap_or(false)
-                    })
-            })
-            .unwrap_or(false);
-
-        out.push(RecoverySlotSummary {
-            slot: slot.to_string(),
-            id,
-            recorded_green,
-            captured_at,
-            blueprint_commit: commit,
-            matches_live_source,
-            matches_live_packages,
-        });
-    }
-    Some(out)
-}
-
 fn root_disk_human<R: CommandRunner>(runner: &R) -> String {
     let Ok(o) = runner.run("df", &["-B1", "--output=size,used,avail,pcent", "/"]) else {
         return "n/a".into();
@@ -717,7 +637,7 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
         })
         .unwrap_or_else(|| "n/a".into());
 
-    // Single `pacman -Q` call supplies total count, kernel versions, python-dlib, and recovery diff.
+    // Single `pacman -Q` call supplies total count, kernel versions, and python-dlib.
     let installed_pkgs_raw = probe_raw(runner, "pacman", &["-Q"]);
     let mut installed_pkg_map: BTreeMap<String, String> = BTreeMap::new();
     for line in installed_pkgs_raw.lines() {
@@ -805,7 +725,7 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
     )
     .unwrap_or_else(|| "ai".into());
 
-    let (git_branch, git_head_short, git_head_full, git_status_raw, git_dirty) =
+    let (git_branch, git_head_short, git_status_raw, git_dirty) =
         if let Some(root) = repo_root {
             let s = root.to_string_lossy().into_owned();
             let br = runner
@@ -820,12 +740,6 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
                 .filter(|o| o.success())
                 .map(|o| o.stdout.trim().to_string())
                 .unwrap_or_else(|| "unknown".into());
-            let full = runner
-                .run("git", &["-C", &s, "rev-parse", "HEAD"])
-                .ok()
-                .filter(|o| o.success())
-                .map(|o| o.stdout.trim().to_string())
-                .unwrap_or_default();
             let st_raw = probe_raw(runner, "git", &["-C", &s, "status", "--short", "--branch"]);
             let dirty = runner
                 .run("git", &["-C", &s, "status", "--porcelain"])
@@ -833,12 +747,11 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
                 .filter(|o| o.success())
                 .map(|o| o.stdout.lines().filter(|l| !l.trim().is_empty()).count())
                 .unwrap_or(0);
-            (br, short, full, st_raw, dirty)
+            (br, short, st_raw, dirty)
         } else {
             (
                 "unknown".into(),
                 "unknown".into(),
-                String::new(),
                 "UNAVAILABLE: repo root tidak ditemukan".into(),
                 0,
             )
@@ -870,26 +783,6 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
         .find(|(u, _, _)| *u == "blueprint-copilot.service")
         .map(|(_, _, st)| st == "active")
         .unwrap_or(false);
-
-    let recovery_slots = read_recovery_summary(&home, &git_head_full, &installed_pkg_map);
-    let recovery_summary_line = match &recovery_slots {
-        Some(slots) if !slots.is_empty() => slots
-            .iter()
-            .map(|s| {
-                let short_id: String = s.id.chars().take(8).collect();
-                let sync_tag = match (s.matches_live_source, s.matches_live_packages) {
-                    (true, true) => "cocok source & paket",
-                    (true, false) => "cocok source, paket beda",
-                    (false, true) => "source beda, paket cocok",
-                    (false, false) => "berbeda dari live",
-                };
-                let green_tag = if s.recorded_green { " · GREEN" } else { "" };
-                format!("{}={short_id} ({sync_tag}{green_tag})", s.slot)
-            })
-            .collect::<Vec<_>>()
-            .join(" · "),
-        _ => "belum tersedia".into(),
-    };
 
     let features_raw = if opts.features || opts.full {
         let pc_health = probe_raw(runner, "pc-health", &[]);
@@ -979,26 +872,6 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
         svc_md_rows.push_str(&format!("| `{unit}` | {scope} | `{st}` |\n"));
     }
 
-    let recovery_raw_block = match &recovery_slots {
-        Some(slots) if !slots.is_empty() => slots
-            .iter()
-            .map(|s| {
-                let short_id: String = s.id.chars().take(12).collect();
-                let short_commit: String = s.blueprint_commit.chars().take(12).collect();
-                format!(
-                    "{:<15} id={short_id} · green={} · captured={} · commit={short_commit} · source={} · paket={}",
-                    s.slot,
-                    s.recorded_green,
-                    s.captured_at,
-                    if s.matches_live_source { "cocok" } else { "beda" },
-                    if s.matches_live_packages { "cocok" } else { "beda" },
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("\n"),
-        _ => "UNAVAILABLE (state.json belum ada atau tidak terbaca)".into(),
-    };
-
     let durasi_md_row = bat_duration
         .as_deref()
         .map(|d| format!("| Perkiraan Durasi | {d} |\n"))
@@ -1042,8 +915,7 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
 | Update Lokal | {updates_summary} |\n\
 | `python-dlib` (CPU-only) | `{dlib_ver}` (tanpa CUDA: `{cuda_absent}`) |\n\
 | Layanan Bermasalah | sistem `{failed_sys_count}`, pengguna `{failed_user_count}` |\n\
-| Blueprint Git | `{git_branch}` @ `{git_head_short}` ({git_dirty_desc}) |\n\
-| Recovery | {recovery_summary_line} |\n\n\
+| Blueprint Git | `{git_branch}` @ `{git_head_short}` ({git_dirty_desc}) |\n\n\
 ## Status Layanan Inti\n\n\
 | Unit | Scope | Status |\n\
 | --- | --- | --- |\n\
@@ -1073,8 +945,8 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
 ```text\n[system]\n{}\n\n[user]\n{}\n```\n\n\
 ### Paket & Update Lokal\n\n\
 ```text\nTotal paket   : {pkgs_total} (explicit {pkgs_explicit}, AUR {pkgs_foreign})\nOrphan        : {orphans_str}\nUpdate lokal  :\n{}\n```\n\n\
-### Blueprint & Recovery\n\n\
-```text\nBranch / Commit : {git_branch} @ {git_head_short}\n{}\n\n[recovery]\n{recovery_raw_block}\n```\n\
+### Blueprint (Git)\n\n\
+```text\nBranch / Commit : {git_branch} @ {git_head_short}\n{}\n```\n\
 {features_md_block}",
         if copilot_active { "aktif" } else { "tidak aktif" },
         orphan_list.len(),
@@ -1167,7 +1039,6 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
         root.insert("blueprint_branch".into(), JsonVal::Str(git_branch));
         root.insert("blueprint_head".into(), JsonVal::Str(git_head_short));
         root.insert("blueprint_status".into(), JsonVal::Str(git_status_raw));
-        root.insert("recovery".into(), JsonVal::Str(recovery_raw_block));
         root.insert("report_md".into(), JsonVal::Str(md_tilde));
         root.insert("report_sync".into(), JsonVal::Str(report_status.clone()));
         root.insert("os_logs".into(), JsonVal::Str(os_logs_tilde));
@@ -1272,7 +1143,6 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
         "Blueprint Git",
         &format!("{git_branch} @ {git_head_short} · {git_dirty_desc}"),
     ));
-    out.push_str(&kv_row("Recovery", &recovery_summary_line));
 
     out.push_str("\nLAPORAN & LOG\n");
     out.push_str(&kv_row(
@@ -1381,15 +1251,13 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
         out.push_str(&indented_block(&updates_local_raw));
     }
 
-    out.push_str("\nBLUEPRINT & RECOVERY\n");
+    out.push_str("\nBLUEPRINT (GIT)\n");
     out.push_str(&kv_row(
         "Branch / Commit",
         &format!("{git_branch} @ {git_head_short} ({git_dirty_desc})"),
     ));
     out.push_str("  Git status:\n");
     out.push_str(&indented_block(&git_status_raw));
-    out.push_str("  Recovery:\n");
-    out.push_str(&indented_block(&recovery_raw_block));
 
     if let Some(ref feat) = features_raw {
         out.push_str("\nFITUR AKTIF\n");
@@ -1421,7 +1289,7 @@ pub fn run_info_pc_full<R: CommandRunner, F: FileSystem>(
             "info pc [--features | --full | --json | --open]\n\
              Menampilkan ringkasan PC bergaya `helpme` beserta data teknis mentah lengkap\n\
              (baterai sysfs, lscpu, free, lsblk, df, lspci, lsusb, nmcli/ip, wpctl, sensors,\n\
-             layanan systemd, paket/update lokal, git & recovery), sekaligus menyinkronkan:\n\
+             layanan systemd, paket/update lokal, dan status Git), sekaligus menyinkronkan:\n\
                ~/documents/infopc.md (hanya ditulis ulang bila ada perubahan bermakna)\n\
                ~/.os-logs/today.log\n\
              Opsi:\n\
@@ -1572,7 +1440,7 @@ fn build_clean_preview<R: CommandRunner>(
          DISK_FREE_NOW={}\n\
          ORPHAN_PACKAGES={orphans} (read-only; tidak dihapus otomatis)\n\
          OS_LOGS_TODAY=PRESERVED (~/.os-logs/{today_ymd}.log)\n\
-         BROWSER_LOGINS_AND_RECOVERY=PRESERVED\n",
+         BROWSER_LOGINS_AND_RUNTIMES=PRESERVED\n",
         fmt_bytes(user_total),
         fmt_bytes(free_before),
     ));
@@ -1634,7 +1502,7 @@ fn execute_clean_pc<R: CommandRunner>(
          DISK_FREE_BEFORE={} -> AFTER={} (delta +{})\n\
          ORPHAN_PACKAGES={orphans} (read-only; tidak dihapus otomatis)\n\
          OS_LOGS_TODAY=PRESERVED (~/.os-logs/{today_ymd}.log)\n\
-         BROWSER_LOGINS_AND_RECOVERY=PRESERVED\n",
+         BROWSER_LOGINS_AND_RUNTIMES=PRESERVED\n",
         fmt_bytes(user_total),
         sys_notes.join(", "),
         fmt_bytes(free_before),
@@ -1656,7 +1524,7 @@ pub fn run_clean_pc_full<R: CommandRunner, F: FileSystem>(
              Menampilkan ringkasan cache disposable & log error ~/.os-logs lama yang akan dibersihkan,\n\
              lalu meminta konfirmasi interaktif di bawahnya (panah ↑/↓ pilih OK / Cancel, Enter konfirmasi).\n\
              Menjaga log hari ini (~/.os-logs/YYYY-MM-DD.log), cookies/login/site-storage\n\
-             browser, runtime/model terpasang, dan arsip recovery.\n\
+             browser, serta runtime/model terpasang.\n\
              Opsi:\n\
                --preview  hanya lihat cakupan (read-only, tanpa menghapus)\n\
                --yes      langsung bersihkan tanpa konfirmasi interaktif\n"
