@@ -1005,7 +1005,15 @@ impl Drop for WorkerPool {
 }
 
 fn send_media_notify(summary: &str, body: &str) {
-    let _ = Command::new("notify-send")
+    let Some((disp, xauth)) = super::posix::active_x11_session() else {
+        return;
+    };
+    let mut cmd = Command::new("notify-send");
+    cmd.env("DISPLAY", &disp);
+    if let Some(xa) = &xauth {
+        cmd.env("XAUTHORITY", xa);
+    }
+    let _ = cmd
         .args([
             "-a",
             "zenbook-media",
