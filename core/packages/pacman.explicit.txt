@@ -15,6 +15,7 @@ aws-cli-v2
 base
 base-devel
 bc
+bind
 blueman
 bluez
 bluez-utils
