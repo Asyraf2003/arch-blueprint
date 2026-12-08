@@ -1,20 +1,27 @@
+use std::collections::BTreeMap;
 use std::env;
+use std::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void, CString};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use blueprint_domain::display::{
-    kbd_target_level, next_wp_cycle, parse_xrandr_query, redshift_config, LayarMode, MalamAction,
-    OledAction, RandrOutput, ToggleAction, WpAction, CTM_GRAY, CTM_IDENTITY,
+    kbd_target_level, next_wp_cycle, parse_xrandr_query, redshift_config, KbdAction, LayarMode,
+    MalamAction, OledAction, RandrOutput, ToggleAction, WpAction, CTM_GRAY, CTM_IDENTITY,
 };
+use blueprint_domain::sync::escape_json_string;
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{CommandRunner, DisplayPort, FileSystem};
 
+use super::json::{JsonParser, JsonVal};
 use super::posix::{
-    randr_ctm_read_or_write, read_proc_identity, send_sigterm, sha256_hex, x11_server_identity,
+    atomic_write_private, ensure_private_dir, randr_ctm_read_or_write, random_hex_16,
+    read_proc_identity, send_sigterm, send_sigusr1, sha256_hex, spawn_detached,
+    stable_blueprint_exe, x11_server_identity, DlLib, FileLockGuard,
 };
 
 const BACKLIGHT_DEV: &str = "amdgpu_bl1";
@@ -22,6 +29,295 @@ const KBD_LED_DIR: &str = "/sys/class/leds/asus::kbd_backlight";
 const IIO_DIR: &str = "/sys/bus/iio/devices";
 const OLED_UNIT: &str = "blueprint-oled-shift.service";
 const OLED_PROBE: &str = "blueprint-oled-shift-probe.service";
+const KBD_TYPING_TIMEOUT_SECS: f64 = 30.0;
+
+const O_RDONLY: c_int = 0;
+const O_NONBLOCK: c_int = 0x0800;
+const POLLPRI: i16 = 0x0002;
+const POLLERR: i16 = 0x0008;
+const SIGHUP: c_int = 1;
+const SIGINT: c_int = 2;
+const SIGUSR1: c_int = 10;
+const SIGTERM: c_int = 15;
+
+#[repr(C)]
+struct KbdPollFd {
+    fd: c_int,
+    events: i16,
+    revents: i16,
+}
+
+#[repr(C)]
+struct XiEventMask {
+    deviceid: c_int,
+    mask_len: c_int,
+    mask: *mut u8,
+}
+
+#[repr(C)]
+struct XGenericEventCookieHeader {
+    event_type: c_int,
+    serial: c_ulong,
+    send_event: c_int,
+    display: *mut c_void,
+    extension: c_int,
+    evtype: c_int,
+    cookie: c_uint,
+    data: *mut c_void,
+}
+
+extern "C" {
+    fn open(pathname: *const c_char, flags: c_int, ...) -> c_int;
+    fn close(fd: c_int) -> c_int;
+    fn read(fd: c_int, buf: *mut c_void, count: usize) -> isize;
+    fn poll(fds: *mut KbdPollFd, nfds: c_ulong, timeout: c_int) -> c_int;
+    fn signal(sig: c_int, handler: extern "C" fn(c_int)) -> usize;
+}
+
+static KBD_STOP: AtomicBool = AtomicBool::new(false);
+static KBD_PRESERVE: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn kbd_on_signal(sig: c_int) {
+    if sig == SIGUSR1 {
+        KBD_PRESERVE.store(true, Ordering::SeqCst);
+    }
+    KBD_STOP.store(true, Ordering::SeqCst);
+}
+
+struct KbdHardwareEvents {
+    fd: c_int,
+}
+
+impl KbdHardwareEvents {
+    fn open() -> Option<Self> {
+        let path = CString::new(format!("{KBD_LED_DIR}/brightness_hw_changed")).ok()?;
+        let fd = unsafe { open(path.as_ptr(), O_RDONLY | O_NONBLOCK) };
+        if fd < 0 {
+            return None;
+        }
+        // Drain any stale prior event (ENODATA/EAGAIN are expected).
+        let mut buf = [0u8; 64];
+        let _ = unsafe { read(fd, buf.as_mut_ptr().cast::<c_void>(), buf.len()) };
+        Some(Self { fd })
+    }
+
+    fn changed(&self) -> bool {
+        let mut pfd = KbdPollFd {
+            fd: self.fd,
+            events: POLLPRI | POLLERR,
+            revents: 0,
+        };
+        let rc = unsafe { poll(&mut pfd, 1, 0) };
+        rc > 0 && (pfd.revents & (POLLPRI | POLLERR)) != 0
+    }
+}
+
+impl Drop for KbdHardwareEvents {
+    fn drop(&mut self) {
+        if self.fd >= 0 {
+            unsafe {
+                close(self.fd);
+            }
+            self.fd = -1;
+        }
+    }
+}
+
+/// XI2 raw-key header monitor for 30s keyboard-idle detection (never fetches keycodes or text).
+struct KbdActivityMonitor {
+    dpy: *mut c_void,
+    opcode: c_int,
+    last_key: Instant,
+    x_pending: unsafe extern "C" fn(*mut c_void) -> c_int,
+    x_next_event: unsafe extern "C" fn(*mut c_void, *mut c_long) -> c_int,
+    x_close_display: unsafe extern "C" fn(*mut c_void) -> c_int,
+    _xi: DlLib,
+    _x11: DlLib,
+}
+
+impl KbdActivityMonitor {
+    fn open() -> DomainResult<Self> {
+        let x11 = DlLib::open("libX11.so.6")?;
+        let xi = DlLib::open("libXi.so.6")?;
+        type XOpen = unsafe extern "C" fn(*const c_char) -> *mut c_void;
+        type XDefRoot = unsafe extern "C" fn(*mut c_void) -> c_ulong;
+        type XQueryExt = unsafe extern "C" fn(
+            *mut c_void,
+            *const c_char,
+            *mut c_int,
+            *mut c_int,
+            *mut c_int,
+        ) -> c_int;
+        type XSync = unsafe extern "C" fn(*mut c_void, c_int) -> c_int;
+        type XiQueryVer = unsafe extern "C" fn(*mut c_void, *mut c_int, *mut c_int) -> c_int;
+        type XiSelect = unsafe extern "C" fn(*mut c_void, c_ulong, *mut XiEventMask, c_int) -> c_int;
+
+        unsafe {
+            let x_open: XOpen = x11.symbol("XOpenDisplay")?;
+            let x_def_root: XDefRoot = x11.symbol("XDefaultRootWindow")?;
+            let x_query_ext: XQueryExt = x11.symbol("XQueryExtension")?;
+            let x_pending = x11.symbol("XPending")?;
+            let x_next_event = x11.symbol("XNextEvent")?;
+            let x_sync: XSync = x11.symbol("XSync")?;
+            let x_close_display = x11.symbol("XCloseDisplay")?;
+            let xi_query_ver: XiQueryVer = xi.symbol("XIQueryVersion")?;
+            let xi_select: XiSelect = xi.symbol("XISelectEvents")?;
+
+            let dpy = x_open(std::ptr::null());
+            if dpy.is_null() {
+                return Err(DomainError::Unsupported(
+                    "X11 tidak dapat dibuka untuk timeout keyboard.".into(),
+                ));
+            }
+            let mut handle = Self {
+                dpy,
+                opcode: 0,
+                last_key: Instant::now(),
+                x_pending,
+                x_next_event,
+                x_close_display,
+                _xi: xi,
+                _x11: x11,
+            };
+
+            let ext_name = CString::new("XInputExtension")
+                .map_err(|_| DomainError::Io("invalid ext name".into()))?;
+            let (mut opcode, mut ev, mut err) = (0, 0, 0);
+            if x_query_ext(handle.dpy, ext_name.as_ptr(), &mut opcode, &mut ev, &mut err) == 0 {
+                return Err(DomainError::Unsupported(
+                    "XInput2 tidak tersedia untuk timeout keyboard.".into(),
+                ));
+            }
+            let (mut major, mut minor) = (2, 0);
+            if xi_query_ver(handle.dpy, &mut major, &mut minor) != 0 {
+                return Err(DomainError::Unsupported(
+                    "XInput2 >=2.0 diperlukan untuk timeout keyboard.".into(),
+                ));
+            }
+            // XIAllMasterDevices = 1; XI_RawKeyPress = 13, XI_RawKeyRelease = 14.
+            let mut bits = [0u8, (1 << 5) | (1 << 6)];
+            let mut mask = XiEventMask {
+                deviceid: 1,
+                mask_len: 2,
+                mask: bits.as_mut_ptr(),
+            };
+            if xi_select(handle.dpy, x_def_root(handle.dpy), &mut mask, 1) != 0 {
+                return Err(DomainError::Unsupported(
+                    "subscription aktivitas keyboard gagal.".into(),
+                ));
+            }
+            x_sync(handle.dpy, 0);
+            handle.opcode = opcode;
+            Ok(handle)
+        }
+    }
+
+    fn idle_secs(&mut self) -> f64 {
+        let mut buf = [0 as c_long; 24];
+        unsafe {
+            while (self.x_pending)(self.dpy) > 0 {
+                (self.x_next_event)(self.dpy, buf.as_mut_ptr());
+                let header = &*(buf.as_ptr() as *const XGenericEventCookieHeader);
+                if header.event_type == 35
+                    && header.extension == self.opcode
+                    && (header.evtype == 13 || header.evtype == 14)
+                {
+                    self.last_key = Instant::now();
+                }
+            }
+        }
+        self.last_key.elapsed().as_secs_f64()
+    }
+}
+
+impl Drop for KbdActivityMonitor {
+    fn drop(&mut self) {
+        if !self.dpy.is_null() {
+            unsafe {
+                (self.x_close_display)(self.dpy);
+            }
+            self.dpy = std::ptr::null_mut();
+        }
+    }
+}
+
+struct KbdOwnerRecord<'a> {
+    state: &'a str,
+    pid: Option<u32>,
+    start: Option<&'a str>,
+    token: Option<&'a str>,
+    session: Option<&'a str>,
+    lux: Option<f64>,
+    level: Option<u8>,
+    typing_idle: bool,
+    reason: Option<&'a str>,
+}
+
+fn read_kbd_record(root: &Path) -> BTreeMap<String, JsonVal> {
+    fs::read_to_string(root.join("owner.json"))
+        .ok()
+        .and_then(|s| JsonParser::parse(&s))
+        .and_then(|v| match v {
+            JsonVal::Obj(m) => Some(m),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+fn save_kbd_record(root: &Path, rec: &KbdOwnerRecord<'_>) -> DomainResult<()> {
+    let mut fields = vec![format!("\"state\":{}", escape_json_string(rec.state))];
+    if let Some(p) = rec.pid {
+        fields.push(format!("\"pid\":{p}"));
+    }
+    if let Some(s) = rec.start {
+        fields.push(format!("\"start\":{}", escape_json_string(s)));
+    }
+    if let Some(t) = rec.token {
+        fields.push(format!("\"token\":{}", escape_json_string(t)));
+    }
+    if let Some(s) = rec.session {
+        fields.push(format!("\"session\":{}", escape_json_string(s)));
+    }
+    if let Some(l) = rec.lux {
+        fields.push(format!("\"lux\":{l:.2}"));
+    }
+    if let Some(lvl) = rec.level {
+        fields.push(format!("\"level\":{lvl}"));
+    }
+    fields.push(format!(
+        "\"typing_idle\":{}",
+        if rec.typing_idle { "true" } else { "false" }
+    ));
+    if let Some(r) = rec.reason {
+        fields.push(format!("\"reason\":{}", escape_json_string(r)));
+    }
+    let payload = format!("{{{}}}\n", fields.join(","));
+    atomic_write_private(&root.join("owner.json"), payload.as_bytes(), 0o600)
+}
+
+fn kbd_worker_alive(rec: &BTreeMap<String, JsonVal>) -> Option<i32> {
+    let pid = rec.get("pid").and_then(JsonVal::as_i64)? as i32;
+    let start = rec.get("start").and_then(JsonVal::as_str)?;
+    let token = rec.get("token").and_then(JsonVal::as_str)?;
+    if token.is_empty() {
+        return None;
+    }
+    let proc_id = read_proc_identity(pid)?;
+    if proc_id.start_time == start
+        && proc_id.cmdline.iter().any(|a| a == "_watch")
+        && proc_id.cmdline.iter().any(|a| a == token)
+    {
+        Some(pid)
+    } else {
+        None
+    }
+}
+
+fn kbd_trigger_idle() -> bool {
+    fs::read_to_string(Path::new(KBD_LED_DIR).join("trigger"))
+        .map(|s| s.contains("[none]"))
+        .unwrap_or(true)
+}
 
 pub struct NativeDisplayHardware<R: CommandRunner, F: FileSystem> {
     runner: R,
@@ -190,6 +486,191 @@ impl<R: CommandRunner, F: FileSystem> NativeDisplayHardware<R, F> {
             ));
         }
         Ok(())
+    }
+
+    fn run_kbd_watch(root: &Path, token: &str) -> DomainResult<String> {
+        let Some(_run_lock) = FileLockGuard::try_acquire(&root.join("run.lock")) else {
+            return Err(DomainError::Unsupported(
+                "worker lampu keyboard lain sedang aktif.".into(),
+            ));
+        };
+        let record = read_kbd_record(root);
+        if record.get("token").and_then(JsonVal::as_str) != Some(token) {
+            return Err(DomainError::Unsupported(
+                "permintaan worker lampu keyboard tidak cocok.".into(),
+            ));
+        }
+        let session_id = record
+            .get("session")
+            .and_then(JsonVal::as_str)
+            .unwrap_or("")
+            .to_string();
+        let display = Self::display_var()?;
+        let pid = std::process::id();
+        let start = read_proc_identity(pid as i32)
+            .map(|p| p.start_time)
+            .unwrap_or_default();
+
+        KBD_STOP.store(false, Ordering::SeqCst);
+        KBD_PRESERVE.store(false, Ordering::SeqCst);
+        unsafe {
+            signal(SIGTERM, kbd_on_signal);
+            signal(SIGINT, kbd_on_signal);
+            signal(SIGHUP, kbd_on_signal);
+            signal(SIGUSR1, kbd_on_signal);
+        }
+
+        let mut keys = match KbdActivityMonitor::open() {
+            Ok(k) => k,
+            Err(e) => {
+                let msg = e.to_string();
+                let _ = save_kbd_record(
+                    root,
+                    &KbdOwnerRecord {
+                        state: "UNAVAILABLE",
+                        pid: None,
+                        start: None,
+                        token: Some(token),
+                        session: Some(&session_id),
+                        lux: None,
+                        level: None,
+                        typing_idle: false,
+                        reason: Some(&msg),
+                    },
+                );
+                return Err(e);
+            }
+        };
+        let hw_events = KbdHardwareEvents::open();
+        let mut last = Self::read_kbd_level()?;
+        let mut ambient = last;
+        let mut prev_timed_out = false;
+        let mut manual = false;
+        let mut next_sample = Instant::now();
+
+        let loop_res: DomainResult<()> = (|| {
+            while !KBD_STOP.load(Ordering::SeqCst) {
+                let cur_sess = x11_server_identity(&display).ok().map(|(s, _, _)| s);
+                if cur_sess.as_deref() != Some(session_id.as_str()) {
+                    let _ = save_kbd_record(
+                        root,
+                        &KbdOwnerRecord {
+                            state: "OFF",
+                            pid: None,
+                            start: None,
+                            token: None,
+                            session: None,
+                            lux: None,
+                            level: Some(last),
+                            typing_idle: false,
+                            reason: Some("Sesi X11 berubah; LED tidak ditimpa."),
+                        },
+                    );
+                    return Ok(());
+                }
+                if hw_events.as_ref().is_some_and(KbdHardwareEvents::changed)
+                    || Self::read_kbd_level()? != last
+                    || !kbd_trigger_idle()
+                {
+                    manual = true;
+                    break;
+                }
+                let idle = keys.idle_secs();
+                let timed_out = idle >= KBD_TYPING_TIMEOUT_SECS;
+                if timed_out != prev_timed_out {
+                    prev_timed_out = timed_out;
+                    next_sample = Instant::now();
+                }
+                if Instant::now() >= next_sample {
+                    let lux = Self::read_als_lux()?;
+                    ambient = kbd_target_level(lux, ambient);
+                    let wanted = if timed_out { 0 } else { ambient };
+                    if wanted != last {
+                        if hw_events.as_ref().is_some_and(KbdHardwareEvents::changed)
+                            || Self::read_kbd_level()? != last
+                            || !kbd_trigger_idle()
+                        {
+                            manual = true;
+                            break;
+                        }
+                        Self::write_kbd_level(wanted)?;
+                        last = wanted;
+                    }
+                    save_kbd_record(
+                        root,
+                        &KbdOwnerRecord {
+                            state: "AUTO",
+                            pid: Some(pid),
+                            start: Some(&start),
+                            token: Some(token),
+                            session: Some(&session_id),
+                            lux: Some(lux),
+                            level: Some(last),
+                            typing_idle: timed_out,
+                            reason: None,
+                        },
+                    )?;
+                    next_sample = Instant::now() + Duration::from_secs(1);
+                }
+                thread::sleep(Duration::from_millis(100));
+            }
+            Ok(())
+        })();
+
+        let final_level = Self::read_kbd_level().ok();
+        let hw_changed_late = hw_events.as_ref().is_some_and(KbdHardwareEvents::changed)
+            || final_level.is_some_and(|l| l != last)
+            || !kbd_trigger_idle();
+        if let Err(err) = loop_res {
+            let msg = err.to_string();
+            let _ = save_kbd_record(
+                root,
+                &KbdOwnerRecord {
+                    state: "UNAVAILABLE",
+                    pid: None,
+                    start: None,
+                    token: None,
+                    session: None,
+                    lux: None,
+                    level: final_level,
+                    typing_idle: false,
+                    reason: Some(&msg),
+                },
+            );
+            return Err(err);
+        }
+        if manual || hw_changed_late {
+            let _ = save_kbd_record(
+                root,
+                &KbdOwnerRecord {
+                    state: "MANUAL",
+                    pid: None,
+                    start: None,
+                    token: None,
+                    session: None,
+                    lux: None,
+                    level: final_level,
+                    typing_idle: false,
+                    reason: Some("Perubahan manual/F4; auto berhenti."),
+                },
+            );
+        } else {
+            let _ = save_kbd_record(
+                root,
+                &KbdOwnerRecord {
+                    state: "OFF",
+                    pid: None,
+                    start: None,
+                    token: None,
+                    session: None,
+                    lux: None,
+                    level: final_level,
+                    typing_idle: false,
+                    reason: Some("Auto OFF; level lampu dipertahankan."),
+                },
+            );
+        }
+        Ok(String::new())
     }
 }
 
@@ -678,19 +1159,155 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
         }
     }
 
-    fn run_kbd(&self, action: ToggleAction) -> DomainResult<String> {
-        let lvl = Self::read_kbd_level()?;
-        let lux = Self::read_als_lux()?;
+    fn run_kbd(&self, action: KbdAction) -> DomainResult<String> {
+        let root = Self::runtime_dir()?.join("arch-blueprint/kbd");
+        ensure_private_dir(&root)?;
+
+        if let KbdAction::Watch(token) = action {
+            return Self::run_kbd_watch(&root, &token);
+        }
+
+        let _api_lock = FileLockGuard::acquire_blocking(&root.join("api.lock"))?;
+        let record = read_kbd_record(&root);
+        let alive_pid = kbd_worker_alive(&record);
+
         match action {
-            ToggleAction::Help => Ok(String::new()),
-            ToggleAction::Status => Ok(format!("KBD_LEVEL={lvl}\nKBD_LUX={lux:.1}\n")),
-            ToggleAction::Off => Ok(format!("KBD=OFF (level={lvl})\n")),
-            ToggleAction::On => {
-                let target = kbd_target_level(lux, lvl);
-                if target != lvl {
-                    Self::write_kbd_level(target)?;
+            KbdAction::Help => Ok(String::new()),
+            KbdAction::Watch(_) => unreachable!(),
+            KbdAction::Status => {
+                let lvl = Self::read_kbd_level()?;
+                let lux = Self::read_als_lux()?;
+                let rec_state = record.get("state").and_then(JsonVal::as_str).unwrap_or("OFF");
+                let state = if alive_pid.is_some() && rec_state == "AUTO" {
+                    "AUTO"
+                } else if rec_state == "MANUAL" {
+                    "MANUAL"
+                } else {
+                    "OFF"
+                };
+                let idle = if state == "AUTO"
+                    && record
+                        .get("typing_idle")
+                        .and_then(JsonVal::as_bool)
+                        .unwrap_or(false)
+                {
+                    " IDLE (30 detik tidak mengetik)"
+                } else {
+                    ""
+                };
+                Ok(format!(
+                    "KBD={state} level={lvl} cahaya={lux:.1} lux{idle}\n"
+                ))
+            }
+            KbdAction::Off => {
+                if let Some(pid) = alive_pid {
+                    let _ = send_sigusr1(pid);
+                    for _ in 0..80 {
+                        if kbd_worker_alive(&read_kbd_record(&root)).is_none()
+                            && read_proc_identity(pid).is_none()
+                        {
+                            break;
+                        }
+                        thread::sleep(Duration::from_millis(50));
+                    }
+                } else {
+                    let lvl = Self::read_kbd_level().ok();
+                    let _ = save_kbd_record(
+                        &root,
+                        &KbdOwnerRecord {
+                            state: "OFF",
+                            pid: None,
+                            start: None,
+                            token: None,
+                            session: None,
+                            lux: None,
+                            level: lvl,
+                            typing_idle: false,
+                            reason: Some("Auto OFF; level lampu dipertahankan."),
+                        },
+                    );
                 }
-                Ok(format!("KBD=ON (level={target}, lux={lux:.1})\n"))
+                let lvl = Self::read_kbd_level()?;
+                Ok(format!(
+                    "KBD=AUTO OFF level={lvl} (level dipertahankan; F4 manual; startx berikutnya auto)\n"
+                ))
+            }
+            KbdAction::On => {
+                let display = Self::display_var()?;
+                let (session_id, _, _) = x11_server_identity(&display)?;
+                let _ = Self::read_als_lux()?;
+                let _ = Self::read_kbd_level()?;
+                if !kbd_trigger_idle() {
+                    return Err(DomainError::Unsupported(
+                        "LED keyboard dimiliki trigger lain; tidak diubah.".into(),
+                    ));
+                }
+                if let Some(pid) = alive_pid {
+                    let same_session = record
+                        .get("session")
+                        .and_then(JsonVal::as_str)
+                        == Some(session_id.as_str());
+                    let is_auto =
+                        record.get("state").and_then(JsonVal::as_str) == Some("AUTO");
+                    if same_session && is_auto {
+                        let lvl = Self::read_kbd_level()?;
+                        return Ok(format!("KBD=AUTO ON level={lvl} (sudah aktif)\n"));
+                    }
+                    let _ = send_sigusr1(pid);
+                    for _ in 0..60 {
+                        if read_proc_identity(pid).is_none() {
+                            break;
+                        }
+                        thread::sleep(Duration::from_millis(50));
+                    }
+                }
+
+                let token = random_hex_16()?;
+                save_kbd_record(
+                    &root,
+                    &KbdOwnerRecord {
+                        state: "STARTING",
+                        pid: None,
+                        start: None,
+                        token: Some(&token),
+                        session: Some(&session_id),
+                        lux: None,
+                        level: None,
+                        typing_idle: false,
+                        reason: None,
+                    },
+                )?;
+                let exe = stable_blueprint_exe().to_string_lossy().into_owned();
+                let child_pid = spawn_detached(&exe, &["kbd", "_watch", &token], &[])? as i32;
+
+                for _ in 0..50 {
+                    thread::sleep(Duration::from_millis(100));
+                    let cur = read_kbd_record(&root);
+                    if cur.get("token").and_then(JsonVal::as_str) == Some(token.as_str())
+                        && cur.get("state").and_then(JsonVal::as_str) == Some("AUTO")
+                        && kbd_worker_alive(&cur).is_some()
+                    {
+                        let lvl = Self::read_kbd_level()?;
+                        let lux = cur
+                            .get("lux")
+                            .and_then(JsonVal::as_f64)
+                            .unwrap_or_else(|| Self::read_als_lux().unwrap_or(0.0));
+                        return Ok(format!(
+                            "KBD=AUTO ON level={lvl} cahaya={lux:.1} lux\n"
+                        ));
+                    }
+                    if read_proc_identity(child_pid).is_none() {
+                        let reason = cur
+                            .get("reason")
+                            .and_then(JsonVal::as_str)
+                            .unwrap_or("worker lampu keyboard gagal mulai.");
+                        return Err(DomainError::Unsupported(reason.to_string()));
+                    }
+                }
+                let _ = send_sigterm(child_pid);
+                Err(DomainError::Unsupported(
+                    "worker lampu keyboard belum siap; auto dibatalkan.".into(),
+                ))
             }
         }
     }
