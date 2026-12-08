@@ -50,6 +50,16 @@ vim.opt.backup = false
 vim.opt.undofile = true
 
 vim.opt.timeoutlen = 300
+vim.opt.fillchars = {
+	vert = "│",
+	horiz = "─",
+	horizup = "┴",
+	horizdown = "┬",
+	vertleft = "┤",
+	vertright = "├",
+	verthoriz = "┼",
+	eob = " ",
+}
 
 vim.cmd("syntax on")
 vim.cmd("filetype plugin indent on")
@@ -90,6 +100,73 @@ require("lazy").setup({
 		lazy = false,
 		priority = 1000,
 		config = function()
+			require("tokyonight").setup({
+				style = "night",
+				transparent = false,
+				terminal_colors = true,
+				cache = false,
+				styles = {
+					comments = { italic = false },
+					keywords = { italic = false },
+					functions = {},
+					variables = {},
+					sidebars = "normal",
+					floats = "normal",
+				},
+				on_colors = function(colors)
+					colors.bg = "#000000"
+					colors.bg_dark = "#000000"
+					colors.bg_dark1 = "#000000"
+					colors.bg_sidebar = "#000000"
+					colors.bg_float = "#000000"
+					colors.bg_statusline = "#000000"
+					colors.bg_popup = "#0a0a0a"
+					colors.bg_highlight = "#111111"
+					colors.black = "#000000"
+					colors.border = "#262626"
+					colors.terminal.black = "#000000"
+				end,
+				on_highlights = function(hl, c)
+					-- Pure black (#000000) background for code, tree, and terminal
+					hl.Normal = { fg = c.fg, bg = "#000000" }
+					hl.NormalNC = { fg = c.fg, bg = "#000000" }
+					hl.NormalSB = { fg = c.fg_sidebar, bg = "#000000" }
+					hl.NormalFloat = { fg = c.fg_float, bg = "#000000" }
+					hl.SignColumn = { fg = c.fg_gutter, bg = "#000000" }
+					hl.SignColumnSB = { fg = c.fg_gutter, bg = "#000000" }
+					hl.FoldColumn = { fg = c.comment, bg = "#000000" }
+					hl.LineNr = { fg = c.fg_gutter, bg = "#000000" }
+					hl.LineNrAbove = { fg = c.fg_gutter, bg = "#000000" }
+					hl.LineNrBelow = { fg = c.fg_gutter, bg = "#000000" }
+					hl.CursorLine = { bg = "#111111" }
+					hl.CursorLineNr = { fg = c.orange, bg = "#111111", bold = true }
+					hl.EndOfBuffer = { fg = "#000000", bg = "#000000" }
+					hl.MsgArea = { fg = c.fg_dark, bg = "#000000" }
+					hl.StatusLine = { fg = c.fg_sidebar, bg = "#000000" }
+					hl.StatusLineNC = { fg = c.fg_gutter, bg = "#000000" }
+					hl.TabLineFill = { bg = "#000000" }
+					hl.FloatBorder = { fg = "#262626", bg = "#000000" }
+
+					-- NvimTree pure black + visible separator line
+					hl.NvimTreeNormal = { fg = c.fg_sidebar, bg = "#000000" }
+					hl.NvimTreeNormalNC = { fg = c.fg_sidebar, bg = "#000000" }
+					hl.NvimTreeNormalFloat = { fg = c.fg_sidebar, bg = "#000000" }
+					hl.NvimTreeEndOfBuffer = { fg = "#000000", bg = "#000000" }
+					hl.NvimTreeSignColumn = { fg = c.fg_gutter, bg = "#000000" }
+					hl.NvimTreeCursorLine = { bg = "#111111" }
+					hl.NvimTreeWinSeparator = { fg = "#262626", bg = "#000000" }
+
+					-- Window separator lines (tree / code / bottom terminal)
+					hl.WinSeparator = { fg = "#262626", bg = "#000000" }
+					hl.VertSplit = { fg = "#262626", bg = "#000000" }
+
+					-- CLI-style upright text (no italics)
+					hl.Comment = { fg = c.comment, italic = false }
+					hl.Keyword = { fg = c.cyan, italic = false }
+					hl["@comment"] = { fg = c.comment, italic = false }
+					hl["@keyword"] = { fg = c.purple, italic = false }
+				end,
+			})
 			vim.cmd.colorscheme("tokyonight-night")
 		end,
 	},
@@ -120,6 +197,20 @@ require("lazy").setup({
 				separator_style = "thin",
 				show_buffer_close_icons = true,
 				show_close_icon = false,
+			},
+			highlights = {
+				fill = { bg = "#000000" },
+				background = { bg = "#000000" },
+				buffer_visible = { bg = "#000000" },
+				buffer_selected = { bg = "#000000", bold = true, italic = false },
+				close_button = { bg = "#000000" },
+				close_button_visible = { bg = "#000000" },
+				close_button_selected = { bg = "#000000" },
+				separator = { fg = "#262626", bg = "#000000" },
+				separator_visible = { fg = "#262626", bg = "#000000" },
+				separator_selected = { fg = "#262626", bg = "#000000" },
+				tab_separator = { fg = "#262626", bg = "#000000" },
+				tab_separator_selected = { fg = "#262626", bg = "#000000" },
 			},
 		},
 	},
@@ -256,8 +347,15 @@ require("lazy").setup({
 				size = 15,
 				open_mapping = [[<C-\>]],
 				direction = "horizontal",
-				shade_terminals = true,
+				shade_terminals = false,
 				start_in_insert = true,
+				highlights = {
+					Normal = { guibg = "#000000" },
+					NormalFloat = { guibg = "#000000" },
+					FloatBorder = { guifg = "#262626", guibg = "#000000" },
+					StatusLine = { guibg = "#000000" },
+					StatusLineNC = { guibg = "#000000" },
+				},
 			})
 		end,
 	},
