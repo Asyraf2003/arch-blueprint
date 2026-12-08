@@ -17,6 +17,194 @@ use super::posix::{
 const HOWDY_COMPARE: &str = "/usr/lib/howdy/compare.py";
 const HOWDY_CONFIG: &str = "/etc/howdy/config.ini";
 
+fn howdy_ready_from_str(cfg: Option<&str>) -> bool {
+    if !Path::new(HOWDY_COMPARE).is_file() {
+        return false;
+    }
+    if let Some(cfg) = cfg {
+        if is_howdy_disabled(cfg) {
+            return false;
+        }
+    }
+    true
+}
+
+fn pam_verify_password(user: &str, password: &str) -> bool {
+    let Ok(mut child) = Command::new("/usr/bin/pamtester")
+        .args(["system-auth", user, "authenticate"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(format!("{password}\n").as_bytes());
+    }
+    child.wait().map(|s| s.success()).unwrap_or(false)
+}
+
+fn make_nonce() -> String {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let pid = std::process::id();
+    sha256_hex(format!("{nanos}:{pid}:arch-blueprint-auth").as_bytes())
+}
+
+pub fn is_guest_user_native() -> bool {
+    Command::new("id")
+        .arg("-un")
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "guest")
+        .unwrap_or(false)
+}
+
+pub fn face_authenticate_native_with_ready(howdy_ready: bool) -> DomainResult<bool> {
+    let user = env::var("USER")
+        .map_err(|_| DomainError::NotFound("USER environment variable unset".into()))?;
+    if howdy_ready {
+        let status = Command::new("/usr/bin/sudo")
+            .args([
+                "-n",
+                "/usr/bin/env",
+                "-u",
+                "DISPLAY",
+                "-u",
+                "WAYLAND_DISPLAY",
+                "-u",
+                "XAUTHORITY",
+                "PATH=/nonexistent",
+                "/usr/bin/python3",
+                HOWDY_COMPARE,
+                &user,
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map_err(|e| DomainError::Io(format!("howdy compare.py failed: {e}")))?;
+        return Ok(status.success());
+    }
+    let status = Command::new("/usr/bin/sudo")
+        .args([
+            "-n",
+            "/usr/bin/pamtester",
+            "browser-auth",
+            &user,
+            "authenticate",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| DomainError::Io(format!("pamtester failed: {e}")))?;
+    Ok(status.success())
+}
+
+pub fn password_prompt_fullscreen_native() -> DomainResult<bool> {
+    let exe = stable_blueprint_exe();
+    let runtime = env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/tmp"));
+    let auth_dir = runtime.join("arch-blueprint");
+    fs::create_dir_all(&auth_dir)
+        .map_err(|e| DomainError::Io(format!("mkdir auth dir: {e}")))?;
+    let token = make_nonce();
+    let token_file = auth_dir.join(format!(".auth-{}", &token[..16]));
+    fs::write(&token_file, "")
+        .map_err(|e| DomainError::Io(format!("create nonce file: {e}")))?;
+    let _ = fs::set_permissions(&token_file, fs::Permissions::from_mode(0o600));
+
+    let _ = Command::new("alacritty")
+        .args([
+            "--class",
+            "Alacritty,blueprint-auth",
+            "--title",
+            "blueprint-auth",
+            "-o",
+            "window.startup_mode=\"Fullscreen\"",
+            "-e",
+            &exe.to_string_lossy(),
+            "secure-launch",
+            "_prompt",
+        ])
+        .env("BLUEPRINT_AUTH_FILE", &token_file)
+        .env("BLUEPRINT_AUTH_TOKEN", &token)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+
+    let written = fs::read_to_string(&token_file).unwrap_or_default();
+    let _ = fs::remove_file(&token_file);
+    Ok(!token.is_empty() && written.trim() == token)
+}
+
+fn password_prompt_tty_native() -> DomainResult<bool> {
+    extern "C" {
+        fn isatty(fd: std::ffi::c_int) -> std::ffi::c_int;
+    }
+    if unsafe { isatty(0) } == 0 {
+        return Ok(false);
+    }
+    let user = env::var("USER")
+        .map_err(|_| DomainError::NotFound("USER environment variable unset".into()))?;
+    loop {
+        let Some(password) = read_masked_password("Face not recognized. Enter password: ")?
+        else {
+            return Ok(false);
+        };
+        if pam_verify_password(&user, &password) {
+            return Ok(true);
+        }
+        eprintln!("Authentication failed.");
+    }
+}
+
+/// Core operator authentication gate policy (never bypassed for guest).
+pub fn authenticate_operator_with<F, P>(
+    is_guest: bool,
+    face_auth: F,
+    password_prompt: P,
+) -> DomainResult<bool>
+where
+    F: FnOnce() -> DomainResult<bool>,
+    P: FnOnce() -> DomainResult<bool>,
+{
+    if is_guest {
+        return Ok(false);
+    }
+    if face_auth().unwrap_or(false) {
+        return Ok(true);
+    }
+    password_prompt()
+}
+
+/// Native operator authentication: silent Howdy IR face scan with PAM password fallback
+/// (fullscreen `blueprint-auth` Alacritty under X11, or masked TTY prompt without `DISPLAY`).
+pub fn authenticate_operator() -> DomainResult<bool> {
+    let howdy_cfg = fs::read_to_string(HOWDY_CONFIG).ok();
+    let howdy_ready = howdy_ready_from_str(howdy_cfg.as_deref());
+    let has_x11 = env::var("DISPLAY")
+        .map(|d| d.starts_with(':'))
+        .unwrap_or(false);
+    authenticate_operator_with(
+        is_guest_user_native(),
+        || face_authenticate_native_with_ready(howdy_ready),
+        || {
+            if has_x11 {
+                password_prompt_fullscreen_native()
+            } else {
+                password_prompt_tty_native()
+            }
+        },
+    )
+}
+
 pub struct NativeSecuritySystem<R: CommandRunner, F: FileSystem> {
     runner: R,
     fs: F,
@@ -28,40 +216,8 @@ impl<R: CommandRunner, F: FileSystem> NativeSecuritySystem<R, F> {
     }
 
     fn howdy_ready(&self) -> bool {
-        if !Path::new(HOWDY_COMPARE).is_file() {
-            return false;
-        }
-        if let Ok(cfg) = self.fs.read_to_string(Path::new(HOWDY_CONFIG)) {
-            if is_howdy_disabled(&cfg) {
-                return false;
-            }
-        }
-        true
-    }
-
-    fn pam_verify_password(user: &str, password: &str) -> bool {
-        let Ok(mut child) = Command::new("/usr/bin/pamtester")
-            .args(["system-auth", user, "authenticate"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-        else {
-            return false;
-        };
-        if let Some(mut stdin) = child.stdin.take() {
-            let _ = stdin.write_all(format!("{password}\n").as_bytes());
-        }
-        child.wait().map(|s| s.success()).unwrap_or(false)
-    }
-
-    fn make_nonce() -> String {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let pid = std::process::id();
-        sha256_hex(format!("{nanos}:{pid}:arch-blueprint-auth").as_bytes())
+        let cfg = self.fs.read_to_string(Path::new(HOWDY_CONFIG)).ok();
+        howdy_ready_from_str(cfg.as_deref())
     }
 }
 
@@ -88,84 +244,11 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
     }
 
     fn face_authenticate(&self) -> DomainResult<bool> {
-        let user = env::var("USER")
-            .map_err(|_| DomainError::NotFound("USER environment variable unset".into()))?;
-        if self.howdy_ready() {
-            let status = Command::new("/usr/bin/sudo")
-                .args([
-                    "-n",
-                    "/usr/bin/env",
-                    "-u",
-                    "DISPLAY",
-                    "-u",
-                    "WAYLAND_DISPLAY",
-                    "-u",
-                    "XAUTHORITY",
-                    "PATH=/nonexistent",
-                    "/usr/bin/python3",
-                    HOWDY_COMPARE,
-                    &user,
-                ])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status()
-                .map_err(|e| DomainError::Io(format!("howdy compare.py failed: {e}")))?;
-            return Ok(status.success());
-        }
-        let status = Command::new("/usr/bin/sudo")
-            .args([
-                "-n",
-                "/usr/bin/pamtester",
-                "browser-auth",
-                &user,
-                "authenticate",
-            ])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map_err(|e| DomainError::Io(format!("pamtester failed: {e}")))?;
-        Ok(status.success())
+        face_authenticate_native_with_ready(self.howdy_ready())
     }
 
     fn password_prompt_fullscreen(&self) -> DomainResult<bool> {
-        let exe = stable_blueprint_exe();
-        let runtime = env::var_os("XDG_RUNTIME_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("/tmp"));
-        let auth_dir = runtime.join("arch-blueprint");
-        fs::create_dir_all(&auth_dir)
-            .map_err(|e| DomainError::Io(format!("mkdir auth dir: {e}")))?;
-        let token = Self::make_nonce();
-        let token_file = auth_dir.join(format!(".auth-{}", &token[..16]));
-        fs::write(&token_file, "")
-            .map_err(|e| DomainError::Io(format!("create nonce file: {e}")))?;
-        let _ = fs::set_permissions(&token_file, fs::Permissions::from_mode(0o600));
-
-        let _ = Command::new("alacritty")
-            .args([
-                "--class",
-                "Alacritty,blueprint-auth",
-                "--title",
-                "blueprint-auth",
-                "-o",
-                "window.startup_mode=\"Fullscreen\"",
-                "-e",
-                &exe.to_string_lossy(),
-                "secure-launch",
-                "_prompt",
-            ])
-            .env("BLUEPRINT_AUTH_FILE", &token_file)
-            .env("BLUEPRINT_AUTH_TOKEN", &token)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-
-        let written = fs::read_to_string(&token_file).unwrap_or_default();
-        let _ = fs::remove_file(&token_file);
-        Ok(!token.is_empty() && written.trim() == token)
+        password_prompt_fullscreen_native()
     }
 
     fn run_inline_password_prompt(&self) -> DomainResult<i32> {
@@ -185,7 +268,7 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
             else {
                 return Ok(1);
             };
-            if Self::pam_verify_password(&user, &password) {
+            if pam_verify_password(&user, &password) {
                 fs::write(&token_file, format!("{token}\n"))
                     .map_err(|e| DomainError::Io(format!("write auth nonce: {e}")))?;
                 return Ok(0);
