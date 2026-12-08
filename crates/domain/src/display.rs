@@ -339,6 +339,29 @@ pub fn parse_toggle_args(tool: &str, args: &[String]) -> DomainResult<ToggleActi
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KbdAction {
+    Help,
+    Status,
+    On,
+    Off,
+    Watch(String),
+}
+
+pub fn parse_kbd_args(args: &[String]) -> DomainResult<KbdAction> {
+    let strs: Vec<&str> = args.iter().map(String::as_str).collect();
+    match strs.as_slice() {
+        [] | ["status"] => Ok(KbdAction::Status),
+        ["-h"] | ["--help"] | ["help"] => Ok(KbdAction::Help),
+        ["on"] => Ok(KbdAction::On),
+        ["off"] => Ok(KbdAction::Off),
+        ["_watch", token] if !token.is_empty() => Ok(KbdAction::Watch((*token).to_string())),
+        _ => Err(DomainError::InvalidArgument(
+            "kbd: argumen tidak valid (gunakan on|off|status)".into(),
+        )),
+    }
+}
+
 /// Exact Rec.709 grayscale 3x3 fixed-point CTM (18 u32 words) matching `baca`.
 pub const CTM_IDENTITY: [u32; 18] = [0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1];
 pub const CTM_GRAY: [u32; 18] = {
@@ -393,7 +416,9 @@ Tanpa argumen: keadaan dan petunjuk. Default OFF, tanpa autostart.\n";
 pub const KBD_HELP: &str = "\
 kbd on   aktifkan lampu otomatis: gelap level 3, terang mati
 kbd off  hentikan otomatis, pertahankan level lampu saat ini
-F4: hentikan auto dan pertahankan level manual.\n";
+F4: hentikan auto dan pertahankan level manual.
+Auto mati setelah 30 detik tidak mengetik; mengetik lagi mengikuti cahaya.
+Setiap startx memulai auto lagi.\n";
 
 pub const OLED_OUTPUT: &str = "eDP-1";
 pub const OLED_INTERVAL_SECS: u64 = 60;
