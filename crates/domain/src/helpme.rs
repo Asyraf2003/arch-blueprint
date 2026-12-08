@@ -214,7 +214,6 @@ fn feature_label(name: &str) -> &'static str {
         "kamera" => "Kamera AI",
         "audio" | "mic" => "Mic AI: saya + lawan bicara",
         "tuning" => "Audio AI (tuning/spatial)",
-        "teks" => "Teks audio",
         "wallpaper" => "Wallpaper",
         "bluetooth" => "Bluetooth",
         "baca" => "Mode baca",
@@ -260,13 +259,9 @@ fn exact_command_label(cmd: &str) -> Option<&'static str> {
         "systemctl poweroff" => Some("Matikan PC"),
         "systemctl suspend" => Some("Tidurkan PC"),
         "xfce4-accessibility-settings" => Some("Pengaturan aksesibilitas"),
-        "xfce4-settings-manager" => Some("Pengaturan PC"),
-        "orca --replace" => Some("Pembaca layar"),
         "onboard" => Some("Keyboard di layar"),
         "kmag" => Some("Kaca pembesar"),
-        "remmina" => Some("Koneksi jarak jauh"),
         "alacritty -e htop" => Some("Monitor proses"),
-        "~/.local/bin/AppFlowy.AppImage" => Some("AppFlowy"),
         _ => None,
     }
 }
@@ -429,6 +424,10 @@ pub fn build_shortcuts(
             .any(|a| !matches!(a, RawAction::Execute { .. }));
 
         for alias in binding.key.split_whitespace() {
+            if alias == "W-period" {
+                // Firmware F8 hotkey alias on UM3406GA; F8 is already listed under TOMBOL LAPTOP.
+                continue;
+            }
             if alias.starts_with("XF86") && laptop_key_label(alias).is_none() {
                 continue;
             }
