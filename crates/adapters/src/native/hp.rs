@@ -10,6 +10,7 @@ use std::time::Duration;
 use blueprint_domain::{DomainError, DomainResult};
 
 use super::json::{JsonParser, JsonVal};
+use super::posix::FileLockGuard;
 
 const KDE_AUTOSTART_MASK: &str =
     "[Desktop Entry]\nType=Application\nName=KDE Connect (disabled by hp kde off)\nHidden=true\n";
@@ -524,7 +525,60 @@ pub fn hp_recover() -> DomainResult<String> {
     ))
 }
 
+fn hp_auth_lock_path() -> PathBuf {
+    if let Some(runtime) = env::var_os("XDG_RUNTIME_DIR") {
+        let dir = PathBuf::from(runtime).join("arch-blueprint");
+        let _ = fs::create_dir_all(&dir);
+        let _ = fs::set_permissions(&dir, fs::Permissions::from_mode(0o700));
+        return dir.join("hp-auth.lock");
+    }
+    PathBuf::from(format!(
+        "/tmp/arch-blueprint-hp-auth-{}.lock",
+        super::posix::current_uid()
+    ))
+}
+
+/// Core HP toggle gate decision: turning OFF when `scrcpy` is active skips auth,
+/// while entering/activating HP requires operator face or PAM password authentication.
+pub fn run_hp_toggle_gated<FAuth, FOff, FOn>(
+    scrcpy_active: bool,
+    auth: FAuth,
+    turn_off: FOff,
+    turn_on: FOn,
+) -> DomainResult<String>
+where
+    FAuth: FnOnce() -> DomainResult<bool>,
+    FOff: FnOnce() -> DomainResult<String>,
+    FOn: FnOnce() -> DomainResult<String>,
+{
+    if scrcpy_active {
+        return turn_off();
+    }
+    if !auth()? {
+        return Err(DomainError::Unsupported(
+            "HP_AUTH=DENIED (autentikasi wajah/password dibatalkan)".into(),
+        ));
+    }
+    turn_on()
+}
+
+fn require_hp_auth() -> DomainResult<Option<FileLockGuard>> {
+    let lock_path = hp_auth_lock_path();
+    let Some(lock) = FileLockGuard::try_acquire(&lock_path) else {
+        return Ok(None);
+    };
+    if !super::security::authenticate_operator()? {
+        return Err(DomainError::Unsupported(
+            "HP_AUTH=DENIED (autentikasi wajah/password dibatalkan)".into(),
+        ));
+    }
+    Ok(Some(lock))
+}
+
 pub fn hp_wireless_on() -> DomainResult<String> {
+    let Some(_lock) = require_hp_auth()? else {
+        return Ok("HP_AUTH=IN_PROGRESS\n".into());
+    };
     let mut cfg = load_config();
     let _ = kde_on();
     if let Some(serial) = resolve_adb_transport(&mut cfg) {
@@ -554,26 +608,37 @@ pub fn hp_wireless_toggle() -> DomainResult<String> {
     if scrcpy_running() {
         return hp_wireless_off();
     }
-    let mut cfg = load_config();
-    let kde_was_on = kde_daemon_running();
-    let _ = kde_on();
-    if let Some(serial) = resolve_adb_transport(&mut cfg) {
-        let healed = heal_kde_android(&serial, false);
-        start_scrcpy(&serial, WIRELESS_TITLE)?;
-        return Ok(format!(
-            "HP=ON (KDE + Wireless {serial}; clipboard 2-arah {})\n",
-            if healed { "HEALED" } else { "OK" }
-        ));
-    }
-    if kde_was_on {
-        // KDE was already ON and no wireless ADB is reachable -> toggle cleanly OFF on second tap.
-        hp_wireless_off()
-    } else {
-        Ok(
-            "HP=KDE_ON (ADB Wi-Fi belum aktif; nyalakan Wireless Debugging atau colok kabel sekali lalu `hp recover`)\n"
-                .into(),
-        )
-    }
+    let lock_path = hp_auth_lock_path();
+    let Some(_lock) = FileLockGuard::try_acquire(&lock_path) else {
+        return Ok("HP_AUTH=IN_PROGRESS\n".into());
+    };
+    run_hp_toggle_gated(
+        false,
+        super::security::authenticate_operator,
+        hp_wireless_off,
+        || {
+            let mut cfg = load_config();
+            let kde_was_on = kde_daemon_running();
+            let _ = kde_on();
+            if let Some(serial) = resolve_adb_transport(&mut cfg) {
+                let healed = heal_kde_android(&serial, false);
+                start_scrcpy(&serial, WIRELESS_TITLE)?;
+                return Ok(format!(
+                    "HP=ON (KDE + Wireless {serial}; clipboard 2-arah {})\n",
+                    if healed { "HEALED" } else { "OK" }
+                ));
+            }
+            if kde_was_on {
+                // KDE was already ON and no wireless ADB is reachable -> toggle cleanly OFF on second tap.
+                hp_wireless_off()
+            } else {
+                Ok(
+                    "HP=KDE_ON (ADB Wi-Fi belum aktif; nyalakan Wireless Debugging atau colok kabel sekali lalu `hp recover`)\n"
+                        .into(),
+                )
+            }
+        },
+    )
 }
 
 pub fn run_hp(args: &[String]) -> DomainResult<String> {
@@ -581,8 +646,8 @@ pub fn run_hp(args: &[String]) -> DomainResult<String> {
         Some("-h" | "--help" | "help") => Ok(
             "hp [status|on|off|toggle|recover|kde ...|wireless ...]\n\
              Kontrol terpadu HP Android (KDE Connect + clipboard 2-arah + scrcpy USB/Wi-Fi).\n\
-               hp on / off       mirroring USB/Wi-Fi + auto-heal clipboard KDE Connect\n\
-               hp toggle         (Copilot+H) nyalakan KDE + Wi-Fi mirroring + auto-heal clipboard, atau matikan\n\
+               hp on / off       mirroring USB/Wi-Fi (on butuh wajah/password) + auto-heal clipboard KDE Connect\n\
+               hp toggle         (Copilot+H) nyalakan KDE + Wi-Fi mirroring (wajah/password), atau matikan langsung\n\
                hp recover        pemulihan 1 langkah pasca-reboot (tcpip 5555 + izin clipboard HyperOS)\n\
                hp kde <cmd>      kontrol KDE Connect (status|on|off|refresh|ping|clip)\n\
                hp wireless <cmd> kontrol wireless ADB (status|on|off|toggle|recover|scan|connect)\n"
@@ -600,6 +665,9 @@ pub fn run_hp(args: &[String]) -> DomainResult<String> {
             ))
         }
         Some("on") => {
+            let Some(_lock) = require_hp_auth()? else {
+                return Ok("HP_AUTH=IN_PROGRESS\n".into());
+            };
             let mut cfg = load_config();
             let _ = kde_on();
             let Some(serial) = resolve_adb_transport(&mut cfg) else {
@@ -629,7 +697,7 @@ pub fn run_hp_kde(args: &[String]) -> DomainResult<String> {
     match args.first().map(String::as_str) {
         Some("-h" | "--help" | "help") => Ok(
             "hp-kde [status|on|off|refresh|ping|clip|heal]\n\
-             Kontrol KDE Connect native + perbaikan izin clipboard Android 2-arah.\n"
+             Kontrol KDE Connect native + perbaikan izin clipboard Android 2-arah (on butuh wajah/password).\n"
                 .into(),
         ),
         None | Some("status") => {
@@ -637,7 +705,12 @@ pub fn run_hp_kde(args: &[String]) -> DomainResult<String> {
             let list = run_capture("kdeconnect-cli", &["-l"]).unwrap_or_default();
             Ok(format!("HP_KDE={st}\n{list}"))
         }
-        Some("on") => kde_on(),
+        Some("on") => {
+            let Some(_lock) = require_hp_auth()? else {
+                return Ok("HP_AUTH=IN_PROGRESS\n".into());
+            };
+            kde_on()
+        }
         Some("off") => kde_off(),
         Some("refresh") => run_capture("kdeconnect-cli", &["--refresh"]),
         Some("heal") => {
@@ -691,7 +764,7 @@ pub fn run_hp_wireless(args: &[String]) -> DomainResult<String> {
     match args.first().map(String::as_str) {
         Some("-h" | "--help" | "help") => Ok(
             "hp-wireless [status|on|off|toggle|recover|scan|connect <host:port>]\n\
-             Mirroring Android Wi-Fi + KDE Connect + auto-heal clipboard 2-arah (Copilot+H).\n"
+             Mirroring Android Wi-Fi + KDE Connect + auto-heal clipboard 2-arah (Copilot+H; on butuh wajah/password).\n"
                 .into(),
         ),
         None | Some("status") => {
