@@ -1,5 +1,6 @@
 boost
 ccache
+howdy-git-debug
 libhandy
 lua54
 pamtester-debug
