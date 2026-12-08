@@ -146,7 +146,7 @@ int main(int argc, char **argv) {
                              CWOverrideRedirect|CWBackPixel,&a);
         XClassHint cls={"blueprint-fokus","BlueprintFokus"}; XSetClassHint(d,win[i],&cls);
         XStoreName(d,win[i],"fokus overlay (click-through)");
-        unsigned long opacity=0x8cccccccUL, pid=getpid(); /* 55% black, 45% background remains. */
+        unsigned long opacity=0xd9999999UL, pid=getpid(); /* 85% black, 15% background remains. */
         XChangeProperty(d,win[i],XInternAtom(d,"_NET_WM_WINDOW_OPACITY",False),XA_CARDINAL,32,
                         PropModeReplace,(unsigned char *)&opacity,1);
         XChangeProperty(d,win[i],XInternAtom(d,"_NET_WM_PID",False),XA_CARDINAL,32,
