@@ -1,4 +1,6 @@
-use blueprint_domain::display::{LayarMode, MalamAction, OledAction, RandrOutput, ToggleAction, WpAction};
+use blueprint_domain::display::{
+    KbdAction, LayarMode, MalamAction, OledAction, RandrOutput, ToggleAction, WpAction,
+};
 use blueprint_domain::DomainResult;
 
 pub trait DisplayPort: Send + Sync {
@@ -16,7 +18,7 @@ pub trait DisplayPort: Send + Sync {
     fn run_malam(&self, action: MalamAction) -> DomainResult<String>;
     fn run_baca(&self, action: ToggleAction) -> DomainResult<String>;
     fn run_fokus(&self, action: ToggleAction) -> DomainResult<String>;
-    fn run_kbd(&self, action: ToggleAction) -> DomainResult<String>;
+    fn run_kbd(&self, action: KbdAction) -> DomainResult<String>;
     fn run_kbd_osd_watch(&self, args: &[String]) -> DomainResult<String>;
     fn run_openbox_session(&self) -> DomainResult<i32>;
     fn run_oled_shift(&self, args: &[String]) -> DomainResult<String>;
