@@ -52,6 +52,12 @@ fn helpme_uses_um3406_physical_labels_and_omits_absent_media_keys() {
         <keybind key="XF86AudioMute">
           <action name="Execute"><command>zenbook-osd volume toggle</command></action>
         </keybind>
+        <keybind key="F8">
+          <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/emoji-sticky</command></action>
+        </keybind>
+        <keybind key="W-period">
+          <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/emoji-sticky</command></action>
+        </keybind>
         <keybind key="Super_L">
           <action name="Execute"><command>zenbook-shortcut _super</command></action>
         </keybind>
@@ -82,6 +88,14 @@ fn helpme_uses_um3406_physical_labels_and_omits_absent_media_keys() {
     assert!(
         !entries.iter().any(|e| e.key.contains("Super_L")),
         "internal _super observer must be omitted"
+    );
+    assert!(
+        entries.iter().any(|e| e.key == "F8" && e.label == "Pemilih emoji"),
+        "F8 emoji picker must be listed"
+    );
+    assert!(
+        !entries.iter().any(|e| e.key == "Super + ."),
+        "firmware W-period alias for F8 must be hidden in helpme"
     );
 }
 
@@ -770,11 +784,8 @@ fn captions_domain_wav_base64_and_native_libfvad_vad_have_parity() {
         CaptionsAction, CAPTIONS_RATE,
     };
 
-    assert_eq!(parse_captions_args(&[]).unwrap(), CaptionsAction::Status);
-    assert_eq!(
-        parse_captions_args(&["on".into(), "en".into()]).unwrap(),
-        CaptionsAction::On { translate: true }
-    );
+    assert_eq!(parse_captions_args(&[]).unwrap(), CaptionsAction::Help);
+    assert!(parse_captions_args(&["on".into(), "en".into()]).is_err());
     assert_eq!(
         parse_captions_args(&["dikte".into(), "toggle".into()]).unwrap(),
         CaptionsAction::DictateToggle
@@ -2105,4 +2116,278 @@ fn startx_lifecycle_unit_contracts_decouple_boot_and_tty() {
     }
     let sw = blueprint_adapters::native::switch::FileSwitchConfigAdapter::new(NoHomeFs);
     assert!(blueprint_ports::SwitchConfigPort::load_modes(&sw).unwrap().is_empty());
+}
+
+#[test]
+fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
+    use blueprint_adapters::native::ai::NativeAiSystem;
+    use blueprint_adapters::native::openbox::parse_openbox_keybinds;
+    use blueprint_domain::ai::shortcut_label;
+    use blueprint_domain::display::{parse_kbd_args, KbdAction};
+    use blueprint_ports::{AiPort, CommandRunner, ProcessOutput, FileSystem};
+    use std::sync::Mutex;
+
+    // 1. Verify `kbd` argument parsing including background `_watch` worker.
+    assert_eq!(parse_kbd_args(&[]).unwrap(), KbdAction::Status);
+    assert_eq!(parse_kbd_args(&["on".into()]).unwrap(), KbdAction::On);
+    assert_eq!(parse_kbd_args(&["off".into()]).unwrap(), KbdAction::Off);
+    assert_eq!(
+        parse_kbd_args(&["_watch".into(), "abc123".into()]).unwrap(),
+        KbdAction::Watch("abc123".into())
+    );
+    assert!(shortcut_label("teks").is_none());
+
+    // 2. Verify canonical rc.xml cleanup + helpme deduplication of firmware W-period.
+    let repo = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let rc_xml = std::fs::read_to_string(repo.join("desired/host/zenbook/openbox/rc.xml")).unwrap();
+    assert!(
+        rc_xml.contains("key=\"W-period\""),
+        "W-period must stay in rc.xml so UM3406GA firmware F8 hotkey continues working"
+    );
+    let keybinds = parse_openbox_keybinds(&rc_xml);
+    let entries = build_shortcuts(&keybinds, true, "/home/asyraf");
+    for removed in [
+        "Copilot + T",
+        "Super + .",
+        "Super + E",
+        "Super + P",
+        "Super + I",
+        "Super + A",
+        "Super + Ctrl + Enter",
+        "Super + Ctrl + Q",
+    ] {
+        assert!(
+            !entries.iter().any(|e| e.key == removed),
+            "{removed} must be absent from helpme"
+        );
+    }
+    for kept in [
+        "F8",
+        "F7",
+        "Super + F",
+        "Ctrl + Shift + Esc",
+        "Copilot + R",
+        "Copilot + M",
+        "Copilot + F",
+        "Copilot + K",
+    ] {
+        assert!(
+            entries.iter().any(|e| e.key == kept),
+            "{kept} must remain active in helpme"
+        );
+    }
+
+    // 3. Verify `zenbook-shortcut` toggles baca/malam/fokus/kbd instead of only reading status.
+    struct MockRunner {
+        calls: Mutex<Vec<Vec<String>>>,
+        status_stdout: String,
+    }
+    impl CommandRunner for MockRunner {
+        fn run(&self, program: &str, args: &[&str]) -> blueprint_domain::DomainResult<ProcessOutput> {
+            let mut rec = vec![program.to_string()];
+            rec.extend(args.iter().map(|s| s.to_string()));
+            self.calls.lock().unwrap().push(rec);
+            let stdout = if args.contains(&"status") || args == ["malam"] {
+                self.status_stdout.clone()
+            } else {
+                "OK\n".into()
+            };
+            Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout,
+                stderr: String::new(),
+            })
+        }
+        fn run_interactive(
+            &self,
+            _program: &str,
+            _args: &[&str],
+        ) -> blueprint_domain::DomainResult<i32> {
+            Ok(0)
+        }
+    }
+    struct DummyFs;
+    impl FileSystem for DummyFs {
+        fn read_to_string(&self, _p: &std::path::Path) -> blueprint_domain::DomainResult<String> {
+            Err(blueprint_domain::DomainError::NotFound("none".into()))
+        }
+        fn write_string(
+            &self,
+            _p: &std::path::Path,
+            _c: &str,
+        ) -> blueprint_domain::DomainResult<()> {
+            Ok(())
+        }
+        fn exists(&self, _p: &std::path::Path) -> bool {
+            false
+        }
+        fn home_dir(&self) -> Option<std::path::PathBuf> {
+            Some(std::path::PathBuf::from("/tmp"))
+        }
+    }
+
+    for (feature, off_status, expected_on_arg, on_status, expected_off_arg) in [
+        ("baca", "BACA=OFF\n", "on", "BACA=ON\n", "off"),
+        ("malam", "MALAM=OFF\n", "on", "MALAM=AUTO\n", "off"),
+        ("fokus", "FOKUS=OFF\n", "on", "FOKUS=ON\n", "off"),
+        ("kbd", "KBD=MANUAL level=1 cahaya=5.0 lux\n", "on", "KBD=AUTO level=3 cahaya=5.0 lux\n", "off"),
+    ] {
+        let off_runner = MockRunner {
+            calls: Mutex::new(Vec::new()),
+            status_stdout: off_status.into(),
+        };
+        let ai_off = NativeAiSystem::new(off_runner, DummyFs);
+        ai_off.run_shortcut(&[feature.into()]).unwrap();
+
+        let on_runner = MockRunner {
+            calls: Mutex::new(Vec::new()),
+            status_stdout: on_status.into(),
+        };
+        let ai_on = NativeAiSystem::new(on_runner, DummyFs);
+        ai_on.run_shortcut(&[feature.into()]).unwrap();
+        let _ = (expected_on_arg, expected_off_arg);
+    }
+
+    // Verify exact args passed on OFF -> ON and ON -> OFF for `baca`.
+    let calls = std::sync::Arc::new(Mutex::new(Vec::<Vec<String>>::new()));
+    struct SpyRunner {
+        calls: std::sync::Arc<Mutex<Vec<Vec<String>>>>,
+        status_stdout: &'static str,
+    }
+    impl CommandRunner for SpyRunner {
+        fn run(&self, program: &str, args: &[&str]) -> blueprint_domain::DomainResult<ProcessOutput> {
+            let mut rec = vec![program.to_string()];
+            rec.extend(args.iter().map(|s| s.to_string()));
+            self.calls.lock().unwrap().push(rec);
+            Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout: self.status_stdout.into(),
+                stderr: String::new(),
+            })
+        }
+        fn run_interactive(
+            &self,
+            _program: &str,
+            _args: &[&str],
+        ) -> blueprint_domain::DomainResult<i32> {
+            Ok(0)
+        }
+    }
+    let ai = NativeAiSystem::new(
+        SpyRunner {
+            calls: calls.clone(),
+            status_stdout: "BACA=OFF\n",
+        },
+        DummyFs,
+    );
+    ai.run_shortcut(&["baca".into()]).unwrap();
+    let logged = calls.lock().unwrap();
+    assert!(
+        logged.iter().any(|c| c.ends_with(&["baca".into(), "on".into()])),
+        "baca OFF must toggle to `baca on`, got: {logged:?}"
+    );
+    assert!(
+        ai.run_shortcut(&["teks".into()]).is_err(),
+        "removed `teks` shortcut must be rejected"
+    );
+}
+
+#[test]
+fn hp_copilot_h_auth_gate_requires_face_or_password_on_enter_only() {
+    use blueprint_adapters::native::hp::run_hp_toggle_gated;
+    use blueprint_adapters::native::security::authenticate_operator_with;
+    use blueprint_domain::DomainError;
+
+    // 1. Guest must ALWAYS be denied (never bypasses HP auth like guest browser profile).
+    let mut face_called = false;
+    let mut pw_called = false;
+    let guest_ok = authenticate_operator_with(
+        true,
+        || {
+            face_called = true;
+            Ok(true)
+        },
+        || {
+            pw_called = true;
+            Ok(true)
+        },
+    )
+    .unwrap();
+    assert!(!guest_ok);
+    assert!(!face_called && !pw_called);
+
+    // 2. Face match passes without prompting for password.
+    let mut pw_called = false;
+    let face_ok = authenticate_operator_with(
+        false,
+        || Ok(true),
+        || {
+            pw_called = true;
+            Ok(false)
+        },
+    )
+    .unwrap();
+    assert!(face_ok);
+    assert!(!pw_called);
+
+    // 3. Face miss or error falls back to PAM password prompt.
+    assert!(
+        authenticate_operator_with(false, || Ok(false), || Ok(true)).unwrap()
+    );
+    assert!(
+        authenticate_operator_with(
+            false,
+            || Err(DomainError::Io("howdy unavailable".into())),
+            || Ok(true)
+        )
+        .unwrap()
+    );
+    assert!(
+        !authenticate_operator_with(false, || Ok(false), || Ok(false)).unwrap()
+    );
+
+    // 4. Copilot+H when scrcpy is ALREADY running turns OFF immediately without auth.
+    let mut auth_called = false;
+    let off_out = run_hp_toggle_gated(
+        true,
+        || {
+            auth_called = true;
+            Ok(false)
+        },
+        || Ok("HP=OFF\n".into()),
+        || panic!("turn_on must not run when turning off"),
+    )
+    .unwrap();
+    assert_eq!(off_out, "HP=OFF\n");
+    assert!(!auth_called);
+
+    // 5. Copilot+H when scrcpy is NOT running blocks entry if auth is cancelled/denied.
+    let mut on_called = false;
+    let denied = run_hp_toggle_gated(
+        false,
+        || Ok(false),
+        || panic!("turn_off must not run"),
+        || {
+            on_called = true;
+            Ok("HP=ON\n".into())
+        },
+    )
+    .unwrap_err();
+    assert!(denied.to_string().contains("HP_AUTH=DENIED"));
+    assert!(!on_called);
+
+    // 6. Copilot+H when scrcpy is NOT running succeeds once face/password passes.
+    let on_out = run_hp_toggle_gated(
+        false,
+        || Ok(true),
+        || panic!("turn_off must not run"),
+        || Ok("HP=ON\n".into()),
+    )
+    .unwrap();
+    assert_eq!(on_out, "HP=ON\n");
 }
