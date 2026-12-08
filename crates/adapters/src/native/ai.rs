@@ -135,7 +135,7 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
                 out.push_str(&cam_msg);
             }
             PcMode::Default => {
-                let _ = super::captions::run_captions(&["off".into()]);
+                let _ = super::captions::run_captions(&["dikte".into(), "off".into()]);
                 let _ = super::media::control_ai_audio("off");
                 let _ = super::camera::run_camera(&["stop".into()]);
                 let _ = self.apply_camera_udev_rule("default");
@@ -456,49 +456,174 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             return Ok(out);
         }
         if first == "hp" {
-            let out = super::hp::hp_wireless_toggle()?;
-            let summary = out.lines().next().unwrap_or("HP");
-            self.notify("HP (KDE + Wi-Fi)", Some(summary));
-            return Ok(out);
-        }
-        if first == "teks" {
-            let msg = "Fitur ditunda";
-            self.notify("Teks audio", Some(msg));
-            return Ok(format!("{msg}\n"));
+            match super::hp::hp_wireless_toggle() {
+                Ok(out) => {
+                    if !out.starts_with("HP_AUTH=IN_PROGRESS") {
+                        let summary = out.lines().next().unwrap_or("HP");
+                        self.notify("HP (KDE + Wi-Fi)", Some(summary));
+                    }
+                    return Ok(out);
+                }
+                Err(err) => {
+                    let msg = err.to_string();
+                    if msg.contains("HP_AUTH=DENIED") {
+                        self.notify("HP (KDE + Wi-Fi)", Some("Autentikasi dibatalkan"));
+                    } else {
+                        let brief = msg.lines().next().unwrap_or("HP gagal");
+                        self.notify("HP (KDE + Wi-Fi)", Some(brief));
+                    }
+                    return Err(err);
+                }
+            }
         }
         let label = shortcut_label(first).ok_or_else(|| {
             DomainError::InvalidArgument(format!("zenbook-shortcut: unknown feature `{first}`"))
         })?;
-        let exe = env::current_exe()
-            .map(|p| p.display().to_string())
-            .unwrap_or_else(|_| "blueprint".into());
-        let (target_cmd, target_args): (&str, Vec<&str>) = match first {
-            "bluetooth" => ("bt", vec!["status"]),
-            "vpn" => ("vpn", vec!["toggle"]),
-            "sync" => ("ds", vec!["status"]),
-            "server" => ("maria", vec!["stackstatus"]),
-            "malam" => ("malam", vec![]),
-            "baca" => ("baca", vec![]),
-            "fokus" => ("fokus", vec![]),
-            "kbd" => ("kbd", vec![]),
-            "wallpaper" => ("wp", vec!["cycle"]),
-            "hotspot" => ("hotspot", vec!["status"]),
-            "pc" => ("pc", vec!["status"]),
-            _ => ("ai", vec![first]),
+        let exe = stable_blueprint_exe().to_string_lossy().into_owned();
+        let run_checked = |cmd_args: &[&str]| -> DomainResult<String> {
+            let out = self.runner.run(&exe, cmd_args)?;
+            if !out.success() {
+                let detail = if out.stderr.trim().is_empty() {
+                    out.stdout.trim()
+                } else {
+                    out.stderr.trim()
+                };
+                let brief = detail.lines().next().unwrap_or("gagal");
+                self.notify(label, Some(brief));
+                return Err(DomainError::CommandFailed {
+                    program: format!("blueprint {}", cmd_args.join(" ")),
+                    code: out.status_code,
+                    stderr: detail.to_string(),
+                });
+            }
+            Ok(out.stdout)
         };
-        let mut full = vec![target_cmd];
-        full.extend(target_args);
-        let out = self.runner.run(&exe, &full)?;
-        let summary = out.stdout.lines().next().unwrap_or(label);
-        self.notify(label, Some(summary));
-        Ok(out.stdout)
+
+        let (stdout, summary): (String, String) = match first {
+            "baca" => {
+                let cur = self.runner.run(&exe, &["baca", "status"])?;
+                let target_on = !cur.stdout.contains("BACA=ON");
+                let out = run_checked(&["baca", if target_on { "on" } else { "off" }])?;
+                (out, if target_on { "ON" } else { "OFF" }.to_string())
+            }
+            "malam" => {
+                let cur = self.runner.run(&exe, &["malam"])?;
+                let currently_on =
+                    cur.stdout.contains("MALAM=ON") || cur.stdout.contains("MALAM=AUTO");
+                let out = run_checked(&["malam", if currently_on { "off" } else { "on" }])?;
+                (out, if currently_on { "OFF" } else { "ON" }.to_string())
+            }
+            "fokus" => {
+                let cur = self.runner.run(&exe, &["fokus", "status"])?;
+                let target_on = !cur.stdout.contains("FOKUS=ON");
+                let out = run_checked(&["fokus", if target_on { "on" } else { "off" }])?;
+                (out, if target_on { "ON" } else { "OFF" }.to_string())
+            }
+            "kbd" => {
+                let cur = self.runner.run(&exe, &["kbd", "status"])?;
+                let currently_auto = cur.stdout.contains("KBD=AUTO");
+                let out = run_checked(&["kbd", if currently_auto { "off" } else { "on" }])?;
+                let msg = if currently_auto {
+                    "Auto OFF (manual)"
+                } else {
+                    "Auto ON"
+                };
+                (out, msg.to_string())
+            }
+            "bluetooth" => {
+                let cur = self.runner.run(&exe, &["bt", "status"])?;
+                let currently_on = cur.stdout.contains("Powered: yes");
+                let out = run_checked(&["bt", if currently_on { "off" } else { "on" }])?;
+                (out, if currently_on { "OFF" } else { "ON" }.to_string())
+            }
+            "sync" => {
+                let cur = self
+                    .runner
+                    .run("systemctl", &["--user", "is-active", "drive-sync.timer"])?;
+                let currently_on = cur.stdout.trim() == "active";
+                let out = run_checked(&["ds", if currently_on { "off" } else { "on" }])?;
+                (out, if currently_on { "OFF" } else { "ON" }.to_string())
+            }
+            "hotspot" => {
+                let cur = self.runner.run(&exe, &["hotspot", "status"])?;
+                let currently_on = cur.stdout.contains("HOTSPOT=ON");
+                let out = run_checked(&["hotspot", if currently_on { "off" } else { "on" }])?;
+                (out, if currently_on { "OFF" } else { "ON" }.to_string())
+            }
+            "server" => {
+                let units = [
+                    "mariadb.service",
+                    "php-fpm.service",
+                    "nginx.service",
+                    "postgresql.service",
+                ];
+                let mut check_args = vec!["is-active"];
+                check_args.extend_from_slice(&units);
+                let cur = self.runner.run("systemctl", &check_args)?;
+                let currently_on = cur.stdout.lines().any(|l| l.trim() == "active");
+                let op = if currently_on { "stop" } else { "start" };
+                let mut sudo_args = vec!["-n", "systemctl", op];
+                if currently_on {
+                    sudo_args.extend_from_slice(&[
+                        "nginx.service",
+                        "php-fpm.service",
+                        "mariadb.service",
+                        "postgresql.service",
+                    ]);
+                } else {
+                    sudo_args.extend_from_slice(&units);
+                }
+                let res = self.runner.run("sudo", &sudo_args)?;
+                if !res.success() {
+                    let detail = res.stderr.trim();
+                    let brief = detail.lines().next().unwrap_or("gagal");
+                    self.notify(label, Some(brief));
+                    return Err(DomainError::CommandFailed {
+                        program: format!("sudo systemctl {op} dev-stack"),
+                        code: res.status_code,
+                        stderr: detail.to_string(),
+                    });
+                }
+                let msg = if currently_on {
+                    "OFF (Docker & Vaultwarden tetap aktif)"
+                } else {
+                    "ON (MariaDB/PHP/Nginx + PostgreSQL)"
+                };
+                (format!("DEV_STACK={}\n", if currently_on { "OFF" } else { "ON" }), msg.to_string())
+            }
+            "vpn" => {
+                let out = run_checked(&["vpn", "toggle"])?;
+                let msg = out.lines().next().unwrap_or("VPN").to_string();
+                (out, msg)
+            }
+            "wallpaper" => {
+                let out = run_checked(&["wp", "cycle"])?;
+                let msg = if out.contains("WALLPAPER=NAKAL") {
+                    "Nakal".to_string()
+                } else if out.contains("WALLPAPER=ON") {
+                    "Default".to_string()
+                } else if out.contains("WALLPAPER=OFF") {
+                    "Hitam".to_string()
+                } else {
+                    out.lines().next().unwrap_or(label).to_string()
+                };
+                (out, msg)
+            }
+            _ => {
+                let out = run_checked(&["ai", first])?;
+                let msg = out.lines().next().unwrap_or(label).to_string();
+                (out, msg)
+            }
+        };
+        self.notify(label, Some(&summary));
+        Ok(stdout)
     }
 
     fn run_ai_feature(&self, args: &[String]) -> DomainResult<String> {
         let sub = args.first().map(String::as_str).unwrap_or("status");
         match sub {
             "-h" | "--help" | "help" => Ok(
-                "ai [status | auto | mic|speaker|audio [on|off|auto|status] | kamera|bingkai|mata [on|off] | teks|dikte]\n\
+                "ai [status | auto | mic|speaker|audio [on|off|auto|status] | kamera|bingkai|mata [on|off] | dikte]\n\
                  Kontrol terpadu AI lokal Zenbook (100% Rust):\n\
                    ai mic [on|off|auto|preset <natural|strong|raw>]  ANC mic sendiri (otomatis saat call)\n\
                    ai speaker [on|off|auto]                         ANC suara lawan bicara (manual)\n\
@@ -506,7 +631,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                    ai auto                                          Reset semua override ke otomatis\n\
                    ai kamera [on|off]                               Blur latar Camera AI (bawaan RAW)\n\
                    ai bingkai [on|off] / ai mata [on|off]           Auto-framing & Eye contact CPU\n\
-                   ai teks / ai dikte                               Live captions & dikte lokal\n\
+                   ai dikte [on|toggle|off]                         Dikte suara lokal\n\
                  Monitor real-time: media watch | media status.\n"
                     .into(),
             ),
@@ -529,12 +654,11 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 let act = args.get(1).map(String::as_str).unwrap_or("status");
                 super::media::control_ai_audio(act)
             }
-            "teks" => super::captions::run_captions(&args[1..]),
             "dikte" => super::captions::run_captions(args),
             "kamera" => super::camera::run_camera(&args[1..]),
             "mata" | "bingkai" => super::camera::run_camera(args),
             other => Err(DomainError::InvalidArgument(format!(
-                "ai: fitur tidak dikenal `{other}` (gunakan status|auto|mic|speaker|audio|teks|dikte|kamera|mata|bingkai)"
+                "ai: fitur tidak dikenal `{other}` (gunakan status|auto|mic|speaker|audio|dikte|kamera|mata|bingkai)"
             ))),
         }
     }
