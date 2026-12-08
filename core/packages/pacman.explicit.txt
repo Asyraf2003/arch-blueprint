@@ -73,7 +73,6 @@ gst-rtsp-server
 gvfs
 gvfs-mtp
 howdy-git
-howdy-git-debug
 htop
 i2c-tools
 ibus
