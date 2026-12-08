@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use blueprint_domain::display::{
-    detect_layout, parse_layar_args, parse_light_args, parse_malam_args, parse_oled_args,
-    parse_toggle_args, parse_wp_args, LayarAction, LayarMode, LightAction, MalamAction,
-    OledAction, RandrOutput, ToggleAction, WpAction, BACA_HELP, FOKUS_HELP, KBD_HELP, LAYAR_HELP,
-    LIGHT_HELP, MALAM_HELP, OLED_HELP, WP_HELP,
+    detect_layout, parse_kbd_args, parse_layar_args, parse_light_args, parse_malam_args,
+    parse_oled_args, parse_toggle_args, parse_wp_args, KbdAction, LayarAction, LayarMode,
+    LightAction, MalamAction, OledAction, RandrOutput, ToggleAction, WpAction, BACA_HELP,
+    FOKUS_HELP, KBD_HELP, LAYAR_HELP, LIGHT_HELP, MALAM_HELP, OLED_HELP, WP_HELP,
 };
 use blueprint_domain::{AdapterMode, DomainError, DomainId, DomainResult, DomainStatus};
 use blueprint_ports::{CommandInvocation, CommandOutput, DisplayPort, DomainAdapter};
@@ -156,8 +156,8 @@ impl DomainAdapter for NativeDisplayAdapter {
                 ToggleAction::Help => Ok(CommandOutput::ok(FOKUS_HELP)),
                 act => Ok(CommandOutput::ok(self.display.run_fokus(act)?)),
             },
-            "kbd" => match parse_toggle_args("kbd", &invocation.args)? {
-                ToggleAction::Help => Ok(CommandOutput::ok(KBD_HELP)),
+            "kbd" => match parse_kbd_args(&invocation.args)? {
+                KbdAction::Help => Ok(CommandOutput::ok(KBD_HELP)),
                 act => Ok(CommandOutput::ok(self.display.run_kbd(act)?)),
             },
             "zenbook-kbd-osd-watch" => Ok(CommandOutput::ok(
