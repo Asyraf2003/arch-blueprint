@@ -305,7 +305,6 @@ pub fn shortcut_label(feature: &str) -> Option<&'static str> {
         "kamera" => Some("Kamera AI"),
         "audio" | "mic" => Some("Mic AI"),
         "tuning" => Some("Audio AI (tuning/spatial)"),
-        "teks" => Some("Teks audio"),
         "wallpaper" => Some("Wallpaper"),
         "bluetooth" => Some("Bluetooth"),
         "baca" => Some("Baca"),
@@ -354,53 +353,33 @@ ai-launcher [--check]
 Pilih aplikasi AI memakai panah dan Enter; Esc membatalkan. Tidak menyimpan kredensial.\n";
 
 pub const SHORTCUT_HELP: &str = "\
-zenbook-shortcut {kamera|audio|mic|tuning|teks|wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc}
+zenbook-shortcut {kamera|audio|mic|tuning|wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc}
 Kamera AI (Copilot+C): toggle Blur ON/OFF (bawaan RAW).
 Mic AI (Copilot+A): toggle ANC mic + lawan bicara. Audio AI: tuning/spatial PipeWire native.
 Binding keyboard aktif: helpme shortcuts.\n";
 
 pub const CAPTIONS_MODEL_SHA: &str =
     "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898";
-pub const CAPTIONS_NODE: &str = "blueprint_live_captions";
 pub const VOICE_NODE: &str = "blueprint_voice_typing";
 pub const CAPTIONS_RATE: u32 = 16_000;
-pub const CAPTIONS_WINDOW_SECS: usize = 6;
-pub const CAPTIONS_FIRST_SECS: usize = 3;
-pub const CAPTIONS_STEP_SECS: usize = 1;
-pub const CAPTIONS_MAX_BYTES: usize = (CAPTIONS_RATE as usize) * 2 * CAPTIONS_WINDOW_SECS;
-
-pub const CAPTIONS_HELP: &str = "\
-ai teks on/off : teks lokal dari audio aplikasi, bukan mic
-ai teks on en : terjemahkan ucapan ke bahasa Inggris
-Tanpa argumen: keadaan dan petunjuk. Bawaan OFF, tanpa autostart.
-Bahasa sumber otomatis. Jendela 6 detik terakhir dapat direvisi.
-Tidak menyimpan audio/transkrip; CPU 4 thread, bukan NPU.\n";
 
 pub const DICTATION_MANUAL_MSG: &str = "\
-AI_DICTATION=MANUAL; Win+H / ai dikte toggle: ketik ucapan di aplikasi aktif. Esc / ai dikte off: batal. ai dikte on: 8 detik ke clipboard.\n";
+AI_DICTATION=MANUAL; Super+H / ai dikte toggle: ketik ucapan di aplikasi aktif. Esc / ai dikte off: batal. ai dikte on: 8 detik ke clipboard.\n";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CaptionsAction {
     Help,
-    Status,
-    On { translate: bool },
-    Off,
     DictateStatus,
     DictateClipboard,
     DictateToggle,
     DictateOff,
-    InternalWorker { root: String, token: String },
     InternalVoice { root: String, token: String },
 }
 
 pub fn parse_captions_args(args: &[String]) -> DomainResult<CaptionsAction> {
     let strs: Vec<&str> = args.iter().map(String::as_str).collect();
     match strs.as_slice() {
-        [] => Ok(CaptionsAction::Status),
-        ["-h"] | ["--help"] | ["help"] => Ok(CaptionsAction::Help),
-        ["on"] => Ok(CaptionsAction::On { translate: false }),
-        ["on", "en"] => Ok(CaptionsAction::On { translate: true }),
-        ["off"] => Ok(CaptionsAction::Off),
+        [] | ["-h"] | ["--help"] | ["help"] => Ok(CaptionsAction::Help),
         ["dikte"] => Ok(CaptionsAction::DictateStatus),
         ["dikte", "on"] => Ok(CaptionsAction::DictateClipboard),
         ["dikte", "toggle"] => Ok(CaptionsAction::DictateToggle),
@@ -408,15 +387,13 @@ pub fn parse_captions_args(args: &[String]) -> DomainResult<CaptionsAction> {
         ["dikte", ..] => Err(DomainError::InvalidArgument(
             "gunakan ai dikte on; Ctrl+C untuk membatalkan.".into(),
         )),
-        ["_worker", root, token] => Ok(CaptionsAction::InternalWorker {
-            root: (*root).to_string(),
-            token: (*token).to_string(),
-        }),
         ["_voice", root, token] => Ok(CaptionsAction::InternalVoice {
             root: (*root).to_string(),
             token: (*token).to_string(),
         }),
-        _ => Err(DomainError::InvalidArgument(CAPTIONS_HELP.to_string())),
+        _ => Err(DomainError::InvalidArgument(
+            DICTATION_MANUAL_MSG.to_string(),
+        )),
     }
 }
 
