@@ -95,6 +95,10 @@ impl NativeDisplayAdapter {
                     mode.label()
                 )))
             }
+            LayarAction::Hdr(act) => match act {
+                ToggleAction::Help => Ok(CommandOutput::ok(LAYAR_HELP)),
+                other => Ok(CommandOutput::ok(self.display.run_hdr(other)?)),
+            },
         }
     }
 }
@@ -165,6 +169,9 @@ impl DomainAdapter for NativeDisplayAdapter {
             )),
             "openbox-session-start" => Ok(CommandOutput::from_code(
                 self.display.run_openbox_session()?,
+            )),
+            "wayland-session-start" => Ok(CommandOutput::from_code(
+                self.display.run_wayland_session()?,
             )),
             "oled-shift" => Ok(CommandOutput::ok(
                 self.display.run_oled_shift(&invocation.args)?,
