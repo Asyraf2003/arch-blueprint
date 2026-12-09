@@ -657,6 +657,10 @@ fn boot_id() -> DomainResult<String> {
 }
 
 fn current_session() -> DomainResult<String> {
+    if super::wayland::is_wayland_active() {
+        let (_, pid, start) = super::wayland::wayland_session_identity()?;
+        return Ok(format!("wl:{pid}:{start}"));
+    }
     let display = env::var("DISPLAY").unwrap_or_default();
     let (_, pid, start) = x11_server_identity(&display)?;
     Ok(format!("{pid}:{start}"))
@@ -2133,6 +2137,7 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                         .map_err(|e| DomainError::Io(format!("current_exe: {e}")))?
                 };
                 let display = env::var("DISPLAY").unwrap_or_default();
+                let wayland_display = env::var("WAYLAND_DISPLAY").unwrap_or_default();
                 let xdg_state = env::var_os("XDG_STATE_HOME")
                     .map(PathBuf::from)
                     .unwrap_or_else(|| home.join(".local/state"));
@@ -2160,6 +2165,11 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                     &format!("XDG_RUNTIME_DIR={runtime}"),
                     "PATH=/usr/bin:/bin",
                     &format!("XDG_STATE_HOME={}", xdg_state.display()),
+                ]);
+                if !wayland_display.is_empty() {
+                    cmd.arg(format!("WAYLAND_DISPLAY={wayland_display}"));
+                }
+                cmd.args([
                     &exe.to_string_lossy(),
                     "zenbook-camera",
                     "_watch",
