@@ -32,7 +32,18 @@ impl<F: FileSystem> OpenboxXmlAdapter<F> {
         let home_str = home.to_string_lossy().into_owned();
         let rc = match &self.rc_xml_override {
             Some(path) => path.clone(),
-            None => home.join(".config/openbox/rc.xml"),
+            None => {
+                if super::wayland::is_wayland_active() {
+                    let labwc_rc = home.join(".config/labwc/rc.xml");
+                    if self.fs.exists(&labwc_rc) {
+                        labwc_rc
+                    } else {
+                        home.join(".config/openbox/rc.xml")
+                    }
+                } else {
+                    home.join(".config/openbox/rc.xml")
+                }
+            }
         };
         Ok((rc, home_str))
     }
@@ -96,8 +107,11 @@ fn parse_actions(keybind_inner: &str) -> Vec<RawAction> {
         if name.is_empty() {
             continue;
         }
-        if let Some(cmd) = extract_first_element_body(inner, "command") {
-            let trimmed = unescape_xml(cmd.trim());
+        if let Some(cmd) = extract_first_element_body(inner, "command")
+            .map(unescape_xml)
+            .or_else(|| extract_attr(attrs, "command"))
+        {
+            let trimmed = cmd.trim().to_string();
             if !trimmed.is_empty() {
                 actions.push(RawAction::Execute { command: trimmed });
                 continue;
@@ -107,14 +121,44 @@ fn parse_actions(keybind_inner: &str) -> Vec<RawAction> {
             "GoToDesktop" => {
                 let to = extract_first_element_body(inner, "to")
                     .map(|s| unescape_xml(s.trim()))
+                    .or_else(|| extract_attr(attrs, "to"))
                     .unwrap_or_default();
                 actions.push(RawAction::GoToDesktop { to });
             }
             "SendToDesktop" => {
                 let to = extract_first_element_body(inner, "to")
                     .map(|s| unescape_xml(s.trim()))
+                    .or_else(|| extract_attr(attrs, "to"))
                     .unwrap_or_default();
                 actions.push(RawAction::SendToDesktop { to });
+            }
+            "SnapToRegion" => {
+                let region = extract_attr(attrs, "region")
+                    .or_else(|| {
+                        extract_first_element_body(inner, "region").map(|s| unescape_xml(s.trim()))
+                    })
+                    .unwrap_or_default();
+                let mapped = match region.as_str() {
+                    "left-half" | "left" => Some(("0", "0", "50%", "100%")),
+                    "right-half" | "right" => Some(("-0", "0", "50%", "100%")),
+                    "top-half" | "top" => Some(("0", "0", "100%", "50%")),
+                    "bottom-half" | "bottom" => Some(("0", "-0", "100%", "50%")),
+                    "top-left" => Some(("0", "0", "50%", "50%")),
+                    "top-right" => Some(("-0", "0", "50%", "50%")),
+                    "bottom-left" => Some(("0", "-0", "50%", "50%")),
+                    "bottom-right" => Some(("-0", "-0", "50%", "50%")),
+                    _ => None,
+                };
+                if let Some((x, y, width, height)) = mapped {
+                    actions.push(RawAction::MoveResizeTo {
+                        x: x.to_string(),
+                        y: y.to_string(),
+                        width: width.to_string(),
+                        height: height.to_string(),
+                    });
+                } else {
+                    actions.push(RawAction::Named(name));
+                }
             }
             "MoveResizeTo" => {
                 let x = extract_first_element_body(inner, "x")
