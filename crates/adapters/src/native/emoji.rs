@@ -952,6 +952,13 @@ fn emit_skin_tone_picker(
 }
 
 fn run_rofi_mode() -> DomainResult<i32> {
+    if env::var("WAYLAND_DISPLAY").unwrap_or_default().is_empty() {
+        if let Ok(wd) = env::var("EMOJI_WAYLAND_DISPLAY") {
+            if !wd.is_empty() {
+                env::set_var("WAYLAND_DISPLAY", wd);
+            }
+        }
+    }
     let retv = env::var("ROFI_RETV")
         .ok()
         .and_then(|s| s.parse::<i32>().ok())
@@ -1188,6 +1195,18 @@ pub fn run_emoji(args: &[String]) -> DomainResult<i32> {
         "Shift+Return",
     ]);
     cmd.env("EMOJI_SESSION_FILE", &session_file);
+    if is_wayland {
+        if let Ok(wd) = env::var("WAYLAND_DISPLAY") {
+            cmd.env("EMOJI_WAYLAND_DISPLAY", &wd);
+        }
+        // Rofi 2.x ignores -normal-window on Wayland and grabs exclusive layer-shell focus,
+        // preventing labwc_focus_view() from refocusing the target app to paste.
+        // Run the sticky popup via XWayland when DISPLAY is available so it is a normal managed view.
+        if env::var("DISPLAY").map(|d| !d.is_empty()).unwrap_or(false) {
+            cmd.env_remove("WAYLAND_DISPLAY");
+            cmd.env("XDG_SESSION_TYPE", "x11");
+        }
+    }
     if let Some(win) = target_win {
         cmd.env("EMOJI_TARGET_WINDOW", win.to_string());
     } else {

@@ -22,6 +22,8 @@
     <keepBorder>no</keepBorder>
     <dropShadows>no</dropShadows>
     <dropShadowsOnTiled>no</dropShadowsOnTiled>
+    <icon>breeze-dark</icon>
+    <fallbackAppIcon>application-x-executable</fallbackAppIcon>
     <font place="ActiveWindow">
       <name>sans</name>
       <size>9</size>

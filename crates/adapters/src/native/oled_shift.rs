@@ -249,7 +249,7 @@ fn snapshot<R: CommandRunner>(runner: &R) -> DomainResult<OledView> {
                 geometry: [w, h, 0, 0],
                 orientation: "normal".to_string(),
                 panning: false,
-                filter: "bilinear".to_string(),
+                filter: String::new(),
                 matrix: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
             },
         });
