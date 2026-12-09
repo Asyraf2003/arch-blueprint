@@ -176,6 +176,10 @@ fn verify_model(home: &Path) -> DomainResult<PathBuf> {
 }
 
 fn current_session_id() -> DomainResult<String> {
+    if super::wayland::is_wayland_active() {
+        let (_, pid, start) = super::wayland::wayland_session_identity()?;
+        return Ok(format!("wl:{pid}:{start}"));
+    }
     let display = env::var("DISPLAY").unwrap_or_default();
     let (_, pid, start) = x11_server_identity(&display)?;
     Ok(format!("{pid}:{start}"))
@@ -608,6 +612,26 @@ struct VoiceTarget {
 }
 
 fn current_voice_target() -> DomainResult<VoiceTarget> {
+    if super::wayland::is_wayland_active() {
+        let win = super::wayland::labwc_active_window()?.ok_or_else(|| {
+            DomainError::Unsupported("tidak ada jendela aktif untuk menerima dikte.".into())
+        })?;
+        let proc = read_proc_identity(win.pid).ok_or_else(|| {
+            DomainError::Unsupported("dikte hanya ke aplikasi milik pengguna saat ini.".into())
+        })?;
+        let kind = format!("{} {}", win.app_id, win.title).to_ascii_lowercase();
+        if is_blocked_dictation_wm_class(&kind) {
+            return Err(DomainError::Unsupported(
+                "jendela autentikasi/password manager tidak menerima dikte.".into(),
+            ));
+        }
+        return Ok(VoiceTarget {
+            window: win.id.to_string(),
+            pid: win.pid,
+            start: proc.start_time,
+            kind,
+        });
+    }
     let window = run_cmd_capture("xdotool", &["getactivewindow"])?;
     let pid_str = run_cmd_capture("xdotool", &["getwindowpid", &window])?;
     let pid: i32 = pid_str
@@ -635,6 +659,26 @@ fn voice_insert_via_copyq(text: &str, target: &VoiceTarget) -> DomainResult<()> 
         return Err(DomainError::Unsupported(
             "jendela berubah; dikte dibatalkan agar tidak masuk ke aplikasi lain.".into(),
         ));
+    }
+    if super::wayland::is_wayland_active() {
+        let saved = super::wayland::wl_paste_text();
+        super::wayland::wl_copy_text(text)?;
+        if current_voice_target()? != *target {
+            if let Some(prev) = saved {
+                let _ = super::wayland::wl_copy_text(&prev);
+            }
+            return Err(DomainError::Unsupported(
+                "jendela berubah; dikte dibatalkan.".into(),
+            ));
+        }
+        let res = super::wayland::wl_send_paste(is_terminal_wm_class(&target.kind));
+        thread::sleep(Duration::from_millis(320));
+        if let Some(prev) = saved {
+            if super::wayland::wl_paste_text().as_deref() == Some(text) {
+                let _ = super::wayland::wl_copy_text(&prev);
+            }
+        }
+        return res;
     }
     let tag = random_hex_16()?;
     let b64 = base64_encode(text.as_bytes());
@@ -911,6 +955,16 @@ fn run_dictate_clipboard(home: &Path) -> DomainResult<String> {
         ));
     }
 
+    if super::wayland::is_wayland_active() {
+        super::wayland::wl_copy_text(&text)?;
+        if super::wayland::wl_paste_text().as_deref() != Some(text.as_str()) {
+            return Err(DomainError::Unsupported(
+                "clipboard dikte Wayland belum cocok.".into(),
+            ));
+        }
+        return Ok("AI_DICTATION=COPIED; tempel dengan shortcut aplikasi Anda.\n".into());
+    }
+
     let mut xclip = Command::new("xclip")
         .args(["-selection", "clipboard"])
         .stdin(Stdio::piped())
@@ -1026,10 +1080,59 @@ impl Drop for X11EscapeGrab {
     }
 }
 
+enum EscapeWatcher {
+    Wayland(super::wayland::EvdevKeyboardWatcher),
+    X11(X11EscapeGrab),
+}
+
+impl EscapeWatcher {
+    fn grab() -> DomainResult<Self> {
+        if super::wayland::is_wayland_active() {
+            return Ok(Self::Wayland(super::wayland::EvdevKeyboardWatcher::open()?));
+        }
+        Ok(Self::X11(X11EscapeGrab::grab()?))
+    }
+
+    fn escape_pressed(&mut self) -> bool {
+        match self {
+            Self::Wayland(ev) => ev
+                .poll_events(0)
+                .into_iter()
+                .any(|(code, val)| code == super::wayland::KEY_ESC && val == 1),
+            Self::X11(x) => x.escape_pressed(),
+        }
+    }
+}
+
+fn try_attach_wayland_layer_shell(window: *mut c_void) -> Option<DlLib> {
+    if !super::wayland::is_wayland_active() {
+        return None;
+    }
+    let lib = DlLib::open("libgtk-layer-shell.so.0").ok()?;
+    type InitFn = unsafe extern "C" fn(*mut c_void);
+    type SetLayerFn = unsafe extern "C" fn(*mut c_void, c_int);
+    type SetAnchorFn = unsafe extern "C" fn(*mut c_void, c_int, c_int);
+    type SetMarginFn = unsafe extern "C" fn(*mut c_void, c_int, c_int);
+    type SetKbFn = unsafe extern "C" fn(*mut c_void, c_int);
+    unsafe {
+        let init: InitFn = lib.symbol("gtk_layer_init_for_window").ok()?;
+        let set_layer: SetLayerFn = lib.symbol("gtk_layer_set_layer").ok()?;
+        let set_anchor: SetAnchorFn = lib.symbol("gtk_layer_set_anchor").ok()?;
+        let set_margin: SetMarginFn = lib.symbol("gtk_layer_set_margin").ok()?;
+        let set_kb: SetKbFn = lib.symbol("gtk_layer_set_keyboard_mode").ok()?;
+        init(window);
+        set_layer(window, 3); // GTK_LAYER_SHELL_LAYER_OVERLAY
+        set_anchor(window, 2, 1); // GTK_LAYER_SHELL_EDGE_TOP
+        set_margin(window, 2, 18);
+        set_kb(window, 0); // GTK_LAYER_SHELL_KEYBOARD_MODE_NONE
+    }
+    Some(lib)
+}
+
 struct VoiceTickState {
     api: *const GtkOverlayApi,
     label: *mut c_void,
-    x11: X11EscapeGrab,
+    x11: EscapeWatcher,
     done: Arc<AtomicBool>,
     error: Arc<Mutex<Option<String>>>,
     target: VoiceTarget,
@@ -1255,7 +1358,7 @@ fn run_voice_worker(root_str: &str, token: &str) -> DomainResult<String> {
         thread::sleep(Duration::from_millis(80));
     }
 
-    let x11 = X11EscapeGrab::grab()?;
+    let x11 = EscapeWatcher::grab()?;
     let d_done = done.clone();
     let d_err = error.clone();
     let d_target = target.clone();
@@ -1387,10 +1490,13 @@ fn run_voice_worker(root_str: &str, token: &str) -> DomainResult<String> {
             ptr::null(),
             0,
         );
+        let _layer_shell_guard = try_attach_wayland_layer_shell(window);
         (api.gtk_widget_show_all)(window);
-        let screen = (api.gtk_widget_get_screen)(window);
-        let sw = (api.gdk_screen_get_width)(screen).max(600);
-        (api.gtk_window_move)(window, ((sw - 440) / 2).max(0), 24);
+        if !super::wayland::is_wayland_active() {
+            let screen = (api.gtk_widget_get_screen)(window);
+            let sw = (api.gdk_screen_get_width)(screen).max(600);
+            (api.gtk_window_move)(window, ((sw - 440) / 2).max(0), 24);
+        }
 
         let _ = save_owner_json(
             &owner_path,
@@ -1538,7 +1644,18 @@ fn run_voice_toggle_or_off(home: &Path, off: bool) -> DomainResult<String> {
             "capture dikte lain masih ada; tidak mengadopsinya.".into(),
         ));
     }
-    let _ = run_cmd_capture("copyq", &["eval", "print(version())"])?;
+    if !super::wayland::is_wayland_active() {
+        let _ = run_cmd_capture("copyq", &["eval", "print(version())"])?;
+    } else if Command::new("wtype")
+        .arg("--help")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_err()
+    {
+        return Err(DomainError::Unsupported("provider dikte Wayland (wtype) tidak tersedia.".into()));
+    }
     let sid = current_session_id()?;
     let target = current_voice_target()?;
     let token = random_hex_16()?;
