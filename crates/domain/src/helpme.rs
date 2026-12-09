@@ -253,6 +253,7 @@ fn feature_label(name: &str) -> &'static str {
         "screenshot-area" => "Screenshot area",
         "clipboard" => "Riwayat clipboard",
         "osk" => "Keyboard di layar",
+        "rotate" => "Putar layar 90°",
         _ => "Kontrol fitur",
     }
 }
