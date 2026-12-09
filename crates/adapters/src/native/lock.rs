@@ -1111,6 +1111,9 @@ fn signal_ready_fd(ready_fd: &mut Option<c_int>) {
 }
 
 pub fn run_lock(mode: &str, mut ready_fd: Option<c_int>) -> DomainResult<i32> {
+    if super::wayland::is_wayland_active() {
+        return super::wayland_lock::run_wayland_lock(mode, ready_fd, None);
+    }
     let user = current_user();
     if user == "guest" {
         signal_ready_fd(&mut ready_fd);
@@ -1812,11 +1815,14 @@ pub fn run_lock_daemon() -> DomainResult<()> {
     if current_user() == "guest" {
         return Ok(());
     }
-    let display = env::var("DISPLAY").unwrap_or_default();
-    if !display.starts_with(':') {
-        return Err(DomainError::Unsupported(
-            "DISPLAY X11 tidak tersedia".into(),
-        ));
+    let is_wayland = super::wayland::is_wayland_active();
+    if !is_wayland {
+        let display = env::var("DISPLAY").unwrap_or_default();
+        if !display.starts_with(':') {
+            return Err(DomainError::Unsupported(
+                "sesi grafis Wayland/X11 tidak tersedia".into(),
+            ));
+        }
     }
 
     let dlock_file = OpenOptions::new()
@@ -1835,8 +1841,21 @@ pub fn run_lock_daemon() -> DomainResult<()> {
     }
 
     let dbus = DbusLogindClient::connect()?;
-    let dpms = DpmsClient::open(None);
-    let mut prev_dpms_off = dpms.as_ref().map(DpmsClient::is_screen_off).unwrap_or(false);
+    let dpms = if is_wayland {
+        None
+    } else {
+        DpmsClient::open(None)
+    };
+    let wayland_screen_off = || -> Option<bool> {
+        super::wayland::labwc_dpms("status")
+            .ok()
+            .and_then(|v| v.get("dpms").and_then(super::json::JsonVal::as_str).map(|s| s == "off"))
+    };
+    let mut prev_dpms_off = if is_wayland {
+        wayland_screen_off().unwrap_or(false)
+    } else {
+        dpms.as_ref().map(DpmsClient::is_screen_off).unwrap_or(false)
+    };
     let mut inhibit_fd: Option<c_int> = dbus.acquire_sleep_inhibitor();
     if inhibit_fd.is_some() {
         println!("LOCK_INHIBITOR=HELD");
@@ -1844,8 +1863,9 @@ pub fn run_lock_daemon() -> DomainResult<()> {
         eprintln!("LOCK_INHIBITOR=WARN (tidak mendapat sleep delay fd)");
     }
     println!(
-        "LOCK_DAEMON=READY pid={} (native Rust logind delay-inhibitor + DPMS)",
-        std::process::id()
+        "LOCK_DAEMON=READY pid={} (native Rust logind delay-inhibitor + {} DPMS)",
+        std::process::id(),
+        if is_wayland { "Wayland" } else { "X11" }
     );
     let _ = std::io::stdout().flush();
 
@@ -1919,26 +1939,30 @@ pub fn run_lock_daemon() -> DomainResult<()> {
             }
         }
 
-        if let Some(ref d) = dpms {
-            if d.available {
-                let now_off = d.is_screen_off();
-                if now_off && !prev_dpms_off {
-                    println!("LOCK_EVENT=DISPLAY_OFF");
-                    let _ = std::io::stdout().flush();
-                    spawn_locker(&mut locker, "idle", false);
-                } else if !now_off && prev_dpms_off {
-                    println!("LOCK_EVENT=DISPLAY_WAKE");
-                    let _ = std::io::stdout().flush();
-                    if let Some(child) = locker.as_mut() {
-                        if child.try_wait().ok().flatten().is_none() {
-                            unsafe {
-                                kill(child.id() as c_int, SIGUSR1);
-                            }
+        let now_off_opt = if is_wayland {
+            wayland_screen_off()
+        } else {
+            dpms.as_ref()
+                .filter(|d| d.available)
+                .map(DpmsClient::is_screen_off)
+        };
+        if let Some(now_off) = now_off_opt {
+            if now_off && !prev_dpms_off {
+                println!("LOCK_EVENT=DISPLAY_OFF");
+                let _ = std::io::stdout().flush();
+                spawn_locker(&mut locker, "idle", false);
+            } else if !now_off && prev_dpms_off {
+                println!("LOCK_EVENT=DISPLAY_WAKE");
+                let _ = std::io::stdout().flush();
+                if let Some(child) = locker.as_mut() {
+                    if child.try_wait().ok().flatten().is_none() {
+                        unsafe {
+                            kill(child.id() as c_int, SIGUSR1);
                         }
                     }
                 }
-                prev_dpms_off = now_off;
             }
+            prev_dpms_off = now_off;
         }
     }
 
@@ -1982,6 +2006,13 @@ pub fn run_lock_internal(args: &[String]) -> DomainResult<i32> {
                 i += 1;
             }
             run_lock(mode, ready_fd)
+        }
+        Some("_wayland_self_test") => {
+            let ms = args
+                .get(1)
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or(150);
+            super::wayland_lock::run_wayland_lock("manual", None, Some(ms))
         }
         _ => Ok(2),
     }
