@@ -1,0 +1,515 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<labwc_config>
+
+  <core>
+    <decoration>server</decoration>
+    <gap>0</gap>
+    <adaptiveSync>fullscreen</adaptiveSync>
+    <allowTearing>no</allowTearing>
+    <autoEnableOutputs>yes</autoEnableOutputs>
+    <hdr>yes</hdr>
+    <reuseOutputMode>yes</reuseOutputMode>
+    <xwaylandPersistence>no</xwaylandPersistence>
+    <primarySelection>yes</primarySelection>
+  </core>
+
+  <placement>
+    <policy>automatic</policy>
+  </placement>
+
+  <theme>
+    <cornerRadius>0</cornerRadius>
+    <keepBorder>no</keepBorder>
+    <dropShadows>no</dropShadows>
+    <dropShadowsOnTiled>no</dropShadowsOnTiled>
+    <font place="ActiveWindow">
+      <name>sans</name>
+      <size>9</size>
+      <weight>bold</weight>
+      <slant>normal</slant>
+    </font>
+    <font place="InactiveWindow">
+      <name>sans</name>
+      <size>9</size>
+      <weight>normal</weight>
+      <slant>normal</slant>
+    </font>
+    <font place="MenuHeader">
+      <name>sans</name>
+      <size>9</size>
+      <weight>normal</weight>
+      <slant>normal</slant>
+    </font>
+    <font place="MenuItem">
+      <name>sans</name>
+      <size>9</size>
+      <weight>normal</weight>
+      <slant>normal</slant>
+    </font>
+    <font place="OnScreenDisplay">
+      <name>sans</name>
+      <size>9</size>
+      <weight>bold</weight>
+      <slant>normal</slant>
+    </font>
+  </theme>
+
+  <windowSwitcher preview="yes" outlines="yes" unshade="yes">
+    <osd show="yes" style="classic" output="all" />
+    <fields>
+      <field content="icon" width="6%" />
+      <field content="trimmed_identifier" width="28%" />
+      <field content="title" width="66%" />
+    </fields>
+  </windowSwitcher>
+
+  <resistance>
+    <screenEdgeStrength>20</screenEdgeStrength>
+    <windowEdgeStrength>10</windowEdgeStrength>
+  </resistance>
+
+  <focus>
+    <followMouse>no</followMouse>
+    <raiseOnFocus>no</raiseOnFocus>
+  </focus>
+
+  <resize>
+    <drawContents>yes</drawContents>
+    <popupShow>Never</popupShow>
+  </resize>
+
+  <desktops>
+    <popupTime>875</popupTime>
+    <names>
+      <name>1</name>
+      <name>2</name>
+      <name>3</name>
+      <name>4</name>
+    </names>
+  </desktops>
+
+  <regions>
+    <region name="left-half"    x="0%"  y="0%"  width="50%"  height="100%" />
+    <region name="right-half"   x="50%" y="0%"  width="50%"  height="100%" />
+    <region name="top-half"     x="0%"  y="0%"  width="100%" height="50%"  />
+    <region name="bottom-half"  x="0%"  y="50%" width="100%" height="50%"  />
+    <region name="top-left"     x="0%"  y="0%"  width="50%"  height="50%"  />
+    <region name="top-right"    x="50%" y="0%"  width="50%"  height="50%"  />
+    <region name="bottom-left"  x="0%"  y="50%" width="50%"  height="50%"  />
+    <region name="bottom-right" x="50%" y="50%" width="50%"  height="50%"  />
+  </regions>
+
+  <keyboard>
+    <layoutScope>global</layoutScope>
+    <repeatRate>30</repeatRate>
+    <repeatDelay>350</repeatDelay>
+
+    <!-- Display mode cycling: Fn Lock exposes F7 or XF86Display -->
+    <keybind key="F7">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/layar next</command></action>
+    </keybind>
+    <keybind key="XF86Display">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/layar next</command></action>
+    </keybind>
+
+    <!-- Desktop / workspace switching -->
+    <keybind key="C-A-Left">
+      <action name="GoToDesktop"><to>left</to><wrap>no</wrap></action>
+    </keybind>
+    <keybind key="C-A-Right">
+      <action name="GoToDesktop"><to>right</to><wrap>no</wrap></action>
+    </keybind>
+    <keybind key="S-A-Left">
+      <action name="SendToDesktop"><to>left</to><wrap>no</wrap></action>
+    </keybind>
+    <keybind key="S-A-Right">
+      <action name="SendToDesktop"><to>right</to><wrap>no</wrap></action>
+    </keybind>
+    <keybind key="W-F1">
+      <action name="GoToDesktop"><to>1</to></action>
+    </keybind>
+    <keybind key="W-F2">
+      <action name="GoToDesktop"><to>2</to></action>
+    </keybind>
+    <keybind key="W-F3">
+      <action name="GoToDesktop"><to>3</to></action>
+    </keybind>
+    <keybind key="W-F4">
+      <action name="GoToDesktop"><to>4</to></action>
+    </keybind>
+    <keybind key="W-d">
+      <action name="ToggleShowDesktop" />
+    </keybind>
+
+    <!-- Window control & switching -->
+    <keybind key="A-Escape">
+      <action name="Lower" />
+      <action name="Unfocus" />
+    </keybind>
+    <keybind key="A-space">
+      <action name="ShowMenu"><menu>client-menu</menu></action>
+    </keybind>
+    <keybind key="C-A-Tab">
+      <action name="NextWindow" />
+    </keybind>
+    <keybind key="A-F4">
+      <action name="Close" />
+    </keybind>
+    <keybind key="A-m">
+      <action name="ToggleMaximize" />
+    </keybind>
+    <keybind key="A-Tab">
+      <action name="NextWindow" />
+    </keybind>
+    <keybind key="A-S-Tab">
+      <action name="PreviousWindow" />
+    </keybind>
+
+    <!-- Exact half & quarter window snapping parity with Openbox rc.xml -->
+    <keybind key="W-Left">
+      <action name="SnapToRegion" region="left-half" />
+    </keybind>
+    <keybind key="W-Right">
+      <action name="SnapToRegion" region="right-half" />
+    </keybind>
+    <keybind key="W-Up">
+      <action name="SnapToRegion" region="top-half" />
+    </keybind>
+    <keybind key="W-Down">
+      <action name="SnapToRegion" region="bottom-half" />
+    </keybind>
+    <keybind key="W-S-Left">
+      <action name="SnapToRegion" region="bottom-left" />
+    </keybind>
+    <keybind key="W-S-Right">
+      <action name="SnapToRegion" region="bottom-right" />
+    </keybind>
+    <keybind key="W-S-Up">
+      <action name="SnapToRegion" region="top-right" />
+    </keybind>
+    <keybind key="W-S-Down">
+      <action name="SnapToRegion" region="top-left" />
+    </keybind>
+
+    <!-- Emoji picker: direct F8 and firmware Super+Period -->
+    <keybind key="F8">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/emoji-sticky</command></action>
+    </keybind>
+    <keybind key="W-period">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/emoji-sticky</command></action>
+    </keybind>
+
+    <!-- Audio, brightness, keyboard backlight, mic & camera shutter -->
+    <keybind key="F21">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-osd volume toggle</command></action>
+    </keybind>
+    <keybind key="XF86AudioMute">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-osd volume toggle</command></action>
+    </keybind>
+    <keybind key="XF86AudioLowerVolume">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-osd volume down</command></action>
+    </keybind>
+    <keybind key="XF86AudioRaiseVolume">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-osd volume up</command></action>
+    </keybind>
+    <keybind key="XF86MonBrightnessDown">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-osd screen down</command></action>
+    </keybind>
+    <keybind key="XF86MonBrightnessUp">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-osd screen up</command></action>
+    </keybind>
+    <keybind key="XF86KbdBrightnessUp">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-osd keyboard up</command></action>
+    </keybind>
+    <keybind key="XF86KbdBrightnessDown">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-osd keyboard down</command></action>
+    </keybind>
+    <keybind key="F9">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-osd mic mute</command></action>
+    </keybind>
+    <keybind key="XF86AudioMicMute">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-osd mic mute</command></action>
+    </keybind>
+    <keybind key="F10">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-f10</command></action>
+    </keybind>
+
+    <!-- Applications -->
+    <keybind key="W-Return">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec alacritty</command></action>
+    </keybind>
+    <keybind key="W-b">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/.local/bin/secure-launch brave</command></action>
+    </keybind>
+    <keybind key="W-c">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/.local/bin/secure-launch chromium</command></action>
+    </keybind>
+    <keybind key="W-f">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec thunar</command></action>
+    </keybind>
+    <keybind key="W-o">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec obs</command></action>
+    </keybind>
+    <keybind key="W-s">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/.local/bin/secure-launch spotify</command></action>
+    </keybind>
+    <keybind key="W-t">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/.local/bin/secure-launch telegram</command></action>
+    </keybind>
+    <keybind key="W-w">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/.local/bin/secure-launch whatsapp</command></action>
+    </keybind>
+
+    <!-- Power -->
+    <keybind key="W-r">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec systemctl reboot</command></action>
+    </keybind>
+    <keybind key="W-q">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec systemctl poweroff</command></action>
+    </keybind>
+    <keybind key="W-S-q">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec systemctl suspend</command></action>
+    </keybind>
+
+    <!-- UM3406GA Alt Gr (Mod5) media controls + external keyboard XF86 fallback -->
+    <keybind key="Mod5-8">
+      <action name="Execute"><command>~/bin/zenbook-shortcut media-prev</command></action>
+    </keybind>
+    <keybind key="Mod5-9">
+      <action name="Execute"><command>~/bin/zenbook-shortcut media-play-pause</command></action>
+    </keybind>
+    <keybind key="Mod5-0">
+      <action name="Execute"><command>~/bin/zenbook-shortcut media-next</command></action>
+    </keybind>
+    <keybind key="XF86AudioNext">
+      <action name="Execute"><command>~/bin/zenbook-shortcut media-next</command></action>
+    </keybind>
+    <keybind key="XF86AudioPause">
+      <action name="Execute"><command>~/bin/zenbook-shortcut media-play-pause</command></action>
+    </keybind>
+    <keybind key="XF86AudioPlay">
+      <action name="Execute"><command>~/bin/zenbook-shortcut media-play-pause</command></action>
+    </keybind>
+    <keybind key="XF86AudioPrev">
+      <action name="Execute"><command>~/bin/zenbook-shortcut media-prev</command></action>
+    </keybind>
+
+    <!-- Workspaces 1-4 -->
+    <keybind key="W-1">
+      <action name="GoToDesktop"><to>1</to></action>
+    </keybind>
+    <keybind key="W-S-1">
+      <action name="SendToDesktop"><to>1</to><follow>no</follow></action>
+    </keybind>
+    <keybind key="W-2">
+      <action name="GoToDesktop"><to>2</to></action>
+    </keybind>
+    <keybind key="W-S-2">
+      <action name="SendToDesktop"><to>2</to><follow>no</follow></action>
+    </keybind>
+    <keybind key="W-3">
+      <action name="GoToDesktop"><to>3</to></action>
+    </keybind>
+    <keybind key="W-S-3">
+      <action name="SendToDesktop"><to>3</to><follow>no</follow></action>
+    </keybind>
+    <keybind key="W-4">
+      <action name="GoToDesktop"><to>4</to></action>
+    </keybind>
+    <keybind key="W-S-4">
+      <action name="SendToDesktop"><to>4</to><follow>no</follow></action>
+    </keybind>
+
+    <!-- Screenshots: backend-aware native Wayland grim/slurp/satty -->
+    <keybind key="Print">
+      <action name="Execute"><command>~/bin/zenbook-shortcut screenshot-full</command></action>
+    </keybind>
+    <keybind key="S-Print">
+      <action name="Execute"><command>~/bin/zenbook-shortcut screenshot-area</command></action>
+    </keybind>
+
+    <!-- UM3406GA Copilot: direct Mod3 letter chords (mapped via native XKB zenbook:um3406) -->
+    <keybind key="W-S-Mod3-c">
+      <action name="Execute"><command>~/bin/zenbook-shortcut kamera</command></action>
+    </keybind>
+    <keybind key="W-S-Mod3-a">
+      <action name="Execute"><command>~/bin/zenbook-shortcut audio</command></action>
+    </keybind>
+    <keybind key="W-S-Mod3-w">
+      <action name="Execute"><command>~/bin/zenbook-shortcut wallpaper</command></action>
+    </keybind>
+    <keybind key="W-S-Mod3-b">
+      <action name="Execute"><command>~/bin/zenbook-shortcut bluetooth</command></action>
+    </keybind>
+    <keybind key="W-S-Mod3-r">
+      <action name="Execute"><command>~/bin/zenbook-shortcut baca</command></action>
+    </keybind>
+    <keybind key="W-S-Mod3-g">
+      <action name="Execute"><command>~/bin/zenbook-shortcut sync</command></action>
+    </keybind>
+    <keybind key="W-S-Mod3-h">
+      <action name="Execute"><command>~/bin/zenbook-shortcut hp</command></action>
+    </keybind>
+    <keybind key="W-S-Mod3-j">
+      <action name="Execute"><command>~/bin/zenbook-shortcut hotspot</command></action>
+    </keybind>
+    <keybind key="W-S-Mod3-m">
+      <action name="Execute"><command>~/bin/zenbook-shortcut malam</command></action>
+    </keybind>
+    <keybind key="W-S-Mod3-s">
+      <action name="Execute"><command>~/bin/zenbook-shortcut server</command></action>
+    </keybind>
+    <keybind key="W-S-Mod3-k">
+      <action name="Execute"><command>~/bin/zenbook-shortcut kbd</command></action>
+    </keybind>
+    <keybind key="W-S-Mod3-f">
+      <action name="Execute"><command>~/bin/zenbook-shortcut fokus</command></action>
+    </keybind>
+    <keybind key="W-S-Mod3-v">
+      <action name="Execute"><command>~/bin/zenbook-shortcut vpn</command></action>
+    </keybind>
+
+    <!-- Native capabilities & utilities -->
+    <keybind key="W-h">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/ai dikte toggle</command></action>
+    </keybind>
+    <keybind key="W-u">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec xfce4-accessibility-settings</command></action>
+    </keybind>
+    <keybind key="W-C-o">
+      <action name="Execute"><command>~/bin/zenbook-shortcut osk</command></action>
+    </keybind>
+    <keybind key="W-plus">
+      <action name="ToggleMagnify" />
+    </keybind>
+    <keybind key="W-equal">
+      <action name="ToggleMagnify" />
+    </keybind>
+    <keybind key="W-S-plus">
+      <action name="ZoomIn" />
+    </keybind>
+    <keybind key="W-minus">
+      <action name="ZoomOut" />
+    </keybind>
+    <keybind key="W-n">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec dunstctl history-pop</command></action>
+    </keybind>
+    <keybind key="W-S-n">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec dunstctl set-paused toggle</command></action>
+    </keybind>
+    <keybind key="W-space">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec rofi -show drun</command></action>
+    </keybind>
+    <keybind key="W-v">
+      <action name="Execute"><command>~/bin/zenbook-shortcut clipboard</command></action>
+    </keybind>
+    <keybind key="C-S-Escape">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec alacritty -e htop</command></action>
+    </keybind>
+    <keybind key="W-k">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/cast on</command></action>
+    </keybind>
+  </keyboard>
+
+  <mouse>
+    <doubleClickTime>500</doubleClickTime>
+    <context name="Frame">
+      <mousebind button="A-Left" action="Press">
+        <action name="Focus" />
+        <action name="Raise" />
+      </mousebind>
+      <mousebind button="A-Left" action="Drag">
+        <action name="Move" />
+      </mousebind>
+      <mousebind button="A-Right" action="Press">
+        <action name="Focus" />
+        <action name="Raise" />
+      </mousebind>
+      <mousebind button="A-Right" action="Drag">
+        <action name="Resize" />
+      </mousebind>
+      <mousebind button="A-Middle" action="Press">
+        <action name="Lower" />
+        <action name="Unfocus" />
+      </mousebind>
+      <mousebind direction="A-Up" action="Scroll">
+        <action name="GoToDesktop"><to>left</to></action>
+      </mousebind>
+      <mousebind direction="A-Down" action="Scroll">
+        <action name="GoToDesktop"><to>right</to></action>
+      </mousebind>
+    </context>
+    <context name="Client">
+      <mousebind button="Left" action="Press">
+        <action name="Focus" />
+        <action name="Raise" />
+      </mousebind>
+      <mousebind button="Middle" action="Press">
+        <action name="Focus" />
+        <action name="Raise" />
+      </mousebind>
+      <mousebind button="Right" action="Press">
+        <action name="Focus" />
+        <action name="Raise" />
+      </mousebind>
+    </context>
+    <context name="Desktop">
+      <mousebind direction="Up" action="Scroll">
+        <action name="GoToDesktop"><to>left</to></action>
+      </mousebind>
+      <mousebind direction="Down" action="Scroll">
+        <action name="GoToDesktop"><to>right</to></action>
+      </mousebind>
+      <mousebind button="Middle" action="Press">
+        <action name="ShowMenu"><menu>client-list-combined-menu</menu></action>
+      </mousebind>
+    </context>
+    <context name="Root">
+      <mousebind button="Middle" action="Press">
+        <action name="ShowMenu"><menu>client-list-combined-menu</menu></action>
+      </mousebind>
+    </context>
+  </mouse>
+
+  <libinput>
+    <device category="touchpad">
+      <tap>yes</tap>
+      <naturalScroll>yes</naturalScroll>
+      <pointerSpeed>0.7</pointerSpeed>
+      <disableWhileTyping>yes</disableWhileTyping>
+      <scrollMethod>twofinger</scrollMethod>
+    </device>
+  </libinput>
+
+  <magnifier>
+    <width>480</width>
+    <height>320</height>
+    <initScale>2.0</initScale>
+    <increment>0.25</increment>
+    <useFilter>yes</useFilter>
+  </magnifier>
+
+  <windowRules>
+    <windowRule identifier="*">
+      <action name="SetDecorations" decorations="none" />
+    </windowRule>
+    <windowRule identifier="blueprint-auth">
+      <skipTaskbar>yes</skipTaskbar>
+      <skipWindowSwitcher>yes</skipWindowSwitcher>
+      <action name="SetDecorations" decorations="none" />
+      <action name="ToggleFullscreen" />
+      <action name="ToggleAlwaysOnTop" />
+    </windowRule>
+    <windowRule identifier="blueprint-ai-launcher">
+      <skipTaskbar>yes</skipTaskbar>
+      <skipWindowSwitcher>yes</skipWindowSwitcher>
+      <action name="SetDecorations" decorations="none" />
+      <action name="ToggleFullscreen" />
+      <action name="ToggleAlwaysOnTop" />
+    </windowRule>
+    <windowRule identifier="rofi" title="*emoji*">
+      <action name="AutoPlace" />
+    </windowRule>
+  </windowRules>
+
+</labwc_config>
