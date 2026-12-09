@@ -22,10 +22,30 @@ use super::posix::{
     x11_compositor_owner, x11_server_identity, FileLockGuard,
 };
 
+fn is_wayland_oled() -> bool {
+    super::wayland::is_wayland_active()
+}
+
+fn backend_name() -> &'static str {
+    if is_wayland_oled() {
+        "LABWC_NATIVE"
+    } else {
+        "PICOM_XRENDER"
+    }
+}
+
 fn display_number() -> DomainResult<String> {
+    if is_wayland_oled() {
+        let wd = super::wayland::wayland_display_var()?;
+        let safe: String = wd
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' })
+            .collect();
+        return Ok(format!("wl-{safe}"));
+    }
     if env::var("XDG_SESSION_TYPE").ok().as_deref() == Some("wayland") {
         return Err(DomainError::Unsupported(
-            "perlu sesi Xorg lokal pada DISPLAY=:N.".into(),
+            "perlu sesi Wayland aktif (WAYLAND_DISPLAY) atau Xorg lokal (DISPLAY=:N).".into(),
         ));
     }
     let disp = env::var("DISPLAY").unwrap_or_default();
@@ -42,6 +62,11 @@ fn display_number() -> DomainResult<String> {
 }
 
 fn oled_session_id() -> DomainResult<String> {
+    if is_wayland_oled() {
+        let wd = super::wayland::wayland_display_var()?;
+        let (_, pid, start) = super::wayland::wayland_session_identity()?;
+        return Ok(format!("wl:{wd}:{pid}:{start}"));
+    }
     let num = display_number()?;
     let (_, pid, start) = x11_server_identity(&format!(":{num}"))?;
     Ok(format!(":{num}:{pid}:{start}"))
@@ -84,12 +109,16 @@ fn plugin_path() -> DomainResult<PathBuf> {
 fn source_hash() -> DomainResult<String> {
     let exe = env::current_exe()
         .map_err(|e| DomainError::Io(format!("current_exe: {e}")))?;
-    let plugin = plugin_path()?;
     let mut data = fs::read(&exe)
         .map_err(|e| DomainError::Io(format!("read {}: {e}", exe.display())))?;
-    let plug_bytes = fs::read(&plugin)
-        .map_err(|e| DomainError::Unsupported(format!("plugin OLED tidak terbaca ({}): {e}", plugin.display())))?;
-    data.extend_from_slice(&plug_bytes);
+    if !is_wayland_oled() {
+        let plugin = plugin_path()?;
+        let plug_bytes = fs::read(&plugin)
+            .map_err(|e| DomainError::Unsupported(format!("plugin OLED tidak terbaca ({}): {e}", plugin.display())))?;
+        data.extend_from_slice(&plug_bytes);
+    } else {
+        data.extend_from_slice(b":labwc-native-oled-v1");
+    }
     Ok(sha256_hex(&data))
 }
 
@@ -178,6 +207,53 @@ fn run_c_cmd<R: CommandRunner>(runner: &R, program: &str, args: &[&str]) -> Doma
 }
 
 fn snapshot<R: CommandRunner>(runner: &R) -> DomainResult<OledView> {
+    if is_wayland_oled() {
+        let val = super::wayland::labwc_outputs()?;
+        let arr = val
+            .get("outputs")
+            .and_then(JsonVal::as_arr)
+            .ok_or_else(|| DomainError::Unsupported("output Wayland tidak terbaca.".into()))?;
+        let mut active = Vec::new();
+        let mut panel_obj = None;
+        for out in arr {
+            let enabled = out.get("enabled").and_then(JsonVal::as_bool).unwrap_or(false);
+            let name = out.get("name").and_then(JsonVal::as_str).unwrap_or("");
+            if enabled && !name.is_empty() {
+                active.push(name.to_string());
+                if name == OLED_OUTPUT {
+                    panel_obj = Some(out);
+                }
+            }
+        }
+        let Some(p) = panel_obj else {
+            return Err(DomainError::Unsupported(
+                "panel eDP-1 tidak aktif pada compositor Wayland.".into(),
+            ));
+        };
+        let w = p.get("width").and_then(JsonVal::as_i64).unwrap_or(0) as i32;
+        let h = p.get("height").and_then(JsonVal::as_i64).unwrap_or(0) as i32;
+        if w <= 0 || h <= 0 {
+            return Err(DomainError::Unsupported(
+                "resolusi eDP-1 tidak valid pada compositor Wayland.".into(),
+            ));
+        }
+        let edid = kernel_edid(OLED_OUTPUT)?;
+        let edid_sha256 = sha256_hex(&edid);
+        return Ok(OledView {
+            active,
+            frame: [w, h],
+            panel: OledPanel {
+                name: OLED_OUTPUT.to_string(),
+                crtc: 0,
+                edid_sha256,
+                geometry: [w, h, 0, 0],
+                orientation: "normal".to_string(),
+                panning: false,
+                filter: "bilinear".to_string(),
+                matrix: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+            },
+        });
+    }
     let text = run_c_cmd(runner, "xrandr", &["--current", "--verbose"])?;
     parse_xrandr_verbose(&text, Some(kernel_edid), sha256_hex)
 }
@@ -200,6 +276,10 @@ fn initial_snapshot<R: CommandRunner>(runner: &R) -> DomainResult<OledView> {
 }
 
 fn screen_on<R: CommandRunner>(runner: &R) -> DomainResult<bool> {
+    if is_wayland_oled() {
+        let val = super::wayland::labwc_dpms("status")?;
+        return Ok(val.get("dpms").and_then(JsonVal::as_str) != Some("off"));
+    }
     let out = run_c_cmd(runner, "xset", &["q"])?;
     Ok(out.lines().any(|l| l.trim() == "Monitor is On"))
 }
@@ -259,6 +339,24 @@ fn renderer_alive(lease: &JsonVal) -> bool {
 }
 
 fn render_status(lease: &JsonVal) -> DomainResult<JsonVal> {
+    if is_wayland_oled() {
+        let st = super::wayland::labwc_oled("status")?;
+        let mut ack = BTreeMap::new();
+        if let Some(pid) = lease
+            .get("renderer")
+            .and_then(|r| r.get("pid"))
+            .cloned()
+        {
+            ack.insert("pid".into(), pid);
+        }
+        if let Some(s) = st.get("committed_serial").cloned() {
+            ack.insert("serial".into(), s);
+        }
+        if let Some(off) = st.get("committed_offset").cloned() {
+            ack.insert("offset".into(), off);
+        }
+        return Ok(JsonVal::Obj(ack));
+    }
     if !renderer_alive(lease) {
         return Err(DomainError::Unsupported(
             "renderer OLED tidak lagi berjalan.".into(),
@@ -301,6 +399,35 @@ fn repaint<R: CommandRunner>(runner: &R) -> DomainResult<()> {
 
 fn render_offset<R: CommandRunner>(runner: &R, lease: &JsonVal, offset: (i32, i32)) -> DomainResult<()> {
     let serial = boottime_nanos();
+    if is_wayland_oled() {
+        let _ = super::wayland::labwc_oled(&format!("shift {} {} {serial}", offset.0, offset.1))?;
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if let Ok(st) = super::wayland::labwc_oled("status") {
+                let ack_serial = st
+                    .get("committed_serial")
+                    .and_then(JsonVal::as_f64)
+                    .map(|v| v as u64);
+                let ack_off = st
+                    .get("committed_offset")
+                    .and_then(JsonVal::as_arr)
+                    .and_then(|arr| {
+                        if arr.len() == 2 {
+                            Some((arr[0].as_i64()? as i32, arr[1].as_i64()? as i32))
+                        } else {
+                            None
+                        }
+                    });
+                if ack_serial == Some(serial) && ack_off == Some(offset) {
+                    return Ok(());
+                }
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+        return Err(DomainError::Unsupported(
+            "Labwc tidak mengonfirmasi commit pixel-shift yang diminta.".into(),
+        ));
+    }
     let line = format!("{serial} {} {}\n", offset.0, offset.1);
     atomic_write_private(&runtime_dir()?.join("render-offset"), line.as_bytes(), 0o600)?;
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -338,6 +465,16 @@ fn write_json_atomic(path: &Path, val: &JsonVal) -> DomainResult<()> {
 }
 
 fn start_renderer<R: CommandRunner>(runner: &R, lease: &mut BTreeMap<String, JsonVal>) -> DomainResult<()> {
+    if is_wayland_oled() {
+        let (_, pid, start) = super::wayland::wayland_session_identity()?;
+        let mut r_obj = BTreeMap::new();
+        r_obj.insert("pid".into(), JsonVal::Num(pid as f64));
+        r_obj.insert("start".into(), JsonVal::Str(start));
+        r_obj.insert("backend".into(), JsonVal::Str("LABWC_NATIVE".into()));
+        lease.insert("renderer".into(), JsonVal::Obj(r_obj));
+        write_json_atomic(&lease_path()?, &JsonVal::Obj(lease.clone()))?;
+        return render_offset(runner, &JsonVal::Obj(lease.clone()), (0, 0));
+    }
     if x11_compositor_owner()? != 0 {
         return Err(DomainError::Unsupported(
             "compositor lain sudah aktif; tidak menggantikannya.".into(),
@@ -389,6 +526,10 @@ fn start_renderer<R: CommandRunner>(runner: &R, lease: &mut BTreeMap<String, Jso
 }
 
 fn stop_renderer(lease: &JsonVal) -> DomainResult<()> {
+    if is_wayland_oled() {
+        let _ = super::wayland::labwc_oled("reset");
+        return Ok(());
+    }
     if !renderer_alive(lease) {
         return Ok(());
     }
@@ -446,7 +587,7 @@ fn require_proof(view: &OledView) -> DomainResult<()> {
     let expected_hash = source_hash()?;
     let ok = proof.get("api_pass").and_then(JsonVal::as_bool) == Some(true)
         && proof.get("source_sha256").and_then(JsonVal::as_str) == Some(expected_hash.as_str())
-        && proof.get("backend").and_then(JsonVal::as_str) == Some("PICOM_XRENDER")
+        && proof.get("backend").and_then(JsonVal::as_str) == Some(backend_name())
         && proof.get("panel") == Some(&panel_identity_json(&view.panel))
         && proof.get("frame") == Some(&frame_json(view.frame));
     if !ok {
@@ -624,7 +765,7 @@ fn execute_worker<R: CommandRunner>(runner: &R, probe: bool) -> DomainResult<Str
         proof.insert("schema".into(), JsonVal::Num(2.0));
         proof.insert("api_pass".into(), JsonVal::Bool(true));
         proof.insert("source_sha256".into(), JsonVal::Str(src_hash));
-        proof.insert("backend".into(), JsonVal::Str("PICOM_XRENDER".into()));
+        proof.insert("backend".into(), JsonVal::Str(backend_name().into()));
         proof.insert("panel".into(), panel_identity_json(&view.panel));
         proof.insert("frame".into(), frame_json(view.frame));
         proof.insert("offsets".into(), JsonVal::Arr(completed));
@@ -644,18 +785,26 @@ pub fn run_oled_shift<R: CommandRunner>(runner: &R, args: &[String]) -> DomainRe
             let cfg = env::var_os("XDG_CONFIG_HOME")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| home_dir().unwrap_or_else(|_| PathBuf::from("/tmp")).join(".config"));
-            let autostart = cfg.join("openbox/autostart");
+            let autostart = if is_wayland_oled() {
+                cfg.join("labwc/autostart")
+            } else {
+                cfg.join("openbox/autostart")
+            };
             let installed = fs::read_to_string(&autostart)
-                .map(|t| t.contains("# BEGIN arch-blueprint OLED pixel shift\n"))
+                .map(|t| t.contains("oled") && t.contains("_session"))
                 .unwrap_or(false);
             let mut result = BTreeMap::new();
             result.insert("interval_seconds".into(), JsonVal::Num(OLED_INTERVAL_SECS as f64));
             result.insert("radius_px".into(), JsonVal::Num(1.0));
-            result.insert("backend".into(), JsonVal::Str("PICOM_XRENDER".into()));
+            result.insert("backend".into(), JsonVal::Str(backend_name().into()));
             result.insert(
                 "startup".into(),
                 JsonVal::Str(if installed {
-                    "OPENBOX_EVERY_SESSION".into()
+                    if is_wayland_oled() {
+                        "LABWC_EVERY_SESSION".into()
+                    } else {
+                        "OPENBOX_EVERY_SESSION".into()
+                    }
                 } else {
                     "NOT_INSTALLED".into()
                 }),
