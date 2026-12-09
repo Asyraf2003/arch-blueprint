@@ -748,6 +748,162 @@ pub fn x11_server_identity(display: &str) -> DomainResult<(String, i32, String)>
     Ok((format!("{boot_id}:{pid}:{}", fields[19]), pid, fields[19].to_string()))
 }
 
+/// Active graphical session descriptor (native Wayland or local X11).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GraphicalSession {
+    Wayland {
+        wayland_display: String,
+        display: Option<String>,
+        xauthority: Option<String>,
+    },
+    X11 {
+        display: String,
+        xauthority: Option<String>,
+    },
+}
+
+impl GraphicalSession {
+    pub fn apply_env(&self, cmd: &mut Command) {
+        match self {
+            Self::Wayland {
+                wayland_display,
+                display,
+                xauthority,
+            } => {
+                cmd.env("WAYLAND_DISPLAY", wayland_display);
+                cmd.env("XDG_SESSION_TYPE", "wayland");
+                if let Some(d) = display {
+                    cmd.env("DISPLAY", d);
+                }
+                if let Some(xa) = xauthority {
+                    cmd.env("XAUTHORITY", xa);
+                }
+            }
+            Self::X11 {
+                display,
+                xauthority,
+            } => {
+                cmd.env("DISPLAY", display);
+                cmd.env("XDG_SESSION_TYPE", "x11");
+                if let Some(xa) = xauthority {
+                    cmd.env("XAUTHORITY", xa);
+                }
+            }
+        }
+    }
+
+    pub fn env_pairs(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        match self {
+            Self::Wayland {
+                wayland_display,
+                display,
+                xauthority,
+            } => {
+                out.push(format!("WAYLAND_DISPLAY={wayland_display}"));
+                out.push("XDG_SESSION_TYPE=wayland".to_string());
+                if let Some(d) = display {
+                    out.push(format!("DISPLAY={d}"));
+                }
+                if let Some(xa) = xauthority {
+                    out.push(format!("XAUTHORITY={xa}"));
+                }
+            }
+            Self::X11 {
+                display,
+                xauthority,
+            } => {
+                out.push(format!("DISPLAY={display}"));
+                out.push("XDG_SESSION_TYPE=x11".to_string());
+                if let Some(xa) = xauthority {
+                    out.push(format!("XAUTHORITY={xa}"));
+                }
+            }
+        }
+        out
+    }
+}
+
+/// Parses `WAYLAND_DISPLAY`, `DISPLAY`, and `XAUTHORITY` from `systemctl --user show-environment`.
+pub fn parse_systemd_graphical_env(
+    raw: &str,
+) -> (Option<String>, Option<String>, Option<String>) {
+    let mut wayland_display = None;
+    let mut display = None;
+    let mut xauthority = None;
+    for line in raw.lines() {
+        if let Some(val) = line.strip_prefix("WAYLAND_DISPLAY=") {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                wayland_display = Some(trimmed.to_string());
+            }
+        } else if let Some(val) = line.strip_prefix("DISPLAY=") {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                display = Some(trimmed.to_string());
+            }
+        } else if let Some(val) = line.strip_prefix("XAUTHORITY=") {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                xauthority = Some(trimmed.to_string());
+            }
+        }
+    }
+    (wayland_display, display, xauthority)
+}
+
+/// Returns the active local graphical session (Wayland preferred when live, else X11).
+pub fn active_graphical_session() -> Option<GraphicalSession> {
+    let mut wayland_display = env::var("WAYLAND_DISPLAY")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let mut display = env::var("DISPLAY")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let mut xauthority = env::var("XAUTHORITY")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    if wayland_display.is_none() && display.is_none() {
+        if let Ok(out) = Command::new("systemctl")
+            .args(["--user", "show-environment"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .output()
+        {
+            if out.status.success() {
+                let (sd_wd, sd_disp, sd_xauth) =
+                    parse_systemd_graphical_env(&String::from_utf8_lossy(&out.stdout));
+                wayland_display = sd_wd;
+                display = sd_disp;
+                if xauthority.is_none() {
+                    xauthority = sd_xauth;
+                }
+            }
+        }
+    }
+
+    if let Some(wd) = wayland_display {
+        if super::wayland::wayland_socket_path(&wd).is_some() {
+            return Some(GraphicalSession::Wayland {
+                wayland_display: wd,
+                display,
+                xauthority,
+            });
+        }
+    }
+
+    let (disp, xauth) = active_x11_session()?;
+    Some(GraphicalSession::X11 {
+        display: disp,
+        xauthority: xauth,
+    })
+}
+
 /// Parses `DISPLAY` and `XAUTHORITY` from `systemctl --user show-environment` output.
 pub fn parse_systemd_x11_env(raw: &str) -> (Option<String>, Option<String>) {
     let mut display = None;
