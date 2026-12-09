@@ -359,3 +359,46 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
     .unwrap();
     assert!(wl_lock.contains("JetBrainsMonoNL Nerd Font Mono 10"));
 }
+
+#[test]
+fn always_standby_shortcut_and_bat_parsing_work() {
+    use blueprint_domain::ai::shortcut_label;
+    use blueprint_domain::power::{parse_bat_args, BatAction, StandbyAction};
+
+    assert_eq!(
+        parse_bat_args(&["standby".into()]).unwrap(),
+        vec![BatAction::Standby(StandbyAction::Status)]
+    );
+    assert_eq!(
+        parse_bat_args(&["standby".into(), "on".into()]).unwrap(),
+        vec![BatAction::Standby(StandbyAction::On)]
+    );
+    assert_eq!(
+        parse_bat_args(&["standby".into(), "off".into()]).unwrap(),
+        vec![BatAction::Standby(StandbyAction::Off)]
+    );
+    assert_eq!(
+        parse_bat_args(&["standby".into(), "toggle".into()]).unwrap(),
+        vec![BatAction::Standby(StandbyAction::Toggle)]
+    );
+    assert!(parse_bat_args(&["standby".into(), "invalid".into()]).is_err());
+    assert_eq!(shortcut_label("standby"), Some("Always Standby"));
+
+    let repo = repo_root();
+    let wl_xml = fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/rc.xml")).unwrap();
+    assert!(wl_xml.contains(r#"<keybind key="W-S-r">"#));
+    assert!(wl_xml.contains("~/bin/zenbook-shortcut standby"));
+
+    let entries = build_shortcuts(&parse_openbox_keybinds(&wl_xml), true, "/home/asyraf");
+    assert!(entries.iter().any(|e| {
+        e.group == ShortcutGroup::SuperShift
+            && e.key == "Super + Shift + R"
+            && e.label == "Always Standby (cegah tidur)"
+    }));
+
+    let units = fs::read_to_string(
+        repo.join("desired/host/zenbook/maintenance/system-enabled-units.json"),
+    )
+    .unwrap();
+    assert!(!units.contains("remote-awake-persistent.service"));
+}
