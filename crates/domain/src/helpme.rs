@@ -330,6 +330,10 @@ fn named_action_label(name: &str) -> &'static str {
         "ToggleMagnify" => "Kaca pembesar",
         "ZoomIn" => "Perbesar kaca pembesar",
         "ZoomOut" => "Perkecil kaca pembesar",
+        "SnapToEdgeLeft" => "Tempel jendela ke kiri (dinamis)",
+        "SnapToEdgeRight" => "Tempel jendela ke kanan (dinamis)",
+        "SnapToEdgeUp" => "Maksimalkan / naikkan jendela (dinamis)",
+        "SnapToEdgeDown" => "Pulihkan / turunkan / minimalkan jendela (dinamis)",
         _ => "Atur jendela",
     }
 }

@@ -132,6 +132,23 @@ fn parse_actions(keybind_inner: &str) -> Vec<RawAction> {
                     .unwrap_or_default();
                 actions.push(RawAction::SendToDesktop { to });
             }
+            "SnapToEdge" => {
+                let dir = extract_attr(attrs, "direction")
+                    .or_else(|| {
+                        extract_first_element_body(inner, "direction")
+                            .map(|s| unescape_xml(s.trim()))
+                    })
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
+                let label = match dir.as_str() {
+                    "left" => "SnapToEdgeLeft",
+                    "right" => "SnapToEdgeRight",
+                    "up" | "top" => "SnapToEdgeUp",
+                    "down" | "bottom" => "SnapToEdgeDown",
+                    _ => "SnapToEdge",
+                };
+                actions.push(RawAction::Named(label.to_string()));
+            }
             "SnapToRegion" => {
                 let region = extract_attr(attrs, "region")
                     .or_else(|| {

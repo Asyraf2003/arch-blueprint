@@ -518,7 +518,171 @@ fn parse_wl_display_error(payload: &[u8]) -> String {
     format!("obj={obj} code={code} {msg}")
 }
 
-// --- Crisp 8x8 ASCII bitmap font (scaled 2x -> 16x16 px) on pure #000000 OLED surface ---
+// --- Crisp PangoCairo renderer matching Alacritty font (JetBrainsMonoNL Nerd Font Mono 10 Regular) ---
+// Falls back seamlessly to the embedded 8x8 bitmap font if Cairo/Pango libraries are unavailable.
+
+const ALACRITTY_LOCK_FONT: &[u8] = b"JetBrainsMonoNL Nerd Font Mono 10\0";
+
+struct PangoCairoLockFont {
+    _cairo: DlLib,
+    _pango: DlLib,
+    _pangocairo: DlLib,
+    _gobject: DlLib,
+    cairo_image_surface_create_for_data:
+        unsafe extern "C" fn(*mut u8, c_int, c_int, c_int, c_int) -> *mut c_void,
+    cairo_surface_flush: unsafe extern "C" fn(*mut c_void),
+    cairo_surface_destroy: unsafe extern "C" fn(*mut c_void),
+    cairo_create: unsafe extern "C" fn(*mut c_void) -> *mut c_void,
+    cairo_destroy: unsafe extern "C" fn(*mut c_void),
+    cairo_set_source_rgb: unsafe extern "C" fn(*mut c_void, f64, f64, f64),
+    cairo_move_to: unsafe extern "C" fn(*mut c_void, f64, f64),
+    pango_cairo_create_layout: unsafe extern "C" fn(*mut c_void) -> *mut c_void,
+    pango_cairo_show_layout: unsafe extern "C" fn(*mut c_void, *mut c_void),
+    pango_font_description_from_string: unsafe extern "C" fn(*const c_char) -> *mut c_void,
+    pango_font_description_free: unsafe extern "C" fn(*mut c_void),
+    pango_layout_set_font_description: unsafe extern "C" fn(*mut c_void, *mut c_void),
+    pango_layout_set_text: unsafe extern "C" fn(*mut c_void, *const c_char, c_int),
+    pango_layout_get_pixel_size: unsafe extern "C" fn(*mut c_void, *mut c_int, *mut c_int),
+    g_object_unref: unsafe extern "C" fn(*mut c_void),
+}
+
+impl PangoCairoLockFont {
+    fn open() -> Option<Self> {
+        let cairo = DlLib::open("libcairo.so.2").ok()?;
+        let pango = DlLib::open("libpango-1.0.so.0").ok()?;
+        let pangocairo = DlLib::open("libpangocairo-1.0.so.0").ok()?;
+        let gobject = DlLib::open("libgobject-2.0.so.0").ok()?;
+        unsafe {
+            Some(Self {
+                cairo_image_surface_create_for_data: cairo
+                    .symbol("cairo_image_surface_create_for_data")
+                    .ok()?,
+                cairo_surface_flush: cairo.symbol("cairo_surface_flush").ok()?,
+                cairo_surface_destroy: cairo.symbol("cairo_surface_destroy").ok()?,
+                cairo_create: cairo.symbol("cairo_create").ok()?,
+                cairo_destroy: cairo.symbol("cairo_destroy").ok()?,
+                cairo_set_source_rgb: cairo.symbol("cairo_set_source_rgb").ok()?,
+                cairo_move_to: cairo.symbol("cairo_move_to").ok()?,
+                pango_cairo_create_layout: pangocairo
+                    .symbol("pango_cairo_create_layout")
+                    .ok()?,
+                pango_cairo_show_layout: pangocairo.symbol("pango_cairo_show_layout").ok()?,
+                pango_font_description_from_string: pango
+                    .symbol("pango_font_description_from_string")
+                    .ok()?,
+                pango_font_description_free: pango
+                    .symbol("pango_font_description_free")
+                    .ok()?,
+                pango_layout_set_font_description: pango
+                    .symbol("pango_layout_set_font_description")
+                    .ok()?,
+                pango_layout_set_text: pango.symbol("pango_layout_set_text").ok()?,
+                pango_layout_get_pixel_size: pango
+                    .symbol("pango_layout_get_pixel_size")
+                    .ok()?,
+                g_object_unref: gobject.symbol("g_object_unref").ok()?,
+                _cairo: cairo,
+                _pango: pango,
+                _pangocairo: pangocairo,
+                _gobject: gobject,
+            })
+        }
+    }
+
+    fn draw_centered_lines(
+        &self,
+        shm_ptr: *mut u32,
+        width: u32,
+        height: u32,
+        stride: u32,
+        lines: &[(&str, u32)],
+    ) -> bool {
+        if shm_ptr.is_null() || width == 0 || height == 0 || lines.is_empty() {
+            return true;
+        }
+        unsafe {
+            // CAIRO_FORMAT_RGB24 = 1 matches WL_SHM_FORMAT_XRGB8888 on little-endian x86_64.
+            let surface = (self.cairo_image_surface_create_for_data)(
+                shm_ptr.cast::<u8>(),
+                1,
+                width as c_int,
+                height as c_int,
+                stride as c_int,
+            );
+            if surface.is_null() {
+                return false;
+            }
+            let cr = (self.cairo_create)(surface);
+            if cr.is_null() {
+                (self.cairo_surface_destroy)(surface);
+                return false;
+            }
+            let layout = (self.pango_cairo_create_layout)(cr);
+            let desc = (self.pango_font_description_from_string)(
+                ALACRITTY_LOCK_FONT.as_ptr().cast::<c_char>(),
+            );
+            if layout.is_null() || desc.is_null() {
+                if !desc.is_null() {
+                    (self.pango_font_description_free)(desc);
+                }
+                if !layout.is_null() {
+                    (self.g_object_unref)(layout);
+                }
+                (self.cairo_destroy)(cr);
+                (self.cairo_surface_destroy)(surface);
+                return false;
+            }
+            (self.pango_layout_set_font_description)(layout, desc);
+
+            let mut metrics: Vec<(c_int, c_int)> = Vec::with_capacity(lines.len());
+            let mut max_h: c_int = 18;
+            for &(text, _) in lines {
+                (self.pango_layout_set_text)(
+                    layout,
+                    text.as_ptr().cast::<c_char>(),
+                    text.len() as c_int,
+                );
+                let mut tw: c_int = 0;
+                let mut th: c_int = 0;
+                (self.pango_layout_get_pixel_size)(layout, &mut tw, &mut th);
+                if th > max_h {
+                    max_h = th;
+                }
+                metrics.push((tw, th));
+            }
+
+            let line_step = (max_h + 6) as f64;
+            let total_h = line_step * (lines.len() as f64) - 6.0;
+            let start_y = ((height as f64) - total_h).max(0.0) / 2.0;
+
+            for (idx, &(text, color)) in lines.iter().enumerate() {
+                let (tw, _) = metrics[idx];
+                let x = ((width as f64) - (tw as f64)).max(0.0) / 2.0;
+                let y = start_y + (idx as f64) * line_step;
+                let r = (((color >> 16) & 0xff) as f64) / 255.0;
+                let g = (((color >> 8) & 0xff) as f64) / 255.0;
+                let b = ((color & 0xff) as f64) / 255.0;
+                (self.cairo_set_source_rgb)(cr, r, g, b);
+                (self.cairo_move_to)(cr, x, y);
+                (self.pango_layout_set_text)(
+                    layout,
+                    text.as_ptr().cast::<c_char>(),
+                    text.len() as c_int,
+                );
+                (self.pango_cairo_show_layout)(cr, layout);
+            }
+
+            (self.cairo_surface_flush)(surface);
+            (self.pango_font_description_free)(desc);
+            (self.g_object_unref)(layout);
+            (self.cairo_destroy)(cr);
+            (self.cairo_surface_destroy)(surface);
+            true
+        }
+    }
+}
+
+// --- Crisp 8x8 ASCII bitmap font fallback on pure #000000 OLED surface ---
 
 fn glyph_8x8(ch: char) -> [u8; 8] {
     match ch {
@@ -595,6 +759,8 @@ struct LockSurface {
     shm_fd: c_int,
     shm_ptr: *mut u32,
     shm_len: usize,
+    pango_font: Option<PangoCairoLockFont>,
+    pango_tried: bool,
 }
 
 impl LockSurface {
@@ -610,6 +776,8 @@ impl LockSurface {
             shm_fd: -1,
             shm_ptr: std::ptr::null_mut(),
             shm_len: 0,
+            pango_font: None,
+            pango_tried: false,
         }
     }
 
@@ -697,29 +865,41 @@ impl LockSurface {
         let pixels = unsafe { std::slice::from_raw_parts_mut(self.shm_ptr, (self.width * self.height) as usize) };
         pixels.fill(0x0000_0000);
 
-        // Draw crisp centered 2x bitmap lines.
-        let scale: u32 = 2;
-        let char_w: u32 = 8 * scale;
-        let line_h: u32 = 12 * scale;
-        let total_h = (lines.len() as u32).saturating_mul(line_h);
-        let start_y = self.height.saturating_sub(total_h) / 2;
+        if !self.pango_tried {
+            self.pango_tried = true;
+            self.pango_font = PangoCairoLockFont::open();
+        }
+        let drew_pango = self
+            .pango_font
+            .as_ref()
+            .map(|pf| pf.draw_centered_lines(self.shm_ptr, self.width, self.height, stride, lines))
+            .unwrap_or(false);
 
-        for (li, &(text, color)) in lines.iter().enumerate() {
-            let text_w = (text.chars().count() as u32).saturating_mul(char_w);
-            let start_x = self.width.saturating_sub(text_w) / 2;
-            let y0 = start_y + (li as u32) * line_h;
-            for (ci, ch) in text.chars().enumerate() {
-                let gx = start_x + (ci as u32) * char_w;
-                let glyph = glyph_8x8(ch);
-                for (row, &bits) in glyph.iter().enumerate() {
-                    for col in 0..8u32 {
-                        if (bits & (0x80 >> col)) != 0 {
-                            for sy in 0..scale {
-                                for sx in 0..scale {
-                                    let px = gx + col * scale + sx;
-                                    let py = y0 + (row as u32) * scale + sy;
-                                    if px < self.width && py < self.height {
-                                        pixels[(py * self.width + px) as usize] = color;
+        if !drew_pango {
+            // Fallback: crisp centered 2x bitmap lines.
+            let scale: u32 = 2;
+            let char_w: u32 = 8 * scale;
+            let line_h: u32 = 12 * scale;
+            let total_h = (lines.len() as u32).saturating_mul(line_h);
+            let start_y = self.height.saturating_sub(total_h) / 2;
+
+            for (li, &(text, color)) in lines.iter().enumerate() {
+                let text_w = (text.chars().count() as u32).saturating_mul(char_w);
+                let start_x = self.width.saturating_sub(text_w) / 2;
+                let y0 = start_y + (li as u32) * line_h;
+                for (ci, ch) in text.chars().enumerate() {
+                    let gx = start_x + (ci as u32) * char_w;
+                    let glyph = glyph_8x8(ch);
+                    for (row, &bits) in glyph.iter().enumerate() {
+                        for col in 0..8u32 {
+                            if (bits & (0x80 >> col)) != 0 {
+                                for sy in 0..scale {
+                                    for sx in 0..scale {
+                                        let px = gx + col * scale + sx;
+                                        let py = y0 + (row as u32) * scale + sy;
+                                        if px < self.width && py < self.height {
+                                            pixels[(py * self.width + px) as usize] = color;
+                                        }
                                     }
                                 }
                             }
