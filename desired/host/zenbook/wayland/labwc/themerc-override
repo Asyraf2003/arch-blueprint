@@ -1,0 +1,31 @@
+# Pure-black OLED theme override for Labwc (Arch-Blueprint Zenbook UM3406GA)
+border.width: 1
+window.active.border.color: #262626
+window.inactive.border.color: #141414
+
+window.active.title.bg.color: #000000
+window.inactive.title.bg.color: #000000
+window.active.label.text.color: #ffffff
+window.inactive.label.text.color: #9e9e9e
+
+menu.border.width: 1
+menu.border.color: #262626
+menu.items.bg.color: #000000
+menu.items.text.color: #f2f2f2
+menu.items.active.bg.color: #262626
+menu.items.active.text.color: #ffffff
+menu.separator.color: #262626
+menu.title.bg.color: #141414
+menu.title.text.color: #ffffff
+
+osd.bg.color: #000000
+osd.border.color: #262626
+osd.border.width: 1
+osd.label.text.color: #ffffff
+osd.window-switcher.style-classic.width: 600
+osd.window-switcher.style-classic.item.active.border.width: 1
+osd.window-switcher.style-classic.item.active.border.color: #ffffff
+osd.window-switcher.style-classic.item.active.bg.color: #1f1f1f
+osd.workspace-switcher.boxes.width: 20
+osd.workspace-switcher.boxes.height: 20
+osd.workspace-switcher.boxes.border.width: 1
