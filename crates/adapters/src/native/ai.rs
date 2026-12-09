@@ -925,6 +925,15 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                     .unwrap_or_else(|| out.lines().next().unwrap_or("Putar layar").to_string());
                 (out, msg)
             }
+            "standby" => {
+                let out = run_checked(&["bat", "standby", "toggle"])?;
+                let msg = if out.contains("ALWAYS_STANDBY=ON") {
+                    "ON — cegah tidur & lid-sleep (OLED tetap mati otomatis)".to_string()
+                } else {
+                    "OFF — tidur otomatis normal".to_string()
+                };
+                (out, msg)
+            }
             "wallpaper" => {
                 let out = run_checked(&["wp", "cycle"])?;
                 let msg = if out.contains("WALLPAPER=NAKAL") {
