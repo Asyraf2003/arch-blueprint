@@ -100,6 +100,7 @@ fn usage() -> &'static str {
      USAGE:\n\
        blueprint status                          Show live status of all domains\n\
        blueprint domains                         List domains, active mode, and commands\n\
+       blueprint session [status|backend|apply-configs|doctor]  Manage X11/Wayland session backend\n\
        blueprint switch <domain> <mode>          Switch adapter (native|experimental)\n\
        blueprint logs [N|sync|--path|--help]     Show/sync daily Rust + Arch/C error logs (~/.os-logs)\n\
        blueprint install                         Install Rust binary & update ~/bin symlinks\n\
@@ -150,6 +151,13 @@ fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult
         .and_then(|s| s.to_str())
         .unwrap_or("blueprint");
 
+    if invoked_name == "startx" {
+        return blueprint_adapters::native::daemons::run_startx_compat(&args);
+    }
+    if invoked_name == "startw" {
+        return blueprint_adapters::native::daemons::run_wayland_session_start();
+    }
+
     // Multi-call symlink dispatch (e.g. symlink `helpme` -> `blueprint`,
     // `~/bin/.wifi-smart/helper` -> `wifi-smart`, `~/.local/libexec/arch-blueprint/oled-shift` -> `oled-shift`)
     let canonical_invoked = match invoked_name {
@@ -182,6 +190,17 @@ fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult
             Ok(0)
         }
         "open-file" => blueprint_adapters::native::hp::run_open_file(&args[1..]),
+        "session" => {
+            let repo_root = discover_repo_root();
+            print!(
+                "{}",
+                blueprint_adapters::native::daemons::run_session_command(
+                    &args[1..],
+                    repo_root.as_deref()
+                )?
+            );
+            Ok(0)
+        }
         "domains" => {
             println!("{:<14} {:<12} {:<12} COMMANDS", "DOMAIN", "MODE", "NATIVE");
             for cap in engine.capabilities()? {
