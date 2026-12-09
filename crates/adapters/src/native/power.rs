@@ -44,6 +44,14 @@ impl NativePowerHardware {
         Ok(base.join("arch-blueprint/power-idle.conf"))
     }
 
+    fn standby_flag_path() -> DomainResult<PathBuf> {
+        let base = env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+            .ok_or_else(|| DomainError::NotFound("HOME/XDG_CONFIG_HOME unset".into()))?;
+        Ok(base.join("arch-blueprint/always-standby"))
+    }
+
     fn read_trimmed(path: &Path) -> DomainResult<String> {
         fs::read_to_string(path)
             .map(|s| s.trim().to_string())
@@ -274,32 +282,76 @@ impl PowerPort for NativePowerHardware {
         Ok(())
     }
 
+    fn standby_status(&self) -> DomainResult<bool> {
+        let path = Self::standby_flag_path()?;
+        if !path.is_file() {
+            return Ok(false);
+        }
+        let raw = fs::read_to_string(&path).unwrap_or_default();
+        Ok(matches!(raw.trim(), "1" | "on" | "true" | "ON"))
+    }
+
+    fn set_standby(&self, enabled: bool) -> DomainResult<bool> {
+        let path = Self::standby_flag_path()?;
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", parent.display())))?;
+        }
+        let tmp = path.with_extension("tmp");
+        let content = if enabled { "1\n" } else { "0\n" };
+        fs::write(&tmp, content)
+            .map_err(|e| DomainError::Io(format!("write {}: {e}", tmp.display())))?;
+        fs::rename(&tmp, &path)
+            .map_err(|e| DomainError::Io(format!("rename {}: {e}", path.display())))?;
+        Ok(enabled)
+    }
+
     fn run_idle_daemon(&self) -> DomainResult<()> {
         if super::wayland::is_wayland_active() {
             let mut policy = self.load_idle_policy()?;
-            let spawn_swayidle = |p: IdlePolicy| -> Option<std::process::Child> {
+            let mut standby = self.standby_status().unwrap_or(false);
+            let spawn_swayidle = |p: IdlePolicy, keep_awake: bool| -> Option<std::process::Child> {
                 let off_secs = (p.off_minutes.max(1) * 60).to_string();
                 let suspend_secs = (p.suspend_minutes.max(1) * 60).to_string();
-                let args = [
+                let mut args: Vec<&str> = vec![
                     "-w",
                     "timeout",
                     &off_secs,
                     "wlopm --off '*'",
                     "resume",
                     "wlopm --on '*'",
-                    "timeout",
-                    &suspend_secs,
-                    "systemctl suspend",
                 ];
+                if !keep_awake {
+                    args.extend_from_slice(&["timeout", &suspend_secs, "systemctl suspend"]);
+                }
                 Command::new("swayidle")
-                    .args(args)
+                    .args(&args)
                     .stdin(Stdio::null())
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
                     .spawn()
                     .ok()
             };
-            let mut child = spawn_swayidle(policy);
+            let spawn_inhibitor = |keep_awake: bool| -> Option<std::process::Child> {
+                if !keep_awake {
+                    return None;
+                }
+                Command::new("systemd-inhibit")
+                    .args([
+                        "--what=sleep:handle-lid-switch",
+                        "--mode=block",
+                        "--why=Always Standby (Blueprint)",
+                        "/usr/bin/sleep",
+                        "infinity",
+                    ])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .spawn()
+                    .ok()
+            };
+            let mut child = spawn_swayidle(policy, standby);
+            let mut inhibitor = spawn_inhibitor(standby);
 
             // Event-driven inotify on ~/.config/arch-blueprint -> 0 idle wakeups/sec.
             let conf_dir = Self::idle_conf_path()
@@ -313,8 +365,8 @@ impl PowerPort for NativePowerHardware {
                 if fd < 0 {
                     return None;
                 }
-                // IN_CLOSE_WRITE (0x08) | IN_MOVED_TO (0x80) | IN_CREATE (0x100)
-                let wd = unsafe { inotify_add_watch(fd, cdir.as_ptr(), 0x0188) };
+                // IN_CLOSE_WRITE (0x08) | IN_MOVED_TO (0x80) | IN_CREATE (0x100) | IN_DELETE (0x200)
+                let wd = unsafe { inotify_add_watch(fd, cdir.as_ptr(), 0x0388) };
                 if wd < 0 {
                     unsafe {
                         close(fd);
@@ -346,6 +398,10 @@ impl PowerPort for NativePowerHardware {
                         let _ = c.kill();
                         let _ = c.wait();
                     }
+                    if let Some(mut inh) = inhibitor.take() {
+                        let _ = inh.kill();
+                        let _ = inh.wait();
+                    }
                     if let Some(fd) = inotify_fd {
                         unsafe {
                             close(fd);
@@ -354,17 +410,31 @@ impl PowerPort for NativePowerHardware {
                     return Ok(());
                 }
                 let latest = self.load_idle_policy().unwrap_or(policy);
+                let latest_standby = self.standby_status().unwrap_or(false);
                 let child_exited = child
                     .as_mut()
                     .map(|c| c.try_wait().ok().flatten().is_some())
                     .unwrap_or(true);
-                if latest != policy || child_exited {
+                let inh_exited = latest_standby
+                    && inhibitor
+                        .as_mut()
+                        .map(|c| c.try_wait().ok().flatten().is_some())
+                        .unwrap_or(true);
+                if latest != policy || latest_standby != standby || child_exited {
                     if let Some(mut c) = child.take() {
                         let _ = c.kill();
                         let _ = c.wait();
                     }
                     policy = latest;
-                    child = spawn_swayidle(policy);
+                    child = spawn_swayidle(policy, latest_standby);
+                }
+                if latest_standby != standby || inh_exited {
+                    if let Some(mut inh) = inhibitor.take() {
+                        let _ = inh.kill();
+                        let _ = inh.wait();
+                    }
+                    standby = latest_standby;
+                    inhibitor = spawn_inhibitor(standby);
                 }
             }
         }
