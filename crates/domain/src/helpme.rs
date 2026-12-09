@@ -160,6 +160,7 @@ fn modifier_or_key_name(part: &str) -> Option<&'static str> {
         "W" => Some("Super"),
         "C" => Some("Ctrl"),
         "A" => Some("Alt"),
+        "Mod5" => Some("Alt Gr"),
         "S" => Some("Shift"),
         "Return" => Some("Enter"),
         "space" => Some("Space"),
@@ -225,6 +226,9 @@ fn feature_label(name: &str) -> &'static str {
         "kbd" => "Lampu keyboard otomatis",
         "fokus" => "Fokus",
         "vpn" => "VPN",
+        "media-prev" => "Media: awal lagu / sebelumnya",
+        "media-play-pause" => "Media: putar / jeda",
+        "media-next" => "Media: lagu berikutnya",
         _ => "Kontrol fitur",
     }
 }
