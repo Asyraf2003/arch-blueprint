@@ -171,11 +171,20 @@ impl IdlePolicy {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StandbyAction {
+    Status,
+    On,
+    Off,
+    Toggle,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BatAction {
     Help,
     Status,
     IdleDaemon,
+    Standby(StandbyAction),
     SetProfile(ThermalProfile),
     SetPowerMode(ThermalProfile, EppLevel),
     SetChargeLimit(u8),
@@ -194,6 +203,25 @@ pub fn parse_bat_args(args: &[String]) -> DomainResult<Vec<BatAction>> {
     }
     if args.len() == 1 && args[0] == "idle-daemon" {
         return Ok(vec![BatAction::IdleDaemon]);
+    }
+    if args[0] == "standby" {
+        if args.len() > 2 {
+            return Err(DomainError::InvalidArgument(
+                "bat standby: terlalu banyak argumen (gunakan on|off|toggle|status)".into(),
+            ));
+        }
+        let act = match args.get(1).map(String::as_str) {
+            None | Some("status") => StandbyAction::Status,
+            Some("on") => StandbyAction::On,
+            Some("off") => StandbyAction::Off,
+            Some("toggle") => StandbyAction::Toggle,
+            Some(other) => {
+                return Err(DomainError::InvalidArgument(format!(
+                    "bat standby: argumen tidak valid `{other}` (gunakan on|off|toggle|status)"
+                )));
+            }
+        };
+        return Ok(vec![BatAction::Standby(act)]);
     }
 
     let mut actions = Vec::new();
@@ -390,6 +418,7 @@ bat power{1|2|3}         profil + CPU EPP
 bat {40..100|desk|mobile|full}  batas pengisian baterai
 bat .N | N.             matikan layar setelah N menit idle
 bat ..N | N..           suspend setelah N menit idle
+bat standby [on|off|toggle|status]  cegah tidur & lid-sleep (OLED tetap mati otomatis)
 Tanpa argumen: status baterai dan pengaturan idle.\n";
 
 pub const EPP_HELP: &str = "\
