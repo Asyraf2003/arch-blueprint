@@ -121,7 +121,7 @@ impl<R: CommandRunner> AudioPort for NativeWirePlumberAudio<R> {
 
     fn run_osd(&self, kind: &str, op: &str) -> DomainResult<String> {
         let notify = |val: &str| {
-            if super::posix::active_x11_session().is_some() {
+            if super::posix::active_graphical_session().is_some() {
                 let _ = self.runner.run(
                     "notify-send",
                     &[
