@@ -1,0 +1,15 @@
+// ASUS Zenbook 14 UM3406GA native XKB modifier mapping.
+// - Copilot key firmware emits Shift_L + Super_L + F23 (<FK23>, keycode 201).
+//   Bind <FK23> to Mod3 so direct W-S-Mod3-<letter> keybinds work natively.
+// - Alt Gr (Right Alt, <RALT>, keycode 108) is moved from Mod1 to Mod5 so
+//   Mod5-8 / Mod5-9 / Mod5-0 control media playback without colliding with Alt.
+partial modifier_keys
+xkb_symbols "um3406" {
+    key <FK23> { [ F23, F23, F23, F23 ] };
+    modifier_map Mod3 { <FK23> };
+
+    // Map Right Alt (<RALT>, physical Alt Gr) to ISO_Level3_Shift so it leaves
+    // Mod1 (bound to Alt_R in pc symbols) and activates Mod5 cleanly for Mod5-8/9/0.
+    replace key <RALT> { [ ISO_Level3_Shift ] };
+    modifier_map Mod5 { <RALT> };
+};
