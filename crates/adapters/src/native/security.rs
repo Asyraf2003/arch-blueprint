@@ -185,18 +185,19 @@ where
 }
 
 /// Native operator authentication: silent Howdy IR face scan with PAM password fallback
-/// (fullscreen `blueprint-auth` Alacritty under X11, or masked TTY prompt without `DISPLAY`).
+/// (fullscreen `blueprint-auth` Alacritty under Wayland/X11, or masked TTY prompt headless).
 pub fn authenticate_operator() -> DomainResult<bool> {
     let howdy_cfg = fs::read_to_string(HOWDY_CONFIG).ok();
     let howdy_ready = howdy_ready_from_str(howdy_cfg.as_deref());
-    let has_x11 = env::var("DISPLAY")
-        .map(|d| d.starts_with(':'))
-        .unwrap_or(false);
+    let has_graphical = super::wayland::is_wayland_active()
+        || env::var("DISPLAY")
+            .map(|d| d.starts_with(':'))
+            .unwrap_or(false);
     authenticate_operator_with(
         is_guest_user_native(),
         || face_authenticate_native_with_ready(howdy_ready),
         || {
-            if has_x11 {
+            if has_graphical {
                 password_prompt_fullscreen_native()
             } else {
                 password_prompt_tty_native()
@@ -284,9 +285,14 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
     }
 
     fn lock_available(&self) -> DomainResult<()> {
+        if super::wayland::is_wayland_active() {
+            return Ok(());
+        }
         let display = env::var("DISPLAY").unwrap_or_default();
         if !display.starts_with(':') {
-            return Err(DomainError::Unsupported("DISPLAY X11 tidak tersedia".into()));
+            return Err(DomainError::Unsupported(
+                "sesi grafis Wayland/X11 tidak tersedia".into(),
+            ));
         }
         Ok(())
     }
