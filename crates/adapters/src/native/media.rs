@@ -251,6 +251,17 @@ impl Drop for X11Guard {
 }
 
 fn list_x11_windows() -> Vec<X11WindowInfo> {
+    if super::wayland::is_wayland_active() {
+        return super::wayland::labwc_list_windows()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|w| !w.title.is_empty())
+            .map(|w| X11WindowInfo {
+                pid: (w.pid > 0).then_some(w.pid),
+                title: w.title,
+            })
+            .collect();
+    }
     if env::var("DISPLAY").unwrap_or_default().is_empty() {
         return Vec::new();
     }
@@ -1005,14 +1016,11 @@ impl Drop for WorkerPool {
 }
 
 fn send_media_notify(summary: &str, body: &str) {
-    let Some((disp, xauth)) = super::posix::active_x11_session() else {
+    let Some(session) = super::posix::active_graphical_session() else {
         return;
     };
     let mut cmd = Command::new("notify-send");
-    cmd.env("DISPLAY", &disp);
-    if let Some(xa) = &xauth {
-        cmd.env("XAUTHORITY", xa);
-    }
+    session.apply_env(&mut cmd);
     let _ = cmd
         .args([
             "-a",
