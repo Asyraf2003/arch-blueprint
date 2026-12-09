@@ -47,11 +47,20 @@ fn labwc_rc_xml_achieves_shortcut_parity_with_openbox_in_helpme() {
         .collect();
 
     // Every physical shortcut from Openbox (excluding 2D vertical desktop switches
-    // which don't exist in Labwc's 1D workspace strip) must appear in Wayland helpme.
+    // which don't exist in Labwc's 1D workspace strip, and Super+Shift+Arrow which
+    // was replaced by dynamic Windows 11-style Super+Arrow tiling on Wayland) must
+    // appear in Wayland helpme.
     for entry in &ob_entries {
         if matches!(
             entry.key.as_str(),
-            "Ctrl + Alt + ↑" | "Ctrl + Alt + ↓" | "Shift + Alt + ↑" | "Shift + Alt + ↓"
+            "Ctrl + Alt + ↑"
+                | "Ctrl + Alt + ↓"
+                | "Shift + Alt + ↑"
+                | "Shift + Alt + ↓"
+                | "Super + Shift + ←"
+                | "Super + Shift + →"
+                | "Super + Shift + ↑"
+                | "Super + Shift + ↓"
         ) {
             continue;
         }
@@ -64,6 +73,17 @@ fn labwc_rc_xml_achieves_shortcut_parity_with_openbox_in_helpme() {
                 entry.label
             )
         });
+        if matches!(
+            entry.key.as_str(),
+            "Super + ←" | "Super + →" | "Super + ↑" | "Super + ↓"
+        ) {
+            assert!(
+                wl_label.contains("(dinamis)"),
+                "expected dynamic Wayland snap label for {}, got `{wl_label}`",
+                entry.key
+            );
+            continue;
+        }
         assert_eq!(
             wl_label, &entry.label,
             "label mismatch for [{}] {}",
@@ -349,7 +369,15 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
     )
     .unwrap();
     assert!(patch.contains("CAIRO_OPERATOR_CLEAR"));
+    assert!(patch.contains("cairo_rectangle"));
+    assert!(patch.contains("try_place_blueprint_smart"));
     assert!(patch.contains("bool show_workspace = false;"));
     assert!(patch.contains("lab_wlr_scene_output_damage_whole"));
     assert!(patch.contains("direct_scanout"));
+
+    let wl_lock = fs::read_to_string(
+        repo.join("crates/adapters/src/native/wayland_lock.rs"),
+    )
+    .unwrap();
+    assert!(wl_lock.contains("JetBrainsMonoNL Nerd Font Mono 10"));
 }
