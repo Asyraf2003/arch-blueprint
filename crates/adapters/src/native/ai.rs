@@ -915,6 +915,16 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 let msg = out.lines().next().unwrap_or("VPN").to_string();
                 (out, msg)
             }
+            "rotate" => {
+                let out = run_checked(&["layar", "rotate"])?;
+                let msg = out
+                    .lines()
+                    .next()
+                    .and_then(|l| l.split_once('('))
+                    .map(|(_, rest)| rest.trim_end_matches(')').to_string())
+                    .unwrap_or_else(|| out.lines().next().unwrap_or("Putar layar").to_string());
+                (out, msg)
+            }
             "wallpaper" => {
                 let out = run_checked(&["wp", "cycle"])?;
                 let msg = if out.contains("WALLPAPER=NAKAL") {
