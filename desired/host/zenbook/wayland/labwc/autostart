@@ -1,0 +1,101 @@
+#!/bin/sh
+# Arch-Blueprint Wayland (Labwc) session autostart for ASUS Zenbook 14 UM3406GA.
+# Mirrors Openbox autostart behavior without X11-only daemons (no Picom, Touchegg, xmodmap).
+
+# 1. Propagate Wayland & XWayland environment to D-Bus and systemd --user
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XAUTHORITY >/dev/null 2>&1 || true
+systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XAUTHORITY >/dev/null 2>&1 || true
+
+# 2. Restart XDG portals cleanly so wlr ScreenCast/Screenshot attach to this WAYLAND_DISPLAY
+systemctl --user restart xdg-desktop-portal-wlr.service xdg-desktop-portal.service >/dev/null 2>&1 &
+
+# 3. Dunst notification daemon (native Wayland layer-shell)
+systemctl --user reset-failed dunst.service >/dev/null 2>&1 || true
+if ! pgrep -u "$USER" -x dunst >/dev/null; then
+  systemctl --user start dunst.service >/dev/null 2>&1 || nohup dunst >/dev/null 2>&1 &
+fi
+
+# 4. OLED pixel shift protection (uses Labwc blueprint-ctl native output offset)
+if [ -x "$HOME/bin/oled" ]; then
+  oled_log="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/oled-shift/startup.log"
+  mkdir -p -- "$(dirname -- "$oled_log")"
+  "$HOME/bin/oled" _session >>"$oled_log" 2>&1 &
+fi
+
+# 5. Wi-Fi captive portal one-shot detector
+if [ -f "$HOME/.config/systemd/user/blueprint-wifi-portal.service" ]; then
+  systemctl --user --no-block start blueprint-wifi-portal.service >/dev/null 2>&1 || true
+fi
+
+# 6. Zenbook NumberPad driver (native Wayland via system python-pywayland, leaving X11 unit untouched)
+if [ -x /usr/share/asus-numberpad-driver/.env/bin/python3 ] && [ -f /usr/share/asus-numberpad-driver/numberpad.py ]; then
+  systemctl --user stop "asus_numberpad_driver@$USER.service" >/dev/null 2>&1 || true
+  pkill -u "$USER" -f 'asus-numberpad-driver/numberpad.py' >/dev/null 2>&1 || true
+  numpad_log="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/numberpad-wayland.log"
+  mkdir -p -- "$(dirname -- "$numpad_log")"
+  XDG_SESSION_TYPE=wayland PYTHONPATH="/usr/lib/python3.14/site-packages${PYTHONPATH:+:$PYTHONPATH}" \
+    /usr/share/asus-numberpad-driver/.env/bin/python3 \
+    /usr/share/asus-numberpad-driver/numberpad.py up5401ea /usr/share/asus-numberpad-driver/ \
+    >>"$numpad_log" 2>&1 &
+fi
+
+# 7. Native Wayland clipboard history (wl-paste + cliphist: ~0 MiB idle RAM vs CopyQ's ~74 MiB)
+if command -v wl-paste >/dev/null 2>&1 && command -v cliphist >/dev/null 2>&1; then
+  pkill -u "$USER" -f 'wl-paste.*cliphist store' >/dev/null 2>&1 || true
+  wl-paste --type text --watch cliphist store >/dev/null 2>&1 &
+  wl-paste --type image --watch cliphist store >/dev/null 2>&1 &
+fi
+
+# 8. Battery/power idle policy (Wayland swayidle -> DPMS off & suspend)
+"$HOME/bin/bat" idle-daemon >/tmp/arch-blueprint-bat-idle.log 2>&1 &
+
+# 9. Wallpaper (swaybg), Night Light (gammastep), Auto Keyboard Backlight (evdev), Camera, Kbd OSD
+"$HOME/bin/wp" on &
+"$HOME/bin/malam" auto &
+"$HOME/bin/kbd" on &
+"$HOME/bin/zenbook-camera" start &
+if [ -x "$HOME/bin/zenbook-kbd-osd-watch" ]; then
+  "$HOME/bin/zenbook-kbd-osd-watch" >/dev/null 2>&1 &
+fi
+
+# 10. Smart Rust Media Engine
+if [ -f "$HOME/.config/systemd/user/blueprint-media.service" ]; then
+  systemctl --user reset-failed blueprint-media.service >/dev/null 2>&1 || true
+  systemctl --user start blueprint-media.service >/dev/null 2>&1 &
+fi
+
+# 11. Copilot persistent watcher (event-driven evdev in Wayland — 0 idle wakeups/sec)
+if [ -x "$HOME/bin/copilot-mode-watch" ]; then
+  copilot_log="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/copilot-super-mode-pilot.log"
+  mkdir -p -- "$(dirname -- "$copilot_log")"
+  if [ -f "$HOME/.config/systemd/user/blueprint-copilot.service" ]; then
+    systemctl --user reset-failed blueprint-copilot.service >/dev/null 2>&1 || true
+    systemctl --user start blueprint-copilot.service >/dev/null 2>&1 &
+  else
+    "$HOME/bin/copilot-mode-watch" >>"$copilot_log" 2>&1 &
+  fi
+fi
+
+# 12. Sleep/resume compositor-enforced screen lock (ext-session-lock-v1)
+if [ -x "$HOME/bin/zenbook-lock" ]; then
+  lock_log="${XDG_STATE_HOME:-$HOME/.local/state}/arch-blueprint/zenbook-lock.log"
+  mkdir -p -- "$(dirname -- "$lock_log")"
+  if [ -f "$HOME/.config/systemd/user/blueprint-lock.service" ]; then
+    systemctl --user reset-failed blueprint-lock.service >/dev/null 2>&1 || true
+    systemctl --user start blueprint-lock.service >/dev/null 2>&1 &
+  else
+    "$HOME/bin/zenbook-lock" daemon >>"$lock_log" 2>&1 &
+  fi
+fi
+
+# 13. MYPC startup (apply saved PC mode)
+if [ -x "$HOME/.local/bin/ds" ]; then
+  mypc_mode=ai
+  if [ -f "$HOME/.config/arch-blueprint/pc-mode" ]; then
+    mypc_mode=$(cat "$HOME/.config/arch-blueprint/pc-mode")
+  fi
+  case "$mypc_mode" in
+    ai|off|default) "$HOME/.local/bin/ds" on ;;
+    *) printf '%s\n' 'MYPC startup refused: invalid saved PC mode' >&2 ;;
+  esac
+fi
