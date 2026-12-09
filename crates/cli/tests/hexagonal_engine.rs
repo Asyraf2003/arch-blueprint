@@ -2391,3 +2391,202 @@ fn hp_copilot_h_auth_gate_requires_face_or_password_on_enter_only() {
     .unwrap();
     assert_eq!(on_out, "HP=ON\n");
 }
+
+#[test]
+fn altgr_media_shortcuts_helpme_selection_and_smart_prev_work() {
+    use blueprint_adapters::native::ai::NativeAiSystem;
+    use blueprint_domain::ai::{
+        decide_previous_action, parse_playerctl_status_lines, select_media_player, PlayerState,
+        PreviousDecision,
+    };
+    use blueprint_ports::{AiPort, CommandRunner, FileSystem, ProcessOutput};
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+    use std::sync::{Arc, Mutex};
+
+    // 1. Canonical rc.xml + helpme label check: Mod5 displays as physical `Alt Gr`, XF86Audio* stays hidden.
+    assert_eq!(format_key_label("Mod5-8"), "Alt Gr + 8");
+    assert_eq!(format_key_label("Mod5-9"), "Alt Gr + 9");
+    assert_eq!(format_key_label("Mod5-0"), "Alt Gr + 0");
+
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let rc_xml = std::fs::read_to_string(repo.join("desired/host/zenbook/openbox/rc.xml")).unwrap();
+    let keybinds = parse_openbox_keybinds(&rc_xml);
+    let entries = build_shortcuts(&keybinds, true, "/home/asyraf");
+
+    for (expected_key, expected_label) in [
+        ("Alt Gr + 8", "Media: awal lagu / sebelumnya"),
+        ("Alt Gr + 9", "Media: putar / jeda"),
+        ("Alt Gr + 0", "Media: lagu berikutnya"),
+    ] {
+        assert!(
+            entries
+                .iter()
+                .any(|e| e.key == expected_key && e.label == expected_label),
+            "missing `{expected_key} -> {expected_label}` in helpme"
+        );
+    }
+    assert!(
+        !entries.iter().any(|e| e.key.contains("Mod5") || e.key.contains("XF86Audio")),
+        "raw X11 Mod5 or absent XF86Audio names must never appear in helpme"
+    );
+
+    // 2. Pure player-priority and smart previous-or-restart decision tests.
+    let players = parse_playerctl_status_lines("brave.instance1388579\tPaused\nspotify\tPlaying\n");
+    assert_eq!(players.len(), 2);
+    assert_eq!(players[0].state, PlayerState::Paused);
+    assert_eq!(players[1].state, PlayerState::Playing);
+    assert_eq!(select_media_player(&players, None), Some("spotify"));
+
+    let both_paused =
+        parse_playerctl_status_lines("brave.instance1388579\tPaused\nspotify\tPaused\n");
+    assert_eq!(
+        select_media_player(&both_paused, Some("spotify")),
+        Some("spotify"),
+        "resuming after pausing Spotify must target Spotify rather than Brave"
+    );
+    assert_eq!(
+        select_media_player(&both_paused, None),
+        Some("brave.instance1388579")
+    );
+    assert_eq!(select_media_player(&[], Some("spotify")), None);
+
+    assert_eq!(
+        decide_previous_action(Some(45.0), None),
+        PreviousDecision::RestartTrack
+    );
+    assert_eq!(
+        decide_previous_action(Some(3.0), None),
+        PreviousDecision::PreviousTrack
+    );
+    assert_eq!(
+        decide_previous_action(Some(1.2), None),
+        PreviousDecision::PreviousTrack
+    );
+    assert_eq!(
+        decide_previous_action(Some(45.0), Some(400)),
+        PreviousDecision::PreviousTrack,
+        "rapid double-tap must jump to previous track even before MPRIS position updates"
+    );
+    assert_eq!(
+        decide_previous_action(None, None),
+        PreviousDecision::PreviousTrack
+    );
+
+    // 3. End-to-end `zenbook-shortcut media-*` execution via mock CommandRunner + in-memory FileSystem.
+    struct MediaState {
+        status_stdout: String,
+        position_stdout: String,
+        seek_succeeds: bool,
+        calls: Vec<Vec<String>>,
+    }
+    struct MediaMockRunner(Arc<Mutex<MediaState>>);
+    impl CommandRunner for MediaMockRunner {
+        fn run(&self, program: &str, args: &[&str]) -> DomainResult<ProcessOutput> {
+            let mut st = self.0.lock().unwrap();
+            let mut rec = vec![program.to_string()];
+            rec.extend(args.iter().map(|s| s.to_string()));
+            st.calls.push(rec);
+            if args.last() == Some(&"status") {
+                return Ok(ProcessOutput {
+                    status_code: Some(if st.status_stdout.is_empty() { 1 } else { 0 }),
+                    stdout: st.status_stdout.clone(),
+                    stderr: if st.status_stdout.is_empty() {
+                        "No players found\n".into()
+                    } else {
+                        String::new()
+                    },
+                });
+            }
+            if args.last() == Some(&"position") {
+                return Ok(ProcessOutput {
+                    status_code: Some(0),
+                    stdout: st.position_stdout.clone(),
+                    stderr: String::new(),
+                });
+            }
+            if args.len() >= 2 && args[args.len() - 2] == "position" && args.last() == Some(&"0") {
+                return Ok(ProcessOutput {
+                    status_code: Some(if st.seek_succeeds { 0 } else { 1 }),
+                    stdout: String::new(),
+                    stderr: if st.seek_succeeds {
+                        String::new()
+                    } else {
+                        "not seekable\n".into()
+                    },
+                });
+            }
+            Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+            })
+        }
+        fn run_interactive(&self, _p: &str, _a: &[&str]) -> DomainResult<i32> {
+            Ok(0)
+        }
+    }
+    #[derive(Default)]
+    struct MemFs(Mutex<HashMap<PathBuf, String>>);
+    impl FileSystem for MemFs {
+        fn read_to_string(&self, p: &Path) -> DomainResult<String> {
+            self.0
+                .lock()
+                .unwrap()
+                .get(p)
+                .cloned()
+                .ok_or_else(|| blueprint_domain::DomainError::NotFound(p.display().to_string()))
+        }
+        fn write_string(&self, p: &Path, c: &str) -> DomainResult<()> {
+            self.0.lock().unwrap().insert(p.to_path_buf(), c.to_string());
+            Ok(())
+        }
+        fn exists(&self, p: &Path) -> bool {
+            self.0.lock().unwrap().contains_key(p)
+        }
+        fn home_dir(&self) -> Option<PathBuf> {
+            Some(PathBuf::from("/home/asyraf"))
+        }
+    }
+
+    let state = Arc::new(Mutex::new(MediaState {
+        status_stdout: "brave.instance1388579\tPaused\nspotify\tPlaying\n".into(),
+        position_stdout: "88.581008\n".into(),
+        seek_succeeds: true,
+        calls: Vec::new(),
+    }));
+    let ai = NativeAiSystem::new(MediaMockRunner(state.clone()), MemFs::default());
+
+    // Pause active Spotify, then verify resuming when both are paused still targets Spotify.
+    let out = ai.run_shortcut(&["media-play-pause".into()]).unwrap();
+    assert_eq!(out, "MEDIA=PLAY_PAUSE player=spotify\n");
+    state.lock().unwrap().status_stdout =
+        "brave.instance1388579\tPaused\nspotify\tPaused\n".into();
+    let out = ai.run_shortcut(&["media-play-pause".into()]).unwrap();
+    assert_eq!(out, "MEDIA=PLAY_PAUSE player=spotify\n");
+
+    // First `media-prev` at 88.5s seeks to 0; rapid second press jumps to previous track even with stale position.
+    let out = ai.run_shortcut(&["media-prev".into()]).unwrap();
+    assert_eq!(out, "MEDIA=RESTART player=spotify\n");
+    let out = ai.run_shortcut(&["media-prev".into()]).unwrap();
+    assert_eq!(out, "MEDIA=PREVIOUS player=spotify\n");
+
+    // Non-seekable stream falls back cleanly to `previous`.
+    state.lock().unwrap().seek_succeeds = false;
+    let out = ai.run_shortcut(&["media-prev".into()]).unwrap();
+    assert_eq!(out, "MEDIA=PREVIOUS player=spotify\n");
+
+    // `media-next` targets the active/remembered player.
+    let out = ai.run_shortcut(&["media-next".into()]).unwrap();
+    assert_eq!(out, "MEDIA=NEXT player=spotify\n");
+
+    // No active players returns cleanly without error.
+    state.lock().unwrap().status_stdout.clear();
+    let out = ai.run_shortcut(&["media-play-pause".into()]).unwrap();
+    assert_eq!(out, "MEDIA=NO_PLAYER\n");
+}
