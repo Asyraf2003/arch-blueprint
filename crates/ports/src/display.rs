@@ -31,5 +31,10 @@ pub trait DisplayPort: Send + Sync {
             "HDR hanya didukung pada sesi Wayland (Labwc Vulkan).".into(),
         ))
     }
+    fn rotate_layar(&self) -> DomainResult<String> {
+        Err(blueprint_domain::DomainError::Unsupported(
+            "Rotasi layar hanya didukung pada sesi Wayland (wlr-randr).".into(),
+        ))
+    }
     fn run_oled_shift(&self, args: &[String]) -> DomainResult<String>;
 }
