@@ -59,7 +59,8 @@ impl DomainId {
             }
             "power" | "bat" | "epp" | "vram" => Some(Self::Power),
             "display" | "oled" | "oled-shift" | "layar" | "light" | "malam" | "baca" | "fokus"
-            | "kbd" | "wp" | "zenbook-kbd-osd-watch" | "openbox-session-start" => {
+            | "kbd" | "wp" | "zenbook-kbd-osd-watch" | "openbox-session-start"
+            | "wayland-session-start" => {
                 Some(Self::Display)
             }
             "audio" | "media" | "vol" | "mic" | "zenbook-osd" | "zenbook-f10" => {
@@ -109,6 +110,7 @@ impl DomainId {
                 "wp",
                 "zenbook-kbd-osd-watch",
                 "openbox-session-start",
+                "wayland-session-start",
             ],
             Self::Audio => &["audio", "media", "vol", "mic", "zenbook-osd", "zenbook-f10"],
             Self::Network => &[
