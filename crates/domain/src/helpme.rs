@@ -254,6 +254,7 @@ fn feature_label(name: &str) -> &'static str {
         "clipboard" => "Riwayat clipboard",
         "osk" => "Keyboard di layar",
         "rotate" => "Putar layar 90°",
+        "standby" => "Always Standby (cegah tidur)",
         _ => "Kontrol fitur",
     }
 }
