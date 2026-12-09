@@ -31,6 +31,12 @@ pub trait PowerPort: Send + Sync {
     fn save_idle_policy(&self, policy: IdlePolicy) -> DomainResult<()>;
     fn apply_display_idle(&self, off_minutes: u32) -> DomainResult<()>;
     fn run_idle_daemon(&self) -> DomainResult<()>;
+    fn standby_status(&self) -> DomainResult<bool> {
+        Ok(false)
+    }
+    fn set_standby(&self, enabled: bool) -> DomainResult<bool> {
+        Ok(enabled)
+    }
 
     fn epp_status(&self) -> DomainResult<EppSnapshot>;
     fn set_epp(&self, level: EppLevel) -> DomainResult<EppSnapshot>;
