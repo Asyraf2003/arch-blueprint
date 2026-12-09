@@ -317,8 +317,132 @@ pub fn shortcut_label(feature: &str) -> Option<&'static str> {
         "sync" => Some("Drive Sync"),
         "vpn" => Some("VPN"),
         "pc" => Some("Mode PC"),
+        "media-prev" => Some("Media: awal lagu / sebelumnya"),
+        "media-play-pause" => Some("Media: putar / jeda"),
+        "media-next" => Some("Media: lagu berikutnya"),
         _ => None,
     }
+}
+
+pub const MEDIA_RESTART_THRESHOLD_SECS: f64 = 3.0;
+pub const MEDIA_DOUBLE_TAP_WINDOW_MS: u64 = 3_000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaPlaybackAction {
+    PreviousOrRestart,
+    PlayPause,
+    Next,
+}
+
+impl MediaPlaybackAction {
+    pub fn parse_shortcut(name: &str) -> Option<Self> {
+        match name {
+            "media-prev" => Some(Self::PreviousOrRestart),
+            "media-play-pause" => Some(Self::PlayPause),
+            "media-next" => Some(Self::Next),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayerState {
+    Playing,
+    Paused,
+    Stopped,
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MediaPlayerEntry {
+    pub instance: String,
+    pub state: PlayerState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PreviousDecision {
+    RestartTrack,
+    PreviousTrack,
+}
+
+/// Parses `playerctl -a --format '{{playerInstance}}\t{{status}}' status` output.
+pub fn parse_playerctl_status_lines(raw: &str) -> Vec<MediaPlayerEntry> {
+    let mut out = Vec::new();
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Some((instance_raw, state_raw)) = trimmed.split_once('\t') else {
+            continue;
+        };
+        let instance = instance_raw.trim();
+        if instance.is_empty() {
+            continue;
+        }
+        let state = match state_raw.trim() {
+            "Playing" => PlayerState::Playing,
+            "Paused" => PlayerState::Paused,
+            "Stopped" => PlayerState::Stopped,
+            _ => PlayerState::Other,
+        };
+        out.push(MediaPlayerEntry {
+            instance: instance.to_string(),
+            state,
+        });
+    }
+    out
+}
+
+/// Selects the target MPRIS player instance:
+/// 1. Prefer an actively `Playing` player (preferring `last_player` if multiple are playing).
+/// 2. Otherwise prefer `last_player` if still present (so pause -> resume targets the same player).
+/// 3. Otherwise prefer the first `Paused` player, falling back to the first listed player.
+pub fn select_media_player<'a>(
+    players: &'a [MediaPlayerEntry],
+    last_player: Option<&str>,
+) -> Option<&'a str> {
+    if players.is_empty() {
+        return None;
+    }
+    if let Some(last) = last_player {
+        if let Some(p) = players
+            .iter()
+            .find(|p| p.state == PlayerState::Playing && p.instance == last)
+        {
+            return Some(p.instance.as_str());
+        }
+    }
+    if let Some(p) = players.iter().find(|p| p.state == PlayerState::Playing) {
+        return Some(p.instance.as_str());
+    }
+    if let Some(last) = last_player {
+        if let Some(p) = players.iter().find(|p| p.instance == last) {
+            return Some(p.instance.as_str());
+        }
+    }
+    if let Some(p) = players.iter().find(|p| p.state == PlayerState::Paused) {
+        return Some(p.instance.as_str());
+    }
+    Some(players[0].instance.as_str())
+}
+
+/// Decides whether `Alt Gr + 8` restarts the current media at 0:00 or jumps to the previous track.
+pub fn decide_previous_action(
+    position_secs: Option<f64>,
+    recent_restart_elapsed_ms: Option<u64>,
+) -> PreviousDecision {
+    if let Some(elapsed) = recent_restart_elapsed_ms {
+        if elapsed <= MEDIA_DOUBLE_TAP_WINDOW_MS {
+            return PreviousDecision::PreviousTrack;
+        }
+    }
+    if let Some(pos) = position_secs {
+        if pos.is_finite() && pos > MEDIA_RESTART_THRESHOLD_SECS {
+            return PreviousDecision::RestartTrack;
+        }
+    }
+    PreviousDecision::PreviousTrack
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -353,9 +477,10 @@ ai-launcher [--check]
 Pilih aplikasi AI memakai panah dan Enter; Esc membatalkan. Tidak menyimpan kredensial.\n";
 
 pub const SHORTCUT_HELP: &str = "\
-zenbook-shortcut {kamera|audio|mic|tuning|wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc}
+zenbook-shortcut {kamera|audio|mic|tuning|wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc|media-prev|media-play-pause|media-next}
 Kamera AI (Copilot+C): toggle Blur ON/OFF (bawaan RAW).
 Mic AI (Copilot+A): toggle ANC mic + lawan bicara. Audio AI: tuning/spatial PipeWire native.
+Media (Alt Gr+8/9/0): awal media atau sebelumnya, putar/jeda, selanjutnya.
 Binding keyboard aktif: helpme shortcuts.\n";
 
 pub const CAPTIONS_MODEL_SHA: &str =

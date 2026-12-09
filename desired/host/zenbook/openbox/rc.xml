@@ -460,17 +460,27 @@
       <command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-osd mic mute</command>
     </action>
   </keybind>
+  <!-- UM3406GA Alt Gr (Mod5): media playback controls. -->
+  <keybind key="Mod5-8">
+    <action name="Execute"><command>~/bin/zenbook-shortcut media-prev</command></action>
+  </keybind>
+  <keybind key="Mod5-9">
+    <action name="Execute"><command>~/bin/zenbook-shortcut media-play-pause</command></action>
+  </keybind>
+  <keybind key="Mod5-0">
+    <action name="Execute"><command>~/bin/zenbook-shortcut media-next</command></action>
+  </keybind>
   <keybind key="XF86AudioNext">
-    <action name="Execute"><command>~/bin/zenbook-shortcut _exec playerctl next</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut media-next</command></action>
   </keybind>
   <keybind key="XF86AudioPause">
-    <action name="Execute"><command>~/bin/zenbook-shortcut _exec playerctl play-pause</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut media-play-pause</command></action>
   </keybind>
   <keybind key="XF86AudioPlay">
-    <action name="Execute"><command>~/bin/zenbook-shortcut _exec playerctl play-pause</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut media-play-pause</command></action>
   </keybind>
   <keybind key="XF86AudioPrev">
-    <action name="Execute"><command>~/bin/zenbook-shortcut _exec playerctl previous</command></action>
+    <action name="Execute"><command>~/bin/zenbook-shortcut media-prev</command></action>
   </keybind>
 
 
