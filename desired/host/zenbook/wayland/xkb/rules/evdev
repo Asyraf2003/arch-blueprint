@@ -1,0 +1,4 @@
+! option                = symbols
+  zenbook:um3406        = +zenbook(um3406)
+
+! include %S/evdev
