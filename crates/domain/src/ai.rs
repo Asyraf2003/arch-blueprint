@@ -313,6 +313,7 @@ pub fn shortcut_label(feature: &str) -> Option<&'static str> {
         "server" => Some("Dev stack"),
         "malam" => Some("Night Light"),
         "kbd" => Some("Keyboard AUTO"),
+        "rotate" => Some("Putar layar"),
         "fokus" => Some("Fokus"),
         "sync" => Some("Drive Sync"),
         "vpn" => Some("VPN"),

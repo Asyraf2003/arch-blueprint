@@ -10,8 +10,8 @@ use blueprint_adapters::native::openbox::parse_openbox_keybinds;
 use blueprint_adapters::native::posix::parse_systemd_graphical_env;
 use blueprint_adapters::native::wayland::{read_configured_backend, write_configured_backend};
 use blueprint_domain::display::{
-    detect_layout, gammastep_config, oled_is_neutral, oled_validate_baseline, parse_layar_args,
-    LayarAction, OledPanel, OledView, ToggleAction,
+    detect_layout, gammastep_config, next_rotation_transform, oled_is_neutral,
+    oled_validate_baseline, parse_layar_args, LayarAction, OledPanel, OledView, ToggleAction,
 };
 use blueprint_domain::helpme::{build_shortcuts, ShortcutGroup};
 use blueprint_domain::DomainId;
@@ -28,12 +28,9 @@ fn repo_root() -> PathBuf {
 }
 
 #[test]
-fn labwc_rc_xml_achieves_shortcut_parity_with_openbox_in_helpme() {
+fn labwc_rc_xml_defines_clean_wayland_shortcuts_in_helpme() {
     let repo = repo_root();
-    let ob_xml = fs::read_to_string(repo.join("desired/host/zenbook/openbox/rc.xml")).unwrap();
     let wl_xml = fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/rc.xml")).unwrap();
-
-    let ob_entries = build_shortcuts(&parse_openbox_keybinds(&ob_xml), true, "/home/asyraf");
     let wl_entries = build_shortcuts(&parse_openbox_keybinds(&wl_xml), true, "/home/asyraf");
 
     let wl_map: BTreeMap<(String, String), String> = wl_entries
@@ -46,51 +43,30 @@ fn labwc_rc_xml_achieves_shortcut_parity_with_openbox_in_helpme() {
         })
         .collect();
 
-    // Every physical shortcut from Openbox (excluding 2D vertical desktop switches
-    // which don't exist in Labwc's 1D workspace strip, and Super+Shift+Arrow which
-    // was replaced by dynamic Windows 11-style Super+Arrow tiling on Wayland) must
-    // appear in Wayland helpme.
-    for entry in &ob_entries {
-        if matches!(
-            entry.key.as_str(),
-            "Ctrl + Alt + ↑"
-                | "Ctrl + Alt + ↓"
-                | "Shift + Alt + ↑"
-                | "Shift + Alt + ↓"
-                | "Super + Shift + ←"
-                | "Super + Shift + →"
-                | "Super + Shift + ↑"
-                | "Super + Shift + ↓"
-        ) {
-            continue;
-        }
-        let key = (entry.group.heading().to_string(), entry.key.clone());
-        let wl_label = wl_map.get(&key).unwrap_or_else(|| {
-            panic!(
-                "missing Wayland helpme shortcut: [{}] {} (expected `{}`)",
-                entry.group.heading(),
-                entry.key,
-                entry.label
-            )
-        });
-        if matches!(
-            entry.key.as_str(),
-            "Super + ←" | "Super + →" | "Super + ↑" | "Super + ↓"
-        ) {
-            assert!(
-                wl_label.contains("(dinamis)"),
-                "expected dynamic Wayland snap label for {}, got `{wl_label}`",
-                entry.key
-            );
-            continue;
-        }
-        assert_eq!(
-            wl_label, &entry.label,
-            "label mismatch for [{}] {}",
-            entry.group.heading(),
-            entry.key
+    // Dynamic Windows 11-style Super+Arrow tiling replaces static Super+Shift+Arrow.
+    for key in ["Super + ←", "Super + →", "Super + ↑", "Super + ↓"] {
+        let label = wl_map
+            .get(&("SUPER".to_string(), key.to_string()))
+            .unwrap_or_else(|| panic!("missing dynamic snap shortcut: {key}"));
+        assert!(label.contains("(dinamis)"), "expected dynamic label for {key}, got `{label}`");
+    }
+    for removed in [
+        "Super + Shift + ←",
+        "Super + Shift + →",
+        "Super + Shift + ↑",
+        "Super + Shift + ↓",
+    ] {
+        assert!(
+            !wl_map.contains_key(&("SUPER + SHIFT".to_string(), removed.to_string())),
+            "Super+Shift+Arrow must stay removed: {removed}"
         );
     }
+
+    // Screen rotation shortcut Super + P must be present in helpme.
+    assert_eq!(
+        wl_map.get(&("SUPER".to_string(), "Super + P".to_string())).map(String::as_str),
+        Some("Putar layar 90°")
+    );
 
     // Confirm UM3406 physical key discipline: absent XF86 media keys must never leak.
     for entry in &wl_entries {
@@ -205,6 +181,18 @@ fn layar_hdr_parsing_and_gammastep_config_contracts() {
         LayarAction::Hdr(ToggleAction::Off)
     );
     assert!(parse_layar_args(&["hdr".into(), "invalid".into()]).is_err());
+    assert_eq!(
+        parse_layar_args(&["rotate".into()]).unwrap(),
+        LayarAction::Rotate
+    );
+    assert_eq!(
+        parse_layar_args(&["putar".into()]).unwrap(),
+        LayarAction::Rotate
+    );
+    assert_eq!(next_rotation_transform("normal").0, "90");
+    assert_eq!(next_rotation_transform("90").0, "180");
+    assert_eq!(next_rotation_transform("180").0, "270");
+    assert_eq!(next_rotation_transform("270").0, "normal");
 
     let gs_on = gammastep_config("on");
     assert!(gs_on.contains("temp-day=4500"));
@@ -228,7 +216,7 @@ fn parse_systemd_graphical_env_reads_wayland_and_x11() {
 }
 
 #[test]
-fn wayland_config_materialization_preserves_openbox_and_defaults_to_x11() {
+fn wayland_config_materialization_defaults_to_wayland() {
     let _guard = ENV_LOCK.lock().unwrap();
     let repo = repo_root();
     let tmp = std::env::temp_dir().join(format!(
@@ -237,10 +225,7 @@ fn wayland_config_materialization_preserves_openbox_and_defaults_to_x11() {
     ));
     let _ = fs::remove_dir_all(&tmp);
     let cfg = tmp.join(".config");
-    let ob_dir = cfg.join("openbox");
-    fs::create_dir_all(&ob_dir).unwrap();
-    let sentinel = "<!-- openbox sentinel intact -->\n";
-    fs::write(ob_dir.join("rc.xml"), sentinel).unwrap();
+    fs::create_dir_all(&cfg).unwrap();
 
     let prev_home = std::env::var_os("HOME");
     let prev_xdg = std::env::var_os("XDG_CONFIG_HOME");
@@ -248,14 +233,10 @@ fn wayland_config_materialization_preserves_openbox_and_defaults_to_x11() {
     std::env::set_var("XDG_CONFIG_HOME", &cfg);
 
     let result = || {
-        assert_eq!(read_configured_backend(), "x11");
+        assert_eq!(read_configured_backend(), "wayland");
         let summary = materialize_wayland_configs(&repo).unwrap();
         assert!(summary.contains("WAYLAND_CONFIGS=APPLIED"));
-        assert!(summary.contains("X11_OPENBOX_CONFIGS=UNTOUCHED"));
-        assert!(summary.contains("DEFAULT_BACKEND=x11"));
-
-        // Sentinel Openbox config MUST remain byte-for-byte untouched.
-        assert_eq!(fs::read_to_string(ob_dir.join("rc.xml")).unwrap(), sentinel);
+        assert!(summary.contains("DEFAULT_BACKEND=wayland"));
 
         // Verify all Wayland files materialized with correct permissions.
         assert!(cfg.join("labwc/rc.xml").is_file());
@@ -279,11 +260,8 @@ fn wayland_config_materialization_preserves_openbox_and_defaults_to_x11() {
             .mode();
         assert_ne!(shutdown_mode & 0o111, 0, "labwc/shutdown must be executable");
 
-        // Backend config round-trip works safely without breaking default.
         write_configured_backend("wayland").unwrap();
         assert_eq!(read_configured_backend(), "wayland");
-        write_configured_backend("x11").unwrap();
-        assert_eq!(read_configured_backend(), "x11");
         assert!(write_configured_backend("invalid").is_err());
     };
 

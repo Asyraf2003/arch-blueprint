@@ -151,10 +151,7 @@ fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult
         .and_then(|s| s.to_str())
         .unwrap_or("blueprint");
 
-    if invoked_name == "startx" {
-        return blueprint_adapters::native::daemons::run_startx_compat(&args);
-    }
-    if invoked_name == "startw" {
+    if invoked_name == "start" {
         return blueprint_adapters::native::daemons::run_wayland_session_start();
     }
 

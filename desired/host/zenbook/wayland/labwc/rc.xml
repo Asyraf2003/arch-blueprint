@@ -398,6 +398,9 @@
     <keybind key="W-k">
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/cast on</command></action>
     </keybind>
+    <keybind key="W-p">
+      <action name="Execute"><command>~/bin/zenbook-shortcut rotate</command></action>
+    </keybind>
   </keyboard>
 
   <mouse>

@@ -93,15 +93,15 @@ pub fn session_backend_config_path() -> DomainResult<PathBuf> {
 
 pub fn read_configured_backend() -> &'static str {
     let Ok(path) = session_backend_config_path() else {
-        return "x11";
+        return "wayland";
     };
     match fs::read_to_string(&path)
         .ok()
         .map(|s| s.trim().to_ascii_lowercase())
         .as_deref()
     {
-        Some("wayland") => "wayland",
-        _ => "x11",
+        Some("x11") => "x11",
+        _ => "wayland",
     }
 }
 

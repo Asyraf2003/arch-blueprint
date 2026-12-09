@@ -32,18 +32,7 @@ impl<F: FileSystem> OpenboxXmlAdapter<F> {
         let home_str = home.to_string_lossy().into_owned();
         let rc = match &self.rc_xml_override {
             Some(path) => path.clone(),
-            None => {
-                if super::wayland::is_wayland_active() {
-                    let labwc_rc = home.join(".config/labwc/rc.xml");
-                    if self.fs.exists(&labwc_rc) {
-                        labwc_rc
-                    } else {
-                        home.join(".config/openbox/rc.xml")
-                    }
-                } else {
-                    home.join(".config/openbox/rc.xml")
-                }
-            }
+            None => home.join(".config/labwc/rc.xml"),
         };
         Ok((rc, home_str))
     }

@@ -99,6 +99,7 @@ impl NativeDisplayAdapter {
                 ToggleAction::Help => Ok(CommandOutput::ok(LAYAR_HELP)),
                 other => Ok(CommandOutput::ok(self.display.run_hdr(other)?)),
             },
+            LayarAction::Rotate => Ok(CommandOutput::ok(self.display.rotate_layar()?)),
         }
     }
 }

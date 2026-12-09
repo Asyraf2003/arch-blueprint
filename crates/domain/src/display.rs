@@ -98,8 +98,18 @@ pub enum LayarAction {
     Help,
     Status,
     Next,
+    Rotate,
     Set(LayarMode),
     Hdr(ToggleAction),
+}
+
+pub fn next_rotation_transform(current: &str) -> (&'static str, &'static str) {
+    match current.trim().to_ascii_lowercase().as_str() {
+        "normal" => ("90", "90° (Potret)"),
+        "90" => ("180", "180° (Terbalik)"),
+        "180" => ("270", "270° (Potret)"),
+        _ => ("normal", "0° (Normal)"),
+    }
 }
 
 pub fn parse_layar_args(args: &[String]) -> DomainResult<LayarAction> {
@@ -124,6 +134,7 @@ pub fn parse_layar_args(args: &[String]) -> DomainResult<LayarAction> {
         "-h" | "--help" | "help" => Ok(LayarAction::Help),
         "status" => Ok(LayarAction::Status),
         "next" => Ok(LayarAction::Next),
+        "rotate" | "putar" => Ok(LayarAction::Rotate),
         other => LayarMode::parse(other)
             .map(LayarAction::Set)
             .ok_or_else(|| DomainError::InvalidArgument(format!("layar: invalid `{other}`"))),

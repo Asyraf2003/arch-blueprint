@@ -1720,6 +1720,61 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
         }
     }
 
+    fn rotate_layar(&self) -> DomainResult<String> {
+        if !super::wayland::is_wayland_active() {
+            return Err(DomainError::Unsupported(
+                "Rotasi layar hanya didukung pada sesi Wayland (wlr-randr).".into(),
+            ));
+        }
+        let out = self.runner.run("wlr-randr", &["--json"])?;
+        if !out.success() {
+            return Err(DomainError::CommandFailed {
+                program: "wlr-randr --json".into(),
+                code: out.status_code,
+                stderr: out.stderr,
+            });
+        }
+        let parsed = JsonParser::parse(&out.stdout).ok_or_else(|| {
+            DomainError::Unsupported("output wlr-randr --json tidak valid.".into())
+        })?;
+        let arr = parsed.as_arr().ok_or_else(|| {
+            DomainError::Unsupported("output wlr-randr --json bukan array.".into())
+        })?;
+        let target = arr
+            .iter()
+            .find(|o| {
+                o.get("enabled").and_then(JsonVal::as_bool).unwrap_or(false)
+                    && o.get("name")
+                        .and_then(JsonVal::as_str)
+                        .is_some_and(|n| n.starts_with("eDP"))
+            })
+            .or_else(|| {
+                arr.iter()
+                    .find(|o| o.get("enabled").and_then(JsonVal::as_bool).unwrap_or(false))
+            })
+            .ok_or_else(|| DomainError::Unsupported("tidak ada layar aktif untuk diputar.".into()))?;
+        let name = target
+            .get("name")
+            .and_then(JsonVal::as_str)
+            .unwrap_or("eDP-1");
+        let cur = target
+            .get("transform")
+            .and_then(JsonVal::as_str)
+            .unwrap_or("normal");
+        let (next, desc) = blueprint_domain::display::next_rotation_transform(cur);
+        let apply = self
+            .runner
+            .run("wlr-randr", &["--output", name, "--transform", next])?;
+        if !apply.success() {
+            return Err(DomainError::CommandFailed {
+                program: format!("wlr-randr --output {name} --transform {next}"),
+                code: apply.status_code,
+                stderr: apply.stderr,
+            });
+        }
+        Ok(format!("ROTATE={next} ({desc})\n"))
+    }
+
     fn run_oled_shift(&self, args: &[String]) -> DomainResult<String> {
         super::oled_shift::run_oled_shift(&self.runner, args)
     }
