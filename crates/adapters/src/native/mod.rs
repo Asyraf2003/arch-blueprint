@@ -24,4 +24,6 @@ pub mod system;
 pub mod system_ops;
 pub mod taskfirst;
 pub mod vaultwarden;
+pub mod wayland;
+pub mod wayland_lock;
 pub mod wifi_smart;
