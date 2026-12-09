@@ -1,4 +1,0 @@
-# Minimal TTY to Openbox session
-# Keep X11 Alacritty font cell size (8x18 at size=10.0) identical to Wayland scale=1.
-export WINIT_X11_SCALE_FACTOR=1
-exec "$HOME/.local/bin/openbox-session-start"
