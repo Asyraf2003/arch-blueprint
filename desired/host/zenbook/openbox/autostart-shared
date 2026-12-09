@@ -12,12 +12,13 @@ if [ -x "$HOME/bin/zenbook-kbd-osd-watch" ]; then
     "$HOME/bin/zenbook-kbd-osd-watch" >/dev/null 2>&1 &
 fi
 
-# UM3406GA Copilot letter shortcuts use Mod3 in both desktop profiles.
+# UM3406GA Copilot letter shortcuts (Mod3) and Alt Gr media controls (Mod5) in both desktop profiles.
 if command -v xmodmap >/dev/null 2>&1 && command -v openbox >/dev/null 2>&1; then
     if [ -x "$HOME/bin/copilot-mode-watch" ]; then
         "$HOME/bin/copilot-mode-watch" --setup
     else
-        xmodmap -e 'keycode 201 = F23 F23 F23 F23' -e 'add mod3 = F23'
+        xmodmap -e 'keycode 201 = F23 F23 F23 F23' -e 'add mod3 = F23' \
+            -e 'remove mod1 = Alt_R' -e 'keycode 108 = Alt_R NoSymbol Alt_R' -e 'add mod5 = Alt_R'
     fi
     openbox --reconfigure
 fi
