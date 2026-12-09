@@ -773,6 +773,9 @@ impl Drop for X11EmojiClient {
 }
 
 fn copy_to_clipboard(text: &str) -> DomainResult<()> {
+    if super::wayland::is_wayland_active() {
+        return super::wayland::wl_copy_text(text);
+    }
     // Redirect stdout and stderr to /dev/null so xclip's background selection
     // owner NEVER inherits Rofi's stdout pipe and blocks Rofi's script mode.
     let mut child = Command::new("xclip")
@@ -795,9 +798,40 @@ fn paste_to_target(target_win: Option<u64>, text: &str) {
     if copy_to_clipboard(text).is_err() {
         return;
     }
-    let Some(target) = target_win.filter(|&w| w > 1) else {
+    let Some(target) = target_win.filter(|&w| w > 0) else {
         return;
     };
+    if super::wayland::is_wayland_active() {
+        let rofi_id = super::wayland::labwc_active_window()
+            .ok()
+            .flatten()
+            .map(|w| w.id);
+        if rofi_id == Some(target) {
+            return;
+        }
+        let is_term = super::wayland::labwc_list_windows()
+            .ok()
+            .and_then(|list| list.into_iter().find(|w| w.id == target))
+            .map(|w| {
+                let low = format!("{} {}", w.app_id, w.title).to_ascii_lowercase();
+                low.contains("alacritty")
+                    || low.contains("kitty")
+                    || low.contains("foot")
+                    || low.contains("wezterm")
+                    || low.contains("terminal")
+            })
+            .unwrap_or(false);
+        if super::wayland::labwc_focus_view(target).is_err() {
+            return;
+        }
+        thread::sleep(Duration::from_millis(8));
+        let _ = super::wayland::wl_send_paste(is_term);
+        thread::sleep(Duration::from_millis(12));
+        if let Some(rid) = rofi_id {
+            let _ = super::wayland::labwc_focus_view(rid);
+        }
+        return;
+    }
     let Ok(x11) = X11EmojiClient::open() else {
         return;
     };
@@ -1102,16 +1136,24 @@ pub fn run_emoji(args: &[String]) -> DomainResult<i32> {
     }
 
     let theme = resolve_theme_path()?;
-    let target_win = X11EmojiClient::open()
-        .ok()
-        .and_then(|x| x.active_window())
-        .or_else(|| {
-            Command::new("xdotool")
-                .arg("getactivewindow")
-                .output()
-                .ok()
-                .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u64>().ok())
-        });
+    let is_wayland = super::wayland::is_wayland_active();
+    let target_win = if is_wayland {
+        super::wayland::labwc_active_window()
+            .ok()
+            .flatten()
+            .map(|w| w.id)
+    } else {
+        X11EmojiClient::open()
+            .ok()
+            .and_then(|x| x.active_window())
+            .or_else(|| {
+                Command::new("xdotool")
+                    .arg("getactivewindow")
+                    .output()
+                    .ok()
+                    .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u64>().ok())
+            })
+    };
 
     let rt = runtime_dir();
     let _ = fs::create_dir_all(&rt);
@@ -1164,6 +1206,70 @@ pub fn run_emoji(args: &[String]) -> DomainResult<i32> {
     let stop_clone = std::sync::Arc::clone(&stop_repeat);
     let sess_clone = session_file.clone();
     let repeater = thread::spawn(move || {
+        if is_wayland {
+            use super::wayland::{
+                EvdevKeyboardWatcher, KEY_ENTER, KEY_KPENTER, KEY_LEFTALT, KEY_LEFTCTRL,
+                KEY_LEFTMETA, KEY_LEFTSHIFT, KEY_RIGHTALT, KEY_RIGHTCTRL, KEY_RIGHTMETA,
+                KEY_RIGHTSHIFT,
+            };
+            let Ok(mut evdev) = EvdevKeyboardWatcher::open() else {
+                return;
+            };
+            let mut held_since: Option<Instant> = None;
+            let mut last_pulse = Instant::now() - Duration::from_secs(1);
+            while !stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
+                let _ = evdev.poll_events(12);
+                let ret_down = evdev.is_key_down(KEY_ENTER) || evdev.is_key_down(KEY_KPENTER);
+                let mod_down = [
+                    KEY_LEFTSHIFT,
+                    KEY_RIGHTSHIFT,
+                    KEY_LEFTCTRL,
+                    KEY_RIGHTCTRL,
+                    KEY_LEFTALT,
+                    KEY_RIGHTALT,
+                    KEY_LEFTMETA,
+                    KEY_RIGHTMETA,
+                ]
+                .iter()
+                .any(|&c| evdev.is_key_down(c));
+                if ret_down && !mod_down {
+                    let start = *held_since.get_or_insert_with(Instant::now);
+                    if start.elapsed() >= Duration::from_millis(280)
+                        && last_pulse.elapsed() >= Duration::from_millis(65)
+                    {
+                        let in_skin_picker = fs::read_to_string(&sess_clone)
+                            .ok()
+                            .and_then(|s| s.lines().next().map(str::to_string))
+                            .map(|hdr| {
+                                hdr.splitn(3, '\t')
+                                    .nth(2)
+                                    .map(|b| !b.trim().is_empty())
+                                    .unwrap_or(false)
+                            })
+                            .unwrap_or(false);
+                        if !in_skin_picker {
+                            let is_rofi = super::wayland::labwc_active_window()
+                                .ok()
+                                .flatten()
+                                .map(|w| w.app_id.eq_ignore_ascii_case("rofi"))
+                                .unwrap_or(false);
+                            if is_rofi {
+                                let _ = Command::new("wtype")
+                                    .args(["-k", "Return"])
+                                    .stdin(Stdio::null())
+                                    .stdout(Stdio::null())
+                                    .stderr(Stdio::null())
+                                    .status();
+                                last_pulse = Instant::now();
+                            }
+                        }
+                    }
+                } else {
+                    held_since = None;
+                }
+            }
+            return;
+        }
         let Ok(x11) = X11EmojiClient::open() else {
             return;
         };
