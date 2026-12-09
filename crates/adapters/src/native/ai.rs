@@ -3,9 +3,12 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use blueprint_domain::ai::{
-    known_gui_scope, resolve_drun_command, shortcut_label, AiApp, LifecycleTarget, PcMode,
+    decide_previous_action, known_gui_scope, parse_playerctl_status_lines, resolve_drun_command,
+    select_media_player, shortcut_label, AiApp, LifecycleTarget, MediaPlaybackAction, PcMode,
+    PreviousDecision,
 };
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{AiPort, CommandRunner, FileSystem};
@@ -117,6 +120,132 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
             .runner
             .run("sudo", &["-n", "udevadm", "settle", "--timeout=5"]);
         Ok(())
+    }
+
+    fn media_runtime_dir(&self) -> PathBuf {
+        env::var_os("XDG_RUNTIME_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(format!("/run/user/{}", super::posix::current_uid())))
+            .join("arch-blueprint")
+    }
+
+    fn now_epoch_ms() -> u64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0)
+    }
+
+    fn run_media_playback(&self, action: MediaPlaybackAction) -> DomainResult<String> {
+        let status_out = self
+            .runner
+            .run("playerctl", &["-a", "--format", "{{playerInstance}}\t{{status}}", "status"])?;
+        let players = parse_playerctl_status_lines(&status_out.stdout);
+        if players.is_empty() {
+            return Ok("MEDIA=NO_PLAYER\n".into());
+        }
+
+        let rt = self.media_runtime_dir();
+        let last_player_path = rt.join("last-media-player");
+        let last_restart_path = rt.join("last-media-restart");
+
+        let last_player = self
+            .fs
+            .read_to_string(&last_player_path)
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+
+        let Some(player) = select_media_player(&players, last_player.as_deref()) else {
+            return Ok("MEDIA=NO_PLAYER\n".into());
+        };
+        let player = player.to_string();
+        let _ = self.fs.write_string(&last_player_path, &format!("{player}\n"));
+
+        match action {
+            MediaPlaybackAction::PlayPause => {
+                let res = self.runner.run("playerctl", &["-p", &player, "play-pause"])?;
+                if !res.success() {
+                    return Err(DomainError::CommandFailed {
+                        program: format!("playerctl -p {player} play-pause"),
+                        code: res.status_code,
+                        stderr: res.stderr,
+                    });
+                }
+                Ok(format!("MEDIA=PLAY_PAUSE player={player}\n"))
+            }
+            MediaPlaybackAction::Next => {
+                let _ = self.fs.write_string(&last_restart_path, "");
+                let res = self.runner.run("playerctl", &["-p", &player, "next"])?;
+                if !res.success() {
+                    return Err(DomainError::CommandFailed {
+                        program: format!("playerctl -p {player} next"),
+                        code: res.status_code,
+                        stderr: res.stderr,
+                    });
+                }
+                Ok(format!("MEDIA=NEXT player={player}\n"))
+            }
+            MediaPlaybackAction::PreviousOrRestart => {
+                let now_ms = Self::now_epoch_ms();
+                let recent_restart_elapsed_ms = self
+                    .fs
+                    .read_to_string(&last_restart_path)
+                    .ok()
+                    .and_then(|raw| {
+                        let (ts_s, saved_player) = raw.trim().split_once('\t')?;
+                        if saved_player != player {
+                            return None;
+                        }
+                        let ts = ts_s.parse::<u64>().ok()?;
+                        (now_ms >= ts).then_some(now_ms - ts)
+                    });
+
+                let position_secs = self
+                    .runner
+                    .run("playerctl", &["-p", &player, "position"])
+                    .ok()
+                    .filter(|o| o.success())
+                    .and_then(|o| o.stdout.trim().parse::<f64>().ok());
+
+                match decide_previous_action(position_secs, recent_restart_elapsed_ms) {
+                    PreviousDecision::RestartTrack => {
+                        let seek = self
+                            .runner
+                            .run("playerctl", &["-p", &player, "position", "0"])?;
+                        if seek.success() {
+                            let _ = self
+                                .fs
+                                .write_string(&last_restart_path, &format!("{now_ms}\t{player}\n"));
+                            return Ok(format!("MEDIA=RESTART player={player}\n"));
+                        }
+                        // Non-seekable stream/player fallback: jump directly to previous track.
+                        let _ = self.fs.write_string(&last_restart_path, "");
+                        let prev = self.runner.run("playerctl", &["-p", &player, "previous"])?;
+                        if !prev.success() {
+                            return Err(DomainError::CommandFailed {
+                                program: format!("playerctl -p {player} previous"),
+                                code: prev.status_code,
+                                stderr: prev.stderr,
+                            });
+                        }
+                        Ok(format!("MEDIA=PREVIOUS player={player}\n"))
+                    }
+                    PreviousDecision::PreviousTrack => {
+                        let _ = self.fs.write_string(&last_restart_path, "");
+                        let prev = self.runner.run("playerctl", &["-p", &player, "previous"])?;
+                        if !prev.success() {
+                            return Err(DomainError::CommandFailed {
+                                program: format!("playerctl -p {player} previous"),
+                                code: prev.status_code,
+                                stderr: prev.stderr,
+                            });
+                        }
+                        Ok(format!("MEDIA=PREVIOUS player={player}\n"))
+                    }
+                }
+            }
+        }
     }
 
     fn transition_pc_mode(&self, mode: PcMode) -> DomainResult<String> {
@@ -429,6 +558,9 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         }
         if first == "_super" {
             return Ok(String::new());
+        }
+        if let Some(media_action) = MediaPlaybackAction::parse_shortcut(first) {
+            return self.run_media_playback(media_action);
         }
         if first == "_pc_event" || first == "pc" {
             let out = self.run_pc_subcommand(&["_toggle".into()])?;
