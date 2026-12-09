@@ -253,6 +253,9 @@
     <keybind key="W-r">
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec systemctl reboot</command></action>
     </keybind>
+    <keybind key="W-S-r">
+      <action name="Execute"><command>~/bin/zenbook-shortcut standby</command></action>
+    </keybind>
     <keybind key="W-q">
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec systemctl poweroff</command></action>
     </keybind>
