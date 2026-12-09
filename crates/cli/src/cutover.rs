@@ -64,12 +64,15 @@ pub const HOME_BIN_LINKS: &[&str] = &[
     "cast",
     "kirim",
     "terima",
+    "startx",
+    "startw",
 ];
 
 pub const LOCAL_BIN_LINKS: &[&str] = &[
     "ds",
     "secure-launch",
     "openbox-session-start",
+    "wayland-session-start",
     "mypc-watch",
     "mypc-sync",
 ];
