@@ -10,7 +10,8 @@ use blueprint_adapters::native::openbox::parse_openbox_keybinds;
 use blueprint_adapters::native::posix::parse_systemd_graphical_env;
 use blueprint_adapters::native::wayland::{read_configured_backend, write_configured_backend};
 use blueprint_domain::display::{
-    detect_layout, gammastep_config, parse_layar_args, LayarAction, ToggleAction,
+    detect_layout, gammastep_config, oled_is_neutral, oled_validate_baseline, parse_layar_args,
+    LayarAction, OledPanel, OledView, ToggleAction,
 };
 use blueprint_domain::helpme::{build_shortcuts, ShortcutGroup};
 use blueprint_domain::DomainId;
@@ -312,4 +313,43 @@ fn labwc_package_and_domain_contracts_are_consistent() {
         DomainId::parse("openbox-session-start"),
         Some(DomainId::Display)
     );
+}
+
+#[test]
+fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
+    let view = OledView {
+        active: vec!["eDP-1".into()],
+        frame: [1920, 1200],
+        panel: OledPanel {
+            name: "eDP-1".into(),
+            crtc: 0,
+            edid_sha256: "deadbeef".into(),
+            geometry: [1920, 1200, 0, 0],
+            orientation: "normal".into(),
+            panning: false,
+            filter: String::new(),
+            matrix: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+        },
+    };
+    assert!(oled_is_neutral(&view));
+    assert!(oled_validate_baseline(&view).is_ok());
+
+    let mut non_neutral = view.clone();
+    non_neutral.panel.filter = "bilinear".into();
+    assert!(!oled_is_neutral(&non_neutral));
+    assert!(oled_validate_baseline(&non_neutral).is_err());
+
+    let repo = repo_root();
+    let wl_xml = fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/rc.xml")).unwrap();
+    assert!(wl_xml.contains("<icon>breeze-dark</icon>"));
+    assert!(wl_xml.contains("<fallbackAppIcon>application-x-executable</fallbackAppIcon>"));
+
+    let patch = fs::read_to_string(
+        repo.join("desired/host/zenbook/wayland/labwc-package/0001-blueprint-zenbook-ctl-and-gestures.patch"),
+    )
+    .unwrap();
+    assert!(patch.contains("CAIRO_OPERATOR_CLEAR"));
+    assert!(patch.contains("bool show_workspace = false;"));
+    assert!(patch.contains("lab_wlr_scene_output_damage_whole"));
+    assert!(patch.contains("direct_scanout"));
 }
