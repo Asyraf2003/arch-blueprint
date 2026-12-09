@@ -232,6 +232,11 @@ impl PowerPort for NativePowerHardware {
     }
 
     fn apply_display_idle(&self, off_minutes: u32) -> DomainResult<()> {
+        if super::wayland::is_wayland_active() {
+            // Wayland idle timeout is applied natively by the swayidle supervisor in `bat idle-daemon`
+            // (which watches power-idle.conf and reloads immediately when OFF_MINUTES changes).
+            return Ok(());
+        }
         let seconds = (off_minutes * 60).to_string();
         for args in [
             vec!["s", "off"],
@@ -254,6 +259,57 @@ impl PowerPort for NativePowerHardware {
     }
 
     fn run_idle_daemon(&self) -> DomainResult<()> {
+        if super::wayland::is_wayland_active() {
+            let mut policy = self.load_idle_policy()?;
+            let spawn_swayidle = |p: IdlePolicy| -> Option<std::process::Child> {
+                let off_secs = (p.off_minutes.max(1) * 60).to_string();
+                let suspend_secs = (p.suspend_minutes.max(1) * 60).to_string();
+                let mut args = vec![
+                    "-w".to_string(),
+                    "timeout".to_string(),
+                    off_secs,
+                    "wlopm --off '*'".to_string(),
+                    "resume".to_string(),
+                    "wlopm --on '*'".to_string(),
+                    "timeout".to_string(),
+                    suspend_secs,
+                    "systemctl suspend".to_string(),
+                ];
+                let _ = &mut args;
+                Command::new("swayidle")
+                    .args(&args)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .spawn()
+                    .ok()
+            };
+            let mut child = spawn_swayidle(policy);
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(5));
+                if !super::wayland::is_wayland_active() {
+                    if let Some(mut c) = child.take() {
+                        let _ = c.kill();
+                        let _ = c.wait();
+                    }
+                    return Ok(());
+                }
+                let latest = self.load_idle_policy().unwrap_or(policy);
+                let child_exited = child
+                    .as_mut()
+                    .map(|c| c.try_wait().ok().flatten().is_some())
+                    .unwrap_or(true);
+                if latest != policy || child_exited {
+                    if let Some(mut c) = child.take() {
+                        let _ = c.kill();
+                        let _ = c.wait();
+                    }
+                    policy = latest;
+                    child = spawn_swayidle(policy);
+                }
+            }
+        }
+
         let mut policy = self.load_idle_policy()?;
         if let Err(err) = self.apply_display_idle(policy.off_minutes) {
             eprintln!("bat idle-daemon: initial display idle apply failed: {err}");
