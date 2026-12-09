@@ -46,7 +46,8 @@ if command -v wl-paste >/dev/null 2>&1 && command -v cliphist >/dev/null 2>&1; t
   wl-paste --type image --watch cliphist store >/dev/null 2>&1 &
 fi
 
-# 8. Battery/power idle policy (Wayland swayidle -> DPMS off & suspend)
+# 8. Battery/power idle policy (Wayland swayidle -> DPMS off & suspend; reset Always Standby on fresh session)
+rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/arch-blueprint/always-standby"
 "$HOME/bin/bat" idle-daemon >/tmp/arch-blueprint-bat-idle.log 2>&1 &
 
 # 9. Wallpaper (swaybg), Night Light (gammastep), Auto Keyboard Backlight (evdev), Camera, Kbd OSD
