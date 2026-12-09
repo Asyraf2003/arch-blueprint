@@ -120,7 +120,6 @@ nvme-cli
 obs-studio
 onboard
 onnxruntime-cpu
-openbox
 openssl
 orca
 pacman-contrib
