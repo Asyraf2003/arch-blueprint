@@ -54,7 +54,7 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
     }
 
     fn notify(&self, summary: &str, body: Option<&str>) {
-        if super::posix::active_x11_session().is_none() {
+        if super::posix::active_graphical_session().is_none() {
             return;
         }
         let mut args = vec![
@@ -559,6 +559,169 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         if first == "_super" {
             return Ok(String::new());
         }
+        if first == "screenshot-full" {
+            let home = self
+                .fs
+                .home_dir()
+                .ok_or_else(|| DomainError::NotFound("HOME unset".into()))?;
+            let pics = home.join("media/pictures");
+            let _ = fs::create_dir_all(&pics);
+            if super::wayland::is_wayland_active() {
+                let ts = Self::now_epoch_ms();
+                let out_path = pics.join(format!("screenshot-{ts}.png"));
+                let out_s = out_path.to_string_lossy().into_owned();
+                let res = self.runner.run("grim", &[&out_s])?;
+                if !res.success() {
+                    return Err(DomainError::CommandFailed {
+                        program: "grim".into(),
+                        code: res.status_code,
+                        stderr: res.stderr,
+                    });
+                }
+                self.notify("Screenshot", Some(&format!("Disimpan ke {}", out_path.display())));
+                return Ok(format!("SCREENSHOT={}\n", out_path.display()));
+            }
+            let pics_s = pics.to_string_lossy().into_owned();
+            spawn_detached("flameshot", &["full", "--path", &pics_s], &[])?;
+            return Ok(String::new());
+        }
+        if first == "screenshot-area" {
+            let home = self
+                .fs
+                .home_dir()
+                .ok_or_else(|| DomainError::NotFound("HOME unset".into()))?;
+            let pics = home.join("media/pictures");
+            let _ = fs::create_dir_all(&pics);
+            if super::wayland::is_wayland_active() {
+                let slurp = Command::new("slurp")
+                    .stdin(Stdio::null())
+                    .stderr(Stdio::null())
+                    .output()
+                    .map_err(|e| DomainError::Io(format!("slurp gagal: {e}")))?;
+                let geom = String::from_utf8_lossy(&slurp.stdout).trim().to_string();
+                if !slurp.status.success() || geom.is_empty() {
+                    return Ok("SCREENSHOT=CANCELLED\n".into());
+                }
+                let ts = Self::now_epoch_ms();
+                let out_path = pics.join(format!("screenshot-{ts}.png"));
+                let out_s = out_path.to_string_lossy().into_owned();
+                let grim = Command::new("grim")
+                    .args(["-g", &geom, "-"])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::null())
+                    .output()
+                    .map_err(|e| DomainError::Io(format!("grim gagal: {e}")))?;
+                if !grim.status.success() || grim.stdout.is_empty() {
+                    return Err(DomainError::Unsupported("grim gagal menangkap area.".into()));
+                }
+                if Self::which("satty").is_some() {
+                    use std::io::Write;
+                    let mut satty = Command::new("satty")
+                        .args([
+                            "--filename",
+                            "-",
+                            "--output-filename",
+                            &out_s,
+                            "--copy-command",
+                            "wl-copy",
+                        ])
+                        .stdin(Stdio::piped())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .spawn()
+                        .map_err(|e| DomainError::Io(format!("satty gagal: {e}")))?;
+                    if let Some(mut stdin) = satty.stdin.take() {
+                        let _ = stdin.write_all(&grim.stdout);
+                    }
+                    return Ok(String::new());
+                }
+                fs::write(&out_path, &grim.stdout)
+                    .map_err(|e| DomainError::Io(format!("tulis screenshot: {e}")))?;
+                self.notify("Screenshot", Some(&format!("Disimpan ke {}", out_path.display())));
+                return Ok(format!("SCREENSHOT={}\n", out_path.display()));
+            }
+            spawn_detached("flameshot", &["gui"], &[])?;
+            return Ok(String::new());
+        }
+        if first == "clipboard" {
+            if super::wayland::is_wayland_active()
+                && Self::which("cliphist").is_some()
+                && Self::which("rofi").is_some()
+            {
+                use std::io::Write;
+                let list = Command::new("cliphist")
+                    .arg("list")
+                    .stdin(Stdio::null())
+                    .stderr(Stdio::null())
+                    .output()
+                    .map_err(|e| DomainError::Io(format!("cliphist list gagal: {e}")))?;
+                if list.stdout.is_empty() {
+                    self.notify("Clipboard", Some("Riwayat clipboard kosong"));
+                    return Ok("CLIPBOARD=EMPTY\n".into());
+                }
+                let mut rofi = Command::new("rofi")
+                    .args(["-dmenu", "-i", "-p", "clipboard"])
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::null())
+                    .spawn()
+                    .map_err(|e| DomainError::Io(format!("rofi clipboard gagal: {e}")))?;
+                if let Some(mut stdin) = rofi.stdin.take() {
+                    let _ = stdin.write_all(&list.stdout);
+                }
+                let picked = rofi
+                    .wait_with_output()
+                    .map_err(|e| DomainError::Io(format!("wait rofi clipboard: {e}")))?;
+                if !picked.status.success() || picked.stdout.is_empty() {
+                    return Ok("CLIPBOARD=CANCELLED\n".into());
+                }
+                let mut dec = Command::new("cliphist")
+                    .arg("decode")
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::null())
+                    .spawn()
+                    .map_err(|e| DomainError::Io(format!("cliphist decode gagal: {e}")))?;
+                if let Some(mut stdin) = dec.stdin.take() {
+                    let _ = stdin.write_all(&picked.stdout);
+                }
+                let decoded = dec
+                    .wait_with_output()
+                    .map_err(|e| DomainError::Io(format!("wait cliphist decode: {e}")))?;
+                if decoded.status.success() {
+                    let mut wl = Command::new("wl-copy")
+                        .stdin(Stdio::piped())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .spawn()
+                        .map_err(|e| DomainError::Io(format!("wl-copy gagal: {e}")))?;
+                    if let Some(mut stdin) = wl.stdin.take() {
+                        let _ = stdin.write_all(&decoded.stdout);
+                    }
+                    let _ = wl.wait();
+                }
+                return Ok("CLIPBOARD=SELECTED\n".into());
+            }
+            spawn_detached("copyq", &["toggle"], &[])?;
+            return Ok(String::new());
+        }
+        if first == "osk" {
+            if super::wayland::is_wayland_active() {
+                if Self::which("wvkbd-mobintl").is_some() {
+                    spawn_detached("wvkbd-mobintl", &[], &[])?;
+                    return Ok(String::new());
+                }
+                if Self::which("onboard").is_some() {
+                    spawn_detached("onboard", &[], &[("GDK_BACKEND", "x11")])?;
+                    return Ok(String::new());
+                }
+                self.notify("Keyboard di layar", Some("Provider OSK Wayland belum terpasang"));
+                return Ok(String::new());
+            }
+            spawn_detached("onboard", &[], &[])?;
+            return Ok(String::new());
+        }
         if let Some(media_action) = MediaPlaybackAction::parse_shortcut(first) {
             return self.run_media_playback(media_action);
         }
@@ -827,7 +990,12 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                     "data OCR Inggris/Indonesia belum tersedia di tesseract.".into(),
                 ));
             }
-            for bin in ["xclip", "xfce4-screenshooter"] {
+            let required_bins: &[&str] = if super::wayland::is_wayland_active() {
+                &["wl-copy", "grim", "slurp"]
+            } else {
+                &["xclip", "xfce4-screenshooter"]
+            };
+            for bin in required_bins {
                 if Self::which(bin).is_none() {
                     return Err(DomainError::NotFound(format!(
                         "provider OCR belum tersedia: {bin}"
@@ -845,12 +1013,15 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         }
 
         let arg = args[0].as_str();
+        let is_wayland = super::wayland::is_wayland_active();
         let (img_path, cleanup_temp): (PathBuf, bool) = if arg == "layar" {
-            let display = env::var("DISPLAY").unwrap_or_default();
-            if !display.starts_with(':') {
-                return Err(DomainError::Unsupported(
-                    "ocr layar memerlukan sesi X11 lokal.".into(),
-                ));
+            if !is_wayland {
+                let display = env::var("DISPLAY").unwrap_or_default();
+                if !display.starts_with(':') {
+                    return Err(DomainError::Unsupported(
+                        "ocr layar memerlukan sesi Wayland atau X11 lokal.".into(),
+                    ));
+                }
             }
             let rt = env::var_os("XDG_RUNTIME_DIR")
                 .map(PathBuf::from)
@@ -861,14 +1032,36 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             let tmp_img = rt.join(format!("ocr-region-{}.png", std::process::id()));
             let _ = fs::remove_file(&tmp_img);
             let tmp_s = tmp_img.to_string_lossy().into_owned();
-            let shot = Command::new("xfce4-screenshooter")
-                .args(["--region", "--save", &tmp_s])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status()
-                .map_err(|e| DomainError::Io(format!("xfce4-screenshooter gagal: {e}")))?;
-            if !shot.success()
+            let shot_ok = if is_wayland {
+                let slurp = Command::new("slurp")
+                    .stdin(Stdio::null())
+                    .stderr(Stdio::null())
+                    .output()
+                    .map_err(|e| DomainError::Io(format!("slurp gagal: {e}")))?;
+                let geom = String::from_utf8_lossy(&slurp.stdout).trim().to_string();
+                if !slurp.status.success() || geom.is_empty() {
+                    false
+                } else {
+                    Command::new("grim")
+                        .args(["-g", &geom, &tmp_s])
+                        .stdin(Stdio::null())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .status()
+                        .map_err(|e| DomainError::Io(format!("grim gagal: {e}")))?
+                        .success()
+                }
+            } else {
+                Command::new("xfce4-screenshooter")
+                    .args(["--region", "--save", &tmp_s])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status()
+                    .map_err(|e| DomainError::Io(format!("xfce4-screenshooter gagal: {e}")))?
+                    .success()
+            };
+            if !shot_ok
                 || !tmp_img.is_file()
                 || fs::metadata(&tmp_img).map(|m| m.len()).unwrap_or(0) == 0
             {
@@ -929,7 +1122,13 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         }
         let text = recognize_res?;
 
-        if env::var("DISPLAY")
+        if is_wayland {
+            super::wayland::wl_copy_text(&text)?;
+            Ok(format!(
+                "OCR=COPIED ({} karakter; Ctrl+V untuk menempel)\n",
+                text.chars().count()
+            ))
+        } else if env::var("DISPLAY")
             .map(|d| d.starts_with(':'))
             .unwrap_or(false)
         {
