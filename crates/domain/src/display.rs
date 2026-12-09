@@ -99,11 +99,21 @@ pub enum LayarAction {
     Status,
     Next,
     Set(LayarMode),
+    Hdr(ToggleAction),
 }
 
 pub fn parse_layar_args(args: &[String]) -> DomainResult<LayarAction> {
     if args.is_empty() {
         return Ok(LayarAction::Status);
+    }
+    if args[0] == "hdr" {
+        if args.len() > 2 {
+            return Err(DomainError::InvalidArgument(
+                "layar hdr: terlalu banyak argumen (gunakan layar hdr [status|on|off])".into(),
+            ));
+        }
+        let act = parse_toggle_args("layar hdr", &args[1..])?;
+        return Ok(LayarAction::Hdr(act));
     }
     if args.len() > 1 {
         return Err(DomainError::InvalidArgument(
@@ -222,8 +232,8 @@ Tanpa argumen: status. Angka mengikuti rentang driver layar; bukan pengukuran ni
 Tombol layar: F5/F6. Panduan fitur: helpme commands.\n";
 
 pub const LAYAR_HELP: &str = "\
-Usage: layar [status | laptop | duplikat | perluas | eksternal | next]
-Atur tata letak layar laptop + eksternal via RandR.
+Usage: layar [status | laptop | duplikat | perluas | eksternal | next | hdr [status|on|off]]
+Atur tata letak layar laptop + eksternal (Wayland wlr-randr / X11 RandR) serta HDR10 OLED.
 Tanpa argumen: tampilkan mode layar aktif.\n";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -311,6 +321,13 @@ pub fn redshift_config(mode: &str) -> String {
     let day = if mode == "on" { 4500 } else { 6500 };
     format!(
         "[redshift]\ntemp-day={day}\ntemp-night=4500\nbrightness=1.0\ngamma=1.0\nfade=0\ndawn-time=05:00\ndusk-time=19:00\nadjustment-method=randr\n"
+    )
+}
+
+pub fn gammastep_config(mode: &str) -> String {
+    let day = if mode == "on" { 4500 } else { 6500 };
+    format!(
+        "[general]\ntemp-day={day}\ntemp-night=4500\nbrightness-day=1.0\nbrightness-night=1.0\ngamma=1.0\nfade=0\ndawn-time=05:00\ndusk-time=19:00\nadjustment-method=wayland\n"
     )
 }
 
