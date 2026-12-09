@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use blueprint_domain::power::{
     parse_bat_args, parse_epp_args, parse_vram_args, BatAction, EppAction, IdlePolicy,
-    ThermalProfile, VramAction, BAT_HELP, EPP_HELP, VRAM_HELP,
+    StandbyAction, ThermalProfile, VramAction, BAT_HELP, EPP_HELP, VRAM_HELP,
 };
 use blueprint_domain::{AdapterMode, DomainError, DomainId, DomainResult, DomainStatus};
 use blueprint_ports::{CommandInvocation, CommandOutput, DomainAdapter, PowerPort};
@@ -26,8 +26,27 @@ impl NativePowerAdapter {
                     self.hw.run_idle_daemon()?;
                     return Ok(CommandOutput::ok(""));
                 }
+                BatAction::Standby(act) => {
+                    let enabled = match act {
+                        StandbyAction::Status => self.hw.standby_status()?,
+                        StandbyAction::On => self.hw.set_standby(true)?,
+                        StandbyAction::Off => self.hw.set_standby(false)?,
+                        StandbyAction::Toggle => {
+                            let cur = self.hw.standby_status()?;
+                            self.hw.set_standby(!cur)?
+                        }
+                    };
+                    if enabled {
+                        out.push_str(
+                            "ALWAYS_STANDBY=ON (cegah tidur & lid-sleep; layar OLED tetap mati otomatis)\n",
+                        );
+                    } else {
+                        out.push_str("ALWAYS_STANDBY=OFF (tidur otomatis normal)\n");
+                    }
+                }
                 BatAction::Status => {
                     let st = self.hw.battery_status()?;
+                    let standby = self.hw.standby_status().unwrap_or(false);
                     out.push_str(&format!("BATTERY={}%\n", st.capacity_percent));
                     out.push_str(&format!("STATE={}\n", st.state));
                     out.push_str(&format!("CHARGE_LIMIT={}%\n", st.charge_limit_percent));
@@ -36,6 +55,10 @@ impl NativePowerAdapter {
                     }
                     out.push_str(&format!("DISPLAY_OFF={}min\n", st.idle.off_minutes));
                     out.push_str(&format!("SUSPEND_IDLE={}min\n", st.idle.suspend_minutes));
+                    out.push_str(&format!(
+                        "ALWAYS_STANDBY={}\n",
+                        if standby { "ON" } else { "OFF" }
+                    ));
                 }
                 BatAction::SetChargeLimit(limit) => {
                     let actual = self.hw.set_charge_limit(limit)?;
