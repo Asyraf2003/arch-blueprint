@@ -1,8 +1,24 @@
 use std::env;
+use std::ffi::{c_char, c_int, c_ulong, c_void, CString};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+
+#[repr(C)]
+struct IdlePollFd {
+    fd: c_int,
+    events: i16,
+    revents: i16,
+}
+
+extern "C" {
+    fn inotify_init1(flags: c_int) -> c_int;
+    fn inotify_add_watch(fd: c_int, pathname: *const c_char, mask: u32) -> c_int;
+    fn poll(fds: *mut IdlePollFd, nfds: c_ulong, timeout: c_int) -> c_int;
+    fn read(fd: c_int, buf: *mut c_void, count: usize) -> isize;
+    fn close(fd: c_int) -> c_int;
+}
 
 use blueprint_domain::power::{
     validate_uma_options, EppLevel, IdlePolicy, ThermalProfile, VramPreset,
@@ -264,20 +280,19 @@ impl PowerPort for NativePowerHardware {
             let spawn_swayidle = |p: IdlePolicy| -> Option<std::process::Child> {
                 let off_secs = (p.off_minutes.max(1) * 60).to_string();
                 let suspend_secs = (p.suspend_minutes.max(1) * 60).to_string();
-                let mut args = vec![
-                    "-w".to_string(),
-                    "timeout".to_string(),
-                    off_secs,
-                    "wlopm --off '*'".to_string(),
-                    "resume".to_string(),
-                    "wlopm --on '*'".to_string(),
-                    "timeout".to_string(),
-                    suspend_secs,
-                    "systemctl suspend".to_string(),
+                let args = [
+                    "-w",
+                    "timeout",
+                    &off_secs,
+                    "wlopm --off '*'",
+                    "resume",
+                    "wlopm --on '*'",
+                    "timeout",
+                    &suspend_secs,
+                    "systemctl suspend",
                 ];
-                let _ = &mut args;
                 Command::new("swayidle")
-                    .args(&args)
+                    .args(args)
                     .stdin(Stdio::null())
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
@@ -285,12 +300,56 @@ impl PowerPort for NativePowerHardware {
                     .ok()
             };
             let mut child = spawn_swayidle(policy);
+
+            // Event-driven inotify on ~/.config/arch-blueprint -> 0 idle wakeups/sec.
+            let conf_dir = Self::idle_conf_path()
+                .ok()
+                .and_then(|p| p.parent().map(Path::to_path_buf));
+            let inotify_fd = conf_dir.and_then(|dir| {
+                let _ = fs::create_dir_all(&dir);
+                let cdir = CString::new(dir.to_string_lossy().as_bytes()).ok()?;
+                // IN_NONBLOCK (0x800) | IN_CLOEXEC (0x80000)
+                let fd = unsafe { inotify_init1(0x0008_0800) };
+                if fd < 0 {
+                    return None;
+                }
+                // IN_CLOSE_WRITE (0x08) | IN_MOVED_TO (0x80) | IN_CREATE (0x100)
+                let wd = unsafe { inotify_add_watch(fd, cdir.as_ptr(), 0x0188) };
+                if wd < 0 {
+                    unsafe {
+                        close(fd);
+                    }
+                    return None;
+                }
+                Some(fd)
+            });
+
             loop {
-                std::thread::sleep(std::time::Duration::from_secs(5));
+                if let Some(fd) = inotify_fd {
+                    let mut pfd = IdlePollFd {
+                        fd,
+                        events: 0x0001, // POLLIN
+                        revents: 0,
+                    };
+                    // Sleep indefinitely (0 wakeups/sec) unless config changes; 60s safety check for session exit.
+                    let rc = unsafe { poll(&mut pfd, 1, 60_000) };
+                    if rc > 0 && (pfd.revents & 0x0001) != 0 {
+                        let mut buf = [0u8; 512];
+                        while unsafe { read(fd, buf.as_mut_ptr().cast::<c_void>(), buf.len()) } > 0 {}
+                    }
+                } else {
+                    std::thread::sleep(std::time::Duration::from_secs(30));
+                }
+
                 if !super::wayland::is_wayland_active() {
                     if let Some(mut c) = child.take() {
                         let _ = c.kill();
                         let _ = c.wait();
+                    }
+                    if let Some(fd) = inotify_fd {
+                        unsafe {
+                            close(fd);
+                        }
                     }
                     return Ok(());
                 }

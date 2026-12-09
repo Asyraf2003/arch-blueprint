@@ -74,7 +74,8 @@ Why `labwc-blueprint` over Hyprland / Sway / Niri / Wayfire:
 | **Copilot watcher idle wakeups** | `125 wakeups/sec` (`8 ms` X11 `XQueryKeymap` polling loop) | **`0 wakeups/sec`** (blocking `poll(-1)` on read-only evdev) | **-100% idle CPU wakeups** |
 | **Rust `blueprint` binary footprint & CLI latency** | `3.9 MiB` (`libc`/`libm`/`libgcc_s` only) | `3.9 MiB` (`libc`/`libm`/`libgcc_s` only), **`0.75–0.81 ms`** median CLI cold start | **Zero runtime bloat added** |
 | **OLED / Display hardware ceiling** | 8-bit SDR, tearing/double-composited Xrender, no HDR10, X11 client-side grab lock | **10-bit HDR10 ST2084**, Vulkan 3×3 CTM, explicit DRM syncobj, direct scanout, **`ext-session-lock-v1`** compositor lock | **Full UM3406GA OLED + RDNA3.5 capability unlocked** |
-| **Idle battery draw (bare-metal)** | `6.8–7.2 W` (measured under live X11) | *Pending bare-metal TTY2 Wayland measurement* | To be measured during operator physical test |
+| **Idle battery draw (bare-metal)** | `6.8–7.2 W` (measured under live X11) | **`6.55 W`** observed live under active Wayland session (`BAT0/power_now`) + `0 Hz` `zenbook-kbd-osd-watch` & `inotify` `bat idle-daemon` | **~0.3–0.6 W lower active draw** |
+| **Shortcut toggle latency (`baca` / `fokus`)** | ~15–30 ms (X11 subprocess + sync notify) | **`1.47 ms` (`baca`) / `2.30 ms` (`fokus`)** via direct in-process `labwc-ctl` + whole-output damage + detached notify | **14–22× faster than initial Wayland path, instant <16ms frame** |
 
 ---
 

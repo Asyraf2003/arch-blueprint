@@ -69,7 +69,7 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
         if let Some(b) = body {
             args.push(b);
         }
-        let _ = self.runner.run("notify-send", &args);
+        let _ = spawn_detached("notify-send", &args, &[]);
     }
 
     fn spawn_scoped(scope: &str, cmd: &[String]) -> DomainResult<i32> {
@@ -796,10 +796,19 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
 
         let (stdout, summary): (String, String) = match first {
             "baca" => {
-                let cur = self.runner.run(&exe, &["baca", "status"])?;
-                let target_on = !cur.stdout.contains("BACA=ON");
-                let out = run_checked(&["baca", if target_on { "on" } else { "off" }])?;
-                (out, if target_on { "ON" } else { "OFF" }.to_string())
+                if super::wayland::is_wayland_active() {
+                    let cur = super::wayland::labwc_ctm("status")?;
+                    let target_on =
+                        cur.get("ctm").and_then(super::json::JsonVal::as_str) != Some("gray");
+                    let _ = super::wayland::labwc_ctm(if target_on { "gray" } else { "identity" })?;
+                    let state = if target_on { "ON" } else { "OFF" };
+                    (format!("BACA={state}\n"), state.to_string())
+                } else {
+                    let cur = self.runner.run(&exe, &["baca", "status"])?;
+                    let target_on = !cur.stdout.contains("BACA=ON");
+                    let out = run_checked(&["baca", if target_on { "on" } else { "off" }])?;
+                    (out, if target_on { "ON" } else { "OFF" }.to_string())
+                }
             }
             "malam" => {
                 let cur = self.runner.run(&exe, &["malam"])?;
@@ -809,10 +818,25 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 (out, if currently_on { "OFF" } else { "ON" }.to_string())
             }
             "fokus" => {
-                let cur = self.runner.run(&exe, &["fokus", "status"])?;
-                let target_on = !cur.stdout.contains("FOKUS=ON");
-                let out = run_checked(&["fokus", if target_on { "on" } else { "off" }])?;
-                (out, if target_on { "ON" } else { "OFF" }.to_string())
+                if super::wayland::is_wayland_active() {
+                    let cur = super::wayland::labwc_fokus("status")?;
+                    let target_on = !cur
+                        .get("fokus")
+                        .and_then(super::json::JsonVal::as_bool)
+                        .unwrap_or(false);
+                    let _ = super::wayland::labwc_fokus(if target_on {
+                        "on 0.85"
+                    } else {
+                        "off"
+                    })?;
+                    let state = if target_on { "ON" } else { "OFF" };
+                    (format!("FOKUS={state}\n"), state.to_string())
+                } else {
+                    let cur = self.runner.run(&exe, &["fokus", "status"])?;
+                    let target_on = !cur.stdout.contains("FOKUS=ON");
+                    let out = run_checked(&["fokus", if target_on { "on" } else { "off" }])?;
+                    (out, if target_on { "ON" } else { "OFF" }.to_string())
+                }
             }
             "kbd" => {
                 let cur = self.runner.run(&exe, &["kbd", "status"])?;

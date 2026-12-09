@@ -31,8 +31,18 @@ struct XEvent {
     _pad: [isize; 24],
 }
 
+#[repr(C)]
+struct SysfsPollFd {
+    fd: c_int,
+    events: i16,
+    revents: i16,
+}
+
 extern "C" {
     fn flock(fd: c_int, operation: c_int) -> c_int;
+    fn open(pathname: *const c_char, flags: c_int, ...) -> c_int;
+    fn pread(fd: c_int, buf: *mut c_void, count: usize, offset: i64) -> isize;
+    fn poll(fds: *mut SysfsPollFd, nfds: c_ulong, timeout: c_int) -> c_int;
 }
 
 /// RAII non-blocking advisory file lock guard.
@@ -708,7 +718,52 @@ pub fn run_kbd_osd_watch(args: &[String]) -> DomainResult<String> {
         .map_err(|e| DomainError::Io(format!("unreadable keyboard LED {led_path}: {e}")))?
         .trim()
         .to_string();
-    let exe = env::current_exe().unwrap_or_else(|_| PathBuf::from("blueprint"));
+    let exe = super::posix::stable_blueprint_exe();
+
+    // Event-driven POLLPRI on `brightness_hw_changed` -> 0 wakeups/sec at idle.
+    let hw_changed_path = Path::new(&led_path)
+        .parent()
+        .map(|p| p.join("brightness_hw_changed"));
+    let hw_fd = hw_changed_path
+        .as_ref()
+        .and_then(|p| CString::new(p.to_string_lossy().as_bytes()).ok())
+        .map(|c| unsafe { open(c.as_ptr(), 0x0800) }) // O_RDONLY | O_NONBLOCK
+        .filter(|&fd| fd >= 0);
+
+    if let Some(fd) = hw_fd {
+        let mut drain = [0u8; 32];
+        unsafe {
+            let _ = pread(fd, drain.as_mut_ptr().cast::<c_void>(), drain.len(), 0);
+        }
+        loop {
+            let mut pfd = SysfsPollFd {
+                fd,
+                events: 0x0002 | 0x0008, // POLLPRI | POLLERR
+                revents: 0,
+            };
+            let rc = unsafe { poll(&mut pfd, 1, -1) };
+            if rc <= 0 {
+                continue;
+            }
+            let n = unsafe { pread(fd, drain.as_mut_ptr().cast::<c_void>(), drain.len(), 0) };
+            let current = if n > 0 {
+                String::from_utf8_lossy(&drain[..n as usize]).trim().to_string()
+            } else {
+                fs::read_to_string(&led_path)
+                    .map(|s| s.trim().to_string())
+                    .unwrap_or_default()
+            };
+            if matches!(current.as_str(), "0" | "1" | "2" | "3") && current != previous {
+                previous = current;
+                let _ = Command::new(&exe)
+                    .args(["zenbook-osd", "keyboard", "status"])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+            }
+        }
+    }
 
     loop {
         thread::sleep(Duration::from_millis(100));
@@ -996,6 +1051,7 @@ pub fn materialize_wayland_configs(repo_root: &Path) -> DomainResult<String> {
         ),
         ("flags/chromium-flags.conf", "chromium-flags.conf", 0o644),
         ("flags/brave-flags.conf", "brave-flags.conf", 0o644),
+        ("mpv/mpv.conf", "mpv/mpv.conf", 0o644),
     ];
 
     for (rel_src, rel_dst, mode) in files {

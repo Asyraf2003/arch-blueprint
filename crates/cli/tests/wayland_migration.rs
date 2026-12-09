@@ -245,6 +245,7 @@ fn wayland_config_materialization_preserves_openbox_and_defaults_to_x11() {
         assert!(cfg.join("xdg-desktop-portal/labwc-portals.conf").is_file());
         assert!(cfg.join("chromium-flags.conf").is_file());
         assert!(cfg.join("brave-flags.conf").is_file());
+        assert!(cfg.join("mpv/mpv.conf").is_file());
 
         let autostart_mode = fs::metadata(cfg.join("labwc/autostart"))
             .unwrap()
