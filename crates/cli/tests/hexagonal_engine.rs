@@ -1412,10 +1412,10 @@ fn headless_x11_guard_parses_systemd_env_and_defers_dunst_activation() {
     assert_eq!(none_disp, None);
     assert_eq!(none_xauth, None);
 
-    // Canonical Openbox autostart must reset/start dunst.service before autostart-shared.
+    // Canonical Labwc autostart must reset/start dunst.service before OLED/daemons.
     let autostart = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../desired/host/zenbook/openbox/autostart"),
+            .join("../../desired/host/zenbook/wayland/labwc/autostart"),
     )
     .unwrap();
     let dunst_pos = autostart
@@ -1424,10 +1424,10 @@ fn headless_x11_guard_parses_systemd_env_and_defers_dunst_activation() {
     let start_pos = autostart
         .find("systemctl --user start dunst.service")
         .expect("autostart starts dunst.service");
-    let shared_pos = autostart
-        .find("/usr/local/libexec/arch-blueprint-openbox-shared")
-        .expect("autostart calls openbox-shared");
-    assert!(dunst_pos < start_pos && start_pos < shared_pos);
+    let oled_pos = autostart
+        .find("\"$HOME/bin/oled\" _session")
+        .expect("autostart starts oled session");
+    assert!(dunst_pos < start_pos && start_pos < oled_pos);
 }
 
 #[test]
@@ -2144,7 +2144,7 @@ fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
         .parent()
         .unwrap()
         .to_path_buf();
-    let rc_xml = std::fs::read_to_string(repo.join("desired/host/zenbook/openbox/rc.xml")).unwrap();
+    let rc_xml = std::fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/rc.xml")).unwrap();
     assert!(
         rc_xml.contains("key=\"W-period\""),
         "W-period must stay in rc.xml so UM3406GA firmware F8 hotkey continues working"
@@ -2415,7 +2415,7 @@ fn altgr_media_shortcuts_helpme_selection_and_smart_prev_work() {
         .parent()
         .unwrap()
         .to_path_buf();
-    let rc_xml = std::fs::read_to_string(repo.join("desired/host/zenbook/openbox/rc.xml")).unwrap();
+    let rc_xml = std::fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/rc.xml")).unwrap();
     let keybinds = parse_openbox_keybinds(&rc_xml);
     let entries = build_shortcuts(&keybinds, true, "/home/asyraf");
 
@@ -2602,7 +2602,7 @@ fn helpme_renders_grouped_sorted_layout_with_super_copilot_in_super() {
         .parent()
         .unwrap()
         .to_path_buf();
-    let rc_xml = std::fs::read_to_string(repo.join("desired/host/zenbook/openbox/rc.xml")).unwrap();
+    let rc_xml = std::fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/rc.xml")).unwrap();
     let keybinds = parse_openbox_keybinds(&rc_xml);
     let entries = build_shortcuts(&keybinds, true, "/home/asyraf");
 
