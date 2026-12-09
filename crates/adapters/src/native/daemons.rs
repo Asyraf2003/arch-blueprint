@@ -965,42 +965,6 @@ pub fn run_wayland_session_start() -> DomainResult<i32> {
     Ok(status.code().unwrap_or(0))
 }
 
-/// Safe `startx` compatibility launcher: preserves X11/Openbox as default until operator approves cutover.
-/// Supports `startx --wayland`, `startx --x11 [args...]`, and `startx --backend`.
-pub fn run_startx_compat(args: &[String]) -> DomainResult<i32> {
-    use std::os::unix::process::CommandExt;
-    match args.first().map(String::as_str) {
-        Some("-h" | "--help") => {
-            println!(
-                "startx [--wayland | --x11 | --backend] [xinit args...]\n\
-                 Entry point grafis kompatibel Arch-Blueprint (default mengikuti ~/.config/arch-blueprint/session-backend, bawaan: x11).\n\
-                   startx              Jalankan backend default (saat ini: {})\n\
-                   startx --wayland    Uji / jalankan sesi Wayland (Labwc Vulkan) langsung dari TTY\n\
-                   startx --x11        Paksa sesi X11/Openbox (/usr/bin/startx)\n\
-                   startx --backend    Tampilkan backend default aktif\n",
-                super::wayland::read_configured_backend()
-            );
-            return Ok(0);
-        }
-        Some("--backend") => {
-            println!("{}", super::wayland::read_configured_backend());
-            return Ok(0);
-        }
-        Some("--wayland") => return run_wayland_session_start(),
-        Some("--x11") => {
-            let err = Command::new("/usr/bin/startx").args(&args[1..]).exec();
-            return Err(DomainError::Io(format!("exec /usr/bin/startx failed: {err}")));
-        }
-        _ => {}
-    }
-
-    if super::wayland::read_configured_backend() == "wayland" && args.is_empty() {
-        return run_wayland_session_start();
-    }
-    let err = Command::new("/usr/bin/startx").args(args).exec();
-    Err(DomainError::Io(format!("exec /usr/bin/startx failed: {err}")))
-}
-
 fn copy_managed_file(src: &Path, dst: &Path, mode: u32) -> DomainResult<()> {
     use std::os::unix::fs::PermissionsExt;
     if let Some(parent) = dst.parent() {
@@ -1058,7 +1022,7 @@ pub fn materialize_wayland_configs(repo_root: &Path) -> DomainResult<String> {
         copy_managed_file(&src_base.join(rel_src), &cfg.join(rel_dst), *mode)?;
     }
     Ok(format!(
-        "WAYLAND_CONFIGS=APPLIED ({} files -> {})\nX11_OPENBOX_CONFIGS=UNTOUCHED\nDEFAULT_BACKEND={}\n",
+        "WAYLAND_CONFIGS=APPLIED ({} files -> {})\nDEFAULT_BACKEND={}\n",
         files.len(),
         cfg.display(),
         super::wayland::read_configured_backend()
@@ -1068,30 +1032,25 @@ pub fn materialize_wayland_configs(repo_root: &Path) -> DomainResult<String> {
 pub fn run_session_command(args: &[String], repo_root: Option<&Path>) -> DomainResult<String> {
     match args.first().map(String::as_str) {
         Some("-h" | "--help" | "help") => Ok(
-            "blueprint session [status | backend <x11|wayland> | apply-configs | doctor]\n\
-             Kelola backend sesi grafis (X11/Openbox & Wayland/Labwc Vulkan) secara aman.\n\
-               status                   Status sesi aktif, backend default, dan kapabilitas hardware\n\
-               backend <x11|wayland>    Atur backend default untuk `startx` (bawaan: x11)\n\
-               apply-configs            Materialisasi konfigurasi Wayland/Labwc/XKB/Portal side-by-side\n\
-               doctor                   Verifikasi paket Wayland, XKB, IPC, dan fallback X11\n"
+            "blueprint session [status | backend <wayland> | apply-configs | doctor]\n\
+             Kelola sesi grafis Wayland (Labwc Vulkan) dengan launcher `start`.\n\
+               status                   Status sesi aktif dan kapabilitas hardware\n\
+               backend <wayland>        Atur/cek backend sesi aktif (bawaan: wayland)\n\
+               apply-configs            Materialisasi konfigurasi Wayland/Labwc/XKB/Portal\n\
+               doctor                   Verifikasi paket Wayland, XKB, IPC, dan launcher `start`\n"
                 .into(),
         ),
         None | Some("status") => {
             let configured = super::wayland::read_configured_backend();
             let active = if super::wayland::is_wayland_active() {
                 "wayland (labwc-blueprint)"
-            } else if env::var("DISPLAY")
-                .map(|d| d.starts_with(':'))
-                .unwrap_or(false)
-            {
-                "x11 (openbox)"
             } else {
                 "tty (headless)"
             };
             let mut out = format!(
                 "SESSION_ACTIVE     : {active}\n\
                  SESSION_DEFAULT    : {configured}\n\
-                 STARTX_FALLBACK    : /usr/bin/startx (x11 intact)\n"
+                 SESSION_LAUNCHER   : start (labwc-blueprint)\n"
             );
             if super::wayland::is_wayland_active() {
                 if let Ok(ping) = super::wayland::labwc_ctl_json("ping") {
@@ -1161,8 +1120,7 @@ pub fn run_session_command(args: &[String], repo_root: Option<&Path>) -> DomainR
                 "wlopm",
                 "swayidle",
                 "Xwayland",
-                "openbox",
-                "startx",
+                "start",
             ] {
                 let ok = which(bin);
                 checks.push((bin, ok, if ok { "OK".into() } else { "MISSING".into() }));
@@ -1197,12 +1155,6 @@ pub fn run_session_command(args: &[String], repo_root: Option<&Path>) -> DomainR
                 "xkb-zenbook",
                 xkb_sym,
                 if xkb_sym { "MATERIALIZED".into() } else { "NOT_APPLIED".into() },
-            ));
-            let openbox_rc = home.join(".config/openbox/rc.xml").is_file();
-            checks.push((
-                "x11-openbox-fallback",
-                openbox_rc,
-                if openbox_rc { "INTACT".into() } else { "MISSING".into() },
             ));
 
             let mut out = String::new();
