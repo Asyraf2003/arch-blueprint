@@ -10,8 +10,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use blueprint_domain::display::{
-    kbd_target_level, next_wp_cycle, parse_xrandr_query, redshift_config, KbdAction, LayarMode,
-    MalamAction, OledAction, RandrOutput, ToggleAction, WpAction, CTM_GRAY, CTM_IDENTITY,
+    gammastep_config, kbd_target_level, next_wp_cycle, parse_xrandr_query, redshift_config,
+    KbdAction, LayarMode, MalamAction, OledAction, RandrGeometry, RandrOutput, ToggleAction,
+    WpAction, CTM_GRAY, CTM_IDENTITY,
 };
 use blueprint_domain::sync::escape_json_string;
 use blueprint_domain::{DomainError, DomainResult};
@@ -123,8 +124,30 @@ impl Drop for KbdHardwareEvents {
     }
 }
 
+/// Keyboard activity monitor for 30s typing-idle timeout (Wayland evdev or X11 XI2).
+enum KbdActivityMonitor {
+    Wayland(super::wayland::EvdevKeyboardWatcher),
+    X11(X11KbdActivityMonitor),
+}
+
+impl KbdActivityMonitor {
+    fn open() -> DomainResult<Self> {
+        if super::wayland::is_wayland_active() {
+            return Ok(Self::Wayland(super::wayland::EvdevKeyboardWatcher::open()?));
+        }
+        Ok(Self::X11(X11KbdActivityMonitor::open()?))
+    }
+
+    fn idle_secs(&mut self) -> f64 {
+        match self {
+            Self::Wayland(w) => w.idle_secs(),
+            Self::X11(x) => x.idle_secs(),
+        }
+    }
+}
+
 /// XI2 raw-key header monitor for 30s keyboard-idle detection (never fetches keycodes or text).
-struct KbdActivityMonitor {
+struct X11KbdActivityMonitor {
     dpy: *mut c_void,
     opcode: c_int,
     last_key: Instant,
@@ -135,7 +158,7 @@ struct KbdActivityMonitor {
     _x11: DlLib,
 }
 
-impl KbdActivityMonitor {
+impl X11KbdActivityMonitor {
     fn open() -> DomainResult<Self> {
         let x11 = DlLib::open("libX11.so.6")?;
         let xi = DlLib::open("libXi.so.6")?;
@@ -230,7 +253,7 @@ impl KbdActivityMonitor {
     }
 }
 
-impl Drop for KbdActivityMonitor {
+impl Drop for X11KbdActivityMonitor {
     fn drop(&mut self) {
         if !self.dpy.is_null() {
             unsafe {
@@ -317,6 +340,77 @@ fn kbd_trigger_idle() -> bool {
     fs::read_to_string(Path::new(KBD_LED_DIR).join("trigger"))
         .map(|s| s.contains("[none]"))
         .unwrap_or(true)
+}
+
+pub fn parse_wlr_randr_json(raw: &str) -> Vec<RandrOutput> {
+    let Some(JsonVal::Arr(arr)) = JsonParser::parse(raw) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for item in arr {
+        let Some(name) = item.get("name").and_then(JsonVal::as_str) else {
+            continue;
+        };
+        let enabled = item
+            .get("enabled")
+            .and_then(JsonVal::as_bool)
+            .unwrap_or(false);
+        let pos_x = item
+            .get("position")
+            .and_then(|p| p.get("x"))
+            .and_then(JsonVal::as_i64)
+            .unwrap_or(0) as i32;
+        let pos_y = item
+            .get("position")
+            .and_then(|p| p.get("y"))
+            .and_then(JsonVal::as_i64)
+            .unwrap_or(0) as i32;
+
+        let mut current_mode = None;
+        let mut preferred_mode = None;
+        let mut cur_dims: Option<(u32, u32)> = None;
+
+        if let Some(modes) = item.get("modes").and_then(JsonVal::as_arr) {
+            for m in modes {
+                let w = m.get("width").and_then(JsonVal::as_i64).unwrap_or(0) as u32;
+                let h = m.get("height").and_then(JsonVal::as_i64).unwrap_or(0) as u32;
+                if w == 0 || h == 0 {
+                    continue;
+                }
+                let mode_str = format!("{w}x{h}");
+                if m.get("current").and_then(JsonVal::as_bool) == Some(true) {
+                    current_mode = Some(mode_str.clone());
+                    cur_dims = Some((w, h));
+                }
+                if m.get("preferred").and_then(JsonVal::as_bool) == Some(true)
+                    && preferred_mode.is_none()
+                {
+                    preferred_mode = Some(mode_str);
+                }
+            }
+        }
+
+        let geometry = if enabled {
+            cur_dims.map(|(width, height)| RandrGeometry {
+                width,
+                height,
+                x: pos_x,
+                y: pos_y,
+            })
+        } else {
+            None
+        };
+
+        out.push(RandrOutput {
+            name: name.to_string(),
+            connected: true,
+            primary: name.starts_with("eDP") && enabled,
+            geometry,
+            current_mode: if enabled { current_mode } else { None },
+            preferred_mode,
+        });
+    }
+    out
 }
 
 pub struct NativeDisplayHardware<R: CommandRunner, F: FileSystem> {
@@ -505,7 +599,12 @@ impl<R: CommandRunner, F: FileSystem> NativeDisplayHardware<R, F> {
             .and_then(JsonVal::as_str)
             .unwrap_or("")
             .to_string();
-        let display = Self::display_var()?;
+        let is_wayland = super::wayland::is_wayland_active();
+        let display = if is_wayland {
+            super::wayland::wayland_display_var()?
+        } else {
+            Self::display_var()?
+        };
         let pid = std::process::id();
         let start = read_proc_identity(pid as i32)
             .map(|p| p.start_time)
@@ -550,7 +649,13 @@ impl<R: CommandRunner, F: FileSystem> NativeDisplayHardware<R, F> {
 
         let loop_res: DomainResult<()> = (|| {
             while !KBD_STOP.load(Ordering::SeqCst) {
-                let cur_sess = x11_server_identity(&display).ok().map(|(s, _, _)| s);
+                let cur_sess = if is_wayland {
+                    super::wayland::wayland_session_identity()
+                        .ok()
+                        .map(|(s, _, _)| s)
+                } else {
+                    x11_server_identity(&display).ok().map(|(s, _, _)| s)
+                };
                 if cur_sess.as_deref() != Some(session_id.as_str()) {
                     let _ = save_kbd_record(
                         root,
@@ -563,7 +668,11 @@ impl<R: CommandRunner, F: FileSystem> NativeDisplayHardware<R, F> {
                             lux: None,
                             level: Some(last),
                             typing_idle: false,
-                            reason: Some("Sesi X11 berubah; LED tidak ditimpa."),
+                            reason: Some(if is_wayland {
+                                "Sesi Wayland berubah; LED tidak ditimpa."
+                            } else {
+                                "Sesi X11 berubah; LED tidak ditimpa."
+                            }),
                         },
                     );
                     return Ok(());
@@ -706,6 +815,23 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
     }
 
     fn query_randr(&self) -> DomainResult<Vec<RandrOutput>> {
+        if super::wayland::is_wayland_active() {
+            let out = self.runner.run("wlr-randr", &["--json"])?;
+            if !out.success() {
+                return Err(DomainError::CommandFailed {
+                    program: "wlr-randr --json".into(),
+                    code: out.status_code,
+                    stderr: out.stderr,
+                });
+            }
+            let parsed = parse_wlr_randr_json(&out.stdout);
+            if parsed.is_empty() {
+                return Err(DomainError::Unsupported(
+                    "output Wayland (wlr-randr) tidak terbaca.".into(),
+                ));
+            }
+            return Ok(parsed);
+        }
         let out = self.runner.run("xrandr", &["--query"])?;
         if !out.success() {
             return Err(DomainError::CommandFailed {
@@ -729,6 +855,93 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
         panel: &RandrOutput,
         external: Option<&RandrOutput>,
     ) -> DomainResult<()> {
+        if super::wayland::is_wayland_active() {
+            let _ = self.runner.run("pkill", &["-x", "wl-mirror"]);
+            let panel_w = panel
+                .geometry
+                .as_ref()
+                .map(|g| g.width)
+                .or_else(|| {
+                    panel
+                        .preferred_mode
+                        .as_deref()
+                        .and_then(|m| m.split_once('x'))
+                        .and_then(|(w, _)| w.parse::<u32>().ok())
+                })
+                .unwrap_or(1920);
+            let right_pos = format!("{panel_w},0");
+            let mut args: Vec<&str> = Vec::new();
+            match mode {
+                LayarMode::Laptop => {
+                    args.extend(["--output", &panel.name, "--on", "--pos", "0,0"]);
+                    if let Some(ext) = external {
+                        args.extend(["--output", &ext.name, "--off"]);
+                    }
+                }
+                LayarMode::Duplikat => {
+                    let ext = external.ok_or_else(|| {
+                        DomainError::Unsupported(
+                            "tidak ada layar eksternal untuk duplikat.".into(),
+                        )
+                    })?;
+                    args.extend([
+                        "--output",
+                        &panel.name,
+                        "--on",
+                        "--pos",
+                        "0,0",
+                        "--output",
+                        &ext.name,
+                        "--on",
+                        "--pos",
+                        "0,0",
+                    ]);
+                }
+                LayarMode::Perluas => {
+                    let ext = external.ok_or_else(|| {
+                        DomainError::Unsupported("tidak ada layar eksternal untuk perluas.".into())
+                    })?;
+                    args.extend([
+                        "--output",
+                        &panel.name,
+                        "--on",
+                        "--pos",
+                        "0,0",
+                        "--output",
+                        &ext.name,
+                        "--on",
+                        "--pos",
+                        &right_pos,
+                    ]);
+                }
+                LayarMode::Eksternal => {
+                    let ext = external.ok_or_else(|| {
+                        DomainError::Unsupported(
+                            "tidak ada layar eksternal untuk eksternal saja.".into(),
+                        )
+                    })?;
+                    args.extend([
+                        "--output",
+                        &ext.name,
+                        "--on",
+                        "--pos",
+                        "0,0",
+                        "--output",
+                        &panel.name,
+                        "--off",
+                    ]);
+                }
+            }
+            let out = self.runner.run("wlr-randr", &args)?;
+            if !out.success() {
+                return Err(DomainError::CommandFailed {
+                    program: "wlr-randr".into(),
+                    code: out.status_code,
+                    stderr: out.stderr,
+                });
+            }
+            return Ok(());
+        }
         let mut args: Vec<&str> = Vec::new();
         match mode {
             LayarMode::Laptop => {
@@ -796,8 +1009,16 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
     }
 
     fn run_wp(&self, action: WpAction) -> DomainResult<String> {
-        let display = Self::display_var()?;
-        let (server, _, _) = x11_server_identity(&display)?;
+        let is_wayland = super::wayland::is_wayland_active();
+        let (display, server) = if is_wayland {
+            let wd = super::wayland::wayland_display_var()?;
+            let (sess, _, _) = super::wayland::wayland_session_identity()?;
+            (wd, sess)
+        } else {
+            let d = Self::display_var()?;
+            let (s, _, _) = x11_server_identity(&d)?;
+            (d, s)
+        };
         let home = self
             .fs
             .home_dir()
@@ -828,6 +1049,44 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
             WpAction::Off => ("black.ppm", "--bg-fill", "OFF", "OFF"),
             _ => return Err(DomainError::InvalidArgument("wp: invalid mode".into())),
         };
+
+        if is_wayland {
+            let pid_path = state_root.join("swaybg.pid");
+            let old_pid = fs::read_to_string(&pid_path)
+                .ok()
+                .and_then(|s| s.trim().parse::<i32>().ok());
+            let mut args: Vec<String> = vec!["-c".into(), "#000000".into()];
+            if resolved != WpAction::Off {
+                let image = media.join(file);
+                if !image.is_file() {
+                    return Err(DomainError::NotFound(format!(
+                        "media tidak tersedia: {}",
+                        image.display()
+                    )));
+                }
+                args.push("-m".into());
+                args.push("fit".into());
+                args.push("-i".into());
+                args.push(image.to_string_lossy().into_owned());
+            }
+            let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+            let new_pid = spawn_detached("swaybg", &arg_refs, &[])? as i32;
+            // Let the new swaybg surface commit before terminating the old instance (flicker-free).
+            thread::sleep(Duration::from_millis(120));
+            if let Some(prev) = old_pid {
+                if prev != new_pid {
+                    let _ = send_sigterm(prev);
+                }
+            }
+            self.fs.write_string(&pid_path, &format!("{new_pid}\n"))?;
+            let token = format!("swaybg:{new_pid}");
+            let last_line = format!("1\t{receipt_mode}\t{display}\t{server}\t{token}\n");
+            let choice_line = format!("1\t{label}\t{display}\t{server}\t{token}\n");
+            self.fs.write_string(&state_root.join("choice.tsv"), &choice_line)?;
+            self.fs.write_string(&state_root.join("last.tsv"), &last_line)?;
+            return Ok(format!("WALLPAPER={label}\n"));
+        }
+
         let image = media.join(file);
         if !image.is_file() {
             return Err(DomainError::NotFound(format!(
@@ -876,10 +1135,25 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                         "jalankan oled off sebelum menguji.".into(),
                     ));
                 }
-                let _ = Self::display_var()?;
-                let _ = self
-                    .runner
-                    .run("systemctl", &["--user", "import-environment", "DISPLAY", "XAUTHORITY"]);
+                if super::wayland::is_wayland_active() {
+                    let _ = super::wayland::wayland_display_var()?;
+                    let _ = self.runner.run(
+                        "systemctl",
+                        &[
+                            "--user",
+                            "import-environment",
+                            "WAYLAND_DISPLAY",
+                            "XDG_SESSION_TYPE",
+                            "DISPLAY",
+                            "XAUTHORITY",
+                        ],
+                    );
+                } else {
+                    let _ = Self::display_var()?;
+                    let _ = self
+                        .runner
+                        .run("systemctl", &["--user", "import-environment", "DISPLAY", "XAUTHORITY"]);
+                }
                 let _ = self.runner.run("systemctl", &["--user", "daemon-reload"]);
                 let out = self
                     .runner
@@ -895,10 +1169,26 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                 Ok("OLED_NATIVE_API=PASS; OLED_SHIFT=OFF; uji visual masih perlu diperiksa.\n".into())
             }
             OledAction::On | OledAction::Session => {
-                let _ = Self::display_var()?;
-                let _ = self
-                    .runner
-                    .run("systemctl", &["--user", "import-environment", "DISPLAY", "XAUTHORITY"]);
+                let is_wl = super::wayland::is_wayland_active();
+                if is_wl {
+                    let _ = super::wayland::wayland_display_var()?;
+                    let _ = self.runner.run(
+                        "systemctl",
+                        &[
+                            "--user",
+                            "import-environment",
+                            "WAYLAND_DISPLAY",
+                            "XDG_SESSION_TYPE",
+                            "DISPLAY",
+                            "XAUTHORITY",
+                        ],
+                    );
+                } else {
+                    let _ = Self::display_var()?;
+                    let _ = self
+                        .runner
+                        .run("systemctl", &["--user", "import-environment", "DISPLAY", "XAUTHORITY"]);
+                }
                 let _ = self.runner.run("systemctl", &["--user", "daemon-reload"]);
                 if action == OledAction::Session {
                     let active = self
@@ -932,14 +1222,25 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                         stderr: start.stderr,
                     });
                 }
-                Ok("OLED_SHIFT=ACTIVE; INTERVAL=60s; RADIUS=1px; BACKEND=PICOM_XRENDER\n".into())
+                let backend = if is_wl { "LABWC_NATIVE" } else { "PICOM_XRENDER" };
+                Ok(format!(
+                    "OLED_SHIFT=ACTIVE; INTERVAL=60s; RADIUS=1px; BACKEND={backend}\n"
+                ))
             }
         }
     }
 
     fn run_malam(&self, action: MalamAction) -> DomainResult<String> {
-        let display = Self::display_var()?;
-        let (session_id, _, _) = x11_server_identity(&display)?;
+        let is_wayland = super::wayland::is_wayland_active();
+        let (display, session_id) = if is_wayland {
+            let wd = super::wayland::wayland_display_var()?;
+            let (sess, _, _) = super::wayland::wayland_session_identity()?;
+            (format!("wl:{wd}"), sess)
+        } else {
+            let d = Self::display_var()?;
+            let (s, _, _) = x11_server_identity(&d)?;
+            (d, s)
+        };
         let key = &sha256_hex(display.trim_end_matches(".0").as_bytes())[..12];
         let root = Self::runtime_dir()?
             .join("arch-blueprint")
@@ -1022,16 +1323,29 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                 }
                 fs::create_dir_all(&root)
                     .map_err(|e| DomainError::Io(format!("mkdir malam: {e}")))?;
-                let cfg_path = root.join("redshift.conf");
-                self.fs.write_string(&cfg_path, &redshift_config(mode))?;
-                let child = Command::new("redshift")
-                    .args(["-v", "-r", "-m", "randr", "-c"])
-                    .arg(&cfg_path)
-                    .stdin(Stdio::null())
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .spawn()
-                    .map_err(|e| DomainError::Io(format!("spawn redshift: {e}")))?;
+                let child = if is_wayland {
+                    let cfg_path = root.join("gammastep.conf");
+                    self.fs.write_string(&cfg_path, &gammastep_config(mode))?;
+                    Command::new("gammastep")
+                        .args(["-v", "-r", "-m", "wayland", "-c"])
+                        .arg(&cfg_path)
+                        .stdin(Stdio::null())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .spawn()
+                        .map_err(|e| DomainError::Io(format!("spawn gammastep: {e}")))?
+                } else {
+                    let cfg_path = root.join("redshift.conf");
+                    self.fs.write_string(&cfg_path, &redshift_config(mode))?;
+                    Command::new("redshift")
+                        .args(["-v", "-r", "-m", "randr", "-c"])
+                        .arg(&cfg_path)
+                        .stdin(Stdio::null())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .spawn()
+                        .map_err(|e| DomainError::Io(format!("spawn redshift: {e}")))?
+                };
                 let pid = child.id() as i32;
                 let start = read_proc_identity(pid)
                     .map(|p| p.start_time)
@@ -1046,6 +1360,34 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
     }
 
     fn run_baca(&self, action: ToggleAction) -> DomainResult<String> {
+        if super::wayland::is_wayland_active() {
+            return match action {
+                ToggleAction::Help => Ok(String::new()),
+                ToggleAction::Status => {
+                    let st = super::wayland::labwc_ctm("status")?;
+                    let is_gray = st.get("ctm").and_then(JsonVal::as_str) == Some("gray");
+                    Ok(if is_gray { "BACA=ON\n" } else { "BACA=OFF\n" }.into())
+                }
+                ToggleAction::On => {
+                    let st = super::wayland::labwc_ctm("gray")?;
+                    if st.get("ctm").and_then(JsonVal::as_str) != Some("gray") {
+                        return Err(DomainError::Unsupported(
+                            "readback CTM Wayland baca on tidak cocok.".into(),
+                        ));
+                    }
+                    Ok("BACA=ON\n".into())
+                }
+                ToggleAction::Off => {
+                    let st = super::wayland::labwc_ctm("identity")?;
+                    if st.get("ctm").and_then(JsonVal::as_str) != Some("identity") {
+                        return Err(DomainError::Unsupported(
+                            "readback CTM Wayland baca off tidak cocok.".into(),
+                        ));
+                    }
+                    Ok("BACA=OFF\n".into())
+                }
+            };
+        }
         let _ = Self::display_var()?;
         let xid = self.parse_edp1_xid()?;
         match action {
@@ -1080,6 +1422,24 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
     }
 
     fn run_fokus(&self, action: ToggleAction) -> DomainResult<String> {
+        if super::wayland::is_wayland_active() {
+            return match action {
+                ToggleAction::Help => Ok(String::new()),
+                ToggleAction::Status => {
+                    let st = super::wayland::labwc_fokus("status")?;
+                    let active = st.get("fokus").and_then(JsonVal::as_bool).unwrap_or(false);
+                    Ok(if active { "FOKUS=ON\n" } else { "FOKUS=OFF\n" }.into())
+                }
+                ToggleAction::On => {
+                    let _ = super::wayland::labwc_fokus("on 0.85")?;
+                    Ok("FOKUS=ON\n".into())
+                }
+                ToggleAction::Off => {
+                    let _ = super::wayland::labwc_fokus("off")?;
+                    Ok("FOKUS=OFF\n".into())
+                }
+            };
+        }
         let display = Self::display_var()?;
         let (session_id, _, _) = x11_server_identity(&display)?;
         let key = &sha256_hex(display.trim_end_matches(".0").as_bytes())[..12];
@@ -1233,8 +1593,14 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                 ))
             }
             KbdAction::On => {
-                let display = Self::display_var()?;
-                let (session_id, _, _) = x11_server_identity(&display)?;
+                let session_id = if super::wayland::is_wayland_active() {
+                    let (sess, _, _) = super::wayland::wayland_session_identity()?;
+                    sess
+                } else {
+                    let display = Self::display_var()?;
+                    let (sess, _, _) = x11_server_identity(&display)?;
+                    sess
+                };
                 let _ = Self::read_als_lux()?;
                 let _ = Self::read_kbd_level()?;
                 if !kbd_trigger_idle() {
@@ -1318,6 +1684,40 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
 
     fn run_openbox_session(&self) -> DomainResult<i32> {
         super::daemons::run_openbox_session_start()
+    }
+
+    fn run_wayland_session(&self) -> DomainResult<i32> {
+        super::daemons::run_wayland_session_start()
+    }
+
+    fn run_hdr(&self, action: ToggleAction) -> DomainResult<String> {
+        if !super::wayland::is_wayland_active() {
+            return Err(DomainError::Unsupported(
+                "HDR10 OLED hanya didukung di sesi Wayland (Labwc Vulkan).".into(),
+            ));
+        }
+        match action {
+            ToggleAction::Help => Ok(String::new()),
+            ToggleAction::Status => {
+                let st = super::wayland::labwc_hdr("status")?;
+                let enabled = st.get("hdr").and_then(JsonVal::as_bool).unwrap_or(false);
+                let capable = st.get("supported").and_then(JsonVal::as_bool).unwrap_or(false);
+                Ok(format!(
+                    "HDR={}\nHDR_CAPABLE={}\n",
+                    if enabled { "ON" } else { "OFF" },
+                    if capable { "YES" } else { "NO" }
+                ))
+            }
+            ToggleAction::On => {
+                let st = super::wayland::labwc_hdr("on")?;
+                let enabled = st.get("hdr").and_then(JsonVal::as_bool).unwrap_or(false);
+                Ok(format!("HDR={}\n", if enabled { "ON" } else { "OFF" }))
+            }
+            ToggleAction::Off => {
+                let _ = super::wayland::labwc_hdr("off")?;
+                Ok("HDR=OFF\n".into())
+            }
+        }
     }
 
     fn run_oled_shift(&self, args: &[String]) -> DomainResult<String> {
