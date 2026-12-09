@@ -80,7 +80,7 @@ fn helpme_uses_um3406_physical_labels_and_omits_absent_media_keys() {
         .any(|e| e.key == "Copilot + K" && e.label == "Kamera AI"));
     assert!(entries
         .iter()
-        .any(|e| e.key == "F1 (speaker bisu)" && e.label == "Speaker: bisukan / bunyikan"));
+        .any(|e| e.key == "F1" && e.label == "Speaker: bisukan / bunyikan"));
     assert!(
         !entries.iter().any(|e| e.label.contains("Lagu berikutnya")),
         "absent UM3406 media keys must be omitted"
@@ -2589,4 +2589,139 @@ fn altgr_media_shortcuts_helpme_selection_and_smart_prev_work() {
     state.lock().unwrap().status_stdout.clear();
     let out = ai.run_shortcut(&["media-play-pause".into()]).unwrap();
     assert_eq!(out, "MEDIA=NO_PLAYER\n");
+}
+
+#[test]
+fn helpme_renders_grouped_sorted_layout_with_super_copilot_in_super() {
+    use blueprint_domain::helpme::{render_shortcuts, ShortcutGroup};
+    use std::path::PathBuf;
+
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let rc_xml = std::fs::read_to_string(repo.join("desired/host/zenbook/openbox/rc.xml")).unwrap();
+    let keybinds = parse_openbox_keybinds(&rc_xml);
+    let entries = build_shortcuts(&keybinds, true, "/home/asyraf");
+
+    // Super + Copilot belongs in SUPER, while standalone Copilot belongs in COPILOT.
+    assert!(entries.iter().any(|e| {
+        e.group == ShortcutGroup::Super
+            && e.key == "Super + Copilot"
+            && e.label == "Ganti mode PC: AI / Default"
+    }));
+    assert!(!entries
+        .iter()
+        .any(|e| e.group == ShortcutGroup::Copilot && e.key == "Super + Copilot"));
+    assert!(entries.iter().any(|e| {
+        e.group == ShortcutGroup::Copilot
+            && e.key == "Copilot"
+            && e.label == "Pilih aplikasi AI"
+    }));
+
+    let rendered = render_shortcuts(&entries);
+    let expected = "\
+SHORTCUT AKTIF
+
+FUNCTION KEYS (F1–F12)
+  F1                    → Speaker: bisukan / bunyikan
+  F2                    → Volume turun
+  F3                    → Volume naik
+  F4                    → Atur lampu keyboard
+  F5                    → Kecerahan turun
+  F6                    → Kecerahan naik
+  F7                    → Ganti mode layar
+  F8                    → Pemilih emoji
+  F9                    → Mic: matikan/mute
+  F10                   → Mic: nyalakan/unmute
+
+SUPER
+  Super + Enter         → Terminal
+  Super + Space         → Buka aplikasi
+  Super + Copilot       → Ganti mode PC: AI / Default
+  Super + B             → Brave
+  Super + C             → Chromium
+  Super + D             → Tampilkan / sembunyikan desktop
+  Super + F             → File manager
+  Super + H             → Dikte: mulai / berhenti
+  Super + K             → Layar nirkabel
+  Super + N             → Notifikasi terakhir
+  Super + O             → OBS
+  Super + Q             → Matikan PC
+  Super + R             → Restart PC
+  Super + S             → Spotify
+  Super + T             → Telegram
+  Super + U             → Pengaturan aksesibilitas
+  Super + V             → Riwayat clipboard
+  Super + W             → WhatsApp
+  Super + +             → Kaca pembesar
+  Super + 1–4           → Pindah desktop 1–4
+  Super + F1–F4         → Pindah desktop 1–4
+  Super + ←             → Jendela setengah kiri
+  Super + →             → Jendela setengah kanan
+  Super + ↑             → Jendela setengah atas
+  Super + ↓             → Jendela setengah bawah
+
+SUPER + SHIFT
+  Super + Shift + N     → Jeda / lanjutkan notifikasi
+  Super + Shift + Q     → Tidurkan PC
+  Super + Shift + 1–4   → Kirim jendela ke desktop 1–4
+  Super + Shift + ←     → Jendela seperempat kiri bawah
+  Super + Shift + →     → Jendela seperempat kanan bawah
+  Super + Shift + ↑     → Jendela seperempat kanan atas
+  Super + Shift + ↓     → Jendela seperempat kiri atas
+
+SUPER + CTRL
+  Super + Ctrl + O      → Keyboard di layar
+
+COPILOT
+  Copilot               → Pilih aplikasi AI
+  Copilot + A           → Mic AI: saya + lawan bicara
+  Copilot + B           → Bluetooth
+  Copilot + C           → Kamera AI
+  Copilot + F           → Fokus
+  Copilot + G           → Drive Sync
+  Copilot + H           → Integrasi HP + layar Wi-Fi
+  Copilot + J           → Hotspot
+  Copilot + K           → Lampu keyboard otomatis
+  Copilot + M           → Warna malam
+  Copilot + R           → Mode baca
+  Copilot + S           → Dev stack lokal
+  Copilot + V           → VPN
+  Copilot + W           → Wallpaper
+
+ALT GR
+  Alt Gr + 8            → Media: awal lagu / sebelumnya
+  Alt Gr + 9            → Media: putar / jeda
+  Alt Gr + 0            → Media: lagu berikutnya
+
+ALT
+  Alt + Esc             → Jendela ke belakang / fokus
+  Alt + Space           → Menu jendela
+  Alt + Tab             → Jendela berikutnya
+  Alt + F4              → Tutup jendela
+  Alt + M               → Maksimalkan / pulihkan jendela
+  Alt + Shift + Tab     → Jendela sebelumnya
+
+CTRL + ALT
+  Ctrl + Alt + Tab      → Jendela berikutnya
+  Ctrl + Alt + ←        → Pindah desktop ke kiri
+  Ctrl + Alt + →        → Pindah desktop ke kanan
+  Ctrl + Alt + ↑        → Pindah desktop ke atas
+  Ctrl + Alt + ↓        → Pindah desktop ke bawah
+
+SHIFT + ALT
+  Shift + Alt + ←       → Kirim jendela ke desktop kiri
+  Shift + Alt + →       → Kirim jendela ke desktop kanan
+  Shift + Alt + ↑       → Kirim jendela ke desktop atas
+  Shift + Alt + ↓       → Kirim jendela ke desktop bawah
+
+LAINNYA
+  PrtSc                 → Screenshot layar penuh
+  Shift + PrtSc         → Screenshot area
+  Ctrl + Shift + Esc    → Monitor proses
+";
+    assert_eq!(rendered, expected);
 }
