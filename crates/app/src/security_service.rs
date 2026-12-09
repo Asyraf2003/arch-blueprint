@@ -53,7 +53,7 @@ impl NativeSecurityAdapter {
                 self.sec.lock_daemon()?;
                 Ok(CommandOutput::ok(""))
             }
-            Some("_lock" | "_render") => Ok(CommandOutput::from_code(
+            Some("_lock" | "_render" | "_wayland_self_test") => Ok(CommandOutput::from_code(
                 self.sec.lock_internal(args)?,
             )),
             Some(other) => Err(DomainError::InvalidArgument(format!(
