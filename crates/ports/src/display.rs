@@ -21,5 +21,15 @@ pub trait DisplayPort: Send + Sync {
     fn run_kbd(&self, action: KbdAction) -> DomainResult<String>;
     fn run_kbd_osd_watch(&self, args: &[String]) -> DomainResult<String>;
     fn run_openbox_session(&self) -> DomainResult<i32>;
+    fn run_wayland_session(&self) -> DomainResult<i32> {
+        Err(blueprint_domain::DomainError::Unsupported(
+            "wayland-session-start belum diimplementasikan di adapter ini".into(),
+        ))
+    }
+    fn run_hdr(&self, _action: ToggleAction) -> DomainResult<String> {
+        Err(blueprint_domain::DomainError::Unsupported(
+            "HDR hanya didukung pada sesi Wayland (Labwc Vulkan).".into(),
+        ))
+    }
     fn run_oled_shift(&self, args: &[String]) -> DomainResult<String>;
 }
