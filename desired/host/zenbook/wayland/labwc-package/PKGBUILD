@@ -1,0 +1,70 @@
+# Arch-Blueprint specialized Labwc 0.20.3 package for ASUS Zenbook 14 UM3406GA.
+# Adds owner-only blueprint-ctl UNIX IPC (CTM grayscale, HDR toggle, OLED pixel-shift
+# with frame-commit ACK, native Fokus dim overlay, active/list/focus window, DPMS)
+# and native 3/4-finger libinput swipe gestures replacing Touchegg.
+pkgname=labwc-blueprint
+_upstream=labwc
+pkgver=0.20.3
+pkgrel=1
+pkgdesc="Stacking Wayland compositor (labwc) with Arch-Blueprint Zenbook OLED/CTM/Fokus IPC and native gestures"
+arch=('x86_64')
+url="https://github.com/labwc/labwc"
+license=('GPL-2.0-only')
+provides=("labwc=${pkgver}")
+conflicts=('labwc')
+depends=(
+  'cairo'
+  'glib2'
+  'glibc'
+  'libinput'
+  'libpng'
+  'librsvg'
+  'libsfdo'
+  'wlroots0.20'
+  'libxcb'
+  'libxkbcommon'
+  'libxml2'
+  'pango'
+  'pixman'
+  'seatd'
+  'ttf-font'
+  'wayland'
+)
+makedepends=(
+  'meson'
+  'scdoc'
+  'wayland-protocols'
+  'xorg-xwayland'
+)
+optdepends=(
+  'xorg-xwayland: X11 application support'
+)
+install=labwc-blueprint.install
+source=(
+  "${_upstream}-${pkgver}.tar.gz::https://github.com/labwc/labwc/archive/refs/tags/${pkgver}.tar.gz"
+  "0001-blueprint-zenbook-ctl-and-gestures.patch"
+)
+sha256sums=(
+  '1e70a5b74f149c5b47da76063dbdf967c44b2d7b6e94d3fdf65f70fc252f65c9'
+  'e4139fdf4a50145baa2e61cb457039b48aef6a6fd0b19cd7c6736122c8080973'
+)
+
+prepare() {
+  cd "${_upstream}-${pkgver}"
+  patch -Np1 < "${srcdir}/0001-blueprint-zenbook-ctl-and-gestures.patch"
+}
+
+build() {
+  arch-meson "${_upstream}-${pkgver}" build \
+    -Dman-pages=enabled \
+    -Dxwayland=enabled \
+    -Dsvg=enabled \
+    -Dicon=enabled \
+    -Dnls=enabled \
+    -Dsystemd-session=enabled
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --no-rebuild --destdir "${pkgdir}"
+}
