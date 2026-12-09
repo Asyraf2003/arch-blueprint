@@ -17,6 +17,7 @@ const LOCK_EX: c_int = 2;
 const LOCK_NB: c_int = 4;
 const LOCK_UN: c_int = 8;
 const F23_KEYCODE: u8 = 201;
+const ALTGR_KEYCODE: u8 = 108;
 
 #[repr(C)]
 struct XModifierKeymap {
@@ -81,6 +82,7 @@ struct X11CopilotHandle {
     dpy: *mut c_void,
     xkb_event: c_int,
     f23_keysym: c_ulong,
+    altgr_keysym: c_ulong,
     x_query_keymap: unsafe extern "C" fn(*mut c_void, *mut u8) -> c_int,
     x_get_keyboard_mapping:
         unsafe extern "C" fn(*mut c_void, u8, c_int, *mut c_int) -> *mut c_ulong,
@@ -131,6 +133,7 @@ impl X11CopilotHandle {
                 dpy,
                 xkb_event: 0,
                 f23_keysym: 0,
+                altgr_keysym: 0,
                 x_query_keymap,
                 x_get_keyboard_mapping,
                 x_get_modifier_mapping,
@@ -154,8 +157,11 @@ impl X11CopilotHandle {
                 ));
             }
             let f23_str = CString::new("F23").map_err(|_| DomainError::Io("invalid F23".into()))?;
+            let altgr_str =
+                CString::new("Alt_R").map_err(|_| DomainError::Io("invalid Alt_R".into()))?;
             handle.xkb_event = ev;
             handle.f23_keysym = x_keysym(f23_str.as_ptr());
+            handle.altgr_keysym = x_keysym(altgr_str.as_ptr());
             Ok(handle)
         }
     }
@@ -184,11 +190,11 @@ impl X11CopilotHandle {
         false
     }
 
-    fn mapping_status(&self) -> (bool, Vec<u8>) {
+    fn mapping_status(&self) -> (bool, bool, Vec<u8>) {
         unsafe {
             let mut count: c_int = 0;
             let syms = (self.x_get_keyboard_mapping)(self.dpy, F23_KEYCODE, 1, &mut count);
-            let sym_ok = if !syms.is_null() && count >= 2 {
+            let f23_sym_ok = if !syms.is_null() && count >= 2 {
                 let s0 = *syms;
                 let s1 = *syms.add(1);
                 s0 == self.f23_keysym && s1 == self.f23_keysym
@@ -199,15 +205,27 @@ impl X11CopilotHandle {
                 (self.x_free)(syms as *mut c_void);
             }
 
+            let mut altgr_count: c_int = 0;
+            let altgr_syms =
+                (self.x_get_keyboard_mapping)(self.dpy, ALTGR_KEYCODE, 1, &mut altgr_count);
+            let altgr_sym_ok = if !altgr_syms.is_null() && altgr_count >= 1 {
+                *altgr_syms == self.altgr_keysym
+            } else {
+                false
+            };
+            if !altgr_syms.is_null() {
+                (self.x_free)(altgr_syms as *mut c_void);
+            }
+
             let map = (self.x_get_modifier_mapping)(self.dpy);
             if map.is_null() {
-                return (false, Vec::new());
+                return (false, altgr_sym_ok, Vec::new());
             }
             let raw_width = (*map).max_keypermod;
             let raw_ptr = (*map).modifiermap;
             if raw_width <= 0 || raw_ptr.is_null() {
                 (self.x_free_modifiermap)(map);
-                return (false, Vec::new());
+                return (false, altgr_sym_ok, Vec::new());
             }
             let width = raw_width as usize;
             let total = width.saturating_mul(8);
@@ -218,21 +236,42 @@ impl X11CopilotHandle {
                     mods.push(kc);
                 }
             }
+            let mod1_slice = &slice[3 * width..4 * width];
             let mod3_slice = &slice[5 * width..6 * width];
+            let mod5_slice = &slice[7 * width..8 * width];
             let in_mod3 = mod3_slice.contains(&F23_KEYCODE);
+            let altgr_ok = altgr_sym_ok
+                && !mod1_slice.contains(&ALTGR_KEYCODE)
+                && mod5_slice.contains(&ALTGR_KEYCODE);
             (self.x_free_modifiermap)(map);
-            (sym_ok && in_mod3, mods)
+            (f23_sym_ok && in_mod3 && altgr_ok, altgr_sym_ok, mods)
         }
     }
 
     fn repair_mapping(&self) -> DomainResult<bool> {
-        let (ready, mods) = self.mapping_status();
+        let (ready, altgr_sym_ok, mods) = self.mapping_status();
         if ready {
             return Ok(true);
         }
         let bits = self.down_keys();
-        if Self::is_down(&bits, F23_KEYCODE) || mods.iter().any(|&m| Self::is_down(&bits, m)) {
+        if Self::is_down(&bits, F23_KEYCODE)
+            || Self::is_down(&bits, ALTGR_KEYCODE)
+            || mods.iter().any(|&m| Self::is_down(&bits, m))
+        {
             return Ok(false);
+        }
+        if !altgr_sym_ok {
+            let pre = Command::new("xmodmap")
+                .args(["-e", "keycode 108 = Alt_R NoSymbol Alt_R"])
+                .output()
+                .map_err(|e| DomainError::Io(format!("xmodmap failed: {e}")))?;
+            if !pre.status.success() {
+                return Err(DomainError::CommandFailed {
+                    program: "xmodmap".into(),
+                    code: pre.status.code(),
+                    stderr: String::from_utf8_lossy(&pre.stderr).into_owned(),
+                });
+            }
         }
         let out = Command::new("xmodmap")
             .args([
@@ -240,6 +279,12 @@ impl X11CopilotHandle {
                 "keycode 201 = F23 F23 F23 F23",
                 "-e",
                 "add mod3 = F23",
+                "-e",
+                "remove mod1 = Alt_R",
+                "-e",
+                "keycode 108 = Alt_R NoSymbol Alt_R",
+                "-e",
+                "add mod5 = Alt_R",
             ])
             .output()
             .map_err(|e| DomainError::Io(format!("xmodmap failed: {e}")))?;
@@ -252,7 +297,7 @@ impl X11CopilotHandle {
         }
         if !self.mapping_status().0 {
             return Err(DomainError::Unsupported(
-                "pemetaan Copilot belum sesuai setelah diperbaiki".into(),
+                "pemetaan Copilot / Alt Gr belum sesuai setelah diperbaiki".into(),
             ));
         }
         println!("COPILOT_KEYS=RESTORED");
