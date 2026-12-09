@@ -166,30 +166,18 @@
       <action name="PreviousWindow" />
     </keybind>
 
-    <!-- Exact half & quarter window snapping parity with Openbox rc.xml -->
+    <!-- Dynamic Windows 11-style Super+Arrow tiling (half, quarter, maximize, restore, minimize) -->
     <keybind key="W-Left">
-      <action name="SnapToRegion" region="left-half" />
+      <action name="SnapToEdge" direction="left" combine="yes" />
     </keybind>
     <keybind key="W-Right">
-      <action name="SnapToRegion" region="right-half" />
+      <action name="SnapToEdge" direction="right" combine="yes" />
     </keybind>
     <keybind key="W-Up">
-      <action name="SnapToRegion" region="top-half" />
+      <action name="SnapToEdge" direction="up" combine="yes" />
     </keybind>
     <keybind key="W-Down">
-      <action name="SnapToRegion" region="bottom-half" />
-    </keybind>
-    <keybind key="W-S-Left">
-      <action name="SnapToRegion" region="bottom-left" />
-    </keybind>
-    <keybind key="W-S-Right">
-      <action name="SnapToRegion" region="bottom-right" />
-    </keybind>
-    <keybind key="W-S-Up">
-      <action name="SnapToRegion" region="top-right" />
-    </keybind>
-    <keybind key="W-S-Down">
-      <action name="SnapToRegion" region="top-left" />
+      <action name="SnapToEdge" direction="down" combine="yes" />
     </keybind>
 
     <!-- Emoji picker: direct F8 and firmware Super+Period -->
