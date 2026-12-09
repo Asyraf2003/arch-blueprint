@@ -334,66 +334,9 @@ impl Drop for X11CopilotHandle {
     }
 }
 
-pub fn run_copilot_mode_watch(args: &[String]) -> DomainResult<String> {
-    match args.first().map(String::as_str) {
-        Some("-h" | "--help" | "help") => {
-            return Ok(
-                "copilot-mode-watch [--setup|--available|--verify]\n\
-                 Pengendali internal Copilot (native Rust X11/XKB). Shortcut: helpme.\n"
-                    .into(),
-            );
-        }
-        Some("--available") => {
-            let _h = X11CopilotHandle::open()?;
-            return Ok(String::new());
-        }
-        Some("--setup") => {
-            let h = X11CopilotHandle::open()?;
-            if !h.repair_mapping()? {
-                return Err(DomainError::Unsupported(
-                    "lepaskan tombol modifier, lalu ulangi".into(),
-                ));
-            }
-            return Ok(String::new());
-        }
-        Some("--verify") => {
-            let h = X11CopilotHandle::open()?;
-            if !h.mapping_status().0 {
-                return Err(DomainError::Unsupported(
-                    "pemetaan shortcut Copilot belum benar".into(),
-                ));
-            }
-            return Ok("COPILOT_KEYS=VERIFIED\n".into());
-        }
-        None => {}
-        Some(other) => {
-            return Err(DomainError::InvalidArgument(format!(
-                "copilot-mode-watch: unknown `{other}`"
-            )));
-        }
-    }
-
-    let display = env::var("DISPLAY").unwrap_or_default();
-    if !display.starts_with(':') {
-        return Err(DomainError::Unsupported("hanya sesi X11 lokal".into()));
-    }
-    let rt = runtime_blueprint_dir();
-    fs::create_dir_all(&rt).map_err(|e| DomainError::Io(e.to_string()))?;
-    let lock_file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(rt.join("copilot-mode-watch.lock"))
-        .map_err(|e| DomainError::Io(e.to_string()))?;
-    let Some(_lock_guard) = FileLockGuard::try_acquire(lock_file) else {
-        return Ok("WATCHER=ALREADY_RUNNING\n".into());
-    };
-
-    let keys = X11CopilotHandle::open()?;
-    let mut mapping_dirty = !keys.repair_mapping()?;
-    let exe = super::posix::stable_blueprint_exe();
+fn spawn_copilot_worker(exe: PathBuf) -> mpsc::SyncSender<&'static str> {
     let (tx, rx) = mpsc::sync_channel::<&'static str>(8);
-
-    let worker_exe = exe.clone();
+    let worker_exe = exe;
     thread::spawn(move || {
         while let Ok(job) = rx.recv() {
             if job == "launcher" {
@@ -455,6 +398,200 @@ pub fn run_copilot_mode_watch(args: &[String]) -> DomainResult<String> {
             }
         }
     });
+    tx
+}
+
+fn run_copilot_mode_watch_wayland(args: &[String]) -> DomainResult<String> {
+    use super::wayland::{
+        EvdevKeyboardWatcher, KEY_F23, KEY_LEFTMETA, KEY_LEFTSHIFT, KEY_RIGHTMETA, KEY_RIGHTSHIFT,
+    };
+    let home = env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/tmp"));
+    let xkb_sym = home.join(".config/xkb/symbols/zenbook");
+
+    match args.first().map(String::as_str) {
+        Some("--available") => {
+            let _ = EvdevKeyboardWatcher::open()?;
+            return Ok(String::new());
+        }
+        Some("--setup") => {
+            // Native XKB (zenbook:um3406) owns Mod3/Mod5 on Wayland; no xmodmap needed.
+            return Ok(String::new());
+        }
+        Some("--verify") => {
+            let _ = EvdevKeyboardWatcher::open()?;
+            if !xkb_sym.is_file() {
+                return Err(DomainError::Unsupported(format!(
+                    "pemetaan XKB Copilot Wayland belum dimaterialisasi: {}",
+                    xkb_sym.display()
+                )));
+            }
+            return Ok("COPILOT_KEYS=VERIFIED\n".into());
+        }
+        _ => {}
+    }
+
+    let rt = runtime_blueprint_dir();
+    fs::create_dir_all(&rt).map_err(|e| DomainError::Io(e.to_string()))?;
+    let lock_file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(rt.join("copilot-mode-watch.lock"))
+        .map_err(|e| DomainError::Io(e.to_string()))?;
+    let Some(_lock_guard) = FileLockGuard::try_acquire(lock_file) else {
+        return Ok("WATCHER=ALREADY_RUNNING\n".into());
+    };
+
+    let mut evdev = EvdevKeyboardWatcher::open()?;
+    let tx = spawn_copilot_worker(super::posix::stable_blueprint_exe());
+
+    let mut super_active = evdev.is_key_down(KEY_LEFTMETA) || evdev.is_key_down(KEY_RIGHTMETA);
+    let mut super_since = if super_active {
+        Some(Instant::now() - Duration::from_secs(1))
+    } else {
+        None
+    };
+    let mut shift_first = evdev.is_key_down(KEY_LEFTSHIFT) || evdev.is_key_down(KEY_RIGHTSHIFT);
+    let mut chord = evdev.is_key_down(KEY_F23);
+    let mut tainted = false;
+    let mut genuine_super = false;
+    let mut fallback_at: Option<Instant> = None;
+
+    println!(
+        "WATCHER=READY pid={} backend=wayland-evdev",
+        std::process::id()
+    );
+    let _ = std::io::stdout().flush();
+
+    loop {
+        // Sleep completely (0 wakeups/sec) unless waiting for the 30ms release fallback window.
+        let timeout_ms = if let Some(dl) = fallback_at {
+            dl.saturating_duration_since(Instant::now())
+                .as_millis()
+                .clamp(1, 20) as i32
+        } else {
+            -1
+        };
+        let _ = evdev.poll_events(timeout_ms);
+        if !super::wayland::is_wayland_active() {
+            return Ok(String::new());
+        }
+        let now = Instant::now();
+        let super_down = evdev.is_key_down(KEY_LEFTMETA) || evdev.is_key_down(KEY_RIGHTMETA);
+        let f23_down = evdev.is_key_down(KEY_F23);
+        let shift_down = evdev.is_key_down(KEY_LEFTSHIFT) || evdev.is_key_down(KEY_RIGHTSHIFT);
+
+        if super_down && !super_active {
+            super_since = Some(now);
+            shift_first = shift_down;
+        }
+        if !super_down {
+            super_since = None;
+        }
+        if f23_down && !chord {
+            chord = true;
+            tainted = evdev.has_non_copilot_key_down();
+            fallback_at = None;
+            genuine_super = super_since
+                .map(|t| !shift_first && now.duration_since(t) >= Duration::from_millis(50))
+                .unwrap_or(false);
+        } else if chord && f23_down {
+            if evdev.has_non_copilot_key_down() {
+                tainted = true;
+            }
+        } else if chord && !f23_down {
+            chord = false;
+            if !tainted {
+                if genuine_super {
+                    if !is_screen_locked() {
+                        let _ = tx.try_send("pc");
+                    }
+                } else {
+                    fallback_at = Some(now + Duration::from_millis(30));
+                }
+            }
+        }
+
+        if let Some(deadline) = fallback_at {
+            if now >= deadline {
+                if shift_down || f23_down {
+                    fallback_at = Some(now + Duration::from_millis(8));
+                } else {
+                    if !is_screen_locked() {
+                        let _ = tx.try_send(if super_down { "pc" } else { "launcher" });
+                    }
+                    fallback_at = None;
+                }
+            }
+        }
+        super_active = super_down;
+    }
+}
+
+pub fn run_copilot_mode_watch(args: &[String]) -> DomainResult<String> {
+    if matches!(
+        args.first().map(String::as_str),
+        Some("-h" | "--help" | "help")
+    ) {
+        return Ok(
+            "copilot-mode-watch [--setup|--available|--verify]\n\
+             Pengendali internal Copilot (native Rust Wayland-evdev / X11-XKB). Shortcut: helpme.\n"
+                .into(),
+        );
+    }
+    if super::wayland::is_wayland_active() {
+        return run_copilot_mode_watch_wayland(args);
+    }
+    match args.first().map(String::as_str) {
+        Some("--available") => {
+            let _h = X11CopilotHandle::open()?;
+            return Ok(String::new());
+        }
+        Some("--setup") => {
+            let h = X11CopilotHandle::open()?;
+            if !h.repair_mapping()? {
+                return Err(DomainError::Unsupported(
+                    "lepaskan tombol modifier, lalu ulangi".into(),
+                ));
+            }
+            return Ok(String::new());
+        }
+        Some("--verify") => {
+            let h = X11CopilotHandle::open()?;
+            if !h.mapping_status().0 {
+                return Err(DomainError::Unsupported(
+                    "pemetaan shortcut Copilot belum benar".into(),
+                ));
+            }
+            return Ok("COPILOT_KEYS=VERIFIED\n".into());
+        }
+        None => {}
+        Some(other) => {
+            return Err(DomainError::InvalidArgument(format!(
+                "copilot-mode-watch: unknown `{other}`"
+            )));
+        }
+    }
+
+    let display = env::var("DISPLAY").unwrap_or_default();
+    if !display.starts_with(':') {
+        return Err(DomainError::Unsupported("hanya sesi X11 lokal".into()));
+    }
+    let rt = runtime_blueprint_dir();
+    fs::create_dir_all(&rt).map_err(|e| DomainError::Io(e.to_string()))?;
+    let lock_file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(rt.join("copilot-mode-watch.lock"))
+        .map_err(|e| DomainError::Io(e.to_string()))?;
+    let Some(_lock_guard) = FileLockGuard::try_acquire(lock_file) else {
+        return Ok("WATCHER=ALREADY_RUNNING\n".into());
+    };
+
+    let keys = X11CopilotHandle::open()?;
+    let mut mapping_dirty = !keys.repair_mapping()?;
+    let tx = spawn_copilot_worker(super::posix::stable_blueprint_exe());
 
     let prior = keys.down_keys();
     let mut super_active =
@@ -667,6 +804,375 @@ pub fn run_openbox_session_start() -> DomainResult<i32> {
         .stderr(Stdio::null())
         .status();
     Ok(status.code().unwrap_or(0))
+}
+
+pub fn run_wayland_session_start() -> DomainResult<i32> {
+    let exe = super::posix::stable_blueprint_exe();
+    let _ = Command::new(&exe).args(["ds", "on"]).status();
+    let _ = Command::new("sudo")
+        .args([
+            "-n",
+            "systemctl",
+            "start",
+            "--no-block",
+            "tailscaled.service",
+            "docker.service",
+            "vaultwarden-backup.path",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+
+    let status = Command::new("/usr/bin/labwc")
+        .env("XDG_SESSION_TYPE", "wayland")
+        .env("XDG_CURRENT_DESKTOP", "labwc:wlroots")
+        .env("WLR_RENDERER", "vulkan")
+        .env("AMD_VULKAN_ICD", "RADV")
+        .env("LIBVA_DRIVER_NAME", "radeonsi")
+        .env("VDPAU_DRIVER", "radeonsi")
+        .status()
+        .map_err(|e| DomainError::Io(format!("labwc failed: {e}")))?;
+
+    let uid_str = super::posix::current_uid().to_string();
+    let _ = Command::new(&exe)
+        .args(["zenbook-camera", "stop"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let _ = Command::new("systemctl")
+        .args([
+            "--user",
+            "stop",
+            "dunst.service",
+            "blueprint-media.service",
+            "blueprint-copilot.service",
+            "blueprint-lock.service",
+            "blueprint-oled-shift.service",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    for proc_name in ["kdeconnectd", "swaybg", "swayidle", "gammastep", "wl-mirror"] {
+        let _ = Command::new("pkill")
+            .args(["-u", &uid_str, "-x", proc_name])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = Command::new("pkill")
+        .args(["-u", &uid_str, "-f", "wl-paste.*cliphist store"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let _ = Command::new("pkill")
+        .args(["-u", &uid_str, "-f", "asus-numberpad-driver/numberpad.py"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let _ = Command::new("systemctl")
+        .args([
+            "--user",
+            "unset-environment",
+            "WAYLAND_DISPLAY",
+            "DISPLAY",
+            "XAUTHORITY",
+            "XDG_CURRENT_DESKTOP",
+            "XDG_SESSION_TYPE",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let _ = Command::new(&exe).args(["ds", "off"]).status();
+    let _ = Command::new("sudo")
+        .args([
+            "-n",
+            "systemctl",
+            "stop",
+            "--no-block",
+            "vaultwarden-backup.path",
+            "vaultwarden-backup-check.timer",
+            "vaultwarden-backup.service",
+            "docker.service",
+            "docker.socket",
+            "tailscaled.service",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    Ok(status.code().unwrap_or(0))
+}
+
+/// Safe `startx` compatibility launcher: preserves X11/Openbox as default until operator approves cutover.
+/// Supports `startx --wayland`, `startx --x11 [args...]`, and `startx --backend`.
+pub fn run_startx_compat(args: &[String]) -> DomainResult<i32> {
+    use std::os::unix::process::CommandExt;
+    match args.first().map(String::as_str) {
+        Some("-h" | "--help") => {
+            println!(
+                "startx [--wayland | --x11 | --backend] [xinit args...]\n\
+                 Entry point grafis kompatibel Arch-Blueprint (default mengikuti ~/.config/arch-blueprint/session-backend, bawaan: x11).\n\
+                   startx              Jalankan backend default (saat ini: {})\n\
+                   startx --wayland    Uji / jalankan sesi Wayland (Labwc Vulkan) langsung dari TTY\n\
+                   startx --x11        Paksa sesi X11/Openbox (/usr/bin/startx)\n\
+                   startx --backend    Tampilkan backend default aktif\n",
+                super::wayland::read_configured_backend()
+            );
+            return Ok(0);
+        }
+        Some("--backend") => {
+            println!("{}", super::wayland::read_configured_backend());
+            return Ok(0);
+        }
+        Some("--wayland") => return run_wayland_session_start(),
+        Some("--x11") => {
+            let err = Command::new("/usr/bin/startx").args(&args[1..]).exec();
+            return Err(DomainError::Io(format!("exec /usr/bin/startx failed: {err}")));
+        }
+        _ => {}
+    }
+
+    if super::wayland::read_configured_backend() == "wayland" && args.is_empty() {
+        return run_wayland_session_start();
+    }
+    let err = Command::new("/usr/bin/startx").args(args).exec();
+    Err(DomainError::Io(format!("exec /usr/bin/startx failed: {err}")))
+}
+
+fn copy_managed_file(src: &Path, dst: &Path, mode: u32) -> DomainResult<()> {
+    use std::os::unix::fs::PermissionsExt;
+    if let Some(parent) = dst.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", parent.display())))?;
+    }
+    let tmp = dst.with_file_name(format!(
+        ".bp-cfg-{}.tmp",
+        dst.file_name().and_then(|s| s.to_str()).unwrap_or("file")
+    ));
+    fs::copy(src, &tmp).map_err(|e| {
+        DomainError::Io(format!("copy {} -> {}: {e}", src.display(), tmp.display()))
+    })?;
+    fs::set_permissions(&tmp, fs::Permissions::from_mode(mode))
+        .map_err(|e| DomainError::Io(format!("chmod {}: {e}", tmp.display())))?;
+    fs::rename(&tmp, dst)
+        .map_err(|e| DomainError::Io(format!("rename {} -> {}: {e}", tmp.display(), dst.display())))?;
+    Ok(())
+}
+
+pub fn materialize_wayland_configs(repo_root: &Path) -> DomainResult<String> {
+    let home = env::var_os("HOME")
+        .map(PathBuf::from)
+        .ok_or_else(|| DomainError::NotFound("HOME unset".into()))?;
+    let src_base = repo_root.join("desired/host/zenbook/wayland");
+    if !src_base.is_dir() {
+        return Err(DomainError::NotFound(format!(
+            "direktori kanonik Wayland tidak ditemukan: {}",
+            src_base.display()
+        )));
+    }
+    let cfg = env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".config"));
+
+    let files: &[(&str, &str, u32)] = &[
+        ("labwc/rc.xml", "labwc/rc.xml", 0o644),
+        ("labwc/environment", "labwc/environment", 0o644),
+        ("labwc/themerc-override", "labwc/themerc-override", 0o644),
+        ("labwc/autostart", "labwc/autostart", 0o755),
+        ("labwc/shutdown", "labwc/shutdown", 0o755),
+        ("xkb/rules/evdev", "xkb/rules/evdev", 0o644),
+        ("xkb/symbols/zenbook", "xkb/symbols/zenbook", 0o644),
+        (
+            "portals/labwc-portals.conf",
+            "xdg-desktop-portal/labwc-portals.conf",
+            0o644,
+        ),
+        ("flags/chromium-flags.conf", "chromium-flags.conf", 0o644),
+        ("flags/brave-flags.conf", "brave-flags.conf", 0o644),
+    ];
+
+    for (rel_src, rel_dst, mode) in files {
+        copy_managed_file(&src_base.join(rel_src), &cfg.join(rel_dst), *mode)?;
+    }
+    Ok(format!(
+        "WAYLAND_CONFIGS=APPLIED ({} files -> {})\nX11_OPENBOX_CONFIGS=UNTOUCHED\nDEFAULT_BACKEND={}\n",
+        files.len(),
+        cfg.display(),
+        super::wayland::read_configured_backend()
+    ))
+}
+
+pub fn run_session_command(args: &[String], repo_root: Option<&Path>) -> DomainResult<String> {
+    match args.first().map(String::as_str) {
+        Some("-h" | "--help" | "help") => Ok(
+            "blueprint session [status | backend <x11|wayland> | apply-configs | doctor]\n\
+             Kelola backend sesi grafis (X11/Openbox & Wayland/Labwc Vulkan) secara aman.\n\
+               status                   Status sesi aktif, backend default, dan kapabilitas hardware\n\
+               backend <x11|wayland>    Atur backend default untuk `startx` (bawaan: x11)\n\
+               apply-configs            Materialisasi konfigurasi Wayland/Labwc/XKB/Portal side-by-side\n\
+               doctor                   Verifikasi paket Wayland, XKB, IPC, dan fallback X11\n"
+                .into(),
+        ),
+        None | Some("status") => {
+            let configured = super::wayland::read_configured_backend();
+            let active = if super::wayland::is_wayland_active() {
+                "wayland (labwc-blueprint)"
+            } else if env::var("DISPLAY")
+                .map(|d| d.starts_with(':'))
+                .unwrap_or(false)
+            {
+                "x11 (openbox)"
+            } else {
+                "tty (headless)"
+            };
+            let mut out = format!(
+                "SESSION_ACTIVE     : {active}\n\
+                 SESSION_DEFAULT    : {configured}\n\
+                 STARTX_FALLBACK    : /usr/bin/startx (x11 intact)\n"
+            );
+            if super::wayland::is_wayland_active() {
+                if let Ok(ping) = super::wayland::labwc_ctl_json("ping") {
+                    let ctm_ok = ping
+                        .get("renderer_ctm")
+                        .and_then(super::json::JsonVal::as_bool)
+                        .unwrap_or(false);
+                    out.push_str(&format!("LABWC_IPC          : OK (renderer_ctm={ctm_ok})\n"));
+                } else {
+                    out.push_str("LABWC_IPC          : UNAVAILABLE\n");
+                }
+                if let Ok(hdr) = super::wayland::labwc_hdr("status") {
+                    let en = hdr
+                        .get("hdr")
+                        .and_then(super::json::JsonVal::as_bool)
+                        .unwrap_or(false);
+                    let cap = hdr
+                        .get("supported")
+                        .and_then(super::json::JsonVal::as_bool)
+                        .unwrap_or(false);
+                    out.push_str(&format!(
+                        "OLED_HDR10         : {} (capable={})\n",
+                        if en { "ON" } else { "OFF" },
+                        if cap { "YES" } else { "NO" }
+                    ));
+                }
+            }
+            Ok(out)
+        }
+        Some("backend") => {
+            let Some(val) = args.get(1) else {
+                return Ok(format!(
+                    "SESSION_DEFAULT={}\n",
+                    super::wayland::read_configured_backend()
+                ));
+            };
+            super::wayland::write_configured_backend(val)?;
+            Ok(format!(
+                "SESSION_DEFAULT={}\nNOTE=Berlaku pada startx berikutnya (override cepat: startx --x11 / startx --wayland)\n",
+                super::wayland::read_configured_backend()
+            ))
+        }
+        Some("apply-configs") => {
+            let root = repo_root.ok_or_else(|| {
+                DomainError::NotFound("repository arch-blueprint tidak ditemukan.".into())
+            })?;
+            materialize_wayland_configs(root)
+        }
+        Some("doctor") => {
+            let mut checks: Vec<(&str, bool, String)> = Vec::new();
+            let which = |bin: &str| -> bool {
+                env::var_os("PATH")
+                    .map(|p| env::split_paths(&p).any(|d| d.join(bin).is_file()))
+                    .unwrap_or(false)
+            };
+            for bin in [
+                "labwc",
+                "wlr-randr",
+                "wl-copy",
+                "cliphist",
+                "grim",
+                "slurp",
+                "satty",
+                "swaybg",
+                "gammastep",
+                "wtype",
+                "wlopm",
+                "swayidle",
+                "Xwayland",
+                "openbox",
+                "startx",
+            ] {
+                let ok = which(bin);
+                checks.push((bin, ok, if ok { "OK".into() } else { "MISSING".into() }));
+            }
+            let portal_wlr = Path::new("/usr/lib/xdg-desktop-portal-wlr").is_file();
+            checks.push((
+                "xdg-desktop-portal-wlr",
+                portal_wlr,
+                if portal_wlr { "OK".into() } else { "MISSING".into() },
+            ));
+            let drm_render = Path::new("/dev/dri/renderD128").exists();
+            checks.push((
+                "drm-render-node",
+                drm_render,
+                if drm_render {
+                    "/dev/dri/renderD128".into()
+                } else {
+                    "MISSING".into()
+                },
+            ));
+            let home = env::var_os("HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("/tmp"));
+            let labwc_rc = home.join(".config/labwc/rc.xml").is_file();
+            checks.push((
+                "labwc-rc.xml",
+                labwc_rc,
+                if labwc_rc { "MATERIALIZED".into() } else { "NOT_APPLIED".into() },
+            ));
+            let xkb_sym = home.join(".config/xkb/symbols/zenbook").is_file();
+            checks.push((
+                "xkb-zenbook",
+                xkb_sym,
+                if xkb_sym { "MATERIALIZED".into() } else { "NOT_APPLIED".into() },
+            ));
+            let openbox_rc = home.join(".config/openbox/rc.xml").is_file();
+            checks.push((
+                "x11-openbox-fallback",
+                openbox_rc,
+                if openbox_rc { "INTACT".into() } else { "MISSING".into() },
+            ));
+
+            let mut out = String::new();
+            let mut all_ok = true;
+            for (name, ok, detail) in checks {
+                if !ok {
+                    all_ok = false;
+                }
+                out.push_str(&format!(
+                    "{:<24} {:<6} {}\n",
+                    name,
+                    if ok { "PASS" } else { "WARN" },
+                    detail
+                ));
+            }
+            out.push_str(&format!(
+                "SESSION_DOCTOR={}\nDEFAULT_BACKEND={}\n",
+                if all_ok { "PASS" } else { "WARN" },
+                super::wayland::read_configured_backend()
+            ));
+            Ok(out)
+        }
+        Some(other) => Err(DomainError::InvalidArgument(format!(
+            "session: subcommand tidak dikenal `{other}` (gunakan status|backend|apply-configs|doctor)"
+        ))),
+    }
 }
 
 pub fn run_mypc_watch() -> DomainResult<i32> {
