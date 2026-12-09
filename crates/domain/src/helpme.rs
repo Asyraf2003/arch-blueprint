@@ -184,6 +184,8 @@ fn modifier_or_key_name(part: &str) -> Option<&'static str> {
         "space" => Some("Space"),
         "period" => Some("."),
         "plus" => Some("+"),
+        "minus" => Some("-"),
+        "equal" => Some("="),
         "Left" => Some("←"),
         "Right" => Some("→"),
         "Up" => Some("↑"),
@@ -247,6 +249,10 @@ fn feature_label(name: &str) -> &'static str {
         "media-prev" => "Media: awal lagu / sebelumnya",
         "media-play-pause" => "Media: putar / jeda",
         "media-next" => "Media: lagu berikutnya",
+        "screenshot-full" => "Screenshot layar penuh",
+        "screenshot-area" => "Screenshot area",
+        "clipboard" => "Riwayat clipboard",
+        "osk" => "Keyboard di layar",
         _ => "Kontrol fitur",
     }
 }
@@ -321,6 +327,9 @@ fn named_action_label(name: &str) -> &'static str {
         "FocusToBottom" => "Fokus ke jendela belakang",
         "Unfocus" => "Lepas fokus",
         "ShowMenu" => "Menu jendela",
+        "ToggleMagnify" => "Kaca pembesar",
+        "ZoomIn" => "Perbesar kaca pembesar",
+        "ZoomOut" => "Perkecil kaca pembesar",
         _ => "Atur jendela",
     }
 }
@@ -611,7 +620,7 @@ fn format_binding_label(actions: &[RawAction], home_dir: &str) -> Option<String>
         .any(|a| matches!(a, RawAction::Named(n) if n == "Lower"));
     let has_focus_bottom = actions
         .iter()
-        .any(|a| matches!(a, RawAction::Named(n) if n == "FocusToBottom"));
+        .any(|a| matches!(a, RawAction::Named(n) if matches!(n.as_str(), "FocusToBottom" | "Unfocus")));
     if has_lower && has_focus_bottom {
         return Some("Jendela ke belakang / fokus".to_string());
     }
