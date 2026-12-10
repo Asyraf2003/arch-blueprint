@@ -330,7 +330,9 @@ pub const MEDIA_RESTART_THRESHOLD_SECS: f64 = 3.0;
 pub const MEDIA_DOUBLE_TAP_WINDOW_MS: u64 = 3_000;
 pub const MEDIA_PAUSE_FADE_STEP_MS: u64 = 25;
 pub const MEDIA_PLAY_FADE_STEP_MS: u64 = 18;
-pub const MEDIA_PAUSE_RESTORE_SETTLE_MS: u64 = 35;
+pub const MEDIA_PAUSE_CONFIRM_POLL_MS: u64 = 25;
+pub const MEDIA_PAUSE_CONFIRM_MAX_POLLS: usize = 24;
+pub const MEDIA_PAUSE_RESTORE_SETTLE_MS: u64 = 220;
 
 /// Computes smooth Pause fade-out volume steps from 90% down to 0% of `base_volume`
 /// (100 -> 90 -> 80 -> ... -> 0).
