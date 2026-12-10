@@ -51,7 +51,7 @@ diff -ruN '--exclude=build' a/include/show-desktop.h b/include/show-desktop.h
 diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 --- a/src/blueprint-ctl.c	1970-01-01 07:00:00.000000000 +0700
 +++ b/src/blueprint-ctl.c	2026-12-09 15:20:17.000643825 +0700
-@@ -0,0 +1,895 @@
+@@ -0,0 +1,963 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Arch Blueprint Zenbook compositor control adapter for Labwc 0.20.
@@ -126,6 +126,8 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +	int oled_committed_dx;
 +	int oled_committed_dy;
 +	bool oled_dirty;
++	struct wlr_scene_rect *oled_mask_x;
++	struct wlr_scene_rect *oled_mask_y;
 +
 +	/* Target mode (`fokus`) dimmer */
 +	bool fokus_enabled;
@@ -318,7 +320,8 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +		return;
 +	}
 +	server.scene->WLR_PRIVATE.direct_scanout =
-+		(bp.ctm_gray || magnifier_is_enabled())
++		(bp.ctm_gray || magnifier_is_enabled()
++			|| bp.oled_dx != 0 || bp.oled_dy != 0)
 +			? false : server.direct_scanout_enabled;
 +}
 +
@@ -331,11 +334,27 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +static void
 +ensure_fokus_rect(void)
 +{
++	if (bp.oled_mask_x) {
++		wlr_scene_node_destroy(&bp.oled_mask_x->node);
++		bp.oled_mask_x = NULL;
++	}
++	if (bp.oled_mask_y) {
++		wlr_scene_node_destroy(&bp.oled_mask_y->node);
++		bp.oled_mask_y = NULL;
++	}
 +	if (bp.fokus_rect) {
 +		return;
 +	}
 +	float color[4] = { 0.0f, 0.0f, 0.0f, bp.fokus_opacity };
 +	bp.fokus_rect = wlr_scene_rect_create(server.workspace_tree, 0, 0, color);
++	if (bp.oled_mask_x) {
++		wlr_scene_node_destroy(&bp.oled_mask_x->node);
++		bp.oled_mask_x = NULL;
++	}
++	if (bp.oled_mask_y) {
++		wlr_scene_node_destroy(&bp.oled_mask_y->node);
++		bp.oled_mask_y = NULL;
++	}
 +	if (bp.fokus_rect) {
 +		wlr_scene_node_set_enabled(&bp.fokus_rect->node, false);
 +	}
@@ -439,6 +458,44 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +}
 +
 +static void
++update_oled_edge_masks(const struct wlr_box *box)
++{
++	if (!server.scene || box->width <= 0 || box->height <= 0) {
++		return;
++	}
++	static const float black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
++	if (bp.oled_dx != 0) {
++		if (!bp.oled_mask_x) {
++			bp.oled_mask_x = wlr_scene_rect_create(&server.scene->tree, 0, 0, black);
++		}
++		if (bp.oled_mask_x) {
++			int mx = (bp.oled_dx > 0) ? (box->x - 1) : (box->x + box->width);
++			wlr_scene_rect_set_size(bp.oled_mask_x, 1, box->height + 2);
++			wlr_scene_node_set_position(&bp.oled_mask_x->node, mx, box->y - 1);
++			wlr_scene_node_raise_to_top(&bp.oled_mask_x->node);
++			wlr_scene_node_set_enabled(&bp.oled_mask_x->node, true);
++		}
++	} else if (bp.oled_mask_x && bp.oled_mask_x->node.enabled) {
++		wlr_scene_node_set_enabled(&bp.oled_mask_x->node, false);
++	}
++
++	if (bp.oled_dy != 0) {
++		if (!bp.oled_mask_y) {
++			bp.oled_mask_y = wlr_scene_rect_create(&server.scene->tree, 0, 0, black);
++		}
++		if (bp.oled_mask_y) {
++			int my = (bp.oled_dy > 0) ? (box->y - 1) : (box->y + box->height);
++			wlr_scene_rect_set_size(bp.oled_mask_y, box->width + 2, 1);
++			wlr_scene_node_set_position(&bp.oled_mask_y->node, box->x - 1, my);
++			wlr_scene_node_raise_to_top(&bp.oled_mask_y->node);
++			wlr_scene_node_set_enabled(&bp.oled_mask_y->node, true);
++		}
++	} else if (bp.oled_mask_y && bp.oled_mask_y->node.enabled) {
++		wlr_scene_node_set_enabled(&bp.oled_mask_y->node, false);
++	}
++}
++
++static void
 +apply_oled_position(struct output *output)
 +{
 +	if (!output_is_usable(output) || !is_panel_output(output)) {
@@ -451,6 +508,7 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +	if (output->scene_output->x != target_x || output->scene_output->y != target_y) {
 +		wlr_scene_output_set_position(output->scene_output, target_x, target_y);
 +	}
++	update_oled_edge_masks(&box);
 +}
 +
 +bool
@@ -480,7 +538,7 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +blueprint_ctl_before_output_commit(struct output *output)
 +{
 +	apply_oled_position(output);
-+	if (bp.ctm_dirty && is_panel_output(output) && output->scene_output) {
++	if ((bp.ctm_dirty || bp.oled_dirty) && is_panel_output(output) && output->scene_output) {
 +		lab_wlr_scene_output_damage_whole(output->scene_output, false);
 +	}
 +}
@@ -667,6 +725,7 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +			bp.oled_dy = 0;
 +			bp.oled_target_serial++;
 +			bp.oled_dirty = true;
++			update_direct_scanout();
 +			apply_oled_position(panel);
 +			damage_panel_now(panel);
 +		} else if (!strncmp(cmd, "oled shift ", 11)) {
@@ -681,6 +740,7 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +			bp.oled_dy = dy;
 +			bp.oled_target_serial = serial;
 +			bp.oled_dirty = true;
++			update_direct_scanout();
 +			apply_oled_position(panel);
 +			damage_panel_now(panel);
 +		}
@@ -922,6 +982,14 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +void
 +blueprint_ctl_finish(void)
 +{
++	if (bp.oled_mask_x) {
++		wlr_scene_node_destroy(&bp.oled_mask_x->node);
++		bp.oled_mask_x = NULL;
++	}
++	if (bp.oled_mask_y) {
++		wlr_scene_node_destroy(&bp.oled_mask_y->node);
++		bp.oled_mask_y = NULL;
++	}
 +	if (bp.fokus_rect) {
 +		wlr_scene_node_destroy(&bp.fokus_rect->node);
 +		bp.fokus_rect = NULL;
