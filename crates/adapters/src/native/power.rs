@@ -616,10 +616,22 @@ impl PowerPort for NativePowerHardware {
             .parse::<u64>()
             .map_err(|_| DomainError::Io("invalid mem_info_vram_total".into()))?;
         let actual_mib = actual_bytes / (1024 * 1024);
+        let used_mib = Self::read_trimmed(&dev.join("mem_info_vram_used"))
+            .ok()
+            .and_then(|s| s.parse::<u64>().ok())
+            .map(|b| b / (1024 * 1024));
+        let gtt_total_mib = Self::read_trimmed(&dev.join("mem_info_gtt_total"))
+            .ok()
+            .and_then(|s| s.parse::<u64>().ok())
+            .map(|b| b / (1024 * 1024));
+        let dpm_level = Self::read_trimmed(&dev.join("power_dpm_force_performance_level")).ok();
         let matches_effective = actual_bytes == u64::from(preset.size_mib()) * 1024 * 1024;
         Ok(VramSnapshot {
             setting: preset,
             actual_mib,
+            used_mib,
+            gtt_total_mib,
+            dpm_level,
             matches_effective,
         })
     }
