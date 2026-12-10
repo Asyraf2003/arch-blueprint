@@ -8,9 +8,10 @@
 - **Lightweight Host Hygiene (`desired/host/zenbook/etc/sysctl.d/99-blueprint-hardening.conf`, `capture-map.json`, `system-enabled-units.json`)**:
   - Installed and applied `/etc/sysctl.d/99-blueprint-hardening.conf` (`kernel.kptr_restrict = 1`, `net.ipv4.conf.all.rp_filter = 1`, `net.ipv4.conf.default.rp_filter = 1`), registered in `capture-map.json`.
   - Disabled and stopped `sshd.service` (on-demand only) and obsolete Wayland-replaced `touchegg.service` live and removed both from `system-enabled-units.json`.
-- **Secure Boot & TPM2+PIN External Operator Gate**:
-  - Verified all 4 EFI boot binaries signed by `sbctl` (`BOOTX64.EFI`, `systemd-bootx64.efi`, `arch-linux.efi`, `arch-linux-lts.efi`). UEFI currently reports `Setup Mode: Disabled`, `Secure Boot: Disabled`, factory `Vendor Keys` present; LUKS2 `/dev/nvme0n1p2` has Slot 0 (`password`), Slot 1 (`tpm2`, legacy RSA3072), Slot 2 (`tpm2`, `preferred`, RSA2048 `tpm2-pin: false`).
-  - Operator external sequence pending: (1) UEFI Setup Mode (Clear Secure Boot Keys), (2) `sbctl enroll-keys --microsoft`, (3) enable Secure Boot (+ optional BIOS admin password), (4) boot once via LUKS password and enroll TPM2+PIN (`--wipe-slot=tpm2 --tpm2-with-pin=yes` with `systemd-measure sign --current --phase=:`).
+- **Secure Boot & TPM2+PIN Verified GREEN on Cold Reboot**:
+  - Enrolled custom `sbctl` keys + Microsoft vendor keys (`sbctl enroll-keys --microsoft`), rebooted cleanly with UEFI **`Secure Boot: ✓ Enabled`**, **`Setup Mode: ✓ Disabled`**, and `info pc` reporting `Secure Boot → ON` (PCR7 `22D7AB926801D4EC912B2F0857877AD98DC4E587BFC10D94F6CECD8E741050FB`).
+  - Enrolled LUKS2 `/dev/nvme0n1p2` Slot 3 (`tpm2`, `PCR 7+12 + signed PCR 11`, **`tpm2-pin: true`**, **`tpm2-argon2id: true`**, **`tpm2-salt: true`**) while wiping legacy PIN-less TPM2 slots 1 & 2 and preserving Slot 0 (`password` recovery). Verified live reboot unlock via TPM2+PIN and removed temporary pre-enroll header backup.
+  - Optional operator step remaining if desired: set a UEFI Administrator Password in ASUS BIOS.
 - **Verified**: `cargo clippy --workspace --all-targets -- -D warnings` (0 warnings), `wayland_migration` **9/9 PASS**, `howdy_toggle_policy_helpme_guides_and_security_hygiene_work` PASS, `CUTOVER_INSTALL=PASS`, `CUTOVER_VERIFY=PASS (66/66)`, live `sysctl` active, `sshd`/`touchegg` disabled & inactive (`systemctl --failed` = 0), live `howdy off` → fail-closed `howdy on </dev/null` (`HOWDY_NONINTERACTIVE_ON_FAIL_CLOSED=PASS`) → restored `HOWDY=ON`, live `helpme commands` & `info pc` verified.
 
 ## Live evidence — 10 December 2026 (home/storage audit, shortcuts, notifications, pure-black UI, and 21 GiB cleanup)
