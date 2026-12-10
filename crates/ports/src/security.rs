@@ -20,4 +20,22 @@ pub trait SecurityPort: Send + Sync {
     fn lock_internal(&self, _args: &[String]) -> DomainResult<i32> {
         Ok(0)
     }
+    fn howdy_status(&self) -> DomainResult<bool> {
+        Ok(self.security_status()?.face_auth_ready)
+    }
+    fn howdy_set_enabled(&self, _enabled: bool) -> DomainResult<String> {
+        Err(blueprint_domain::DomainError::Unsupported(
+            "howdy toggle unsupported".into(),
+        ))
+    }
+    fn howdy_set_disabled_internal(&self, _disabled: bool) -> DomainResult<String> {
+        Err(blueprint_domain::DomainError::Unsupported(
+            "howdy internal setter unsupported".into(),
+        ))
+    }
+    fn howdy_passthrough(&self, _args: &[String]) -> DomainResult<i32> {
+        Err(blueprint_domain::DomainError::Unsupported(
+            "howdy passthrough unsupported".into(),
+        ))
+    }
 }
