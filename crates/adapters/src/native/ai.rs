@@ -537,6 +537,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             if head == "secure-launch" {
                 let arg_refs: Vec<&str> = rest.iter().map(String::as_str).collect();
                 spawn_detached(&prog, &arg_refs, &[]).map_err(|e| {
+                    self.notify("Shortcut gagal", Some("Cek ~/.os-logs/today.log"));
                     DomainError::Io(format!("shortcut _exec `{}` failed: {e}", args[1]))
                 })?;
                 return Ok(String::new());
@@ -546,12 +547,14 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 full.push(prog);
                 full.extend(rest.iter().cloned());
                 spawn_scoped_detached(scope, &full).map_err(|e| {
+                    self.notify("Shortcut gagal", Some("Cek ~/.os-logs/today.log"));
                     DomainError::Io(format!("shortcut _exec `{}` failed: {e}", args[1]))
                 })?;
                 return Ok(String::new());
             }
             let arg_refs: Vec<&str> = rest.iter().map(String::as_str).collect();
             spawn_detached(&prog, &arg_refs, &[]).map_err(|e| {
+                self.notify("Shortcut gagal", Some("Cek ~/.os-logs/today.log"));
                 DomainError::Io(format!("shortcut _exec `{}` failed: {e}", args[1]))
             })?;
             return Ok(String::new());
@@ -644,6 +647,58 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             spawn_detached("flameshot", &["gui"], &[])?;
             return Ok(String::new());
         }
+        if first == "notif-toggle" {
+            let paused = Command::new("dunstctl")
+                .arg("is-paused")
+                .stdin(Stdio::null())
+                .stderr(Stdio::null())
+                .output()
+                .ok()
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "true")
+                .unwrap_or(false);
+            if paused {
+                let _ = Command::new("dunstctl")
+                    .args(["set-paused", "false"])
+                    .status();
+                self.notify("Notifikasi aktif", Some("Notifikasi kembali ditampilkan"));
+                return Ok("NOTIF=ACTIVE\n".into());
+            }
+            let _ = Command::new("notify-send")
+                .args([
+                    "-a",
+                    "zenbook-shortcut",
+                    "-t",
+                    "1600",
+                    "-h",
+                    "string:x-dunst-stack-tag:zenbook-feature",
+                    "Notifikasi dijeda",
+                    "Tekan Super+Shift+N untuk aktifkan",
+                ])
+                .status();
+            std::thread::sleep(std::time::Duration::from_millis(1400));
+            let _ = Command::new("dunstctl")
+                .args(["set-paused", "true"])
+                .status();
+            return Ok("NOTIF=PAUSED\n".into());
+        }
+        if first == "sleep" {
+            let out = self.runner.run("systemctl", &["suspend"])?;
+            if !out.success() {
+                let detail = if out.stderr.trim().is_empty() {
+                    out.stdout.trim()
+                } else {
+                    out.stderr.trim()
+                };
+                let brief = detail.lines().next().unwrap_or("Sleep diblokir");
+                self.notify("Sleep gagal", Some(&format!("{brief} (cek ~/.os-logs/today.log)")));
+                return Err(DomainError::CommandFailed {
+                    program: "systemctl suspend".into(),
+                    code: out.status_code,
+                    stderr: detail.to_string(),
+                });
+            }
+            return Ok("SLEEP=OK\n".into());
+        }
         if first == "clipboard" {
             if super::wayland::is_wayland_active()
                 && Self::which("cliphist").is_some()
@@ -660,13 +715,38 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                     self.notify("Clipboard", Some("Riwayat clipboard kosong"));
                     return Ok("CLIPBOARD=EMPTY\n".into());
                 }
+                let mut rofi_args: Vec<String> = vec![
+                    "-dmenu".into(),
+                    "-i".into(),
+                    "-p".into(),
+                    "Cari".into(),
+                    "-display-columns".into(),
+                    "2".into(),
+                ];
+                if let Some(home) = self.fs.home_dir() {
+                    let theme = [
+                        home.join(".config/rofi/clipboard.rasi"),
+                        home.join(
+                            "projects/arch-blueprint/desired/host/zenbook/desktop/rofi/clipboard.rasi",
+                        ),
+                    ]
+                    .into_iter()
+                    .find(|p| p.is_file());
+                    if let Some(t) = theme {
+                        rofi_args.push("-theme".into());
+                        rofi_args.push(t.to_string_lossy().into_owned());
+                    }
+                }
                 let mut rofi = Command::new("rofi")
-                    .args(["-dmenu", "-i", "-p", "clipboard"])
+                    .args(&rofi_args)
                     .stdin(Stdio::piped())
                     .stdout(Stdio::piped())
                     .stderr(Stdio::null())
                     .spawn()
-                    .map_err(|e| DomainError::Io(format!("rofi clipboard gagal: {e}")))?;
+                    .map_err(|e| {
+                        self.notify("Clipboard gagal", Some("Cek ~/.os-logs/today.log"));
+                        DomainError::Io(format!("rofi clipboard gagal: {e}"))
+                    })?;
                 if let Some(mut stdin) = rofi.stdin.take() {
                     let _ = stdin.write_all(&list.stdout);
                 }
@@ -733,19 +813,25 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             return Ok(out);
         }
         if first == "kamera" {
-            let out = super::camera::toggle_camera_shortcut()?;
+            let out = super::camera::toggle_camera_shortcut().inspect_err(|_| {
+                self.notify("Kamera AI gagal", Some("Cek ~/.os-logs/today.log"));
+            })?;
             let summary = out.lines().next().unwrap_or("Kamera AI");
             self.notify("Kamera AI", Some(summary));
             return Ok(out);
         }
         if matches!(first, "audio" | "mic") {
-            let out = super::media::toggle_voice_ai_shortcut()?;
+            let out = super::media::toggle_voice_ai_shortcut().inspect_err(|_| {
+                self.notify("Mic AI gagal", Some("Cek ~/.os-logs/today.log"));
+            })?;
             let summary = out.lines().next().unwrap_or("Mic AI");
             self.notify("Mic AI", Some(summary));
             return Ok(out);
         }
         if first == "tuning" {
-            let out = super::media::toggle_tuning_shortcut()?;
+            let out = super::media::toggle_tuning_shortcut().inspect_err(|_| {
+                self.notify("Audio AI gagal", Some("Cek ~/.os-logs/today.log"));
+            })?;
             let summary = out.lines().next().unwrap_or("Audio AI");
             self.notify("Audio AI", Some(summary));
             return Ok(out);
