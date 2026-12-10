@@ -6,11 +6,9 @@ claude-desktop
 debtap
 gnome-network-displays-blueprint
 howdy-git
-howdy-git-debug
 labwc-blueprint
 libfvad-blueprint
 pamtester
-pamtester-debug
 python-dlib
 python-dlib-debug
 python-mediapipe-blueprint
