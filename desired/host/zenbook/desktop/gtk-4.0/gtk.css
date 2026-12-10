@@ -1,0 +1,91 @@
+/* Pure-OLED Alacritty-style dark theme for GTK4 / libadwaita apps (e.g., Super + K Wireless Display). */
+@define-color window_bg_color #000000;
+@define-color window_fg_color #eaeaea;
+@define-color view_bg_color #000000;
+@define-color view_fg_color #eaeaea;
+@define-color headerbar_bg_color #000000;
+@define-color headerbar_fg_color #ffffff;
+@define-color headerbar_border_color #262626;
+@define-color headerbar_backdrop_color #000000;
+@define-color card_bg_color #0a0a0a;
+@define-color card_fg_color #eaeaea;
+@define-color dialog_bg_color #000000;
+@define-color dialog_fg_color #eaeaea;
+@define-color popover_bg_color #000000;
+@define-color popover_fg_color #eaeaea;
+@define-color sidebar_bg_color #000000;
+@define-color sidebar_fg_color #eaeaea;
+@define-color secondary_sidebar_bg_color #000000;
+@define-color secondary_sidebar_fg_color #eaeaea;
+@define-color accent_bg_color #1f1f1f;
+@define-color accent_fg_color #ffffff;
+@define-color accent_color #ffffff;
+
+window,
+.background {
+    background-color: #000000;
+    color: #eaeaea;
+    font-family: "JetBrainsMonoNL Nerd Font Mono", monospace;
+}
+
+headerbar {
+    background-color: #000000;
+    color: #ffffff;
+    border-bottom: 1px solid #262626;
+    box-shadow: none;
+}
+
+list,
+listview,
+.boxed-list {
+    background-color: #000000;
+    color: #eaeaea;
+    border-radius: 0px;
+}
+
+list > row,
+listview > row {
+    background-color: #000000;
+    color: #eaeaea;
+    border: 1px solid #262626;
+    border-radius: 0px;
+}
+
+list > row:selected,
+list > row:hover,
+listview > row:selected,
+listview > row:hover {
+    background-color: #141414;
+    color: #ffffff;
+    border-color: #ffffff;
+}
+
+button {
+    background-color: #0a0a0a;
+    color: #eaeaea;
+    border: 1px solid #262626;
+    border-radius: 0px;
+    box-shadow: none;
+}
+
+button:hover,
+button:focus {
+    background-color: #141414;
+    color: #ffffff;
+    border-color: #ffffff;
+}
+
+entry,
+searchentry {
+    background-color: #000000;
+    color: #ffffff;
+    border: 1px solid #262626;
+    border-radius: 0px;
+}
+
+statuspage,
+.card {
+    background-color: #000000;
+    color: #eaeaea;
+    border-radius: 0px;
+}
