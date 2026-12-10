@@ -1,73 +1,79 @@
-/* Native Rust sticky emoji grid: pure OLED black (#000000) everywhere, white border only on selected tile. */
+/* Pure-OLED ultra-compact Alacritty/Alt+Tab-matched sticky emoji grid (F8). */
 @theme "default"
+
 * {
-    font: "Noto Sans 12";
+    font: "JetBrainsMonoNL Nerd Font Mono 10";
     background: #000000;
     foreground: #ffffff;
     normal-background: #000000;
     normal-foreground: #ffffff;
     alternate-normal-background: #000000;
     alternate-normal-foreground: #ffffff;
-    selected-normal-background: #000000;
+    selected-normal-background: #1f1f1f;
     selected-normal-foreground: #ffffff;
     active-background: #000000;
     active-foreground: #ffffff;
     alternate-active-background: #000000;
     alternate-active-foreground: #ffffff;
-    selected-active-background: #000000;
+    selected-active-background: #1f1f1f;
     selected-active-foreground: #ffffff;
     background-color: #000000;
     text-color: #ffffff;
     border-color: #262626;
     separatorcolor: #000000;
 }
+
 window {
     location: center;
     anchor: center;
-    /* 672 - 2*(18+1) = 10*58 + 9*6: no leftover pixels.
-     * Rofi 2.0 horizontal flow adds the remainder to its final row. */
-    width: 672px;
-    padding: 18px;
+    /* 394 - 2*(6+1) = 8*44 + 7*4: exact fit, zero leftover pixels in Rofi 2.x horizontal flow. */
+    width: 394px;
+    padding: 6px;
     border: 1px;
     border-color: #262626;
-    border-radius: 12px;
+    border-radius: 0px;
     background-color: #000000;
 }
+
 mainbox {
     expand: true;
     children: [ inputbar, listview ];
-    spacing: 14px;
+    spacing: 6px;
     background-color: #000000;
 }
+
 inputbar {
     children: [ entry ];
-    padding: 12px 14px;
+    padding: 5px 8px;
     spacing: 0px;
     border: 1px;
     border-color: #262626;
-    border-radius: 8px;
+    border-radius: 0px;
     background-color: #000000;
     text-color: #ffffff;
 }
+
 prompt {
     padding: 0px;
     vertical-align: 0.5;
     background-color: #000000;
-    text-color: #ffffff;
+    text-color: #888888;
 }
+
 entry {
     padding: 0px;
     vertical-align: 0.5;
     placeholder: "Cari emoji...";
-    placeholder-color: #666666;
+    placeholder-color: #555555;
     cursor-width: 1px;
     background-color: #000000;
     text-color: #ffffff;
 }
+
 listview {
     expand: true;
-    columns: 10;
-    lines: 10;
+    columns: 8;
+    lines: 6;
     cycle: true;
     dynamic: false;
     flow: horizontal;
@@ -75,73 +81,43 @@ listview {
     fixed-height: true;
     fixed-columns: true;
     scrollbar: false;
-    spacing: 6px;
+    spacing: 4px;
     background-color: #000000;
     border: 0px;
     padding: 0px;
 }
+
 element {
-    font: "Noto Sans 22";
+    font: "Noto Sans 18";
     children: [ element-text ];
-    /* 2px border on all states prevents hover/selection layout jitter; only selected turns white. */
-    padding: 9px 4px;
-    border: 2px;
+    padding: 5px 2px;
+    border: 1px;
     border-color: #000000;
-    border-radius: 8px;
+    border-radius: 0px;
     background-color: #000000;
     text-color: #ffffff;
 }
-element normal.normal {
-    background-color: #000000;
-    border-color: #000000;
-    text-color: #ffffff;
-}
-element alternate.normal {
-    background-color: #000000;
-    border-color: #000000;
-    text-color: #ffffff;
-}
-element selected.normal {
-    background-color: #000000;
-    border-color: #ffffff;
-    text-color: #ffffff;
-}
-/* Top "Sering Dipakai / Fav" section: pure black, white border only when selected. */
-element normal.active {
-    background-color: #000000;
-    border-color: #000000;
-    text-color: #ffffff;
-}
+
+element normal.normal,
+element alternate.normal,
+element normal.active,
 element alternate.active {
     background-color: #000000;
     border-color: #000000;
     text-color: #ffffff;
 }
+
+element selected.normal,
 element selected.active {
-    background-color: #000000;
+    background-color: #1f1f1f;
     border-color: #ffffff;
     text-color: #ffffff;
 }
-/* Invisible row-alignment fillers between Fav and full Catalog. */
-element normal.urgent {
-    background-color: #000000;
-    border-color: #000000;
-    text-color: #000000;
-}
-element alternate.urgent {
-    background-color: #000000;
-    border-color: #000000;
-    text-color: #000000;
-}
-element selected.urgent {
-    background-color: #000000;
-    border-color: #000000;
-    text-color: #000000;
-}
+
 element-text {
-    font: "Noto Sans 22";
+    font: "Noto Sans 18";
     horizontal-align: 0.5;
     vertical-align: 0.5;
-    background-color: transparent;
-    text-color: inherit;
+    background-color: inherit;
+    text-color: #ffffff;
 }

@@ -352,7 +352,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             .iter()
             .map(|&app| (app.name().to_string(), self.resolve_ai_app(app).is_some()))
             .collect();
-        let Some(idx) = run_terminal_menu("Select AI application:", &items)? else {
+        let Some(idx) = run_terminal_menu("Pilih AI", &items)? else {
             return Ok(0);
         };
         let app = AiApp::ALL[idx];

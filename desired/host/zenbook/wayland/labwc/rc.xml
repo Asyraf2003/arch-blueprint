@@ -485,19 +485,24 @@
     <windowRule identifier="blueprint-auth">
       <skipTaskbar>yes</skipTaskbar>
       <skipWindowSwitcher>yes</skipWindowSwitcher>
-      <action name="SetDecorations" decorations="none" />
-      <action name="ToggleFullscreen" />
+      <action name="SetDecorations" decorations="border" forceSSD="yes" />
+      <action name="AutoPlace" policy="center" />
       <action name="ToggleAlwaysOnTop" />
     </windowRule>
     <windowRule identifier="blueprint-ai-launcher">
       <skipTaskbar>yes</skipTaskbar>
       <skipWindowSwitcher>yes</skipWindowSwitcher>
-      <action name="SetDecorations" decorations="none" />
-      <action name="ToggleFullscreen" />
+      <action name="SetDecorations" decorations="border" forceSSD="yes" />
+      <action name="AutoPlace" policy="center" />
       <action name="ToggleAlwaysOnTop" />
     </windowRule>
+    <windowRule identifier="org.gnome.NetworkDisplays">
+      <action name="SetDecorations" decorations="border" forceSSD="yes" />
+      <action name="ResizeTo" width="360" height="300" />
+      <action name="AutoPlace" policy="center" />
+    </windowRule>
     <windowRule identifier="rofi" title="*emoji*">
-      <action name="AutoPlace" />
+      <action name="AutoPlace" policy="center" />
     </windowRule>
   </windowRules>
 

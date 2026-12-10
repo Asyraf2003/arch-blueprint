@@ -122,11 +122,17 @@ pub fn password_prompt_fullscreen_native() -> DomainResult<bool> {
     let _ = Command::new("alacritty")
         .args([
             "--class",
-            "Alacritty,blueprint-auth",
+            "blueprint-auth",
             "--title",
             "blueprint-auth",
             "-o",
-            "window.startup_mode=\"Fullscreen\"",
+            "window.dimensions.columns=42",
+            "-o",
+            "window.dimensions.lines=4",
+            "-o",
+            "window.padding.x=10",
+            "-o",
+            "window.padding.y=8",
             "-e",
             &exe.to_string_lossy(),
             "secure-launch",
@@ -265,8 +271,7 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
 
         print!("\x1b[H\x1b[2J");
         loop {
-            let Some(password) = read_masked_password("Face not recognized. Enter password: ")?
-            else {
+            let Some(password) = read_masked_password("Password: ")? else {
                 return Ok(1);
             };
             if pam_verify_password(&user, &password) {
@@ -274,7 +279,7 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
                     .map_err(|e| DomainError::Io(format!("write auth nonce: {e}")))?;
                 return Ok(0);
             }
-            eprintln!("Authentication failed.");
+            eprintln!("Password salah.");
         }
     }
 

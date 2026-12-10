@@ -1,61 +1,67 @@
-/* Native Rofimoji grid: black panel, dark square tiles, search above. */
+/* Pure-OLED ultra-compact Alacritty/Alt+Tab-matched fallback emoji grid. */
 @theme "default"
+
 * {
-    font: "Noto Sans 12";
-    background: #080a0f;
-    foreground: #e9edf5;
-    normal-background: #080a0f;
-    normal-foreground: #e9edf5;
-    alternate-normal-background: #242832;
-    alternate-normal-foreground: #e9edf5;
-    selected-normal-background: #465978;
+    font: "JetBrainsMonoNL Nerd Font Mono 10";
+    background: #000000;
+    foreground: #ffffff;
+    normal-background: #000000;
+    normal-foreground: #ffffff;
+    alternate-normal-background: #000000;
+    alternate-normal-foreground: #ffffff;
+    selected-normal-background: #1f1f1f;
     selected-normal-foreground: #ffffff;
-    background-color: #080a0f;
-    text-color: #e9edf5;
-    border-color: #343b49;
-    separatorcolor: #080a0f;
+    background-color: #000000;
+    text-color: #ffffff;
+    border-color: #262626;
+    separatorcolor: #000000;
 }
+
 window {
     location: center;
     anchor: center;
-    /* 672 - 2*(18+1) = 10*58 + 9*6: no leftover pixels.
-     * Rofi 2.0 horizontal flow adds the remainder to its final row. */
-    width: 672px;
-    padding: 18px;
+    width: 394px;
+    padding: 6px;
     border: 1px;
-    border-radius: 12px;
-    background-color: #080a0f;
+    border-color: #262626;
+    border-radius: 0px;
+    background-color: #000000;
 }
+
 mainbox {
     expand: true;
     children: [ inputbar, listview ];
-    spacing: 14px;
-    background-color: #080a0f;
+    spacing: 6px;
+    background-color: #000000;
 }
+
 inputbar {
     children: [ entry ];
-    padding: 12px 14px;
+    padding: 5px 8px;
     spacing: 0px;
     border: 1px;
-    border-color: #343b49;
-    border-radius: 8px;
-    background-color: #171b23;
-    text-color: #e9edf5;
+    border-color: #262626;
+    border-radius: 0px;
+    background-color: #000000;
+    text-color: #ffffff;
 }
-prompt { padding: 0px; vertical-align: 0.5; background-color: transparent; text-color: #aab7cf; }
+
+prompt { padding: 0px; vertical-align: 0.5; background-color: #000000; text-color: #888888; }
+
 entry {
     padding: 0px;
     vertical-align: 0.5;
     placeholder: "Cari emoji...";
-    placeholder-color: #8e9aaf;
+    placeholder-color: #555555;
     cursor-width: 1px;
-    background-color: transparent;
-    text-color: #e9edf5;
+    background-color: #000000;
+    text-color: #ffffff;
 }
+
 listview {
     expand: true;
-    columns: 10;
-    lines: 10;
+    columns: 8;
+    lines: 6;
     cycle: true;
     dynamic: false;
     flow: horizontal;
@@ -63,33 +69,40 @@ listview {
     fixed-height: true;
     fixed-columns: true;
     scrollbar: false;
-    spacing: 6px;
-    background-color: #080a0f;
+    spacing: 4px;
+    background-color: #000000;
     border: 0px;
     padding: 0px;
 }
+
 element {
-    font: "Noto Sans 22";
+    font: "Noto Sans 18";
     children: [ element-text ];
-    padding: 11px 4px;
-    border: 0px;
-    border-radius: 7px;
-    background-color: #242832;
-    text-color: #e9edf5;
-}
-element normal.normal { background-color: #242832; text-color: #e9edf5; }
-element alternate.normal { background-color: #242832; text-color: #e9edf5; }
-element selected.normal { background-color: #465978; text-color: #ffffff; }
-element-text {
-    font: "Noto Sans 22";
-    horizontal-align: 0.5;
-    vertical-align: 0.5;
-    background-color: transparent;
-    text-color: #e9edf5;
+    padding: 5px 2px;
+    border: 1px;
+    border-color: #000000;
+    border-radius: 0px;
+    background-color: #000000;
+    text-color: #ffffff;
 }
 
-/* Named tiles: preserve the canonical palette and layout identity. */
-window { width: 880px; }
-listview { columns: 4; lines: 8; }
-element { font: "Noto Sans 13"; padding: 10px 7px; }
-element-text { font: "Noto Sans 13"; horizontal-align: 0.0; }
+element normal.normal,
+element alternate.normal {
+    background-color: #000000;
+    border-color: #000000;
+    text-color: #ffffff;
+}
+
+element selected.normal {
+    background-color: #1f1f1f;
+    border-color: #ffffff;
+    text-color: #ffffff;
+}
+
+element-text {
+    font: "Noto Sans 18";
+    horizontal-align: 0.5;
+    vertical-align: 0.5;
+    background-color: inherit;
+    text-color: #ffffff;
+}
