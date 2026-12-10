@@ -1,6 +1,9 @@
 {
   "desired/host/zenbook/drive-sync/mypc-sync": ".local/bin/mypc-sync",
   "desired/host/zenbook/drive-sync/mypc-watch": ".local/bin/mypc-watch",
+  "desired/host/zenbook/etc/systemd/zram-generator.conf": "/etc/systemd/zram-generator.conf",
+  "desired/host/zenbook/security/host.nft": "/etc/arch-blueprint/host.nft",
+  "desired/host/zenbook/security/arch-host-firewall.service": "/etc/systemd/system/arch-host-firewall.service",
   "desired/host/zenbook/gesture/touchegg.conf": ".config/touchegg/touchegg.conf",
   "desired/host/zenbook/oled/blueprint-oled-shift-probe.service": ".config/systemd/user/blueprint-oled-shift-probe.service",
   "desired/host/zenbook/oled/blueprint-oled-shift.service": ".config/systemd/user/blueprint-oled-shift.service",
