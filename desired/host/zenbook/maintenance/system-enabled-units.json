@@ -10,7 +10,6 @@
   "fstrim.timer",
   "getty@.service",
   "linux-modules-cleanup.service",
-  "remote-awake-persistent.service",
   "remote-fs.target",
   "sshd.service",
   "systemd-timesyncd.service",
