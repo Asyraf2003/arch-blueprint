@@ -187,9 +187,26 @@ fn power_domain_parses_bat_epp_vram_and_validates_um3406_uma() {
         EppAction::Set(EppLevel::BalancePerformance)
     );
     assert_eq!(
+        parse_vram_args(&[]).unwrap(),
+        VramAction::Status
+    );
+    assert_eq!(
+        parse_vram_args(&["status".into()]).unwrap(),
+        VramAction::Status
+    );
+    assert_eq!(
         parse_vram_args(&["4".into()]).unwrap(),
         VramAction::Set(VramPreset::Gb4)
     );
+    assert_eq!(
+        parse_vram_args(&["ubah".into(), "2".into()]).unwrap(),
+        VramAction::Set(VramPreset::Gb1)
+    );
+    assert_eq!(
+        parse_vram_args(&["set".into(), "3".into()]).unwrap(),
+        VramAction::Set(VramPreset::Gb2)
+    );
+    assert!(parse_vram_args(&["ubah".into(), "9".into()]).is_err());
 
     let valid_uma = "\
 0: Minimal (512 MB)
@@ -2396,8 +2413,8 @@ fn hp_copilot_h_auth_gate_requires_face_or_password_on_enter_only() {
 fn altgr_media_shortcuts_helpme_selection_and_smart_prev_work() {
     use blueprint_adapters::native::ai::NativeAiSystem;
     use blueprint_domain::ai::{
-        decide_previous_action, parse_playerctl_status_lines, select_media_player, PlayerState,
-        PreviousDecision,
+        decide_previous_action, media_pause_fade_steps, media_play_fade_steps,
+        parse_playerctl_status_lines, select_media_player, PlayerState, PreviousDecision,
     };
     use blueprint_ports::{AiPort, CommandRunner, FileSystem, ProcessOutput};
     use std::collections::HashMap;
@@ -2452,7 +2469,8 @@ fn altgr_media_shortcuts_helpme_selection_and_smart_prev_work() {
     );
     assert_eq!(
         select_media_player(&both_paused, None),
-        Some("brave.instance1388579")
+        Some("spotify"),
+        "dedicated music player beats browser MPRIS stub when both are paused without prior choice"
     );
     assert_eq!(select_media_player(&[], Some("spotify")), None);
 
@@ -2477,12 +2495,21 @@ fn altgr_media_shortcuts_helpme_selection_and_smart_prev_work() {
         decide_previous_action(None, None),
         PreviousDecision::PreviousTrack
     );
+    assert_eq!(
+        media_pause_fade_steps(1.0),
+        vec![0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.0]
+    );
+    assert_eq!(
+        media_play_fade_steps(1.0),
+        (0.5, vec![0.6, 0.7, 0.8, 0.9, 1.0])
+    );
 
     // 3. End-to-end `zenbook-shortcut media-*` execution via mock CommandRunner + in-memory FileSystem.
     struct MediaState {
         status_stdout: String,
         position_stdout: String,
         seek_succeeds: bool,
+        failing_player: Option<String>,
         calls: Vec<Vec<String>>,
     }
     struct MediaMockRunner(Arc<Mutex<MediaState>>);
@@ -2503,10 +2530,26 @@ fn altgr_media_shortcuts_helpme_selection_and_smart_prev_work() {
                     },
                 });
             }
+            if let Some(ref broken) = st.failing_player {
+                if args.len() >= 2 && args[0] == "-p" && args[1] == broken.as_str() {
+                    return Ok(ProcessOutput {
+                        status_code: Some(1),
+                        stdout: String::new(),
+                        stderr: "No player could handle this command\n".into(),
+                    });
+                }
+            }
             if args.last() == Some(&"position") {
                 return Ok(ProcessOutput {
                     status_code: Some(0),
                     stdout: st.position_stdout.clone(),
+                    stderr: String::new(),
+                });
+            }
+            if args.last() == Some(&"volume") {
+                return Ok(ProcessOutput {
+                    status_code: Some(0),
+                    stdout: "1.000000\n".into(),
                     stderr: String::new(),
                 });
             }
@@ -2558,17 +2601,30 @@ fn altgr_media_shortcuts_helpme_selection_and_smart_prev_work() {
         status_stdout: "brave.instance1388579\tPaused\nspotify\tPlaying\n".into(),
         position_stdout: "88.581008\n".into(),
         seek_succeeds: true,
+        failing_player: None,
         calls: Vec::new(),
     }));
     let ai = NativeAiSystem::new(MediaMockRunner(state.clone()), MemFs::default());
 
-    // Pause active Spotify, then verify resuming when both are paused still targets Spotify.
+    // Pause active Spotify (100->90..->0->pause->restore 1.0), then verify resuming (50->play->60..->100).
     let out = ai.run_shortcut(&["media-play-pause".into()]).unwrap();
     assert_eq!(out, "MEDIA=PLAY_PAUSE player=spotify\n");
+    {
+        let calls = &state.lock().unwrap().calls;
+        assert!(calls.iter().any(|c| c == &["playerctl", "-p", "spotify", "volume", "0.900"]));
+        assert!(calls.iter().any(|c| c == &["playerctl", "-p", "spotify", "volume", "0.000"]));
+        assert!(calls.iter().any(|c| c == &["playerctl", "-p", "spotify", "pause"]));
+    }
     state.lock().unwrap().status_stdout =
         "brave.instance1388579\tPaused\nspotify\tPaused\n".into();
     let out = ai.run_shortcut(&["media-play-pause".into()]).unwrap();
     assert_eq!(out, "MEDIA=PLAY_PAUSE player=spotify\n");
+    {
+        let calls = &state.lock().unwrap().calls;
+        assert!(calls.iter().any(|c| c == &["playerctl", "-p", "spotify", "volume", "0.500"]));
+        assert!(calls.iter().any(|c| c == &["playerctl", "-p", "spotify", "play"]));
+        assert!(calls.iter().any(|c| c == &["playerctl", "-p", "spotify", "volume", "1.000"]));
+    }
 
     // First `media-prev` at 88.5s seeks to 0; rapid second press jumps to previous track even with stale position.
     let out = ai.run_shortcut(&["media-prev".into()]).unwrap();
@@ -2584,6 +2640,19 @@ fn altgr_media_shortcuts_helpme_selection_and_smart_prev_work() {
     // `media-next` targets the active/remembered player.
     let out = ai.run_shortcut(&["media-next".into()]).unwrap();
     assert_eq!(out, "MEDIA=NEXT player=spotify\n");
+
+    // Stale/non-controllable browser MPRIS stub (`No player could handle this command`) must
+    // fall back automatically to Spotify instead of failing repeatedly.
+    {
+        let mut st = state.lock().unwrap();
+        st.status_stdout = "brave.instance12730\tPlaying\nspotify\tPaused\n".into();
+        st.failing_player = Some("brave.instance12730".into());
+    }
+    let out = ai.run_shortcut(&["media-play-pause".into()]).unwrap();
+    assert_eq!(out, "MEDIA=PLAY_PAUSE player=spotify\n");
+    let out = ai.run_shortcut(&["media-next".into()]).unwrap();
+    assert_eq!(out, "MEDIA=NEXT player=spotify\n");
+    state.lock().unwrap().failing_player = None;
 
     // No active players returns cleanly without error.
     state.lock().unwrap().status_stdout.clear();
