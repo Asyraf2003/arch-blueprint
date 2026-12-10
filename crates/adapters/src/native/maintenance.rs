@@ -578,6 +578,7 @@ struct SecuritySummary {
     secure_boot: String,
     firewall: String,
     ssh: String,
+    howdy: String,
 }
 
 fn read_security_summary<R: CommandRunner>(runner: &R) -> SecuritySummary {
@@ -675,11 +676,23 @@ fn read_security_summary<R: CommandRunner>(runner: &R) -> SecuritySummary {
         "nonaktif".into()
     };
 
+    let howdy = match fs::read_to_string("/etc/howdy/config.ini") {
+        Ok(cfg) => {
+            if blueprint_domain::security::is_howdy_disabled(&cfg) {
+                "OFF (disabled · password-only)".into()
+            } else {
+                "ON (IR face scan · login/sudo/browser-auth)".into()
+            }
+        }
+        Err(_) => "n/a".into(),
+    };
+
     SecuritySummary {
         disk_crypt,
         secure_boot,
         firewall,
         ssh,
+        howdy,
     }
 }
 
@@ -1113,6 +1126,7 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
 | Secure Boot | `{}` |\n\
 | Firewall | `{}` |\n\
 | SSH | `{}` |\n\
+| Howdy (Face) | `{}` |\n\
 | Paket Terpasang | **{pkgs_total}** total (`{pkgs_explicit}` explicit · `{pkgs_foreign}` AUR · `{}` orphan) |\n\
 | Update Lokal | {updates_summary} |\n\
 | `python-dlib` (CPU-only) | `{dlib_ver}` (tanpa CUDA: `{cuda_absent}`) |\n\
@@ -1155,6 +1169,7 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
         security.secure_boot,
         security.firewall,
         security.ssh,
+        security.howdy,
         orphan_list.len(),
         tilde_scrub(&lscpu_raw),
         tilde_scrub(&free_raw),
@@ -1235,6 +1250,10 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
             JsonVal::Str(security.firewall.clone()),
         );
         root.insert("security_ssh".into(), JsonVal::Str(security.ssh.clone()));
+        root.insert(
+            "security_howdy".into(),
+            JsonVal::Str(security.howdy.clone()),
+        );
         root.insert("storage".into(), JsonVal::Str(tilde_scrub(&lsblk_raw)));
         root.insert("filesystems".into(), JsonVal::Str(tilde_scrub(&df_raw)));
         root.insert("gpu_devices".into(), JsonVal::Str(lspci_raw));
@@ -1342,6 +1361,7 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
     out.push_str(&kv_row("Secure Boot", &security.secure_boot));
     out.push_str(&kv_row("Firewall", &security.firewall));
     out.push_str(&kv_row("SSH", &security.ssh));
+    out.push_str(&kv_row("Howdy (Face)", &security.howdy));
 
     out.push_str("\nPAKET, LAYANAN & BLUEPRINT\n");
     out.push_str(&kv_row(
