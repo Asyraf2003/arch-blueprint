@@ -178,21 +178,35 @@ impl NativePowerAdapter {
                 let eff = if snap.matches_effective {
                     "MATCH"
                 } else {
-                    "PENDING_OR_MISMATCH (setting belum sama dengan VRAM efektif; verifikasi setelah reboot)"
+                    "PENDING_REBOOT"
                 };
                 let mut out = format!(
-                    "VRAM_SETTING={} ({} MiB)\nVRAM_ACTIVE={} MiB\nVRAM_EFFECTIVE={eff}\n",
+                    "VRAM_SETTING={} ({} MiB)\nVRAM_ACTIVE={} MiB\n",
                     snap.setting.user_num(),
                     snap.setting.size_mib(),
                     snap.actual_mib
                 );
-                out.push_str(VRAM_HELP);
+                if let Some(used) = snap.used_mib {
+                    out.push_str(&format!("VRAM_USED={used} MiB\n"));
+                }
+                if let Some(gtt) = snap.gtt_total_mib {
+                    out.push_str(&format!("GPU_GTT={gtt} MiB\n"));
+                }
+                out.push_str(&format!("VRAM_EFFECTIVE={eff}\n"));
+                out.push_str(
+                    "vram 1   512 MB\nvram 2   1 GB\nvram 3   2 GB\nvram 4   4 GB\nvram 5   6 GB\n",
+                );
                 Ok(CommandOutput::ok(out))
             }
             VramAction::Set(preset) => {
                 let snap = self.hw.set_vram(preset)?;
+                let req_state = if snap.matches_effective {
+                    "ALREADY_ACTIVE"
+                } else {
+                    "ACCEPTED_REBOOT_REQUIRED"
+                };
                 Ok(CommandOutput::ok(format!(
-                    "VRAM_SETTING={} ({} MiB)\nVRAM_ACTIVE={} MiB\nVRAM_REQUEST=ACCEPTED_REBOOT_REQUIRED\n",
+                    "VRAM_SETTING={} ({} MiB)\nVRAM_ACTIVE={} MiB\nVRAM_REQUEST={req_state}\n",
                     snap.setting.user_num(),
                     snap.setting.size_mib(),
                     snap.actual_mib
