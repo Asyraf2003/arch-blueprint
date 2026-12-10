@@ -282,6 +282,7 @@ pub fn infopc_semantically_equal(existing: &str, candidate: &str) -> bool {
                 || line.starts_with("| RAM Terpakai / Total |")
                 || line.starts_with("| RAM |")
                 || line.starts_with("| Swap |")
+                || line.starts_with("| VRAM GPU |")
             {
                 continue;
             }
