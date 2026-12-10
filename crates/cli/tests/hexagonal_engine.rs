@@ -2507,6 +2507,7 @@ fn altgr_media_shortcuts_helpme_selection_and_smart_prev_work() {
     // 3. End-to-end `zenbook-shortcut media-*` execution via mock CommandRunner + in-memory FileSystem.
     struct MediaState {
         status_stdout: String,
+        single_player_pause_lag: usize,
         position_stdout: String,
         seek_succeeds: bool,
         failing_player: Option<String>,
@@ -2520,6 +2521,19 @@ fn altgr_media_shortcuts_helpme_selection_and_smart_prev_work() {
             rec.extend(args.iter().map(|s| s.to_string()));
             st.calls.push(rec);
             if args.last() == Some(&"status") {
+                if args.len() >= 3 && args[0] == "-p" {
+                    let out = if st.single_player_pause_lag > 0 {
+                        st.single_player_pause_lag -= 1;
+                        "Playing\n".to_string()
+                    } else {
+                        "Paused\n".to_string()
+                    };
+                    return Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: out,
+                        stderr: String::new(),
+                    });
+                }
                 return Ok(ProcessOutput {
                     status_code: Some(if st.status_stdout.is_empty() { 1 } else { 0 }),
                     stdout: st.status_stdout.clone(),
@@ -2599,6 +2613,7 @@ fn altgr_media_shortcuts_helpme_selection_and_smart_prev_work() {
 
     let state = Arc::new(Mutex::new(MediaState {
         status_stdout: "brave.instance1388579\tPaused\nspotify\tPlaying\n".into(),
+        single_player_pause_lag: 2,
         position_stdout: "88.581008\n".into(),
         seek_succeeds: true,
         failing_player: None,
@@ -2606,14 +2621,42 @@ fn altgr_media_shortcuts_helpme_selection_and_smart_prev_work() {
     }));
     let ai = NativeAiSystem::new(MediaMockRunner(state.clone()), MemFs::default());
 
-    // Pause active Spotify (100->90..->0->pause->restore 1.0), then verify resuming (50->play->60..->100).
+    // Pause active Spotify (100->90..->0->pause->poll until Paused->restore 1.0),
+    // then verify resuming (50->play->60..->100).
     let out = ai.run_shortcut(&["media-play-pause".into()]).unwrap();
     assert_eq!(out, "MEDIA=PLAY_PAUSE player=spotify\n");
     {
         let calls = &state.lock().unwrap().calls;
+        let idx_zero = calls
+            .iter()
+            .position(|c| c == &["playerctl", "-p", "spotify", "volume", "0.000"])
+            .expect("must fade volume to 0.000 before pause");
+        let idx_pause = calls
+            .iter()
+            .position(|c| c == &["playerctl", "-p", "spotify", "pause"])
+            .expect("must send pause");
+        let status_polls: Vec<usize> = calls
+            .iter()
+            .enumerate()
+            .filter_map(|(i, c)| {
+                (c == &["playerctl", "-p", "spotify", "status"]).then_some(i)
+            })
+            .collect();
+        let idx_restore = calls
+            .iter()
+            .rposition(|c| c == &["playerctl", "-p", "spotify", "volume", "1.000"])
+            .expect("must restore volume after pause settles");
         assert!(calls.iter().any(|c| c == &["playerctl", "-p", "spotify", "volume", "0.900"]));
-        assert!(calls.iter().any(|c| c == &["playerctl", "-p", "spotify", "volume", "0.000"]));
-        assert!(calls.iter().any(|c| c == &["playerctl", "-p", "spotify", "pause"]));
+        assert!(idx_zero < idx_pause, "fade to 0.000 must happen before pause");
+        assert_eq!(
+            status_polls.len(),
+            3,
+            "must poll player status until lag clears and Paused is confirmed"
+        );
+        assert!(
+            idx_pause < status_polls[0] && *status_polls.last().unwrap() < idx_restore,
+            "volume must only be restored AFTER Paused status is confirmed"
+        );
     }
     state.lock().unwrap().status_stdout =
         "brave.instance1388579\tPaused\nspotify\tPaused\n".into();
