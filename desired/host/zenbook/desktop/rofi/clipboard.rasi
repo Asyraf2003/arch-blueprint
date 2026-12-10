@@ -1,4 +1,4 @@
-/* Pure-OLED Alacritty-style clipboard picker: search bar on top, history list below. */
+/* Pure-OLED ultra-compact Alacritty/Alt+Tab-matched clipboard picker (Super + V). */
 @theme "default"
 
 * {
@@ -13,19 +13,19 @@
     normal-foreground: #eaeaea;
     alternate-normal-background: #000000;
     alternate-normal-foreground: #eaeaea;
-    selected-normal-background: #141414;
+    selected-normal-background: #1f1f1f;
     selected-normal-foreground: #ffffff;
     active-background: #000000;
     active-foreground: #ffffff;
-    selected-active-background: #141414;
+    selected-active-background: #1f1f1f;
     selected-active-foreground: #ffffff;
 }
 
 window {
     location: center;
     anchor: center;
-    width: 680px;
-    padding: 12px;
+    width: 380px;
+    padding: 6px;
     border: 1px;
     border-color: #262626;
     border-radius: 0px;
@@ -35,14 +35,14 @@ window {
 mainbox {
     expand: true;
     children: [ inputbar, listview ];
-    spacing: 10px;
+    spacing: 6px;
     background-color: #000000;
 }
 
 inputbar {
     children: [ prompt, entry ];
-    padding: 8px 10px;
-    spacing: 8px;
+    padding: 5px 8px;
+    spacing: 6px;
     border: 1px;
     border-color: #262626;
     border-radius: 0px;
@@ -60,7 +60,7 @@ prompt {
 entry {
     padding: 0px;
     vertical-align: 0.5;
-    placeholder: "Cari riwayat clipboard...";
+    placeholder: "Cari clipboard...";
     placeholder-color: #555555;
     cursor-width: 1px;
     background-color: #000000;
@@ -70,7 +70,7 @@ entry {
 listview {
     expand: true;
     columns: 1;
-    lines: 14;
+    lines: 7;
     cycle: true;
     dynamic: false;
     fixed-height: true;
@@ -83,23 +83,23 @@ listview {
 
 element {
     children: [ element-text ];
-    padding: 6px 10px;
+    padding: 4px 8px;
     border: 1px;
     border-color: #000000;
     border-radius: 0px;
     background-color: #000000;
-    text-color: #d0d0d0;
+    text-color: #d8d8d8;
 }
 
 element normal.normal,
 element alternate.normal {
     background-color: #000000;
     border-color: #000000;
-    text-color: #d0d0d0;
+    text-color: #d8d8d8;
 }
 
 element selected.normal {
-    background-color: #141414;
+    background-color: #1f1f1f;
     border-color: #ffffff;
     text-color: #ffffff;
 }
