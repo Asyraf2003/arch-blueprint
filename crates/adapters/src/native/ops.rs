@@ -1,5 +1,6 @@
 use std::env;
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -34,6 +35,51 @@ impl<R: CommandRunner, F: FileSystem> NativeOpsSystem<R, F> {
             }
         }
         false
+    }
+
+    /// Materialize an isolated `XDG_CONFIG_HOME` for `Super + K` (`gnome-network-displays`)
+    /// so its compact pure-OLED monospace GTK4 theme never overrides global PC GTK4 apps.
+    fn prepare_isolated_cast_config(&self) -> Option<PathBuf> {
+        let home = self.fs.home_dir()?;
+        let base = env::var_os("XDG_RUNTIME_DIR")
+            .map(PathBuf::from)
+            .filter(|p| p.is_dir())
+            .unwrap_or_else(|| home.join(".local/state"));
+        let cfg_root = base.join("arch-blueprint/cast-config");
+        let gtk4_dir = cfg_root.join("gtk-4.0");
+        fs::create_dir_all(&gtk4_dir).ok()?;
+
+        let canonical_dir = self
+            .repo_root
+            .clone()
+            .unwrap_or_else(|| home.join("projects/arch-blueprint"))
+            .join("desired/host/zenbook/desktop/cast/gtk-4.0");
+
+        let settings_src = canonical_dir.join("settings.ini");
+        let css_src = canonical_dir.join("gtk.css");
+        let settings_dst = gtk4_dir.join("settings.ini");
+        let css_dst = gtk4_dir.join("gtk.css");
+
+        if settings_src.is_file() {
+            let _ = fs::copy(&settings_src, &settings_dst);
+        } else {
+            let _ = fs::write(
+                &settings_dst,
+                "[Settings]\ngtk-application-prefer-dark-theme=1\ngtk-font-name=JetBrainsMonoNL Nerd Font Mono 10\n",
+            );
+        }
+        if css_src.is_file() {
+            let _ = fs::copy(&css_src, &css_dst);
+        }
+
+        // Preserve user dconf database so prefer-dark color-scheme stays active inside Cast.
+        let user_dconf = home.join(".config/dconf");
+        let cast_dconf = cfg_root.join("dconf");
+        if user_dconf.exists() && fs::symlink_metadata(&cast_dconf).is_err() {
+            let _ = symlink(&user_dconf, &cast_dconf);
+        }
+
+        Some(cfg_root)
     }
 }
 
@@ -420,7 +466,11 @@ impl<R: CommandRunner, F: FileSystem> PhonePort for NativeOpsSystem<R, F> {
                 }
             )),
             Some("on") => {
-                let _ = Command::new("gnome-network-displays")
+                let mut cmd = Command::new("gnome-network-displays");
+                if let Some(cast_cfg) = self.prepare_isolated_cast_config() {
+                    cmd.env("XDG_CONFIG_HOME", cast_cfg);
+                }
+                let _ = cmd
                     .stdin(Stdio::null())
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
