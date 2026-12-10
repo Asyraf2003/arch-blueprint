@@ -1122,8 +1122,8 @@ fn try_attach_wayland_layer_shell(window: *mut c_void) -> Option<DlLib> {
         let set_kb: SetKbFn = lib.symbol("gtk_layer_set_keyboard_mode").ok()?;
         init(window);
         set_layer(window, 3); // GTK_LAYER_SHELL_LAYER_OVERLAY
-        set_anchor(window, 2, 1); // GTK_LAYER_SHELL_EDGE_TOP
-        set_margin(window, 2, 18);
+        // Leave all edges unanchored so layer-shell centers the compact pill on screen.
+        let _ = (set_anchor, set_margin);
         set_kb(window, 0); // GTK_LAYER_SHELL_KEYBOARD_MODE_NONE
     }
     Some(lib)
@@ -1459,11 +1459,11 @@ fn run_voice_worker(root_str: &str, token: &str) -> DomainResult<String> {
         (api.gtk_window_set_skip_pager_hint)(window, 1);
         (api.gtk_window_set_type_hint)(window, 5);
 
-        let hbox = (api.gtk_box_new)(0, 12);
-        (api.gtk_container_set_border_width)(hbox, 10);
+        let hbox = (api.gtk_box_new)(0, 8);
+        (api.gtk_container_set_border_width)(hbox, 6);
         (api.gtk_container_add)(window, hbox);
 
-        let init_lbl = CString::new("● Dikte aktif · Win+H selesai · Esc batal").unwrap();
+        let init_lbl = CString::new("● Dikte · Super+H selesai · Esc batal").unwrap();
         let lbl = (api.gtk_label_new)(init_lbl.as_ptr());
         (api.gtk_box_pack_start)(hbox, lbl, 1, 1, 0);
 
