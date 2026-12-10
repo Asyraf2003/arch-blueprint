@@ -1,0 +1,7 @@
+configuration {
+  run-command: "$HOME/bin/app-lifecycle _drun {cmd}";
+  display-drun: "Cari";
+  show-icons: false;
+}
+
+@theme "~/.config/rofi/launcher.rasi"
