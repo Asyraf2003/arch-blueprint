@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use blueprint_domain::security::{is_howdy_disabled, ProtectedApp};
+use blueprint_domain::security::{
+    is_howdy_disabled, set_howdy_disabled_in_ini, ProtectedApp,
+};
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{CommandRunner, FileSystem, SecurityPort, SecuritySnapshot};
 
@@ -16,6 +18,140 @@ use super::posix::{
 
 const HOWDY_COMPARE: &str = "/usr/lib/howdy/compare.py";
 const HOWDY_CONFIG: &str = "/etc/howdy/config.ini";
+const HOWDY_BIN: &str = "/usr/bin/howdy";
+const SYSTEM_BLUEPRINT_BIN: &str = "/usr/local/bin/blueprint";
+
+fn is_effective_root() -> bool {
+    extern "C" {
+        fn geteuid() -> u32;
+    }
+    unsafe { geteuid() == 0 }
+}
+
+fn pam_verify_root_password(password: &str) -> bool {
+    let mut cmd = if is_effective_root() {
+        let mut c = Command::new("/usr/bin/pamtester");
+        c.args(["system-auth", "root", "authenticate"]);
+        c
+    } else {
+        let mut c = Command::new("/usr/bin/sudo");
+        c.args(["-n", "/usr/bin/pamtester", "system-auth", "root", "authenticate"]);
+        c
+    };
+    let Ok(mut child) = cmd
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(format!("{password}\n").as_bytes());
+    }
+    child.wait().map(|s| s.success()).unwrap_or(false)
+}
+
+fn verify_root_password_tty() -> DomainResult<bool> {
+    extern "C" {
+        fn isatty(fd: std::ffi::c_int) -> std::ffi::c_int;
+    }
+    if unsafe { isatty(0) } == 0 {
+        return Ok(false);
+    }
+    for _ in 0..3 {
+        let Some(password) = read_masked_password("Password root: ")? else {
+            return Ok(false);
+        };
+        if pam_verify_root_password(&password) {
+            return Ok(true);
+        }
+        eprintln!("Password root salah.");
+    }
+    Ok(false)
+}
+
+/// Core policy for `howdy on|off`:
+/// - Guest is always denied (fail-closed).
+/// - `off` (tightening security -> password fallback) runs immediately without a password prompt.
+/// - `on` (enabling face scan) strictly requires root password verification when currently OFF.
+pub fn howdy_toggle_with<V, W>(
+    is_guest: bool,
+    currently_enabled: bool,
+    target_enabled: bool,
+    verify_root_password: V,
+    write_disabled: W,
+) -> DomainResult<String>
+where
+    V: FnOnce() -> DomainResult<bool>,
+    W: FnOnce(bool) -> DomainResult<()>,
+{
+    if is_guest {
+        return Err(DomainError::Unsupported(
+            "HOWDY_AUTH=DENIED (akun guest tidak diizinkan mengubah Howdy)".into(),
+        ));
+    }
+    if !target_enabled {
+        write_disabled(true)?;
+        return Ok(
+            "HOWDY=OFF (disabled = true; semua autentikasi memakai password)\n".into(),
+        );
+    }
+    if currently_enabled {
+        return Ok("HOWDY=ON (sudah aktif)\n".into());
+    }
+    if !verify_root_password()? {
+        return Err(DomainError::Unsupported(
+            "HOWDY_AUTH=DENIED (password root diperlukan untuk mengaktifkan Howdy)".into(),
+        ));
+    }
+    write_disabled(false)?;
+    Ok("HOWDY=ON (disabled = false; face scan aktif)\n".into())
+}
+
+fn write_howdy_disabled_direct(path: &Path, disabled: bool) -> DomainResult<()> {
+    let raw = fs::read_to_string(path)
+        .map_err(|e| DomainError::Io(format!("read {}: {e}", path.display())))?;
+    let updated = set_howdy_disabled_in_ini(&raw, disabled);
+    let tmp = path.with_file_name(".config.ini.blueprint.tmp");
+    fs::write(&tmp, &updated)
+        .map_err(|e| DomainError::Io(format!("write {}: {e}", tmp.display())))?;
+    let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o644));
+    fs::rename(&tmp, path)
+        .map_err(|e| DomainError::Io(format!("rename {} -> {}: {e}", tmp.display(), path.display())))?;
+    Ok(())
+}
+
+fn apply_howdy_disabled_native(disabled: bool) -> DomainResult<()> {
+    if is_effective_root() {
+        return write_howdy_disabled_direct(Path::new(HOWDY_CONFIG), disabled);
+    }
+    let helper = if Path::new(SYSTEM_BLUEPRINT_BIN).is_file() {
+        PathBuf::from(SYSTEM_BLUEPRINT_BIN)
+    } else {
+        stable_blueprint_exe()
+    };
+    let flag = if disabled { "true" } else { "false" };
+    let out = Command::new("/usr/bin/sudo")
+        .args([
+            "-n",
+            &helper.to_string_lossy(),
+            "howdy",
+            "_set-disabled",
+            flag,
+        ])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| DomainError::Io(format!("sudo howdy _set-disabled failed: {e}")))?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(DomainError::Io(format!(
+            "gagal mengubah /etc/howdy/config.ini (exit {:?}): {stderr}",
+            out.status.code()
+        )));
+    }
+    Ok(())
+}
 
 fn howdy_ready_from_str(cfg: Option<&str>) -> bool {
     if !Path::new(HOWDY_COMPARE).is_file() {
@@ -317,5 +453,40 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
 
     fn lock_internal(&self, args: &[String]) -> DomainResult<i32> {
         super::lock::run_lock_internal(args)
+    }
+
+    fn howdy_status(&self) -> DomainResult<bool> {
+        Ok(self.howdy_ready())
+    }
+
+    fn howdy_set_enabled(&self, enabled: bool) -> DomainResult<String> {
+        howdy_toggle_with(
+            self.is_guest_user(),
+            self.howdy_ready(),
+            enabled,
+            verify_root_password_tty,
+            apply_howdy_disabled_native,
+        )
+    }
+
+    fn howdy_set_disabled_internal(&self, disabled: bool) -> DomainResult<String> {
+        if !is_effective_root() {
+            return Err(DomainError::Unsupported(
+                "howdy _set-disabled memerlukan hak root".into(),
+            ));
+        }
+        write_howdy_disabled_direct(Path::new(HOWDY_CONFIG), disabled)?;
+        Ok(format!(
+            "HOWDY_DISABLED={}\n",
+            if disabled { "true" } else { "false" }
+        ))
+    }
+
+    fn howdy_passthrough(&self, args: &[String]) -> DomainResult<i32> {
+        let status = Command::new(HOWDY_BIN)
+            .args(args)
+            .status()
+            .map_err(|e| DomainError::Io(format!("exec {HOWDY_BIN} failed: {e}")))?;
+        Ok(status.code().unwrap_or(1))
     }
 }

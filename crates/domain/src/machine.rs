@@ -68,7 +68,9 @@ impl DomainId {
             }
             "network" | "wifi" | "wifi-smart" | "wifi-portal" | "auto-portal" | "taskfirst"
             | "bt" | "hotspot" | "vpn" => Some(Self::Network),
-            "security" | "zenbook-lock" | "secure-launch" | "boot" => Some(Self::Security),
+            "security" | "zenbook-lock" | "secure-launch" | "howdy" | "boot" => {
+                Some(Self::Security)
+            }
             "ai" | "pc" | "pc-health" | "ai-launcher" | "app-lifecycle" | "ocr"
             | "zenbook-shortcut" | "copilot-mode-watch" | "emoji-sticky" | "emoji-picker"
             | "zenbook-captions" | "zenbook-camera" => {
@@ -123,7 +125,7 @@ impl DomainId {
                 "hotspot",
                 "vpn",
             ],
-            Self::Security => &["zenbook-lock", "secure-launch"],
+            Self::Security => &["zenbook-lock", "secure-launch", "howdy"],
             Self::Ai => &[
                 "pc",
                 "pc-health",

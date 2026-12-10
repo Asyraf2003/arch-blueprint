@@ -103,6 +103,15 @@ pub const GUIDES: &[GuideGroup] = &[
         ],
     },
     GuideGroup {
+        heading: "KEAMANAN",
+        commands: &[
+            "howdy [on|off|status]",
+            "howdy help",
+            "zenbook-lock help",
+            "secure-launch help",
+        ],
+    },
+    GuideGroup {
         heading: "AUDIO DAN MIC",
         commands: &["media help", "audio help", "mic help", "vol help", "ai help"],
     },
@@ -137,7 +146,6 @@ pub const GUIDES: &[GuideGroup] = &[
             "kbd help",
             "malam help",
             "wp help",
-            "zenbook-lock help",
         ],
     },
     GuideGroup {
@@ -149,7 +157,6 @@ pub const GUIDES: &[GuideGroup] = &[
         commands: &[
             "maria help",
             "sai help",
-            "secure-launch help",
             "ai-launcher help",
             "app-lifecycle help",
             "nvim-help",

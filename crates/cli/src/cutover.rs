@@ -35,6 +35,7 @@ pub const HOME_BIN_LINKS: &[&str] = &[
     "hotspot",
     "secure-launch",
     "zenbook-lock",
+    "howdy",
     "ai-launcher",
     "app-lifecycle",
     "pc",

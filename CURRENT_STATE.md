@@ -1,5 +1,18 @@
 # CURRENT_STATE — Personal Arch v2
 
+## Live evidence — 10 December 2026 (Security Hardening: Rust `howdy on|off`, `helpme` KEAMANAN, `sysctl`, `sshd`/`touchegg` cleanup, and Secure Boot/TPM2+PIN readiness)
+
+- **Rust `howdy [status|on|off|help]` & `helpme` / `info pc` Integration (`crates/domain/src/{security,machine,helpme}.rs`, `crates/ports/src/security.rs`, `crates/app/src/security_service.rs`, `crates/adapters/src/native/{security,maintenance}.rs`, `crates/cli/src/cutover.rs`, `crates/cli/tests/hexagonal_engine.rs`)**:
+  - Added pure-Rust `howdy` CLI in `DomainId::Security` (`~/bin/howdy -> ~/.local/bin/blueprint`, 66/66 cutover links verified, `/usr/local/bin/blueprint` updated): `howdy off` immediately sets `disabled = true` in `/etc/howdy/config.ini` (instant password-only fallback), `howdy on` strictly verifies the `root` password via PAM `system-auth` (`pamtester system-auth root authenticate`, bypassing `pam_howdy.so` and `10-asyraf-nopasswd`; fail-closed for non-TTY/guest), `howdy status` reports `HOWDY=ON|OFF`, and all other args pass through cleanly to `/usr/bin/howdy`.
+  - Updated `helpme` (`GUIDES`) with dedicated `KEAMANAN` section (`howdy [on|off|status] · howdy help · zenbook-lock help · secure-launch help`) and added `Howdy (Face)` to `info pc`, `~/documents/infopc.md`, and `--json` (`security_howdy`).
+- **Lightweight Host Hygiene (`desired/host/zenbook/etc/sysctl.d/99-blueprint-hardening.conf`, `capture-map.json`, `system-enabled-units.json`)**:
+  - Installed and applied `/etc/sysctl.d/99-blueprint-hardening.conf` (`kernel.kptr_restrict = 1`, `net.ipv4.conf.all.rp_filter = 1`, `net.ipv4.conf.default.rp_filter = 1`), registered in `capture-map.json`.
+  - Disabled and stopped `sshd.service` (on-demand only) and obsolete Wayland-replaced `touchegg.service` live and removed both from `system-enabled-units.json`.
+- **Secure Boot & TPM2+PIN External Operator Gate**:
+  - Verified all 4 EFI boot binaries signed by `sbctl` (`BOOTX64.EFI`, `systemd-bootx64.efi`, `arch-linux.efi`, `arch-linux-lts.efi`). UEFI currently reports `Setup Mode: Disabled`, `Secure Boot: Disabled`, factory `Vendor Keys` present; LUKS2 `/dev/nvme0n1p2` has Slot 0 (`password`), Slot 1 (`tpm2`, legacy RSA3072), Slot 2 (`tpm2`, `preferred`, RSA2048 `tpm2-pin: false`).
+  - Operator external sequence pending: (1) UEFI Setup Mode (Clear Secure Boot Keys), (2) `sbctl enroll-keys --microsoft`, (3) enable Secure Boot (+ optional BIOS admin password), (4) boot once via LUKS password and enroll TPM2+PIN (`--wipe-slot=tpm2 --tpm2-with-pin=yes` with `systemd-measure sign --current --phase=:`).
+- **Verified**: `cargo clippy --workspace --all-targets -- -D warnings` (0 warnings), `wayland_migration` **9/9 PASS**, `howdy_toggle_policy_helpme_guides_and_security_hygiene_work` PASS, `CUTOVER_INSTALL=PASS`, `CUTOVER_VERIFY=PASS (66/66)`, live `sysctl` active, `sshd`/`touchegg` disabled & inactive (`systemctl --failed` = 0), live `howdy off` → fail-closed `howdy on </dev/null` (`HOWDY_NONINTERACTIVE_ON_FAIL_CLOSED=PASS`) → restored `HOWDY=ON`, live `helpme commands` & `info pc` verified.
+
 ## Live evidence — 10 December 2026 (home/storage audit, shortcuts, notifications, pure-black UI, and 21 GiB cleanup)
 
 - **Shortcuts, Sleep, Notifications & Pure-OLED Alacritty UI (`labwc/rc.xml`, `ai.rs`, `daemons.rs`, `helpme.rs`, `maintenance.rs`, `desktop/{rofi,gtk-4.0}/`, `system-enabled-units.json`)**:

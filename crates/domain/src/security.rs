@@ -73,6 +73,31 @@ pub fn parse_secure_launch_args(args: &[String]) -> DomainResult<SecureLaunchAct
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HowdyAction {
+    Help,
+    Status,
+    On,
+    Off,
+    SetDisabledInternal(bool),
+    Passthrough(Vec<String>),
+}
+
+pub fn parse_howdy_args(args: &[String]) -> HowdyAction {
+    match args.first().map(String::as_str) {
+        None | Some("status") if args.len() <= 1 => HowdyAction::Status,
+        Some("-h" | "--help" | "help") if args.len() == 1 => HowdyAction::Help,
+        Some("on" | "enable") if args.len() == 1 => HowdyAction::On,
+        Some("off" | "disable") if args.len() == 1 => HowdyAction::Off,
+        Some("_set-disabled") if args.len() == 2 => match args[1].as_str() {
+            "true" => HowdyAction::SetDisabledInternal(true),
+            "false" => HowdyAction::SetDisabledInternal(false),
+            _ => HowdyAction::Passthrough(args.to_vec()),
+        },
+        _ => HowdyAction::Passthrough(args.to_vec()),
+    }
+}
+
 pub fn is_howdy_disabled(config_ini: &str) -> bool {
     for line in config_ini.lines() {
         let trimmed = line.trim();
@@ -89,6 +114,63 @@ pub fn is_howdy_disabled(config_ini: &str) -> bool {
     }
     false
 }
+
+/// Update `disabled = true|false` in Howdy's INI config while preserving comments and formatting.
+pub fn set_howdy_disabled_in_ini(config_ini: &str, disabled: bool) -> String {
+    let val = if disabled { "true" } else { "false" };
+    let replacement_line = format!("disabled = {val}");
+    let mut out_lines: Vec<String> = Vec::new();
+    let mut replaced = false;
+    let mut core_insert_idx: Option<usize> = None;
+
+    for line in config_ini.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            let section = trimmed[1..trimmed.len() - 1].trim();
+            out_lines.push(line.to_string());
+            if section.eq_ignore_ascii_case("core") && core_insert_idx.is_none() {
+                core_insert_idx = Some(out_lines.len());
+            }
+            continue;
+        }
+        if !trimmed.starts_with('#') && !trimmed.starts_with(';') {
+            if let Some((k, _)) = trimmed.split_once('=') {
+                if k.trim().eq_ignore_ascii_case("disabled") {
+                    if !replaced {
+                        out_lines.push(replacement_line.clone());
+                        replaced = true;
+                    }
+                    continue;
+                }
+            }
+        }
+        out_lines.push(line.to_string());
+    }
+
+    if !replaced {
+        if let Some(idx) = core_insert_idx {
+            out_lines.insert(idx, replacement_line);
+        } else {
+            if !out_lines.is_empty() && !out_lines.last().map(|s| s.is_empty()).unwrap_or(true) {
+                out_lines.push(String::new());
+            }
+            out_lines.push("[core]".to_string());
+            out_lines.push(replacement_line);
+        }
+    }
+
+    let mut out = out_lines.join("\n");
+    out.push('\n');
+    out
+}
+
+pub const HOWDY_HELP: &str = "\
+howdy [status|on|off|help|<subcommand>]
+Kontrol cepat Howdy IR face scan pada PAM (/etc/howdy/config.ini):
+  howdy [status]   Tampilkan status Howdy (ON/OFF)
+  howdy off        Matikan face scan seketika (semua autentikasi fallback ke password)
+  howdy on         Aktifkan kembali face scan (wajib verifikasi password root)
+  howdy <lainnya>  Diteruskan ke /usr/bin/howdy (mis. list, test, add, config)\n";
 
 pub const SECURE_LAUNCH_HELP: &str = "\
 secure-launch {brave|chromium|spotify|telegram|whatsapp|chatgpt}

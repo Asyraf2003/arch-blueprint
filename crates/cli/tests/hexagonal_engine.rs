@@ -2837,3 +2837,147 @@ LAINNYA
 ";
     assert_eq!(rendered, expected);
 }
+
+#[test]
+fn howdy_toggle_policy_helpme_guides_and_security_hygiene_work() {
+    use blueprint_adapters::native::security::howdy_toggle_with;
+    use blueprint_domain::helpme::render_guides;
+    use blueprint_domain::security::{
+        is_howdy_disabled, parse_howdy_args, set_howdy_disabled_in_ini, HowdyAction,
+    };
+    use std::cell::Cell;
+
+    // 1. CLI argument parsing + passthrough preservation for upstream /usr/bin/howdy.
+    assert_eq!(parse_howdy_args(&[]), HowdyAction::Status);
+    assert_eq!(parse_howdy_args(&["status".into()]), HowdyAction::Status);
+    assert_eq!(parse_howdy_args(&["help".into()]), HowdyAction::Help);
+    assert_eq!(parse_howdy_args(&["--help".into()]), HowdyAction::Help);
+    assert_eq!(parse_howdy_args(&["on".into()]), HowdyAction::On);
+    assert_eq!(parse_howdy_args(&["off".into()]), HowdyAction::Off);
+    assert_eq!(
+        parse_howdy_args(&["_set-disabled".into(), "true".into()]),
+        HowdyAction::SetDisabledInternal(true)
+    );
+    assert_eq!(
+        parse_howdy_args(&["list".into()]),
+        HowdyAction::Passthrough(vec!["list".into()])
+    );
+
+    // 2. INI round-trip preserves comments and updates disabled cleanly.
+    let sample_ini = "# header\n[core]\n# comment\ndisabled = false\n[video]\ncertainty = 3.5\n";
+    let off_ini = set_howdy_disabled_in_ini(sample_ini, true);
+    assert!(is_howdy_disabled(&off_ini));
+    assert!(off_ini.contains("# header"));
+    assert!(off_ini.contains("certainty = 3.5"));
+    let on_ini = set_howdy_disabled_in_ini(&off_ini, false);
+    assert!(!is_howdy_disabled(&on_ini));
+
+    // Missing key fallback inserts under [core].
+    let minimal_ini = "[core]\nworkaround = off\n";
+    let minimal_off = set_howdy_disabled_in_ini(minimal_ini, true);
+    assert!(is_howdy_disabled(&minimal_off));
+    assert!(minimal_off.contains("workaround = off"));
+
+    // 3. Policy: guest always denied; `off` instant without root prompt; `on` requires root password.
+    assert!(howdy_toggle_with(true, true, false, || Ok(true), |_| Ok(())).is_err());
+    assert!(howdy_toggle_with(true, false, true, || Ok(true), |_| Ok(())).is_err());
+
+    let prompt_called = Cell::new(false);
+    let written = Cell::new(None);
+    let out_off = howdy_toggle_with(
+        false,
+        true,
+        false,
+        || {
+            prompt_called.set(true);
+            Ok(true)
+        },
+        |d| {
+            written.set(Some(d));
+            Ok(())
+        },
+    )
+    .expect("howdy off must succeed immediately");
+    assert!(out_off.contains("HOWDY=OFF"));
+    assert!(!prompt_called.get(), "howdy off must not prompt for root password");
+    assert_eq!(written.get(), Some(true));
+
+    // `on` denied when root password verification fails (fail-closed, no write).
+    let wrote_on_deny = Cell::new(false);
+    let denied = howdy_toggle_with(
+        false,
+        false,
+        true,
+        || Ok(false),
+        |_| {
+            wrote_on_deny.set(true);
+            Ok(())
+        },
+    );
+    assert!(denied.is_err());
+    assert!(!wrote_on_deny.get());
+
+    // `on` succeeds when root password verifies.
+    let wrote_on_ok = Cell::new(None);
+    let out_on = howdy_toggle_with(
+        false,
+        false,
+        true,
+        || Ok(true),
+        |d| {
+            wrote_on_ok.set(Some(d));
+            Ok(())
+        },
+    )
+    .expect("howdy on must succeed after root password verification");
+    assert!(out_on.contains("HOWDY=ON"));
+    assert_eq!(wrote_on_ok.get(), Some(false));
+
+    // `on` when already active is idempotent and does not prompt or write.
+    let already_prompt = Cell::new(false);
+    let out_same = howdy_toggle_with(
+        false,
+        true,
+        true,
+        || {
+            already_prompt.set(true);
+            Ok(false)
+        },
+        |_| Ok(()),
+    )
+    .expect("idempotent howdy on");
+    assert!(out_same.contains("sudah aktif"));
+    assert!(!already_prompt.get());
+
+    // 4. helpme guides surface KEAMANAN and howdy controls.
+    let guides = render_guides();
+    assert!(guides.contains("KEAMANAN"));
+    assert!(guides.contains("howdy [on|off|status]"));
+    assert!(guides.contains("howdy help"));
+
+    // 5. Canonical security hygiene artifacts.
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let sysctl = std::fs::read_to_string(
+        repo.join("desired/host/zenbook/etc/sysctl.d/99-blueprint-hardening.conf"),
+    )
+    .unwrap();
+    assert!(sysctl.contains("kernel.kptr_restrict = 1"));
+    assert!(sysctl.contains("net.ipv4.conf.all.rp_filter = 1"));
+
+    let capture = std::fs::read_to_string(
+        repo.join("desired/host/zenbook/maintenance/capture-map.json"),
+    )
+    .unwrap();
+    assert!(capture.contains("99-blueprint-hardening.conf"));
+
+    let sys_enabled = std::fs::read_to_string(
+        repo.join("desired/host/zenbook/maintenance/system-enabled-units.json"),
+    )
+    .unwrap();
+    assert!(!sys_enabled.contains("sshd.service"));
+    assert!(!sys_enabled.contains("touchegg.service"));
+}

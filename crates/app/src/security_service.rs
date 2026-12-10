@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use blueprint_domain::security::{
-    parse_secure_launch_args, SecureLaunchAction, LOCK_HELP, SECURE_LAUNCH_HELP,
+    parse_howdy_args, parse_secure_launch_args, HowdyAction, SecureLaunchAction, HOWDY_HELP,
+    LOCK_HELP, SECURE_LAUNCH_HELP,
 };
 use blueprint_domain::{AdapterMode, DomainError, DomainId, DomainResult, DomainStatus};
 use blueprint_ports::{CommandInvocation, CommandOutput, DomainAdapter, SecurityPort};
@@ -61,6 +62,27 @@ impl NativeSecurityAdapter {
             ))),
         }
     }
+
+    fn run_howdy(&self, args: &[String]) -> DomainResult<CommandOutput> {
+        match parse_howdy_args(args) {
+            HowdyAction::Help => Ok(CommandOutput::ok(HOWDY_HELP)),
+            HowdyAction::Status => {
+                let enabled = self.sec.howdy_status()?;
+                Ok(CommandOutput::ok(format!(
+                    "HOWDY={}\nCONFIG=/etc/howdy/config.ini\nPAM=login,sudo,browser-auth\n",
+                    if enabled { "ON" } else { "OFF" }
+                )))
+            }
+            HowdyAction::On => Ok(CommandOutput::ok(self.sec.howdy_set_enabled(true)?)),
+            HowdyAction::Off => Ok(CommandOutput::ok(self.sec.howdy_set_enabled(false)?)),
+            HowdyAction::SetDisabledInternal(disabled) => Ok(CommandOutput::ok(
+                self.sec.howdy_set_disabled_internal(disabled)?,
+            )),
+            HowdyAction::Passthrough(rest) => Ok(CommandOutput::from_code(
+                self.sec.howdy_passthrough(&rest)?,
+            )),
+        }
+    }
 }
 
 impl DomainAdapter for NativeSecurityAdapter {
@@ -90,6 +112,7 @@ impl DomainAdapter for NativeSecurityAdapter {
         match invocation.command.as_str() {
             "secure-launch" => self.run_secure_launch(&invocation.args),
             "zenbook-lock" => self.run_lock(&invocation.args),
+            "howdy" => self.run_howdy(&invocation.args),
             other => Err(DomainError::NotFound(format!(
                 "security: unknown command `{other}`"
             ))),
