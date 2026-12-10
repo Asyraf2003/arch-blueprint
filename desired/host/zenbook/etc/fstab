@@ -1,4 +1,4 @@
-# /dev/mapper/frankenstein-root LABEL=frankenstein
+# /dev/mapper/zenbook-root LABEL=frankenstein
 UUID=b8a1c11c-10d3-4e7d-b63b-ca8e89188d02	/         	ext4      	rw,relatime	0 1
 
 # /dev/nvme0n1p1 LABEL=FRANKENBOOT

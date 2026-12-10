@@ -255,6 +255,8 @@ fn feature_label(name: &str) -> &'static str {
         "osk" => "Keyboard di layar",
         "rotate" => "Putar layar 90°",
         "standby" => "Always Standby (cegah tidur)",
+        "notif-toggle" => "Jeda / lanjutkan notifikasi",
+        "sleep" => "Tidurkan PC",
         _ => "Kontrol fitur",
     }
 }
@@ -288,7 +290,6 @@ fn exact_command_label(cmd: &str) -> Option<&'static str> {
         "systemctl reboot" => Some("Restart PC"),
         "systemctl poweroff" => Some("Matikan PC"),
         "systemctl suspend" => Some("Tidurkan PC"),
-        "xfce4-accessibility-settings" => Some("Pengaturan aksesibilitas"),
         "onboard" => Some("Keyboard di layar"),
         "kmag" => Some("Kaca pembesar"),
         "alacritty -e htop" => Some("Monitor proses"),

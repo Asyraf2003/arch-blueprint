@@ -260,7 +260,7 @@
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec systemctl poweroff</command></action>
     </keybind>
     <keybind key="W-S-q">
-      <action name="Execute"><command>~/bin/zenbook-shortcut _exec systemctl suspend</command></action>
+      <action name="Execute"><command>~/bin/zenbook-shortcut sleep</command></action>
     </keybind>
 
     <!-- UM3406GA Alt Gr (Mod5) media controls + external keyboard XF86 fallback -->
@@ -365,29 +365,23 @@
     <keybind key="W-h">
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/ai dikte toggle</command></action>
     </keybind>
-    <keybind key="W-u">
-      <action name="Execute"><command>~/bin/zenbook-shortcut _exec xfce4-accessibility-settings</command></action>
-    </keybind>
     <keybind key="W-C-o">
       <action name="Execute"><command>~/bin/zenbook-shortcut osk</command></action>
-    </keybind>
-    <keybind key="W-plus">
-      <action name="ToggleMagnify" />
     </keybind>
     <keybind key="W-equal">
       <action name="ToggleMagnify" />
     </keybind>
-    <keybind key="W-S-plus">
+    <keybind key="W-S-equal">
       <action name="ZoomIn" />
     </keybind>
-    <keybind key="W-minus">
+    <keybind key="W-S-minus">
       <action name="ZoomOut" />
     </keybind>
     <keybind key="W-n">
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec dunstctl history-pop</command></action>
     </keybind>
     <keybind key="W-S-n">
-      <action name="Execute"><command>~/bin/zenbook-shortcut _exec dunstctl set-paused toggle</command></action>
+      <action name="Execute"><command>~/bin/zenbook-shortcut notif-toggle</command></action>
     </keybind>
     <keybind key="W-space">
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec rofi -show drun</command></action>
