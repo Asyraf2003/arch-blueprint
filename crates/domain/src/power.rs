@@ -329,17 +329,24 @@ pub fn parse_vram_args(args: &[String]) -> DomainResult<VramAction> {
     if args.is_empty() {
         return Ok(VramAction::Status);
     }
-    if args.len() > 1 {
-        return Err(DomainError::InvalidArgument(
-            "vram: too many arguments".into(),
-        ));
+    if args.len() == 1 {
+        return match args[0].as_str() {
+            "-h" | "--help" | "help" => Ok(VramAction::Help),
+            "status" => Ok(VramAction::Status),
+            other => VramPreset::from_user_num(other)
+                .map(VramAction::Set)
+                .ok_or_else(|| DomainError::InvalidArgument(format!("vram: invalid `{other}`"))),
+        };
     }
-    match args[0].as_str() {
-        "-h" | "--help" | "help" => Ok(VramAction::Help),
-        other => VramPreset::from_user_num(other)
+    if args.len() == 2 && matches!(args[0].as_str(), "set" | "ubah") {
+        let target = args[1].as_str();
+        return VramPreset::from_user_num(target)
             .map(VramAction::Set)
-            .ok_or_else(|| DomainError::InvalidArgument(format!("vram: invalid `{other}`"))),
+            .ok_or_else(|| DomainError::InvalidArgument(format!("vram: invalid `{target}`")));
     }
+    Err(DomainError::InvalidArgument(
+        "vram: argumen tidak valid (pakai: vram [status|1..5|ubah 1..5|help])".into(),
+    ))
 }
 
 /// Validates Zenbook 14 UM3406GA UMA carveout_options format:
@@ -430,11 +437,9 @@ Berlaku runtime; tidak menyimpan pilihan untuk boot berikutnya.
 Contoh: epp 1; epp 2\n";
 
 pub const VRAM_HELP: &str = "\
-vram 1   512 MB (baseline awal)
+vram [status]
+vram 1   512 MB
 vram 2   1 GB
 vram 3   2 GB
 vram 4   4 GB
-vram 5   6 GB
-Tanpa argumen: setting firmware dan VRAM efektif.
-Perubahan baru efektif setelah reboot dan mengurangi RAM sistem.
-Recovery: pilih nomor sebelumnya lalu reboot. Tidak melakukan reboot otomatis.\n";
+vram 5   6 GB\n";
