@@ -12,9 +12,7 @@
   "getty@.service",
   "linux-modules-cleanup.service",
   "remote-fs.target",
-  "sshd.service",
   "systemd-timesyncd.service",
   "systemd-userdbd.socket",
-  "tailscaled.service",
-  "touchegg.service"
+  "tailscaled.service"
 ]
