@@ -3,6 +3,7 @@
   "NetworkManager-wait-online.service",
   "NetworkManager.service",
   "arch-guest-firewall.service",
+  "arch-host-firewall.service",
   "avahi-daemon.service",
   "avahi-daemon.socket",
   "blueprint-taskfirst.service",
