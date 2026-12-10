@@ -10,7 +10,8 @@ use blueprint_domain::ai::{
     decide_previous_action, known_gui_scope, media_pause_fade_steps, media_play_fade_steps,
     parse_playerctl_status_lines, rank_media_players, resolve_drun_command, shortcut_label, AiApp,
     LifecycleTarget, MediaPlaybackAction, PcMode, PlayerState, PreviousDecision,
-    MEDIA_PAUSE_FADE_STEP_MS, MEDIA_PAUSE_RESTORE_SETTLE_MS, MEDIA_PLAY_FADE_STEP_MS,
+    MEDIA_PAUSE_CONFIRM_MAX_POLLS, MEDIA_PAUSE_CONFIRM_POLL_MS, MEDIA_PAUSE_FADE_STEP_MS,
+    MEDIA_PAUSE_RESTORE_SETTLE_MS, MEDIA_PLAY_FADE_STEP_MS,
 };
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{AiPort, CommandRunner, FileSystem};
@@ -203,6 +204,35 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
             .unwrap_or(false)
     }
 
+    fn read_single_player_state(&self, player: &str) -> Option<PlayerState> {
+        let out = self
+            .runner
+            .run("playerctl", &["-p", player, "status"])
+            .ok()?;
+        if !out.success() {
+            return None;
+        }
+        Some(match out.stdout.trim() {
+            "Playing" => PlayerState::Playing,
+            "Paused" => PlayerState::Paused,
+            "Stopped" => PlayerState::Stopped,
+            _ => PlayerState::Other,
+        })
+    }
+
+    fn wait_until_player_paused<C: Fn() -> bool>(&self, player: &str, is_superseded: &C) -> bool {
+        for _ in 0..MEDIA_PAUSE_CONFIRM_MAX_POLLS {
+            if is_superseded() {
+                return false;
+            }
+            if self.read_single_player_state(player) != Some(PlayerState::Playing) {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(MEDIA_PAUSE_CONFIRM_POLL_MS));
+        }
+        false
+    }
+
     fn fade_volume_backup_path(rt: &Path, player: &str) -> PathBuf {
         let safe: String = player
             .chars()
@@ -260,7 +290,20 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
                                 stderr: pause_res.stderr,
                             });
                         }
-                        thread::sleep(Duration::from_millis(MEDIA_PAUSE_RESTORE_SETTLE_MS));
+                        // Confirm MPRIS actually transitioned out of Playing and allow
+                        // the audio buffer to drain completely before restoring volume,
+                        // avoiding a full-volume pop right before audio stops.
+                        let _ = self.wait_until_player_paused(player, &is_superseded);
+                        let mut settled_ms = 0u64;
+                        while settled_ms < MEDIA_PAUSE_RESTORE_SETTLE_MS {
+                            if is_superseded() {
+                                return Ok(format!("MEDIA=PLAY_PAUSE player={player}\n"));
+                            }
+                            let slice = (MEDIA_PAUSE_RESTORE_SETTLE_MS - settled_ms)
+                                .min(MEDIA_PAUSE_CONFIRM_POLL_MS);
+                            thread::sleep(Duration::from_millis(slice));
+                            settled_ms += slice;
+                        }
                         if !is_superseded() {
                             let _ = self.set_player_volume(player, cur_vol);
                             let _ = self.fs.write_string(&vol_backup_path, "");
