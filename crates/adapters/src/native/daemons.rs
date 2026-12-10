@@ -379,6 +379,18 @@ fn spawn_copilot_worker(exe: PathBuf) -> mpsc::SyncSender<&'static str> {
                     }
                 }
             } else {
+                let _ = Command::new("notify-send")
+                    .args([
+                        "-a",
+                        "PC mode",
+                        "-t",
+                        "2000",
+                        "-h",
+                        "string:x-dunst-stack-tag:zenbook-feature",
+                        "Mode PC",
+                        "Mengganti mode...",
+                    ])
+                    .status();
                 let mode_now = Command::new(&worker_exe)
                     .args(["pc", "status"])
                     .output()
@@ -400,9 +412,22 @@ fn spawn_copilot_worker(exe: PathBuf) -> mpsc::SyncSender<&'static str> {
                 } else {
                     "PC AI"
                 };
-                let msg = if ok { label } else { "PC gagal berganti" };
+                let msg = if ok {
+                    label
+                } else {
+                    "Gagal ganti mode — cek ~/.os-logs/today.log"
+                };
                 let _ = Command::new("notify-send")
-                    .args(["-a", "PC mode", "-t", "2000", msg])
+                    .args([
+                        "-a",
+                        "PC mode",
+                        "-t",
+                        "2200",
+                        "-h",
+                        "string:x-dunst-stack-tag:zenbook-feature",
+                        "Mode PC",
+                        msg,
+                    ])
                     .status();
                 println!("TOGGLE={} {label}", if ok { "PASS" } else { "FAIL" });
             }
