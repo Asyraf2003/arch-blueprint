@@ -3,12 +3,14 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::thread;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use blueprint_domain::ai::{
-    decide_previous_action, known_gui_scope, parse_playerctl_status_lines, resolve_drun_command,
-    select_media_player, shortcut_label, AiApp, LifecycleTarget, MediaPlaybackAction, PcMode,
-    PreviousDecision,
+    decide_previous_action, known_gui_scope, media_pause_fade_steps, media_play_fade_steps,
+    parse_playerctl_status_lines, rank_media_players, resolve_drun_command, shortcut_label, AiApp,
+    LifecycleTarget, MediaPlaybackAction, PcMode, PlayerState, PreviousDecision,
+    MEDIA_PAUSE_FADE_STEP_MS, MEDIA_PAUSE_RESTORE_SETTLE_MS, MEDIA_PLAY_FADE_STEP_MS,
 };
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{AiPort, CommandRunner, FileSystem};
@@ -156,27 +158,180 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty());
 
-        let Some(player) = select_media_player(&players, last_player.as_deref()) else {
+        let candidates = rank_media_players(&players, last_player.as_deref());
+        if candidates.is_empty() {
             return Ok("MEDIA=NO_PLAYER\n".into());
-        };
-        let player = player.to_string();
-        let _ = self.fs.write_string(&last_player_path, &format!("{player}\n"));
+        }
 
-        match action {
-            MediaPlaybackAction::PlayPause => {
-                let res = self.runner.run("playerctl", &["-p", &player, "play-pause"])?;
-                if !res.success() {
-                    return Err(DomainError::CommandFailed {
-                        program: format!("playerctl -p {player} play-pause"),
-                        code: res.status_code,
-                        stderr: res.stderr,
-                    });
+        let mut last_err: Option<DomainError> = None;
+        for candidate in candidates {
+            let player = candidate.to_string();
+            let state = players
+                .iter()
+                .find(|p| p.instance == player)
+                .map(|p| p.state)
+                .unwrap_or(PlayerState::Other);
+            match self.try_media_action_on_player(action, &player, state, &rt, &last_restart_path) {
+                Ok(out) => {
+                    // Only remember a player that actually accepted the command so stale/non-controllable
+                    // browser MPRIS stubs never poison future Alt Gr + 8/9/0 presses.
+                    let _ = self.fs.write_string(&last_player_path, &format!("{player}\n"));
+                    return Ok(out);
                 }
-                Ok(format!("MEDIA=PLAY_PAUSE player={player}\n"))
+                Err(err) => {
+                    last_err = Some(err);
+                }
             }
+        }
+        Err(last_err.unwrap_or_else(|| DomainError::Unsupported("tidak ada player media aktif.".into())))
+    }
+
+    fn read_player_volume(&self, player: &str) -> Option<f64> {
+        self.runner
+            .run("playerctl", &["-p", player, "volume"])
+            .ok()
+            .filter(|o| o.success())
+            .and_then(|o| o.stdout.trim().parse::<f64>().ok())
+            .filter(|v| v.is_finite() && *v >= 0.0 && *v <= 2.0)
+    }
+
+    fn set_player_volume(&self, player: &str, vol: f64) -> bool {
+        let formatted = format!("{:.3}", vol.clamp(0.0, 1.5));
+        self.runner
+            .run("playerctl", &["-p", player, "volume", &formatted])
+            .map(|o| o.success())
+            .unwrap_or(false)
+    }
+
+    fn fade_volume_backup_path(rt: &Path, player: &str) -> PathBuf {
+        let safe: String = player
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+            .collect();
+        rt.join(format!("media-fade-vol-{safe}"))
+    }
+
+    fn run_play_pause_with_fade(
+        &self,
+        player: &str,
+        state: PlayerState,
+        rt: &Path,
+    ) -> DomainResult<String> {
+        let seq_path = rt.join("media-fade-seq");
+        let token = format!("{}:{}", Self::now_epoch_ms(), std::process::id());
+        let _ = self.fs.write_string(&seq_path, &token);
+        let is_superseded = || -> bool {
+            self.fs
+                .read_to_string(&seq_path)
+                .ok()
+                .map(|s| s.trim() != token)
+                .unwrap_or(false)
+        };
+        let vol_backup_path = Self::fade_volume_backup_path(rt, player);
+
+        match state {
+            PlayerState::Playing => {
+                if let Some(cur_vol) = self.read_player_volume(player) {
+                    let steps = media_pause_fade_steps(cur_vol);
+                    if !steps.is_empty() && self.set_player_volume(player, steps[0]) {
+                        let _ = self
+                            .fs
+                            .write_string(&vol_backup_path, &format!("{cur_vol:.3}\n"));
+                        let mut interrupted = false;
+                        for &v in &steps[1..] {
+                            thread::sleep(Duration::from_millis(MEDIA_PAUSE_FADE_STEP_MS));
+                            if is_superseded() {
+                                interrupted = true;
+                                break;
+                            }
+                            if !self.set_player_volume(player, v) {
+                                break;
+                            }
+                        }
+                        if interrupted {
+                            return Ok(format!("MEDIA=PLAY_PAUSE player={player}\n"));
+                        }
+                        let pause_res = self.runner.run("playerctl", &["-p", player, "pause"])?;
+                        if !pause_res.success() {
+                            let _ = self.set_player_volume(player, cur_vol);
+                            return Err(DomainError::CommandFailed {
+                                program: format!("playerctl -p {player} pause"),
+                                code: pause_res.status_code,
+                                stderr: pause_res.stderr,
+                            });
+                        }
+                        thread::sleep(Duration::from_millis(MEDIA_PAUSE_RESTORE_SETTLE_MS));
+                        if !is_superseded() {
+                            let _ = self.set_player_volume(player, cur_vol);
+                            let _ = self.fs.write_string(&vol_backup_path, "");
+                        }
+                        return Ok(format!("MEDIA=PLAY_PAUSE player={player}\n"));
+                    }
+                }
+            }
+            PlayerState::Paused | PlayerState::Stopped => {
+                if let Some(cur_vol) = self.read_player_volume(player) {
+                    let saved_vol = self
+                        .fs
+                        .read_to_string(&vol_backup_path)
+                        .ok()
+                        .and_then(|s| s.trim().parse::<f64>().ok())
+                        .filter(|v| v.is_finite() && *v > 0.05 && *v <= 1.5);
+                    let target_vol = if cur_vol <= 0.05 {
+                        saved_vol.unwrap_or(1.0)
+                    } else {
+                        cur_vol
+                    };
+                    let (start_vol, ramp) = media_play_fade_steps(target_vol);
+                    if target_vol > 0.02 && self.set_player_volume(player, start_vol) {
+                        let play_res = self.runner.run("playerctl", &["-p", player, "play"])?;
+                        if !play_res.success() {
+                            let _ = self.set_player_volume(player, target_vol);
+                            return Err(DomainError::CommandFailed {
+                                program: format!("playerctl -p {player} play"),
+                                code: play_res.status_code,
+                                stderr: play_res.stderr,
+                            });
+                        }
+                        for v in ramp {
+                            thread::sleep(Duration::from_millis(MEDIA_PLAY_FADE_STEP_MS));
+                            if is_superseded() {
+                                break;
+                            }
+                            let _ = self.set_player_volume(player, v);
+                        }
+                        let _ = self.fs.write_string(&vol_backup_path, "");
+                        return Ok(format!("MEDIA=PLAY_PAUSE player={player}\n"));
+                    }
+                }
+            }
+            PlayerState::Other => {}
+        }
+
+        // Fallback when MPRIS volume is unavailable/unsupported: direct instant play-pause.
+        let res = self.runner.run("playerctl", &["-p", player, "play-pause"])?;
+        if !res.success() {
+            return Err(DomainError::CommandFailed {
+                program: format!("playerctl -p {player} play-pause"),
+                code: res.status_code,
+                stderr: res.stderr,
+            });
+        }
+        Ok(format!("MEDIA=PLAY_PAUSE player={player}\n"))
+    }
+
+    fn try_media_action_on_player(
+        &self,
+        action: MediaPlaybackAction,
+        player: &str,
+        state: PlayerState,
+        rt: &Path,
+        last_restart_path: &Path,
+    ) -> DomainResult<String> {
+        match action {
+            MediaPlaybackAction::PlayPause => self.run_play_pause_with_fade(player, state, rt),
             MediaPlaybackAction::Next => {
-                let _ = self.fs.write_string(&last_restart_path, "");
-                let res = self.runner.run("playerctl", &["-p", &player, "next"])?;
+                let res = self.runner.run("playerctl", &["-p", player, "next"])?;
                 if !res.success() {
                     return Err(DomainError::CommandFailed {
                         program: format!("playerctl -p {player} next"),
@@ -184,13 +339,14 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
                         stderr: res.stderr,
                     });
                 }
+                let _ = self.fs.write_string(last_restart_path, "");
                 Ok(format!("MEDIA=NEXT player={player}\n"))
             }
             MediaPlaybackAction::PreviousOrRestart => {
                 let now_ms = Self::now_epoch_ms();
                 let recent_restart_elapsed_ms = self
                     .fs
-                    .read_to_string(&last_restart_path)
+                    .read_to_string(last_restart_path)
                     .ok()
                     .and_then(|raw| {
                         let (ts_s, saved_player) = raw.trim().split_once('\t')?;
@@ -203,7 +359,7 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
 
                 let position_secs = self
                     .runner
-                    .run("playerctl", &["-p", &player, "position"])
+                    .run("playerctl", &["-p", player, "position"])
                     .ok()
                     .filter(|o| o.success())
                     .and_then(|o| o.stdout.trim().parse::<f64>().ok());
@@ -212,16 +368,15 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
                     PreviousDecision::RestartTrack => {
                         let seek = self
                             .runner
-                            .run("playerctl", &["-p", &player, "position", "0"])?;
+                            .run("playerctl", &["-p", player, "position", "0"])?;
                         if seek.success() {
                             let _ = self
                                 .fs
-                                .write_string(&last_restart_path, &format!("{now_ms}\t{player}\n"));
+                                .write_string(last_restart_path, &format!("{now_ms}\t{player}\n"));
                             return Ok(format!("MEDIA=RESTART player={player}\n"));
                         }
                         // Non-seekable stream/player fallback: jump directly to previous track.
-                        let _ = self.fs.write_string(&last_restart_path, "");
-                        let prev = self.runner.run("playerctl", &["-p", &player, "previous"])?;
+                        let prev = self.runner.run("playerctl", &["-p", player, "previous"])?;
                         if !prev.success() {
                             return Err(DomainError::CommandFailed {
                                 program: format!("playerctl -p {player} previous"),
@@ -229,11 +384,11 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
                                 stderr: prev.stderr,
                             });
                         }
+                        let _ = self.fs.write_string(last_restart_path, "");
                         Ok(format!("MEDIA=PREVIOUS player={player}\n"))
                     }
                     PreviousDecision::PreviousTrack => {
-                        let _ = self.fs.write_string(&last_restart_path, "");
-                        let prev = self.runner.run("playerctl", &["-p", &player, "previous"])?;
+                        let prev = self.runner.run("playerctl", &["-p", player, "previous"])?;
                         if !prev.success() {
                             return Err(DomainError::CommandFailed {
                                 program: format!("playerctl -p {player} previous"),
@@ -241,6 +396,7 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
                                 stderr: prev.stderr,
                             });
                         }
+                        let _ = self.fs.write_string(last_restart_path, "");
                         Ok(format!("MEDIA=PREVIOUS player={player}\n"))
                     }
                 }
