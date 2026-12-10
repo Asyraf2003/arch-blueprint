@@ -505,6 +505,39 @@ fn check_pc_mode_ready(home: &Path) -> DomainResult<()> {
 
 // --- Native GTK3 overlay via DlLib (zero external Cargo crates) ---
 
+const DIKTE_OLED_CSS: &str = concat!(
+    "window, .background {\n",
+    "  background-color: #000000;\n",
+    "  color: #eaeaea;\n",
+    "  font-family: \"JetBrainsMonoNL Nerd Font Mono\", monospace;\n",
+    "  font-size: 10pt;\n",
+    "  border: 1px solid #262626;\n",
+    "  border-radius: 0px;\n",
+    "  box-shadow: none;\n",
+    "}\n",
+    "label {\n",
+    "  color: #ffffff;\n",
+    "  font-family: \"JetBrainsMonoNL Nerd Font Mono\", monospace;\n",
+    "}\n",
+    "button {\n",
+    "  background-color: #000000;\n",
+    "  background-image: none;\n",
+    "  color: #eaeaea;\n",
+    "  border: 1px solid #262626;\n",
+    "  border-radius: 0px;\n",
+    "  padding: 2px 6px;\n",
+    "  min-height: 0px;\n",
+    "  min-width: 0px;\n",
+    "  box-shadow: none;\n",
+    "  text-shadow: none;\n",
+    "}\n",
+    "button:hover, button:focus {\n",
+    "  background-color: #1f1f1f;\n",
+    "  color: #ffffff;\n",
+    "  border-color: #ffffff;\n",
+    "}\n",
+);
+
 struct GtkOverlayApi {
     gtk_init: unsafe extern "C" fn(*mut c_int, *mut *mut *mut c_char),
     gtk_window_new: unsafe extern "C" fn(c_int) -> *mut c_void,
@@ -519,6 +552,11 @@ struct GtkOverlayApi {
     gtk_window_move: unsafe extern "C" fn(*mut c_void, c_int, c_int),
     gtk_widget_get_screen: unsafe extern "C" fn(*mut c_void) -> *mut c_void,
     gdk_screen_get_width: unsafe extern "C" fn(*mut c_void) -> c_int,
+    gtk_css_provider_new: unsafe extern "C" fn() -> *mut c_void,
+    gtk_css_provider_load_from_data:
+        unsafe extern "C" fn(*mut c_void, *const c_char, isize, *mut *mut c_void) -> c_int,
+    gtk_style_context_add_provider_for_screen: unsafe extern "C" fn(*mut c_void, *mut c_void, c_uint),
+    g_object_unref: unsafe extern "C" fn(*mut c_void),
     gtk_box_new: unsafe extern "C" fn(c_int, c_int) -> *mut c_void,
     gtk_container_set_border_width: unsafe extern "C" fn(*mut c_void, c_uint),
     gtk_container_add: unsafe extern "C" fn(*mut c_void, *mut c_void),
@@ -568,6 +606,11 @@ impl GtkOverlayApi {
                 gtk_window_move: gtk.symbol("gtk_window_move")?,
                 gtk_widget_get_screen: gtk.symbol("gtk_widget_get_screen")?,
                 gdk_screen_get_width: gdk.symbol("gdk_screen_get_width")?,
+                gtk_css_provider_new: gtk.symbol("gtk_css_provider_new")?,
+                gtk_css_provider_load_from_data: gtk.symbol("gtk_css_provider_load_from_data")?,
+                gtk_style_context_add_provider_for_screen: gtk
+                    .symbol("gtk_style_context_add_provider_for_screen")?,
+                g_object_unref: gobject.symbol("g_object_unref")?,
                 gtk_box_new: gtk.symbol("gtk_box_new")?,
                 gtk_container_set_border_width: gtk.symbol("gtk_container_set_border_width")?,
                 gtk_container_add: gtk.symbol("gtk_container_add")?,
@@ -1452,6 +1495,23 @@ fn run_voice_worker(root_str: &str, token: &str) -> DomainResult<String> {
         let title = CString::new("Dikte").unwrap();
         (api.gtk_window_set_title)(window, title.as_ptr());
         (api.gtk_window_set_decorated)(window, 0);
+        // Apply pure-OLED monospace theme strictly to this Dikte process (no global GTK3 override).
+        let screen = (api.gtk_widget_get_screen)(window);
+        if !screen.is_null() {
+            let provider = (api.gtk_css_provider_new)();
+            if !provider.is_null() {
+                if let Ok(css_c) = CString::new(DIKTE_OLED_CSS) {
+                    let _ = (api.gtk_css_provider_load_from_data)(
+                        provider,
+                        css_c.as_ptr(),
+                        -1,
+                        ptr::null_mut(),
+                    );
+                    (api.gtk_style_context_add_provider_for_screen)(screen, provider, 800);
+                }
+                (api.g_object_unref)(provider);
+            }
+        }
         (api.gtk_window_set_keep_above)(window, 1);
         (api.gtk_window_set_accept_focus)(window, 0);
         (api.gtk_window_set_focus_on_map)(window, 0);
