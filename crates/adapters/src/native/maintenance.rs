@@ -1309,6 +1309,11 @@ fn collect_clean_targets(home: &Path) -> Vec<(String, PathBuf)> {
 
     // Strictly allowlisted disposable caches; NEVER touches browser Cookies/Login Data/Local Storage/Sessions.
     let mut targets: Vec<(String, PathBuf)> = vec![
+        ("Trash (files)".into(), home.join(".local/share/Trash/files")),
+        ("Trash (info)".into(), home.join(".local/share/Trash/info")),
+        ("Spotify cache".into(), cache.join("spotify")),
+        ("yay build cache".into(), cache.join("yay")),
+        ("Puppeteer cache".into(), cache.join("puppeteer")),
         ("thumbnails".into(), cache.join("thumbnails")),
         ("pip cache".into(), cache.join("pip")),
         ("fontconfig".into(), cache.join("fontconfig")),
@@ -1333,23 +1338,6 @@ fn collect_clean_targets(home: &Path) -> Vec<(String, PathBuf)> {
             cache.join("chromium/Default/Code Cache"),
         ),
     ];
-
-    // Add yay temporary build dirs (src/ and pkg/) without touching saved packages/PKGBUILDs
-    if let Ok(entries) = fs::read_dir(cache.join("yay")) {
-        for entry in entries.flatten() {
-            let p = entry.path();
-            if !p.is_dir() {
-                continue;
-            }
-            for sub in ["src", "pkg"] {
-                let target = p.join(sub);
-                if target.is_dir() {
-                    let label = format!("yay/{}/{sub}", entry.file_name().to_string_lossy());
-                    targets.push((label, target));
-                }
-            }
-        }
-    }
 
     // Add Firefox profile cache2 dirs only
     if let Ok(entries) = fs::read_dir(cache.join("mozilla/firefox")) {
