@@ -20,6 +20,9 @@ pub struct EppSnapshot {
 pub struct VramSnapshot {
     pub setting: VramPreset,
     pub actual_mib: u64,
+    pub used_mib: Option<u64>,
+    pub gtt_total_mib: Option<u64>,
+    pub dpm_level: Option<String>,
     pub matches_effective: bool,
 }
 

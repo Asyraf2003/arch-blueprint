@@ -1,0 +1,14 @@
+[Unit]
+Description=Arch-Blueprint host inbound nftables firewall (inet arch_host)
+After=network-pre.target
+Before=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nft -f /etc/arch-blueprint/host.nft
+ExecReload=/usr/bin/nft -f /etc/arch-blueprint/host.nft
+ExecStop=/usr/bin/nft delete table inet arch_host
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

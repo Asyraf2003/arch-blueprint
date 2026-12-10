@@ -1,4 +1,4 @@
-/* Pure-OLED ultra-compact Alacritty/Alt+Tab-matched theme for GTK4 / libadwaita apps (Super + K Cast). */
+/* Pure-OLED ultra-compact Alacritty/Alt+Tab-matched theme isolated strictly to Super + K Cast. */
 @define-color window_bg_color #000000;
 @define-color window_fg_color #eaeaea;
 @define-color view_bg_color #000000;

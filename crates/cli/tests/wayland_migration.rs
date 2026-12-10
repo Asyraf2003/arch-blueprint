@@ -402,3 +402,30 @@ fn always_standby_shortcut_and_bat_parsing_work() {
     .unwrap();
     assert!(!units.contains("remote-awake-persistent.service"));
 }
+
+#[test]
+fn global_gtk_preserves_system_font_while_dikte_and_cast_isolate_oled_theme() {
+    let repo = repo_root();
+    let gtk3_ini =
+        fs::read_to_string(repo.join("desired/host/zenbook/desktop/gtk-3.0/settings.ini")).unwrap();
+    let gtk4_ini =
+        fs::read_to_string(repo.join("desired/host/zenbook/desktop/gtk-4.0/settings.ini")).unwrap();
+    assert!(!gtk3_ini.contains("gtk-font-name"));
+    assert!(!gtk4_ini.contains("gtk-font-name"));
+    assert!(!repo.join("desired/host/zenbook/desktop/gtk-3.0/gtk.css").exists());
+    assert!(!repo.join("desired/host/zenbook/desktop/gtk-4.0/gtk.css").exists());
+
+    let cast_ini = fs::read_to_string(
+        repo.join("desired/host/zenbook/desktop/cast/gtk-4.0/settings.ini"),
+    )
+    .unwrap();
+    let cast_css =
+        fs::read_to_string(repo.join("desired/host/zenbook/desktop/cast/gtk-4.0/gtk.css")).unwrap();
+    assert!(cast_ini.contains("JetBrainsMonoNL Nerd Font Mono 10"));
+    assert!(cast_css.contains("background-color: #000000"));
+
+    let captions_src =
+        fs::read_to_string(repo.join("crates/adapters/src/native/captions.rs")).unwrap();
+    assert!(captions_src.contains("DIKTE_OLED_CSS"));
+    assert!(captions_src.contains("gtk_style_context_add_provider_for_screen"));
+}

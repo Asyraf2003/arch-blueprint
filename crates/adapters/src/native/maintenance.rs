@@ -477,15 +477,210 @@ fn memory_summary() -> (String, String, String) {
     let swap_total = grab("SwapTotal:");
     let swap_free = grab("SwapFree:");
     let swap_used = swap_total.saturating_sub(swap_free);
+    let zram_tag = read_zram_tag();
+    let swap_str = if swap_total > 0 {
+        match zram_tag {
+            Some(ref tag) => format!("{} / {} ({tag})", fmt_bytes(swap_used), fmt_bytes(swap_total)),
+            None => format!("{} / {}", fmt_bytes(swap_used), fmt_bytes(swap_total)),
+        }
+    } else {
+        "none".into()
+    };
     (
         format!("{} / {}", fmt_bytes(used), fmt_bytes(total)),
         fmt_bytes(avail),
-        if swap_total > 0 {
-            format!("{} / {}", fmt_bytes(swap_used), fmt_bytes(swap_total))
-        } else {
-            "none".into()
-        },
+        swap_str,
     )
+}
+
+fn read_zram_tag() -> Option<String> {
+    let disksize = fs::read_to_string("/sys/block/zram0/disksize")
+        .ok()?
+        .trim()
+        .parse::<u64>()
+        .ok()?;
+    if disksize == 0 {
+        return None;
+    }
+    let algo = fs::read_to_string("/sys/block/zram0/comp_algorithm")
+        .ok()
+        .and_then(|s| {
+            s.split_whitespace()
+                .find(|t| t.starts_with('[') && t.ends_with(']'))
+                .map(|t| t.trim_matches(['[', ']']).to_string())
+        })
+        .unwrap_or_else(|| "zram".into());
+    Some(format!("zram0 {algo}"))
+}
+
+fn read_gpu_vram_summary() -> String {
+    let Ok(entries) = fs::read_dir("/sys/class/drm") else {
+        return "n/a".into();
+    };
+    let mut cards: Vec<PathBuf> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            name.starts_with("card") && !name.contains('-')
+        })
+        .collect();
+    cards.sort();
+    for card in cards {
+        let dev = card.join("device");
+        let Ok(total_raw) = fs::read_to_string(dev.join("mem_info_vram_total")) else {
+            continue;
+        };
+        let Ok(total_bytes) = total_raw.trim().parse::<u64>() else {
+            continue;
+        };
+        let total_mib = total_bytes / (1024 * 1024);
+        let used_mib = fs::read_to_string(dev.join("mem_info_vram_used"))
+            .ok()
+            .and_then(|s| s.trim().parse::<u64>().ok())
+            .map(|b| b / (1024 * 1024));
+        let gtt_bytes = fs::read_to_string(dev.join("mem_info_gtt_total"))
+            .ok()
+            .and_then(|s| s.trim().parse::<u64>().ok());
+        let uma_idx = fs::read_to_string(dev.join("uma/carveout"))
+            .ok()
+            .and_then(|s| s.trim().parse::<usize>().ok());
+
+        let mut parts = vec![format!("{total_mib} MiB aktif")];
+        if let Some(used) = used_mib {
+            parts.push(format!("terpakai {used} MiB"));
+        }
+        if let Some(idx) = uma_idx {
+            if let Some(preset) = blueprint_domain::power::VramPreset::from_kernel_index(idx) {
+                let state = if u64::from(preset.size_mib()) == total_mib {
+                    "MATCH"
+                } else {
+                    "PENDING REBOOT"
+                };
+                parts.push(format!(
+                    "firmware preset {}/{} MiB ({state})",
+                    preset.user_num(),
+                    preset.size_mib()
+                ));
+            }
+        }
+        if let Some(gtt) = gtt_bytes {
+            parts.push(format!("GTT {}", fmt_bytes(gtt)));
+        }
+        parts.push("manual via vram".into());
+        return parts.join(" · ");
+    }
+    "n/a".into()
+}
+
+struct SecuritySummary {
+    disk_crypt: String,
+    secure_boot: String,
+    firewall: String,
+    ssh: String,
+}
+
+fn read_security_summary<R: CommandRunner>(runner: &R) -> SecuritySummary {
+    let root_src = runner
+        .run("findmnt", &["-no", "SOURCE", "/"])
+        .ok()
+        .filter(|o| o.success())
+        .map(|o| o.stdout.trim().to_string())
+        .unwrap_or_default();
+    let disk_crypt = if root_src.starts_with("/dev/mapper/") {
+        format!("LUKS aktif ({root_src})")
+    } else if !root_src.is_empty() {
+        format!("non-LUKS ({root_src})")
+    } else {
+        "n/a".into()
+    };
+
+    let secure_boot =
+        fs::read("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c")
+            .ok()
+            .and_then(|bytes| bytes.last().copied())
+            .map(|b| {
+                if b == 1 {
+                    "ON".to_string()
+                } else {
+                    "OFF (nonaktif di BIOS)".to_string()
+                }
+            })
+            .unwrap_or_else(|| "n/a".into());
+
+    let unit_active = |unit: &str| -> bool {
+        runner
+            .run("systemctl", &["is-active", "--quiet", unit])
+            .map(|o| o.success())
+            .unwrap_or(false)
+    };
+    let host_fw = if unit_active("arch-host-firewall.service") {
+        "aktif (nft arch_host)"
+    } else if unit_active("nftables.service") {
+        "aktif (nftables)"
+    } else if unit_active("ufw.service") {
+        "aktif (ufw)"
+    } else if unit_active("firewalld.service") {
+        "aktif (firewalld)"
+    } else {
+        "nonaktif"
+    };
+    let guest_fw = if unit_active("arch-guest-firewall.service") {
+        "aktif (nft arch_guest)"
+    } else {
+        "nonaktif"
+    };
+    let firewall = format!("host: {host_fw} · guest: {guest_fw}");
+
+    let ssh = if unit_active("sshd.service") {
+        let mut listen: Option<String> = None;
+        let mut no_pass = false;
+        let mut pubkey_only = false;
+        if let Ok(entries) = fs::read_dir("/etc/ssh/sshd_config.d") {
+            let mut files: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+            files.sort();
+            for p in files {
+                if let Ok(txt) = fs::read_to_string(p) {
+                    for line in txt.lines() {
+                        let t = line.trim();
+                        if t.is_empty() || t.starts_with('#') {
+                            continue;
+                        }
+                        if let Some(addr) = t.strip_prefix("ListenAddress ") {
+                            if listen.is_none() {
+                                listen = Some(addr.trim().to_string());
+                            }
+                        } else if t.eq_ignore_ascii_case("PasswordAuthentication no") {
+                            no_pass = true;
+                        } else if t.eq_ignore_ascii_case("AuthenticationMethods publickey") {
+                            pubkey_only = true;
+                        }
+                    }
+                }
+            }
+        }
+        let mut detail = Vec::new();
+        if let Some(addr) = listen {
+            detail.push(addr);
+        }
+        if pubkey_only || no_pass {
+            detail.push("pubkey-only".into());
+        }
+        if detail.is_empty() {
+            "aktif".into()
+        } else {
+            format!("aktif ({})", detail.join(" · "))
+        }
+    } else {
+        "nonaktif".into()
+    };
+
+    SecuritySummary {
+        disk_crypt,
+        secure_boot,
+        firewall,
+        ssh,
+    }
 }
 
 fn read_idle_conf(home: &Path) -> (u32, u32) {
@@ -553,6 +748,8 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
     let (idle_off, idle_suspend) = read_idle_conf(&home);
 
     let (mem_used_total, mem_avail, swap_str) = memory_summary();
+    let vram_summary = read_gpu_vram_summary();
+    let security = read_security_summary(runner);
     let root_disk_summary = root_disk_human(runner);
     let boot_df = runner
         .run("df", &["-h", "--output=source,size,used,avail,pcent", "/boot"])
@@ -905,12 +1102,17 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
 | Idle Layar / Suspend | `{idle_off}m` / `{idle_suspend}m` |\n\
 | RAM | **{mem_used_total}** (tersedia `{mem_avail}`) |\n\
 | Swap | `{swap_str}` |\n\
+| VRAM GPU | `{vram_summary}` |\n\
 | Penyimpanan `/` | {root_disk_summary} |\n\
 | Partisi `/boot` | `{boot_df}` |\n\
 | Backlight | `{backlight}` |\n\
 | Output Audio / Mic | `{volume}` · `{mic_vol}` |\n\
 | Wi-Fi / VPN | `{wifi_radio}` (`{wifi_conn}`) · VPN `{vpn_state}` |\n\
 | Bluetooth | `{bt_powered}` |\n\
+| Enkripsi Disk | `{}` |\n\
+| Secure Boot | `{}` |\n\
+| Firewall | `{}` |\n\
+| SSH | `{}` |\n\
 | Paket Terpasang | **{pkgs_total}** total (`{pkgs_explicit}` explicit · `{pkgs_foreign}` AUR · `{}` orphan) |\n\
 | Update Lokal | {updates_summary} |\n\
 | `python-dlib` (CPU-only) | `{dlib_ver}` (tanpa CUDA: `{cuda_absent}`) |\n\
@@ -949,6 +1151,10 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
 ```text\nBranch / Commit : {git_branch} @ {git_head_short}\n{}\n```\n\
 {features_md_block}",
         if copilot_active { "aktif" } else { "tidak aktif" },
+        security.disk_crypt,
+        security.secure_boot,
+        security.firewall,
+        security.ssh,
         orphan_list.len(),
         tilde_scrub(&lscpu_raw),
         tilde_scrub(&free_raw),
@@ -1014,6 +1220,21 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
         root.insert("thermal_profile".into(), JsonVal::Str(thermal));
         root.insert("cpu".into(), JsonVal::Str(lscpu_raw));
         root.insert("memory".into(), JsonVal::Str(free_raw));
+        root.insert("swap".into(), JsonVal::Str(swap_str.clone()));
+        root.insert("vram_gpu".into(), JsonVal::Str(vram_summary.clone()));
+        root.insert(
+            "security_disk".into(),
+            JsonVal::Str(security.disk_crypt.clone()),
+        );
+        root.insert(
+            "security_secure_boot".into(),
+            JsonVal::Str(security.secure_boot.clone()),
+        );
+        root.insert(
+            "security_firewall".into(),
+            JsonVal::Str(security.firewall.clone()),
+        );
+        root.insert("security_ssh".into(), JsonVal::Str(security.ssh.clone()));
         root.insert("storage".into(), JsonVal::Str(tilde_scrub(&lsblk_raw)));
         root.insert("filesystems".into(), JsonVal::Str(tilde_scrub(&df_raw)));
         root.insert("gpu_devices".into(), JsonVal::Str(lspci_raw));
@@ -1103,6 +1324,7 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
         &format!("{mem_used_total} · tersedia {mem_avail}"),
     ));
     out.push_str(&kv_row("Swap", &swap_str));
+    out.push_str(&kv_row("VRAM GPU", &vram_summary));
     out.push_str(&kv_row("Penyimpanan (/)", &root_disk_summary));
     out.push_str(&kv_row("Partisi /boot", &boot_df));
 
@@ -1114,6 +1336,12 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
         &format!("{wifi_radio} ({wifi_conn}) · VPN {vpn_state}"),
     ));
     out.push_str(&kv_row("Bluetooth", &bt_powered));
+
+    out.push_str("\nKEAMANAN\n");
+    out.push_str(&kv_row("Enkripsi disk", &security.disk_crypt));
+    out.push_str(&kv_row("Secure Boot", &security.secure_boot));
+    out.push_str(&kv_row("Firewall", &security.firewall));
+    out.push_str(&kv_row("SSH", &security.ssh));
 
     out.push_str("\nPAKET, LAYANAN & BLUEPRINT\n");
     out.push_str(&kv_row(

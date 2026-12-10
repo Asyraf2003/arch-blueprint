@@ -328,6 +328,34 @@ pub fn shortcut_label(feature: &str) -> Option<&'static str> {
 
 pub const MEDIA_RESTART_THRESHOLD_SECS: f64 = 3.0;
 pub const MEDIA_DOUBLE_TAP_WINDOW_MS: u64 = 3_000;
+pub const MEDIA_PAUSE_FADE_STEP_MS: u64 = 25;
+pub const MEDIA_PLAY_FADE_STEP_MS: u64 = 18;
+pub const MEDIA_PAUSE_RESTORE_SETTLE_MS: u64 = 35;
+
+/// Computes smooth Pause fade-out volume steps from 90% down to 0% of `base_volume`
+/// (100 -> 90 -> 80 -> ... -> 0).
+pub fn media_pause_fade_steps(base_volume: f64) -> Vec<f64> {
+    let base = base_volume.clamp(0.0, 1.5);
+    if base <= 0.02 {
+        return Vec::new();
+    }
+    [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.0]
+        .iter()
+        .map(|&frac| (base * frac * 1000.0).round() / 1000.0)
+        .collect()
+}
+
+/// Computes crisp Play/Resume fade-in volume steps: starting at 50% of `base_volume`,
+/// then ramping 60% -> 70% -> 80% -> 90% -> 100%.
+pub fn media_play_fade_steps(base_volume: f64) -> (f64, Vec<f64>) {
+    let base = base_volume.clamp(0.0, 1.5);
+    let start = (base * 0.5 * 1000.0).round() / 1000.0;
+    let ramp = [0.6, 0.7, 0.8, 0.9, 1.0]
+        .iter()
+        .map(|&frac| (base * frac * 1000.0).round() / 1000.0)
+        .collect();
+    (start, ramp)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MediaPlaybackAction {
@@ -396,37 +424,96 @@ pub fn parse_playerctl_status_lines(raw: &str) -> Vec<MediaPlayerEntry> {
     out
 }
 
-/// Selects the target MPRIS player instance:
-/// 1. Prefer an actively `Playing` player (preferring `last_player` if multiple are playing).
-/// 2. Otherwise prefer `last_player` if still present (so pause -> resume targets the same player).
-/// 3. Otherwise prefer the first `Paused` player, falling back to the first listed player.
+fn is_dedicated_media_player(instance: &str) -> bool {
+    let base = instance
+        .split('.')
+        .next()
+        .unwrap_or(instance)
+        .to_ascii_lowercase();
+    matches!(
+        base.as_str(),
+        "spotify"
+            | "mpv"
+            | "vlc"
+            | "rhythmbox"
+            | "audacious"
+            | "clementine"
+            | "cmus"
+            | "mpd"
+            | "strawberry"
+            | "elisa"
+            | "amberol"
+            | "lollypop"
+    )
+}
+
+/// Ranks all available MPRIS players in descending priority so execution can fall back
+/// seamlessly when a stale/non-controllable browser tab (e.g. `brave.instance*`) rejects
+/// `playerctl` with `No player could handle this command`:
+/// 1. Actively `Playing` (preferring `last_player`, then dedicated players, then browsers).
+/// 2. `Paused` (preferring `last_player`, then dedicated players like `spotify`, then browsers).
+/// 3. Remaining players (`Stopped`/`Other`, preferring `last_player`, then dedicated players).
+pub fn rank_media_players<'a>(
+    players: &'a [MediaPlayerEntry],
+    last_player: Option<&str>,
+) -> Vec<&'a str> {
+    if players.is_empty() {
+        return Vec::new();
+    }
+    let mut ranked: Vec<(u8, usize, &'a str)> = players
+        .iter()
+        .enumerate()
+        .map(|(idx, p)| {
+            let is_last = last_player == Some(p.instance.as_str());
+            let dedicated = is_dedicated_media_player(&p.instance);
+            let tier = match p.state {
+                PlayerState::Playing => {
+                    if is_last {
+                        0
+                    } else if dedicated {
+                        1
+                    } else {
+                        2
+                    }
+                }
+                PlayerState::Paused => {
+                    if is_last {
+                        3
+                    } else if dedicated {
+                        4
+                    } else {
+                        5
+                    }
+                }
+                PlayerState::Stopped | PlayerState::Other => {
+                    if is_last {
+                        6
+                    } else if dedicated {
+                        7
+                    } else {
+                        8
+                    }
+                }
+            };
+            (tier, idx, p.instance.as_str())
+        })
+        .collect();
+    ranked.sort_by_key(|&(tier, idx, _)| (tier, idx));
+    let mut out = Vec::with_capacity(ranked.len());
+    for (_, _, inst) in ranked {
+        if !out.contains(&inst) {
+            out.push(inst);
+        }
+    }
+    out
+}
+
+/// Selects the top-ranked target MPRIS player instance.
 pub fn select_media_player<'a>(
     players: &'a [MediaPlayerEntry],
     last_player: Option<&str>,
 ) -> Option<&'a str> {
-    if players.is_empty() {
-        return None;
-    }
-    if let Some(last) = last_player {
-        if let Some(p) = players
-            .iter()
-            .find(|p| p.state == PlayerState::Playing && p.instance == last)
-        {
-            return Some(p.instance.as_str());
-        }
-    }
-    if let Some(p) = players.iter().find(|p| p.state == PlayerState::Playing) {
-        return Some(p.instance.as_str());
-    }
-    if let Some(last) = last_player {
-        if let Some(p) = players.iter().find(|p| p.instance == last) {
-            return Some(p.instance.as_str());
-        }
-    }
-    if let Some(p) = players.iter().find(|p| p.state == PlayerState::Paused) {
-        return Some(p.instance.as_str());
-    }
-    Some(players[0].instance.as_str())
+    rank_media_players(players, last_player).into_iter().next()
 }
 
 /// Decides whether `Alt Gr + 8` restarts the current media at 0:00 or jumps to the previous track.
