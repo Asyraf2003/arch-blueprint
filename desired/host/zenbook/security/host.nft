@@ -1,0 +1,40 @@
+# Arch-Blueprint host inbound firewall (non-destructive: never flushes guest/docker/tailscale tables)
+table inet arch_host
+delete table inet arch_host
+
+table inet arch_host {
+    chain input {
+        type filter hook input priority filter + 5; policy drop;
+
+        # Loopback and active connections
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+
+        # ICMP / ICMPv6 (PMTU discovery, NDP, ping)
+        ip protocol icmp accept
+        ip6 nexthdr ipv6-icmp accept
+
+        # Trusted local/overlay interfaces (Tailscale, Docker, Hotspot, Miracast P2P)
+        iifname "tailscale0" accept
+        iifname "docker0" accept
+        iifname "br-*" accept
+        iifname "ap0" accept
+        iifname "p2p-*" accept
+
+        # Tailscale WireGuard direct UDP
+        udp dport 41641 accept
+
+        # KDE Connect (HP integration) & mDNS/Avahi
+        tcp dport 1714-1764 accept
+        udp dport 1714-1764 accept
+        udp dport 5353 accept
+
+        # Miracast / GNOME Network Displays (WFD RTSP + RTP)
+        tcp dport 7236 accept
+        udp dport 1990 accept
+
+        # DHCPv6 client replies
+        udp dport 546 accept
+    }
+}
