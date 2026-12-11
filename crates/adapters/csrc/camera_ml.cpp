@@ -4,9 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include <dlfcn.h>
-#include <fstream>
 #include <memory>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -593,6 +591,8 @@ struct BpCamEye {
 };
 
 extern "C" {
+
+uint32_t bp_camera_ml_abi_version() { return 2; }
 
 int bp_cam_bgr_to_i420(const uint8_t* bgr, int width, int height, uint8_t* out_yuv) {
     if (!bgr || !out_yuv || width <= 0 || height <= 0) return -1;
@@ -1377,18 +1377,15 @@ int bp_cam_eye_process(BpCamEye* ctx, uint8_t* bgr, int width, int height, doubl
 }
 
 // Native C++ PP-OCRv3 DB text detector + PP-OCRv5 Latin recognizer (zero Python).
-// Parses a flat JSON array of UTF-8 strings from `chars_json_path` and writes
-// newline-separated recognized lines into `out_buf`. Returns 0 on success (even
-// if empty, letting caller fall back to Tesseract), -1 on hard error.
-int bp_ocr_recognize(const char* image_path,
-                     const char* det_model_path,
-                     const char* rec_model_path,
-                     const char* chars_json_path,
-                     char* out_buf,
-                     size_t out_len,
-                     char* err_buf,
-                     size_t err_len) {
-    if (!image_path || !det_model_path || !rec_model_path || !chars_json_path ||
+// Rust validates the UTF-8 table before inference. On -2, out_buf stays empty
+// and required receives the exact byte capacity (including the terminating NUL).
+int bp_ocr_recognize_v2(const char* image_path,
+                        const char* det_model_path,
+                        const char* rec_model_path,
+                        const char* const* alphabet, size_t alphabet_len,
+                        char* out_buf, size_t out_len, size_t* required,
+                        char* err_buf, size_t err_len) {
+    if (!image_path || !det_model_path || !rec_model_path || !alphabet || !alphabet_len || !required ||
         !out_buf || out_len == 0) {
         write_err(err_buf, err_len, "argumen OCR tidak valid");
         return -1;
@@ -1397,60 +1394,6 @@ int bp_ocr_recognize(const char* image_path,
     try {
         cv::setNumThreads(2);
         cv::ocl::setUseOpenCL(false);
-
-        // Parse simple JSON array of strings `["a","b",...]` for CTC character table.
-        std::ifstream jf(chars_json_path, std::ios::binary);
-        if (!jf) {
-            write_err(err_buf, err_len, "latin-characters.json tidak dapat dibaca");
-            return -1;
-        }
-        std::ostringstream jss;
-        jss << jf.rdbuf();
-        std::string jraw = jss.str();
-        std::vector<std::string> chars;
-        chars.emplace_back("");  // CTC blank at index 0
-        size_t pos = 0;
-        while (pos < jraw.size()) {
-            size_t q = jraw.find('"', pos);
-            if (q == std::string::npos) break;
-            ++q;
-            std::string tok;
-            while (q < jraw.size() && jraw[q] != '"') {
-                if (jraw[q] == '\\' && q + 1 < jraw.size()) {
-                    char esc = jraw[++q];
-                    if (esc == 'u' && q + 4 < jraw.size()) {
-                        unsigned int cp = 0;
-                        std::istringstream hs(jraw.substr(q + 1, 4));
-                        hs >> std::hex >> cp;
-                        q += 4;
-                        if (cp < 0x80) {
-                            tok.push_back(static_cast<char>(cp));
-                        } else if (cp < 0x800) {
-                            tok.push_back(static_cast<char>(0xC0 | (cp >> 6)));
-                            tok.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
-                        } else {
-                            tok.push_back(static_cast<char>(0xE0 | (cp >> 12)));
-                            tok.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
-                            tok.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
-                        }
-                    } else if (esc == 'n') {
-                        tok.push_back('\n');
-                    } else if (esc == 't') {
-                        tok.push_back('\t');
-                    } else if (esc == 'r') {
-                        tok.push_back('\r');
-                    } else {
-                        tok.push_back(esc);
-                    }
-                } else {
-                    tok.push_back(jraw[q]);
-                }
-                ++q;
-            }
-            chars.push_back(tok);
-            pos = (q < jraw.size()) ? (q + 1) : jraw.size();
-        }
-        chars.emplace_back(" ");
 
         cv::Mat image = cv::imread(image_path, cv::IMREAD_COLOR);
         if (image.empty()) {
@@ -1590,8 +1533,9 @@ int bp_ocr_recognize(const char* image_path,
             rec_net.setInput(blob);
             cv::Mat pred = rec_net.forward();
             if (pred.dims != 3 || pred.size[0] != 1 ||
-                static_cast<size_t>(pred.size[2]) != chars.size()) {
-                continue;
+                static_cast<size_t>(pred.size[2]) != alphabet_len + 2) {
+                write_err(err_buf, err_len, "dimensi model OCR dan tabel karakter tidak cocok");
+                return -1;
             }
             int steps = pred.size[1];
             int vocab = pred.size[2];
@@ -1610,7 +1554,8 @@ int bp_ocr_recognize(const char* image_path,
                     }
                 }
                 if (best_idx > 0 && best_idx != prev) {
-                    line_text += chars[static_cast<size_t>(best_idx)];
+                    // Index 0 is the CTC blank, the final class is a space.
+                    line_text += best_idx == vocab - 1 ? " " : alphabet[best_idx - 1];
                     conf_sum += static_cast<double>(best_val);
                     ++conf_cnt;
                 }
@@ -1625,9 +1570,12 @@ int bp_ocr_recognize(const char* image_path,
             }
         }
 
-        size_t copy_n = std::min(out_len - 1, result.size());
-        std::memcpy(out_buf, result.data(), copy_n);
-        out_buf[copy_n] = '\0';
+        *required = result.size() + 1;
+        if (*required > out_len) {
+            write_err(err_buf, err_len, "buffer hasil OCR terlalu kecil");
+            return -2;
+        }
+        std::memcpy(out_buf, result.c_str(), *required);
         return 0;
     } catch (const std::exception& e) {
         write_err(err_buf, err_len, std::string("engine OCR gagal: ") + e.what());
