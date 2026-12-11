@@ -194,6 +194,7 @@ pub fn known_gui_scope(program: &str, args: &[String]) -> Option<&'static str> {
             Some("brave")
         }
         "chromium" => Some("chromium"),
+        "firefox" => Some("firefox"),
         "spotify-launcher" | "spotify" => Some("spotify"),
         "Telegram" | "telegram-desktop" => Some("telegram"),
         "chatgpt" | "ChatGPT" | "codex-launcher" => Some("chatgpt"),

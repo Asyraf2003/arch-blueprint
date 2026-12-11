@@ -4,6 +4,7 @@ use crate::{DomainError, DomainResult};
 pub enum ProtectedApp {
     Brave,
     Chromium,
+    Firefox,
     Spotify,
     Telegram,
     WhatsApp,
@@ -15,6 +16,7 @@ impl ProtectedApp {
         match raw {
             "brave" => Some(Self::Brave),
             "chromium" => Some(Self::Chromium),
+            "firefox" => Some(Self::Firefox),
             "spotify" => Some(Self::Spotify),
             "telegram" => Some(Self::Telegram),
             "whatsapp" => Some(Self::WhatsApp),
@@ -27,6 +29,7 @@ impl ProtectedApp {
         match self {
             Self::Brave | Self::WhatsApp => "brave",
             Self::Chromium => "chromium",
+            Self::Firefox => "firefox",
             Self::Spotify => "spotify",
             Self::Telegram => "telegram",
             Self::ChatGpt => "chatgpt",
@@ -37,6 +40,7 @@ impl ProtectedApp {
         match self {
             Self::Brave => &["/usr/bin/brave", "--password-store=basic", "--use-angle=vulkan"],
             Self::Chromium => &["/usr/bin/chromium", "--password-store=basic"],
+            Self::Firefox => &["/usr/bin/firefox"],
             Self::Spotify => &["/usr/bin/spotify-launcher"],
             Self::Telegram => &["/usr/bin/Telegram"],
             Self::WhatsApp => &[
@@ -59,7 +63,7 @@ pub enum SecureLaunchAction {
 pub fn parse_secure_launch_args(args: &[String]) -> DomainResult<SecureLaunchAction> {
     let Some(first) = args.first().map(String::as_str) else {
         return Err(DomainError::InvalidArgument(
-            "Usage: secure-launch {brave|chromium|spotify|telegram|whatsapp|chatgpt}".into(),
+            "Usage: secure-launch {brave|chromium|firefox|spotify|telegram|whatsapp|chatgpt}".into(),
         ));
     };
     match first {
@@ -173,7 +177,7 @@ Kontrol cepat Howdy IR face scan pada PAM (/etc/howdy/config.ini):
   howdy <lainnya>  Diteruskan ke /usr/bin/howdy (mis. list, test, add, config)\n";
 
 pub const SECURE_LAUNCH_HELP: &str = "\
-secure-launch {brave|chromium|spotify|telegram|whatsapp|chatgpt}
+secure-launch {brave|chromium|firefox|spotify|telegram|whatsapp|chatgpt}
 Launcher aplikasi dengan autentikasi native. Guest memakai profil sendiri; operator memakai PAM/IR dengan fallback password.
 Jalankan hanya nama aplikasi yang tersedia pada PC.\n";
 
