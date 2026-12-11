@@ -13,6 +13,5 @@
   "linux-modules-cleanup.service",
   "remote-fs.target",
   "systemd-timesyncd.service",
-  "systemd-userdbd.socket",
-  "tailscaled.service"
+  "systemd-userdbd.socket"
 ]
