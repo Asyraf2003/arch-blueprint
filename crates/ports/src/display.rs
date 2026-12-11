@@ -20,7 +20,6 @@ pub trait DisplayPort: Send + Sync {
     fn run_fokus(&self, action: ToggleAction) -> DomainResult<String>;
     fn run_kbd(&self, action: KbdAction) -> DomainResult<String>;
     fn run_kbd_osd_watch(&self, args: &[String]) -> DomainResult<String>;
-    fn run_openbox_session(&self) -> DomainResult<i32>;
     fn run_wayland_session(&self) -> DomainResult<i32> {
         Err(blueprint_domain::DomainError::Unsupported(
             "wayland-session-start belum diimplementasikan di adapter ini".into(),
