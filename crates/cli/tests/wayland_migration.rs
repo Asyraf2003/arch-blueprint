@@ -378,6 +378,7 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
     assert!(patch.contains("bool show_workspace = false;"));
     assert!(patch.contains("lab_wlr_scene_output_damage_whole"));
     assert!(patch.contains("direct_scanout"));
+    assert!(patch.contains("Restack changed: keep the fokus dim rect"));
 
     let wl_lock = fs::read_to_string(
         repo.join("crates/adapters/src/native/wayland_lock.rs"),
