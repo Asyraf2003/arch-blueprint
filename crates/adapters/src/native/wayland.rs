@@ -11,7 +11,6 @@ use std::time::{Duration, Instant};
 use blueprint_domain::{DomainError, DomainResult};
 
 use super::json::{JsonParser, JsonVal};
-use super::posix::atomic_write_private;
 
 // --- Linux evdev constants & ioctl numbers (x86_64) ---
 
@@ -83,41 +82,7 @@ const fn ior_ev(nr: u32, len: usize) -> c_ulong {
 
 // --- Session backend detection & config ---
 
-pub fn session_backend_config_path() -> DomainResult<PathBuf> {
-    let base = env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        .ok_or_else(|| DomainError::NotFound("HOME/XDG_CONFIG_HOME unset".into()))?;
-    Ok(base.join("arch-blueprint/session-backend"))
-}
-
-pub fn read_configured_backend() -> &'static str {
-    let Ok(path) = session_backend_config_path() else {
-        return "wayland";
-    };
-    match fs::read_to_string(&path)
-        .ok()
-        .map(|s| s.trim().to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("x11") => "x11",
-        _ => "wayland",
-    }
-}
-
-pub fn write_configured_backend(backend: &str) -> DomainResult<()> {
-    let normalized = match backend.trim().to_ascii_lowercase().as_str() {
-        "x11" | "openbox" => "x11",
-        "wayland" | "labwc" => "wayland",
-        other => {
-            return Err(DomainError::InvalidArgument(format!(
-                "session backend tidak dikenal `{other}` (gunakan x11 atau wayland)"
-            )));
-        }
-    };
-    let path = session_backend_config_path()?;
-    atomic_write_private(&path, format!("{normalized}\n").as_bytes(), 0o600)
-}
+pub const SESSION_BACKEND: &str = "wayland";
 
 pub fn wayland_socket_path(display: &str) -> Option<PathBuf> {
     let trimmed = display.trim();
