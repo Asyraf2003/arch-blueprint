@@ -6,9 +6,9 @@ use std::sync::Mutex;
 
 use blueprint_adapters::native::daemons::materialize_wayland_configs;
 use blueprint_adapters::native::display::parse_wlr_randr_json;
-use blueprint_adapters::native::openbox::parse_openbox_keybinds;
+use blueprint_adapters::native::labwc::parse_labwc_keybinds;
 use blueprint_adapters::native::posix::parse_systemd_graphical_env;
-use blueprint_adapters::native::wayland::{read_configured_backend, write_configured_backend};
+use blueprint_adapters::native::daemons::run_session_command;
 use blueprint_domain::display::{
     detect_layout, gammastep_config, next_rotation_transform, oled_is_neutral,
     oled_validate_baseline, parse_layar_args, LayarAction, OledPanel, OledView, ToggleAction,
@@ -31,7 +31,7 @@ fn repo_root() -> PathBuf {
 fn labwc_rc_xml_defines_clean_wayland_shortcuts_in_helpme() {
     let repo = repo_root();
     let wl_xml = fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/rc.xml")).unwrap();
-    let wl_entries = build_shortcuts(&parse_openbox_keybinds(&wl_xml), true, "/home/asyraf");
+    let wl_entries = build_shortcuts(&parse_labwc_keybinds(&wl_xml), true, "/home/asyraf");
 
     let wl_map: BTreeMap<(String, String), String> = wl_entries
         .iter()
@@ -249,7 +249,6 @@ fn wayland_config_materialization_defaults_to_wayland() {
     std::env::set_var("XDG_CONFIG_HOME", &cfg);
 
     let result = || {
-        assert_eq!(read_configured_backend(), "wayland");
         let summary = materialize_wayland_configs(&repo).unwrap();
         assert!(summary.contains("WAYLAND_CONFIGS=APPLIED"));
         assert!(summary.contains("DEFAULT_BACKEND=wayland"));
@@ -276,9 +275,10 @@ fn wayland_config_materialization_defaults_to_wayland() {
             .mode();
         assert_ne!(shutdown_mode & 0o111, 0, "labwc/shutdown must be executable");
 
-        write_configured_backend("wayland").unwrap();
-        assert_eq!(read_configured_backend(), "wayland");
-        assert!(write_configured_backend("invalid").is_err());
+        let backend = |name: &str| run_session_command(&["backend".into(), name.into()], None);
+        assert_eq!(backend("wayland").unwrap(), "SESSION_DEFAULT=wayland\n");
+        assert!(backend("x11").is_err());
+        assert!(backend("invalid").is_err());
     };
 
     let outcome = std::panic::catch_unwind(result);
@@ -323,10 +323,7 @@ fn labwc_package_and_domain_contracts_are_consistent() {
         DomainId::parse("wayland-session-start"),
         Some(DomainId::Display)
     );
-    assert_eq!(
-        DomainId::parse("openbox-session-start"),
-        Some(DomainId::Display)
-    );
+    assert_eq!(DomainId::parse("openbox-session-start"), None);
 }
 
 #[test]
@@ -416,7 +413,7 @@ fn always_standby_shortcut_and_bat_parsing_work() {
     assert!(wl_xml.contains(r#"<keybind key="W-S-r">"#));
     assert!(wl_xml.contains("~/bin/zenbook-shortcut standby"));
 
-    let entries = build_shortcuts(&parse_openbox_keybinds(&wl_xml), true, "/home/asyraf");
+    let entries = build_shortcuts(&parse_labwc_keybinds(&wl_xml), true, "/home/asyraf");
     assert!(entries.iter().any(|e| {
         e.group == ShortcutGroup::SuperShift
             && e.key == "Super + Shift + R"
@@ -508,5 +505,21 @@ fn floating_pip_rules_and_selective_parent_frame_pacing_contracts() {
             !flags.contains("--disable-backgrounding-occluded-windows"),
             "{flag_file} must not globally disable occlusion throttling for normal windows"
         );
+    }
+}
+
+#[test]
+fn guest_login_uses_its_own_wayland_desktop() {
+    let guest = repo_root().join("desired/host/zenbook/guest");
+    let profile = fs::read_to_string(guest.join("bash_profile")).unwrap();
+    assert!(profile.contains("exec /usr/bin/labwc"));
+    assert!(profile.contains("/usr/local/bin/blueprint wp on"));
+    assert!(!profile.contains("startx") && !profile.contains("wayland-session-start"));
+
+    let xml = fs::read_to_string(guest.join("labwc/rc.xml")).unwrap();
+    assert!(xml.contains("key=\"W-S-x\"") && xml.contains("name=\"Exit\""));
+    assert!(xml.contains("<naturalScroll>yes</naturalScroll>"));
+    for private in ["copilot-mode-watch", "drive-sync", "zenbook-camera", "vaultwarden"] {
+        assert!(!profile.contains(private) && !xml.contains(private));
     }
 }
