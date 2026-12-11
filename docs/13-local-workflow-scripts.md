@@ -24,7 +24,7 @@ They remain host-scoped for the first clean reconstruction proof. Portable extra
 - `Print`: `flameshot full --path ~/pictures`, automatic PNG save to the operator's lowercase pictures directory without Save As.
 - `Shift+Print`: `flameshot gui`, interactive region capture and annotation.
 - The old `~/bin/ss` script and `xfce4-screenshooter` are no longer desired reconstruction inputs.
-- `flameshot` is permitted for guest Openbox through `guest/features.json`. Live package/script cleanup and physical-key proof are separate from repository implementation.
+- The guest migrated to labwc in December. Its screenshot bindings now use the native Wayland capture commands. See [Ephemeral guest](29b-ephemeral-guest.md).
 
 ### Provider/generated entries
 
