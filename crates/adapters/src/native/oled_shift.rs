@@ -785,11 +785,7 @@ pub fn run_oled_shift<R: CommandRunner>(runner: &R, args: &[String]) -> DomainRe
             let cfg = env::var_os("XDG_CONFIG_HOME")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| home_dir().unwrap_or_else(|_| PathBuf::from("/tmp")).join(".config"));
-            let autostart = if is_wayland_oled() {
-                cfg.join("labwc/autostart")
-            } else {
-                cfg.join("openbox/autostart")
-            };
+            let autostart = cfg.join("labwc/autostart");
             let installed = fs::read_to_string(&autostart)
                 .map(|t| t.contains("oled") && t.contains("_session"))
                 .unwrap_or(false);
@@ -800,11 +796,7 @@ pub fn run_oled_shift<R: CommandRunner>(runner: &R, args: &[String]) -> DomainRe
             result.insert(
                 "startup".into(),
                 JsonVal::Str(if installed {
-                    if is_wayland_oled() {
-                        "LABWC_EVERY_SESSION".into()
-                    } else {
-                        "OPENBOX_EVERY_SESSION".into()
-                    }
+                    "LABWC_EVERY_SESSION".into()
                 } else {
                     "NOT_INSTALLED".into()
                 }),
