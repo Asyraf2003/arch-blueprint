@@ -22,7 +22,7 @@ osd.bg.color: #000000
 osd.border.color: #262626
 osd.border.width: 1
 osd.label.text.color: #ffffff
-osd.window-switcher.style-classic.width: 280
+osd.window-switcher.style-classic.width: 380
 osd.window-switcher.style-classic.padding: 6
 osd.window-switcher.style-classic.item.padding.x: 8
 osd.window-switcher.style-classic.item.padding.y: 4
@@ -30,6 +30,8 @@ osd.window-switcher.style-classic.item.icon.size: 20
 osd.window-switcher.style-classic.item.active.border.width: 1
 osd.window-switcher.style-classic.item.active.border.color: #ffffff
 osd.window-switcher.style-classic.item.active.bg.color: #1f1f1f
+osd.window-switcher.preview.border.width: 2
+osd.window-switcher.preview.border.color: #ffffff,#000000
 osd.workspace-switcher.boxes.width: 16
 osd.workspace-switcher.boxes.height: 16
 osd.workspace-switcher.boxes.border.width: 1
