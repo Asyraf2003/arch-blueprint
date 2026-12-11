@@ -14,7 +14,7 @@ pub mod media;
 pub mod mypc_sync;
 pub mod network;
 pub mod oled_shift;
-pub mod openbox;
+pub mod labwc;
 pub mod ops;
 pub mod posix;
 pub mod power;
