@@ -62,10 +62,26 @@ fn labwc_rc_xml_defines_clean_wayland_shortcuts_in_helpme() {
         );
     }
 
-    // Screen rotation shortcut Super + P must be present in helpme.
+    // Screen rotation shortcut Super + P and Thunar (Super + E) / Firefox (Super + F) must be present in helpme.
     assert_eq!(
         wl_map.get(&("SUPER".to_string(), "Super + P".to_string())).map(String::as_str),
         Some("Putar layar 90°")
+    );
+    assert_eq!(
+        wl_map.get(&("SUPER".to_string(), "Super + E".to_string())).map(String::as_str),
+        Some("File manager")
+    );
+    assert_eq!(
+        wl_map.get(&("SUPER".to_string(), "Super + F".to_string())).map(String::as_str),
+        Some("Firefox")
+    );
+    assert_eq!(
+        blueprint_domain::security::ProtectedApp::parse("firefox"),
+        Some(blueprint_domain::security::ProtectedApp::Firefox)
+    );
+    assert_eq!(
+        blueprint_domain::security::ProtectedApp::Firefox.lifecycle_scope(),
+        "firefox"
     );
 
     // Confirm UM3406 physical key discipline: absent XF86 media keys must never leak.
