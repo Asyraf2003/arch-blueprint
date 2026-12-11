@@ -2,22 +2,22 @@ use std::sync::Arc;
 
 use blueprint_domain::helpme::{build_shortcuts, render_guides, render_shortcuts, HelpmeArea};
 use blueprint_domain::{AdapterMode, DomainError, DomainId, DomainResult, DomainStatus};
-use blueprint_ports::{CommandInvocation, CommandOutput, DomainAdapter, OpenboxConfigPort};
+use blueprint_ports::{CommandInvocation, CommandOutput, DomainAdapter, LabwcConfigPort};
 
 pub struct NativeHelpmeAdapter {
-    openbox: Arc<dyn OpenboxConfigPort>,
+    labwc: Arc<dyn LabwcConfigPort>,
 }
 
 impl NativeHelpmeAdapter {
-    pub fn new(openbox: Arc<dyn OpenboxConfigPort>) -> Self {
-        Self { openbox }
+    pub fn new(labwc: Arc<dyn LabwcConfigPort>) -> Self {
+        Self { labwc }
     }
 
     pub fn render(&self, area: HelpmeArea) -> DomainResult<String> {
         if area == HelpmeArea::Commands {
             return Ok(render_guides());
         }
-        let snapshot = self.openbox.load_snapshot()?;
+        let snapshot = self.labwc.load_snapshot()?;
         let entries = build_shortcuts(
             &snapshot.keybinds,
             snapshot.copilot_watch_enabled,
@@ -41,7 +41,7 @@ impl DomainAdapter for NativeHelpmeAdapter {
     }
 
     fn status(&self) -> DomainResult<DomainStatus> {
-        match self.openbox.load_snapshot() {
+        match self.labwc.load_snapshot() {
             Ok(snapshot) => {
                 let count = build_shortcuts(
                     &snapshot.keybinds,
@@ -60,7 +60,7 @@ impl DomainAdapter for NativeHelpmeAdapter {
                 domain: DomainId::Helpme,
                 mode: AdapterMode::Native,
                 healthy: false,
-                summary: format!("native Rust (openbox config unavailable: {err})"),
+                summary: format!("native Rust (labwc config unavailable: {err})"),
             }),
         }
     }

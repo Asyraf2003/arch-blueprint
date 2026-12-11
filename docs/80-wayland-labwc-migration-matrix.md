@@ -1,6 +1,6 @@
 # Arch-Blueprint Wayland Migration & Capability Matrix (ASUS Zenbook 14 UM3406GA)
 
-> **Status**: Side-by-side Wayland backend (`labwc-blueprint 0.20.3-1` + pure-Rust adapters) implemented, installed, and verified in automated tests and live headless RADV Vulkan sessions. **X11/Openbox remains the untouched production default (`DEFAULT_BACKEND=x11`)** until the operator completes bare-metal physical acceptance testing and explicitly approves cutover.
+> **Current desktop** (12 December 2026). The operator runs `start` to launch labwc. Guest TTY login opens its own labwc desktop automatically. The matrix below records the earlier side-by-side migration and its measurements. See the [guest session guide](29b-ephemeral-guest.md).
 
 ---
 
@@ -79,27 +79,8 @@ Why `labwc-blueprint` over Hyprland / Sway / Niri / Wayfire:
 
 ---
 
-## 5. Safe Side-by-Side Testing & Operator Cutover Procedure
+## 5. Current session entry points
 
-X11/Openbox remains **100% untouched** as the default (`DEFAULT_BACKEND=x11`). To test Wayland safely on bare metal:
-
-1. Switch to a free TTY (`Ctrl + Alt + F2`) and log in as `asyraf`.
-2. Launch Wayland explicitly without changing the default:
-   ```bash
-   startx --wayland
-   # or: startw
-   ```
-3. Verify the physical acceptance checklist:
-   - [ ] OLED rendering sharpness, `layar hdr status` / `layar hdr on` / `layar hdr off` visual check, `baca on/off` grayscale + HDR restore, `fokus on/off` click-through dim, `malam on/off`, `wp cycle`
-   - [ ] `oled test` on bare-metal `eDP-1` EDID and `oled on`
-   - [ ] Physical Copilot tap (AI launcher), `Super+Copilot` (PC AI/Default), `Copilot+letter` chords, `Alt Gr+8/9/0`, `F1–F10`
-   - [ ] Touchpad tap, natural scroll, 3-finger & 4-finger swipe gestures, and ASUS NumberPad toggle
-   - [ ] `zenbook-lock lock` (Howdy IR face scan + PAM password fallback) and real lid-close sleep/resume lock
-   - [ ] `Print` / `Shift+Print` (`grim`/`slurp`/`satty`), `ocr layar`, `Super+V` (`cliphist`+`rofi`), `F8` (`emoji-sticky`), `Super+H` (`ai dikte`), `Super++` (GPU magnifier)
-   - [ ] Brave/Chromium VA-API hardware decode, OBS PipeWire ScreenCast, `dunst` notifications, and bare-metal idle power draw (`cat /sys/class/power_supply/BAT0/power_now`)
-4. Exit Labwc (`labwc --exit`) — confirm clean return to TTY2 and switch back to TTY1 (`Ctrl + Alt + F1`) if needed.
-5. **Only after physical acceptance passes and you explicitly decide to cut over**:
-   ```bash
-   blueprint session backend wayland
-   ```
-   (Instant fallback to X11 always remains available via `startx --x11` or `blueprint session backend x11`.)
+- Operator TTY login opens a shell. Run `start` to enter the Wayland desktop.
+- Guest TTY login opens labwc directly with the guest profile, four workspaces and the mountain wallpaper. Super + Shift + X ends the session.
+- Three- and four-finger swipes use the compositor's libinput gesture implementation. The physical panel and touchpad require a hands-on check for guest acceptance.

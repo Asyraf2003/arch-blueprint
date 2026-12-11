@@ -13,7 +13,11 @@
   ],
   "shared_commands": [
     "alacritty",
-    "flameshot",
+    "labwc",
+    "swaybg",
+    "grim",
+    "slurp",
+    "satty",
     "thunar",
     "obs",
     "spotify-launcher",
@@ -93,11 +97,15 @@
   },
   "shared_files": {
     "desired/portable/alacritty/alacritty.toml": ".config/alacritty/alacritty.toml",
-    "desired/host/zenbook/gesture/touchegg.conf": ".config/touchegg/touchegg.conf",
     "desired/host/zenbook/desktop/rofi/emoji-grid.rasi": ".config/rofi/emoji-grid.rasi",
     "desired/host/zenbook/dunst/dunstrc": ".config/dunst/dunstrc",
     "desired/host/zenbook/wallpaper/mountain.jpg": "bin/.wp/mountain.jpg",
     "desired/host/zenbook/wallpaper/black.ppm": "bin/.wp/black.ppm",
-    "desired/host/zenbook/wallpaper/nakal.png": "bin/.wp/nakal.png"
+    "desired/host/zenbook/wallpaper/nakal.png": "bin/.wp/nakal.png",
+    "desired/host/zenbook/guest/bash_profile": ".bash_profile",
+    "desired/host/zenbook/guest/labwc/rc.xml": ".config/labwc/rc.xml",
+    "desired/host/zenbook/guest/labwc/menu.xml": ".config/labwc/menu.xml",
+    "desired/host/zenbook/wayland/xkb/rules/evdev": ".config/xkb/rules/evdev",
+    "desired/host/zenbook/wayland/xkb/symbols/zenbook": ".config/xkb/symbols/zenbook"
   }
 }

@@ -11,7 +11,7 @@ use blueprint_adapters::native::audio::NativeWirePlumberAudio;
 use blueprint_adapters::native::display::NativeDisplayHardware;
 use blueprint_adapters::native::logging::FileLogAdapter;
 use blueprint_adapters::native::network::NativeNetworkManager;
-use blueprint_adapters::native::openbox::OpenboxXmlAdapter;
+use blueprint_adapters::native::labwc::LabwcXmlAdapter;
 use blueprint_adapters::native::ops::NativeOpsSystem;
 use blueprint_adapters::native::power::NativePowerHardware;
 use blueprint_adapters::native::security::NativeSecuritySystem;
@@ -36,7 +36,7 @@ fn build_engine() -> BlueprintEngine {
 
     // Pure-Rust hexagonal adapters across all 12 machine boundaries (zero legacy scripts).
     engine.register(Arc::new(NativeHelpmeAdapter::new(Arc::new(
-        OpenboxXmlAdapter::new(fs),
+        LabwcXmlAdapter::new(fs),
     ))));
     engine.register(Arc::new(NativePowerAdapter::new(Arc::new(
         NativePowerHardware,
@@ -100,7 +100,7 @@ fn usage() -> &'static str {
      USAGE:\n\
        blueprint status                          Show live status of all domains\n\
        blueprint domains                         List domains, active mode, and commands\n\
-       blueprint session [status|backend|apply-configs|doctor]  Manage X11/Wayland session backend\n\
+       blueprint session [status|backend|apply-configs|doctor]  Manage the Wayland desktop session\n\
        blueprint switch <domain> <mode>          Switch adapter (native|experimental)\n\
        blueprint logs [N|sync|--path|--help]     Show/sync daily Rust + Arch/C error logs (~/.os-logs)\n\
        blueprint install                         Install Rust binary & update ~/bin symlinks\n\

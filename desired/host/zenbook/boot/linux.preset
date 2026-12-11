@@ -1,6 +1,0 @@
-# Keep the native initramfs recovery path alongside the primary UKI.
-ALL_config="/etc/mkinitcpio.conf"
-ALL_kver="/boot/vmlinuz-linux"
-PRESETS=('default')
-default_image="/boot/initramfs-linux.img"
-default_uki="/boot/EFI/Linux/arch-linux.efi"

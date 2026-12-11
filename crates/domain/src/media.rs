@@ -922,40 +922,32 @@ pub fn plan_media_routing(
     }
 }
 
-/// Injects a PipeWire `libpipewire-module-filter-chain` block into `/usr/share/pipewire/filter-chain.conf`.
-fn inject_filter_chain_module(base_conf: &str, module_block: &str) -> DomainResult<String> {
-    let mut patched = String::with_capacity(base_conf.len() + module_block.len() + 64);
-    for line in base_conf.lines() {
-        let trimmed = line.trim();
-        if trimmed.starts_with("log.level") && trimmed.ends_with('0') {
-            patched.push_str("    log.level        = 1\n");
-        } else {
-            patched.push_str(line);
-            patched.push('\n');
-        }
-    }
-    let Some(pos) = patched.rfind("\n]") else {
-        return Err(DomainError::Unsupported(
-            "struktur /usr/share/pipewire/filter-chain.conf tidak dikenali.".into(),
-        ));
-    };
-    let insert_at = pos + 1;
-    let mut out = String::with_capacity(patched.len() + module_block.len() + 4);
-    out.push_str(&patched[..insert_at]);
-    out.push_str(module_block);
-    out.push('\n');
-    out.push_str(&patched[insert_at..]);
-    Ok(out)
+/// A client of the session PipeWire server. Each worker owns exactly one filter graph.
+fn filter_worker_config(module: &str) -> String {
+    format!(
+        r#"context.properties = {{ log.level = 1 }}
+context.spa-libs = {{
+    audio.convert.* = audioconvert/libspa-audioconvert
+    support.* = support/libspa-support
+}}
+context.modules = [
+    {{ name = libpipewire-module-rt flags = [ ifexists nofail ] }}
+    {{ name = libpipewire-module-protocol-native }}
+    {{ name = libpipewire-module-client-node }}
+    {{ name = libpipewire-module-adapter }}
+{module}
+]
+"#
+    )
 }
 
 /// Generates native PipeWire true-stereo 4-channel MIT KEMAR ±30° Spatial AI filter-chain config.
 /// Gain `0.6055` normalizes the measured KEMAR IR energy (`sqrt(E_LL + E_RL) = 1.6514`) to 0.0 dB
 /// loudness parity with RAW audio, followed by an LSP true-peak limiter at -1 dBFS.
 pub fn build_spatial_filter_conf(
-    base_conf: &str,
     kemar_irs_path: &str,
     target_sink: &str,
-) -> DomainResult<String> {
+) -> String {
     let irs = escape_json_string(kemar_irs_path);
     let target = escape_json_string(target_sink);
     let module = format!(
@@ -1012,16 +1004,15 @@ pub fn build_spatial_filter_conf(
       }}
     }}"#
     );
-    inject_filter_chain_module(base_conf, &module)
+    filter_worker_config(&module)
 }
 
 /// Generates native PipeWire UM3406GA OEM Speaker tuning filter-chain config
 /// (OEM FIR convolver + ALC294 corrective PEQ + 2.5 kHz vocal clarity + 8-band speaker excursion regulator + loudness-balanced limiter).
 pub fn build_speaker_oem_filter_conf(
-    base_conf: &str,
     oem_irs_path: &str,
     target_sink: &str,
-) -> DomainResult<String> {
+) -> String {
     let irs = escape_json_string(oem_irs_path);
     let target = escape_json_string(target_sink);
     let module = format!(
@@ -1100,7 +1091,7 @@ pub fn build_speaker_oem_filter_conf(
       }}
     }}"#
     );
-    inject_filter_chain_module(base_conf, &module)
+    filter_worker_config(&module)
 }
 
 pub const DEEPFILTER_LADSPA_PATH: &str = "/usr/lib/ladspa/libdeep_filter_ladspa.so";
@@ -1109,19 +1100,17 @@ pub const DEEPFILTER_LADSPA_PATH: &str = "/usr/lib/ladspa/libdeep_filter_ladspa.
 /// Prefers DeepFilterNet3 (`libdeep_filter_ladspa.so`, full-band 48 kHz complex deep filtering)
 /// when installed, with RNNoise stereo fallback if absent.
 pub fn build_mic_ai_filter_conf(
-    base_conf: &str,
     preset: MicPreset,
     target_source: &str,
-) -> DomainResult<String> {
-    build_mic_ai_filter_conf_with_backend(base_conf, preset, target_source, true)
+) -> String {
+    build_mic_ai_filter_conf_with_backend(preset, target_source, true)
 }
 
 pub fn build_mic_ai_filter_conf_with_backend(
-    base_conf: &str,
     preset: MicPreset,
     target_source: &str,
     use_deepfilter: bool,
-) -> DomainResult<String> {
+) -> String {
     let target = escape_json_string(target_source);
     let module = if use_deepfilter {
         let (pre_gain, atten_limit, post_beta) = match preset {
@@ -1244,23 +1233,21 @@ pub fn build_mic_ai_filter_conf_with_backend(
             preset_name = preset.as_str(),
         )
     };
-    inject_filter_chain_module(base_conf, &module)
+    filter_worker_config(&module)
 }
 
 /// Generates native PipeWire received-voice ANC (`ai speaker on`) filter-chain config.
 /// Prefers DeepFilterNet3 (`deep_filter_stereo`, 48 kHz) when installed, with RNNoise fallback.
 pub fn build_speaker_anc_filter_conf(
-    base_conf: &str,
     target_sink: &str,
-) -> DomainResult<String> {
-    build_speaker_anc_filter_conf_with_backend(base_conf, target_sink, true)
+) -> String {
+    build_speaker_anc_filter_conf_with_backend(target_sink, true)
 }
 
 pub fn build_speaker_anc_filter_conf_with_backend(
-    base_conf: &str,
     target_sink: &str,
     use_deepfilter: bool,
-) -> DomainResult<String> {
+) -> String {
     let target = escape_json_string(target_sink);
     let module = if use_deepfilter {
         format!(
@@ -1353,7 +1340,7 @@ pub fn build_speaker_anc_filter_conf_with_backend(
     }}"#
         )
     };
-    inject_filter_chain_module(base_conf, &module)
+    filter_worker_config(&module)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

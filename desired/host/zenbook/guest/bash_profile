@@ -1,7 +1,12 @@
-# Guest is a single local TTY -> Xorg session. Exiting Openbox logs out the TTY.
+# The PAM login session owns this ephemeral HOME and the compositor's lifetime.
 export PATH="$HOME/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin"
 export TMPDIR="$HOME/.cache/tmp"
 umask 077
-if [[ -z ${DISPLAY:-} && $(tty) == /dev/tty* ]]; then
-    exec startx -- -nolisten tcp
+if [[ -z ${DISPLAY:-} && -z ${WAYLAND_DISPLAY:-} && $(tty) =~ ^/dev/tty[0-9]+$ ]]; then
+    export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=labwc:wlroots
+    export XKB_DEFAULT_LAYOUT=us XKB_DEFAULT_OPTIONS=zenbook:um3406
+    # The root-owned seed contains regular files. Link the migrated guest command in tmpfs.
+    ln -sfn /usr/local/bin/blueprint "$HOME/bin/wp"
+    systemctl --user --no-block start pipewire.socket pipewire-pulse.socket wireplumber.service
+    exec /usr/bin/labwc -C "$HOME/.config/labwc" -s '/usr/local/bin/blueprint wp on'
 fi

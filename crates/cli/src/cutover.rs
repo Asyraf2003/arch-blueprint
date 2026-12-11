@@ -3,6 +3,8 @@ use std::fs;
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
 
+use blueprint_adapters::native::camera::{verify_camera_ml_abi, BUNDLED_CAMERA_ML};
+use blueprint_adapters::native::posix::FileLockGuard;
 use blueprint_domain::{DomainError, DomainResult};
 
 /// All CLI, Openbox shortcut, sync, captions, camera, and daemon entrypoints cut over to the
@@ -147,38 +149,7 @@ pub fn install_cutover() -> DomainResult<String> {
             .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", parent.display())))?;
     }
 
-    // Install binary atomically unless already executing from the installed destination.
-    let same_file = fs::canonicalize(&source_exe).ok() == fs::canonicalize(&dest_bin).ok();
-    if !same_file {
-        let tmp_bin = dest_bin.with_file_name(".blueprint.bin.tmp");
-        fs::copy(&source_exe, &tmp_bin)
-            .map_err(|e| DomainError::Io(format!("copy {} -> {}: {e}", source_exe.display(), tmp_bin.display())))?;
-        fs::set_permissions(&tmp_bin, fs::Permissions::from_mode(0o755))
-            .map_err(|e| DomainError::Io(format!("chmod {}: {e}", tmp_bin.display())))?;
-        fs::rename(&tmp_bin, &dest_bin)
-            .map_err(|e| DomainError::Io(format!("install {}: {e}", dest_bin.display())))?;
-    }
-
-    // Install on-demand camera ML shared library if built alongside or embedded from build.rs.
-    let src_so = source_exe
-        .parent()
-        .map(|p| p.join("libbp_camera_ml.so"))
-        .filter(|p| p.is_file())
-        .or_else(blueprint_adapters::native::camera::camera_ml_build_path);
-    if let Some(src_so) = src_so {
-        let dest_so = home.join(".local/lib/blueprint/libbp_camera_ml.so");
-        if let Some(parent) = dest_so.parent() {
-            fs::create_dir_all(parent)
-                .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", parent.display())))?;
-        }
-        let tmp_so = dest_so.with_file_name(".libbp_camera_ml.so.tmp");
-        fs::copy(&src_so, &tmp_so)
-            .map_err(|e| DomainError::Io(format!("copy {} -> {}: {e}", src_so.display(), tmp_so.display())))?;
-        fs::set_permissions(&tmp_so, fs::Permissions::from_mode(0o755))
-            .map_err(|e| DomainError::Io(format!("chmod {}: {e}", tmp_so.display())))?;
-        fs::rename(&tmp_so, &dest_so)
-            .map_err(|e| DomainError::Io(format!("install {}: {e}", dest_so.display())))?;
-    }
+    let _lock = FileLockGuard::acquire_blocking(&dest_bin.with_file_name(".blueprint-install.lock"))?;
 
     let links = managed_link_paths(&home);
     for link in &links {
@@ -203,6 +174,44 @@ pub fn install_cutover() -> DomainResult<String> {
         }
     }
 
+    let dest_so = home.join(".local/lib/blueprint/libbp_camera_ml.so");
+    let src_so = source_exe.with_file_name("libbp_camera_ml.so");
+    if BUNDLED_CAMERA_ML.is_some() || src_so.is_file() {
+        fs::create_dir_all(dest_so.parent().unwrap())
+            .map_err(|e| DomainError::Io(format!("create library directory: {e}")))?;
+        let tmp = dest_so.with_extension("so.tmp");
+        let install = || -> DomainResult<()> {
+            if let Some(bytes) = BUNDLED_CAMERA_ML {
+                fs::write(&tmp, bytes)
+                    .map_err(|e| DomainError::Io(format!("stage {}: {e}", tmp.display())))?;
+            } else {
+                fs::copy(&src_so, &tmp)
+                    .map_err(|e| DomainError::Io(format!("copy {}: {e}", src_so.display())))?;
+            }
+            verify_camera_ml_abi(&tmp)?;
+            fs::rename(&tmp, &dest_so)
+                .map_err(|e| DomainError::Io(format!("install {}: {e}", dest_so.display())))
+        };
+        if let Err(e) = install() {
+            let _ = fs::remove_file(tmp);
+            return Err(e);
+        }
+    } else if dest_so.exists() {
+        verify_camera_ml_abi(&dest_so)?;
+    }
+
+    // Install binary atomically unless already executing from the installed destination.
+    let same_file = fs::canonicalize(&source_exe).ok() == fs::canonicalize(&dest_bin).ok();
+    if !same_file {
+        let tmp_bin = dest_bin.with_file_name(".blueprint.bin.tmp");
+        fs::copy(&source_exe, &tmp_bin)
+            .map_err(|e| DomainError::Io(format!("copy {} -> {}: {e}", source_exe.display(), tmp_bin.display())))?;
+        fs::set_permissions(&tmp_bin, fs::Permissions::from_mode(0o755))
+            .map_err(|e| DomainError::Io(format!("chmod {}: {e}", tmp_bin.display())))?;
+        fs::rename(&tmp_bin, &dest_bin)
+            .map_err(|e| DomainError::Io(format!("install {}: {e}", dest_bin.display())))?;
+    }
+
     for link in &links {
         atomic_symlink(&dest_bin, link)?;
     }
@@ -222,6 +231,10 @@ pub fn verify_cutover() -> DomainResult<String> {
             "installed binary missing: {}",
             dest_bin.display()
         )));
+    }
+    let dest_so = home.join(".local/lib/blueprint/libbp_camera_ml.so");
+    if BUNDLED_CAMERA_ML.is_some() || dest_so.exists() {
+        verify_camera_ml_abi(&dest_so)?;
     }
     let links = managed_link_paths(&home);
     let mut mismatches = Vec::new();

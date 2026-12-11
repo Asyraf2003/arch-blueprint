@@ -50,7 +50,7 @@ It is deliberately guarded to the exact UM3406GA + ASUP1415/093A:300C path. A di
 
 The reconciler owns only this input boundary:
 
-- materialize `/etc/X11/xorg.conf.d/30-touchpad.conf`;
+- materialize `/etc/X11/xorg.conf.d/30-touchpad.conf` (historical; X11 retired 9 December 2026 — touchpad options now live in labwc `rc.xml` `<libinput>` and 3/4-finger gestures are native in labwc-blueprint);
 - ensure the NumberPad runtime dependencies that are missing;
 - ensure `input/i2c/uinput/numberpad` account groups;
 - ensure `uinput` + `i2c-dev` module/udev access;

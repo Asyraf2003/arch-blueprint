@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
 use blueprint_adapters::memory::{
-    InMemoryLogAdapter, InMemoryOpenboxAdapter, InMemorySwitchConfig,
+    InMemoryLogAdapter, InMemoryLabwcAdapter, InMemorySwitchConfig,
 };
-use blueprint_adapters::native::openbox::parse_openbox_keybinds;
+use blueprint_adapters::native::labwc::parse_labwc_keybinds;
 use blueprint_app::{BlueprintEngine, NativeHelpmeAdapter};
 use blueprint_domain::helpme::{build_shortcuts, format_key_label, HelpmeArea};
 use blueprint_domain::{AdapterMode, DomainId, DomainResult, DomainStatus};
-use blueprint_ports::{CommandInvocation, CommandOutput, DomainAdapter, OpenboxSnapshot};
+use blueprint_ports::{CommandInvocation, CommandOutput, DomainAdapter, LabwcSnapshot};
 
 struct DummyExperimentalAdapter(DomainId);
 
@@ -65,7 +65,7 @@ fn helpme_uses_um3406_physical_labels_and_omits_absent_media_keys() {
     </openbox_config>
     "#;
 
-    let keybinds = parse_openbox_keybinds(xml);
+    let keybinds = parse_labwc_keybinds(xml);
     let entries = build_shortcuts(&keybinds, true, "/home/asyraf");
 
     assert_eq!(format_key_label("W-S-Mod3-k"), "Copilot + K");
@@ -108,12 +108,12 @@ fn hexagonal_router_switches_and_rolls_back_safely() {
     for &domain in DomainId::ALL {
         engine.register(Arc::new(DummyExperimentalAdapter(domain)));
     }
-    let openbox = Arc::new(InMemoryOpenboxAdapter::new(OpenboxSnapshot {
+    let labwc = Arc::new(InMemoryLabwcAdapter::new(LabwcSnapshot {
         home_dir: "/home/asyraf".into(),
         keybinds: Vec::new(),
         copilot_watch_enabled: true,
     }));
-    let native_helpme = Arc::new(NativeHelpmeAdapter::new(openbox));
+    let native_helpme = Arc::new(NativeHelpmeAdapter::new(labwc));
     assert!(native_helpme
         .render(HelpmeArea::All)
         .unwrap()
@@ -1395,14 +1395,13 @@ fn smart_media_device_context_split_routing_overrides_and_filter_chains_work() {
     assert!(!ov_raw.has_any_manual());
 
     // 6. PipeWire filter-chain config generation & media CLI parsing
-    let base = "context.properties = {\n    log.level = 0\n}\ncontext.modules = [\n    { name = libpipewire-module-adapter }\n]\n";
-    let c_sp = build_spatial_filter_conf(base, "/tmp/kemar.irs", LAPTOP_ALSA_SINK).unwrap();
+    let c_sp = build_spatial_filter_conf("/tmp/kemar.irs", LAPTOP_ALSA_SINK);
     assert!(c_sp.contains("blueprint_spatial_ai") && c_sp.contains("gain = 0.6055"));
-    let c_oem = build_speaker_oem_filter_conf(base, "/tmp/oem.irs", LAPTOP_ALSA_SINK).unwrap();
+    let c_oem = build_speaker_oem_filter_conf("/tmp/oem.irs", LAPTOP_ALSA_SINK);
     assert!(c_oem.contains("blueprint_speaker_oem") && c_oem.contains("mb_compressor_stereo"));
-    let c_mic = build_mic_ai_filter_conf(base, MicPreset::Natural, LAPTOP_ALSA_SOURCE).unwrap();
+    let c_mic = build_mic_ai_filter_conf(MicPreset::Natural, LAPTOP_ALSA_SOURCE);
     assert!(c_mic.contains("bq_highpass") && c_mic.contains("deep_filter_stereo") && c_mic.contains("Audio In L"));
-    let c_anc = build_speaker_anc_filter_conf(base, LAPTOP_ALSA_SINK).unwrap();
+    let c_anc = build_speaker_anc_filter_conf(LAPTOP_ALSA_SINK);
     assert!(c_anc.contains("blueprint_speaker_ai") && c_anc.contains("deep_filter_stereo"));
     assert_eq!(parse_media_args(&["watch".into()]).unwrap(), MediaAction::Watch);
     assert_eq!(parse_media_args(&["test-dsp".into()]).unwrap(), MediaAction::TestDsp);
@@ -2138,7 +2137,7 @@ fn startx_lifecycle_unit_contracts_decouple_boot_and_tty() {
 #[test]
 fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
     use blueprint_adapters::native::ai::NativeAiSystem;
-    use blueprint_adapters::native::openbox::parse_openbox_keybinds;
+    use blueprint_adapters::native::labwc::parse_labwc_keybinds;
     use blueprint_domain::ai::shortcut_label;
     use blueprint_domain::display::{parse_kbd_args, KbdAction};
     use blueprint_ports::{AiPort, CommandRunner, ProcessOutput, FileSystem};
@@ -2166,13 +2165,14 @@ fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
         rc_xml.contains("key=\"W-period\""),
         "W-period must stay in rc.xml so UM3406GA firmware F8 hotkey continues working"
     );
-    let keybinds = parse_openbox_keybinds(&rc_xml);
+    let keybinds = parse_labwc_keybinds(&rc_xml);
     let entries = build_shortcuts(&keybinds, true, "/home/asyraf");
     for removed in [
         "Copilot + T",
         "Super + .",
-        "Super + E",
-        "Super + P",
+        "Super + U",
+        "Ctrl + Alt + ↑",
+        "Ctrl + Alt + ↓",
         "Super + I",
         "Super + A",
         "Super + Ctrl + Enter",
@@ -2184,6 +2184,8 @@ fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
         );
     }
     for kept in [
+        "Super + E",
+        "Super + P",
         "F8",
         "F7",
         "Super + F",
@@ -2199,34 +2201,17 @@ fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
         );
     }
 
-    // 3. Verify `zenbook-shortcut` toggles baca/malam/fokus/kbd instead of only reading status.
-    struct MockRunner {
-        calls: Mutex<Vec<Vec<String>>>,
-        status_stdout: String,
-    }
-    impl CommandRunner for MockRunner {
-        fn run(&self, program: &str, args: &[&str]) -> blueprint_domain::DomainResult<ProcessOutput> {
-            let mut rec = vec![program.to_string()];
-            rec.extend(args.iter().map(|s| s.to_string()));
-            self.calls.lock().unwrap().push(rec);
-            let stdout = if args.contains(&"status") || args == ["malam"] {
-                self.status_stdout.clone()
-            } else {
-                "OK\n".into()
-            };
-            Ok(ProcessOutput {
-                status_code: Some(0),
-                stdout,
-                stderr: String::new(),
-            })
-        }
-        fn run_interactive(
-            &self,
-            _program: &str,
-            _args: &[&str],
-        ) -> blueprint_domain::DomainResult<i32> {
-            Ok(0)
-        }
+    // The fallback runner is mocked. Execute it in a process detached from the real desktop.
+    if std::env::var_os("BP_TEST_SHORTCUT_CHILD").is_none() {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy"])
+            .env("BP_TEST_SHORTCUT_CHILD", "1")
+            .env_remove("WAYLAND_DISPLAY")
+            .env_remove("DISPLAY")
+            .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/dev/null")
+            .status().unwrap();
+        assert!(status.success());
+        return;
     }
     struct DummyFs;
     impl FileSystem for DummyFs {
@@ -2248,30 +2233,6 @@ fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
         }
     }
 
-    for (feature, off_status, expected_on_arg, on_status, expected_off_arg) in [
-        ("baca", "BACA=OFF\n", "on", "BACA=ON\n", "off"),
-        ("malam", "MALAM=OFF\n", "on", "MALAM=AUTO\n", "off"),
-        ("fokus", "FOKUS=OFF\n", "on", "FOKUS=ON\n", "off"),
-        ("kbd", "KBD=MANUAL level=1 cahaya=5.0 lux\n", "on", "KBD=AUTO level=3 cahaya=5.0 lux\n", "off"),
-    ] {
-        let off_runner = MockRunner {
-            calls: Mutex::new(Vec::new()),
-            status_stdout: off_status.into(),
-        };
-        let ai_off = NativeAiSystem::new(off_runner, DummyFs);
-        ai_off.run_shortcut(&[feature.into()]).unwrap();
-
-        let on_runner = MockRunner {
-            calls: Mutex::new(Vec::new()),
-            status_stdout: on_status.into(),
-        };
-        let ai_on = NativeAiSystem::new(on_runner, DummyFs);
-        ai_on.run_shortcut(&[feature.into()]).unwrap();
-        let _ = (expected_on_arg, expected_off_arg);
-    }
-
-    // Verify exact args passed on OFF -> ON and ON -> OFF for `baca`.
-    let calls = std::sync::Arc::new(Mutex::new(Vec::<Vec<String>>::new()));
     struct SpyRunner {
         calls: std::sync::Arc<Mutex<Vec<Vec<String>>>>,
         status_stdout: &'static str,
@@ -2295,23 +2256,22 @@ fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
             Ok(0)
         }
     }
-    let ai = NativeAiSystem::new(
-        SpyRunner {
-            calls: calls.clone(),
-            status_stdout: "BACA=OFF\n",
-        },
-        DummyFs,
-    );
-    ai.run_shortcut(&["baca".into()]).unwrap();
-    let logged = calls.lock().unwrap();
-    assert!(
-        logged.iter().any(|c| c.ends_with(&["baca".into(), "on".into()])),
-        "baca OFF must toggle to `baca on`, got: {logged:?}"
-    );
-    assert!(
-        ai.run_shortcut(&["teks".into()]).is_err(),
-        "removed `teks` shortcut must be rejected"
-    );
+    for (feature, state, action) in [
+        ("baca", "BACA=OFF", "on"), ("baca", "BACA=ON", "off"),
+        ("malam", "MALAM=OFF", "on"), ("malam", "MALAM=AUTO", "off"),
+        ("fokus", "FOKUS=OFF", "on"), ("fokus", "FOKUS=ON", "off"),
+        ("kbd", "KBD=MANUAL", "on"), ("kbd", "KBD=AUTO", "off"),
+    ] {
+        let calls = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let ai = NativeAiSystem::new(
+            SpyRunner { calls: calls.clone(), status_stdout: state }, DummyFs,
+        );
+        ai.run_shortcut(&[feature.into()]).unwrap();
+        assert!(calls.lock().unwrap().iter().any(|call|
+            call.ends_with(&[feature.to_owned(), action.to_owned()])
+        ), "{state} must toggle to {action}");
+        assert!(ai.run_shortcut(&["teks".into()]).is_err());
+    }
 }
 
 #[test]
@@ -2433,7 +2393,7 @@ fn altgr_media_shortcuts_helpme_selection_and_smart_prev_work() {
         .unwrap()
         .to_path_buf();
     let rc_xml = std::fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/rc.xml")).unwrap();
-    let keybinds = parse_openbox_keybinds(&rc_xml);
+    let keybinds = parse_labwc_keybinds(&rc_xml);
     let entries = build_shortcuts(&keybinds, true, "/home/asyraf");
 
     for (expected_key, expected_label) in [
@@ -2715,7 +2675,7 @@ fn helpme_renders_grouped_sorted_layout_with_super_copilot_in_super() {
         .unwrap()
         .to_path_buf();
     let rc_xml = std::fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/rc.xml")).unwrap();
-    let keybinds = parse_openbox_keybinds(&rc_xml);
+    let keybinds = parse_labwc_keybinds(&rc_xml);
     let entries = build_shortcuts(&keybinds, true, "/home/asyraf");
 
     // Super + Copilot belongs in SUPER, while standalone Copilot belongs in COPILOT.
@@ -2756,34 +2716,34 @@ SUPER
   Super + B             → Brave
   Super + C             → Chromium
   Super + D             → Tampilkan / sembunyikan desktop
-  Super + F             → File manager
+  Super + E             → File manager
+  Super + F             → Firefox
   Super + H             → Dikte: mulai / berhenti
   Super + K             → Layar nirkabel
   Super + N             → Notifikasi terakhir
   Super + O             → OBS
+  Super + P             → Putar layar 90°
   Super + Q             → Matikan PC
   Super + R             → Restart PC
   Super + S             → Spotify
   Super + T             → Telegram
-  Super + U             → Pengaturan aksesibilitas
   Super + V             → Riwayat clipboard
   Super + W             → WhatsApp
-  Super + +             → Kaca pembesar
+  Super + =             → Kaca pembesar
   Super + 1–4           → Pindah desktop 1–4
   Super + F1–F4         → Pindah desktop 1–4
-  Super + ←             → Jendela setengah kiri
-  Super + →             → Jendela setengah kanan
-  Super + ↑             → Jendela setengah atas
-  Super + ↓             → Jendela setengah bawah
+  Super + ←             → Tempel jendela ke kiri (dinamis)
+  Super + →             → Tempel jendela ke kanan (dinamis)
+  Super + ↑             → Maksimalkan / naikkan jendela (dinamis)
+  Super + ↓             → Pulihkan / turunkan / minimalkan jendela (dinamis)
 
 SUPER + SHIFT
   Super + Shift + N     → Jeda / lanjutkan notifikasi
   Super + Shift + Q     → Tidurkan PC
+  Super + Shift + R     → Always Standby (cegah tidur)
+  Super + Shift + -     → Perkecil kaca pembesar
+  Super + Shift + =     → Perbesar kaca pembesar
   Super + Shift + 1–4   → Kirim jendela ke desktop 1–4
-  Super + Shift + ←     → Jendela seperempat kiri bawah
-  Super + Shift + →     → Jendela seperempat kanan bawah
-  Super + Shift + ↑     → Jendela seperempat kanan atas
-  Super + Shift + ↓     → Jendela seperempat kiri atas
 
 SUPER + CTRL
   Super + Ctrl + O      → Keyboard di layar
@@ -2821,14 +2781,10 @@ CTRL + ALT
   Ctrl + Alt + Tab      → Jendela berikutnya
   Ctrl + Alt + ←        → Pindah desktop ke kiri
   Ctrl + Alt + →        → Pindah desktop ke kanan
-  Ctrl + Alt + ↑        → Pindah desktop ke atas
-  Ctrl + Alt + ↓        → Pindah desktop ke bawah
 
 SHIFT + ALT
   Shift + Alt + ←       → Kirim jendela ke desktop kiri
   Shift + Alt + →       → Kirim jendela ke desktop kanan
-  Shift + Alt + ↑       → Kirim jendela ke desktop atas
-  Shift + Alt + ↓       → Kirim jendela ke desktop bawah
 
 LAINNYA
   PrtSc                 → Screenshot layar penuh

@@ -1,0 +1,16 @@
+<labwc_menu>
+  <menu id="root-menu" label="Guest">
+    <item label="Terminal">
+      <action name="Execute" command="alacritty" />
+    </item>
+    <item label="Browser">
+      <action name="Execute" command="~/.local/bin/secure-launch brave" />
+    </item>
+    <item label="Files">
+      <action name="Execute" command="thunar" />
+    </item>
+    <item label="Logout">
+      <action name="Exit" />
+    </item>
+  </menu>
+</labwc_menu>

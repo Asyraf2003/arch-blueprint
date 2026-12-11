@@ -557,7 +557,7 @@ impl<R: CommandRunner, F: FileSystem> GuestPort for NativeOpsSystem<R, F> {
         let policy_present = self
             .repo_root
             .as_ref()
-            .map(|r| r.join("desired/host/zenbook/guest/features.json").is_file())
+            .map(|r| r.join("desired/host/zenbook/etc/arch-blueprint/guest-features.json").is_file())
             .unwrap_or(false);
         Ok(GuestSnapshot {
             account_present,

@@ -168,9 +168,6 @@ impl DomainAdapter for NativeDisplayAdapter {
             "zenbook-kbd-osd-watch" => Ok(CommandOutput::ok(
                 self.display.run_kbd_osd_watch(&invocation.args)?,
             )),
-            "openbox-session-start" => Ok(CommandOutput::from_code(
-                self.display.run_openbox_session()?,
-            )),
             "wayland-session-start" => Ok(CommandOutput::from_code(
                 self.display.run_wayland_session()?,
             )),

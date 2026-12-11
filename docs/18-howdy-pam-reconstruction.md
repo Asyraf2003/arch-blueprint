@@ -22,12 +22,12 @@ Sensitive/generated state:
 ## Canonical Payloads
 
 Exact host config:
-- `desired/host/zenbook/howdy/config.ini`
+- `desired/host/zenbook/etc/howdy/config.ini`
   → `/etc/howdy/config.ini`
   → root:root, mode 0644.
 
 Exact custom PAM service:
-- `desired/host/zenbook/pam/browser-auth`
+- `desired/host/zenbook/etc/pam.d/browser-auth`
   → `/etc/pam.d/browser-auth`
   → root:root, mode 0644.
 

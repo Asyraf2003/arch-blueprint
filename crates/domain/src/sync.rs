@@ -459,6 +459,9 @@ pub fn unescape_json_string(raw: &str) -> Option<String> {
     let mut chars = raw[1..raw.len() - 1].chars();
     while let Some(c) = chars.next() {
         if c != '\\' {
+            if c <= '\u{1f}' || c == '"' {
+                return None;
+            }
             out.push(c);
             continue;
         }
@@ -473,20 +476,15 @@ pub fn unescape_json_string(raw: &str) -> Option<String> {
             'r' => out.push('\r'),
             't' => out.push('\t'),
             'u' => {
-                let mut hex = String::with_capacity(4);
-                for _ in 0..4 {
-                    hex.push(chars.next()?);
-                }
-                let code = u32::from_str_radix(&hex, 16).ok()?;
+                let read_quad = |chars: &mut std::str::Chars<'_>| {
+                    (0..4).try_fold(0u32, |n, _| Some(n * 16 + chars.next()?.to_digit(16)?))
+                };
+                let code = read_quad(&mut chars)?;
                 if (0xD800..=0xDBFF).contains(&code) {
                     if chars.next()? != '\\' || chars.next()? != 'u' {
                         return None;
                     }
-                    let mut hex2 = String::with_capacity(4);
-                    for _ in 0..4 {
-                        hex2.push(chars.next()?);
-                    }
-                    let low = u32::from_str_radix(&hex2, 16).ok()?;
+                    let low = read_quad(&mut chars)?;
                     if !(0xDC00..=0xDFFF).contains(&low) {
                         return None;
                     }

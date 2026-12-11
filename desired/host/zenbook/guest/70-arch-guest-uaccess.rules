@@ -1,2 +1,0 @@
-# Active-seat access to Bluetooth rfkill; no administrative group or sudo grant.
-SUBSYSTEM=="misc", KERNEL=="rfkill", TAG+="uaccess"

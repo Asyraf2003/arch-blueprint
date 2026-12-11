@@ -46,29 +46,11 @@ A PCR policy signature alone never establishes Secure Boot acceptance.
 
 ## Canonical inputs and recovery
 
-`desired/host/zenbook/boot/` contains the native configuration templates and the
-bounded maintenance reconciler. Staging and enrollment are separate:
-
-```sh
-sudo python3 desired/host/zenbook/boot/reconcile.py stage
-```
-
-Enrollment now requires a signature for the current boot and policy key; it
-refuses an untested future-PCR assumption. On first reconstruction, boot the
-staged UKI using the retained recovery/firmware path before enrolling. Do not
-treat the following as an unattended sequence from an unrelated boot:
-
-```sh
-sudo env DISPLAY=:0 python3 desired/host/zenbook/boot/reconcile.py enroll
-sudo python3 desired/host/zenbook/boot/reconcile.py activate
-sudo python3 desired/host/zenbook/boot/reconcile.py verify
-```
-
-Enrollment uses a masked local dialog and an anonymous memory file, never a
-chat message, command argument, repository file or plaintext key on the ESP.
-The host reconciler reuses an existing owned boot deployment; it does not
-silently enroll a fresh volume. Its `reconstruct` path verifies unchanged inputs
-without rewriting UKIs and rebuilds changed canonical native inputs explicitly.
+The canonical templates are in `desired/host/zenbook/etc/mkinitcpio.conf`,
+`mkinitcpio.d/` and `kernel/uki.conf`. The staging, enrollment and token-repair
+subcommands in the original proof belonged to the [retired boot helper](https://github.com/Asyraf2003/arch-blueprint/blob/6369826b2af311f6e6fd9cf8cde1bce07f34cf69/desired/host/zenbook/boot/reconcile.py).
+On reconstruction, verify the target UKIs and boot the staged system through
+its retained password recovery path before selecting TPM enrollment policy.
 
 ## Native Secure Boot signing
 
@@ -91,14 +73,10 @@ all original KEK/db certificates and exact dbx; keep the original PK backup for
 the approved ownership transition. Do not set this globally. See the
 [upstream compatibility setting](https://go.dev/doc/godebug).
 
-## Explicit PCR rebind with the existing signer
+## Historical proof of PCR rebind with the existing signer
 
 After an approved firmware/security transition, boot the owned signed UKI using
-the retained password recovery path, then explicitly bind the observed PCR7+12:
-
-```sh
-sudo python3 desired/host/zenbook/boot/reconcile.py rebind-policy
-```
+the retained password recovery path, then explicitly bind the observed PCR7+12.
 
 The owner verifies the deployment and current token first. A working current
 policy returns without another password prompt or slot. Otherwise the existing
@@ -126,13 +104,7 @@ After specific approval it generates an RSA2048 PCR policy signer, rebuilds the
 two UKIs with native mkinitcpio/ukify, and adds a TPM token bound to current
 PCR7+12 and signed PCR11. An explicit current-session signature lets native
 cryptenroll test the new policy before writing its slot; future UKI signatures
-are generated separately by ukify. The temporary-image fixture must pass first:
-
-```sh
-sudo python3 -B tests/native-boot-tpm.py --temporary-image-only
-# Only after the specific policy-key repair approval and a passing fixture:
-sudo env DISPLAY=:0 python3 desired/host/zenbook/boot/reconcile.py repair-policy
-```
+are generated separately by ukify. The historical repair used a temporary-image fixture before changing the host.
 
 This replaces a policy signing key, not the SSD volume key or password. It does
 not change partitions, boot order, Secure Boot, or clear the TPM. If preparation
@@ -147,18 +119,13 @@ systemd/cryptsetup can stop token iteration on a fatal error instead of trying
 the next token. A retained incompatible RSA3072 token therefore blocked this
 machine's working RSA2048 token. This differs from a retryable PCR mismatch.
 
-The explicit action below first verifies the existing owned deployment and
+The historical action first verifies the existing owned deployment and
 tests that its token can unseal. It backs up the header and receipt privately,
 then changes only that owned keyslot's priority from normal to prefer. It
 checks the complete metadata against that single allowed change and tests
 automatic token selection without an explicit token ID. Failure restores only
 the former priority, never a LUKS header. An ignored slot or a password slot is
 refused. Repeating an already preferred setup only tests unseal.
-
-```sh
-sudo python3 desired/host/zenbook/boot/reconcile.py prefer-owned-token
-sudo python3 desired/host/zenbook/boot/reconcile.py verify
-```
 
 The successful receipt records the preferred slot and private backup under
 `/var/lib/arch-blueprint/boot/token-priority-*`; subsequent verification detects

@@ -1682,10 +1682,6 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
         super::daemons::run_kbd_osd_watch(args)
     }
 
-    fn run_openbox_session(&self) -> DomainResult<i32> {
-        super::daemons::run_openbox_session_start()
-    }
-
     fn run_wayland_session(&self) -> DomainResult<i32> {
         super::daemons::run_wayland_session_start()
     }

@@ -73,9 +73,10 @@ a blanket umask077 before pacstrap can leave pre-existing `/etc` or
 `/var/cache/pacman` inaccessible to the operator or pacman's native download user.
 Mount the ESP with `umask=0077` and retain that option in the generated fstab.
 
-From the verified ArchISO with the target encrypted root mounted at `/mnt`, stage
-the native boot owner using `arch-chroot -S /mnt python3
-/home/asyraf/projects/arch-blueprint/desired/host/zenbook/boot/reconcile.py stage`.
+From the verified ArchISO, stage the target with its own encrypted root mounted
+at `/mnt`. The original VM proof used a boot staging helper that has since
+been retired. See the [boot baseline](60-boot-baseline.md) for the native
+configuration inputs and the scope of that proof.
 The current offline arch-chroot mode creates a PID namespace; systemd's TPM probe
 in its child processes can consequently report container-other/partial despite a
 working native TPM. The upstream systemd mode preserves the actual TPM context.

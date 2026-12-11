@@ -2,14 +2,14 @@ use std::path::{Path, PathBuf};
 
 use blueprint_domain::helpme::{RawAction, RawKeybind};
 use blueprint_domain::{DomainError, DomainResult};
-use blueprint_ports::{FileSystem, OpenboxConfigPort, OpenboxSnapshot};
+use blueprint_ports::{FileSystem, LabwcConfigPort, LabwcSnapshot};
 
-pub struct OpenboxXmlAdapter<F: FileSystem> {
+pub struct LabwcXmlAdapter<F: FileSystem> {
     fs: F,
     rc_xml_override: Option<PathBuf>,
 }
 
-impl<F: FileSystem> OpenboxXmlAdapter<F> {
+impl<F: FileSystem> LabwcXmlAdapter<F> {
     pub fn new(fs: F) -> Self {
         Self {
             fs,
@@ -38,11 +38,11 @@ impl<F: FileSystem> OpenboxXmlAdapter<F> {
     }
 }
 
-impl<F: FileSystem> OpenboxConfigPort for OpenboxXmlAdapter<F> {
-    fn load_snapshot(&self) -> DomainResult<OpenboxSnapshot> {
+impl<F: FileSystem> LabwcConfigPort for LabwcXmlAdapter<F> {
+    fn load_snapshot(&self) -> DomainResult<LabwcSnapshot> {
         let (rc_path, home_dir) = self.rc_xml_path()?;
         let xml = self.fs.read_to_string(&rc_path)?;
-        let keybinds = parse_openbox_keybinds(&xml);
+        let keybinds = parse_labwc_keybinds(&xml);
 
         let autostart_path = rc_path
             .parent()
@@ -57,7 +57,7 @@ impl<F: FileSystem> OpenboxConfigPort for OpenboxXmlAdapter<F> {
             false
         };
 
-        Ok(OpenboxSnapshot {
+        Ok(LabwcSnapshot {
             home_dir,
             keybinds,
             copilot_watch_enabled,
@@ -65,7 +65,7 @@ impl<F: FileSystem> OpenboxConfigPort for OpenboxXmlAdapter<F> {
     }
 }
 
-pub fn parse_openbox_keybinds(xml: &str) -> Vec<RawKeybind> {
+pub fn parse_labwc_keybinds(xml: &str) -> Vec<RawKeybind> {
     let cleaned = strip_xml_comments(xml);
     let Some(keyboard_body) = extract_first_element_body(&cleaned, "keyboard") else {
         return Vec::new();

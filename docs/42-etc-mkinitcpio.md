@@ -1,7 +1,7 @@
 # /etc/mkinitcpio.conf and UKI Generation
 
 Current deployment: 10 November 2026; actual reboot proof remains pending.
-Native templates: `desired/host/zenbook/boot/`. See docs/60 for TPM policy and
+Native templates: `desired/host/zenbook/etc/{mkinitcpio.conf,mkinitcpio.d/,kernel/uki.conf}`. See docs/60 for TPM policy and
 current Secure Boot limitations.
 
 Authority:
