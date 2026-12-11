@@ -7,7 +7,7 @@ that today's files or a fresh Vaultwarden client have been restored.
 Git owns reconstruction intent, target paths, permissions and procedures.
 Keep private keys, OAuth/session state, Wi-Fi secrets, biometric models, account
 passwords and recovery codes outside Blueprint. The three private repositories
-remain separate; see [repository boundaries](40-repository-boundaries.md).
+remain separate; see [repository boundaries](40b-repository-boundaries.md).
 
 After isolated old-vault client recovery, consume only explicitly selected
 artifacts through their existing owner. Preserve root/user rclone configs
