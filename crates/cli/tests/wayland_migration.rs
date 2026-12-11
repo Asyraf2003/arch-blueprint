@@ -429,3 +429,54 @@ fn global_gtk_preserves_system_font_while_dikte_and_cast_isolate_oled_theme() {
     assert!(captions_src.contains("DIKTE_OLED_CSS"));
     assert!(captions_src.contains("gtk_style_context_add_provider_for_screen"));
 }
+
+#[test]
+fn floating_pip_rules_and_selective_parent_frame_pacing_contracts() {
+    let repo = repo_root();
+    let wl_xml = fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/rc.xml")).unwrap();
+    for title in [
+        r#"<windowRule title="Picture in picture">"#,
+        r#"<windowRule title="Picture-in-Picture">"#,
+        r#"<windowRule title="Gambar dalam gambar">"#,
+    ] {
+        assert!(
+            wl_xml.contains(title),
+            "missing exact floating PiP windowRule in rc.xml: {title}"
+        );
+    }
+    assert!(wl_xml.contains(r#"<action name="ToggleOmnipresent" />"#));
+    assert!(wl_xml.contains(r#"<action name="ToggleAlwaysOnTop" />"#));
+    // Never use wildcard *Picture* in rc.xml that could falsely match normal browser tabs.
+    assert!(!wl_xml.contains(r#"title="*Picture"#));
+
+    let patch = fs::read_to_string(
+        repo.join("desired/host/zenbook/wayland/labwc-package/0001-blueprint-zenbook-ctl-and-gestures.patch"),
+    )
+    .unwrap();
+    for sym in [
+        "blueprint_ctl_maybe_promote_pip",
+        "is_regular_browser_tab_title",
+        "view_is_active_floating_pip",
+        "view_is_hidden_pip_parent",
+        "blueprint_ctl_after_frame_done",
+        "blueprint_ctl_on_hidden_view_commit",
+        "blueprint_ctl_kick_pip_parents",
+    ] {
+        assert!(
+            patch.contains(sym),
+            "missing floating PiP symbol `{sym}` in labwc-blueprint patch"
+        );
+    }
+
+    // Keep browser flags focused: do not generalize global occlusion suppression across all windows.
+    for flag_file in ["brave-flags.conf", "chromium-flags.conf"] {
+        let flags = fs::read_to_string(
+            repo.join("desired/host/zenbook/wayland/flags").join(flag_file),
+        )
+        .unwrap();
+        assert!(
+            !flags.contains("--disable-backgrounding-occluded-windows"),
+            "{flag_file} must not globally disable occlusion throttling for normal windows"
+        );
+    }
+}
