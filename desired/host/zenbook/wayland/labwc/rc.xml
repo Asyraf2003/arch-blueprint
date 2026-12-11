@@ -56,11 +56,12 @@
     </font>
   </theme>
 
-  <windowSwitcher preview="no" outlines="no" unshade="yes">
+  <windowSwitcher preview="yes" outlines="yes" unshade="yes">
     <osd show="yes" style="classic" output="all" />
     <fields>
-      <field content="icon" width="14%" />
-      <field content="desktop_entry_name" width="86%" />
+      <field content="icon" width="10%" />
+      <field content="desktop_entry_name" width="32%" />
+      <field content="title" width="58%" />
     </fields>
   </windowSwitcher>
 
