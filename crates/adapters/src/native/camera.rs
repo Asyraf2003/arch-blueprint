@@ -162,14 +162,8 @@ mod ml_ffi {
         usize,
     ) -> c_int;
     type FnOcrRecognize = unsafe extern "C" fn(
-        *const c_char,
-        *const c_char,
-        *const c_char,
-        *const c_char,
-        *mut c_char,
-        usize,
-        *mut c_char,
-        usize,
+        *const c_char, *const c_char, *const c_char, *const *const c_char, usize,
+        *mut c_char, usize, *mut usize, *mut c_char, usize,
     ) -> c_int;
 
     struct CameraMlLib {
@@ -184,7 +178,7 @@ mod ml_ffi {
         eye_reset: FnEyeReset,
         eye_destroy: FnEyeDestroy,
         eye_process: FnEyeProcess,
-        ocr_recognize: Option<FnOcrRecognize>,
+        ocr_recognize: FnOcrRecognize,
         _lib: DlLib,
     }
 
@@ -210,6 +204,20 @@ mod ml_ffi {
         out
     }
 
+    pub(super) fn open_compatible(path: &Path) -> DomainResult<DlLib> {
+        let lib = DlLib::open(&path.to_string_lossy())?;
+        let version = unsafe {
+            let get_version: unsafe extern "C" fn() -> u32 = lib.symbol("bp_camera_ml_abi_version")?;
+            get_version()
+        };
+        if version != 2 {
+            return Err(DomainError::Unsupported(format!(
+                "camera ML ABI {version} at {}, expected 2", path.display()
+            )));
+        }
+        Ok(lib)
+    }
+
     fn load_lib() -> DomainResult<&'static CameraMlLib> {
         let res = ML_LIB.get_or_init(|| {
             let mut last_err = String::from("binary dibangun tanpa OpenCV5 camera ML backend.");
@@ -217,8 +225,7 @@ mod ml_ffi {
                 if !cand.is_file() {
                     continue;
                 }
-                let path_s = cand.to_string_lossy().into_owned();
-                let lib = match DlLib::open(&path_s) {
+                let lib = match open_compatible(&cand) {
                     Ok(l) => l,
                     Err(e) => {
                         last_err = e.to_string();
@@ -239,7 +246,7 @@ mod ml_ffi {
                             eye_reset: lib.symbol("bp_cam_eye_reset")?,
                             eye_destroy: lib.symbol("bp_cam_eye_destroy")?,
                             eye_process: lib.symbol("bp_cam_eye_process")?,
-                            ocr_recognize: lib.symbol("bp_ocr_recognize").ok(),
+                            ocr_recognize: lib.symbol("bp_ocr_recognize_v2")?,
                             _lib: lib,
                         })
                     })()
@@ -449,11 +456,6 @@ mod ml_ffi {
         chars_json: &Path,
     ) -> DomainResult<String> {
         let lib = load_lib()?;
-        let Some(func) = lib.ocr_recognize else {
-            return Err(DomainError::Unsupported(
-                "libbp_camera_ml.so belum memuat simbol bp_ocr_recognize.".into(),
-            ));
-        };
         let to_c = |p: &Path| {
             CString::new(p.to_string_lossy().as_bytes())
                 .map_err(|_| DomainError::InvalidArgument("path OCR tidak valid".into()))
@@ -461,21 +463,30 @@ mod ml_ffi {
         let c_img = to_c(image)?;
         let c_det = to_c(det_model)?;
         let c_rec = to_c(rec_model)?;
-        let c_chr = to_c(chars_json)?;
+        let table = fs::read_to_string(chars_json)
+            .map_err(|e| DomainError::Io(format!("{}: {e}", chars_json.display())))?;
+        let alphabet = JsonParser::string_array(&table)
+            .filter(|v| !v.is_empty())
+            .ok_or_else(|| DomainError::InvalidArgument("tabel karakter OCR tidak valid".into()))?;
+        let alphabet = alphabet.into_iter().map(CString::new).collect::<Result<Vec<_>, _>>()
+            .map_err(|_| DomainError::InvalidArgument("tabel karakter OCR berisi NUL".into()))?;
+        let pointers: Vec<_> = alphabet.iter().map(|s| s.as_ptr()).collect();
         let mut out = vec![0 as c_char; 256 * 1024];
         let mut err = [0 as c_char; 512];
-        let rc = unsafe {
-            func(
-                c_img.as_ptr(),
-                c_det.as_ptr(),
-                c_rec.as_ptr(),
-                c_chr.as_ptr(),
-                out.as_mut_ptr(),
-                out.len(),
-                err.as_mut_ptr(),
-                err.len(),
+        let mut required = 0;
+        let recognize = |out: &mut [c_char], required: &mut usize, err: &mut [c_char]| unsafe {
+            (lib.ocr_recognize)(
+                c_img.as_ptr(), c_det.as_ptr(), c_rec.as_ptr(), pointers.as_ptr(), pointers.len(),
+                out.as_mut_ptr(), out.len(), required, err.as_mut_ptr(), err.len(),
             )
         };
+        let mut rc = recognize(&mut out, &mut required, &mut err);
+        if rc == -2 && required > out.len() {
+            out.try_reserve_exact(required - out.len())
+                .map_err(|e| DomainError::Io(format!("alokasi buffer OCR: {e}")))?;
+            out.resize(required, 0);
+            rc = recognize(&mut out, &mut required, &mut err);
+        }
         if rc != 0 {
             return Err(DomainError::Unsupported(read_err(&err)));
         }
@@ -586,12 +597,16 @@ pub fn bgr24_to_i420_pure(bgr: &[u8], w: usize, h: usize, out: &mut [u8]) -> Dom
     Ok(())
 }
 
-/// Path to the built on-demand `libbp_camera_ml.so` shared library, if compiled with OpenCV5.
-pub fn camera_ml_build_path() -> Option<PathBuf> {
-    option_env!("BP_CAMERA_ML_BUILD_PATH")
-        .map(PathBuf::from)
-        .filter(|p| p.is_file())
+/// Check the native contract before publishing an installed camera library.
+pub fn verify_camera_ml_abi(path: &Path) -> DomainResult<()> {
+    ml_ffi::open_compatible(path).map(drop)
 }
+
+// Keep installation relocatable even when Cargo separates the build and target directories.
+#[cfg(has_camera_ml)]
+pub const BUNDLED_CAMERA_ML: Option<&[u8]> = Some(include_bytes!(env!("BP_CAMERA_ML_BUILD_PATH")));
+#[cfg(not(has_camera_ml))]
+pub const BUNDLED_CAMERA_ML: Option<&[u8]> = None;
 
 /// Runs a synthetic single-frame probe through all three native ML kernels (blur, framing, eye).
 pub fn probe_ml_kernels(blur_model: &Path, face_model: &Path, eye_model: &Path) -> DomainResult<()> {
