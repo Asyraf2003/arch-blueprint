@@ -814,84 +814,6 @@ pub fn run_kbd_osd_watch(args: &[String]) -> DomainResult<String> {
     }
 }
 
-pub fn run_openbox_session_start() -> DomainResult<i32> {
-    let exe = super::posix::stable_blueprint_exe();
-    let _ = Command::new(&exe).args(["ds", "on"]).status();
-    // Start Vaultwarden + Tailscale + non-blocking backup path watcher only in the startx phase
-    // (never at boot/TTY), without blocking Openbox session startup.
-    let _ = Command::new("sudo")
-        .args([
-            "-n",
-            "systemctl",
-            "start",
-            "--no-block",
-            "tailscaled.service",
-            "docker.service",
-            "vaultwarden-backup.path",
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    let status = Command::new("/usr/bin/openbox-session")
-        .status()
-        .map_err(|e| DomainError::Io(format!("openbox-session failed: {e}")))?;
-    // Stop graphical/session services cleanly before xinit terminates Xorg so TTY stays clean:
-    // Dunst, PC AI (media + camera + copilot/lock/oled), HP sync (kdeconnectd without altering
-    // Copilot+H mask), GDrive sync (ds off), and Vaultwarden stack (watcher + docker + tailscale).
-    let _ = Command::new(&exe)
-        .args(["zenbook-camera", "stop"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    let _ = Command::new("systemctl")
-        .args([
-            "--user",
-            "stop",
-            "dunst.service",
-            "blueprint-media.service",
-            "blueprint-copilot.service",
-            "blueprint-lock.service",
-            "blueprint-oled-shift.service",
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    let _ = Command::new("pkill")
-        .args(["-u", &super::posix::current_uid().to_string(), "-x", "kdeconnectd"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    let _ = Command::new("systemctl")
-        .args(["--user", "unset-environment", "DISPLAY", "XAUTHORITY"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    let _ = Command::new(&exe).args(["ds", "off"]).status();
-    let _ = Command::new("sudo")
-        .args([
-            "-n",
-            "systemctl",
-            "stop",
-            "--no-block",
-            "vaultwarden-backup.path",
-            "vaultwarden-backup-check.timer",
-            "vaultwarden-backup.service",
-            "docker.service",
-            "docker.socket",
-            "tailscaled.service",
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    Ok(status.code().unwrap_or(0))
-}
-
 pub fn run_wayland_session_start() -> DomainResult<i32> {
     let exe = super::posix::stable_blueprint_exe();
     let _ = Command::new(&exe).args(["ds", "on"]).status();
@@ -1056,7 +978,7 @@ pub fn materialize_wayland_configs(repo_root: &Path) -> DomainResult<String> {
         "WAYLAND_CONFIGS=APPLIED ({} files -> {})\nDEFAULT_BACKEND={}\n",
         files.len(),
         cfg.display(),
-        super::wayland::read_configured_backend()
+        super::wayland::SESSION_BACKEND
     ))
 }
 
@@ -1066,13 +988,13 @@ pub fn run_session_command(args: &[String], repo_root: Option<&Path>) -> DomainR
             "blueprint session [status | backend <wayland> | apply-configs | doctor]\n\
              Kelola sesi grafis Wayland (Labwc Vulkan) dengan launcher `start`.\n\
                status                   Status sesi aktif dan kapabilitas hardware\n\
-               backend <wayland>        Atur/cek backend sesi aktif (bawaan: wayland)\n\
+               backend <wayland>        Tampilkan backend launcher start\n\
                apply-configs            Materialisasi konfigurasi Wayland/Labwc/XKB/Portal\n\
                doctor                   Verifikasi paket Wayland, XKB, IPC, dan launcher `start`\n"
                 .into(),
         ),
         None | Some("status") => {
-            let configured = super::wayland::read_configured_backend();
+            let configured = super::wayland::SESSION_BACKEND;
             let active = if super::wayland::is_wayland_active() {
                 "wayland (labwc-blueprint)"
             } else {
@@ -1112,17 +1034,14 @@ pub fn run_session_command(args: &[String], repo_root: Option<&Path>) -> DomainR
             Ok(out)
         }
         Some("backend") => {
-            let Some(val) = args.get(1) else {
-                return Ok(format!(
-                    "SESSION_DEFAULT={}\n",
-                    super::wayland::read_configured_backend()
-                ));
-            };
-            super::wayland::write_configured_backend(val)?;
-            Ok(format!(
-                "SESSION_DEFAULT={}\nNOTE=Berlaku pada startx berikutnya (override cepat: startx --x11 / startx --wayland)\n",
-                super::wayland::read_configured_backend()
-            ))
+            if let Some(value) = args.get(1) {
+                if !matches!(value.trim().to_ascii_lowercase().as_str(), "wayland" | "labwc") {
+                    return Err(DomainError::InvalidArgument(format!(
+                        "backend `{value}` tidak tersedia. Launcher start menggunakan labwc."
+                    )));
+                }
+            }
+            Ok(format!("SESSION_DEFAULT={}\n", super::wayland::SESSION_BACKEND))
         }
         Some("apply-configs") => {
             let root = repo_root.ok_or_else(|| {
@@ -1204,7 +1123,7 @@ pub fn run_session_command(args: &[String], repo_root: Option<&Path>) -> DomainR
             out.push_str(&format!(
                 "SESSION_DOCTOR={}\nDEFAULT_BACKEND={}\n",
                 if all_ok { "PASS" } else { "WARN" },
-                super::wayland::read_configured_backend()
+                super::wayland::SESSION_BACKEND
             ));
             Ok(out)
         }
