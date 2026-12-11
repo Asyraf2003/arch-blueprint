@@ -50,6 +50,7 @@ exfatprogs
 fd
 feh
 fio
+firefox
 flameshot
 fwupd
 fzf
