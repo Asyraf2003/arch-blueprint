@@ -272,6 +272,7 @@ fn exact_command_label(cmd: &str) -> Option<&'static str> {
     match cmd {
         "alacritty" => Some("Terminal"),
         "thunar" => Some("File manager"),
+        "firefox" => Some("Firefox"),
         "obs" => Some("OBS"),
         "zenbook-f10" => Some("Mic: nyalakan/unmute"),
         "zenbook-osd mic mute" => Some("Mic: matikan/mute"),
@@ -308,6 +309,7 @@ fn app_label(name: &str) -> Option<&'static str> {
     match name {
         "brave" => Some("Brave"),
         "chromium" => Some("Chromium"),
+        "firefox" => Some("Firefox"),
         "spotify" => Some("Spotify"),
         "telegram" => Some("Telegram"),
         "whatsapp" => Some("WhatsApp"),
