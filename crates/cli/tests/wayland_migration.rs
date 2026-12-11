@@ -481,6 +481,9 @@ fn floating_pip_rules_and_selective_parent_frame_pacing_contracts() {
     .unwrap();
     for sym in [
         "blueprint_ctl_maybe_promote_pip",
+        "view_has_floating_pip_dna",
+        "view_has_same_pid_sibling",
+        "view_matches_sibling_browser_tab_prefix",
         "is_regular_browser_tab_title",
         "view_is_active_floating_pip",
         "view_is_hidden_pip_parent",
