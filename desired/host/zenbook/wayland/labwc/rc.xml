@@ -504,6 +504,19 @@
     <windowRule identifier="rofi" title="*emoji*">
       <action name="AutoPlace" policy="center" />
     </windowRule>
+    <!-- Floating Picture-in-Picture & video-call overlays: sticky across all workspaces and always on top -->
+    <windowRule title="Picture in picture">
+      <action name="ToggleOmnipresent" />
+      <action name="ToggleAlwaysOnTop" />
+    </windowRule>
+    <windowRule title="Picture-in-Picture">
+      <action name="ToggleOmnipresent" />
+      <action name="ToggleAlwaysOnTop" />
+    </windowRule>
+    <windowRule title="Gambar dalam gambar">
+      <action name="ToggleOmnipresent" />
+      <action name="ToggleAlwaysOnTop" />
+    </windowRule>
   </windowRules>
 
 </labwc_config>
