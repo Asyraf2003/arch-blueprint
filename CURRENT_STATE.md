@@ -1,5 +1,15 @@
 # CURRENT_STATE — Personal Arch v2
 
+## Live evidence — 11 December 2026 (Wayland Floating PiP & Video-Call Omnipresent + Selective 60 Hz Parent Frame Pacing)
+
+- **Floating PiP / VC Omnipresent & Always-on-Top (`desired/host/zenbook/wayland/labwc/rc.xml`, `labwc-package/{0001-blueprint-zenbook-ctl-and-gestures.patch,PKGBUILD}`, `crates/cli/tests/wayland_migration.rs`)**:
+  - Added exact case-insensitive `<windowRule>` entries in `labwc/rc.xml` (`Picture in picture`, `Picture-in-Picture`, `Gambar dalam gambar`) with `ToggleOmnipresent` + `ToggleAlwaysOnTop` so floating PiP windows (TikTok, YouTube, WhatsApp Web VC, Telegram) follow across all workspaces (1–4) and stay on top without matching normal browser tabs (`* - Brave`/`* - Chromium`).
+  - Upgraded `labwc-blueprint` to **`0.20.3-7`** (`cap_sys_nice=ep`):
+    - Added idempotent late-title floating PiP/VC promotion (`blueprint_ctl_maybe_promote_pip` in `view_impl_map` + `view_set_title`, guarded by `view->pip_promoted` so manual unpins are respected and regular browser tabs are excluded).
+    - Added strictly scoped **60 Hz VSync-locked `wl_surface.frame` pacing** (`blueprint_ctl_after_frame_done`, `blueprint_ctl_on_hidden_view_commit`, `blueprint_ctl_kick_pip_parents`) ONLY for hidden same-PID/parent surfaces of currently active floating omnipresent+always-on-top views (`view_is_active_floating_pip` / `view_is_hidden_pip_parent`), preventing Chromium/Brave Ozone Wayland `BeginFrame`/video/WebRTC stuttering when switching from Workspace 3 to Workspace 1 while keeping unrelated hidden windows and closed-PiP states at `0` frames/wakeups (no global browser flag generalization in `brave-flags.conf` / `chromium-flags.conf`).
+    - Extended `blueprint-ctl` IPC (`list-windows` adds `omnipresent`/`always_on_top`, plus `workspace <name>` switch command).
+  - **Verified**: `cargo clippy --workspace --all-targets -- -D warnings` (0 warnings), `wayland_migration` **10/10 PASS**, headless Wayland E2E proof **`FLOATING_PIP_E2E_PROOF=PASS`** (exact `28:28` 60 Hz frame lock over 450 ms for both Brave TikTok PiP and late-titled `WhatsApp - Video call` parents on Workspace 3 while active on static Workspace 1; `0` frames to unrelated Workspace 3 window; `0` frames to both parents after PiP closed), live `labwc-blueprint 0.20.3-7` installed (`cap_sys_nice=ep`), `blueprint session apply-configs` (`WAYLAND_CONFIGS=APPLIED`, 11 files), and live `labwc --reconfigure` OK (new compositor binary active after next session restart/reboot).
+
 ## Live evidence — 10 December 2026 (Security Hardening: Rust `howdy on|off`, `helpme` KEAMANAN, `sysctl`, `sshd`/`touchegg` cleanup, and Secure Boot/TPM2+PIN readiness)
 
 - **Rust `howdy [status|on|off|help]` & `helpme` / `info pc` Integration (`crates/domain/src/{security,machine,helpme}.rs`, `crates/ports/src/security.rs`, `crates/app/src/security_service.rs`, `crates/adapters/src/native/{security,maintenance}.rs`, `crates/cli/src/cutover.rs`, `crates/cli/tests/hexagonal_engine.rs`)**:
