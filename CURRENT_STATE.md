@@ -2,6 +2,10 @@
 
 ## Live evidence — 11 December 2026 (Wayland Floating PiP & Video-Call Omnipresent + Selective 60 Hz Parent Frame Pacing)
 
+- **Firefox (`Super + F`) & Thunar (`Super + E`) Shortcuts + `secure-launch` / `helpme` Integration (`desired/host/zenbook/wayland/labwc/rc.xml`, `crates/domain/src/{security,ai,helpme}.rs`, `crates/cli/tests/wayland_migration.rs`)**:
+  - Added `ProtectedApp::Firefox` (`secure-launch firefox`, `/usr/bin/firefox`, scope `firefox`) alongside `brave`/`chromium`, mapped `W-e` → Thunar (`Super + E → File manager`) and `W-f` → `secure-launch firefox` (`Super + F → Firefox`) in `labwc/rc.xml`, and updated `helpme` labels (`exact_command_label` + `app_label`) and `known_gui_scope`.
+  - **Verified**: `cargo clippy --workspace --all-targets -- -D warnings` (0 warnings), `wayland_migration` **10/10 PASS**, `cargo build --release`, `CUTOVER_INSTALL=PASS (66/66)`, `/usr/local/bin/blueprint` updated, `WAYLAND_CONFIGS=APPLIED`, `labwc --reconfigure` OK, live `helpme shortcuts` shows `Super + E → File manager` and `Super + F → Firefox`, and `secure-launch --help` lists `firefox`.
+
 - **Floating PiP / VC Omnipresent & Always-on-Top (`desired/host/zenbook/wayland/labwc/rc.xml`, `labwc-package/{0001-blueprint-zenbook-ctl-and-gestures.patch,PKGBUILD}`, `crates/cli/tests/wayland_migration.rs`)**:
   - Added exact case-insensitive `<windowRule>` entries in `labwc/rc.xml` (`Picture in picture`, `Picture-in-Picture`, `Gambar dalam gambar`) with `ToggleOmnipresent` + `ToggleAlwaysOnTop` so floating PiP windows (TikTok, YouTube, WhatsApp Web VC, Telegram) follow across all workspaces (1–4) and stay on top without matching normal browser tabs (`* - Brave`/`* - Chromium`).
   - Upgraded `labwc-blueprint` to **`0.20.3-7`** (`cap_sys_nice=ep`):
