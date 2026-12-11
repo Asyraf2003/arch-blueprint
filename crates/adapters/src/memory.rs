@@ -2,20 +2,20 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use blueprint_domain::{AdapterMode, DomainId, DomainResult, LogEvent};
-use blueprint_ports::{LogPort, OpenboxConfigPort, OpenboxSnapshot, SwitchConfigPort, SwitchMap};
+use blueprint_ports::{LogPort, LabwcConfigPort, LabwcSnapshot, SwitchConfigPort, SwitchMap};
 
-pub struct InMemoryOpenboxAdapter {
-    snapshot: OpenboxSnapshot,
+pub struct InMemoryLabwcAdapter {
+    snapshot: LabwcSnapshot,
 }
 
-impl InMemoryOpenboxAdapter {
-    pub fn new(snapshot: OpenboxSnapshot) -> Self {
+impl InMemoryLabwcAdapter {
+    pub fn new(snapshot: LabwcSnapshot) -> Self {
         Self { snapshot }
     }
 }
 
-impl OpenboxConfigPort for InMemoryOpenboxAdapter {
-    fn load_snapshot(&self) -> DomainResult<OpenboxSnapshot> {
+impl LabwcConfigPort for InMemoryLabwcAdapter {
+    fn load_snapshot(&self) -> DomainResult<LabwcSnapshot> {
         Ok(self.snapshot.clone())
     }
 }
