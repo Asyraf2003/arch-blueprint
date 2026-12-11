@@ -1417,7 +1417,10 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         let recognize_res = (|| -> DomainResult<String> {
             let mut text = if has_onnx {
                 super::camera::native_ocr_recognize(&img_path, &det_model, &rec_model, &chars_json)
-                    .unwrap_or_default()
+                    .unwrap_or_else(|err| {
+                        eprintln!("OCR native: {err}. Mencoba Tesseract.");
+                        String::new()
+                    })
             } else {
                 String::new()
             };
