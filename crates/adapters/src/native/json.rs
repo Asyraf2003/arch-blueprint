@@ -196,7 +196,7 @@ impl<'a> JsonParser<'a> {
         self.skip_ws();
         match self.peek()? {
             b'{' => self.parse_obj(),
-            b'[' => self.parse_arr(),
+            b'[' => self.array(Self::parse_value).map(JsonVal::Arr),
             b'"' => self.parse_str().map(JsonVal::Str),
             b't' => self.expect(b"true").then_some(JsonVal::Bool(true)),
             b'f' => self.expect(b"false").then_some(JsonVal::Bool(false)),
@@ -253,22 +253,35 @@ impl<'a> JsonParser<'a> {
         raw.parse::<f64>().ok()
     }
 
-    fn parse_arr(&mut self) -> Option<JsonVal> {
+    /// Read a flat string table without descending into unexpected nested values.
+    pub(crate) fn string_array(input: &'a str) -> Option<Vec<String>> {
+        let mut parser = Self { bytes: input.as_bytes(), pos: 0 };
+        parser.skip_ws();
+        if parser.peek()? != b'[' {
+            return None;
+        }
+        let array = parser.array(Self::parse_str)?;
+        parser.skip_ws();
+        (parser.pos == parser.bytes.len()).then_some(array)
+    }
+
+    fn array<T>(&mut self, item: fn(&mut Self) -> Option<T>) -> Option<Vec<T>> {
         self.pos += 1;
         let mut items = Vec::new();
         self.skip_ws();
         if self.peek() == Some(b']') {
             self.pos += 1;
-            return Some(JsonVal::Arr(items));
+            return Some(items);
         }
         loop {
-            items.push(self.parse_value()?);
+            self.skip_ws();
+            items.push(item(self)?);
             self.skip_ws();
             match self.peek()? {
                 b',' => self.pos += 1,
                 b']' => {
                     self.pos += 1;
-                    return Some(JsonVal::Arr(items));
+                    return Some(items);
                 }
                 _ => return None,
             }
@@ -302,6 +315,26 @@ impl<'a> JsonParser<'a> {
                 }
                 _ => return None,
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::JsonParser;
+
+    #[test]
+    fn ocr_string_table_preserves_unicode_and_rejects_invalid_entries() {
+        assert_eq!(
+            JsonParser::string_array(r#"["é", "\uD83D\uDE00", "\""]"#).unwrap(),
+            ["é", "😀", "\""]
+        );
+        for invalid in [
+            r#"["\u12","abc"]"#, r#"["\u+123"]"#, r#"["\uD800"]"#,
+            r#"["\uDC00"]"#, r#"["bad\q"]"#, r#"[["a"]]"#, r#"["a",]"#,
+            r#"["a"]extra"#, "[\"unescaped\nnewline\"]",
+        ] {
+            assert!(JsonParser::string_array(invalid).is_none(), "{invalid}");
         }
     }
 }
