@@ -4,7 +4,7 @@ pub mod display;
 pub mod domain_adapter;
 pub mod logging;
 pub mod network;
-pub mod openbox;
+pub mod labwc;
 pub mod ops;
 pub mod power;
 pub mod security;
@@ -17,7 +17,7 @@ pub use display::DisplayPort;
 pub use domain_adapter::{CommandInvocation, CommandOutput, DomainAdapter};
 pub use logging::LogPort;
 pub use network::{NetworkPort, WifiStatusSnapshot};
-pub use openbox::{OpenboxConfigPort, OpenboxSnapshot};
+pub use labwc::{LabwcConfigPort, LabwcSnapshot};
 pub use ops::{
     DevPort, DriveSyncSnapshot, GuestPort, GuestSnapshot, MaintenancePort, MaintenanceSnapshot,
     PhonePort, PhoneSnapshot, SyncPort,
