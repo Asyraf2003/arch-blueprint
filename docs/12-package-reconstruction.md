@@ -81,7 +81,7 @@ machine's private signing keys or weaken SigLevel to bypass a bootstrap failure.
 The retired AUR `chatgpt-desktop`, old installation commands and old Openbox
 hotkeys remain historical. Their retirement is not an instruction to remove the
 currently accepted vendor application. The earlier incident remains documented
-in [the historical record](29-chatgpt-official-arch.md).
+in [the historical record](29a-chatgpt-official-arch.md).
 
 ## Blueprint recipes and workstation scope
 
