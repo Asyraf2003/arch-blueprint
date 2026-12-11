@@ -803,24 +803,12 @@ impl ManagedWorker {
 
 struct WorkerPool {
     dir: PathBuf,
-    base_conf: String,
     workers: BTreeMap<WorkerKind, ManagedWorker>,
 }
 
 impl WorkerPool {
-    fn new(dir: PathBuf) -> DomainResult<Self> {
-        let base_conf = fs::read_to_string("/usr/share/pipewire/filter-chain.conf").map_err(
-            |e| {
-                DomainError::NotFound(format!(
-                    "tidak bisa membaca /usr/share/pipewire/filter-chain.conf: {e}"
-                ))
-            },
-        )?;
-        Ok(Self {
-            dir,
-            base_conf,
-            workers: BTreeMap::new(),
-        })
+    fn new(dir: PathBuf) -> Self {
+        Self { dir, workers: BTreeMap::new() }
     }
 
     fn node_ready(kind: WorkerKind) -> bool {
@@ -852,24 +840,22 @@ impl WorkerPool {
         let conf_text = match kind {
             WorkerKind::Spatial => {
                 let irs = find_ir_asset("Blueprint-KEMAR30.irs", KEMAR_IR_SHA)?;
-                build_spatial_filter_conf(&self.base_conf, &irs.to_string_lossy(), target)?
+                build_spatial_filter_conf(&irs.to_string_lossy(), target)
             }
             WorkerKind::SpeakerOem => {
                 let irs =
                     find_ir_asset("BlueprintOEM-Dynamic-Balanced-90e204a0.irs", OEM_IR_SHA)?;
-                build_speaker_oem_filter_conf(&self.base_conf, &irs.to_string_lossy(), target)?
+                build_speaker_oem_filter_conf(&irs.to_string_lossy(), target)
             }
             WorkerKind::SpeakerAnc => build_speaker_anc_filter_conf_with_backend(
-                &self.base_conf,
                 target,
                 Path::new(DEEPFILTER_LADSPA_PATH).is_file(),
-            )?,
+            ),
             WorkerKind::MicAi => build_mic_ai_filter_conf_with_backend(
-                &self.base_conf,
                 preset.unwrap_or(MicPreset::Natural),
                 target,
                 Path::new(DEEPFILTER_LADSPA_PATH).is_file(),
-            )?,
+            ),
         };
 
         let conf_path = self.dir.join(format!("{}.conf", kind.key()));
@@ -1404,7 +1390,7 @@ pub fn run_media_daemon() -> DomainResult<String> {
     atomic_write_private(&pid_file, format!("{pid}:{start}\n").as_bytes(), 0o600)?;
 
     let st_path = dir.join("status.json");
-    let mut pool = WorkerPool::new(dir.clone())?;
+    let mut pool = WorkerPool::new(dir.clone());
     let mut generation: i64 = 0;
     let mut prev_notify_key: Option<String> = None;
 
@@ -1704,11 +1690,6 @@ pub fn run_media_watch() -> DomainResult<String> {
 
 pub fn run_media_test_dsp() -> DomainResult<String> {
     let mut out = String::new();
-    let base = fs::read_to_string("/usr/share/pipewire/filter-chain.conf").map_err(|e| {
-        DomainError::NotFound(format!("/usr/share/pipewire/filter-chain.conf: {e}"))
-    })?;
-    out.push_str("PIPEWIRE_BASE   : PASS\n");
-
     let kemar = find_ir_asset("Blueprint-KEMAR30.irs", KEMAR_IR_SHA)?;
     out.push_str(&format!("KEMAR_IR_SHA256 : PASS ({})\n", kemar.display()));
 
@@ -1734,22 +1715,32 @@ pub fn run_media_test_dsp() -> DomainResult<String> {
     }
     out.push_str("LSP_LV2_PLUGINS : PASS\n");
 
-    let _ = build_spatial_filter_conf(&base, &kemar.to_string_lossy(), LAPTOP_ALSA_SINK)?;
-    let _ = build_speaker_oem_filter_conf(&base, &oem.to_string_lossy(), LAPTOP_ALSA_SINK)?;
-    let _ = build_mic_ai_filter_conf_with_backend(
-        &base,
-        MicPreset::Natural,
-        LAPTOP_ALSA_SOURCE,
-        has_deepfilter,
-    )?;
-    let _ = build_mic_ai_filter_conf_with_backend(
-        &base,
-        MicPreset::Strong,
-        LAPTOP_ALSA_SOURCE,
-        has_deepfilter,
-    )?;
-    let _ = build_speaker_anc_filter_conf_with_backend(&base, LAPTOP_ALSA_SINK, has_deepfilter)?;
-    out.push_str("FILTER_GRAPHS   : PASS (5/5 valid)\n");
+    let configs = [
+        build_spatial_filter_conf(&kemar.to_string_lossy(), LAPTOP_ALSA_SINK),
+        build_speaker_oem_filter_conf(&oem.to_string_lossy(), LAPTOP_ALSA_SINK),
+        build_mic_ai_filter_conf_with_backend(MicPreset::Natural, LAPTOP_ALSA_SOURCE, has_deepfilter),
+        build_mic_ai_filter_conf_with_backend(MicPreset::Strong, LAPTOP_ALSA_SOURCE, has_deepfilter),
+        build_speaker_anc_filter_conf_with_backend(LAPTOP_ALSA_SINK, has_deepfilter),
+    ];
+    let scratch = env::var_os("XDG_RUNTIME_DIR")
+        .or_else(|| env::var_os("XDG_CACHE_HOME"))
+        .map(PathBuf::from)
+        .unwrap_or(home_dir()?.join(".cache"))
+        .join("arch-blueprint/media");
+    let config_path = scratch.join(format!("test-dsp-{}.conf", std::process::id()));
+    for config in configs {
+        atomic_write_private(&config_path, config.as_bytes(), 0o600)?;
+        let check = Command::new("/usr/bin/pw-config")
+            .arg("-n").arg(&config_path).args(["merge", "context.modules"]).output();
+        let _ = fs::remove_file(&config_path);
+        let check = check.map_err(|e| DomainError::Io(format!("pw-config: {e}")))?;
+        if !check.status.success() || !String::from_utf8_lossy(&check.stdout).contains("libpipewire-module-filter-chain") {
+            return Err(DomainError::Unsupported(format!(
+                "pw-config: {}", String::from_utf8_lossy(&check.stderr).trim()
+            )));
+        }
+    }
+    out.push_str("FILTER_GRAPHS   : PASS (5/5 pw-config)\n");
     out.push_str("MEDIA_TEST_DSP  : PASS\n");
     Ok(out)
 }
