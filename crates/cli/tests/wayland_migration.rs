@@ -357,6 +357,16 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
     let wl_xml = fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/rc.xml")).unwrap();
     assert!(wl_xml.contains("<icon>breeze-dark</icon>"));
     assert!(wl_xml.contains("<fallbackAppIcon>application-x-executable</fallbackAppIcon>"));
+    assert!(wl_xml.contains(r#"<windowSwitcher preview="yes" outlines="yes" unshade="yes">"#));
+    assert!(wl_xml.contains(r#"<field content="title" width="58%" />"#));
+
+    let themerc = fs::read_to_string(
+        repo.join("desired/host/zenbook/wayland/labwc/themerc-override"),
+    )
+    .unwrap();
+    assert!(themerc.contains("osd.window-switcher.style-classic.width: 380"));
+    assert!(themerc.contains("osd.window-switcher.preview.border.width: 2"));
+    assert!(themerc.contains("osd.window-switcher.preview.border.color: #ffffff,#000000"));
 
     let patch = fs::read_to_string(
         repo.join("desired/host/zenbook/wayland/labwc-package/0001-blueprint-zenbook-ctl-and-gestures.patch"),
