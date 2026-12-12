@@ -6,12 +6,12 @@ to [recovery ownership](19-private-recovery.md).
 
 ## Active Codex CLI
 
-The 15 November native interactive-shell proof resolves `codex` to
-`~/projects/development/nvm/versions/node/v24.20.0/bin/codex`.
-Node is `v24.20.0` and npm is `11.19.0`. The captured global npm inventory owns
-`@openai/codex` 0.169.0, corepack 0.35.0 and npm 11.19.0; the NVM Git revision is
-recorded in `toolchains.json`. These are current reconstruction inputs, not a
-permanent freeze on future operator-approved updates.
+The login shell selects the NVM global `@openai/codex`. Installed versions live
+in `toolchains.json`. Rust checks the npm prefix and installs the stable release
+only when newer. On mismatch, `codex app-server daemon update --from-cli --yes`
+pins the CLI package and lets Codex handle any required restart. Maintenance
+starts a stopped daemon, checks the live socket and sends no model prompts.
+Matching, responsive daemons are left running.
 
 Restore NVM from its upstream repository at the captured revision, install the
 recorded Node version with its native checksum verification, then install each
