@@ -9,7 +9,7 @@ fiturnya. Super dan Copilot mengikuti tulisan/logo di keyboard laptop.
 
 | Bantuan | Pemakaian dan hasil |
 | --- | --- |
-| `update pc --help` | `update pc` menangkap konfigurasi live yang aman, menerbitkannya per file ke main, memperbarui paket melalui yay, memverifikasi owner native, lalu menangkap versi baru. PC aktif adalah sumber intent: termasuk eksperimen, docs, tests, perubahan staged/unstaged dan file baru yang aman untuk Git. Saat checkout bukan main, worktree publikasi terpisah menyimpan histori kedua sisi, otomatis menggabungkan histori main yang divergen tanpa force-push, kemudian menjadikan state PC sebagai versi terbaru. Workspace live dan symlink tetap utuh. Secret, credential, cache dan runtime dikecualikan. Setelah yay, symlink tuning yang sudah terverifikasi sebelum upgrade dipulihkan jika tertimpa, dengan backup bytes lama di state; file paket di /usr tetap milik pacman, gunakan wrapper/drop-in/adapter native daripada mengubah paket langsung. `--check` memeriksa repo/link; `--git-only` menangkap tanpa upgrade; `--features-only` menyegarkan fitur aktif dan keyboard. |
+| `update pc --help` | `update pc` menjalankan yay, memeriksa python-dlib CPU-only, memperbarui Codex melalui npm/NVM, lalu memeriksa daemon. Setelah itu Blueprint mencatat inventaris paket, versi Codex dan unit systemd, memeriksa rahasia, lalu commit per file dan push. `--git-only` hanya mencatat dan menerbitkan. `--packages-only` melewati capture dan Git. Tambahkan `--dry-run` untuk pratinjau. |
 | `info pc --help` | `info pc` menampilkan ringkasan bergaya `helpme` (baterai/kesehatan/durasi, RAM, disk, CPU, jaringan, paket, layanan, Git) diikuti data teknis mentah lengkap (`lscpu`, `free`, `lsblk`, `df`, `lspci`, `lsusb`, `nmcli/ip`, `wpctl`, `sensors`, `systemd`), serta menyinkronkan `~/documents/infopc.md` dan `~/.os-logs/today.log`. `--features` menambah status fitur; `--full` menambah seluruh daftar paket; `--json` mengekspor JSON; `--open` membuka `~/documents/infopc.md`. |
 | `clean pc --help` | `clean pc` menampilkan rencana pembersihan lalu pilihan panah naik/turun interaktif (`OK, bersihkan sekarang` / `Cancel`); `--preview` hanya melihat; `--yes` menerapkan tanpa pertanyaan. Ringkasan akhir menunjukkan hasil sebelum/sesudah dan item yang dipertahankan. |
 | `pc help` | `pc` membaca mode. `pc ai` memilih AI; `pc ai off` memilih Default. Super + Copilot berganti mode. MYPC sync dan backup Vaultwarden otomatis tetap independen pada kedua mode. `pc wifi/sync/vault {status\|on\|off}` mengendalikan Wi-Fi, jadwal MYPC, dan watcher backup Vaultwarden (bukan container). Pergantian mode PC tidak lagi mengubah status backup Vaultwarden maupun KDE Connect. |
@@ -23,11 +23,10 @@ journalctl --user -b -t blueprint-shortcut -t blueprint-ai -t blueprint-hp-wirel
 journalctl --user -b -u blueprint-copilot.service -u blueprint-easyeffects.service
 ```
 
-`update pc --features-only` menyegarkan EasyEffects yang aktif dan memeriksa
-model Camera AI serta pemetaan Copilot. EasyEffects yang masih memakai
-executable lama setelah upgrade dimuat ulang dengan preset yang tersimpan.
-Uji model memakai gambar sintetis dan tidak membuka kamera. Kegagalan
-verifikasi menghasilkan status `PARTIAL` dan detail di jurnal.
+Saat versi Codex berbeda, Blueprint memakai paket CLI untuk menyinkronkan
+daemon. Selesaikan pekerjaan aktif sebelum upgrade karena penggantian paket
+bisa memutus sesi. Jika versi sudah cocok dan daemon merespons, proses tetap
+berjalan. Lihat [kepemilikan Codex](15-ai-coding-provider-ownership.md).
 
 `clean pc` adalah pembersihan manual saat dibutuhkan. Cakupannya cache aplikasi,
 HTTP/kompilasi web, shader, unduhan Python `uv` melalui owner native, serta hasil
