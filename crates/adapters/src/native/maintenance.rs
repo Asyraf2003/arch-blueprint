@@ -1893,31 +1893,86 @@ fn capture_native_inventory<R: CommandRunner>(runner: &R, repo: &Path) -> Domain
     Ok(updated)
 }
 
+mod codex;
+
 pub fn run_update_pc_full<R: CommandRunner, F: FileSystem>(
     runner: &R,
     fs_port: &F,
     repo_root: Option<&Path>,
     args: &[String],
 ) -> DomainResult<String> {
-    if matches!(
-        args.first().map(String::as_str),
-        Some("-h" | "--help" | "help")
-    ) {
+    if args.iter().any(|a| matches!(a.as_str(), "-h" | "--help" | "help")) {
         return Ok(
-            "update pc [--git-only | --packages-only | --dry-run]\n\
-             1) Capture inventaris paket & systemd unit native ke Blueprint.\n\
-             2) Secret-guard scan setiap file yang berubah sebelum commit.\n\
-             3) Publish 1 file per commit (Asyraf + Co-authored-by Enliani) + git push.\n\
-             4) Upgrade paket native (yay -Syu, skip python-dlib/cuda) + cek python-dlib CPU-only.\n\
-             5) Verifikasi layanan pasca-update & sinkronkan ~/documents/infopc.md.\n"
-                .into(),
+            "update pc [--git-only | --packages-only] [--dry-run]\n\
+             1) Upgrade yay -Syu (kecuali python-dlib/cuda), cek CPU-only dan update Codex via npm.\n\
+             2) Sinkronkan daemon dari CLI hanya jika perlu, lalu perbarui infopc.md.\n\
+             3) Catat inventaris terbaru, periksa rahasia, commit per file dan push.\n\
+             --git-only       Hanya inventaris dan Git, tanpa upgrade atau akses daemon.\n\
+             --packages-only  Hanya paket dan verifikasi, tanpa capture atau Git.\n\
+             --dry-run        Pratinjau tanpa upgrade, penulisan atau publikasi.\n".into(),
         );
     }
 
     let git_only = args.iter().any(|a| a == "--git-only");
     let packages_only = args.iter().any(|a| a == "--packages-only");
     let dry_run = args.iter().any(|a| a == "--dry-run");
+    if git_only && packages_only || args.iter().any(|arg| {
+        !matches!(arg.as_str(), "--git-only" | "--packages-only" | "--dry-run")
+    }) {
+        return Err(DomainError::InvalidArgument(
+            "update pc [--git-only | --packages-only] [--dry-run]".into(),
+        ));
+    }
+    if !packages_only && repo_root.is_none() {
+        return Err(DomainError::NotFound("arch-blueprint repo root not found".into()));
+    }
     let mut out = String::new();
+    let mut verified = None;
+
+    if !git_only {
+        if dry_run {
+            out.push_str("PACKAGE_UPDATE=DRY_RUN (yay -Syu --ignore python-dlib,python-dlib-cuda)\n");
+            out.push_str("CODEX_UPDATE=DRY_RUN (npm latest, sync managed daemon if needed)\n");
+        } else {
+            let code = runner.run_interactive(
+                "yay",
+                &["-Syu", "--ignore", "python-dlib,python-dlib-cuda"],
+            )?;
+            if code != 0 {
+                return Err(DomainError::CommandFailed {
+                    program: "yay -Syu".into(),
+                    code: Some(code),
+                    stderr: "package update failed".into(),
+                });
+            }
+            out.push_str("PACKAGE_UPDATE=PASS\n");
+
+            // Verify CPU-only python-dlib contract (no CUDA/cuDNN pulled in).
+            let dlib = runner
+                .run("pacman", &["-Q", "python-dlib"])
+                .ok()
+                .filter(|o| o.success())
+                .map(|o| o.stdout.trim().to_string())
+                .unwrap_or_else(|| "absent".into());
+            let has_cuda = ["python-dlib-cuda", "cuda", "cudnn"]
+                .iter()
+                .any(|pkg| runner.run("pacman", &["-Q", pkg]).map(|o| o.success()).unwrap_or(false));
+            if has_cuda {
+                out.push_str("PYTHON_DLIB_CPU=WARN (unexpected CUDA/cuDNN package present)\n");
+            } else {
+                out.push_str(&format!("PYTHON_DLIB_CPU=OK ({dlib}, no CUDA)\n"));
+            }
+
+            verified = Some(codex::update(runner, &mut out)?);
+
+            // Refresh ~/documents/infopc.md if system state changed.
+            if let Ok(info_res) =
+                run_info_pc_internal(runner, fs_port, repo_root, InfoPcOptions::default())
+            {
+                out.push_str(&format!("INFOPC_REPORT_SYNC={}\n", info_res.report_status));
+            }
+        }
+    }
 
     if !packages_only {
         let repo = repo_root
@@ -1925,11 +1980,19 @@ pub fn run_update_pc_full<R: CommandRunner, F: FileSystem>(
         let repo_str = repo.to_string_lossy().into_owned();
 
         if !dry_run {
-            let captured = capture_native_inventory(runner, repo)?;
+            let captured = codex::capture(runner, repo, verified.as_deref())?
+                + capture_native_inventory(runner, repo)?;
             out.push_str(&format!("NATIVE_CAPTURE=PASS (updated={captured})\n"));
         }
 
         let status = runner.run("git", &["-C", &repo_str, "status", "--porcelain", "-uall"])?;
+        if !status.success() {
+            return Err(DomainError::CommandFailed {
+                program: "git status".into(),
+                code: status.status_code,
+                stderr: status.stderr,
+            });
+        }
         let changed: Vec<String> = status
             .stdout
             .lines()
@@ -2036,48 +2099,6 @@ pub fn run_update_pc_full<R: CommandRunner, F: FileSystem>(
             out.push_str(&format!(
                 "GIT_PUBLISH=PASS ({committed} one-file commits pushed)\n"
             ));
-        }
-    }
-
-    if !git_only {
-        if dry_run {
-            out.push_str("PACKAGE_UPDATE=DRY_RUN (yay -Syu --ignore python-dlib,python-dlib-cuda)\n");
-        } else {
-            let code = runner.run_interactive(
-                "yay",
-                &["-Syu", "--ignore", "python-dlib,python-dlib-cuda"],
-            )?;
-            if code != 0 {
-                return Err(DomainError::CommandFailed {
-                    program: "yay -Syu".into(),
-                    code: Some(code),
-                    stderr: "package update failed".into(),
-                });
-            }
-            out.push_str("PACKAGE_UPDATE=PASS\n");
-
-            // Verify CPU-only python-dlib contract (no CUDA/cuDNN pulled in).
-            let dlib = runner
-                .run("pacman", &["-Q", "python-dlib"])
-                .ok()
-                .filter(|o| o.success())
-                .map(|o| o.stdout.trim().to_string())
-                .unwrap_or_else(|| "absent".into());
-            let has_cuda = ["python-dlib-cuda", "cuda", "cudnn"]
-                .iter()
-                .any(|pkg| runner.run("pacman", &["-Q", pkg]).map(|o| o.success()).unwrap_or(false));
-            if has_cuda {
-                out.push_str("PYTHON_DLIB_CPU=WARN (unexpected CUDA/cuDNN package present)\n");
-            } else {
-                out.push_str(&format!("PYTHON_DLIB_CPU=OK ({dlib}, no CUDA)\n"));
-            }
-
-            // Refresh ~/documents/infopc.md if system state changed.
-            if let Ok(info_res) =
-                run_info_pc_internal(runner, fs_port, repo_root, InfoPcOptions::default())
-            {
-                out.push_str(&format!("INFOPC_REPORT_SYNC={}\n", info_res.report_status));
-            }
         }
     }
 
