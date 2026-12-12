@@ -1,5 +1,23 @@
 # CURRENT_STATE — Personal Arch v2
 
+## Current checkpoint — 12 December 2026 · Codex maintenance
+
+- Rust `update pc` now runs package upgrades before inventory and publication.
+  npm/NVM owns the CLI. A managed package or running server mismatch selects
+  the CLI package via `daemon update --from-cli --yes`. A missing/refused
+  control socket triggers native start and a new probe. No scheduled updater
+  or unconditional stop/start was added. The user Bash updater was removed.
+- Native proof used a separate prefix and CODEX_HOME for 0.172.0 → 0.177.3,
+  a deliberately mismatched managed daemon, and a stopped daemon. Repeated
+  live checks left PID 91299 unchanged. A real remote Unix socket turn and
+  resume of its UUID returned the requested context-dependent responses.
+  Doctor reported historical rollout index discrepancies and optional MCP
+  configuration warnings. No history rewrite or authentication reset was done.
+- Workspace tests, Clippy with warnings denied and release build passed.
+  Both installed binaries match the release. All 66 cutover links and shell
+  dry-run passed. The full yay transaction was exercised through the Rust
+  test runner only. The next genuine upgrade can restart an active daemon.
+
 ## Current checkpoint — 12 December 2026 · Guest Wayland and native media delivery
 
 - **Guest login deployed.** On the provisioned guest account, PAM `login` authenticated the operator-selected password and accepted the account. The root-owned seed in `/usr/local/share/arch-blueprint/guest-home` starts labwc directly from the login profile. Guest uses its own keybindings, XKB files and mountain wallpaper. Its ephemeral `~/bin/wp` points to the system Rust CLI. Three/four-finger gestures are handled by the installed `labwc-blueprint 0.20.3-10`.
