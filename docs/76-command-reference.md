@@ -108,6 +108,7 @@ Riwayat evidence, batasan jaringan Android, dan pengujian KDE Connect/`Copilot +
 
 | Bantuan | Pemakaian dan hasil |
 | --- | --- |
+| `audit git --help` | Ketik `audit git` langsung dari root atau subfolder repo Git. Laporan menampilkan statistik file yang dilacak dan riwayat commit. |
 | `maria help` | `maria start/stop/restart` mengontrol MariaDB/PHP-FPM/Nginx dengan sudo. `stackstatus` membaca seluruh stack; `status/phpstatus/nginxstatus` membaca komponen. Tidak menghapus database. `Copilot + S` adalah saklar dev stack terpadu: ON menyalakan `maria start` + PostgreSQL; OFF menghentikan seluruh service dev, unit user dev, container project dev lewat `docker stop` (bukan `down`, termasuk container `restart=unless-stopped` seperti `mustaqbal-school-local-mysql-1`), `maria stop`, dan `auth off` (tetap mempertahankan guard koneksi client PostgreSQL). Docker daemon dan `arch-vaultwarden-vaultwarden-1` tetap hidup. |
 | `sai help` | Workflow Git pada konteks script: `sai pull`, `sai push [pesan]`. Baca target/aturan pada help sebelum publikasi. |
 | `secure-launch help` | Membuka aplikasi yang didaftarkan melalui launcher autentikasi native (Howdy wajah lalu fallback password di Alacritty fullscreen). |
