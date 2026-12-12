@@ -11,7 +11,7 @@ Arch Blueprint is a single-binary, zero-external-dependency Rust control plane f
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
-# Build and install multi-call binary (~3.2 MiB, 0 external crates) + atomic symlinks (64 links)
+# Build and install multi-call binary and atomic symlinks
 cargo build --release
 ./target/release/blueprint install
 blueprint verify-cutover
@@ -31,45 +31,10 @@ Hexagonal architecture enforced at the Cargo crate boundary (`0%` Python, `0` ex
 
 Shell initialization (`bash-init.bash`), native Arch packages/applications, and static reference manuals remain owned by their native Linux layers.
 
-## Start here
+## Maintenance
 
-1. [PROJECT_DOCTRINE.md](PROJECT_DOCTRINE.md) — canonical goal, system philosophy, workflow, evidence authority, and collaboration rules.
-2. [AGENTS.md](AGENTS.md) — mandatory execution workflow and anti-drift contract for AI agents and future sessions.
-3. [CURRENT_STATE.md](CURRENT_STATE.md) — single current operational checkpoint: phase, active slice, facts, gaps, next step, and proof.
-4. [docs/21-clean-reconstruction-runbook.md](docs/21-clean-reconstruction-runbook.md) — clean reconstruction runbook.
+Read [the workspace map](docs/BLUEPRINT.md) and [operating rules](docs/MAINTENANCE.md).
+[Project doctrine](PROJECT_DOCTRINE.md) defines ownership and [agent instructions](AGENTS.md) govern changes.
+Keep only open goals in [CURRENT_STATE.md](CURRENT_STATE.md).
 
-## Recover / bootstrap from zero
-
-Use this path when the current Arch installation is gone, the disk has been replaced, or the laptop is temporarily running another OS such as Windows.
-
-The recovery roots are intentionally independent of the old workstation:
-
-- `Asyraf2003/arch-blueprint` owns canonical project intent and the Rust engine;
-- the independent Google Drive encrypted kit restores Vaultwarden data and account access as classified in [docs/19-private-recovery.md](docs/19-private-recovery.md);
-- provider-managed/generated state is re-authenticated or regenerated according to its owning document.
-
-On the fresh Arch target:
-
-1. establish native Arch network/package capability (`rust`, `git`, `base-devel`) and complete the independent recovery chain above;
-2. authenticate GitHub through HTTPS and clone:
-
-   ```sh
-   git clone https://github.com/Asyraf2003/arch-blueprint.git ~/projects/arch-blueprint
-   cd ~/projects/arch-blueprint
-   cargo build --release
-   ./target/release/blueprint install
-   ```
-
-3. read in order: `PROJECT_DOCTRINE.md` → `AGENTS.md` → `CURRENT_STATE.md` → `docs/21-clean-reconstruction-runbook.md`;
-4. execute the clean-reconstruction runbook gate-by-gate and fail closed on contradictions.
-
-Private-state rule:
-
-- never commit SSH private keys, rclone secrets, OAuth/session state, Wi-Fi PSKs, biometric models, or application secrets into this repository;
-- root/user rclone configs and preserved SSH identities retain their explicit private recovery owners (`docs/19-private-recovery.md`);
-- project-specific `.env` files are **not** implicitly backed up by Personal Arch v2.
-
-## Current operational state
-
-Mutable phase/task status is intentionally **not duplicated in this README**.
-Read [CURRENT_STATE.md](CURRENT_STATE.md) for the single current operational checkpoint.
+For a fresh host, establish native Arch networking and package management, then restore account access using the independent encrypted recovery kit. Review the target hardware and host-specific configuration before installation. Restore private inputs separately and verify the session, services and data before relying on the new host.
