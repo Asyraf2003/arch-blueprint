@@ -155,6 +155,7 @@ pub const GUIDES: &[GuideGroup] = &[
     GuideGroup {
         heading: "DEVELOPER DAN APLIKASI",
         commands: &[
+            "audit git --help",
             "maria help",
             "sai help",
             "ai-launcher help",
