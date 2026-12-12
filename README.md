@@ -1,40 +1,71 @@
-# Arch Blueprint — Rust-native Linux System Management Engine
+# Arch Blueprint
 
-**Rust-first · Hexagonal · Lightweight · Declarative · Reconstructable · Recoverable**
+**A Rust toolkit for my Arch Linux workstation.**
 
-Arch Blueprint is a single-binary, zero-external-dependency Rust control plane for Personal Arch v2. All CLI commands, hardware policy, resident daemons, maintenance, security orchestration, and cutover management live in the root Cargo workspace (`Cargo.toml` + `crates/`), while declarative Linux configs/assets remain under `desired/`.
+I built Blueprint to keep the decisions behind my ASUS Zenbook setup in Git. One binary runs the commands and background services I use every day. The [host configuration](desired/host/zenbook/) records how the desktop, hardware and services fit together. Arch still manages packages through pacman and services through systemd.
 
-## Build & Cutover
+[Try the CLI](#try-the-cli-without-installing) · [Trace a Wi-Fi decision](#how-blueprint-chooses-wi-fi) · [Explore the code](#inside-the-workspace) · [Open goals](CURRENT_STATE.md)
+
+## What it does
+
+| On the laptop | Where to look |
+| --- | --- |
+| Choose a trusted Wi-Fi access point using signal strength, frequency band and repeated scans | [Wi-Fi selection](crates/adapters/src/native/wifi_smart.rs) |
+| Identify speakers, headphones and microphones and route calls separately from media playback | [Audio routing](crates/domain/src/media.rs) |
+| Start the Wayland session and read shortcuts from the labwc configuration | [Session code](crates/adapters/src/native/daemons.rs) · [Desktop configuration](desired/host/zenbook/wayland/labwc/) |
+| Collect errors from Blueprint and the system journal in a daily log | [Logging](crates/adapters/src/native/logging.rs) |
+
+## Try the CLI without installing
+
+Use Linux with Git, the latest stable Rust toolchain, Cargo and a system linker. All [Cargo dependencies](Cargo.lock) are local workspace crates. Individual features use Linux tools and libraries such as NetworkManager and PipeWire. If `pkg-config` detects OpenCV 5, the [camera build](crates/adapters/build.rs) also requires `g++` and the OpenCV development libraries.
 
 ```sh
-# Run full test suite and strict Clippy lints (offline, 0 external Cargo crates)
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-
-# Build and install multi-call binary and atomic symlinks
-cargo build --release
-./target/release/blueprint install
-blueprint verify-cutover
+git clone https://github.com/Asyraf2003/arch-blueprint.git
+cd arch-blueprint
+cargo build --release --locked
+./target/release/blueprint --help
+./target/release/blueprint domains
+./target/release/blueprint wifi --help
 ```
 
-## Workspace Architecture (`crates/`)
+`domains` lists the commands available in each of 12 groups. The last command shows the Wi-Fi controls without changing your connection. Some command help is in Indonesian.
 
-Hexagonal architecture enforced at the Cargo crate boundary (`0%` Python, `0` external Cargo dependencies):
+## How Blueprint chooses Wi-Fi
 
-| Crate | Role |
+A stronger access point can appear for just one scan. Blueprint waits for confirmation before switching away from a healthy connection.
+
+In the [regression test](crates/cli/tests/hexagonal_engine.rs), the laptop has a healthy 2.4 GHz connection and sees a stronger, trusted 5 GHz alternative. The first scan records the candidate. Reading that same scan again leaves the count at one. A second distinct scan confirms the candidate, and the selector picks it.
+
+The [scoring function](crates/domain/src/network.rs) weighs signal strength and frequency. The [selector](crates/adapters/src/native/wifi_smart.rs) tracks confirmations. You can run the scenario with simulated scan results, even without a Wi-Fi adapter.
+
+```sh
+cargo test -p blueprint-cli --test hexagonal_engine wifi_smart_scoring_and_confirmation_scans_preserve_contract
+```
+
+## Inside the workspace
+
+Follow `blueprint wifi status` through the five crates to see how the hexagonal architecture works.
+
+| Crate | Responsibility |
 | --- | --- |
-| `crates/domain` | Pure Rust domain types, state machines (`media` device/context/split-routing intelligence & PipeWire filter-chain builders, `TaskfirstFeedback`, OLED xrandr/baseline, Wi-Fi scoring, daily `~/.os-logs`), secret guards, and policy across all 12 machine boundaries (`helpme`, `power`, `audio`, `display`, `network`, `ai`, `security`, `dev`, `sync`, `maintenance`, `phone`, `guest`). |
-| `crates/ports` | Dependency-inverted port traits (`PowerPort`, `AudioPort`, `DisplayPort`, `NetworkPort`, `AiPort`, `SecurityPort`, `DevPort`, `SyncPort`, `MaintenancePort`, `PhonePort`, `GuestPort`, `CommandRunner`, `FileSystem`, `LogPort`). |
-| `crates/adapters` | Native Linux adapters, resident daemons (`blueprint-media`, `blueprint-copilot`, `blueprint-lock`, `mypc-watch`, `oled-shift`, `wifi-smart`, `wifi-portal`, `auto-portal`, `taskfirst`), on-demand native PipeWire DSP workers & C++ ML kernel (`libbp_camera_ml.so`), Vaultwarden/Domain 4 encrypted backup tooling, RAII POSIX/X11/dlopen/termios FFI, bounded subprocess timeouts, and in-memory test adapters. |
-| `crates/app` | `BlueprintEngine` hexagonal router (per-domain `native`/`experimental` switch, structured daily error logging to `~/.os-logs/YYYY-MM-DD.log`) and domain application services. |
-| `crates/cli` | Multi-call `blueprint` binary (`argv[0]` symlink dispatch + atomic install/verify) and integration test suite. |
+| [cli](crates/cli/src/main.rs) | Accepts a subcommand or the name of a symlink pointing to the same binary. |
+| [app](crates/app/src/network_service.rs) | Routes the request to the network service and formats the radio state and active connection. |
+| [domain](crates/domain/src/network.rs) | Parses the arguments into a typed Wi-Fi action and defines network policy. |
+| [ports](crates/ports/src/network.rs) | Defines the `NetworkPort` interface, including `wifi_status()`. |
+| [adapters](crates/adapters/src/native/network.rs) | Calls NetworkManager through `nmcli` and returns the status to the service. |
 
-Shell initialization (`bash-init.bash`), native Arch packages/applications, and static reference manuals remain owned by their native Linux layers.
+Run the same lint and test checks as [Rust Engine CI](.github/workflows/rust.yml) with Clippy installed.
 
-## Maintenance
+```sh
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
 
-Read [the workspace map](docs/BLUEPRINT.md) and [operating rules](docs/MAINTENANCE.md).
-[Project doctrine](PROJECT_DOCTRINE.md) defines ownership and [agent instructions](AGENTS.md) govern changes.
-Keep only open goals in [CURRENT_STATE.md](CURRENT_STATE.md).
+## Before adapting it to another machine
 
-For a fresh host, establish native Arch networking and package management, then restore account access using the independent encrypted recovery kit. Review the target hardware and host-specific configuration before installation. Restore private inputs separately and verify the session, services and data before relying on the new host.
+> [!IMPORTANT]
+> The configuration targets one Zenbook. Review the hardware settings, paths and user services before applying anything. Test reconstruction in an isolated VM and supply your own credentials, keys and backups separately.
+
+`blueprint install` copies the executable to `~/.local/bin/blueprint` and creates or replaces managed command links and can replace helper scripts in your home directory. Review the [installation targets](crates/cli/src/cutover.rs) first. After installation, `blueprint verify-cutover` checks the binary and links. A full rebuild also requires verifying the desktop, services and restored data on the target machine.
+
+[Workspace map](docs/BLUEPRINT.md) · [Maintenance rules](docs/MAINTENANCE.md) · [Design principles](PROJECT_DOCTRINE.md) · [AGPL-3.0 license](LICENSE)
