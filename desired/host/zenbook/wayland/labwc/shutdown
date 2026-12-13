@@ -3,5 +3,6 @@
 pkill -u "$USER" -f 'wl-paste.*cliphist store' >/dev/null 2>&1 || true
 pkill -u "$USER" -f 'asus-numberpad-driver/numberpad.py' >/dev/null 2>&1 || true
 pkill -u "$USER" -x swaybg >/dev/null 2>&1 || true
+pkill -u "$USER" -x mpvpaper >/dev/null 2>&1 || true
 pkill -u "$USER" -x swayidle >/dev/null 2>&1 || true
 pkill -u "$USER" -x gammastep >/dev/null 2>&1 || true
