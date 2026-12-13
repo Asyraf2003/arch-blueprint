@@ -925,13 +925,13 @@ pub fn plan_media_routing(
 /// A client of the session PipeWire server. Each worker owns exactly one filter graph.
 fn filter_worker_config(module: &str) -> String {
     format!(
-        r#"context.properties = {{ log.level = 1 }}
+        r#"context.properties = {{ log.level = 2 }}
 context.spa-libs = {{
     audio.convert.* = audioconvert/libspa-audioconvert
     support.* = support/libspa-support
 }}
 context.modules = [
-    {{ name = libpipewire-module-rt flags = [ ifexists nofail ] }}
+    {{ name = libpipewire-module-rt args = {{ nice.level = -11 rt.prio = 88 rtportal.enabled = false }} flags = [ ifexists nofail ] }}
     {{ name = libpipewire-module-protocol-native }}
     {{ name = libpipewire-module-client-node }}
     {{ name = libpipewire-module-adapter }}
