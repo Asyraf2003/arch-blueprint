@@ -1019,20 +1019,20 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             self.notify("Kamera AI", Some(summary));
             return Ok(out);
         }
-        if matches!(first, "audio" | "mic") {
-            let out = super::media::toggle_voice_ai_shortcut().inspect_err(|_| {
-                self.notify("Mic AI gagal", Some("Cek ~/.os-logs/today.log"));
-            })?;
-            let summary = out.lines().next().unwrap_or("Mic AI");
-            self.notify("Mic AI", Some(summary));
-            return Ok(out);
-        }
-        if first == "tuning" {
+        if matches!(first, "audio" | "tuning") {
             let out = super::media::toggle_tuning_shortcut().inspect_err(|_| {
                 self.notify("Audio AI gagal", Some("Cek ~/.os-logs/today.log"));
             })?;
             let summary = out.lines().next().unwrap_or("Audio AI");
             self.notify("Audio AI", Some(summary));
+            return Ok(out);
+        }
+        if first == "mic" {
+            let out = super::media::toggle_voice_ai_shortcut().inspect_err(|_| {
+                self.notify("Mic AI gagal", Some("Cek ~/.os-logs/today.log"));
+            })?;
+            let summary = out.lines().next().unwrap_or("Mic AI");
+            self.notify("Mic AI", Some(summary));
             return Ok(out);
         }
         if first == "hp" {
