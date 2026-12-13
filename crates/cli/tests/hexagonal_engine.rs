@@ -360,7 +360,8 @@ fn ai_security_dev_sync_and_maintenance_domains_preserve_contracts() {
 fn pure_rust_display_wifi_and_sha256_primitives_are_exact() {
     use blueprint_adapters::native::posix::sha256_hex;
     use blueprint_domain::display::{
-        kbd_target_level, next_wp_cycle, redshift_config, WpAction, CTM_GRAY,
+        find_named_live_wallpaper, is_live_wallpaper_file, kbd_target_level, next_wp_cycle,
+        parse_wp_args, redshift_config, select_next_live_wallpaper, WpAction, CTM_GRAY,
     };
     use blueprint_domain::network::{
         parse_hotspot_args, parse_wifi_args, HotspotAction, PortalAction, WifiAction,
@@ -380,6 +381,45 @@ fn pure_rust_display_wifi_and_sha256_primitives_are_exact() {
     assert_eq!(next_wp_cycle("off"), WpAction::Nakal);
     assert_eq!(next_wp_cycle("nakal"), WpAction::On);
     assert_eq!(next_wp_cycle("on"), WpAction::Off);
+    assert_eq!(next_wp_cycle("live"), WpAction::Nakal);
+
+    assert_eq!(parse_wp_args(&["live".into()]).unwrap(), WpAction::LiveCycle);
+    assert_eq!(
+        parse_wp_args(&["live".into(), "next".into()]).unwrap(),
+        WpAction::LiveCycle
+    );
+    assert_eq!(
+        parse_wp_args(&["live".into(), "off".into()]).unwrap(),
+        WpAction::LiveOff
+    );
+    assert_eq!(
+        parse_wp_args(&["live".into(), "list".into()]).unwrap(),
+        WpAction::LiveList
+    );
+    assert_eq!(
+        parse_wp_args(&["live".into(), "10024".into()]).unwrap(),
+        WpAction::LiveNamed("10024".into())
+    );
+    assert!(is_live_wallpaper_file("10024.mp4"));
+    assert!(is_live_wallpaper_file("loop.WEBM"));
+    assert!(!is_live_wallpaper_file(".gitkeep"));
+    assert!(!is_live_wallpaper_file("mountain.jpg"));
+    let vids = vec!["10024.mp4".to_string(), "10073.mp4".to_string()];
+    assert_eq!(select_next_live_wallpaper(&vids, None), Some((0, "10024.mp4")));
+    assert_eq!(
+        select_next_live_wallpaper(&vids, Some("10024.mp4")),
+        Some((1, "10073.mp4"))
+    );
+    assert_eq!(
+        select_next_live_wallpaper(&vids, Some("10073.mp4")),
+        Some((0, "10024.mp4"))
+    );
+    let single = vec!["only.mp4".to_string()];
+    assert_eq!(select_next_live_wallpaper(&single, None), Some((0, "only.mp4")));
+    assert_eq!(select_next_live_wallpaper(&single, Some("only.mp4")), None);
+    assert_eq!(find_named_live_wallpaper(&vids, "10073"), Some((1, "10073.mp4")));
+    assert_eq!(find_named_live_wallpaper(&vids, "10024.mp4"), Some((0, "10024.mp4")));
+    assert_eq!(find_named_live_wallpaper(&vids, "absent"), None);
 
     assert_eq!(kbd_target_level(5.0, 0), 3);
     assert_eq!(kbd_target_level(20.0, 3), 3);
@@ -2220,6 +2260,7 @@ fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
     assert!(shortcut_label("teks").is_none());
     assert_eq!(shortcut_label("audio"), Some("Audio AI (spatial & tuning)"));
     assert_eq!(shortcut_label("mic"), Some("Mic AI"));
+    assert_eq!(shortcut_label("live-wallpaper"), Some("Live Wallpaper"));
 
     // 2. Verify canonical rc.xml cleanup + helpme deduplication of firmware W-period.
     let repo = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -2835,6 +2876,7 @@ COPILOT
   Copilot + S           → Dev stack lokal
   Copilot + V           → VPN
   Copilot + W           → Wallpaper
+  Copilot + Ctrl + W    → Live wallpaper
 
 ALT GR
   Alt Gr + 8            → Media: awal lagu / sebelumnya
