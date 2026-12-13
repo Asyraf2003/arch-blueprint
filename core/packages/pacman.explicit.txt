@@ -108,6 +108,7 @@ mariadb
 meson
 mkinitcpio
 mpv
+mpvpaper
 nano
 neovim
 networkmanager
@@ -141,6 +142,7 @@ pipewire-alsa
 pipewire-libcamera
 pipewire-pulse
 playerctl
+pngquant
 polkit
 postgresql
 protobuf-c
@@ -169,6 +171,7 @@ remmina
 ripgrep
 rofi
 rofimoji
+rtkit
 rust
 satty
 sbctl
