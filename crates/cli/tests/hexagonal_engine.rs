@@ -2233,6 +2233,10 @@ fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
         rc_xml.contains("key=\"W-period\""),
         "W-period must stay in rc.xml so UM3406GA firmware F8 hotkey continues working"
     );
+    assert!(
+        rc_xml.contains("key=\"XF86Launch5\""),
+        "XF86Launch5 must stay in rc.xml so UM3406GA physical F10 hotkey (event11 KEY_F14/184) triggers zenbook-f10"
+    );
     let keybinds = parse_labwc_keybinds(&rc_xml);
     let entries = build_shortcuts(&keybinds, true, "/home/asyraf");
     for removed in [
