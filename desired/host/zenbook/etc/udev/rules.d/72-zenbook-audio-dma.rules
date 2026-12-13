@@ -1,0 +1,3 @@
+# Active-seat PM QoS access so blueprint-media holds /dev/cpu_dma_latency below AMD Krackan
+# C3 (300 us) only while audio is active (prevents snd_hda_intel stream 4 dma error 0x28).
+SUBSYSTEM=="misc", KERNEL=="cpu_dma_latency", TAG+="uaccess"
