@@ -7,6 +7,7 @@ pub trait AudioPort: Send + Sync {
     fn set_volume_percent(&self, endpoint: AudioEndpoint, percent: u8) -> DomainResult<()>;
     fn sync_ai_mic_mute(&self, muted: bool) -> DomainResult<()>;
     fn set_mic_ai(&self, mode: MicAiMode) -> DomainResult<String>;
+    fn toggle_mic_ai(&self) -> DomainResult<String>;
     fn dsp_control(&self, args: &[String]) -> DomainResult<String>;
     fn media_control(&self, args: &[String]) -> DomainResult<String>;
     fn run_osd(&self, kind: &str, op: &str) -> DomainResult<String>;
