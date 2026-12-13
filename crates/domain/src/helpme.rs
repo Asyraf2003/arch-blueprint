@@ -177,6 +177,7 @@ fn laptop_key_label(part: &str) -> Option<&'static str> {
         "XF86MonBrightnessUp" => Some("F6"),
         "XF86Display" => Some("F7"),
         "XF86AudioMicMute" => Some("F9"),
+        "F14" | "XF86Launch5" => Some("F10"),
         _ => None,
     }
 }
