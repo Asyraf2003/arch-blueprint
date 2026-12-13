@@ -247,28 +247,52 @@ Usage: layar [status | laptop | duplikat | perluas | eksternal | next | hdr [sta
 Atur tata letak layar laptop + eksternal (Wayland wlr-randr / X11 RandR) serta HDR10 OLED.
 Tanpa argumen: tampilkan mode layar aktif.\n";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WpAction {
     Help,
     On,
     Off,
     Nakal,
     Cycle,
+    LiveCycle,
+    LiveOff,
+    LiveList,
+    LiveNamed(String),
 }
 
 pub fn parse_wp_args(args: &[String]) -> DomainResult<WpAction> {
-    if args.len() > 1 {
-        return Err(DomainError::InvalidArgument("wp: too many arguments".into()));
+    if args.is_empty() {
+        return Ok(WpAction::Help);
     }
-    match args.first().map(String::as_str) {
-        None | Some("-h" | "--help" | "help") => Ok(WpAction::Help),
-        Some("on") => Ok(WpAction::On),
-        Some("off") => Ok(WpAction::Off),
-        Some("nakal") => Ok(WpAction::Nakal),
-        Some("cycle") => Ok(WpAction::Cycle),
-        Some(other) => Err(DomainError::InvalidArgument(format!(
-            "wp: invalid `{other}` (expected on|off|nakal|cycle)"
+    match args[0].as_str() {
+        "-h" | "--help" | "help" => {
+            if args.len() > 1 {
+                return Err(DomainError::InvalidArgument("wp: too many arguments".into()));
+            }
+            Ok(WpAction::Help)
+        }
+        "on" if args.len() == 1 => Ok(WpAction::On),
+        "off" if args.len() == 1 => Ok(WpAction::Off),
+        "nakal" if args.len() == 1 => Ok(WpAction::Nakal),
+        "cycle" if args.len() == 1 => Ok(WpAction::Cycle),
+        "live" => {
+            if args.len() > 2 {
+                return Err(DomainError::InvalidArgument(
+                    "wp live: too many arguments (expected [cycle|next|off|list|<nama>])".into(),
+                ));
+            }
+            match args.get(1).map(String::as_str) {
+                None | Some("cycle" | "next") => Ok(WpAction::LiveCycle),
+                Some("off") => Ok(WpAction::LiveOff),
+                Some("list") => Ok(WpAction::LiveList),
+                Some("-h" | "--help" | "help") => Ok(WpAction::Help),
+                Some(name) => Ok(WpAction::LiveNamed(name.to_string())),
+            }
+        }
+        other if args.len() == 1 => Err(DomainError::InvalidArgument(format!(
+            "wp: invalid `{other}` (expected on|off|nakal|cycle|live)"
         ))),
+        _ => Err(DomainError::InvalidArgument("wp: too many arguments".into())),
     }
 }
 
@@ -278,6 +302,73 @@ pub fn next_wp_cycle(previous: &str) -> WpAction {
         "on" => WpAction::Off,
         _ => WpAction::Nakal,
     }
+}
+
+/// Returns true when a filename inside `~/bin/.wp/live/` is a supported video wallpaper asset.
+pub fn is_live_wallpaper_file(filename: &str) -> bool {
+    if filename.is_empty() || filename.starts_with('.') {
+        return false;
+    }
+    let Some((_, ext)) = filename.rsplit_once('.') else {
+        return false;
+    };
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "mp4" | "mkv" | "webm" | "mov" | "m4v" | "avi" | "gif"
+    )
+}
+
+/// Selects the next live wallpaper index and filename for `wp live`.
+/// - When currently playing static wallpaper (`current_live == None`), starts at index 0.
+/// - When only 1 video exists and it is already playing, returns `None` to signal toggling OFF.
+/// - Otherwise advances cleanly to `(idx + 1) % videos.len()`.
+pub fn select_next_live_wallpaper<'a>(
+    videos: &'a [String],
+    current_live: Option<&str>,
+) -> Option<(usize, &'a str)> {
+    if videos.is_empty() {
+        return None;
+    }
+    match current_live {
+        Some(active) => {
+            if let Some(pos) = videos.iter().position(|v| v == active) {
+                if videos.len() == 1 {
+                    return None;
+                }
+                let next = (pos + 1) % videos.len();
+                Some((next, videos[next].as_str()))
+            } else {
+                Some((0, videos[0].as_str()))
+            }
+        }
+        None => Some((0, videos[0].as_str())),
+    }
+}
+
+/// Matches a requested live wallpaper by exact filename or file stem (case-insensitive).
+pub fn find_named_live_wallpaper<'a>(
+    videos: &'a [String],
+    query: &str,
+) -> Option<(usize, &'a str)> {
+    let q = query.trim();
+    if q.is_empty() {
+        return None;
+    }
+    if let Some((i, v)) = videos
+        .iter()
+        .enumerate()
+        .find(|(_, v)| v.eq_ignore_ascii_case(q))
+    {
+        return Some((i, v.as_str()));
+    }
+    videos.iter().enumerate().find_map(|(i, v)| {
+        let stem = v.rsplit_once('.').map(|(s, _)| s).unwrap_or(v.as_str());
+        if stem.eq_ignore_ascii_case(q) {
+            Some((i, v.as_str()))
+        } else {
+            None
+        }
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -411,12 +502,16 @@ pub fn kbd_target_level(lux: f64, previous: u8) -> u8 {
 }
 
 pub const WP_HELP: &str = "\
-Wallpaper Zenbook — tiga tampilan, seluruh gambar tanpa crop.
-  wp on     wallpaper gunung (default / mode AI)
-  wp nakal  graffiti MAD SCIENTIST
-  wp off    background hitam (mode kerja)
-  wp cycle  Nakal -> Default -> Hitam -> Nakal
-  wp        tampilkan petunjuk ini\n";
+Wallpaper Zenbook — statis (swaybg) & live video (mpvpaper).
+  wp on                 wallpaper gunung (default / mode AI)
+  wp nakal              graffiti MAD SCIENTIST
+  wp off                background hitam (mode kerja)
+  wp cycle              Nakal -> Default -> Hitam -> Nakal (Copilot+W)
+  wp live               ganti/aktifkan live wallpaper dari ~/bin/.wp/live (Copilot+Ctrl+W)
+  wp live list          daftar video live wallpaper di ~/bin/.wp/live
+  wp live off           hentikan live wallpaper dan kembali ke hitam
+  wp live <nama>        putar video tertentu dari ~/bin/.wp/live
+  wp                    tampilkan petunjuk ini\n";
 
 pub const OLED_HELP: &str = "\
 OLED PIXEL SHIFT — eDP-1, ±1 piksel / 60 detik (pola ASUS; interval operator)
