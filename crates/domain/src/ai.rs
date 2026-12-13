@@ -307,6 +307,7 @@ pub fn shortcut_label(feature: &str) -> Option<&'static str> {
         "audio" | "tuning" => Some("Audio AI (spatial & tuning)"),
         "mic" => Some("Mic AI"),
         "wallpaper" => Some("Wallpaper"),
+        "live-wallpaper" => Some("Live Wallpaper"),
         "bluetooth" => Some("Bluetooth"),
         "baca" => Some("Baca"),
         "hp" => Some("HP (KDE + Wi-Fi)"),
@@ -569,9 +570,10 @@ ai-launcher [--check]
 Pilih aplikasi AI memakai panah dan Enter; Esc membatalkan. Tidak menyimpan kredensial.\n";
 
 pub const SHORTCUT_HELP: &str = "\
-zenbook-shortcut {kamera|audio|mic|tuning|wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc|media-prev|media-play-pause|media-next}
+zenbook-shortcut {kamera|audio|mic|tuning|wallpaper|live-wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc|media-prev|media-play-pause|media-next}
 Kamera AI (Copilot+C): toggle Blur ON/OFF (bawaan RAW).
 Audio AI (Copilot+A): toggle Spatial & AI tuning ON/OFF. Mic AI ANC: F10.
+Wallpaper (Copilot+W): statis. Live Wallpaper (Copilot+Ctrl+W): video dari ~/bin/.wp/live.
 Media (Alt Gr+8/9/0): awal media atau sebelumnya, putar/jeda, selanjutnya.
 Binding keyboard aktif: helpme shortcuts.\n";
 
