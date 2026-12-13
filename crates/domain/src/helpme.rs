@@ -245,6 +245,7 @@ fn feature_label(name: &str) -> &'static str {
         "audio" | "tuning" => "Audio: spatial & AI tuning on / off",
         "mic" => "Mic AI: saya + lawan bicara",
         "wallpaper" => "Wallpaper",
+        "live-wallpaper" => "Live wallpaper",
         "bluetooth" => "Bluetooth",
         "baca" => "Mode baca",
         "sync" => "Drive Sync",

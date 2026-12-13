@@ -10,9 +10,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use blueprint_domain::display::{
-    gammastep_config, kbd_target_level, next_wp_cycle, parse_xrandr_query, redshift_config,
-    KbdAction, LayarMode, MalamAction, OledAction, RandrGeometry, RandrOutput, ToggleAction,
-    WpAction, CTM_GRAY, CTM_IDENTITY,
+    find_named_live_wallpaper, gammastep_config, is_live_wallpaper_file, kbd_target_level,
+    next_wp_cycle, parse_xrandr_query, redshift_config, select_next_live_wallpaper, KbdAction,
+    LayarMode, MalamAction, OledAction, RandrGeometry, RandrOutput, ToggleAction, WpAction,
+    CTM_GRAY, CTM_IDENTITY,
 };
 use blueprint_domain::sync::escape_json_string;
 use blueprint_domain::{DomainError, DomainResult};
@@ -21,7 +22,7 @@ use blueprint_ports::{CommandRunner, DisplayPort, FileSystem};
 use super::json::{JsonParser, JsonVal};
 use super::posix::{
     atomic_write_private, ensure_private_dir, randr_ctm_read_or_write, random_hex_16,
-    read_proc_identity, send_sigterm, send_sigusr1, sha256_hex, spawn_detached,
+    read_proc_identity, send_sigkill, send_sigterm, send_sigusr1, sha256_hex, spawn_detached,
     stable_blueprint_exe, x11_server_identity, DlLib, FileLockGuard,
 };
 
@@ -781,6 +782,101 @@ impl<R: CommandRunner, F: FileSystem> NativeDisplayHardware<R, F> {
         }
         Ok(String::new())
     }
+
+    fn list_live_wallpapers(live_dir: &Path) -> Vec<String> {
+        let Ok(entries) = fs::read_dir(live_dir) else {
+            return Vec::new();
+        };
+        let mut videos: Vec<String> = entries
+            .flatten()
+            .filter_map(|e| {
+                let path = e.path();
+                if !path.is_file() {
+                    return None;
+                }
+                let name = e.file_name().to_string_lossy().into_owned();
+                if is_live_wallpaper_file(&name) {
+                    Some(name)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        videos.sort();
+        videos
+    }
+
+    fn proc_matches_name(pid: i32, expected: &str) -> bool {
+        let Some(id) = read_proc_identity(pid) else {
+            return false;
+        };
+        if let Some(exe) = id
+            .cmdline
+            .first()
+            .and_then(|s| Path::new(s).file_name())
+            .and_then(|s| s.to_str())
+        {
+            if exe == expected {
+                return true;
+            }
+        }
+        fs::read_to_string(format!("/proc/{pid}/comm"))
+            .map(|c| c.trim() == expected)
+            .unwrap_or(false)
+    }
+
+    fn stop_user_wallpaper_procs(name: &str, pid_path: &Path, keep_pid: Option<i32>) {
+        let mut killed: Vec<i32> = Vec::new();
+        if let Some(tracked) = fs::read_to_string(pid_path)
+            .ok()
+            .and_then(|s| s.trim().parse::<i32>().ok())
+        {
+            if Some(tracked) != keep_pid && Self::proc_matches_name(tracked, name) {
+                let _ = send_sigterm(tracked);
+                killed.push(tracked);
+            }
+        }
+        if let Ok(entries) = fs::read_dir("/proc") {
+            for entry in entries.flatten() {
+                let Ok(pid) = entry.file_name().to_string_lossy().parse::<i32>() else {
+                    continue;
+                };
+                if Some(pid) == keep_pid || killed.contains(&pid) {
+                    continue;
+                }
+                if Self::proc_matches_name(pid, name) {
+                    let _ = send_sigterm(pid);
+                    killed.push(pid);
+                }
+            }
+        }
+        if !killed.is_empty() {
+            for _ in 0..10 {
+                killed.retain(|&pid| Self::proc_matches_name(pid, name));
+                if killed.is_empty() {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(40));
+            }
+            for pid in killed {
+                let _ = send_sigkill(pid);
+            }
+        }
+        if keep_pid.is_none() {
+            let _ = fs::remove_file(pid_path);
+        }
+    }
+
+    fn which_in_path(program: &str) -> bool {
+        let path_var = env::var("PATH").unwrap_or_default();
+        for dir in env::split_paths(&path_var) {
+            let cand = dir.join(program);
+            if cand.is_file() {
+                return true;
+            }
+        }
+        false
+    }
 }
 
 impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F> {
@@ -1009,6 +1105,27 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
     }
 
     fn run_wp(&self, action: WpAction) -> DomainResult<String> {
+        let home = self
+            .fs
+            .home_dir()
+            .ok_or_else(|| DomainError::NotFound("HOME unset".into()))?;
+        let media = home.join("bin/.wp");
+        let live_dir = media.join("live");
+
+        if action == WpAction::LiveList {
+            let videos = Self::list_live_wallpapers(&live_dir);
+            if videos.is_empty() {
+                return Ok(
+                    "LIVE_WALLPAPER=EMPTY (video tidak tersedia di ~/bin/.wp/live)\n".into(),
+                );
+            }
+            let mut out = format!("LIVE_WALLPAPER_COUNT={}\n", videos.len());
+            for (i, v) in videos.iter().enumerate() {
+                out.push_str(&format!("  {}. {v}\n", i + 1));
+            }
+            return Ok(out);
+        }
+
         let is_wayland = super::wayland::is_wayland_active();
         let (display, server) = if is_wayland {
             let wd = super::wayland::wayland_display_var()?;
@@ -1019,28 +1136,116 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
             let (s, _, _) = x11_server_identity(&d)?;
             (d, s)
         };
-        let home = self
-            .fs
-            .home_dir()
-            .ok_or_else(|| DomainError::NotFound("HOME unset".into()))?;
-        let media = home.join("bin/.wp");
         let state_root = Self::runtime_dir()?.join("arch-blueprint/wp");
         fs::create_dir_all(&state_root)
             .map_err(|e| DomainError::Io(format!("mkdir wp state: {e}")))?;
 
-        let resolved = if action == WpAction::Cycle {
+        if matches!(action, WpAction::LiveCycle | WpAction::LiveNamed(_)) {
+            if !is_wayland {
+                return Err(DomainError::Unsupported(
+                    "live wallpaper memerlukan sesi Wayland (mpvpaper)".into(),
+                ));
+            }
+            let videos = Self::list_live_wallpapers(&live_dir);
+            if videos.is_empty() {
+                return Err(DomainError::NotFound(
+                    "video tidak tersedia di ~/bin/.wp/live".into(),
+                ));
+            }
+            if !Self::which_in_path("mpvpaper") {
+                return Err(DomainError::NotFound(
+                    "mpvpaper belum terpasang (pasang mpvpaper untuk live wallpaper)".into(),
+                ));
+            }
+            let mpv_pid_path = state_root.join("mpvpaper.pid");
+            let swaybg_pid_path = state_root.join("swaybg.pid");
+            let live_state_path = state_root.join("live.state");
             let choice_path = state_root.join("choice.tsv");
-            let prev = if choice_path.is_file() {
-                fs::read_to_string(&choice_path)
+
+            let live_running = fs::read_to_string(&mpv_pid_path)
+                .ok()
+                .and_then(|s| s.trim().parse::<i32>().ok())
+                .map(|pid| Self::proc_matches_name(pid, "mpvpaper"))
+                .unwrap_or(false);
+            let choice_is_live = fs::read_to_string(&choice_path)
+                .ok()
+                .and_then(|s| s.split('\t').nth(1).map(|v| v.eq_ignore_ascii_case("live")))
+                .unwrap_or(false);
+            let current_live_name = if live_running && choice_is_live {
+                fs::read_to_string(&live_state_path)
                     .ok()
-                    .and_then(|s| s.split('\t').nth(1).map(String::from))
-                    .unwrap_or_else(|| "off".to_string())
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
             } else {
-                "off".to_string()
+                None
             };
-            next_wp_cycle(&prev)
-        } else {
-            action
+
+            let (idx, filename) = match &action {
+                WpAction::LiveNamed(query) => find_named_live_wallpaper(&videos, query)
+                    .ok_or_else(|| {
+                        DomainError::NotFound(format!(
+                            "video `{query}` tidak tersedia di ~/bin/.wp/live"
+                        ))
+                    })?,
+                WpAction::LiveCycle => match select_next_live_wallpaper(
+                    &videos,
+                    current_live_name.as_deref(),
+                ) {
+                    Some(sel) => sel,
+                    None => {
+                        // Only 1 video exists and it is already playing: toggle cleanly to black.
+                        return self.run_wp(WpAction::Off);
+                    }
+                },
+                _ => unreachable!(),
+            };
+
+            let video_path = live_dir.join(filename);
+            let video_str = video_path.to_string_lossy().into_owned();
+            let mpv_opts = "no-audio loop hwdec=auto-safe panscan=1.0";
+            let new_pid = spawn_detached(
+                "mpvpaper",
+                &["-p", "-o", mpv_opts, "ALL", &video_str],
+                &[],
+            )? as i32;
+            // Allow mpvpaper to attach its Wayland background layer before replacing prior wallpaper.
+            thread::sleep(Duration::from_millis(300));
+            if !Self::proc_matches_name(new_pid, "mpvpaper") {
+                return Err(DomainError::Unsupported(format!(
+                    "mpvpaper gagal memutar `{filename}`"
+                )));
+            }
+            Self::stop_user_wallpaper_procs("mpvpaper", &mpv_pid_path, Some(new_pid));
+            Self::stop_user_wallpaper_procs("swaybg", &swaybg_pid_path, None);
+            self.fs.write_string(&mpv_pid_path, &format!("{new_pid}\n"))?;
+            self.fs.write_string(&live_state_path, &format!("{filename}\n"))?;
+            let token = format!("mpvpaper:{new_pid}:{filename}");
+            let last_line = format!("1\tON\t{display}\t{server}\t{token}\n");
+            let choice_line = format!("1\tLIVE\t{display}\t{server}\t{token}\n");
+            self.fs.write_string(&choice_path, &choice_line)?;
+            self.fs.write_string(&state_root.join("last.tsv"), &last_line)?;
+            return Ok(format!(
+                "WALLPAPER=LIVE ({}/{} · {filename})\n",
+                idx + 1,
+                videos.len()
+            ));
+        }
+
+        let resolved = match action {
+            WpAction::Cycle => {
+                let choice_path = state_root.join("choice.tsv");
+                let prev = if choice_path.is_file() {
+                    fs::read_to_string(&choice_path)
+                        .ok()
+                        .and_then(|s| s.split('\t').nth(1).map(String::from))
+                        .unwrap_or_else(|| "off".to_string())
+                } else {
+                    "off".to_string()
+                };
+                next_wp_cycle(&prev)
+            }
+            WpAction::LiveOff => WpAction::Off,
+            other => other,
         };
 
         let (file, layout, receipt_mode, label) = match resolved {
@@ -1052,9 +1257,7 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
 
         if is_wayland {
             let pid_path = state_root.join("swaybg.pid");
-            let old_pid = fs::read_to_string(&pid_path)
-                .ok()
-                .and_then(|s| s.trim().parse::<i32>().ok());
+            let mpv_pid_path = state_root.join("mpvpaper.pid");
             let mut args: Vec<String> = vec!["-c".into(), "#000000".into()];
             if resolved != WpAction::Off {
                 let image = media.join(file);
@@ -1071,13 +1274,10 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
             }
             let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
             let new_pid = spawn_detached("swaybg", &arg_refs, &[])? as i32;
-            // Let the new swaybg surface commit before terminating the old instance (flicker-free).
+            // Let the new swaybg surface commit before terminating prior wallpaper processes.
             thread::sleep(Duration::from_millis(120));
-            if let Some(prev) = old_pid {
-                if prev != new_pid {
-                    let _ = send_sigterm(prev);
-                }
-            }
+            Self::stop_user_wallpaper_procs("swaybg", &pid_path, Some(new_pid));
+            Self::stop_user_wallpaper_procs("mpvpaper", &mpv_pid_path, None);
             self.fs.write_string(&pid_path, &format!("{new_pid}\n"))?;
             let token = format!("swaybg:{new_pid}");
             let last_line = format!("1\t{receipt_mode}\t{display}\t{server}\t{token}\n");

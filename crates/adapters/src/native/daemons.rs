@@ -863,7 +863,7 @@ pub fn run_wayland_session_start() -> DomainResult<i32> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();
-    for proc_name in ["kdeconnectd", "swaybg", "swayidle", "gammastep", "wl-mirror"] {
+    for proc_name in ["kdeconnectd", "swaybg", "mpvpaper", "swayidle", "gammastep", "wl-mirror"] {
         let _ = Command::new("pkill")
             .args(["-u", &uid_str, "-x", proc_name])
             .stdin(Stdio::null())

@@ -93,7 +93,7 @@ fn labwc_rc_xml_defines_clean_wayland_shortcuts_in_helpme() {
         );
     }
 
-    // Confirm all 10 UM3406 function keys and 13 Copilot chords + standalone Copilot exist.
+    // Confirm all 10 UM3406 function keys and 14 Copilot chords + standalone Copilot exist.
     let fn_keys: Vec<&str> = wl_entries
         .iter()
         .filter(|e| e.group == ShortcutGroup::FunctionKeys)
@@ -107,7 +107,12 @@ fn labwc_rc_xml_defines_clean_wayland_shortcuts_in_helpme() {
         .iter()
         .filter(|e| e.group == ShortcutGroup::Copilot)
         .count();
-    assert_eq!(copilot_count, 14); // standalone Copilot + 13 letter chords
+    assert_eq!(copilot_count, 15); // standalone Copilot + 13 letter chords + Copilot + Ctrl + W
+    assert!(wl_entries.iter().any(|e| {
+        e.group == ShortcutGroup::Copilot
+            && e.key == "Copilot + Ctrl + W"
+            && e.label == "Live wallpaper"
+    }));
 }
 
 #[test]
