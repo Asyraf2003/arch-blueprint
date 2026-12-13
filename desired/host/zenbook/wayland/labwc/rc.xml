@@ -340,6 +340,9 @@
     <keybind key="W-S-Mod3-w">
       <action name="Execute"><command>~/bin/zenbook-shortcut wallpaper</command></action>
     </keybind>
+    <keybind key="W-S-C-Mod3-w">
+      <action name="Execute"><command>~/bin/zenbook-shortcut live-wallpaper</command></action>
+    </keybind>
     <keybind key="W-S-Mod3-b">
       <action name="Execute"><command>~/bin/zenbook-shortcut bluetooth</command></action>
     </keybind>
