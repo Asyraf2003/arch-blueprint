@@ -4,6 +4,7 @@ brave-bin
 claude-desktop
 debtap
 howdy-git
+mpvpaper
 pamtester
 python-dlib
 yay
