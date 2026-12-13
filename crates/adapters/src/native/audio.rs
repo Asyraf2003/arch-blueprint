@@ -111,6 +111,10 @@ impl<R: CommandRunner> AudioPort for NativeWirePlumberAudio<R> {
         }
     }
 
+    fn toggle_mic_ai(&self) -> DomainResult<String> {
+        media::toggle_mic_ai_shortcut()
+    }
+
     fn dsp_control(&self, args: &[String]) -> DomainResult<String> {
         media::run_audio_command(args)
     }
@@ -189,6 +193,9 @@ impl<R: CommandRunner> AudioPort for NativeWirePlumberAudio<R> {
                 }
                 let resp = self.get_volume(endpoint)?;
                 let muted = resp.contains("[MUTED]");
+                if op == "toggle" && endpoint == AudioEndpoint::Source {
+                    self.sync_ai_mic_mute(muted)?;
+                }
                 let symbol = if matches!(op, "toggle" | "mute" | "unmute") {
                     if muted { "×".to_string() } else { "○".to_string() }
                 } else if muted {

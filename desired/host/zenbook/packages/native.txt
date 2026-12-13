@@ -146,6 +146,7 @@ remmina
 ripgrep
 rofi
 rofimoji
+rtkit
 satty
 sbctl
 scrcpy

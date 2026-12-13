@@ -103,11 +103,10 @@ impl DomainAdapter for NativeAudioAdapter {
                     Some("-h" | "--help" | "help")
                 ) {
                     return Ok(CommandOutput::ok(
-                        "zenbook-f10: F10 menyalakan/unmute mic yang dipilih, termasuk Mic AI.\n\
-                         Idempotent: tidak men-toggle mute atau mengubah mode peredam.\n",
+                        "zenbook-f10: F10 menyalakan/mematikan Mic AI ANC (toggle on/off).\n",
                     ));
                 }
-                Ok(CommandOutput::ok(self.audio.run_osd("mic", "unmute")?))
+                Ok(CommandOutput::ok(self.audio.toggle_mic_ai()?))
             }
             "zenbook-osd" => {
                 if matches!(
@@ -116,7 +115,7 @@ impl DomainAdapter for NativeAudioAdapter {
                 ) {
                     return Ok(CommandOutput::ok(
                         "zenbook-osd {volume|mic|screen|keyboard} {up|down|toggle|mute|unmute|status}\n\
-                         Handler tombol media. Mic: mute/unmute deterministik (F9/F10); status membaca nilai OSD.\n",
+                         Handler tombol media. Mic: F9 mute/unmute toggle, F10 Mic AI ANC on/off; status membaca nilai OSD.\n",
                     ));
                 }
                 if invocation.args.len() != 2 {

@@ -230,10 +230,10 @@
       <action name="Execute" command="/usr/local/bin/blueprint zenbook-osd keyboard up" />
     </keybind>
     <keybind key="F9">
-      <action name="Execute" command="/usr/local/bin/blueprint zenbook-osd mic mute" />
+      <action name="Execute" command="/usr/local/bin/blueprint zenbook-osd mic toggle" />
     </keybind>
     <keybind key="XF86AudioMicMute">
-      <action name="Execute" command="/usr/local/bin/blueprint zenbook-osd mic mute" />
+      <action name="Execute" command="/usr/local/bin/blueprint zenbook-osd mic toggle" />
     </keybind>
     <keybind key="Mod5-8">
       <action name="Execute" command="playerctl previous" />

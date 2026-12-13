@@ -241,8 +241,8 @@ fn format_single_part(part: &str) -> String {
 fn feature_label(name: &str) -> &'static str {
     match name {
         "kamera" => "Kamera AI",
-        "audio" | "mic" => "Mic AI: saya + lawan bicara",
-        "tuning" => "Audio AI (tuning/spatial)",
+        "audio" | "tuning" => "Audio: spatial & AI tuning on / off",
+        "mic" => "Mic AI: saya + lawan bicara",
         "wallpaper" => "Wallpaper",
         "bluetooth" => "Bluetooth",
         "baca" => "Mode baca",
@@ -275,7 +275,8 @@ fn exact_command_label(cmd: &str) -> Option<&'static str> {
         "thunar" => Some("File manager"),
         "firefox" => Some("Firefox"),
         "obs" => Some("OBS"),
-        "zenbook-f10" => Some("Mic: nyalakan/unmute"),
+        "zenbook-f10" => Some("Mic: AI ANC on / off"),
+        "zenbook-osd mic toggle" => Some("Mic: bisukan / bunyikan"),
         "zenbook-osd mic mute" => Some("Mic: matikan/mute"),
         "zenbook-osd volume toggle" => Some("Speaker: bisukan / bunyikan"),
         "zenbook-osd volume down" => Some("Volume turun"),

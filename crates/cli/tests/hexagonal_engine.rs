@@ -532,6 +532,72 @@ fn audio_adapter_rejects_false_success_on_mic_ai_and_mute_sync_failures() {
         })
         .unwrap_err();
     assert!(err.to_string().contains("pactl set-source-mute"));
+
+    // Case 4: F9 `zenbook-osd mic toggle` syncs blueprint_mic_ai both when muting and unmuting.
+    let synced_flags = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let synced_clone = Arc::clone(&synced_flags);
+    let muted_state = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let muted_clone = Arc::clone(&muted_state);
+    let toggle_audio = Arc::new(NativeWirePlumberAudio::new(MockRunner {
+        handler: Box::new(move |prog, args| match (prog, args) {
+            ("wpctl", ["set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"]) => {
+                let prev = muted_clone.load(std::sync::atomic::Ordering::SeqCst);
+                muted_clone.store(!prev, std::sync::atomic::Ordering::SeqCst);
+                Ok(ProcessOutput {
+                    status_code: Some(0),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                })
+            }
+            ("wpctl", ["get-volume", "@DEFAULT_AUDIO_SOURCE@"]) => {
+                let cur = muted_clone.load(std::sync::atomic::Ordering::SeqCst);
+                let out = if cur {
+                    "Volume: 0.80 [MUTED]\n"
+                } else {
+                    "Volume: 0.80\n"
+                };
+                Ok(ProcessOutput {
+                    status_code: Some(0),
+                    stdout: out.into(),
+                    stderr: String::new(),
+                })
+            }
+            ("pactl", ["list", "short", "sources"]) => Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout: "42\tblueprint_mic_ai\tPipeWire\n".into(),
+                stderr: String::new(),
+            }),
+            ("pactl", ["set-source-mute", "blueprint_mic_ai", flag]) => {
+                synced_clone.lock().unwrap().push((*flag).to_string());
+                Ok(ProcessOutput {
+                    status_code: Some(0),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                })
+            }
+            _ => Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+            }),
+        }),
+    }));
+    let toggle_adapter = NativeAudioAdapter::new(toggle_audio);
+    let first = toggle_adapter
+        .execute(&CommandInvocation {
+            command: "zenbook-osd".into(),
+            args: vec!["mic".into(), "toggle".into()],
+        })
+        .unwrap();
+    assert_eq!(first.stdout.trim(), "×");
+    let second = toggle_adapter
+        .execute(&CommandInvocation {
+            command: "zenbook-osd".into(),
+            args: vec!["mic".into(), "toggle".into()],
+        })
+        .unwrap();
+    assert_eq!(second.stdout.trim(), "○");
+    assert_eq!(*synced_flags.lock().unwrap(), vec!["1".to_string(), "0".to_string()]);
 }
 
 #[test]
@@ -2152,6 +2218,8 @@ fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
         KbdAction::Watch("abc123".into())
     );
     assert!(shortcut_label("teks").is_none());
+    assert_eq!(shortcut_label("audio"), Some("Audio AI (spatial & tuning)"));
+    assert_eq!(shortcut_label("mic"), Some("Mic AI"));
 
     // 2. Verify canonical rc.xml cleanup + helpme deduplication of firmware W-period.
     let repo = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -2706,8 +2774,8 @@ FUNCTION KEYS (F1–F12)
   F6                    → Kecerahan naik
   F7                    → Ganti mode layar
   F8                    → Pemilih emoji
-  F9                    → Mic: matikan/mute
-  F10                   → Mic: nyalakan/unmute
+  F9                    → Mic: bisukan / bunyikan
+  F10                   → Mic: AI ANC on / off
 
 SUPER
   Super + Enter         → Terminal
@@ -2750,7 +2818,7 @@ SUPER + CTRL
 
 COPILOT
   Copilot               → Pilih aplikasi AI
-  Copilot + A           → Mic AI: saya + lawan bicara
+  Copilot + A           → Audio: spatial & AI tuning on / off
   Copilot + B           → Bluetooth
   Copilot + C           → Kamera AI
   Copilot + F           → Fokus
