@@ -26,3 +26,7 @@ core/**/etc-snapshots/**/wireguard/
 
 # Rust build artifacts
 /target/
+
+# Local live wallpaper videos stay on-host only (never pushed to Git)
+desired/host/zenbook/home/bin/.wp/live/*
+!desired/host/zenbook/home/bin/.wp/live/.gitkeep
