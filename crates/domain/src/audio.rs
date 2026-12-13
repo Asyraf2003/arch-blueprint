@@ -130,7 +130,7 @@ Tombol: F1 bisu/bunyi, F2 turun, F3 naik. Tuning/spatial: audio help.\n";
 pub const MIC_HELP: &str = "\
 Usage: mic [0..100 | mute | unmute | status]
        mic ai [on | off | auto | status | preset <natural|strong|raw>]
-Mic AI: High-Pass 80Hz + RNNoise natural + limiter (PipeWire native, hemat RAM saat idle).
+Mic AI: High-Pass 75Hz + DeepFilterNet3 (fallback RNNoise) + limiter (PipeWire native, hemat RAM saat idle).
 Otomatis ON saat telepon/meeting (Zoom/Meet/WA/Discord/Telegram), RAW untuk OBS/rekaman.
-F9=mute, F10=unmute (aman diulang). Preset: natural (bawaan), strong (tempat ramai), raw.
+F9=mute/unmute (toggle), F10=AI ANC on/off. Preset: natural (bawaan), strong (tempat ramai), raw.
 Kontrol tuning/spatial & monitor: audio help, media watch.\n";
