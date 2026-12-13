@@ -304,8 +304,8 @@ pub fn resolve_drun_command(argv: &[String]) -> DomainResult<LifecycleTarget> {
 pub fn shortcut_label(feature: &str) -> Option<&'static str> {
     match feature {
         "kamera" => Some("Kamera AI"),
-        "audio" | "mic" => Some("Mic AI"),
-        "tuning" => Some("Audio AI (tuning/spatial)"),
+        "audio" | "tuning" => Some("Audio AI (spatial & tuning)"),
+        "mic" => Some("Mic AI"),
         "wallpaper" => Some("Wallpaper"),
         "bluetooth" => Some("Bluetooth"),
         "baca" => Some("Baca"),
@@ -571,7 +571,7 @@ Pilih aplikasi AI memakai panah dan Enter; Esc membatalkan. Tidak menyimpan kred
 pub const SHORTCUT_HELP: &str = "\
 zenbook-shortcut {kamera|audio|mic|tuning|wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc|media-prev|media-play-pause|media-next}
 Kamera AI (Copilot+C): toggle Blur ON/OFF (bawaan RAW).
-Mic AI (Copilot+A): toggle ANC mic + lawan bicara. Audio AI: tuning/spatial PipeWire native.
+Audio AI (Copilot+A): toggle Spatial & AI tuning ON/OFF. Mic AI ANC: F10.
 Media (Alt Gr+8/9/0): awal media atau sebelumnya, putar/jeda, selanjutnya.
 Binding keyboard aktif: helpme shortcuts.\n";
 
