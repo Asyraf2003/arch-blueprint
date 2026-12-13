@@ -8,6 +8,7 @@ gnome-network-displays-blueprint
 howdy-git
 labwc-blueprint
 libfvad-blueprint
+mpvpaper
 pamtester
 python-dlib
 python-dlib-debug
