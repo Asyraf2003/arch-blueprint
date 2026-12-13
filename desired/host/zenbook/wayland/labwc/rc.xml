@@ -223,6 +223,12 @@
     <keybind key="F10">
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-f10</command></action>
     </keybind>
+    <keybind key="XF86Launch5">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-f10</command></action>
+    </keybind>
+    <keybind key="F14">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-f10</command></action>
+    </keybind>
 
     <!-- Applications -->
     <keybind key="W-Return">

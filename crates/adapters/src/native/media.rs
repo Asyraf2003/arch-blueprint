@@ -1031,6 +1031,31 @@ fn send_media_notify(summary: &str, body: &str) {
         .status();
 }
 
+/// Sends a shortcut-triggered audio feature notification on the `zenbook-feature` stack tag
+/// so daemon context toasts (`zenbook-media`) never overwrite explicit user key feedback.
+fn send_feature_notify(summary: &str, body: &str) {
+    let Some(session) = super::posix::active_graphical_session() else {
+        return;
+    };
+    let mut cmd = Command::new("notify-send");
+    session.apply_env(&mut cmd);
+    let _ = cmd
+        .args([
+            "-a",
+            "zenbook-shortcut",
+            "-t",
+            "2200",
+            "-h",
+            "string:x-dunst-stack-tag:zenbook-feature",
+            summary,
+            body,
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
+
 fn spawn_pactl_subscribe() -> DomainResult<Child> {
     let parent_pid = std::process::id() as c_int;
     let mut cmd = Command::new("pactl");
@@ -2148,7 +2173,7 @@ pub fn toggle_mic_ai_shortcut() -> DomainResult<String> {
         next.saw_call_active = false;
         save_overrides(&next)?;
         wake_daemon_and_wait();
-        send_media_notify("Mic AI ANC", "OFF (RAW)");
+        send_feature_notify("Mic AI ANC", "OFF");
         Ok("AI_MIC=OFF (RAW)\n".into())
     } else {
         let mut next = ov;
@@ -2161,12 +2186,12 @@ pub fn toggle_mic_ai_shortcut() -> DomainResult<String> {
         wake_daemon_and_wait();
         let preset = next.mic_preset.as_str();
         if !WorkerPool::node_ready(WorkerKind::MicAi) {
-            send_media_notify("Mic AI ANC", "Gagal aktif — cek media status");
+            send_feature_notify("Mic AI ANC", "Gagal aktif — cek media status");
             return Err(DomainError::Unsupported(
                 "AI_MIC=FAILED (blueprint_mic_ai tidak aktif; cek `media status`)".into(),
             ));
         }
-        send_media_notify("Mic AI ANC", &format!("ON ({preset})"));
+        send_feature_notify("Mic AI ANC", "ON");
         Ok(format!("AI_MIC=ON (preset={preset})\n"))
     }
 }
