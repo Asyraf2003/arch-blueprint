@@ -1232,6 +1232,41 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 };
                 (out, msg)
             }
+            "live-wallpaper" => {
+                let res = self.runner.run(&exe, &["wp", "live"])?;
+                if !res.success() {
+                    let detail = if res.stderr.trim().is_empty() {
+                        res.stdout.trim()
+                    } else {
+                        res.stderr.trim()
+                    };
+                    let first_line = detail.lines().next().unwrap_or("gagal");
+                    let brief = first_line
+                        .strip_prefix("blueprint: not found: ")
+                        .or_else(|| first_line.strip_prefix("blueprint: "))
+                        .unwrap_or(first_line);
+                    self.notify(label, Some(brief));
+                    return Err(DomainError::CommandFailed {
+                        program: "blueprint wp live".into(),
+                        code: res.status_code,
+                        stderr: detail.to_string(),
+                    });
+                }
+                let out = res.stdout;
+                let msg = if out.contains("WALLPAPER=OFF") {
+                    "OFF (Hitam)".to_string()
+                } else if let Some(rest) = out
+                    .lines()
+                    .next()
+                    .and_then(|l| l.strip_prefix("WALLPAPER=LIVE ("))
+                    .map(|s| s.trim_end_matches(')'))
+                {
+                    rest.to_string()
+                } else {
+                    out.lines().next().unwrap_or(label).to_string()
+                };
+                (out, msg)
+            }
             _ => {
                 let out = run_checked(&["ai", first])?;
                 let msg = out.lines().next().unwrap_or(label).to_string();
