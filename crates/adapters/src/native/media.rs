@@ -217,7 +217,7 @@ fn wake_daemon_and_wait() {
     let before_gen = read_status_generation();
     if let Ok(Some(pid)) = ensure_daemon_running() {
         let _ = send_sigusr1(pid);
-        for _ in 0..30 {
+        for _ in 0..80 {
             if read_status_generation() != before_gen {
                 break;
             }
@@ -470,6 +470,7 @@ struct PulseEndpoint {
 struct LiveAudioGraph {
     hw_sink: PulseEndpoint,
     hw_source: PulseEndpoint,
+    mic_ai_mute: Option<bool>,
     out_kind: OutputDeviceKind,
     in_kind: InputDeviceKind,
     playbacks: Vec<PlaybackStreamInfo>,
@@ -621,6 +622,11 @@ fn inspect_live_graph() -> DomainResult<LiveAudioGraph> {
         sink_idx_map.insert(s.index, s.name);
     }
 
+    let mic_ai_mute = sources
+        .iter()
+        .find(|s| s.name == MIC_AI_SOURCE)
+        .map(|s| s.mute);
+
     let mut source_idx_map = BTreeMap::new();
     for s in sources {
         source_idx_map.insert(s.index, s.name);
@@ -725,6 +731,7 @@ fn inspect_live_graph() -> DomainResult<LiveAudioGraph> {
     Ok(LiveAudioGraph {
         hw_sink,
         hw_source,
+        mic_ai_mute,
         out_kind,
         in_kind,
         playbacks,
@@ -1056,6 +1063,81 @@ fn spawn_pactl_subscribe() -> DomainResult<Child> {
     Ok(child)
 }
 
+const AUDIO_ACTIVE_DMA_LATENCY_US: i32 = 50;
+const DMA_LATENCY_IDLE_SECS: u64 = 2;
+
+/// True when any hardware ALSA PCM substream currently has active DMA (`state: RUNNING`).
+fn any_alsa_pcm_running() -> bool {
+    let Ok(cards) = fs::read_dir("/proc/asound") else {
+        return false;
+    };
+    for card in cards.flatten() {
+        if !card.file_name().to_string_lossy().starts_with("card") {
+            continue;
+        }
+        let Ok(pcms) = fs::read_dir(card.path()) else {
+            continue;
+        };
+        for pcm in pcms.flatten() {
+            if !pcm.file_name().to_string_lossy().starts_with("pcm") {
+                continue;
+            }
+            let Ok(subs) = fs::read_dir(pcm.path()) else {
+                continue;
+            };
+            for sub in subs.flatten() {
+                if !sub.file_name().to_string_lossy().starts_with("sub") {
+                    continue;
+                }
+                if let Ok(status) = fs::read_to_string(sub.path().join("status")) {
+                    if status.starts_with("state: RUNNING") {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Holds Linux PM QoS `/dev/cpu_dma_latency` below AMD Krackan C3 (300 us) while audio is
+/// active so `snd_hda_intel` (0000:63:00.6) never hits HDA DMA FIFO error 0x28, and closes
+/// the fd automatically after idle so C3 battery savings remain intact.
+struct DmaLatencyGuard {
+    file: Option<fs::File>,
+    last_active: Instant,
+}
+
+impl DmaLatencyGuard {
+    fn new() -> Self {
+        Self {
+            file: None,
+            last_active: Instant::now(),
+        }
+    }
+
+    fn is_held(&self) -> bool {
+        self.file.is_some()
+    }
+
+    fn update(&mut self, audio_active: bool) {
+        if audio_active {
+            self.last_active = Instant::now();
+            if self.file.is_none() {
+                if let Ok(mut f) = OpenOptions::new().write(true).open("/dev/cpu_dma_latency") {
+                    if f.write_all(&AUDIO_ACTIVE_DMA_LATENCY_US.to_ne_bytes()).is_ok() {
+                        self.file = Some(f);
+                    }
+                }
+            }
+        } else if self.file.is_some()
+            && self.last_active.elapsed() >= Duration::from_secs(DMA_LATENCY_IDLE_SECS)
+        {
+            self.file = None;
+        }
+    }
+}
+
 fn write_live_status(
     path: &Path,
     generation: i64,
@@ -1063,6 +1145,7 @@ fn write_live_status(
     plan: &RoutingPlan,
     overrides: &MediaOverrides,
     pool: &mut WorkerPool,
+    dma_latency_guard: bool,
     last_error: Option<&str>,
 ) {
     let daemon_pid = std::process::id();
@@ -1110,6 +1193,7 @@ fn write_live_status(
           \"context\":{},\"has_call\":{},\"has_media\":{},\
           \"need_spatial\":{},\"need_speaker_oem\":{},\"need_speaker_anc\":{},\"need_mic_ai\":{},\
           \"override_output\":{},\"override_spatial\":{},\"override_speaker_oem\":{},\"override_mic_ai\":{},\"override_speaker_anc\":{},\"mic_preset\":{},\"override_locked\":{},\
+          \"dma_latency_guard\":{},\
           \"workers\":[{workers_json}],\"sink_routes\":[{}],\"source_routes\":[{}]{err_field}}}\n",
         escape_json_string(graph.out_kind.as_str()),
         escape_json_string(graph.out_kind.human_label()),
@@ -1136,6 +1220,7 @@ fn write_live_status(
         escape_json_string(overrides.speaker_anc.as_str()),
         escape_json_string(overrides.mic_preset.as_str()),
         overrides.locked,
+        dma_latency_guard,
         sink_routes_json.join(","),
         source_routes_json.join(","),
     );
@@ -1144,11 +1229,20 @@ fn write_live_status(
 
 fn sync_once(
     pool: &mut WorkerPool,
+    dma_guard: &mut DmaLatencyGuard,
     st_path: &Path,
     generation: &mut i64,
     prev_notify_key: &mut Option<String>,
 ) -> DomainResult<()> {
     let graph = inspect_live_graph()?;
+    let audio_active = graph.hw_sink.state == "RUNNING"
+        || graph.hw_sink.state == "IDLE"
+        || graph.hw_source.state == "RUNNING"
+        || graph.hw_source.state == "IDLE"
+        || graph.playbacks.iter().any(|p| !p.corked)
+        || graph.captures.iter().any(|c| !c.corked)
+        || any_alsa_pcm_running();
+    dma_guard.update(audio_active);
     let windows = list_x11_windows();
     let mut overrides = load_overrides();
     let plan = plan_media_routing(
@@ -1265,9 +1359,11 @@ fn sync_once(
         false
     };
 
-    // Keep physical mute synced onto virtual Mic AI source (never unmute a muted mic).
-    if mic_ok && graph.hw_source.mute {
-        let _ = run_pactl(&["set-source-mute", MIC_AI_SOURCE, "1"]);
+    // Keep physical mute synced two-way onto virtual Mic AI source so WirePlumber
+    // saved state can never leave `blueprint_mic_ai` stuck muted when hardware mic is unmuted.
+    if mic_ok && graph.mic_ai_mute != Some(graph.hw_source.mute) {
+        let flag = if graph.hw_source.mute { "1" } else { "0" };
+        let _ = run_pactl(&["set-source-mute", MIC_AI_SOURCE, flag]);
     }
 
     // 2. Apply per-stream output routing (idempotent: only move if current sink differs).
@@ -1364,6 +1460,7 @@ fn sync_once(
         &plan,
         &overrides,
         pool,
+        dma_guard.is_held(),
         last_err.as_deref(),
     );
     Ok(())
@@ -1391,10 +1488,17 @@ pub fn run_media_daemon() -> DomainResult<String> {
 
     let st_path = dir.join("status.json");
     let mut pool = WorkerPool::new(dir.clone());
+    let mut dma_guard = DmaLatencyGuard::new();
     let mut generation: i64 = 0;
     let mut prev_notify_key: Option<String> = None;
 
-    let _ = sync_once(&mut pool, &st_path, &mut generation, &mut prev_notify_key);
+    let _ = sync_once(
+        &mut pool,
+        &mut dma_guard,
+        &st_path,
+        &mut generation,
+        &mut prev_notify_key,
+    );
 
     let mut sub_child = spawn_pactl_subscribe().ok();
     let mut sub_buf = Vec::<u8>::new();
@@ -1451,7 +1555,13 @@ pub fn run_media_daemon() -> DomainResult<String> {
         if due_event || due_periodic {
             dirty = false;
             last_sync = Instant::now();
-            let _ = sync_once(&mut pool, &st_path, &mut generation, &mut prev_notify_key);
+            let _ = sync_once(
+                &mut pool,
+                &mut dma_guard,
+                &st_path,
+                &mut generation,
+                &mut prev_notify_key,
+            );
         }
     }
 
@@ -1663,6 +1773,20 @@ pub fn format_media_status() -> DomainResult<String> {
     {
         out.push_str(&format!("LAST_ERROR      : {err}\n"));
     }
+
+    let dma_guard_on = st_json
+        .as_ref()
+        .and_then(|v| v.get("dma_latency_guard"))
+        .and_then(JsonVal::as_bool)
+        .unwrap_or(false);
+    out.push_str(&format!(
+        "DMA_LATENCY_QOS : {}\n",
+        if dma_guard_on {
+            "ACTIVE (50us, anti-C3 DMA 0x28)"
+        } else {
+            "IDLE (C3 hemat daya aktif)"
+        }
+    ));
 
     out.push_str(&format!("CAMERA_AI       : {}\n", read_camera_summary_line()));
     Ok(out)
@@ -2012,7 +2136,42 @@ pub fn control_ai_audio(action: &str) -> DomainResult<String> {
     }
 }
 
-/// Helper used by `zenbook-shortcut audio` (`Copilot+A`) to toggle conversation AI cleanly.
+/// Helper used by `zenbook-f10` (`F10`) to toggle Mic AI ANC on/off cleanly.
+pub fn toggle_mic_ai_shortcut() -> DomainResult<String> {
+    let ov = load_overrides();
+    let mic_active = ov.mic_ai == ToggleOverride::ForceOn
+        || (ov.mic_ai == ToggleOverride::Auto && WorkerPool::node_ready(WorkerKind::MicAi));
+    if mic_active {
+        let mut next = ov;
+        next.mic_ai = ToggleOverride::ForceOff;
+        next.scoped_to_call = true;
+        next.saw_call_active = false;
+        save_overrides(&next)?;
+        wake_daemon_and_wait();
+        send_media_notify("Mic AI ANC", "OFF (RAW)");
+        Ok("AI_MIC=OFF (RAW)\n".into())
+    } else {
+        let mut next = ov;
+        next.mic_ai = ToggleOverride::ForceOn;
+        if next.mic_preset == MicPreset::Raw {
+            next.mic_preset = MicPreset::Natural;
+        }
+        next.scoped_to_call = false;
+        save_overrides(&next)?;
+        wake_daemon_and_wait();
+        let preset = next.mic_preset.as_str();
+        if !WorkerPool::node_ready(WorkerKind::MicAi) {
+            send_media_notify("Mic AI ANC", "Gagal aktif — cek media status");
+            return Err(DomainError::Unsupported(
+                "AI_MIC=FAILED (blueprint_mic_ai tidak aktif; cek `media status`)".into(),
+            ));
+        }
+        send_media_notify("Mic AI ANC", &format!("ON ({preset})"));
+        Ok(format!("AI_MIC=ON (preset={preset})\n"))
+    }
+}
+
+/// Helper used by `zenbook-shortcut mic` to toggle conversation AI (mic + speaker ANC) cleanly.
 pub fn toggle_voice_ai_shortcut() -> DomainResult<String> {
     let ov = load_overrides();
     let mic_active = WorkerPool::node_ready(WorkerKind::MicAi) || ov.mic_ai == ToggleOverride::ForceOn;
@@ -2040,23 +2199,30 @@ pub fn toggle_voice_ai_shortcut() -> DomainResult<String> {
     }
 }
 
-/// Helper used by `zenbook-shortcut tuning` to toggle Output Tuning/Spatial ↔ RAW.
+/// Helper used by `zenbook-shortcut audio` (`Copilot+A`) and `zenbook-shortcut tuning`
+/// to toggle Output Spatial & AI Tuning ON/OFF without altering Mic AI ANC (`F10`).
 pub fn toggle_tuning_shortcut() -> DomainResult<String> {
     let mut ov = load_overrides();
-    if ov.output == AudioOverrideMode::ForceRaw {
+    let currently_off = ov.output == AudioOverrideMode::ForceRaw
+        || (ov.spatial == ToggleOverride::ForceOff && ov.speaker_oem == ToggleOverride::ForceOff);
+    if currently_off {
         ov.output = AudioOverrideMode::Auto;
         ov.spatial = ToggleOverride::Auto;
         ov.speaker_oem = ToggleOverride::Auto;
         ov.scoped_to_media = false;
+        ov.saw_media_active = false;
         save_overrides(&ov)?;
         wake_daemon_and_wait();
-        Ok("Audio AI AUTO (Spatial/OEM aktif sesuai perangkat)\n".into())
+        Ok("Audio AI ON (Spatial / Speaker OEM)\n".into())
     } else {
         ov.output = AudioOverrideMode::ForceRaw;
-        ov.scoped_to_media = true;
+        ov.spatial = ToggleOverride::ForceOff;
+        ov.speaker_oem = ToggleOverride::ForceOff;
+        ov.scoped_to_media = false;
+        ov.saw_media_active = false;
         save_overrides(&ov)?;
         wake_daemon_and_wait();
-        Ok("Audio RAW / Flat\n".into())
+        Ok("Audio AI OFF (RAW / Flat)\n".into())
     }
 }
 
