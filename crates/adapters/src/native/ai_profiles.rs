@@ -9,10 +9,11 @@ use std::process::{Command, Stdio};
 
 use blueprint_domain::ai_profiles::{
     build_isolation_spec_for_slot, codex_should_inject_projects_cd, decode_jwt_payload_str,
-    fnv1a_64_hex, parse_tool_invocation, profile_data_dir, profile_data_dir_for_workspace,
-    AccountEntry, AiProfileRegistry, AppProfileState, DetectedIdentity, LaunchIsolation,
-    ManagedAiTool, PendingProfile, ToolInvocation, WorkspaceEntry, ADD_ANOTHER_LABEL,
-    AI_PROFILE_HELP, DEFAULT_WORKSPACE_NAME, PROFILE_APPLIED_ENV, SWITCH_USER_FLAG,
+    fnv1a_64_hex, format_desktop_tool_help, parse_tool_invocation, profile_data_dir,
+    profile_data_dir_for_workspace, AccountEntry, AiProfileRegistry, AppProfileState,
+    DetectedIdentity, LaunchIsolation, ManagedAiTool, PendingProfile, ToolInvocation,
+    WorkspaceEntry, ADD_ANOTHER_LABEL, AI_PROFILE_HELP, DEFAULT_WORKSPACE_NAME,
+    PROFILE_APPLIED_ENV, SWITCH_USER_FLAG,
 };
 use blueprint_domain::{DomainError, DomainResult};
 
@@ -2509,6 +2510,15 @@ fn launch_fresh_staging(
 pub fn run_ai_tool_command(command: &str, args: &[String]) -> DomainResult<i32> {
     let tool = ManagedAiTool::parse_command(command)
         .ok_or_else(|| DomainError::NotFound(format!("aplikasi AI tidak dikenal: `{command}`")))?;
+    if tool.is_desktop()
+        && matches!(
+            args,
+            [single] if matches!(single.as_str(), "-h" | "--help" | "help")
+        )
+    {
+        print!("{}", format_desktop_tool_help(command, tool));
+        return Ok(0);
+    }
     let home = home_dir()?;
 
     let (launch_fresh_hint, forwarded_args, switched_interactively) = match parse_tool_invocation(args) {

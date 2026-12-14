@@ -3422,8 +3422,15 @@ fn universal_ai_switcher_manages_unlimited_profiles_and_isolation() {
         &[]
     ));
 
-    // 7. helpme command guide surfaces `ai profile help`.
-    assert!(render_guides().contains("ai profile help"));
+    // 7. helpme unifies AI CLI guides under `ai help`; AI_PROFILE_HELP reflects Auth-Only Swap.
+    let guides = render_guides();
+    assert!(guides.contains("ai help"));
+    assert!(!guides.contains("ai-launcher help"));
+    assert!(!guides.contains("ai profile help"));
+    assert!(blueprint_domain::ai_profiles::AI_PROFILE_HELP.contains("1 shared environment"));
+    assert!(!blueprint_domain::ai_profiles::AI_PROFILE_HELP.contains("hapus direktori data"));
+    assert!(blueprint_domain::ai::AI_LAUNCHER_HELP.contains("<app> -user"));
+    assert!(blueprint_domain::ai::PC_HEALTH_HELP.contains("pc-health"));
 }
 
 #[test]
@@ -3501,7 +3508,10 @@ fn universal_ai_switcher_e2e_cli_and_desktop_dispatch() {
         "antigravity",
         "traycer",
         "qwen",
+        "ai",
+        "ai-launcher",
         "ai-profile",
+        "pc-health",
     ] {
         symlink(&bp_bin, wrap_bin.join(name)).unwrap();
     }
@@ -3623,6 +3633,34 @@ fn universal_ai_switcher_e2e_cli_and_desktop_dispatch() {
     let non_tty = run_bp(&wrap_bin.join("codex"), &["-user"]);
     assert!(!non_tty.status.success());
     assert!(String::from_utf8_lossy(&non_tty.stderr).contains("TTY"));
+
+    // Unified `ai help`, `ai launcher help/--check`, `ai-launcher help`, `pc-health help`, and desktop `--help`.
+    let ai_help = run_bp(&wrap_bin.join("ai"), &["help"]);
+    assert!(ai_help.status.success());
+    let ai_help_txt = String::from_utf8_lossy(&ai_help.stdout);
+    assert!(ai_help_txt.contains("<app> -user"));
+    assert!(ai_help_txt.contains("ai profile"));
+    assert!(ai_help_txt.contains("ai launcher"));
+
+    let ai_launcher_sub_help = run_bp(&wrap_bin.join("ai"), &["launcher", "help"]);
+    assert!(ai_launcher_sub_help.status.success());
+    assert!(String::from_utf8_lossy(&ai_launcher_sub_help.stdout).contains("ai-launcher"));
+
+    let ai_launcher_sub_check = run_bp(&wrap_bin.join("ai"), &["launcher", "--check"]);
+    assert!(ai_launcher_sub_check.status.success());
+    assert!(String::from_utf8_lossy(&ai_launcher_sub_check.stdout).contains("GPT=READY"));
+
+    let pc_health_help = run_bp(&wrap_bin.join("pc-health"), &["help"]);
+    assert!(pc_health_help.status.success());
+    assert!(String::from_utf8_lossy(&pc_health_help.stdout).contains("pc-health"));
+
+    for desk in ["gpt", "chatgpt", "claude-desktop", "antigravity", "traycer"] {
+        let help_out = run_bp(&wrap_bin.join(desk), &["--help"]);
+        assert!(help_out.status.success(), "{desk} --help failed: {:?}", help_out);
+        let txt = String::from_utf8_lossy(&help_out.stdout);
+        assert!(txt.contains(&format!("{desk} -user")), "{desk} --help missing -user: {txt}");
+        assert!(txt.contains("ai help"));
+    }
 
     let _ = fs::remove_dir_all(&root);
 }

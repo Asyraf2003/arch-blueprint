@@ -1026,21 +1026,32 @@ pub fn codex_should_inject_projects_cd(cwd: &Path, home: &Path, args: &[String])
     true
 }
 
+pub fn format_desktop_tool_help(command: &str, tool: ManagedAiTool) -> String {
+    format!(
+        "{command} [args...]        Jalankan {} dengan akun & workspace terakhir aktif\n\
+         {command} -user [args...]  Pilih akun & workspace (atau `add another`), lalu jalankan\n\
+         Panduan lengkap: ai help | ai profile help\n",
+        tool.id()
+    )
+}
+
 pub const AI_PROFILE_HELP: &str = "\
-Universal Account & Workspace Switcher (Arch Blueprint)
+AI Account & Workspace Switcher (Arch Blueprint)
 
-PEMAKAIAN LANGSUNG:
-  codex -user | claude -user | agy -user | qwen -user
-  gpt -user | chatgpt -user | claude-desktop -user | antigravity -user | traycer -user
-    Pilih akun dan workspace secara interaktif (panah ↑/↓ + Enter; pilih `add another` untuk tambah), lalu jalankan aplikasi.
+CARA PAKAI:
+  <app> -user     Pilih akun & workspace interaktif (`add another` langsung login & deteksi otomatis)
+  <app>           Jalankan aplikasi dengan akun & workspace terakhir aktif
 
-  codex | claude | agy | qwen | gpt | chatgpt | claude-desktop | antigravity | traycer
-    Langsung jalankan aplikasi dengan akun & workspace terakhir yang aktif.
+APLIKASI:
+  CLI (1 shared environment, hanya tukar kredensial akun):
+    codex, claude, agy, qwen
+  Desktop (isolasi sesi login minimal, config/skill/MCP tetap shared):
+    gpt, chatgpt, claude-desktop, antigravity, traycer
 
 KELOLA PROFIL (OPSIONAL):
-  ai profile [status]                          Lihat profil aktif setiap aplikasi AI
+  ai profile [status]                          Lihat profil aktif tiap aplikasi AI
   ai profile list [app]                        Daftar akun, workspace, dan total profil
-  ai profile add <app> <account> [workspace]   Tambah akun/workspace baru (tanpa batas jumlah)
-  ai profile use <app> <account> [workspace]   Aktifkan profil tanpa meluncurkan aplikasi
-  ai profile rename <app> <acc> [ws] <nama>    Ubah nama tampilan akun atau workspace
-  ai profile rm <app> <acc> [ws] [--purge]     Hapus akun/workspace (--purge hapus direktori data)\n";
+  ai profile add <app> <account> [workspace]   Tambah slot profil manual
+  ai profile use <app> <account> [workspace]   Aktifkan profil tanpa membuka aplikasi
+  ai profile rename <app> <acc> [ws] <nama>    Ubah nama tampilan akun/workspace
+  ai profile rm <app> <acc> [ws] [--purge]     Hapus profil (--purge hapus vault kredensial/sesi profil; config bersama tetap utuh)\n";

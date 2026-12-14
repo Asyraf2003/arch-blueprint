@@ -565,9 +565,14 @@ pc sync {status|on|off}
 pc vault {status|on|off}
 Lihat atau pilih mode fitur. Perubahan mode mengendalikan owner native; tidak menghapus aplikasi, model, atau login.\n";
 
+pub const PC_HEALTH_HELP: &str = "\
+pc-health [help]
+Ringkasan kesehatan PC: mode AI/Default, unit gagal systemd, lockscreen, sync, vault, dan kamera.\n";
+
 pub const AI_LAUNCHER_HELP: &str = "\
-ai-launcher [--check]
-Pilih aplikasi AI memakai panah dan Enter; Esc membatalkan. Tidak menyimpan kredensial.\n";
+ai-launcher [--check | help]
+Pilih aplikasi AI desktop (Claude, Antigravity, GPT, Traycer) dengan panah & Enter; Esc batal.
+Peluncuran memakai profil aktif tiap aplikasi. Ganti akun: `<app> -user` atau `ai help`.\n";
 
 pub const SHORTCUT_HELP: &str = "\
 zenbook-shortcut {kamera|audio|mic|tuning|wallpaper|live-wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc|media-prev|media-play-pause|media-next}
