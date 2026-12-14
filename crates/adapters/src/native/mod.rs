@@ -1,4 +1,5 @@
 pub mod ai;
+pub mod ai_profiles;
 pub mod audio;
 pub mod camera;
 pub mod captions;
