@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use blueprint_domain::ai::{
-    parse_ai_launcher_args, AiApp, AiLauncherAction, AI_LAUNCHER_HELP, PC_HELP, SHORTCUT_HELP,
+    parse_ai_launcher_args, AiApp, AiLauncherAction, AI_LAUNCHER_HELP, PC_HEALTH_HELP, PC_HELP,
+    SHORTCUT_HELP,
 };
 use blueprint_domain::{AdapterMode, DomainError, DomainId, DomainResult, DomainStatus};
 use blueprint_ports::{AiPort, CommandInvocation, CommandOutput, DomainAdapter};
@@ -88,7 +89,15 @@ impl DomainAdapter for NativeAiAdapter {
                     self.ai.run_pc_subcommand(&invocation.args)?,
                 ))
             }
-            "pc-health" => Ok(CommandOutput::ok(self.ai.run_pc_health()?)),
+            "pc-health" => {
+                if matches!(
+                    invocation.args.first().map(String::as_str),
+                    Some("-h" | "--help" | "help")
+                ) {
+                    return Ok(CommandOutput::ok(PC_HEALTH_HELP));
+                }
+                Ok(CommandOutput::ok(self.ai.run_pc_health()?))
+            }
             "zenbook-shortcut" => {
                 if matches!(
                     invocation.args.first().map(String::as_str),
