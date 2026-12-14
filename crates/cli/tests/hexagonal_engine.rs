@@ -3208,7 +3208,7 @@ fn universal_ai_switcher_manages_unlimited_profiles_and_isolation() {
     assert_eq!(codex_team.provider_key.as_deref(), Some("acc-team-1"));
 
     let untitled_team_jwt = make_jwt(
-        r#"{"email":"liyay568@gmail.com","https://api.openai.com/auth":{"chatgpt_account_id":"acc-team-2","chatgpt_plan_type":"team"}}"#,
+        r#"{"email":"liyay568@gmail.com","https://api.openai.com/auth":{"chatgpt_account_id":"acc-team-2","chatgpt_plan_type":"team","organizations":[{"id":"org-api","title":"Unrelated API Org","is_default":true}]}}"#,
     );
     let codex_team2 = parse_codex_auth_json_identity(&format!(
         r#"{{"auth_mode":"chatgpt","tokens":{{"id_token":"{untitled_team_jwt}","account_id":"acc-team-2"}}}}"#
