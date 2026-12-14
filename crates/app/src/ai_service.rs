@@ -114,6 +114,13 @@ impl DomainAdapter for NativeAiAdapter {
             "zenbook-camera" => Ok(CommandOutput::ok(
                 self.ai.run_camera(&invocation.args)?,
             )),
+            "ai-profile" => Ok(CommandOutput::ok(
+                self.ai.run_ai_profile(&invocation.args)?,
+            )),
+            "codex" | "claude" | "agy" | "gpt" | "chatgpt" | "claude-desktop"
+            | "antigravity" | "traycer" | "qwen" => Ok(CommandOutput::from_code(
+                self.ai.run_ai_tool(&invocation.command, &invocation.args)?,
+            )),
             other => Err(DomainError::NotFound(format!(
                 "ai: unknown command `{other}`"
             ))),
