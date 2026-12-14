@@ -3058,8 +3058,9 @@ fn universal_ai_switcher_manages_unlimited_profiles_and_isolation() {
     use std::path::Path;
 
     use blueprint_adapters::native::ai_profiles::{
-        parse_agy_login_status_identity, parse_antigravity_app_storage_identity,
-        parse_claude_config_json_identity, parse_codex_auth_json_identity, parse_registry_json,
+        parse_agy_login_status_identity, parse_agy_oauth_token_identity,
+        parse_antigravity_app_storage_identity, parse_claude_config_json_identity,
+        parse_codex_auth_json_identity, parse_qwen_credentials_identity, parse_registry_json,
         serialize_registry_json,
     };
     use blueprint_domain::ai::base64_encode;
@@ -3250,6 +3251,53 @@ fn universal_ai_switcher_manages_unlimited_profiles_and_isolation() {
             .unwrap();
     assert_eq!(agy_id.account_name, "asyrafmubarak738@gmail.com");
 
+    let agy_tok_id = parse_agy_oauth_token_identity(
+        r#"{"auth_method":"oauth","id_token_email":"asyrafmubarak738@gmail.com","token":"redacted"}"#,
+    )
+    .unwrap();
+    assert_eq!(agy_tok_id.account_name, "asyrafmubarak738@gmail.com");
+    assert_eq!(
+        agy_tok_id.provider_key.as_deref(),
+        Some("asyrafmubarak738@gmail.com")
+    );
+
+    let qwen_sub_id = parse_qwen_credentials_identity(
+        r#"{"baseUrl":"https://auth.qwen.ai","revision":"rev-1234","tokens":{"access_token":"x"}}"#,
+        "account 1",
+    )
+    .unwrap();
+    assert_eq!(qwen_sub_id.account_name, "account 1");
+    assert_eq!(qwen_sub_id.provider_key.as_deref(), Some("qwen-sub-rev-1234"));
+
+    // Distinct Codex API keys get distinct non-reversible fingerprints (never collide).
+    let api1 = parse_codex_auth_json_identity(r#"{"OPENAI_API_KEY":"sk-alpha-1"}"#).unwrap();
+    let api2 = parse_codex_auth_json_identity(r#"{"OPENAI_API_KEY":"sk-beta-2"}"#).unwrap();
+    assert_ne!(api1.provider_key, api2.provider_key);
+
+    // Credential-mixing guard: matching by provider_key distinguishes Personal vs Team under 1 email.
+    assert_eq!(
+        auto_reg.find_workspace_for_identity(
+            ManagedAiTool::Codex,
+            &DetectedIdentity {
+                account_name: "liyay568@gmail.com".into(),
+                workspace_name: Some("personal".into()),
+                provider_key: Some("acc-team-1".into()),
+            }
+        ),
+        Some(("liyay568-gmail-com".into(), "idn-team".into()))
+    );
+    assert_eq!(
+        auto_reg.find_workspace_for_identity(
+            ManagedAiTool::Codex,
+            &DetectedIdentity {
+                account_name: "liyay568@gmail.com".into(),
+                workspace_name: Some("personal".into()),
+                provider_key: Some("brand-new-org".into()),
+            }
+        ),
+        None
+    );
+
     let agy_desk_id = parse_antigravity_app_storage_identity(
         r#"{"agy.onboarding.lastLoginUsername":"asyrafmubarak738@gmail.com"}"#,
     )
@@ -3274,30 +3322,29 @@ fn universal_ai_switcher_manages_unlimited_profiles_and_isolation() {
     assert!(reg.active_profile(ManagedAiTool::Codex).is_none());
     assert_eq!(reg.profile_count(ManagedAiTool::Codex), 20);
 
-    // 5. Isolation specs across every CLI and Desktop AI app.
+    // 5. Shared-by-default Auth-Only Swap for CLIs; minimal proven isolation for Desktop apps.
     let pdir = Path::new("/data/ai-profiles/test/acc-b/ws-1");
     let codex_iso = build_isolation_spec(ManagedAiTool::Codex, pdir, false, "acc-b", "ws-1", &[]);
-    assert!(codex_iso
-        .env
-        .contains(&("CODEX_HOME".into(), pdir.display().to_string())));
+    assert!(codex_iso.prepend_args.is_empty());
+    assert!(codex_iso.required_dirs.is_empty());
+    assert!(!codex_iso.env.iter().any(|(k, _)| k == "CODEX_HOME"));
 
     let claude_iso = build_isolation_spec(ManagedAiTool::Claude, pdir, false, "acc-b", "ws-1", &[]);
-    assert!(claude_iso
-        .env
-        .contains(&("CLAUDE_CONFIG_DIR".into(), pdir.display().to_string())));
+    assert!(claude_iso.prepend_args.is_empty());
+    assert!(claude_iso.required_dirs.is_empty());
+    assert!(!claude_iso.env.iter().any(|(k, _)| k == "CLAUDE_CONFIG_DIR"));
 
     let agy_iso = build_isolation_spec(ManagedAiTool::Agy, pdir, false, "acc-b", "ws-1", &[]);
-    assert!(agy_iso
-        .prepend_args
-        .contains(&"--app_data_dir=.bp-profiles/acc-b--ws-1".to_string()));
+    assert!(agy_iso.prepend_args.is_empty());
+    assert!(agy_iso.required_dirs.is_empty());
     assert!(agy_iso
         .env
         .contains(&("AGY_CLI_FORCE_FILE_TOKEN_STORAGE".into(), "1".into())));
 
     let qwen_iso = build_isolation_spec(ManagedAiTool::Qwen, pdir, false, "acc-b", "ws-1", &[]);
-    assert!(qwen_iso
-        .env
-        .contains(&("QWEN_HOME".into(), pdir.display().to_string())));
+    assert!(qwen_iso.prepend_args.is_empty());
+    assert!(qwen_iso.required_dirs.is_empty());
+    assert!(!qwen_iso.env.iter().any(|(k, _)| k == "QWEN_HOME"));
 
     let gpt_iso = build_isolation_spec(ManagedAiTool::Gpt, pdir, false, "acc-b", "ws-1", &[]);
     assert!(gpt_iso
@@ -3331,6 +3378,10 @@ fn universal_ai_switcher_manages_unlimited_profiles_and_isolation() {
         "XDG_CONFIG_HOME".into(),
         format!("{}/xdg-config", pdir.display())
     )));
+    assert!(agy_desk_iso.env.contains(&(
+        "ANTIGRAVITY_GEMINI_DIR".into(),
+        format!("{}/gemini-dir", pdir.display())
+    )));
     assert!(agy_desk_iso
         .env
         .contains(&("AGY_CLI_FORCE_FILE_TOKEN_STORAGE".into(), "1".into())));
@@ -3341,9 +3392,9 @@ fn universal_ai_switcher_manages_unlimited_profiles_and_isolation() {
         .prepend_args
         .contains(&format!("--user-data-dir={}/user-data", pdir.display())));
 
-    // Native profile does not inject overrides.
+    // Native desktop profile does not inject overrides.
     let native_iso =
-        build_isolation_spec(ManagedAiTool::Codex, pdir, true, "default", "personal", &[]);
+        build_isolation_spec(ManagedAiTool::Gpt, pdir, true, "default", "personal", &[]);
     assert!(native_iso.prepend_args.is_empty());
     assert!(!native_iso.env.iter().any(|(k, _)| k == "CODEX_HOME"));
 
@@ -3402,12 +3453,26 @@ fn universal_ai_switcher_e2e_cli_and_desktop_dispatch() {
     fs::create_dir_all(&real_bin).unwrap();
     fs::create_dir_all(&traycer_dir).unwrap();
 
+    // Seed native shared configs/skills so we can prove Desktop minimal isolation symlinks them.
+    fs::create_dir_all(home.join(".codex/skills")).unwrap();
+    fs::write(home.join(".codex/config.toml"), "model = \"o3\"\n").unwrap();
+    fs::write(home.join(".codex/AGENTS.md"), "# shared rules\n").unwrap();
+    fs::create_dir_all(home.join(".claude/skills")).unwrap();
+    fs::create_dir_all(home.join(".config/Claude")).unwrap();
+    fs::write(
+        home.join(".config/Claude/claude_desktop_config.json"),
+        "{\"mcpServers\":{\"shared\":{}}}\n",
+    )
+    .unwrap();
+    fs::create_dir_all(home.join(".gemini/antigravity/brain")).unwrap();
+    fs::create_dir_all(home.join(".gemini/config")).unwrap();
+
     // Install stub upstream binaries that record their resolved path, env, and argv.
     let write_stub = |path: &std::path::Path, out_file: &std::path::Path| {
         let script = format!(
             "#!/bin/sh\n\
-             printf 'BIN=%s\\nCODEX_HOME=%s\\nCODEX_ELECTRON_USER_DATA_PATH=%s\\nCLAUDE_CONFIG_DIR=%s\\nAGY_CLI_FORCE_FILE_TOKEN_STORAGE=%s\\nQWEN_HOME=%s\\nXDG_CONFIG_HOME=%s\\nARGS=%s\\n' \
-             \"$0\" \"$CODEX_HOME\" \"$CODEX_ELECTRON_USER_DATA_PATH\" \"$CLAUDE_CONFIG_DIR\" \"$AGY_CLI_FORCE_FILE_TOKEN_STORAGE\" \"$QWEN_HOME\" \"$XDG_CONFIG_HOME\" \"$*\" > '{}'\n",
+             printf 'BIN=%s\\nCODEX_HOME=%s\\nCODEX_ELECTRON_USER_DATA_PATH=%s\\nCLAUDE_CONFIG_DIR=%s\\nAGY_CLI_FORCE_FILE_TOKEN_STORAGE=%s\\nANTIGRAVITY_GEMINI_DIR=%s\\nQWEN_HOME=%s\\nXDG_CONFIG_HOME=%s\\nARGS=%s\\n' \
+             \"$0\" \"$CODEX_HOME\" \"$CODEX_ELECTRON_USER_DATA_PATH\" \"$CLAUDE_CONFIG_DIR\" \"$AGY_CLI_FORCE_FILE_TOKEN_STORAGE\" \"$ANTIGRAVITY_GEMINI_DIR\" \"$QWEN_HOME\" \"$XDG_CONFIG_HOME\" \"$*\" > '{}'\n",
             out_file.display()
         );
         fs::write(path, script).unwrap();
@@ -3475,15 +3540,14 @@ fn universal_ai_switcher_e2e_cli_and_desktop_dispatch() {
     let out = run_bp(&wrap_bin.join("codex"), &["--model", "o3"]);
     assert!(out.status.success(), "codex launch failed: {:?}", out);
     let codex_cap = fs::read_to_string(caps.join("codex.txt")).unwrap();
-    assert!(codex_cap.contains("ai-profiles/codex/account-b/workspace-2"));
+    assert!(codex_cap.contains("CODEX_HOME=\n"), "CLI must share ~/.codex: {codex_cap}");
     assert!(codex_cap.contains("ARGS=--model o3"));
 
     add_and_use("claude", "Team A", "Workspace 1");
     let out = run_bp(&wrap_bin.join("claude"), &["--version"]);
     assert!(out.status.success(), "claude launch failed: {:?}", out);
     let claude_cap = fs::read_to_string(caps.join("claude.txt")).unwrap();
-    assert!(claude_cap.contains("CLAUDE_CONFIG_DIR="));
-    assert!(claude_cap.contains("ai-profiles/claude/team-a/workspace-1"));
+    assert!(claude_cap.contains("CLAUDE_CONFIG_DIR=\n"), "CLI must share ~/.claude: {claude_cap}");
     assert!(claude_cap.contains("ARGS=--version"));
 
     add_and_use("agy", "Google B", "Personal");
@@ -3491,20 +3555,13 @@ fn universal_ai_switcher_e2e_cli_and_desktop_dispatch() {
     assert!(out.status.success(), "agy launch failed: {:?}", out);
     let agy_cap = fs::read_to_string(caps.join("agy.txt")).unwrap();
     assert!(agy_cap.contains("AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1"));
-    assert!(agy_cap.contains("ARGS=--app_data_dir=.bp-profiles/google-b--personal login --status"));
-    assert!(home
-        .join(".gemini/.bp-profiles/google-b--personal")
-        .symlink_metadata()
-        .unwrap()
-        .file_type()
-        .is_symlink());
+    assert!(agy_cap.contains("ARGS=login --status\n"), "agy CLI must share ~/.gemini/antigravity-cli: {agy_cap}");
 
     add_and_use("qwen", "Qwen A", "Workspace 1");
     let out = run_bp(&wrap_bin.join("qwen"), &["--help"]);
     assert!(out.status.success(), "qwen launch failed: {:?}", out);
     let qwen_cap = fs::read_to_string(caps.join("qwen.txt")).unwrap();
-    assert!(qwen_cap.contains("QWEN_HOME="));
-    assert!(qwen_cap.contains("ai-profiles/qwen/qwen-a/workspace-1"));
+    assert!(qwen_cap.contains("QWEN_HOME=\n"), "qwen CLI must share ~/.qwen: {qwen_cap}");
 
     // Desktop apps spawn detached; poll briefly for stub output.
     let wait_cap = |name: &str| -> String {
@@ -3520,7 +3577,7 @@ fn universal_ai_switcher_e2e_cli_and_desktop_dispatch() {
         panic!("desktop stub `{name}` did not write capture file");
     };
 
-    // `gpt` and `chatgpt` share the same active profile state.
+    // `gpt` and `chatgpt` share the same active profile state and wire shared Codex config/skills.
     add_and_use("gpt", "OpenAI B", "Workspace 3");
     let out = run_bp(&wrap_bin.join("chatgpt"), &[]);
     assert!(out.status.success(), "chatgpt launch failed: {:?}", out);
@@ -3530,12 +3587,19 @@ fn universal_ai_switcher_e2e_cli_and_desktop_dispatch() {
     assert!(gpt_cap.contains("CODEX_ELECTRON_USER_DATA_PATH="));
     assert!(gpt_cap.contains("CODEX_HOME="));
     assert!(gpt_cap.contains("ai-profiles/gpt/openai-b/workspace-3/codex-home"));
+    let gpt_codex_iso = home.join(".local/share/arch-blueprint/ai-profiles/gpt/openai-b/workspace-3/codex-home");
+    assert!(gpt_codex_iso.join("config.toml").symlink_metadata().unwrap().file_type().is_symlink());
+    assert!(gpt_codex_iso.join("AGENTS.md").symlink_metadata().unwrap().file_type().is_symlink());
+    assert!(gpt_codex_iso.join("skills").symlink_metadata().unwrap().file_type().is_symlink());
 
     add_and_use("claude-desktop", "Anthropic B", "Personal");
     assert!(run_bp(&wrap_bin.join("claude-desktop"), &[]).status.success());
     let cd_cap = wait_cap("claude-desktop.txt");
     assert!(cd_cap.contains("ai-profiles/claude-desktop/anthropic-b/personal/user-data"));
     assert!(cd_cap.contains("ai-profiles/claude-desktop/anthropic-b/personal/claude-config"));
+    let cd_root = home.join(".local/share/arch-blueprint/ai-profiles/claude-desktop/anthropic-b/personal");
+    assert!(cd_root.join("user-data/claude_desktop_config.json").symlink_metadata().unwrap().file_type().is_symlink());
+    assert!(cd_root.join("claude-config/skills").symlink_metadata().unwrap().file_type().is_symlink());
 
     add_and_use("antigravity", "Google Desk", "Workspace 1");
     assert!(run_bp(&wrap_bin.join("antigravity"), &[]).status.success());
@@ -3543,7 +3607,12 @@ fn universal_ai_switcher_e2e_cli_and_desktop_dispatch() {
     assert!(agyd_cap.contains("ai-profiles/antigravity/google-desk/workspace-1/user-data"));
     assert!(agyd_cap.contains("XDG_CONFIG_HOME="));
     assert!(agyd_cap.contains("ai-profiles/antigravity/google-desk/workspace-1/xdg-config"));
+    assert!(agyd_cap.contains("ANTIGRAVITY_GEMINI_DIR="));
+    assert!(agyd_cap.contains("ai-profiles/antigravity/google-desk/workspace-1/gemini-dir"));
     assert!(agyd_cap.contains("AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1"));
+    let agyd_gemini = home.join(".local/share/arch-blueprint/ai-profiles/antigravity/google-desk/workspace-1/gemini-dir");
+    assert!(agyd_gemini.join("antigravity").symlink_metadata().unwrap().file_type().is_symlink());
+    assert!(agyd_gemini.join("config").symlink_metadata().unwrap().file_type().is_symlink());
 
     add_and_use("traycer", "Traycer B", "Personal");
     assert!(run_bp(&wrap_bin.join("traycer"), &[]).status.success());
@@ -3554,6 +3623,377 @@ fn universal_ai_switcher_e2e_cli_and_desktop_dispatch() {
     let non_tty = run_bp(&wrap_bin.join("codex"), &["-user"]);
     assert!(!non_tty.status.success());
     assert!(String::from_utf8_lossy(&non_tty.stderr).contains("TTY"));
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn universal_ai_switcher_auth_only_swap_refresh_migration_and_guards() {
+    use std::fs;
+    use std::os::unix::fs::{symlink, MetadataExt, PermissionsExt};
+    use std::process::Command;
+
+    use blueprint_adapters::native::ai_profiles::load_registry;
+    use blueprint_domain::ai::base64_encode;
+    use blueprint_domain::ai_profiles::ManagedAiTool;
+
+    let bp_bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_blueprint"));
+    let root = std::env::temp_dir().join(format!(
+        "bp-ai-auth-swap-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let home = root.join("home");
+    let wrap_bin = home.join("bin");
+    let real_bin = root.join("real-bin");
+    let tools_dir = home.join("projects/.tools");
+    let codex_real = tools_dir.join("codex");
+    let claude_real = tools_dir.join("claude");
+    let gemini_real = tools_dir.join("gemini");
+    let qwen_real = tools_dir.join("qwen");
+
+    for d in [
+        &wrap_bin,
+        &real_bin,
+        &codex_real,
+        &claude_real,
+        &gemini_real.join("antigravity-cli"),
+        &qwen_real,
+        &home.join(".local/bin"),
+    ] {
+        fs::create_dir_all(d).unwrap();
+    }
+    // Mirror the live Arch Blueprint symlink layout (~/.codex, ~/.claude, ~/.claude.json, ~/.gemini, ~/.qwen).
+    symlink(&codex_real, home.join(".codex")).unwrap();
+    symlink(&claude_real, home.join(".claude")).unwrap();
+    symlink(&gemini_real, home.join(".gemini")).unwrap();
+    symlink(&qwen_real, home.join(".qwen")).unwrap();
+    fs::write(
+        tools_dir.join("claude.json"),
+        "{\n  \"mcpServers\": {\"shared-mcp\": {\"command\": \"echo\"}},\n  \"userID\": \"u-shared\"\n}\n",
+    )
+    .unwrap();
+    symlink(tools_dir.join("claude.json"), home.join(".claude.json")).unwrap();
+
+    // Shared non-account-bound state that must NEVER be split or altered across account switches.
+    fs::write(codex_real.join("config.toml"), "model = \"gpt-5.4\"\n").unwrap();
+    fs::write(codex_real.join("AGENTS.md"), "# Shared Agent Rules\n").unwrap();
+    fs::write(codex_real.join("history.jsonl"), "{\"prompt\":\"keep-me\"}\n").unwrap();
+    fs::write(gemini_real.join("antigravity-cli/settings.json"), "{\"theme\":\"dark\"}\n").unwrap();
+    fs::write(qwen_real.join("settings.json"), "{\"ui\":\"compact\"}\n").unwrap();
+
+    let daemon_log = root.join("codex-daemon-calls.log");
+    let codex_stub = real_bin.join("codex");
+    fs::write(
+        &codex_stub,
+        format!(
+            "#!/bin/sh\n\
+             if [ \"$1\" = \"app-server\" ] && [ \"$2\" = \"daemon\" ]; then\n\
+               echo \"DAEMON:$*\" >> '{}'\n\
+               exit 0\n\
+             fi\n\
+             exit 0\n",
+            daemon_log.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&codex_stub, fs::Permissions::from_mode(0o755)).unwrap();
+
+    for (name, path) in [
+        ("claude", home.join(".local/bin/claude")),
+        ("agy", real_bin.join("agy")),
+        ("qwen", real_bin.join("qwen")),
+    ] {
+        fs::write(&path, format!("#!/bin/sh\n# {name}\nexit 0\n")).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    for name in ["codex", "claude", "agy", "qwen", "ai-profile"] {
+        symlink(&bp_bin, wrap_bin.join(name)).unwrap();
+    }
+
+    let make_codex_auth = |email: &str, acc_id: &str, plan: &str, access: &str, refresh: &str| -> String {
+        let hdr = base64_encode(br#"{"alg":"RS256","typ":"JWT"}"#)
+            .replace('+', "-")
+            .replace('/', "_")
+            .trim_end_matches('=')
+            .to_string();
+        let pl_json = format!(
+            r#"{{"email":"{email}","https://api.openai.com/auth":{{"chatgpt_account_id":"{acc_id}","chatgpt_plan_type":"{plan}"}}}}"#
+        );
+        let pl = base64_encode(pl_json.as_bytes())
+            .replace('+', "-")
+            .replace('/', "_")
+            .trim_end_matches('=')
+            .to_string();
+        format!(
+            "{{\"auth_mode\":\"chatgpt\",\"tokens\":{{\"id_token\":\"{hdr}.{pl}.sig\",\"access_token\":\"{access}\",\"refresh_token\":\"{refresh}\",\"account_id\":\"{acc_id}\"}}}}\n"
+        )
+    };
+
+    // 1. Seed legacy 3-profile Codex layout (no ~/.codex/auth.json yet, legacy dir with missing provider_key).
+    let codex_vault_root = home.join(".local/share/arch-blueprint/ai-profiles/codex");
+    let alice_dir = codex_vault_root.join("alice-gmail-com/personal");
+    let bob_dir = codex_vault_root.join("s-22222222");
+    let team_dir = codex_vault_root.join("s-33333333");
+    for d in [&alice_dir, &bob_dir, &team_dir] {
+        fs::create_dir_all(d).unwrap();
+    }
+    let alice_auth_v1 = make_codex_auth("alice@gmail.com", "acct-alice-pers", "plus", "acc_v1", "rt_v1");
+    let alice_auth_refreshed = make_codex_auth("alice@gmail.com", "acct-alice-pers", "plus", "acc_v2_refreshed", "rt_v2_rotated");
+    let bob_auth = make_codex_auth("bob@gmail.com", "acct-bob-pers", "prolite", "bob_tok", "bob_rt");
+    let team_auth = make_codex_auth("alice@gmail.com", "acct-alice-team", "team", "team_tok", "team_rt");
+    let carol_auth = make_codex_auth("carol@gmail.com", "acct-carol-new", "plus", "carol_tok", "carol_rt");
+
+    fs::write(alice_dir.join("auth.json"), &alice_auth_v1).unwrap();
+    fs::write(alice_dir.join("legacy-marker.txt"), "do-not-delete\n").unwrap();
+    fs::write(bob_dir.join("auth.json"), &bob_auth).unwrap();
+    fs::write(team_dir.join("auth.json"), &team_auth).unwrap();
+
+    fs::create_dir_all(home.join(".config/arch-blueprint")).unwrap();
+    fs::write(
+        home.join(".config/arch-blueprint/ai-profiles.json"),
+        r#"{
+  "version": 1,
+  "apps": {
+    "codex": {
+      "active_account": "alice-gmail-com",
+      "active_workspace": "personal",
+      "accounts": [
+        {
+          "id": "alice-gmail-com",
+          "name": "alice@gmail.com",
+          "workspaces": [
+            { "id": "personal", "name": "personal", "native": false },
+            { "id": "workspace-1", "name": "workspace 1", "native": false, "dir": "s-33333333", "provider_key": "acct-alice-team" }
+          ]
+        },
+        {
+          "id": "bob-gmail-com",
+          "name": "bob@gmail.com",
+          "workspaces": [
+            { "id": "personal", "name": "personal", "native": false, "dir": "s-22222222", "provider_key": "acct-bob-pers" }
+          ]
+        }
+      ]
+    },
+    "agy": {
+      "active_account": "alice-gmail-com",
+      "active_workspace": "personal",
+      "accounts": [
+        {
+          "id": "alice-gmail-com",
+          "name": "alice@gmail.com",
+          "workspaces": [
+            { "id": "personal", "name": "personal", "native": true }
+          ]
+        }
+      ]
+    }
+  }
+}
+"#,
+    )
+    .unwrap();
+
+    let test_path = format!("{}:{}:/usr/bin:/bin", wrap_bin.display(), real_bin.display());
+    let run = |bin: &str, args: &[&str]| {
+        Command::new(wrap_bin.join(bin))
+            .args(args)
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", home.join(".config"))
+            .env("XDG_DATA_HOME", home.join(".local/share"))
+            .env("PATH", &test_path)
+            .env_remove("CODEX_HOME")
+            .env_remove("CLAUDE_CONFIG_DIR")
+            .env_remove("QWEN_HOME")
+            .output()
+            .unwrap()
+    };
+
+    // 1a. First `codex` launch migrates active legacy vault -> ~/.codex/auth.json (0600, regular file, nlink=1)
+    //     without deleting old profile directories and backfills missing provider_key.
+    assert!(run("codex", &["--version"]).status.success());
+    let live_codex_auth = codex_real.join("auth.json");
+    assert_eq!(fs::read_to_string(&live_codex_auth).unwrap(), alice_auth_v1);
+    let meta = fs::symlink_metadata(&live_codex_auth).unwrap();
+    assert!(!meta.file_type().is_symlink());
+    assert_eq!(meta.nlink(), 1);
+    assert_eq!(meta.permissions().mode() & 0o777, 0o600);
+    assert!(alice_dir.join("legacy-marker.txt").exists(), "legacy profile data must never be deleted");
+    let reg = load_registry(&home).unwrap();
+    let (_, active_ws) = reg.active_profile(ManagedAiTool::Codex).unwrap();
+    assert_eq!(active_ws.provider_key.as_deref(), Some("acct-alice-pers"));
+
+    // 1b. Token refresh durability + daemon restart proof (only when daemon is running & auth changes).
+    // Spawn a dummy background sleep invoked via a symlink named `codex` so daemon.pid detection is live.
+    let sleep_codex = root.join("fake-codex-daemon/codex");
+    fs::create_dir_all(sleep_codex.parent().unwrap()).unwrap();
+    symlink("/bin/sleep", &sleep_codex).unwrap();
+    let mut dummy_daemon = Command::new(&sleep_codex).arg("30").spawn().unwrap();
+    fs::create_dir_all(codex_real.join("app-server-daemon")).unwrap();
+    fs::write(
+        codex_real.join("app-server-daemon/daemon.pid"),
+        format!("{{\"pid\":{}}}\n", dummy_daemon.id()),
+    )
+    .unwrap();
+
+    // Simulate Codex refreshing alice's access/refresh token in-place during a session.
+    fs::write(&live_codex_auth, &alice_auth_refreshed).unwrap();
+
+    // Fast path: plain `codex` with SAME active profile syncs refresh to vault with ZERO daemon restart!
+    assert!(run("codex", &["--version"]).status.success());
+    assert_eq!(fs::read_to_string(alice_dir.join("auth.json")).unwrap(), alice_auth_refreshed);
+    assert!(!daemon_log.exists(), "fast path must NOT restart daemon when auth did not switch");
+
+    // Switch to bob: must sync alice's refreshed token, install bob, AND restart running daemon once!
+    assert!(run("ai-profile", &["use", "codex", "bob@gmail.com", "personal"]).status.success());
+    assert_eq!(fs::read_to_string(&live_codex_auth).unwrap(), bob_auth);
+    assert_eq!(fs::read_to_string(alice_dir.join("auth.json")).unwrap(), alice_auth_refreshed);
+    let dlog = fs::read_to_string(&daemon_log).unwrap();
+    assert_eq!(dlog.lines().count(), 1, "daemon must restart once on actual switch: {dlog}");
+    assert!(dlog.contains("DAEMON:app-server daemon restart"));
+
+    // Switch to alice's Team workspace under same email: distinct provider_key keeps Personal & Team separate!
+    assert!(run("ai-profile", &["use", "codex", "alice@gmail.com", "workspace 1"]).status.success());
+    assert_eq!(fs::read_to_string(&live_codex_auth).unwrap(), team_auth);
+
+    // Switch back to alice/personal: must restore the REFRESHED token (not v1)!
+    assert!(run("ai-profile", &["use", "codex", "alice@gmail.com", "personal"]).status.success());
+    assert_eq!(fs::read_to_string(&live_codex_auth).unwrap(), alice_auth_refreshed);
+
+    let _ = dummy_daemon.kill();
+    let _ = dummy_daemon.wait();
+
+    // 1c. Credential-mixing guard: external manual login as Carol must NOT overwrite Alice's vault!
+    fs::write(&live_codex_auth, &carol_auth).unwrap();
+    assert!(run("codex", &["--version"]).status.success());
+    assert_eq!(
+        fs::read_to_string(alice_dir.join("auth.json")).unwrap(),
+        alice_auth_refreshed,
+        "external Carol login must NEVER overwrite Alice's vault"
+    );
+    let reg = load_registry(&home).unwrap();
+    let (carol_acc, _) = reg.active_profile(ManagedAiTool::Codex).unwrap();
+    assert_eq!(carol_acc.name, "carol@gmail.com");
+
+    // 1d. Shared Codex config/rules/history remained 100% untouched across all switches!
+    assert_eq!(fs::read_to_string(codex_real.join("config.toml")).unwrap(), "model = \"gpt-5.4\"\n");
+    assert_eq!(fs::read_to_string(codex_real.join("AGENTS.md")).unwrap(), "# Shared Agent Rules\n");
+    assert_eq!(fs::read_to_string(codex_real.join("history.jsonl")).unwrap(), "{\"prompt\":\"keep-me\"}\n");
+
+    // 1e. Dead `add another` crash recovery + live `add another` concurrency lock.
+    let mut dummy_live = Command::new("/bin/sleep").arg("30").spawn().unwrap();
+    {
+        let mut r = load_registry(&home).unwrap();
+        r.app_state_mut(ManagedAiTool::Codex).pending.push(
+            blueprint_domain::ai_profiles::PendingProfile {
+                dir: "__auth_login__".into(),
+                hint_account_id: None,
+                pid: Some(dummy_live.id()),
+                prev_account: Some("alice-gmail-com".into()),
+                prev_workspace: Some("personal".into()),
+            },
+        );
+        let body = blueprint_adapters::native::ai_profiles::serialize_registry_json(&r);
+        fs::write(home.join(".config/arch-blueprint/ai-profiles.json"), body).unwrap();
+    }
+    let blocked = run("ai-profile", &["use", "codex", "bob@gmail.com", "personal"]);
+    assert!(!blocked.status.success(), "must refuse switch while another add-another is alive");
+    assert!(String::from_utf8_lossy(&blocked.stderr).contains("masih berjalan"));
+
+    // Kill the fake login process and remove live auth.json to simulate SIGKILL mid-login -> auto-recovers alice!
+    let _ = dummy_live.kill();
+    let _ = dummy_live.wait();
+    fs::remove_file(&live_codex_auth).unwrap();
+    assert!(run("codex", &["--version"]).status.success());
+    assert_eq!(fs::read_to_string(&live_codex_auth).unwrap(), alice_auth_refreshed);
+
+    // 2. Claude Code Auth-Only Swap: preserves ~/.claude.json symlink & mcpServers, swaps ONLY
+    //    .credentials.json (0600, regular file, nlink=1) + `oauthAccount`.
+    fs::write(claude_real.join(".credentials.json"), "{\"claudeAiOauth\":{\"accessToken\":\"tok-a\"}}\n").unwrap();
+    fs::write(
+        tools_dir.join("claude.json"),
+        "{\n  \"mcpServers\": {\"shared-mcp\": {\"command\": \"echo\"}},\n  \"oauthAccount\": {\"emailAddress\": \"devA@acme.io\", \"organizationName\": \"Org A\", \"organizationUuid\": \"org-a\"},\n  \"userID\": \"u-shared\"\n}\n",
+    )
+    .unwrap();
+    assert!(run("claude", &["--version"]).status.success());
+
+    // Pre-populate second Claude account vault and switch between A and B.
+    let claude_b_dir = home.join(".local/share/arch-blueprint/ai-profiles/claude/devb-acme-io/org-b");
+    fs::create_dir_all(&claude_b_dir).unwrap();
+    fs::write(claude_b_dir.join(".credentials.json"), "{\"claudeAiOauth\":{\"accessToken\":\"tok-b\"}}\n").unwrap();
+    fs::write(
+        claude_b_dir.join("oauth_account.json"),
+        "{\"oauthAccount\":{\"emailAddress\":\"devB@acme.io\",\"organizationName\":\"Org B\",\"organizationUuid\":\"org-b\"}}\n",
+    )
+    .unwrap();
+    assert!(run("ai-profile", &["add", "claude", "devB@acme.io", "Org B"]).status.success());
+    assert!(run("ai-profile", &["use", "claude", "devB@acme.io", "Org B"]).status.success());
+
+    // Verify symlink preserved, shared mcpServers preserved, oauthAccount & .credentials.json swapped!
+    assert!(home.join(".claude.json").symlink_metadata().unwrap().file_type().is_symlink());
+    let claude_json_b = fs::read_to_string(tools_dir.join("claude.json")).unwrap();
+    assert!(claude_json_b.contains("\"shared-mcp\""));
+    assert!(claude_json_b.contains("\"u-shared\""));
+    assert!(claude_json_b.contains("\"devB@acme.io\""));
+    assert!(!claude_json_b.contains("\"devA@acme.io\""));
+    let creds_meta = fs::symlink_metadata(claude_real.join(".credentials.json")).unwrap();
+    assert!(!creds_meta.file_type().is_symlink());
+    assert_eq!(creds_meta.nlink(), 1);
+    assert_eq!(creds_meta.permissions().mode() & 0o777, 0o600);
+    assert!(fs::read_to_string(claude_real.join(".credentials.json")).unwrap().contains("tok-b"));
+
+    // Switch back to Account A and confirm A's credentials + shared mcpServers are both intact.
+    assert!(run("ai-profile", &["use", "claude", "devA@acme.io", "Org A"]).status.success());
+    let claude_json_a = fs::read_to_string(tools_dir.join("claude.json")).unwrap();
+    assert!(claude_json_a.contains("\"shared-mcp\""));
+    assert!(claude_json_a.contains("\"devA@acme.io\""));
+    assert!(fs::read_to_string(claude_real.join(".credentials.json")).unwrap().contains("tok-a"));
+
+    // 3. Agy Auth-Only Swap: migrates legacy `native: true` entry & swaps ONLY antigravity-oauth-token.
+    let agy_tok_a = "{\"auth_method\":\"oauth\",\"id_token_email\":\"alice@gmail.com\",\"token\":\"agy-a\"}\n";
+    let agy_tok_b = "{\"auth_method\":\"oauth\",\"id_token_email\":\"bob@gmail.com\",\"token\":\"agy-b\"}\n";
+    fs::write(gemini_real.join("antigravity-cli/antigravity-oauth-token"), agy_tok_a).unwrap();
+    assert!(run("agy", &["--version"]).status.success());
+    let agy_b_dir = home.join(".local/share/arch-blueprint/ai-profiles/agy/bob-gmail-com/personal");
+    fs::create_dir_all(&agy_b_dir).unwrap();
+    fs::write(agy_b_dir.join("antigravity-oauth-token"), agy_tok_b).unwrap();
+    assert!(run("ai-profile", &["add", "agy", "bob@gmail.com", "personal"]).status.success());
+    assert!(run("ai-profile", &["use", "agy", "bob@gmail.com", "personal"]).status.success());
+    assert_eq!(
+        fs::read_to_string(gemini_real.join("antigravity-cli/antigravity-oauth-token")).unwrap(),
+        agy_tok_b
+    );
+    assert_eq!(
+        fs::read_to_string(gemini_real.join("antigravity-cli/settings.json")).unwrap(),
+        "{\"theme\":\"dark\"}\n"
+    );
+    assert!(run("ai-profile", &["use", "agy", "alice@gmail.com", "personal"]).status.success());
+    assert_eq!(
+        fs::read_to_string(gemini_real.join("antigravity-cli/antigravity-oauth-token")).unwrap(),
+        agy_tok_a
+    );
+
+    // 4. Qwen Auth-Only Swap: swaps ONLY subscription_credentials.json as regular 0600 file (O_NOFOLLOW safe).
+    let qwen_a = "{\"baseUrl\":\"https://auth.qwen.ai\",\"revision\":\"rev-a\",\"tokens\":{\"access_token\":\"qa\"}}\n";
+    let qwen_b = "{\"baseUrl\":\"https://auth.qwen.ai\",\"revision\":\"rev-b\",\"tokens\":{\"access_token\":\"qb\"}}\n";
+    fs::write(qwen_real.join("subscription_credentials.json"), qwen_a).unwrap();
+    assert!(run("qwen", &["--version"]).status.success());
+    let qwen_b_dir = home.join(".local/share/arch-blueprint/ai-profiles/qwen/qwen-b/personal");
+    fs::create_dir_all(&qwen_b_dir).unwrap();
+    fs::write(qwen_b_dir.join("subscription_credentials.json"), qwen_b).unwrap();
+    assert!(run("ai-profile", &["add", "qwen", "Qwen B", "personal"]).status.success());
+    assert!(run("ai-profile", &["use", "qwen", "Qwen B", "personal"]).status.success());
+    let qmeta = fs::symlink_metadata(qwen_real.join("subscription_credentials.json")).unwrap();
+    assert!(!qmeta.file_type().is_symlink());
+    assert_eq!(qmeta.nlink(), 1);
+    assert_eq!(qmeta.permissions().mode() & 0o777, 0o600);
+    assert_eq!(fs::read_to_string(qwen_real.join("subscription_credentials.json")).unwrap(), qwen_b);
+    assert_eq!(fs::read_to_string(qwen_real.join("settings.json")).unwrap(), "{\"ui\":\"compact\"}\n");
 
     let _ = fs::remove_dir_all(&root);
 }
