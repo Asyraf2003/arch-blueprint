@@ -1,8 +1,8 @@
 # Arch Blueprint
 
-**A Rust toolkit for my Arch Linux workstation.**
+**A Rust CLI and background services for Arch Linux on Wayland.**
 
-I built Blueprint to keep the decisions behind my ASUS Zenbook setup in Git. One binary runs the commands and background services I use every day. The [host configuration](desired/host/zenbook/) records how the desktop, hardware and services fit together. Arch still manages packages through pacman and services through systemd.
+I built Blueprint to run my ASUS Zenbook and keep its [configuration](desired/host/zenbook/) in Git. A single Rust binary starts my labwc session, selects Wi-Fi networks and routes audio. I use pacman for packages and systemd for services.
 
 [Try the CLI](#try-the-cli-without-installing) · [Trace a Wi-Fi decision](#how-blueprint-chooses-wi-fi) · [Explore the code](#inside-the-workspace) · [Open goals](CURRENT_STATE.md)
 
@@ -13,6 +13,7 @@ I built Blueprint to keep the decisions behind my ASUS Zenbook setup in Git. One
 | Choose a trusted Wi-Fi access point using signal strength, frequency band and repeated scans | [Wi-Fi selection](crates/adapters/src/native/wifi_smart.rs) |
 | Identify speakers, headphones and microphones and route calls separately from media playback | [Audio routing](crates/domain/src/media.rs) |
 | Start the Wayland session and read shortcuts from the labwc configuration | [Session code](crates/adapters/src/native/daemons.rs) · [Desktop configuration](desired/host/zenbook/wayland/labwc/) |
+| Play video wallpapers with mpvpaper on Wayland | [Wallpaper controls](crates/adapters/src/native/display.rs) · [Session shutdown](desired/host/zenbook/wayland/labwc/shutdown) |
 | Collect errors from Blueprint and the system journal in a daily log | [Logging](crates/adapters/src/native/logging.rs) |
 
 ## Try the CLI without installing
@@ -67,5 +68,7 @@ cargo test --workspace
 > The configuration targets one Zenbook. Review the hardware settings, paths and user services before applying anything. Test reconstruction in an isolated VM and supply your own credentials, keys and backups separately.
 
 `blueprint install` copies the executable to `~/.local/bin/blueprint` and creates or replaces managed command links and can replace helper scripts in your home directory. Review the [installation targets](crates/cli/src/cutover.rs) first. After installation, `blueprint verify-cutover` checks the binary and links. A full rebuild also requires verifying the desktop, services and restored data on the target machine.
+
+Use English for issue, pull request and commit titles. Keep account identifiers, private repository links, recovery records and machine-specific secrets out of public examples and logs.
 
 [Workspace map](docs/BLUEPRINT.md) · [Maintenance rules](docs/MAINTENANCE.md) · [Design principles](PROJECT_DOCTRINE.md) · [AGPL-3.0 license](LICENSE)
