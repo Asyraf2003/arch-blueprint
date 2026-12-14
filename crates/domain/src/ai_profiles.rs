@@ -85,6 +85,12 @@ impl ManagedAiTool {
         )
     }
 
+    /// Returns true for CLIs verified to operate cleanly via Auth-Only Swap inside a single
+    /// shared native working environment (config, history, sessions, skills, MCPs all shared).
+    pub fn uses_auth_only_swap(self) -> bool {
+        !self.is_desktop()
+    }
+
     pub fn lifecycle_scope(self) -> Option<&'static str> {
         match self {
             Self::Gpt => Some("chatgpt"),
@@ -139,6 +145,10 @@ pub struct PendingProfile {
     pub dir: String,
     pub hint_account_id: Option<String>,
     pub pid: Option<u32>,
+    /// For CLI Auth-Only Swap `add another`, records the previously active `(account, workspace)`
+    /// so exiting without signing in (or recovering after a crash) restores it automatically.
+    pub prev_account: Option<String>,
+    pub prev_workspace: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -310,6 +320,55 @@ impl AiProfileRegistry {
         true
     }
 
+    /// Finds the exact `(account_id, workspace_id)` matching a detected identity without ever
+    /// misattributing credentials across accounts or workspaces.
+    pub fn find_workspace_for_identity(
+        &self,
+        tool: ManagedAiTool,
+        identity: &DetectedIdentity,
+    ) -> Option<(String, String)> {
+        let state = self.app_state(tool)?;
+
+        // 1. Exact upstream provider_key match (unambiguous across personal & team workspaces).
+        if let Some(ref key) = identity.provider_key {
+            for acc in &state.accounts {
+                if let Some(ws) = acc
+                    .workspaces
+                    .iter()
+                    .find(|w| w.provider_key.as_deref() == Some(key.as_str()))
+                {
+                    return Some((acc.id.clone(), ws.id.clone()));
+                }
+            }
+        }
+
+        // 2. Legacy backfill match: only match a workspace that has NO conflicting provider_key
+        //    under the same account email/name.
+        let acc = state
+            .accounts
+            .iter()
+            .find(|a| a.name.eq_ignore_ascii_case(&identity.account_name))?;
+
+        if let Some(ref ws_name) = identity.workspace_name {
+            if let Some(ws) = acc.workspaces.iter().find(|w| {
+                w.provider_key.is_none()
+                    && (w.name.eq_ignore_ascii_case(ws_name) || w.id.eq_ignore_ascii_case(ws_name))
+            }) {
+                return Some((acc.id.clone(), ws.id.clone()));
+            }
+        } else {
+            let unkeyed: Vec<&WorkspaceEntry> = acc
+                .workspaces
+                .iter()
+                .filter(|w| w.provider_key.is_none())
+                .collect();
+            if unkeyed.len() == 1 {
+                return Some((acc.id.clone(), unkeyed[0].id.clone()));
+            }
+        }
+        None
+    }
+
     /// Registers a freshly logged-in staging profile directory using its auto-detected account
     /// and workspace identity (zero manual user typing required).
     pub fn register_detected_profile(
@@ -375,12 +434,16 @@ impl AiProfileRegistry {
         }
 
         if let Some(ref key) = identity.provider_key {
-            if let Some(existing_ws) = acc
-                .workspaces
-                .iter_mut()
-                .find(|w| !w.native && w.provider_key.as_deref() == Some(key.as_str()))
-            {
-                existing_ws.dir = Some(dir);
+            if let Some(existing_ws) = acc.workspaces.iter_mut().find(|w| {
+                (tool.uses_auth_only_swap() || !w.native)
+                    && w.provider_key.as_deref() == Some(key.as_str())
+            }) {
+                if existing_ws.dir.is_none() || !tool.uses_auth_only_swap() {
+                    existing_ws.dir = Some(dir);
+                }
+                if tool.uses_auth_only_swap() {
+                    existing_ws.native = false;
+                }
                 if let Some(ref ws_name) = identity.workspace_name {
                     if let Ok(clean) = validate_display_name(ws_name) {
                         existing_ws.name = clean;
@@ -768,13 +831,22 @@ pub fn decode_jwt_payload_str(jwt: &str) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
+/// Non-reversible 64-bit FNV-1a hex fingerprint used to distinguish opaque credentials
+/// (such as multiple OpenAI API keys) without storing any secret bytes in `ai-profiles.json`.
+pub fn fnv1a_64_hex(bytes: &[u8]) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for &b in bytes {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{hash:016x}")
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchIsolation {
     pub prepend_args: Vec<String>,
     pub env: Vec<(String, String)>,
     pub required_dirs: Vec<PathBuf>,
-    pub agy_symlink_rel: Option<String>,
-    pub antigravity_xdg_config: Option<PathBuf>,
 }
 
 fn has_flag(args: &[String], flag: &str) -> bool {
@@ -782,7 +854,14 @@ fn has_flag(args: &[String], flag: &str) -> bool {
     args.iter().any(|a| a == flag || a.starts_with(&prefix))
 }
 
-/// Computes exact per-tool isolation arguments and environment variables for a selected profile.
+/// Computes exact per-tool launch arguments and environment variables for a selected profile.
+///
+/// Architectural principle: **Shared by default, isolated only when required.**
+/// - CLIs (`codex`, `claude`, `agy`, `qwen`) use Auth-Only Swap inside their single shared native
+///   working directory, so no home-directory override flags/env vars are emitted.
+/// - Desktop apps (`gpt`, `claude-desktop`, `antigravity`, `traycer`) isolate only the minimal
+///   Electron/runtime account-bound paths required by their native single-instance/cookie stores,
+///   while adapters symlink non-account-bound config/skills/MCPs back to the shared native paths.
 pub fn build_isolation_spec(
     tool: ManagedAiTool,
     profile_dir: &Path,
@@ -801,55 +880,38 @@ pub fn build_isolation_spec_for_slot(
     tool: ManagedAiTool,
     profile_dir: &Path,
     native: bool,
-    slot_name: &str,
+    _slot_name: &str,
     forwarded_args: &[String],
 ) -> LaunchIsolation {
     let mut env = vec![(PROFILE_APPLIED_ENV.to_string(), "1".to_string())];
+
+    // CLIs run in their single shared native working directory; only auth files are swapped.
+    if tool.uses_auth_only_swap() {
+        if tool == ManagedAiTool::Agy {
+            env.push((
+                "AGY_CLI_FORCE_FILE_TOKEN_STORAGE".to_string(),
+                "1".to_string(),
+            ));
+        }
+        return LaunchIsolation {
+            prepend_args: Vec::new(),
+            env,
+            required_dirs: Vec::new(),
+        };
+    }
+
     if native {
         return LaunchIsolation {
             prepend_args: Vec::new(),
             env,
             required_dirs: Vec::new(),
-            agy_symlink_rel: None,
-            antigravity_xdg_config: None,
         };
     }
 
     let mut prepend_args = Vec::new();
     let mut required_dirs = vec![profile_dir.to_path_buf()];
-    let mut agy_symlink_rel = None;
-    let mut antigravity_xdg_config = None;
 
     match tool {
-        ManagedAiTool::Codex => {
-            env.push((
-                "CODEX_HOME".to_string(),
-                profile_dir.to_string_lossy().into_owned(),
-            ));
-        }
-        ManagedAiTool::Claude => {
-            env.push((
-                "CLAUDE_CONFIG_DIR".to_string(),
-                profile_dir.to_string_lossy().into_owned(),
-            ));
-        }
-        ManagedAiTool::Agy => {
-            let rel = format!(".bp-profiles/{slot_name}");
-            env.push((
-                "AGY_CLI_FORCE_FILE_TOKEN_STORAGE".to_string(),
-                "1".to_string(),
-            ));
-            if !has_flag(forwarded_args, "--app_data_dir") {
-                prepend_args.push(format!("--app_data_dir={rel}"));
-            }
-            agy_symlink_rel = Some(rel);
-        }
-        ManagedAiTool::Qwen => {
-            env.push((
-                "QWEN_HOME".to_string(),
-                profile_dir.to_string_lossy().into_owned(),
-            ));
-        }
         ManagedAiTool::Gpt => {
             let user_data = profile_dir.join("user-data");
             let codex_home = profile_dir.join("codex-home");
@@ -881,8 +943,10 @@ pub fn build_isolation_spec_for_slot(
         ManagedAiTool::Antigravity => {
             let user_data = profile_dir.join("user-data");
             let xdg_cfg = profile_dir.join("xdg-config");
+            let gemini_dir = profile_dir.join("gemini-dir");
             required_dirs.push(user_data.clone());
             required_dirs.push(xdg_cfg.clone());
+            required_dirs.push(gemini_dir.clone());
             if !has_flag(forwarded_args, "--user-data-dir") {
                 prepend_args.push(format!("--user-data-dir={}", user_data.display()));
             }
@@ -891,10 +955,13 @@ pub fn build_isolation_spec_for_slot(
                 xdg_cfg.to_string_lossy().into_owned(),
             ));
             env.push((
+                "ANTIGRAVITY_GEMINI_DIR".to_string(),
+                gemini_dir.to_string_lossy().into_owned(),
+            ));
+            env.push((
                 "AGY_CLI_FORCE_FILE_TOKEN_STORAGE".to_string(),
                 "1".to_string(),
             ));
-            antigravity_xdg_config = Some(xdg_cfg);
         }
         ManagedAiTool::Traycer => {
             let user_data = profile_dir.join("user-data");
@@ -903,14 +970,16 @@ pub fn build_isolation_spec_for_slot(
                 prepend_args.push(format!("--user-data-dir={}", user_data.display()));
             }
         }
+        ManagedAiTool::Codex
+        | ManagedAiTool::Claude
+        | ManagedAiTool::Agy
+        | ManagedAiTool::Qwen => unreachable!("handled by uses_auth_only_swap"),
     }
 
     LaunchIsolation {
         prepend_args,
         env,
         required_dirs,
-        agy_symlink_rel,
-        antigravity_xdg_config,
     }
 }
 
