@@ -18,7 +18,7 @@ use blueprint_ports::{AiPort, CommandRunner, FileSystem};
 
 use super::posix::{
     expand_tilde_path, run_terminal_menu, spawn_detached, spawn_scoped_detached,
-    stable_blueprint_exe,
+    spawn_scoped_detached_env, stable_blueprint_exe,
 };
 
 pub struct NativeAiSystem<R: CommandRunner, F: FileSystem> {
@@ -76,6 +76,18 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
     }
 
     fn spawn_scoped(scope: &str, cmd: &[String]) -> DomainResult<i32> {
+        if let Some(first) = cmd.first() {
+            if let Some(tool) = blueprint_domain::ai_profiles::ManagedAiTool::from_desktop_executable(first) {
+                let (profiled_cmd, extra_env) =
+                    super::ai_profiles::apply_active_desktop_profile(tool, cmd)?;
+                let env_refs: Vec<(&str, &str)> = extra_env
+                    .iter()
+                    .map(|(k, v)| (k.as_str(), v.as_str()))
+                    .collect();
+                spawn_scoped_detached_env(scope, &profiled_cmd, &env_refs)?;
+                return Ok(0);
+            }
+        }
         spawn_scoped_detached(scope, cmd)?;
         Ok(0)
     }
@@ -500,49 +512,29 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
     fn resolve_ai_app(&self, app: AiApp) -> Option<Vec<String>> {
         let home = self.fs.home_dir()?;
         match app {
-            AiApp::Claude => Self::which("claude-desktop")
-                .or_else(|| {
-                    let fallback = PathBuf::from("/usr/bin/claude-desktop");
-                    Self::is_executable(&fallback).then_some(fallback)
-                })
-                .map(|p| vec![p.display().to_string()]),
-            AiApp::Antigravity => {
-                for candidate in [
-                    home.join(".local/opt/antigravity/Antigravity"),
-                    home.join("apps/Antigravity/Antigravity"),
-                ] {
-                    if Self::is_executable(&candidate) {
-                        return Some(vec![candidate.display().to_string()]);
-                    }
-                }
-                Self::which("Antigravity")
-                    .or_else(|| Self::which("antigravity"))
-                    .or_else(|| {
-                        [
-                            PathBuf::from("/usr/bin/antigravity"),
-                            PathBuf::from("/opt/Antigravity/antigravity"),
-                        ]
-                        .into_iter()
-                        .find(|p| Self::is_executable(p))
-                    })
-                    .map(|p| vec![p.display().to_string()])
-            }
-            AiApp::Traycer => {
-                let candidate = home.join("projects/ai/traycer/Traycer.AppImage");
-                if Self::is_executable(&candidate) {
-                    Some(vec![candidate.display().to_string()])
-                } else {
-                    None
-                }
-            }
-            AiApp::Gpt => {
-                if Self::is_executable(Path::new("/usr/bin/chatgpt")) {
-                    let exe = stable_blueprint_exe().display().to_string();
-                    Some(vec![exe, "secure-launch".to_string(), "chatgpt".to_string()])
-                } else {
-                    None
-                }
-            }
+            AiApp::Claude => super::ai_profiles::resolve_real_tool_binary(
+                blueprint_domain::ai_profiles::ManagedAiTool::ClaudeDesktop,
+                &home,
+            )
+            .map(|p| vec![p.display().to_string()]),
+            AiApp::Antigravity => super::ai_profiles::resolve_real_tool_binary(
+                blueprint_domain::ai_profiles::ManagedAiTool::Antigravity,
+                &home,
+            )
+            .map(|p| vec![p.display().to_string()]),
+            AiApp::Traycer => super::ai_profiles::resolve_real_tool_binary(
+                blueprint_domain::ai_profiles::ManagedAiTool::Traycer,
+                &home,
+            )
+            .map(|p| vec![p.display().to_string()]),
+            AiApp::Gpt => super::ai_profiles::resolve_real_tool_binary(
+                blueprint_domain::ai_profiles::ManagedAiTool::Gpt,
+                &home,
+            )
+            .map(|_| {
+                let exe = stable_blueprint_exe().display().to_string();
+                vec![exe, "secure-launch".to_string(), "chatgpt".to_string()]
+            }),
         }
     }
 
@@ -571,7 +563,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                     .map_err(|e| DomainError::Io(format!("failed to launch {}: {e}", app.name())))?;
             }
             AiApp::Claude | AiApp::Antigravity | AiApp::Traycer => {
-                spawn_scoped_detached(app.scope(), &cmd)
+                Self::spawn_scoped(app.scope(), &cmd)
                     .map_err(|e| DomainError::Io(format!("failed to launch {}: {e}", app.name())))?;
             }
         }
@@ -745,7 +737,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 let mut full = Vec::with_capacity(args.len() - 1);
                 full.push(prog);
                 full.extend(rest.iter().cloned());
-                spawn_scoped_detached(scope, &full).map_err(|e| {
+                Self::spawn_scoped(scope, &full).map_err(|e| {
                     self.notify("Shortcut gagal", Some("Cek ~/.os-logs/today.log"));
                     DomainError::Io(format!("shortcut _exec `{}` failed: {e}", args[1]))
                 })?;
@@ -1281,8 +1273,9 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         let sub = args.first().map(String::as_str).unwrap_or("status");
         match sub {
             "-h" | "--help" | "help" => Ok(
-                "ai [status | auto | mic|speaker|audio [on|off|auto|status] | kamera|bingkai|mata [on|off] | dikte]\n\
+                "ai [status | auto | profile | mic|speaker|audio [on|off|auto|status] | kamera|bingkai|mata [on|off] | dikte]\n\
                  Kontrol terpadu AI lokal Zenbook (100% Rust):\n\
+                   ai profile [status|list|add|use|rename|rm]       Kelola akun & workspace AI (atau `<app> -user`)\n\
                    ai mic [on|off|auto|preset <natural|strong|raw>]  ANC mic sendiri (otomatis saat call)\n\
                    ai speaker [on|off|auto]                         ANC suara lawan bicara (manual)\n\
                    ai audio [on|off|auto]                           Gabungan ANC mic + suara lawan\n\
@@ -1293,6 +1286,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                  Monitor real-time: media watch | media status.\n"
                     .into(),
             ),
+            "profile" | "user" => super::ai_profiles::run_ai_profile_command(&args[1..]),
             "status" => {
                 let mode = self.read_pc_mode().map(|m| m.as_str()).unwrap_or("unknown");
                 let media_st = super::media::format_media_status().unwrap_or_default();
@@ -1316,7 +1310,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             "kamera" => super::camera::run_camera(&args[1..]),
             "mata" | "bingkai" => super::camera::run_camera(args),
             other => Err(DomainError::InvalidArgument(format!(
-                "ai: fitur tidak dikenal `{other}` (gunakan status|auto|mic|speaker|audio|dikte|kamera|mata|bingkai)"
+                "ai: fitur tidak dikenal `{other}` (gunakan status|auto|profile|mic|speaker|audio|dikte|kamera|mata|bingkai)"
             ))),
         }
     }
@@ -1542,5 +1536,13 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
 
     fn run_camera(&self, args: &[String]) -> DomainResult<String> {
         super::camera::run_camera(args)
+    }
+
+    fn run_ai_tool(&self, command: &str, args: &[String]) -> DomainResult<i32> {
+        super::ai_profiles::run_ai_tool_command(command, args)
+    }
+
+    fn run_ai_profile(&self, args: &[String]) -> DomainResult<String> {
+        super::ai_profiles::run_ai_profile_command(args)
     }
 }
