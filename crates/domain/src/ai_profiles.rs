@@ -120,6 +120,11 @@ pub struct WorkspaceEntry {
     pub id: String,
     pub name: String,
     pub native: bool,
+    /// Optional stable relative directory under `ai-profiles/<tool>/` (e.g. `s-<hex8>`).
+    /// Keeps active profile directories immovable even while apps/daemons are running.
+    pub dir: Option<String>,
+    /// Optional upstream workspace/org/account identifier used to deduplicate re-logins.
+    pub provider_key: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -129,11 +134,26 @@ pub struct AccountEntry {
     pub workspaces: Vec<WorkspaceEntry>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingProfile {
+    pub dir: String,
+    pub hint_account_id: Option<String>,
+    pub pid: Option<u32>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AppProfileState {
     pub active_account: Option<String>,
     pub active_workspace: Option<String>,
     pub accounts: Vec<AccountEntry>,
+    pub pending: Vec<PendingProfile>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DetectedIdentity {
+    pub account_name: String,
+    pub workspace_name: Option<String>,
+    pub provider_key: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -222,28 +242,228 @@ impl AiProfileRegistry {
         self.apps.entry(tool.id().to_string()).or_default()
     }
 
-    /// Seeds `default` -> `personal` (`native: true`) only when the app has no accounts yet
-    /// and pre-existing native state is present on disk, preserving existing logins safely.
-    pub fn ensure_native_default(&mut self, tool: ManagedAiTool, has_native_state: bool) -> bool {
-        if !has_native_state {
+    /// Seeds a native profile entry only when pre-existing signed-in state is detected on disk,
+    /// using the real detected account/workspace identity when available.
+    pub fn ensure_native_default(
+        &mut self,
+        tool: ManagedAiTool,
+        native_identity: Option<DetectedIdentity>,
+    ) -> bool {
+        let Some(identity) = native_identity else {
             return false;
-        }
+        };
         let state = self.app_state_mut(tool);
-        if !state.accounts.is_empty() {
+        if state
+            .accounts
+            .iter()
+            .any(|a| a.workspaces.iter().any(|w| w.native))
+        {
             return false;
         }
-        state.accounts.push(AccountEntry {
-            id: DEFAULT_ACCOUNT_NAME.to_string(),
-            name: DEFAULT_ACCOUNT_NAME.to_string(),
-            workspaces: vec![WorkspaceEntry {
-                id: DEFAULT_WORKSPACE_NAME.to_string(),
-                name: DEFAULT_WORKSPACE_NAME.to_string(),
+        let acc_name = validate_display_name(&identity.account_name)
+            .unwrap_or_else(|_| DEFAULT_ACCOUNT_NAME.to_string());
+        let ws_name = identity
+            .workspace_name
+            .as_deref()
+            .and_then(|s| validate_display_name(s).ok())
+            .unwrap_or_else(|| DEFAULT_WORKSPACE_NAME.to_string());
+
+        if let Some(acc) = state
+            .accounts
+            .iter_mut()
+            .find(|a| a.name.eq_ignore_ascii_case(&acc_name))
+        {
+            let existing_ws_ids: Vec<&str> = acc.workspaces.iter().map(|w| w.id.as_str()).collect();
+            let ws_id = unique_slug(&slugify_segment(&ws_name), &existing_ws_ids);
+            acc.workspaces.push(WorkspaceEntry {
+                id: ws_id.clone(),
+                name: ws_name,
                 native: true,
+                dir: None,
+                provider_key: identity.provider_key,
+            });
+            if state.active_account.is_none() {
+                state.active_account = Some(acc.id.clone());
+                state.active_workspace = Some(ws_id);
+            }
+            return true;
+        }
+
+        let existing_ids: Vec<&str> = state.accounts.iter().map(|a| a.id.as_str()).collect();
+        let acc_id = unique_slug(&slugify_segment(&acc_name), &existing_ids);
+        let ws_id = slugify_segment(&ws_name);
+        state.accounts.push(AccountEntry {
+            id: acc_id.clone(),
+            name: acc_name,
+            workspaces: vec![WorkspaceEntry {
+                id: ws_id.clone(),
+                name: ws_name,
+                native: true,
+                dir: None,
+                provider_key: identity.provider_key,
             }],
         });
-        state.active_account = Some(DEFAULT_ACCOUNT_NAME.to_string());
-        state.active_workspace = Some(DEFAULT_WORKSPACE_NAME.to_string());
+        if state.active_account.is_none() {
+            state.active_account = Some(acc_id);
+            state.active_workspace = Some(ws_id);
+        }
         true
+    }
+
+    /// Registers a freshly logged-in staging profile directory using its auto-detected account
+    /// and workspace identity (zero manual user typing required).
+    pub fn register_detected_profile(
+        &mut self,
+        tool: ManagedAiTool,
+        dir: String,
+        identity: DetectedIdentity,
+        hint_account_id: Option<&str>,
+        set_as_active: bool,
+    ) -> DomainResult<(String, String)> {
+        let state = self.app_state_mut(tool);
+
+        // Locate existing account by detected name, matching provider_key, or hint_account_id
+        // when the detected account name is generic.
+        let clean_acc_name = validate_display_name(&identity.account_name)?;
+        let is_generic_name = clean_acc_name.to_ascii_lowercase().starts_with("account ");
+
+        let acc_idx = state
+            .accounts
+            .iter()
+            .position(|a| a.name.eq_ignore_ascii_case(&clean_acc_name))
+            .or_else(|| {
+                if is_generic_name {
+                    hint_account_id
+                        .and_then(|hid| state.accounts.iter().position(|a| a.id == hid))
+                } else {
+                    None
+                }
+            });
+
+        let acc_idx = match acc_idx {
+            Some(idx) => idx,
+            None => {
+                let existing_ids: Vec<&str> =
+                    state.accounts.iter().map(|a| a.id.as_str()).collect();
+                let acc_id = unique_slug(&slugify_segment(&clean_acc_name), &existing_ids);
+                state.accounts.push(AccountEntry {
+                    id: acc_id,
+                    name: clean_acc_name,
+                    workspaces: Vec::new(),
+                });
+                state.accounts.len() - 1
+            }
+        };
+
+        let acc = &mut state.accounts[acc_idx];
+
+        // Deduplicate if this exact staging directory or upstream provider_key is already registered.
+        if let Some(existing_ws) = acc
+            .workspaces
+            .iter_mut()
+            .find(|w| w.dir.as_deref() == Some(dir.as_str()))
+        {
+            if let Some(ref key) = identity.provider_key {
+                existing_ws.provider_key = Some(key.clone());
+            }
+            let pair = (acc.id.clone(), existing_ws.id.clone());
+            if set_as_active {
+                state.active_account = Some(pair.0.clone());
+                state.active_workspace = Some(pair.1.clone());
+            }
+            return Ok(pair);
+        }
+
+        if let Some(ref key) = identity.provider_key {
+            if let Some(existing_ws) = acc
+                .workspaces
+                .iter_mut()
+                .find(|w| !w.native && w.provider_key.as_deref() == Some(key.as_str()))
+            {
+                existing_ws.dir = Some(dir);
+                if let Some(ref ws_name) = identity.workspace_name {
+                    if let Ok(clean) = validate_display_name(ws_name) {
+                        existing_ws.name = clean;
+                    }
+                }
+                let pair = (acc.id.clone(), existing_ws.id.clone());
+                if set_as_active {
+                    state.active_account = Some(pair.0.clone());
+                    state.active_workspace = Some(pair.1.clone());
+                }
+                return Ok(pair);
+            }
+        }
+
+        // Choose a clean, unique workspace display name.
+        let desired_ws_name = match identity
+            .workspace_name
+            .as_deref()
+            .and_then(|s| validate_display_name(s).ok())
+        {
+            Some(name)
+                if !acc
+                    .workspaces
+                    .iter()
+                    .any(|w| w.name.eq_ignore_ascii_case(&name)) =>
+            {
+                name
+            }
+            _ => {
+                if !acc
+                    .workspaces
+                    .iter()
+                    .any(|w| w.name.eq_ignore_ascii_case(DEFAULT_WORKSPACE_NAME))
+                {
+                    DEFAULT_WORKSPACE_NAME.to_string()
+                } else {
+                    let mut n = 1usize;
+                    loop {
+                        let cand = format!("workspace {n}");
+                        if !acc
+                            .workspaces
+                            .iter()
+                            .any(|w| w.name.eq_ignore_ascii_case(&cand))
+                        {
+                            break cand;
+                        }
+                        n += 1;
+                    }
+                }
+            }
+        };
+
+        let existing_ws_ids: Vec<&str> = acc.workspaces.iter().map(|w| w.id.as_str()).collect();
+        let ws_id = unique_slug(&slugify_segment(&desired_ws_name), &existing_ws_ids);
+        acc.workspaces.push(WorkspaceEntry {
+            id: ws_id.clone(),
+            name: desired_ws_name,
+            native: false,
+            dir: Some(dir),
+            provider_key: identity.provider_key,
+        });
+        let pair = (acc.id.clone(), ws_id);
+        if set_as_active {
+            state.active_account = Some(pair.0.clone());
+            state.active_workspace = Some(pair.1.clone());
+        }
+        Ok(pair)
+    }
+
+    /// Generates the next unused generic fallback account name (`account 1`, `account 2`, ...).
+    pub fn next_fallback_account_name(&self, tool: ManagedAiTool) -> String {
+        let accounts = self
+            .app_state(tool)
+            .map(|s| s.accounts.as_slice())
+            .unwrap_or(&[]);
+        let mut n = 1usize;
+        loop {
+            let cand = format!("account {n}");
+            if !accounts.iter().any(|a| a.name.eq_ignore_ascii_case(&cand)) {
+                return cand;
+            }
+            n += 1;
+        }
     }
 
     /// Adds an account with an initial `personal` workspace (or returns an existing match).
@@ -267,6 +487,8 @@ impl AiProfileRegistry {
                 id: DEFAULT_WORKSPACE_NAME.to_string(),
                 name: DEFAULT_WORKSPACE_NAME.to_string(),
                 native: false,
+                dir: None,
+                provider_key: None,
             }],
         });
         Ok(id)
@@ -306,6 +528,8 @@ impl AiProfileRegistry {
             id: ws_id.clone(),
             name: ws_name,
             native: false,
+            dir: None,
+            provider_key: None,
         });
         Ok((acc.id.clone(), ws_id))
     }
@@ -489,6 +713,61 @@ pub fn profile_data_dir(
         .join(workspace_id)
 }
 
+/// Resolves the actual on-disk directory for a workspace entry (respecting stable `dir` slots).
+pub fn profile_data_dir_for_workspace(
+    data_home: &Path,
+    tool: ManagedAiTool,
+    account_id: &str,
+    ws: &WorkspaceEntry,
+) -> PathBuf {
+    if let Some(rel) = &ws.dir {
+        data_home
+            .join("arch-blueprint")
+            .join("ai-profiles")
+            .join(tool.id())
+            .join(rel)
+    } else {
+        profile_data_dir(data_home, tool, account_id, &ws.id)
+    }
+}
+
+/// Pure-Rust RFC 4648 base64url decoder (with or without `=` padding) for JWT payload inspection.
+pub fn base64url_decode(input: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(input.len() * 3 / 4);
+    let mut buf: u32 = 0;
+    let mut bits: u8 = 0;
+    for b in input.bytes() {
+        let val = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'-' | b'+' => 62,
+            b'_' | b'/' => 63,
+            b'=' => continue,
+            b' ' | b'\n' | b'\r' | b'\t' => continue,
+            _ => return None,
+        };
+        buf = (buf << 6) | (val as u32);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buf >> bits) & 0xFF) as u8);
+        }
+    }
+    Some(out)
+}
+
+/// Decodes the UTF-8 JSON payload segment of a `header.payload.signature` JWT without touching
+/// or logging any secret signature bytes.
+pub fn decode_jwt_payload_str(jwt: &str) -> Option<String> {
+    let mut parts = jwt.split('.');
+    let _header = parts.next()?;
+    let payload_b64 = parts.next()?;
+    let _sig = parts.next()?;
+    let bytes = base64url_decode(payload_b64)?;
+    String::from_utf8(bytes).ok()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchIsolation {
     pub prepend_args: Vec<String>,
@@ -510,6 +789,19 @@ pub fn build_isolation_spec(
     native: bool,
     account_id: &str,
     workspace_id: &str,
+    forwarded_args: &[String],
+) -> LaunchIsolation {
+    let slot_name = format!("{account_id}--{workspace_id}");
+    build_isolation_spec_for_slot(tool, profile_dir, native, &slot_name, forwarded_args)
+}
+
+/// Variant of `build_isolation_spec` accepting a stable directory slot key (used for both
+/// registered workspaces and fresh `add another` staging profiles).
+pub fn build_isolation_spec_for_slot(
+    tool: ManagedAiTool,
+    profile_dir: &Path,
+    native: bool,
+    slot_name: &str,
     forwarded_args: &[String],
 ) -> LaunchIsolation {
     let mut env = vec![(PROFILE_APPLIED_ENV.to_string(), "1".to_string())];
@@ -542,7 +834,7 @@ pub fn build_isolation_spec(
             ));
         }
         ManagedAiTool::Agy => {
-            let rel = format!(".bp-profiles/{account_id}--{workspace_id}");
+            let rel = format!(".bp-profiles/{slot_name}");
             env.push((
                 "AGY_CLI_FORCE_FILE_TOKEN_STORAGE".to_string(),
                 "1".to_string(),
