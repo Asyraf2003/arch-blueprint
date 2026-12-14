@@ -373,26 +373,23 @@ pub fn parse_codex_auth_json_identity(raw: &str) -> Option<DetectedIdentity> {
             .filter(|s| !s.is_empty())
             .map(str::to_string);
 
-        let org_title = auth_claim
-            .and_then(|a| a.get("organizations"))
-            .and_then(JsonVal::as_arr)
-            .and_then(|orgs| {
-                orgs.iter()
-                    .find(|o| {
-                        org_id.as_deref().is_some()
-                            && o.get("id").and_then(JsonVal::as_str) == org_id.as_deref()
-                    })
-                    .or_else(|| {
-                        orgs.iter()
-                            .find(|o| o.get("is_default").and_then(JsonVal::as_bool) == Some(true))
-                    })
-                    .or_else(|| (orgs.len() == 1).then(|| &orgs[0]))
-            })
-            .and_then(|o| o.get("title"))
-            .and_then(JsonVal::as_str)
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_string);
+        // Only use an org title when `organization_id` explicitly matches an entry in
+        // `organizations`; otherwise `organizations` reflects unrelated OpenAI API orgs
+        // (e.g. default API org), while ChatGPT Team workspaces are keyed by `chatgpt_account_id`.
+        let org_title = org_id.as_deref().and_then(|oid| {
+            auth_claim
+                .and_then(|a| a.get("organizations"))
+                .and_then(JsonVal::as_arr)
+                .and_then(|orgs| {
+                    orgs.iter()
+                        .find(|o| o.get("id").and_then(JsonVal::as_str) == Some(oid))
+                })
+                .and_then(|o| o.get("title"))
+                .and_then(JsonVal::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+        });
 
         let is_team_plan = matches!(
             plan_type.as_deref(),
