@@ -66,11 +66,22 @@ export GOBIN="$GOPATH/bin"
 export GOMODCACHE="$GOPATH/pkg/mod"
 export PATH="$GOBIN:$PATH"
 
-# A home-launched Codex CLI works in projects; explicit project working roots stay intact.
+# Universal AI account & workspace switcher wrappers.
+# Keeps Codex's home-launched ~/projects working root and preserves Claude's native ~/.local/bin updater.
 codex() {
-    if [[ $PWD == "$HOME" ]]; then
+    if [[ -x "$HOME/bin/codex" ]]; then
+        "$HOME/bin/codex" "$@"
+    elif [[ $PWD == "$HOME" ]]; then
         command codex --sandbox workspace-write --cd "$HOME/projects" "$@"
     else
         command codex "$@"
+    fi
+}
+
+claude() {
+    if [[ -x "$HOME/bin/claude" ]]; then
+        "$HOME/bin/claude" "$@"
+    else
+        command claude "$@"
     fi
 }
