@@ -71,9 +71,10 @@ impl DomainId {
             "security" | "zenbook-lock" | "secure-launch" | "howdy" | "boot" => {
                 Some(Self::Security)
             }
-            "ai" | "pc" | "pc-health" | "ai-launcher" | "app-lifecycle" | "ocr"
+            "ai" | "pc" | "pc-health" | "ai-launcher" | "ai-profile" | "app-lifecycle" | "ocr"
             | "zenbook-shortcut" | "copilot-mode-watch" | "emoji-sticky" | "emoji-picker"
-            | "zenbook-captions" | "zenbook-camera" => {
+            | "zenbook-captions" | "zenbook-camera" | "codex" | "claude" | "agy" | "gpt"
+            | "chatgpt" | "claude-desktop" | "antigravity" | "traycer" | "qwen" => {
                 Some(Self::Ai)
             }
             "phone" | "hp" | "hp-kde" | "hp-wireless" | "cast" | "kirim" | "terima" => {
@@ -130,6 +131,7 @@ impl DomainId {
                 "pc-health",
                 "ai",
                 "ai-launcher",
+                "ai-profile",
                 "app-lifecycle",
                 "ocr",
                 "zenbook-shortcut",
@@ -138,6 +140,15 @@ impl DomainId {
                 "emoji-picker",
                 "zenbook-captions",
                 "zenbook-camera",
+                "codex",
+                "claude",
+                "agy",
+                "gpt",
+                "chatgpt",
+                "claude-desktop",
+                "antigravity",
+                "traycer",
+                "qwen",
             ],
             Self::Phone => &["hp", "hp-kde", "hp-wireless", "cast", "kirim", "terima"],
             Self::Sync => &[
