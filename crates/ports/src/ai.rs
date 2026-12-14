@@ -16,4 +16,6 @@ pub trait AiPort: Send + Sync {
     fn run_emoji(&self, args: &[String]) -> DomainResult<i32>;
     fn run_captions(&self, args: &[String]) -> DomainResult<String>;
     fn run_camera(&self, args: &[String]) -> DomainResult<String>;
+    fn run_ai_tool(&self, command: &str, args: &[String]) -> DomainResult<i32>;
+    fn run_ai_profile(&self, args: &[String]) -> DomainResult<String>;
 }

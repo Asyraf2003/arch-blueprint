@@ -57,9 +57,9 @@ struct Daemon {
     server_matches: bool,
 }
 
-fn probe(runner: &impl CommandRunner, version: &str) -> DomainResult<Daemon> {
+fn probe(runner: &impl CommandRunner, codex_bin: &str, version: &str) -> DomainResult<Daemon> {
     // The official version command probes the live app-server control socket.
-    let raw = checked(runner, "codex", &["app-server", "daemon", "version"])?;
+    let raw = checked(runner, codex_bin, &["app-server", "daemon", "version"])?;
     let report = JsonParser::parse(&raw).ok_or_else(|| invalid("invalid daemon response"))?;
     let field = |name| report.get(name).and_then(JsonVal::as_str);
     if field("cliVersion") != Some(version) {
@@ -77,12 +77,24 @@ fn probe(runner: &impl CommandRunner, version: &str) -> DomainResult<Daemon> {
     })
 }
 
+fn is_blueprint_wrapper(path: &Path) -> bool {
+    fs::read_link(path)
+        .ok()
+        .and_then(|target| target.file_name().map(|name| name == "blueprint"))
+        .unwrap_or(false)
+}
+
 pub(super) fn update(runner: &impl CommandRunner, out: &mut String) -> DomainResult<String> {
     let prefix = checked(runner, "npm", &["prefix", "-g"])?;
+    let expected_cli = Path::new(&prefix).join("bin/codex");
     let cli = checked(runner, "which", &["codex"])?;
-    if Path::new(&prefix).join("bin/codex") != Path::new(&cli) {
+    let codex_bin = if expected_cli == Path::new(&cli) {
+        "codex".to_string()
+    } else if is_blueprint_wrapper(Path::new(&cli)) && expected_cli.is_file() {
+        expected_cli.to_string_lossy().into_owned()
+    } else {
         return Err(invalid("active codex is outside the global npm prefix"));
-    }
+    };
     let before = installed(runner)?;
     let latest = checked(runner, "npm", &["view", PACKAGE, "dist-tags.latest"])?;
     let version = if stable(&latest)? > stable(&before)? {
@@ -100,15 +112,15 @@ pub(super) fn update(runner: &impl CommandRunner, out: &mut String) -> DomainRes
     };
 
     let mut action = "UNCHANGED";
-    let mut daemon = match probe(runner, &version) {
+    let mut daemon = match probe(runner, &codex_bin, &version) {
         // A stopped pid backend can report a missing/refused socket instead of JSON.
         Err(DomainError::CommandFailed { stderr, .. })
             if stderr.contains("failed to connect to")
                 && (stderr.contains("(os error 2)") || stderr.contains("(os error 111)")) =>
         {
-            checked(runner, "codex", &["app-server", "daemon", "start"])?;
+            checked(runner, &codex_bin, &["app-server", "daemon", "start"])?;
             action = "STARTED";
-            probe(runner, &version)?
+            probe(runner, &codex_bin, &version)?
         }
         result => result?,
     };
@@ -117,15 +129,15 @@ pub(super) fn update(runner: &impl CommandRunner, out: &mut String) -> DomainRes
         // Never stop it preemptively or invoke the separate network updater.
         checked(
             runner,
-            "codex",
+            &codex_bin,
             &["app-server", "daemon", "update", "--from-cli", "--yes"],
         )?;
-        daemon = probe(runner, &version)?;
+        daemon = probe(runner, &codex_bin, &version)?;
         action = "SYNCED";
     }
     if !daemon.running && daemon.managed_matches {
-        checked(runner, "codex", &["app-server", "daemon", "start"])?;
-        daemon = probe(runner, &version)?;
+        checked(runner, &codex_bin, &["app-server", "daemon", "start"])?;
+        daemon = probe(runner, &codex_bin, &version)?;
         action = "STARTED";
     }
     if !(daemon.running && daemon.managed_matches && daemon.server_matches) {

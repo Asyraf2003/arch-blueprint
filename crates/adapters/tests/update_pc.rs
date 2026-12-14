@@ -157,3 +157,85 @@ fn packages_only_rechecks_daemon_and_skips_git() {
         assert!(!calls.iter().any(|c| c.starts_with("git ")));
     }
 }
+
+#[test]
+fn codex_update_accepts_blueprint_symlink_wrapper() {
+    use std::os::unix::fs::symlink;
+
+    struct WrapperHost {
+        prefix: PathBuf,
+        wrapper: PathBuf,
+        calls: Mutex<Vec<String>>,
+    }
+
+    impl FileSystem for WrapperHost {
+        fn home_dir(&self) -> Option<PathBuf> {
+            None
+        }
+        fn read_to_string(&self, _: &Path) -> DomainResult<String> {
+            unreachable!()
+        }
+        fn write_string(&self, _: &Path, _: &str) -> DomainResult<()> {
+            unreachable!()
+        }
+        fn exists(&self, _: &Path) -> bool {
+            false
+        }
+    }
+
+    impl CommandRunner for WrapperHost {
+        fn run(&self, program: &str, args: &[&str]) -> DomainResult<ProcessOutput> {
+            let mut calls = self.calls.lock().unwrap();
+            calls.push(format!("{program} {}", args.join(" ")));
+            let expected = self.prefix.join("bin/codex").to_string_lossy().into_owned();
+            let stdout = match (program, args) {
+                ("npm", ["prefix", "-g"]) => self.prefix.to_string_lossy().into_owned(),
+                ("which", ["codex"]) => self.wrapper.to_string_lossy().into_owned(),
+                ("npm", ["ls", ..]) => {
+                    r#"{"dependencies":{"@openai/codex":{"version":"1.10.0"}}}"#.into()
+                }
+                ("npm", ["view", ..]) => "1.10.0".into(),
+                (p, ["app-server", "daemon", "version"]) if p == expected => {
+                    r#"{"status":"running","cliVersion":"1.10.0","managedCodexVersion":"1.10.0","appServerVersion":"1.10.0"}"#.into()
+                }
+                _ => String::new(),
+            };
+            Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout,
+                stderr: String::new(),
+            })
+        }
+        fn run_interactive(&self, program: &str, args: &[&str]) -> DomainResult<i32> {
+            self.run(program, args)?;
+            Ok(0)
+        }
+    }
+
+    let root = std::env::temp_dir().join(format!("bp-codex-wrap-test-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let prefix = root.join("nvm");
+    let npm_codex = prefix.join("bin/codex");
+    let fake_bp = root.join("blueprint");
+    let wrapper = root.join("home-bin/codex");
+    fs::create_dir_all(npm_codex.parent().unwrap()).unwrap();
+    fs::create_dir_all(wrapper.parent().unwrap()).unwrap();
+    fs::write(&npm_codex, "#!/bin/sh\n").unwrap();
+    fs::write(&fake_bp, "#!/bin/sh\n").unwrap();
+    symlink(&fake_bp, &wrapper).unwrap();
+
+    let host = WrapperHost {
+        prefix: prefix.clone(),
+        wrapper,
+        calls: Mutex::new(Vec::new()),
+    };
+    let out = run_update_pc_full(&host, &host, None, &["--packages-only".into()]).unwrap();
+    assert!(out.contains("CODEX_DAEMON=UNCHANGED (1.10.0)"));
+    assert!(host
+        .calls
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|c| c.starts_with(&format!("{} app-server daemon version", npm_codex.display()))));
+    let _ = fs::remove_dir_all(&root);
+}

@@ -3051,3 +3051,401 @@ fn howdy_toggle_policy_helpme_guides_and_security_hygiene_work() {
     assert!(!sys_enabled.contains("sshd.service"));
     assert!(!sys_enabled.contains("touchegg.service"));
 }
+
+#[test]
+fn universal_ai_switcher_manages_unlimited_profiles_and_isolation() {
+    use std::collections::HashSet;
+    use std::path::Path;
+
+    use blueprint_adapters::native::ai_profiles::{parse_registry_json, serialize_registry_json};
+    use blueprint_domain::ai_profiles::{
+        build_isolation_spec, codex_should_inject_projects_cd, parse_tool_invocation,
+        profile_data_dir, slugify_segment, unique_slug, validate_display_name, AiProfileRegistry,
+        ManagedAiTool, ToolInvocation, ADD_ANOTHER_LABEL, DEFAULT_WORKSPACE_NAME,
+        SWITCH_USER_FLAG,
+    };
+    use blueprint_domain::helpme::render_guides;
+
+    // 1. Consistent `-user` flag and all CLI + desktop command aliases.
+    assert_eq!(SWITCH_USER_FLAG, "-user");
+    for (cmd, expected) in [
+        ("codex", ManagedAiTool::Codex),
+        ("claude", ManagedAiTool::Claude),
+        ("agy", ManagedAiTool::Agy),
+        ("gpt", ManagedAiTool::Gpt),
+        ("chatgpt", ManagedAiTool::Gpt),
+        ("claude-desktop", ManagedAiTool::ClaudeDesktop),
+        ("antigravity", ManagedAiTool::Antigravity),
+        ("traycer", ManagedAiTool::Traycer),
+        ("qwen", ManagedAiTool::Qwen),
+    ] {
+        assert_eq!(ManagedAiTool::parse_command(cmd), Some(expected));
+        assert_eq!(DomainId::parse(cmd), Some(DomainId::Ai));
+    }
+
+    assert_eq!(
+        parse_tool_invocation(&["-user".into()]),
+        ToolInvocation::SelectThenLaunch {
+            forwarded_args: vec![]
+        }
+    );
+    assert_eq!(
+        parse_tool_invocation(&["-user".into(), "--model".into(), "o3".into()]),
+        ToolInvocation::SelectThenLaunch {
+            forwarded_args: vec!["--model".into(), "o3".into()]
+        }
+    );
+    assert_eq!(
+        parse_tool_invocation(&["exec".into(), "-user".into()]),
+        ToolInvocation::LaunchActive {
+            forwarded_args: vec!["exec".into(), "-user".into()]
+        }
+    );
+
+    // 2. Unlimited accounts and workspaces: 5 accounts x (1 personal + 3 workspaces) = 20 profiles.
+    let mut reg = AiProfileRegistry::default();
+    let data_home = Path::new("/home/asyraf/.local/share");
+    let mut unique_dirs = HashSet::new();
+    for acc_idx in 1..=5 {
+        let acc_name = format!("Account {acc_idx}");
+        let acc_id = reg.add_account(ManagedAiTool::Codex, &acc_name).unwrap();
+        unique_dirs.insert(profile_data_dir(
+            data_home,
+            ManagedAiTool::Codex,
+            &acc_id,
+            DEFAULT_WORKSPACE_NAME,
+        ));
+        for ws_idx in 1..=3 {
+            let ws_name = format!("Workspace {ws_idx}");
+            let (aid, wid) = reg
+                .add_workspace(ManagedAiTool::Codex, &acc_id, &ws_name)
+                .unwrap();
+            assert_eq!(aid, acc_id);
+            unique_dirs.insert(profile_data_dir(data_home, ManagedAiTool::Codex, &aid, &wid));
+        }
+    }
+    assert_eq!(reg.profile_count(ManagedAiTool::Codex), 20);
+    assert_eq!(unique_dirs.len(), 20);
+
+    // Adding a 6th account proves no hardcoded limit exists.
+    let acc6 = reg.add_account(ManagedAiTool::Codex, "Account 6").unwrap();
+    reg.set_active(ManagedAiTool::Codex, &acc6, DEFAULT_WORKSPACE_NAME)
+        .unwrap();
+    assert_eq!(reg.profile_count(ManagedAiTool::Codex), 21);
+
+    // 3. JSON round-trip preserves all profiles and active selection.
+    let json = serialize_registry_json(&reg);
+    let parsed = parse_registry_json(&json).unwrap();
+    assert_eq!(parsed, reg);
+    let (active_acc, active_ws) = parsed.active_profile(ManagedAiTool::Codex).unwrap();
+    assert_eq!(active_acc.name, "Account 6");
+    assert_eq!(active_ws.name, "personal");
+
+    // 4. Native default preservation, slug safety, rename, and remove.
+    assert!(reg.ensure_native_default(ManagedAiTool::Agy, true));
+    assert!(!reg.ensure_native_default(ManagedAiTool::Agy, true));
+    let (agy_acc, agy_ws) = reg.active_profile(ManagedAiTool::Agy).unwrap();
+    assert_eq!(agy_acc.id, "default");
+    assert!(agy_ws.native);
+
+    assert!(validate_display_name("").is_err());
+    assert!(validate_display_name("   ").is_err());
+    assert!(validate_display_name(ADD_ANOTHER_LABEL).is_err());
+    assert!(validate_display_name("bad\nname").is_err());
+    assert_eq!(slugify_segment("Workspace 1 / Team"), "workspace-1-team");
+    assert_eq!(unique_slug("a-1", &["a-1", "a-1-2"]), "a-1-3");
+
+    reg.rename_entry(ManagedAiTool::Codex, "Account 6", None, "Kerja Utama")
+        .unwrap();
+    assert_eq!(
+        reg.active_profile(ManagedAiTool::Codex).unwrap().0.name,
+        "Kerja Utama"
+    );
+    reg.remove_entry(ManagedAiTool::Codex, "account-6", None)
+        .unwrap();
+    assert!(reg.active_profile(ManagedAiTool::Codex).is_none());
+    assert_eq!(reg.profile_count(ManagedAiTool::Codex), 20);
+
+    // 5. Isolation specs across every CLI and Desktop AI app.
+    let pdir = Path::new("/data/ai-profiles/test/acc-b/ws-1");
+    let codex_iso = build_isolation_spec(ManagedAiTool::Codex, pdir, false, "acc-b", "ws-1", &[]);
+    assert!(codex_iso
+        .env
+        .contains(&("CODEX_HOME".into(), pdir.display().to_string())));
+
+    let claude_iso = build_isolation_spec(ManagedAiTool::Claude, pdir, false, "acc-b", "ws-1", &[]);
+    assert!(claude_iso
+        .env
+        .contains(&("CLAUDE_CONFIG_DIR".into(), pdir.display().to_string())));
+
+    let agy_iso = build_isolation_spec(ManagedAiTool::Agy, pdir, false, "acc-b", "ws-1", &[]);
+    assert!(agy_iso
+        .prepend_args
+        .contains(&"--app_data_dir=.bp-profiles/acc-b--ws-1".to_string()));
+    assert!(agy_iso
+        .env
+        .contains(&("AGY_CLI_FORCE_FILE_TOKEN_STORAGE".into(), "1".into())));
+
+    let qwen_iso = build_isolation_spec(ManagedAiTool::Qwen, pdir, false, "acc-b", "ws-1", &[]);
+    assert!(qwen_iso
+        .env
+        .contains(&("QWEN_HOME".into(), pdir.display().to_string())));
+
+    let gpt_iso = build_isolation_spec(ManagedAiTool::Gpt, pdir, false, "acc-b", "ws-1", &[]);
+    assert!(gpt_iso
+        .prepend_args
+        .contains(&format!("--user-data-dir={}/user-data", pdir.display())));
+    assert!(gpt_iso.env.contains(&(
+        "CODEX_ELECTRON_USER_DATA_PATH".into(),
+        format!("{}/user-data", pdir.display())
+    )));
+    assert!(gpt_iso.env.contains(&(
+        "CODEX_HOME".into(),
+        format!("{}/codex-home", pdir.display())
+    )));
+
+    let claude_desk_iso =
+        build_isolation_spec(ManagedAiTool::ClaudeDesktop, pdir, false, "acc-b", "ws-1", &[]);
+    assert!(claude_desk_iso
+        .prepend_args
+        .contains(&format!("--user-data-dir={}/user-data", pdir.display())));
+    assert!(claude_desk_iso.env.contains(&(
+        "CLAUDE_CONFIG_DIR".into(),
+        format!("{}/claude-config", pdir.display())
+    )));
+
+    let agy_desk_iso =
+        build_isolation_spec(ManagedAiTool::Antigravity, pdir, false, "acc-b", "ws-1", &[]);
+    assert!(agy_desk_iso
+        .prepend_args
+        .contains(&format!("--user-data-dir={}/user-data", pdir.display())));
+    assert!(agy_desk_iso.env.contains(&(
+        "XDG_CONFIG_HOME".into(),
+        format!("{}/xdg-config", pdir.display())
+    )));
+    assert!(agy_desk_iso
+        .env
+        .contains(&("AGY_CLI_FORCE_FILE_TOKEN_STORAGE".into(), "1".into())));
+
+    let traycer_iso =
+        build_isolation_spec(ManagedAiTool::Traycer, pdir, false, "acc-b", "ws-1", &[]);
+    assert!(traycer_iso
+        .prepend_args
+        .contains(&format!("--user-data-dir={}/user-data", pdir.display())));
+
+    // Native profile does not inject overrides.
+    let native_iso =
+        build_isolation_spec(ManagedAiTool::Codex, pdir, true, "default", "personal", &[]);
+    assert!(native_iso.prepend_args.is_empty());
+    assert!(!native_iso.env.iter().any(|(k, _)| k == "CODEX_HOME"));
+
+    // 6. Codex home-launched ~/projects working root rule preserved safely.
+    let home = Path::new("/home/asyraf");
+    assert!(codex_should_inject_projects_cd(home, home, &[]));
+    assert!(codex_should_inject_projects_cd(
+        home,
+        home,
+        &["--model".into(), "o3".into()]
+    ));
+    assert!(!codex_should_inject_projects_cd(
+        home,
+        home,
+        &["login".into()]
+    ));
+    assert!(!codex_should_inject_projects_cd(
+        home,
+        home,
+        &["--version".into()]
+    ));
+    assert!(!codex_should_inject_projects_cd(
+        Path::new("/home/asyraf/projects/app"),
+        home,
+        &[]
+    ));
+
+    // 7. helpme command guide surfaces `ai profile help`.
+    assert!(render_guides().contains("ai profile help"));
+}
+
+#[test]
+fn universal_ai_switcher_e2e_cli_and_desktop_dispatch() {
+    use std::fs;
+    use std::os::unix::fs::{symlink, PermissionsExt};
+    use std::process::Command;
+    use std::thread;
+    use std::time::Duration;
+
+    let bp_bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_blueprint"));
+    let root = std::env::temp_dir().join(format!(
+        "bp-ai-switcher-e2e-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let home = root.join("home");
+    let wrap_bin = home.join("bin");
+    let local_bin = home.join(".local/bin");
+    let real_bin = root.join("real-bin");
+    let traycer_dir = home.join("projects/ai/traycer");
+    fs::create_dir_all(&wrap_bin).unwrap();
+    fs::create_dir_all(&local_bin).unwrap();
+    fs::create_dir_all(&real_bin).unwrap();
+    fs::create_dir_all(&traycer_dir).unwrap();
+
+    // Install stub upstream binaries that record their resolved path, env, and argv.
+    let write_stub = |path: &std::path::Path, out_file: &std::path::Path| {
+        let script = format!(
+            "#!/bin/sh\n\
+             printf 'BIN=%s\\nCODEX_HOME=%s\\nCODEX_ELECTRON_USER_DATA_PATH=%s\\nCLAUDE_CONFIG_DIR=%s\\nAGY_CLI_FORCE_FILE_TOKEN_STORAGE=%s\\nQWEN_HOME=%s\\nXDG_CONFIG_HOME=%s\\nARGS=%s\\n' \
+             \"$0\" \"$CODEX_HOME\" \"$CODEX_ELECTRON_USER_DATA_PATH\" \"$CLAUDE_CONFIG_DIR\" \"$AGY_CLI_FORCE_FILE_TOKEN_STORAGE\" \"$QWEN_HOME\" \"$XDG_CONFIG_HOME\" \"$*\" > '{}'\n",
+            out_file.display()
+        );
+        fs::write(path, script).unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    };
+
+    let caps = root.join("caps");
+    fs::create_dir_all(&caps).unwrap();
+    write_stub(&real_bin.join("codex"), &caps.join("codex.txt"));
+    write_stub(&local_bin.join("claude"), &caps.join("claude.txt"));
+    write_stub(&real_bin.join("agy"), &caps.join("agy.txt"));
+    write_stub(&real_bin.join("qwen"), &caps.join("qwen.txt"));
+    write_stub(&real_bin.join("chatgpt"), &caps.join("gpt.txt"));
+    write_stub(&real_bin.join("claude-desktop"), &caps.join("claude-desktop.txt"));
+    write_stub(&real_bin.join("antigravity"), &caps.join("antigravity.txt"));
+    write_stub(&traycer_dir.join("Traycer.AppImage"), &caps.join("traycer.txt"));
+
+    // Multi-call symlinks placed ahead of real_bin in PATH (just like ~/bin on live OS).
+    for name in [
+        "codex",
+        "claude",
+        "agy",
+        "gpt",
+        "chatgpt",
+        "claude-desktop",
+        "antigravity",
+        "traycer",
+        "qwen",
+        "ai-profile",
+    ] {
+        symlink(&bp_bin, wrap_bin.join(name)).unwrap();
+    }
+
+    let test_path = format!(
+        "{}:{}:/usr/bin:/bin",
+        wrap_bin.display(),
+        real_bin.display()
+    );
+    let run_bp = |bin: &std::path::Path, args: &[&str]| {
+        Command::new(bin)
+            .args(args)
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", home.join(".config"))
+            .env("XDG_DATA_HOME", home.join(".local/share"))
+            .env("PATH", &test_path)
+            .env("APP_LIFECYCLE_ACTIVE", "1")
+            .env_remove("DISPLAY")
+            .env_remove("WAYLAND_DISPLAY")
+            .env_remove("CODEX_HOME")
+            .env_remove("CLAUDE_CONFIG_DIR")
+            .env_remove("QWEN_HOME")
+            .output()
+            .unwrap()
+    };
+
+    // 1. Configure profiles across ALL CLI and Desktop apps and verify last-active launch.
+    let add_and_use = |app: &str, acc: &str, ws: &str| {
+        let o1 = run_bp(&wrap_bin.join("ai-profile"), &["add", app, acc, ws]);
+        assert!(o1.status.success(), "{app} add failed: {:?}", o1);
+        let o2 = run_bp(&wrap_bin.join("ai-profile"), &["use", app, acc, ws]);
+        assert!(o2.status.success(), "{app} use failed: {:?}", o2);
+    };
+
+    add_and_use("codex", "Account B", "Workspace 2");
+    let out = run_bp(&wrap_bin.join("codex"), &["--model", "o3"]);
+    assert!(out.status.success(), "codex launch failed: {:?}", out);
+    let codex_cap = fs::read_to_string(caps.join("codex.txt")).unwrap();
+    assert!(codex_cap.contains("ai-profiles/codex/account-b/workspace-2"));
+    assert!(codex_cap.contains("ARGS=--model o3"));
+
+    add_and_use("claude", "Team A", "Workspace 1");
+    let out = run_bp(&wrap_bin.join("claude"), &["--version"]);
+    assert!(out.status.success(), "claude launch failed: {:?}", out);
+    let claude_cap = fs::read_to_string(caps.join("claude.txt")).unwrap();
+    assert!(claude_cap.contains("CLAUDE_CONFIG_DIR="));
+    assert!(claude_cap.contains("ai-profiles/claude/team-a/workspace-1"));
+    assert!(claude_cap.contains("ARGS=--version"));
+
+    add_and_use("agy", "Google B", "Personal");
+    let out = run_bp(&wrap_bin.join("agy"), &["login", "--status"]);
+    assert!(out.status.success(), "agy launch failed: {:?}", out);
+    let agy_cap = fs::read_to_string(caps.join("agy.txt")).unwrap();
+    assert!(agy_cap.contains("AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1"));
+    assert!(agy_cap.contains("ARGS=--app_data_dir=.bp-profiles/google-b--personal login --status"));
+    assert!(home
+        .join(".gemini/.bp-profiles/google-b--personal")
+        .symlink_metadata()
+        .unwrap()
+        .file_type()
+        .is_symlink());
+
+    add_and_use("qwen", "Qwen A", "Workspace 1");
+    let out = run_bp(&wrap_bin.join("qwen"), &["--help"]);
+    assert!(out.status.success(), "qwen launch failed: {:?}", out);
+    let qwen_cap = fs::read_to_string(caps.join("qwen.txt")).unwrap();
+    assert!(qwen_cap.contains("QWEN_HOME="));
+    assert!(qwen_cap.contains("ai-profiles/qwen/qwen-a/workspace-1"));
+
+    // Desktop apps spawn detached; poll briefly for stub output.
+    let wait_cap = |name: &str| -> String {
+        let path = caps.join(name);
+        for _ in 0..50 {
+            if let Ok(text) = fs::read_to_string(&path) {
+                if !text.is_empty() {
+                    return text;
+                }
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        panic!("desktop stub `{name}` did not write capture file");
+    };
+
+    // `gpt` and `chatgpt` share the same active profile state.
+    add_and_use("gpt", "OpenAI B", "Workspace 3");
+    let out = run_bp(&wrap_bin.join("chatgpt"), &[]);
+    assert!(out.status.success(), "chatgpt launch failed: {:?}", out);
+    let gpt_cap = wait_cap("gpt.txt");
+    assert!(gpt_cap.contains("--user-data-dir="));
+    assert!(gpt_cap.contains("ai-profiles/gpt/openai-b/workspace-3/user-data"));
+    assert!(gpt_cap.contains("CODEX_ELECTRON_USER_DATA_PATH="));
+    assert!(gpt_cap.contains("CODEX_HOME="));
+    assert!(gpt_cap.contains("ai-profiles/gpt/openai-b/workspace-3/codex-home"));
+
+    add_and_use("claude-desktop", "Anthropic B", "Personal");
+    assert!(run_bp(&wrap_bin.join("claude-desktop"), &[]).status.success());
+    let cd_cap = wait_cap("claude-desktop.txt");
+    assert!(cd_cap.contains("ai-profiles/claude-desktop/anthropic-b/personal/user-data"));
+    assert!(cd_cap.contains("ai-profiles/claude-desktop/anthropic-b/personal/claude-config"));
+
+    add_and_use("antigravity", "Google Desk", "Workspace 1");
+    assert!(run_bp(&wrap_bin.join("antigravity"), &[]).status.success());
+    let agyd_cap = wait_cap("antigravity.txt");
+    assert!(agyd_cap.contains("ai-profiles/antigravity/google-desk/workspace-1/user-data"));
+    assert!(agyd_cap.contains("XDG_CONFIG_HOME="));
+    assert!(agyd_cap.contains("ai-profiles/antigravity/google-desk/workspace-1/xdg-config"));
+    assert!(agyd_cap.contains("AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1"));
+
+    add_and_use("traycer", "Traycer B", "Personal");
+    assert!(run_bp(&wrap_bin.join("traycer"), &[]).status.success());
+    let traycer_cap = wait_cap("traycer.txt");
+    assert!(traycer_cap.contains("ai-profiles/traycer/traycer-b/personal/user-data"));
+
+    // Non-TTY `-user` fails cleanly instead of hanging.
+    let non_tty = run_bp(&wrap_bin.join("codex"), &["-user"]);
+    assert!(!non_tty.status.success());
+    assert!(String::from_utf8_lossy(&non_tty.stderr).contains("TTY"));
+
+    let _ = fs::remove_dir_all(&root);
+}

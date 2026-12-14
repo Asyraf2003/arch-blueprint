@@ -13,7 +13,8 @@ use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{CommandRunner, FileSystem, SecurityPort, SecuritySnapshot};
 
 use super::posix::{
-    read_masked_password, sha256_hex, spawn_scoped_detached, stable_blueprint_exe,
+    read_masked_password, sha256_hex, spawn_scoped_detached, spawn_scoped_detached_env,
+    stable_blueprint_exe,
 };
 
 const HOWDY_COMPARE: &str = "/usr/lib/howdy/compare.py";
@@ -421,6 +422,18 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
 
     fn launch_protected_app(&self, app: ProtectedApp) -> DomainResult<i32> {
         let cmd: Vec<String> = app.command().iter().map(|s| (*s).to_string()).collect();
+        if app == ProtectedApp::ChatGpt {
+            let (profiled_cmd, extra_env) = super::ai_profiles::apply_active_desktop_profile(
+                blueprint_domain::ai_profiles::ManagedAiTool::Gpt,
+                &cmd,
+            )?;
+            let env_refs: Vec<(&str, &str)> = extra_env
+                .iter()
+                .map(|(k, v)| (k.as_str(), v.as_str()))
+                .collect();
+            spawn_scoped_detached_env(app.lifecycle_scope(), &profiled_cmd, &env_refs)?;
+            return Ok(0);
+        }
         spawn_scoped_detached(app.lifecycle_scope(), &cmd)?;
         Ok(0)
     }

@@ -159,6 +159,7 @@ pub const GUIDES: &[GuideGroup] = &[
             "maria help",
             "sai help",
             "ai-launcher help",
+            "ai profile help",
             "app-lifecycle help",
             "nvim-help",
         ],
