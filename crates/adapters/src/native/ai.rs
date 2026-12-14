@@ -1272,21 +1272,47 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
     fn run_ai_feature(&self, args: &[String]) -> DomainResult<String> {
         let sub = args.first().map(String::as_str).unwrap_or("status");
         match sub {
-            "-h" | "--help" | "help" => Ok(
-                "ai [status | auto | profile | mic|speaker|audio [on|off|auto|status] | kamera|bingkai|mata [on|off] | dikte]\n\
-                 Kontrol terpadu AI lokal Zenbook (100% Rust):\n\
-                   ai profile [status|list|add|use|rename|rm]       Kelola akun & workspace AI (atau `<app> -user`)\n\
-                   ai mic [on|off|auto|preset <natural|strong|raw>]  ANC mic sendiri (otomatis saat call)\n\
-                   ai speaker [on|off|auto]                         ANC suara lawan bicara (manual)\n\
-                   ai audio [on|off|auto]                           Gabungan ANC mic + suara lawan\n\
-                   ai auto                                          Reset semua override ke otomatis\n\
-                   ai kamera [on|off]                               Blur latar Camera AI (bawaan RAW)\n\
-                   ai bingkai [on|off] / ai mata [on|off]           Auto-framing & Eye contact CPU\n\
-                   ai dikte [on|toggle|off]                         Dikte suara lokal\n\
-                 Monitor real-time: media watch | media status.\n"
-                    .into(),
-            ),
+            "-h" | "--help" | "help" => Ok(concat!(
+                "ai [status | auto | profile | launcher | mic|speaker|audio [on|off|auto|status] | kamera|bingkai|mata [on|off] | dikte]\n",
+                "Kontrol terpadu AI Zenbook (100% Rust):\n\n",
+                "AKUN & APLIKASI AI:\n",
+                "  <app> -user                                      Pilih akun & workspace (codex, claude, agy, qwen, gpt, chatgpt, claude-desktop, antigravity, traycer)\n",
+                "  <app>                                            Jalankan langsung dengan akun & workspace terakhir aktif\n",
+                "  ai profile [help|status|list|add|use|rename|rm]  Kelola profil & switcher akun AI (detail: ai profile help)\n",
+                "  ai launcher [--check | help]                     Menu pilih aplikasi AI desktop (sama dengan tombol Copilot / ai-launcher)\n\n",
+                "AUDIO, KAMERA & DIKTE AI:\n",
+                "  ai mic [on|off|auto|preset <natural|strong|raw>] ANC mic sendiri (otomatis saat call)\n",
+                "  ai speaker [on|off|auto]                         ANC suara lawan bicara (manual)\n",
+                "  ai audio [on|off|auto]                           Gabungan ANC mic + suara lawan\n",
+                "  ai auto                                          Reset semua override audio ke otomatis\n",
+                "  ai kamera [on|off]                               Blur latar Camera AI (bawaan RAW)\n",
+                "  ai bingkai [on|off] / ai mata [on|off]           Auto-framing & Eye contact CPU\n",
+                "  ai dikte [on|toggle|off]                         Dikte suara lokal\n",
+                "Monitor real-time: media watch | media status.\n",
+            )
+            .into()),
             "profile" | "user" => super::ai_profiles::run_ai_profile_command(&args[1..]),
+            "launcher" => match blueprint_domain::ai::parse_ai_launcher_args(&args[1..])? {
+                blueprint_domain::ai::AiLauncherAction::Help => {
+                    Ok(blueprint_domain::ai::AI_LAUNCHER_HELP.to_string())
+                }
+                blueprint_domain::ai::AiLauncherAction::Check => {
+                    let mut out = String::new();
+                    for app in AiApp::ALL {
+                        let state = if self.resolve_ai_app(app).is_some() {
+                            "READY"
+                        } else {
+                            "MISSING"
+                        };
+                        out.push_str(&format!("{}={state}\n", app.name()));
+                    }
+                    Ok(out)
+                }
+                blueprint_domain::ai::AiLauncherAction::Interactive => {
+                    self.launch_ai_menu()?;
+                    Ok(String::new())
+                }
+            },
             "status" => {
                 let mode = self.read_pc_mode().map(|m| m.as_str()).unwrap_or("unknown");
                 let media_st = super::media::format_media_status().unwrap_or_default();
@@ -1310,7 +1336,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             "kamera" => super::camera::run_camera(&args[1..]),
             "mata" | "bingkai" => super::camera::run_camera(args),
             other => Err(DomainError::InvalidArgument(format!(
-                "ai: fitur tidak dikenal `{other}` (gunakan status|auto|profile|mic|speaker|audio|dikte|kamera|mata|bingkai)"
+                "ai: fitur tidak dikenal `{other}` (gunakan status|auto|profile|launcher|mic|speaker|audio|dikte|kamera|mata|bingkai)"
             ))),
         }
     }
