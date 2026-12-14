@@ -446,6 +446,16 @@ fn systemd_user_bus_available() -> bool {
 /// `systemd --user` scope and per-app slice when a user systemd bus is active. Falls back
 /// cleanly to direct detached launch if already inside an app lifecycle scope or headless.
 pub fn spawn_scoped_detached(scope: &str, cmd: &[String]) -> DomainResult<u32> {
+    spawn_scoped_detached_env(scope, cmd, &[])
+}
+
+/// Variant of `spawn_scoped_detached` that forwards extra environment variables into the
+/// launched scoped GUI process (used by AI profile isolation).
+pub fn spawn_scoped_detached_env(
+    scope: &str,
+    cmd: &[String],
+    extra_env: &[(&str, &str)],
+) -> DomainResult<u32> {
     if cmd.is_empty() {
         return Err(DomainError::InvalidArgument(
             "app-lifecycle: missing command".into(),
@@ -455,6 +465,10 @@ pub fn spawn_scoped_detached(scope: &str, cmd: &[String]) -> DomainResult<u32> {
     let mut owned_args = Vec::with_capacity(cmd.len());
     owned_args.push(expanded_prog);
     owned_args.extend(cmd[1..].iter().cloned());
+
+    let mut env_pairs: Vec<(&str, &str)> = Vec::with_capacity(extra_env.len() + 1);
+    env_pairs.push(("APP_LIFECYCLE_ACTIVE", "1"));
+    env_pairs.extend_from_slice(extra_env);
 
     let use_systemd = env::var_os("APP_LIFECYCLE_ACTIVE").is_none()
         && systemd_user_bus_available()
@@ -485,15 +499,13 @@ pub fn spawn_scoped_detached(scope: &str, cmd: &[String]) -> DomainResult<u32> {
         for part in &owned_args {
             sd_args.push(part.as_str());
         }
-        if let Ok(child_pid) =
-            spawn_detached("/usr/bin/systemd-run", &sd_args, &[("APP_LIFECYCLE_ACTIVE", "1")])
-        {
+        if let Ok(child_pid) = spawn_detached("/usr/bin/systemd-run", &sd_args, &env_pairs) {
             return Ok(child_pid);
         }
     }
 
     let direct_args: Vec<&str> = owned_args[1..].iter().map(String::as_str).collect();
-    spawn_detached(&owned_args[0], &direct_args, &[("APP_LIFECYCLE_ACTIVE", "1")])
+    spawn_detached(&owned_args[0], &direct_args, &env_pairs)
 }
 
 pub fn boottime_secs() -> f64 {
@@ -1109,9 +1121,18 @@ pub fn read_masked_password(prompt: &str) -> DomainResult<Option<String>> {
 pub enum TuiKey {
     Up,
     Down,
+    Left,
+    Backspace,
     Enter,
     Escape,
     Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PickerOutcome {
+    Selected(usize),
+    Back,
+    Cancelled,
 }
 
 /// Interactive raw-terminal single-list selector (arrows/j/k + Enter, Esc cancels).
@@ -1154,12 +1175,129 @@ pub fn run_terminal_menu(title: &str, items: &[(String, bool)]) -> DomainResult<
             }
             TuiKey::Enter => break Some(idx),
             TuiKey::Escape => break None,
-            TuiKey::Other => {}
+            TuiKey::Left | TuiKey::Backspace | TuiKey::Other => {}
         }
     };
 
     guard.restore()?;
     Ok(selection)
+}
+
+/// Ultra-minimal inline list selector with optional single-line header (no help banners or
+/// extra text) that erases its temporary lines cleanly before returning.
+pub fn run_minimal_picker(
+    header: Option<&str>,
+    items: &[String],
+    default_index: usize,
+    allow_back: bool,
+) -> DomainResult<PickerOutcome> {
+    if items.is_empty() {
+        return Ok(PickerOutcome::Cancelled);
+    }
+    if !is_tty_stdin_stdout() {
+        return Err(DomainError::Unsupported(
+            "Menu -user memerlukan terminal interaktif (TTY).".into(),
+        ));
+    }
+
+    let guard = RawTerminalGuard::enter(0, true, false)?;
+    let mut stdout = io::stdout();
+    let mut idx = default_index.min(items.len() - 1);
+    let total_lines = items.len() + usize::from(header.is_some());
+    let mut first_draw = true;
+
+    let outcome = loop {
+        if !first_draw {
+            let _ = write!(stdout, "\x1b[{total_lines}A\r");
+        }
+        first_draw = false;
+        if let Some(h) = header {
+            let _ = write!(stdout, "\x1b[2K{h}\r\n");
+        }
+        for (i, label) in items.iter().enumerate() {
+            if i == idx {
+                let _ = write!(stdout, "\x1b[2K\x1b[1;7m> {label}\x1b[0m\r\n");
+            } else {
+                let _ = write!(stdout, "\x1b[2K  {label}\r\n");
+            }
+        }
+        let _ = stdout.flush();
+
+        match read_tui_key() {
+            TuiKey::Up => {
+                idx = if idx == 0 {
+                    items.len() - 1
+                } else {
+                    idx - 1
+                };
+            }
+            TuiKey::Down => {
+                idx = (idx + 1) % items.len();
+            }
+            TuiKey::Enter => break PickerOutcome::Selected(idx),
+            TuiKey::Left | TuiKey::Backspace if allow_back => break PickerOutcome::Back,
+            TuiKey::Escape => break PickerOutcome::Cancelled,
+            TuiKey::Left | TuiKey::Backspace | TuiKey::Other => {}
+        }
+    };
+
+    let _ = write!(stdout, "\x1b[{total_lines}A\r\x1b[J");
+    let _ = stdout.flush();
+    guard.restore()?;
+    Ok(outcome)
+}
+
+/// Minimal single-line raw-mode text prompt (Esc / Ctrl-C cancels, clears its own line on exit).
+pub fn read_minimal_line(prompt: &str) -> DomainResult<Option<String>> {
+    if !is_tty_stdin_stdout() {
+        return Err(DomainError::Unsupported(
+            "Input interaktif memerlukan terminal TTY.".into(),
+        ));
+    }
+
+    let guard = RawTerminalGuard::enter(0, false, false)?;
+    let mut stdout = io::stdout();
+    let _ = write!(stdout, "\x1b[2K\r{prompt}");
+    let _ = stdout.flush();
+
+    let mut buf = String::new();
+    let result = loop {
+        let Some(b) = read_raw_byte(0) else {
+            break None;
+        };
+        match b {
+            b'\r' | b'\n' => break Some(buf),
+            3 | 4 => break None,
+            27 => {
+                // Drain arrow/CSI escape sequences without cancelling; bare Esc cancels.
+                if wait_fd_readable(0, 25) {
+                    let _ = read_raw_byte(0);
+                    while wait_fd_readable(0, 10) {
+                        let _ = read_raw_byte(0);
+                    }
+                } else {
+                    break None;
+                }
+            }
+            8 | 127 => {
+                if buf.pop().is_some() {
+                    let _ = write!(stdout, "\x08 \x08");
+                    let _ = stdout.flush();
+                }
+            }
+            c if (32..=126).contains(&c) => {
+                buf.push(c as char);
+                let _ = write!(stdout, "{}", c as char);
+                let _ = stdout.flush();
+            }
+            _ => {}
+        }
+    };
+
+    let _ = write!(stdout, "\x1b[2K\r");
+    let _ = stdout.flush();
+    guard.restore()?;
+    Ok(result)
 }
 
 /// Interactive inline arrow-key selector rendered directly below existing terminal output
@@ -1213,7 +1351,7 @@ pub fn run_inline_menu(
             }
             TuiKey::Enter => break Some(idx),
             TuiKey::Escape => break None,
-            TuiKey::Other => {}
+            TuiKey::Left | TuiKey::Backspace | TuiKey::Other => {}
         }
     };
 
@@ -1237,6 +1375,7 @@ pub fn decode_tui_single_byte(byte: u8) -> Option<TuiKey> {
     match byte {
         b'k' | b'K' => Some(TuiKey::Up),
         b'j' | b'J' | b'\t' => Some(TuiKey::Down),
+        8 | 127 => Some(TuiKey::Backspace),
         b'\r' | b'\n' => Some(TuiKey::Enter),
         3 | 4 | b'q' | b'Q' => Some(TuiKey::Escape),
         27 => None,
@@ -1249,6 +1388,7 @@ pub fn decode_tui_escape_seq(prefix: u8, code: u8) -> TuiKey {
         match code {
             b'A' => TuiKey::Up,
             b'B' => TuiKey::Down,
+            b'D' => TuiKey::Left,
             _ => TuiKey::Other,
         }
     } else {
