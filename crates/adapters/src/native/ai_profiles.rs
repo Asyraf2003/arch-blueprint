@@ -4,12 +4,13 @@ use std::fs;
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use blueprint_domain::ai_profiles::{
-    build_isolation_spec, codex_should_inject_projects_cd, parse_tool_invocation,
-    profile_data_dir, AccountEntry, AiProfileRegistry, AppProfileState, LaunchIsolation,
-    ManagedAiTool, ToolInvocation, WorkspaceEntry, ADD_ANOTHER_LABEL, AI_PROFILE_HELP,
+    build_isolation_spec_for_slot, codex_should_inject_projects_cd, decode_jwt_payload_str,
+    parse_tool_invocation, profile_data_dir, profile_data_dir_for_workspace, AccountEntry,
+    AiProfileRegistry, AppProfileState, DetectedIdentity, LaunchIsolation, ManagedAiTool,
+    PendingProfile, ToolInvocation, WorkspaceEntry, ADD_ANOTHER_LABEL, AI_PROFILE_HELP,
     DEFAULT_WORKSPACE_NAME, PROFILE_APPLIED_ENV, SWITCH_USER_FLAG,
 };
 use blueprint_domain::{DomainError, DomainResult};
@@ -17,8 +18,8 @@ use blueprint_domain::{DomainError, DomainResult};
 use super::json::{JsonParser, JsonVal};
 use super::posix::{
     active_graphical_session, atomic_write_private, ensure_private_dir, is_tty_stdin_stdout,
-    read_minimal_line, run_minimal_picker, spawn_detached, spawn_scoped_detached_env,
-    stable_blueprint_exe, FileLockGuard, PickerOutcome,
+    random_hex_16, read_proc_identity, run_minimal_picker, spawn_detached,
+    spawn_scoped_detached_env, stable_blueprint_exe, FileLockGuard, PickerOutcome,
 };
 
 fn home_dir() -> DomainResult<PathBuf> {
@@ -59,6 +60,13 @@ fn registry_lock_path(home: &Path) -> PathBuf {
     real_config_home(home)
         .join("arch-blueprint")
         .join(".ai-profiles.lock")
+}
+
+fn app_profiles_root(home: &Path, tool: ManagedAiTool) -> PathBuf {
+    real_data_home(home)
+        .join("arch-blueprint")
+        .join("ai-profiles")
+        .join(tool.id())
 }
 
 pub fn parse_registry_json(raw: &str) -> DomainResult<AiProfileRegistry> {
@@ -124,10 +132,22 @@ pub fn parse_registry_json(raw: &str) -> DomainResult<AiProfileRegistry> {
                                 .get("native")
                                 .and_then(JsonVal::as_bool)
                                 .unwrap_or(false);
+                            let dir = ws_map
+                                .get("dir")
+                                .and_then(JsonVal::as_str)
+                                .map(str::to_string)
+                                .filter(|s| !s.is_empty());
+                            let provider_key = ws_map
+                                .get("provider_key")
+                                .and_then(JsonVal::as_str)
+                                .map(str::to_string)
+                                .filter(|s| !s.is_empty());
                             workspaces.push(WorkspaceEntry {
                                 id: ws_id.to_string(),
                                 name: ws_name,
                                 native,
+                                dir,
+                                provider_key,
                             });
                         }
                     }
@@ -136,6 +156,8 @@ pub fn parse_registry_json(raw: &str) -> DomainResult<AiProfileRegistry> {
                             id: DEFAULT_WORKSPACE_NAME.to_string(),
                             name: DEFAULT_WORKSPACE_NAME.to_string(),
                             native: false,
+                            dir: None,
+                            provider_key: None,
                         });
                     }
                     accounts.push(AccountEntry {
@@ -145,12 +167,43 @@ pub fn parse_registry_json(raw: &str) -> DomainResult<AiProfileRegistry> {
                     });
                 }
             }
+
+            let mut pending = Vec::new();
+            if let Some(pend_arr) = app_map.get("pending").and_then(JsonVal::as_arr) {
+                for p_val in pend_arr {
+                    let Some(p_map) = p_val.as_obj() else {
+                        continue;
+                    };
+                    let Some(dir) = p_map.get("dir").and_then(JsonVal::as_str) else {
+                        continue;
+                    };
+                    if dir.is_empty() {
+                        continue;
+                    }
+                    let hint_account_id = p_map
+                        .get("hint_account_id")
+                        .and_then(JsonVal::as_str)
+                        .map(str::to_string)
+                        .filter(|s| !s.is_empty());
+                    let pid = p_map
+                        .get("pid")
+                        .and_then(JsonVal::as_i64)
+                        .and_then(|v| u32::try_from(v).ok());
+                    pending.push(PendingProfile {
+                        dir: dir.to_string(),
+                        hint_account_id,
+                        pid,
+                    });
+                }
+            }
+
             apps.insert(
                 app_key.clone(),
                 AppProfileState {
                     active_account,
                     active_workspace,
                     accounts,
+                    pending,
                 },
             );
         }
@@ -192,6 +245,12 @@ pub fn serialize_registry_json(reg: &AiProfileRegistry) -> String {
                         ws_obj.insert("id".to_string(), JsonVal::Str(ws.id.clone()));
                         ws_obj.insert("name".to_string(), JsonVal::Str(ws.name.clone()));
                         ws_obj.insert("native".to_string(), JsonVal::Bool(ws.native));
+                        if let Some(dir) = &ws.dir {
+                            ws_obj.insert("dir".to_string(), JsonVal::Str(dir.clone()));
+                        }
+                        if let Some(pk) = &ws.provider_key {
+                            ws_obj.insert("provider_key".to_string(), JsonVal::Str(pk.clone()));
+                        }
                         JsonVal::Obj(ws_obj)
                     })
                     .collect();
@@ -200,6 +259,24 @@ pub fn serialize_registry_json(reg: &AiProfileRegistry) -> String {
             })
             .collect();
         app_obj.insert("accounts".to_string(), JsonVal::Arr(acc_vals));
+        if !state.pending.is_empty() {
+            let pend_vals: Vec<JsonVal> = state
+                .pending
+                .iter()
+                .map(|p| {
+                    let mut p_obj = BTreeMap::new();
+                    p_obj.insert("dir".to_string(), JsonVal::Str(p.dir.clone()));
+                    if let Some(h) = &p.hint_account_id {
+                        p_obj.insert("hint_account_id".to_string(), JsonVal::Str(h.clone()));
+                    }
+                    if let Some(pid) = p.pid {
+                        p_obj.insert("pid".to_string(), JsonVal::Num(pid as f64));
+                    }
+                    JsonVal::Obj(p_obj)
+                })
+                .collect();
+            app_obj.insert("pending".to_string(), JsonVal::Arr(pend_vals));
+        }
         apps_map.insert(app_key.clone(), JsonVal::Obj(app_obj));
     }
     let mut root = BTreeMap::new();
@@ -237,18 +314,695 @@ where
     Ok(result)
 }
 
-pub fn has_native_state(home: &Path, tool: ManagedAiTool) -> bool {
+/// Parses Codex `auth.json` (JWT `id_token` / `access_token` or API key mode) into a detected
+/// account email and workspace name without exposing any raw tokens.
+pub fn parse_codex_auth_json_identity(raw: &str) -> Option<DetectedIdentity> {
+    let val = JsonParser::parse(raw)?;
+    let tokens = val.get("tokens");
+    let token_account_id = tokens
+        .and_then(|t| t.get("account_id"))
+        .and_then(JsonVal::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+
+    for key in ["id_token", "access_token"] {
+        let Some(jwt) = tokens.and_then(|t| t.get(key)).and_then(JsonVal::as_str) else {
+            continue;
+        };
+        let Some(payload_str) = decode_jwt_payload_str(jwt) else {
+            continue;
+        };
+        let Some(payload) = JsonParser::parse(&payload_str) else {
+            continue;
+        };
+        let email = payload
+            .get("email")
+            .and_then(JsonVal::as_str)
+            .or_else(|| {
+                payload
+                    .get("https://api.openai.com/profile")
+                    .and_then(|p| p.get("email"))
+                    .and_then(JsonVal::as_str)
+            })
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+
+        let auth_claim = payload.get("https://api.openai.com/auth");
+        let plan_type = auth_claim
+            .and_then(|a| a.get("chatgpt_plan_type"))
+            .and_then(JsonVal::as_str)
+            .map(|s| s.trim().to_ascii_lowercase());
+        let claim_account_id = auth_claim
+            .and_then(|a| a.get("chatgpt_account_id"))
+            .and_then(JsonVal::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let org_id = auth_claim
+            .and_then(|a| a.get("organization_id"))
+            .and_then(JsonVal::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let user_id = auth_claim
+            .and_then(|a| a.get("chatgpt_user_id"))
+            .and_then(JsonVal::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+
+        let org_title = auth_claim
+            .and_then(|a| a.get("organizations"))
+            .and_then(JsonVal::as_arr)
+            .and_then(|orgs| {
+                orgs.iter()
+                    .find(|o| {
+                        org_id.as_deref().is_some()
+                            && o.get("id").and_then(JsonVal::as_str) == org_id.as_deref()
+                    })
+                    .or_else(|| {
+                        orgs.iter()
+                            .find(|o| o.get("is_default").and_then(JsonVal::as_bool) == Some(true))
+                    })
+                    .or_else(|| (orgs.len() == 1).then(|| &orgs[0]))
+            })
+            .and_then(|o| o.get("title"))
+            .and_then(JsonVal::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+
+        let is_team_plan = matches!(
+            plan_type.as_deref(),
+            Some("team" | "business" | "enterprise" | "edu")
+        );
+        let is_personal_plan = matches!(plan_type.as_deref(), Some("free" | "plus" | "pro"));
+
+        let workspace_name = if is_personal_plan {
+            Some(DEFAULT_WORKSPACE_NAME.to_string())
+        } else if is_team_plan {
+            match org_title {
+                Some(t) if !t.eq_ignore_ascii_case(DEFAULT_WORKSPACE_NAME) => Some(t),
+                _ => None, // Let registry assign unique `workspace 1`, `workspace 2`, ...
+            }
+        } else {
+            org_title.map(|t| {
+                if t.eq_ignore_ascii_case(DEFAULT_WORKSPACE_NAME) {
+                    DEFAULT_WORKSPACE_NAME.to_string()
+                } else {
+                    t
+                }
+            })
+        };
+
+        let provider_key = token_account_id
+            .clone()
+            .or(claim_account_id)
+            .or(org_id);
+        let account_name = email.or(user_id).or_else(|| {
+            provider_key
+                .as_deref()
+                .map(|k| format!("codex-{}", &k[..k.len().min(8)]))
+        });
+
+        if let Some(account_name) = account_name {
+            return Some(DetectedIdentity {
+                account_name,
+                workspace_name,
+                provider_key,
+            });
+        }
+    }
+
+    // API key authentication fallback (`OPENAI_API_KEY` stored in auth.json).
+    let has_api_key = val
+        .get("OPENAI_API_KEY")
+        .and_then(JsonVal::as_str)
+        .is_some_and(|s| !s.trim().is_empty());
+    if has_api_key {
+        return Some(DetectedIdentity {
+            account_name: "api-key".to_string(),
+            workspace_name: Some(DEFAULT_WORKSPACE_NAME.to_string()),
+            provider_key: Some("openai-api-key".to_string()),
+        });
+    }
+    None
+}
+
+/// Parses Claude Code `.claude.json` (`oauthAccount`) or `claude auth status` JSON output.
+pub fn parse_claude_config_json_identity(raw: &str) -> Option<DetectedIdentity> {
+    let val = JsonParser::parse(raw)?;
+    if let Some(oauth) = val.get("oauthAccount") {
+        let email = oauth
+            .get("emailAddress")
+            .and_then(JsonVal::as_str)
+            .or_else(|| oauth.get("email").and_then(JsonVal::as_str))
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let org_name = oauth
+            .get("organizationName")
+            .and_then(JsonVal::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let org_uuid = oauth
+            .get("organizationUuid")
+            .and_then(JsonVal::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let account_uuid = oauth
+            .get("accountUuid")
+            .and_then(JsonVal::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        if let Some(account_name) = email.or(account_uuid) {
+            let workspace_name = org_name.map(|n| {
+                if n.to_ascii_lowercase().contains("personal")
+                    || n.to_ascii_lowercase().ends_with("'s organization")
+                {
+                    DEFAULT_WORKSPACE_NAME.to_string()
+                } else {
+                    n
+                }
+            });
+            return Some(DetectedIdentity {
+                account_name,
+                workspace_name,
+                provider_key: org_uuid,
+            });
+        }
+    }
+
+    // `claude auth status` JSON schema (`{"loggedIn": true, "email": "...", "orgName": "..."}`).
+    if val.get("loggedIn").and_then(JsonVal::as_bool) == Some(true) {
+        let email = val
+            .get("email")
+            .and_then(JsonVal::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let org_name = val
+            .get("orgName")
+            .and_then(JsonVal::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let org_id = val
+            .get("orgId")
+            .and_then(JsonVal::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let account_name = email.unwrap_or_else(|| "claude".to_string());
+        return Some(DetectedIdentity {
+            account_name,
+            workspace_name: org_name,
+            provider_key: org_id,
+        });
+    }
+    None
+}
+
+/// Parses `agy login --status` output (`Signed in as user@example.com (Google OAuth).`).
+pub fn parse_agy_login_status_identity(raw: &str) -> Option<DetectedIdentity> {
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("Signed in as ") {
+            let email = rest
+                .split_whitespace()
+                .next()
+                .map(|s| s.trim_end_matches('.'))
+                .filter(|s| !s.is_empty())?;
+            return Some(DetectedIdentity {
+                account_name: email.to_string(),
+                workspace_name: Some(DEFAULT_WORKSPACE_NAME.to_string()),
+                provider_key: Some(email.to_ascii_lowercase()),
+            });
+        }
+    }
+    None
+}
+
+/// Parses Antigravity Desktop `app_storage.json` (`agy.onboarding.lastLoginUsername`).
+pub fn parse_antigravity_app_storage_identity(raw: &str) -> Option<DetectedIdentity> {
+    let val = JsonParser::parse(raw)?;
+    let user = val
+        .get("agy.onboarding.lastLoginUsername")
+        .and_then(JsonVal::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())?;
+    Some(DetectedIdentity {
+        account_name: user.to_string(),
+        workspace_name: Some(DEFAULT_WORKSPACE_NAME.to_string()),
+        provider_key: Some(user.to_ascii_lowercase()),
+    })
+}
+
+fn parse_chromium_preferences_email(raw: &str) -> Option<String> {
+    let val = JsonParser::parse(raw)?;
+    if let Some(arr) = val.get("account_info").and_then(JsonVal::as_arr) {
+        for item in arr {
+            if let Some(email) = item
+                .get("email")
+                .and_then(JsonVal::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                return Some(email.to_string());
+            }
+        }
+    }
+    if let Some(cache) = val
+        .get("profile")
+        .and_then(|p| p.get("info_cache"))
+        .and_then(JsonVal::as_obj)
+    {
+        for entry in cache.values() {
+            if let Some(user_name) = entry
+                .get("user_name")
+                .and_then(JsonVal::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                return Some(user_name.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn non_empty_file(path: &Path) -> bool {
+    fs::metadata(path)
+        .map(|m| m.is_file() && m.len() > 0)
+        .unwrap_or(false)
+}
+
+fn detect_codex_dir(dir: &Path) -> Option<DetectedIdentity> {
+    let raw = fs::read_to_string(dir.join("auth.json")).ok()?;
+    parse_codex_auth_json_identity(&raw)
+}
+
+fn detect_claude_dir(home: &Path, dir: &Path, native: bool) -> Option<DetectedIdentity> {
+    let cfg_path = if native {
+        home.join(".claude.json")
+    } else {
+        dir.join(".claude.json")
+    };
+    if let Ok(raw) = fs::read_to_string(&cfg_path) {
+        if let Some(id) = parse_claude_config_json_identity(&raw) {
+            return Some(id);
+        }
+    }
+    if non_empty_file(&dir.join(".credentials.json")) {
+        if let Some(bin) = resolve_real_tool_binary(ManagedAiTool::Claude, home) {
+            let mut cmd = Command::new(bin);
+            cmd.args(["auth", "status"])
+                .stdin(Stdio::null())
+                .stderr(Stdio::null());
+            if !native {
+                cmd.env("CLAUDE_CONFIG_DIR", dir);
+            }
+            if let Ok(out) = cmd.output() {
+                if let Some(id) =
+                    parse_claude_config_json_identity(&String::from_utf8_lossy(&out.stdout))
+                {
+                    return Some(id);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn detect_agy_dir(home: &Path, dir: &Path, slot_rel: &str) -> Option<DetectedIdentity> {
+    if !non_empty_file(&dir.join("antigravity-oauth-token")) {
+        return None;
+    }
+    let bin = resolve_real_tool_binary(ManagedAiTool::Agy, home)?;
+    let out = Command::new(bin)
+        .args([format!("--app_data_dir={slot_rel}"), "login".into(), "--status".into()])
+        .env("AGY_CLI_FORCE_FILE_TOKEN_STORAGE", "1")
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    parse_agy_login_status_identity(&String::from_utf8_lossy(&out.stdout))
+}
+
+fn detect_qwen_dir(dir: &Path, fallback_name: &str) -> Option<DetectedIdentity> {
+    for candidate in ["oauth_creds.json", "google_accounts.json", "settings.json"] {
+        let p = dir.join(candidate);
+        if let Ok(raw) = fs::read_to_string(&p) {
+            if let Some(val) = JsonParser::parse(&raw) {
+                for key in ["email", "active", "account"] {
+                    if let Some(s) = val
+                        .get(key)
+                        .and_then(JsonVal::as_str)
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                    {
+                        return Some(DetectedIdentity {
+                            account_name: s.to_string(),
+                            workspace_name: Some(DEFAULT_WORKSPACE_NAME.to_string()),
+                            provider_key: Some(s.to_ascii_lowercase()),
+                        });
+                    }
+                }
+                if let Some(jwt) = val.get("id_token").and_then(JsonVal::as_str) {
+                    if let Some(payload) = decode_jwt_payload_str(jwt).and_then(|s| JsonParser::parse(&s)) {
+                        if let Some(email) = payload.get("email").and_then(JsonVal::as_str) {
+                            return Some(DetectedIdentity {
+                                account_name: email.to_string(),
+                                workspace_name: Some(DEFAULT_WORKSPACE_NAME.to_string()),
+                                provider_key: Some(email.to_ascii_lowercase()),
+                            });
+                        }
+                    }
+                }
+            }
+            if candidate != "settings.json" && non_empty_file(&p) {
+                return Some(DetectedIdentity {
+                    account_name: fallback_name.to_string(),
+                    workspace_name: Some(DEFAULT_WORKSPACE_NAME.to_string()),
+                    provider_key: None,
+                });
+            }
+        }
+    }
+    None
+}
+
+fn detect_desktop_gpt_dir(
+    home: &Path,
+    dir: &Path,
+    native: bool,
+    fallback_name: &str,
+) -> Option<DetectedIdentity> {
+    let (user_data, codex_home) = if native {
+        (real_config_home(home).join("Codex"), home.join(".codex"))
+    } else {
+        (dir.join("user-data"), dir.join("codex-home"))
+    };
+    if let Some(id) = detect_codex_dir(&codex_home) {
+        return Some(id);
+    }
+    for pref in [
+        user_data.join("Default/Preferences"),
+        user_data.join("Local State"),
+    ] {
+        if let Ok(raw) = fs::read_to_string(&pref) {
+            if let Some(email) = parse_chromium_preferences_email(&raw) {
+                return Some(DetectedIdentity {
+                    account_name: email.clone(),
+                    workspace_name: Some(DEFAULT_WORKSPACE_NAME.to_string()),
+                    provider_key: Some(email.to_ascii_lowercase()),
+                });
+            }
+        }
+    }
+    if !native && non_empty_file(&user_data.join("Default/Cookies")) {
+        return Some(DetectedIdentity {
+            account_name: fallback_name.to_string(),
+            workspace_name: Some(DEFAULT_WORKSPACE_NAME.to_string()),
+            provider_key: None,
+        });
+    }
+    None
+}
+
+fn detect_desktop_claude_dir(
+    home: &Path,
+    dir: &Path,
+    native: bool,
+    fallback_name: &str,
+) -> Option<DetectedIdentity> {
+    let (user_data, claude_cfg) = if native {
+        (real_config_home(home).join("Claude"), home.join(".claude"))
+    } else {
+        (dir.join("user-data"), dir.join("claude-config"))
+    };
+    if let Some(id) = detect_claude_dir(home, &claude_cfg, native) {
+        return Some(id);
+    }
+    if let Ok(raw) = fs::read_to_string(user_data.join("config.json")) {
+        if let Some(val) = JsonParser::parse(&raw) {
+            let signed_in = val
+                .get("windowSizeWasSignedIn")
+                .and_then(JsonVal::as_bool)
+                .unwrap_or(false);
+            let account_uuid = val
+                .get("lastKnownAccountUuid")
+                .and_then(JsonVal::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            let org_uuid = val
+                .get("sshTransportFlagLastAnswer")
+                .and_then(|s| s.get("orgUuid"))
+                .and_then(JsonVal::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            if signed_in || account_uuid.is_some() {
+                return Some(DetectedIdentity {
+                    account_name: fallback_name.to_string(),
+                    workspace_name: Some(DEFAULT_WORKSPACE_NAME.to_string()),
+                    provider_key: org_uuid.or(account_uuid),
+                });
+            }
+        }
+    }
+    None
+}
+
+fn detect_desktop_antigravity_dir(
+    home: &Path,
+    dir: &Path,
+    native: bool,
+    fallback_name: &str,
+) -> Option<DetectedIdentity> {
+    let user_data = if native {
+        real_config_home(home).join("Antigravity")
+    } else {
+        dir.join("user-data")
+    };
+    if let Ok(raw) = fs::read_to_string(user_data.join("app_storage.json")) {
+        if let Some(id) = parse_antigravity_app_storage_identity(&raw) {
+            return Some(id);
+        }
+    }
+    if !native && non_empty_file(&user_data.join("Cookies")) {
+        return Some(DetectedIdentity {
+            account_name: fallback_name.to_string(),
+            workspace_name: Some(DEFAULT_WORKSPACE_NAME.to_string()),
+            provider_key: None,
+        });
+    }
+    None
+}
+
+fn detect_desktop_traycer_dir(
+    home: &Path,
+    dir: &Path,
+    native: bool,
+    fallback_name: &str,
+) -> Option<DetectedIdentity> {
+    let user_data = if native {
+        real_config_home(home).join("Traycer")
+    } else {
+        dir.join("user-data")
+    };
+    for pref in [
+        user_data.join("Preferences"),
+        user_data.join("Local State"),
+        user_data.join("browser-desktop-identity.json"),
+    ] {
+        if let Ok(raw) = fs::read_to_string(&pref) {
+            if let Some(email) = parse_chromium_preferences_email(&raw) {
+                return Some(DetectedIdentity {
+                    account_name: email.clone(),
+                    workspace_name: Some(DEFAULT_WORKSPACE_NAME.to_string()),
+                    provider_key: Some(email.to_ascii_lowercase()),
+                });
+            }
+        }
+    }
+    if !native && non_empty_file(&user_data.join("Cookies")) {
+        return Some(DetectedIdentity {
+            account_name: fallback_name.to_string(),
+            workspace_name: Some(DEFAULT_WORKSPACE_NAME.to_string()),
+            provider_key: None,
+        });
+    }
+    None
+}
+
+fn detect_profile_identity(
+    home: &Path,
+    tool: ManagedAiTool,
+    dir: &Path,
+    native: bool,
+    agy_slot_rel: Option<&str>,
+    fallback_name: &str,
+) -> Option<DetectedIdentity> {
+    match tool {
+        ManagedAiTool::Codex => detect_codex_dir(dir),
+        ManagedAiTool::Claude => detect_claude_dir(home, dir, native),
+        ManagedAiTool::Agy => {
+            let rel = agy_slot_rel.unwrap_or("antigravity-cli");
+            detect_agy_dir(home, dir, rel)
+        }
+        ManagedAiTool::Qwen => detect_qwen_dir(dir, fallback_name),
+        ManagedAiTool::Gpt => detect_desktop_gpt_dir(home, dir, native, fallback_name),
+        ManagedAiTool::ClaudeDesktop => detect_desktop_claude_dir(home, dir, native, fallback_name),
+        ManagedAiTool::Antigravity => {
+            detect_desktop_antigravity_dir(home, dir, native, fallback_name)
+        }
+        ManagedAiTool::Traycer => detect_desktop_traycer_dir(home, dir, native, fallback_name),
+    }
+}
+
+fn native_dir_for(home: &Path, tool: ManagedAiTool) -> PathBuf {
     let cfg = real_config_home(home);
     match tool {
-        ManagedAiTool::Codex => home.join(".codex").exists(),
-        ManagedAiTool::Claude => home.join(".claude").exists() || home.join(".claude.json").exists(),
-        ManagedAiTool::Agy => home.join(".gemini/antigravity-cli").exists(),
-        ManagedAiTool::Qwen => home.join(".qwen").exists() || home.join("projects/.tools/qwen").exists(),
-        ManagedAiTool::Gpt => cfg.join("Codex").exists(),
-        ManagedAiTool::ClaudeDesktop => cfg.join("Claude").exists(),
-        ManagedAiTool::Antigravity => cfg.join("Antigravity").exists(),
-        ManagedAiTool::Traycer => cfg.join("Traycer").exists(),
+        ManagedAiTool::Codex => home.join(".codex"),
+        ManagedAiTool::Claude => home.join(".claude"),
+        ManagedAiTool::Agy => home.join(".gemini/antigravity-cli"),
+        ManagedAiTool::Qwen => {
+            let dot = home.join(".qwen");
+            if dot.exists() {
+                dot
+            } else {
+                home.join("projects/.tools/qwen")
+            }
+        }
+        ManagedAiTool::Gpt => cfg.join("Codex"),
+        ManagedAiTool::ClaudeDesktop => cfg.join("Claude"),
+        ManagedAiTool::Antigravity => cfg.join("Antigravity"),
+        ManagedAiTool::Traycer => cfg.join("Traycer"),
     }
+}
+
+fn desktop_user_data_is_running(profile_dir: &Path) -> bool {
+    let lock = profile_dir.join("user-data/SingletonLock");
+    let Ok(target) = fs::read_link(&lock) else {
+        return false;
+    };
+    let s = target.to_string_lossy();
+    let Some((_, pid_str)) = s.rsplit_once('-') else {
+        return false;
+    };
+    let Ok(pid) = pid_str.parse::<i32>() else {
+        return false;
+    };
+    read_proc_identity(pid).is_some()
+}
+
+fn pending_is_still_running(tool: ManagedAiTool, profile_dir: &Path, pid: Option<u32>) -> bool {
+    if tool.is_desktop() {
+        if desktop_user_data_is_running(profile_dir) {
+            return true;
+        }
+    }
+    if let Some(p) = pid {
+        if let Ok(ip) = i32::try_from(p) {
+            if ip != std::process::id() as i32 && read_proc_identity(ip).is_some() {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Reconciles pending fresh-login staging profiles and detects any signed-in native profile
+/// for `tool`. Never moves directories so running apps/daemons stay intact.
+pub fn reconcile_tool_profiles(home: &Path, tool: ManagedAiTool) -> DomainResult<AiProfileRegistry> {
+    let reg = load_registry(home)?;
+    let has_pending = reg
+        .app_state(tool)
+        .is_some_and(|s| !s.pending.is_empty());
+    let has_native_entry = reg
+        .app_state(tool)
+        .is_some_and(|s| s.accounts.iter().any(|a| a.workspaces.iter().any(|w| w.native)));
+
+    let native_identity = if !has_native_entry {
+        let native_dir = native_dir_for(home, tool);
+        if native_dir.exists() {
+            let fallback = "default";
+            detect_profile_identity(home, tool, &native_dir, true, None, fallback)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    if !has_pending && native_identity.is_none() {
+        return Ok(reg);
+    }
+
+    let root = app_profiles_root(home, tool);
+    mutate_registry(home, |r| {
+        if let Some(nat) = native_identity {
+            r.ensure_native_default(tool, Some(nat));
+        }
+
+        let pending_list = r
+            .app_state(tool)
+            .map(|s| s.pending.clone())
+            .unwrap_or_default();
+        if pending_list.is_empty() {
+            return Ok(());
+        }
+
+        let mut remaining = Vec::new();
+        for pend in pending_list {
+            let dir_path = root.join(&pend.dir);
+            let agy_rel = format!(".bp-profiles/{}", pend.dir);
+            let fallback = r.next_fallback_account_name(tool);
+            let detected = if dir_path.is_dir() {
+                detect_profile_identity(
+                    home,
+                    tool,
+                    &dir_path,
+                    false,
+                    Some(&agy_rel),
+                    &fallback,
+                )
+            } else {
+                None
+            };
+
+            if let Some(identity) = detected {
+                let _ = r.register_detected_profile(
+                    tool,
+                    pend.dir,
+                    identity,
+                    pend.hint_account_id.as_deref(),
+                    true,
+                );
+            } else if pending_is_still_running(tool, &dir_path, pend.pid) {
+                remaining.push(pend);
+            } else {
+                // User exited without logging in: clean up empty staging dir.
+                if dir_path.is_dir() && !dir_path.is_symlink() {
+                    let _ = fs::remove_dir_all(&dir_path);
+                }
+                if tool == ManagedAiTool::Agy {
+                    let _ = fs::remove_file(home.join(".gemini/.bp-profiles").join(&pend.dir));
+                }
+            }
+        }
+        r.app_state_mut(tool).pending = remaining;
+        Ok(())
+    })?;
+
+    load_registry(home)
 }
 
 fn is_executable_file(path: &Path) -> bool {
@@ -456,13 +1210,23 @@ pub fn resolve_active_isolation(
     tool: ManagedAiTool,
     forwarded_args: &[String],
 ) -> DomainResult<Option<LaunchIsolation>> {
-    let reg = load_registry(home)?;
+    let reg = reconcile_tool_profiles(home, tool)?;
     let Some((acc, ws)) = reg.active_profile(tool) else {
         return Ok(None);
     };
     let data_home = real_data_home(home);
-    let profile_dir = profile_data_dir(&data_home, tool, &acc.id, &ws.id);
-    let spec = build_isolation_spec(tool, &profile_dir, ws.native, &acc.id, &ws.id, forwarded_args);
+    let profile_dir = profile_data_dir_for_workspace(&data_home, tool, &acc.id, ws);
+    let slot_name = ws
+        .dir
+        .clone()
+        .unwrap_or_else(|| format!("{}--{}", acc.id, ws.id));
+    let spec = build_isolation_spec_for_slot(
+        tool,
+        &profile_dir,
+        ws.native,
+        &slot_name,
+        forwarded_args,
+    );
     prepare_isolation_on_disk(home, &profile_dir, &spec)?;
     Ok(Some(spec))
 }
@@ -489,24 +1253,27 @@ pub fn apply_active_desktop_profile(
     cmd.extend(spec.prepend_args);
     cmd.extend_from_slice(tail);
     let mut env_pairs = spec.env;
-    // Tag with exact tool id so child terminals inside the app never block switching other tools.
     if let Some(slot) = env_pairs.iter_mut().find(|(k, _)| k == PROFILE_APPLIED_ENV) {
         slot.1 = tool.id().to_string();
     }
     Ok((cmd, env_pairs))
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum InteractiveChoice {
+    UseExisting,
+    LaunchFresh { hint_account_id: Option<String> },
+    Cancelled,
+}
+
 fn select_profile_interactive(
     home: &Path,
     tool: ManagedAiTool,
-) -> DomainResult<Option<(String, String)>> {
-    let native_exists = has_native_state(home, tool);
+) -> DomainResult<InteractiveChoice> {
+    let reg = reconcile_tool_profiles(home, tool)?;
+    let state = reg.app_state(tool).cloned().unwrap_or_default();
 
     loop {
-        let mut reg = load_registry(home)?;
-        reg.ensure_native_default(tool, native_exists);
-        let state = reg.app_state(tool).cloned().unwrap_or_default();
-
         let mut account_labels: Vec<String> =
             state.accounts.iter().map(|a| a.name.clone()).collect();
         account_labels.push(ADD_ANOTHER_LABEL.to_string());
@@ -517,75 +1284,52 @@ fn select_profile_interactive(
             .and_then(|aid| state.accounts.iter().position(|a| a.id == aid))
             .unwrap_or(0);
 
-        let chosen_account_id =
+        let chosen_account =
             match run_minimal_picker(None, &account_labels, default_acc_idx, false)? {
-                PickerOutcome::Cancelled | PickerOutcome::Back => return Ok(None),
+                PickerOutcome::Cancelled | PickerOutcome::Back => {
+                    return Ok(InteractiveChoice::Cancelled)
+                }
                 PickerOutcome::Selected(idx) if idx == state.accounts.len() => {
-                    let Some(raw) = read_minimal_line("account: ")? else {
-                        continue;
-                    };
-                    if raw.trim().is_empty() {
-                        continue;
-                    }
-                    match mutate_registry(home, |r| {
-                        r.ensure_native_default(tool, native_exists);
-                        r.add_account(tool, &raw)
-                    }) {
-                        Ok(id) => id,
-                        Err(_) => continue,
-                    }
+                    // Fresh launch with zero auth token — no manual email/name prompt.
+                    return Ok(InteractiveChoice::LaunchFresh {
+                        hint_account_id: None,
+                    });
                 }
-                PickerOutcome::Selected(idx) => state.accounts[idx].id.clone(),
+                PickerOutcome::Selected(idx) => &state.accounts[idx],
             };
 
-        loop {
-            let mut reg = load_registry(home)?;
-            reg.ensure_native_default(tool, native_exists);
-            let state = reg.app_state(tool).cloned().unwrap_or_default();
-            let Some(acc) = state.accounts.iter().find(|a| a.id == chosen_account_id) else {
-                break;
-            };
+        let mut ws_labels: Vec<String> = chosen_account
+            .workspaces
+            .iter()
+            .map(|w| w.name.clone())
+            .collect();
+        ws_labels.push(ADD_ANOTHER_LABEL.to_string());
 
-            let mut ws_labels: Vec<String> = acc.workspaces.iter().map(|w| w.name.clone()).collect();
-            ws_labels.push(ADD_ANOTHER_LABEL.to_string());
+        let default_ws_idx = if state.active_account.as_deref() == Some(chosen_account.id.as_str())
+        {
+            state
+                .active_workspace
+                .as_deref()
+                .and_then(|wid| chosen_account.workspaces.iter().position(|w| w.id == wid))
+                .unwrap_or(0)
+        } else {
+            0
+        };
 
-            let default_ws_idx = if state.active_account.as_deref() == Some(acc.id.as_str()) {
-                state
-                    .active_workspace
-                    .as_deref()
-                    .and_then(|wid| acc.workspaces.iter().position(|w| w.id == wid))
-                    .unwrap_or(0)
-            } else {
-                0
-            };
-
-            match run_minimal_picker(Some(&acc.name), &ws_labels, default_ws_idx, true)? {
-                PickerOutcome::Cancelled => return Ok(None),
-                PickerOutcome::Back => break,
-                PickerOutcome::Selected(idx) if idx == acc.workspaces.len() => {
-                    let Some(raw) = read_minimal_line("workspace: ")? else {
-                        continue;
-                    };
-                    if raw.trim().is_empty() {
-                        continue;
-                    }
-                    match mutate_registry(home, |r| {
-                        r.ensure_native_default(tool, native_exists);
-                        let (aid, wid) = r.add_workspace(tool, &chosen_account_id, &raw)?;
-                        r.set_active(tool, &aid, &wid)
-                    }) {
-                        Ok(pair) => return Ok(Some(pair)),
-                        Err(_) => continue,
-                    }
-                }
-                PickerOutcome::Selected(idx) => {
-                    let ws_id = acc.workspaces[idx].id.clone();
-                    let pair = mutate_registry(home, |r| {
-                        r.ensure_native_default(tool, native_exists);
-                        r.set_active(tool, &chosen_account_id, &ws_id)
-                    })?;
-                    return Ok(Some(pair));
-                }
+        match run_minimal_picker(Some(&chosen_account.name), &ws_labels, default_ws_idx, true)? {
+            PickerOutcome::Cancelled => return Ok(InteractiveChoice::Cancelled),
+            PickerOutcome::Back => continue,
+            PickerOutcome::Selected(idx) if idx == chosen_account.workspaces.len() => {
+                // Fresh launch with zero auth token for a new workspace under this account.
+                return Ok(InteractiveChoice::LaunchFresh {
+                    hint_account_id: Some(chosen_account.id.clone()),
+                });
+            }
+            PickerOutcome::Selected(idx) => {
+                let acc_id = chosen_account.id.clone();
+                let ws_id = chosen_account.workspaces[idx].id.clone();
+                mutate_registry(home, |r| r.set_active(tool, &acc_id, &ws_id))?;
+                return Ok(InteractiveChoice::UseExisting);
             }
         }
     }
@@ -620,6 +1364,115 @@ fn spawn_terminal_popup_for_desktop_switch(
     Ok(0)
 }
 
+fn apply_codex_home_projects_rule(
+    tool: ManagedAiTool,
+    home: &Path,
+    forwarded_args: &[String],
+    final_args: &mut Vec<String>,
+) {
+    if tool != ManagedAiTool::Codex {
+        return;
+    }
+    if let Ok(cwd) = env::current_dir() {
+        let projects_dir = home.join("projects");
+        if projects_dir.is_dir() && codex_should_inject_projects_cd(&cwd, home, forwarded_args) {
+            final_args.push("--sandbox".to_string());
+            final_args.push("workspace-write".to_string());
+            final_args.push("--cd".to_string());
+            final_args.push(projects_dir.to_string_lossy().into_owned());
+        }
+    }
+}
+
+extern "C" fn ignore_sigint(_: std::ffi::c_int) {}
+
+/// Runs a foreground CLI child while catching SIGINT harmlessly in the parent wrapper
+/// (POSIX `execve` resets caught handlers to `SIG_DFL` in the child), so Ctrl-C behaves
+/// natively inside the AI CLI and post-exit profile reconciliation always runs.
+fn run_foreground_cli_and_wait(
+    binary: &Path,
+    args: &[String],
+    extra_env: &[(String, String)],
+) -> DomainResult<i32> {
+    const SIGINT: std::ffi::c_int = 2;
+    extern "C" {
+        fn signal(sig: std::ffi::c_int, handler: extern "C" fn(std::ffi::c_int)) -> usize;
+    }
+
+    unsafe {
+        signal(SIGINT, ignore_sigint);
+    }
+    let mut cmd = Command::new(binary);
+    cmd.args(args);
+    for (k, v) in extra_env {
+        cmd.env(k, v);
+    }
+    let status = cmd
+        .status()
+        .map_err(|e| DomainError::Io(format!("gagal menjalankan {}: {e}", binary.display())))?;
+    Ok(status.code().unwrap_or(1))
+}
+
+fn launch_fresh_staging(
+    home: &Path,
+    tool: ManagedAiTool,
+    binary: &Path,
+    hint_account_id: Option<String>,
+    forwarded_args: Vec<String>,
+) -> DomainResult<i32> {
+    let hex = random_hex_16().unwrap_or_else(|_| format!("{:08x}", std::process::id()));
+    let slot = format!("s-{}", &hex[..8.min(hex.len())]);
+    let profile_dir = app_profiles_root(home, tool).join(&slot);
+    let spec = build_isolation_spec_for_slot(tool, &profile_dir, false, &slot, &forwarded_args);
+    prepare_isolation_on_disk(home, &profile_dir, &spec)?;
+
+    let mut final_args = spec.prepend_args;
+    let mut extra_env: Vec<(String, String)> = Vec::new();
+    for (k, v) in spec.env {
+        if k == PROFILE_APPLIED_ENV {
+            extra_env.push((k, tool.id().to_string()));
+        } else {
+            extra_env.push((k, v));
+        }
+    }
+    apply_codex_home_projects_rule(tool, home, &forwarded_args, &mut final_args);
+    final_args.extend(forwarded_args);
+
+    if tool.is_desktop() {
+        let scope = tool.lifecycle_scope().unwrap_or(tool.id());
+        let mut full_cmd = Vec::with_capacity(final_args.len() + 1);
+        full_cmd.push(binary.to_string_lossy().into_owned());
+        full_cmd.extend(final_args);
+        let env_refs: Vec<(&str, &str)> = extra_env
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect();
+        let pid = spawn_scoped_detached_env(scope, &full_cmd, &env_refs)?;
+        mutate_registry(home, |r| {
+            r.app_state_mut(tool).pending.push(PendingProfile {
+                dir: slot.clone(),
+                hint_account_id: hint_account_id.clone(),
+                pid: Some(pid),
+            });
+            Ok(())
+        })?;
+        return Ok(0);
+    }
+
+    mutate_registry(home, |r| {
+        r.app_state_mut(tool).pending.push(PendingProfile {
+            dir: slot.clone(),
+            hint_account_id: hint_account_id.clone(),
+            pid: Some(std::process::id()),
+        });
+        Ok(())
+    })?;
+
+    let exit_code = run_foreground_cli_and_wait(binary, &final_args, &extra_env)?;
+    let _ = reconcile_tool_profiles(home, tool);
+    Ok(exit_code)
+}
+
 /// Main entrypoint for `codex`, `claude`, `agy`, `qwen`, `gpt`/`chatgpt`, `claude-desktop`,
 /// `antigravity`, and `traycer`.
 pub fn run_ai_tool_command(command: &str, args: &[String]) -> DomainResult<i32> {
@@ -627,7 +1480,7 @@ pub fn run_ai_tool_command(command: &str, args: &[String]) -> DomainResult<i32> 
         .ok_or_else(|| DomainError::NotFound(format!("aplikasi AI tidak dikenal: `{command}`")))?;
     let home = home_dir()?;
 
-    let forwarded_args = match parse_tool_invocation(args) {
+    let (launch_fresh_hint, forwarded_args) = match parse_tool_invocation(args) {
         ToolInvocation::SelectThenLaunch { forwarded_args } => {
             if !is_tty_stdin_stdout() {
                 if tool.is_desktop() && active_graphical_session().is_some() {
@@ -637,12 +1490,15 @@ pub fn run_ai_tool_command(command: &str, args: &[String]) -> DomainResult<i32> 
                     "Menu -user memerlukan terminal interaktif (TTY).".into(),
                 ));
             }
-            if select_profile_interactive(&home, tool)?.is_none() {
-                return Ok(0);
+            match select_profile_interactive(&home, tool)? {
+                InteractiveChoice::Cancelled => return Ok(0),
+                InteractiveChoice::UseExisting => (None, forwarded_args),
+                InteractiveChoice::LaunchFresh { hint_account_id } => {
+                    (Some(hint_account_id), forwarded_args)
+                }
             }
-            forwarded_args
         }
-        ToolInvocation::LaunchActive { forwarded_args } => forwarded_args,
+        ToolInvocation::LaunchActive { forwarded_args } => (None, forwarded_args),
     };
 
     let binary = resolve_real_tool_binary(tool, &home).ok_or_else(|| {
@@ -651,6 +1507,10 @@ pub fn run_ai_tool_command(command: &str, args: &[String]) -> DomainResult<i32> 
             tool.id()
         ))
     })?;
+
+    if let Some(hint_account_id) = launch_fresh_hint {
+        return launch_fresh_staging(&home, tool, &binary, hint_account_id, forwarded_args);
+    }
 
     let mut final_args: Vec<String> = Vec::new();
     let mut extra_env: Vec<(String, String)> = Vec::new();
@@ -666,21 +1526,7 @@ pub fn run_ai_tool_command(command: &str, args: &[String]) -> DomainResult<i32> 
         }
     }
 
-    // Preserve home-launched Codex working root rule (`~/projects`) from `bash-init.bash`.
-    if tool == ManagedAiTool::Codex {
-        if let Ok(cwd) = env::current_dir() {
-            let projects_dir = home.join("projects");
-            if projects_dir.is_dir()
-                && codex_should_inject_projects_cd(&cwd, &home, &forwarded_args)
-            {
-                final_args.push("--sandbox".to_string());
-                final_args.push("workspace-write".to_string());
-                final_args.push("--cd".to_string());
-                final_args.push(projects_dir.to_string_lossy().into_owned());
-            }
-        }
-    }
-
+    apply_codex_home_projects_rule(tool, &home, &forwarded_args, &mut final_args);
     final_args.extend(forwarded_args);
 
     if tool.is_desktop() {
@@ -696,7 +1542,7 @@ pub fn run_ai_tool_command(command: &str, args: &[String]) -> DomainResult<i32> 
         return Ok(0);
     }
 
-    // Replace process directly (`execve`) for CLI tools so TTY, signals, and exit codes are native.
+    // Replace process directly (`execve`) for normal CLI launches so TTY, signals, and exit codes are native.
     let mut cmd = Command::new(&binary);
     cmd.args(&final_args);
     for (k, v) in &extra_env {
@@ -794,6 +1640,9 @@ pub fn run_ai_profile_command(args: &[String]) -> DomainResult<String> {
     let home = home_dir()?;
     match sub {
         "status" => {
+            for tool in ManagedAiTool::ALL {
+                let _ = reconcile_tool_profiles(&home, tool);
+            }
             let reg = load_registry(&home)?;
             Ok(format_status(&home, &reg))
         }
@@ -802,6 +1651,16 @@ pub fn run_ai_profile_command(args: &[String]) -> DomainResult<String> {
                 Some(raw) => Some(parse_tool_arg(raw)?),
                 None => None,
             };
+            match filter {
+                Some(t) => {
+                    let _ = reconcile_tool_profiles(&home, t);
+                }
+                None => {
+                    for t in ManagedAiTool::ALL {
+                        let _ = reconcile_tool_profiles(&home, t);
+                    }
+                }
+            }
             let reg = load_registry(&home)?;
             Ok(format_list(&reg, filter))
         }
@@ -817,9 +1676,7 @@ pub fn run_ai_profile_command(args: &[String]) -> DomainResult<String> {
                 )
             })?;
             let ws_name = args.get(3).map(String::as_str);
-            let native_exists = has_native_state(&home, tool);
             let (acc_id, ws_id) = mutate_registry(&home, |reg| {
-                reg.ensure_native_default(tool, native_exists);
                 let aid = reg.add_account(tool, account_name)?;
                 if let Some(ws) = ws_name {
                     reg.add_workspace(tool, &aid, ws)
@@ -829,7 +1686,8 @@ pub fn run_ai_profile_command(args: &[String]) -> DomainResult<String> {
             })?;
             let data_home = real_data_home(&home);
             let dir = profile_data_dir(&data_home, tool, &acc_id, &ws_id);
-            let spec = build_isolation_spec(tool, &dir, false, &acc_id, &ws_id, &[]);
+            let slot_name = format!("{acc_id}--{ws_id}");
+            let spec = build_isolation_spec_for_slot(tool, &dir, false, &slot_name, &[]);
             prepare_isolation_on_disk(&home, &dir, &spec)?;
             Ok(format!("AI_PROFILE_ADDED={} {acc_id}/{ws_id}\n", tool.id()))
         }
@@ -848,11 +1706,8 @@ pub fn run_ai_profile_command(args: &[String]) -> DomainResult<String> {
                 .get(3)
                 .map(String::as_str)
                 .unwrap_or(DEFAULT_WORKSPACE_NAME);
-            let native_exists = has_native_state(&home, tool);
-            let (acc_id, ws_id) = mutate_registry(&home, |reg| {
-                reg.ensure_native_default(tool, native_exists);
-                reg.set_active(tool, account, workspace)
-            })?;
+            let (acc_id, ws_id) =
+                mutate_registry(&home, |reg| reg.set_active(tool, account, workspace))?;
             Ok(format!("AI_PROFILE_ACTIVE={} {acc_id}/{ws_id}\n", tool.id()))
         }
         "rename" => {
@@ -887,31 +1742,51 @@ pub fn run_ai_profile_command(args: &[String]) -> DomainResult<String> {
             let tool = parse_tool_arg(positional[0])?;
             let account = positional[1];
             let workspace = positional.get(2).copied();
+
+            // Collect on-disk profile dirs before removing metadata so `--purge` cleans stable `s-*` slots too.
+            let pre_reg = load_registry(&home)?;
+            let data_home = real_data_home(&home);
+            let mut purge_dirs: Vec<(PathBuf, Option<String>)> = Vec::new();
+            if purge {
+                if let Some(state) = pre_reg.app_state(tool) {
+                    if let Some(acc) = state.accounts.iter().find(|a| {
+                        a.id.eq_ignore_ascii_case(account) || a.name.eq_ignore_ascii_case(account)
+                    }) {
+                        for ws in &acc.workspaces {
+                            if ws.native {
+                                continue;
+                            }
+                            let matches_ws = match workspace {
+                                Some(wq) => {
+                                    ws.id.eq_ignore_ascii_case(wq)
+                                        || ws.name.eq_ignore_ascii_case(wq)
+                                }
+                                None => true,
+                            };
+                            if matches_ws {
+                                let p =
+                                    profile_data_dir_for_workspace(&data_home, tool, &acc.id, ws);
+                                let slot = ws
+                                    .dir
+                                    .clone()
+                                    .unwrap_or_else(|| format!("{}--{}", acc.id, ws.id));
+                                purge_dirs.push((p, Some(slot)));
+                            }
+                        }
+                    }
+                }
+            }
+
             let (acc_id, ws_id) =
                 mutate_registry(&home, |reg| reg.remove_entry(tool, account, workspace))?;
             if purge {
-                let data_home = real_data_home(&home);
-                let target = match &ws_id {
-                    Some(wid) => profile_data_dir(&data_home, tool, &acc_id, wid),
-                    None => data_home
-                        .join("arch-blueprint")
-                        .join("ai-profiles")
-                        .join(tool.id())
-                        .join(&acc_id),
-                };
-                if target.is_dir() && !target.is_symlink() {
-                    let _ = fs::remove_dir_all(&target);
-                }
-                if tool == ManagedAiTool::Agy {
-                    let bp_slots = home.join(".gemini/.bp-profiles");
-                    if let Some(wid) = &ws_id {
-                        let _ = fs::remove_file(bp_slots.join(format!("{acc_id}--{wid}")));
-                    } else if let Ok(entries) = fs::read_dir(&bp_slots) {
-                        let prefix = format!("{acc_id}--");
-                        for entry in entries.flatten() {
-                            if entry.file_name().to_string_lossy().starts_with(&prefix) {
-                                let _ = fs::remove_file(entry.path());
-                            }
+                for (target, slot) in purge_dirs {
+                    if target.is_dir() && !target.is_symlink() {
+                        let _ = fs::remove_dir_all(&target);
+                    }
+                    if tool == ManagedAiTool::Agy {
+                        if let Some(s) = slot {
+                            let _ = fs::remove_file(home.join(".gemini/.bp-profiles").join(s));
                         }
                     }
                 }

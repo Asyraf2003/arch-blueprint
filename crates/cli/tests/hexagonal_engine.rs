@@ -3057,12 +3057,17 @@ fn universal_ai_switcher_manages_unlimited_profiles_and_isolation() {
     use std::collections::HashSet;
     use std::path::Path;
 
-    use blueprint_adapters::native::ai_profiles::{parse_registry_json, serialize_registry_json};
+    use blueprint_adapters::native::ai_profiles::{
+        parse_agy_login_status_identity, parse_antigravity_app_storage_identity,
+        parse_claude_config_json_identity, parse_codex_auth_json_identity, parse_registry_json,
+        serialize_registry_json,
+    };
+    use blueprint_domain::ai::base64_encode;
     use blueprint_domain::ai_profiles::{
-        build_isolation_spec, codex_should_inject_projects_cd, parse_tool_invocation,
-        profile_data_dir, slugify_segment, unique_slug, validate_display_name, AiProfileRegistry,
-        ManagedAiTool, ToolInvocation, ADD_ANOTHER_LABEL, DEFAULT_WORKSPACE_NAME,
-        SWITCH_USER_FLAG,
+        build_isolation_spec, codex_should_inject_projects_cd, decode_jwt_payload_str,
+        parse_tool_invocation, profile_data_dir, slugify_segment, unique_slug,
+        validate_display_name, AiProfileRegistry, DetectedIdentity, ManagedAiTool, ToolInvocation,
+        ADD_ANOTHER_LABEL, DEFAULT_WORKSPACE_NAME, SWITCH_USER_FLAG,
     };
     use blueprint_domain::helpme::render_guides;
 
@@ -3141,12 +3146,115 @@ fn universal_ai_switcher_manages_unlimited_profiles_and_isolation() {
     assert_eq!(active_acc.name, "Account 6");
     assert_eq!(active_ws.name, "personal");
 
-    // 4. Native default preservation, slug safety, rename, and remove.
-    assert!(reg.ensure_native_default(ManagedAiTool::Agy, true));
-    assert!(!reg.ensure_native_default(ManagedAiTool::Agy, true));
+    // 4. Native default preservation (only when signed-in identity is detected), slug safety, rename, remove.
+    assert!(!reg.ensure_native_default(ManagedAiTool::Agy, None));
+    assert!(reg.ensure_native_default(
+        ManagedAiTool::Agy,
+        Some(DetectedIdentity {
+            account_name: "asyraf@gmail.com".into(),
+            workspace_name: Some("personal".into()),
+            provider_key: Some("asyraf@gmail.com".into()),
+        }),
+    ));
+    assert!(!reg.ensure_native_default(
+        ManagedAiTool::Agy,
+        Some(DetectedIdentity {
+            account_name: "other@gmail.com".into(),
+            workspace_name: Some("personal".into()),
+            provider_key: None,
+        }),
+    ));
     let (agy_acc, agy_ws) = reg.active_profile(ManagedAiTool::Agy).unwrap();
-    assert_eq!(agy_acc.id, "default");
+    assert_eq!(agy_acc.name, "asyraf@gmail.com");
     assert!(agy_ws.native);
+
+    // 4b. Auto-detection parsers (Codex JWT, Claude .claude.json, agy status, Antigravity app_storage).
+    let make_jwt = |payload_json: &str| -> String {
+        let h = base64_encode(br#"{"alg":"RS256","typ":"JWT"}"#)
+            .replace('+', "-")
+            .replace('/', "_")
+            .trim_end_matches('=')
+            .to_string();
+        let p = base64_encode(payload_json.as_bytes())
+            .replace('+', "-")
+            .replace('/', "_")
+            .trim_end_matches('=')
+            .to_string();
+        format!("{h}.{p}.sig")
+    };
+    let personal_jwt = make_jwt(
+        r#"{"email":"liyay568@gmail.com","https://api.openai.com/auth":{"chatgpt_account_id":"acc-pers","chatgpt_plan_type":"plus","organizations":[{"id":"org-1","title":"Personal","is_default":true}]}}"#,
+    );
+    assert!(decode_jwt_payload_str(&personal_jwt)
+        .unwrap()
+        .contains("liyay568@gmail.com"));
+    let codex_personal = parse_codex_auth_json_identity(&format!(
+        r#"{{"auth_mode":"chatgpt","tokens":{{"id_token":"{personal_jwt}","account_id":"acc-pers"}}}}"#
+    ))
+    .unwrap();
+    assert_eq!(codex_personal.account_name, "liyay568@gmail.com");
+    assert_eq!(codex_personal.workspace_name.as_deref(), Some("personal"));
+    assert_eq!(codex_personal.provider_key.as_deref(), Some("acc-pers"));
+
+    let team_jwt = make_jwt(
+        r#"{"email":"liyay568@gmail.com","https://api.openai.com/auth":{"chatgpt_account_id":"acc-team-1","chatgpt_plan_type":"team","organization_id":"org-t1","organizations":[{"id":"org-1","title":"Personal","is_default":true},{"id":"org-t1","title":"IDN Team","is_default":false}]}}"#,
+    );
+    let codex_team = parse_codex_auth_json_identity(&format!(
+        r#"{{"auth_mode":"chatgpt","tokens":{{"id_token":"{team_jwt}","account_id":"acc-team-1"}}}}"#
+    ))
+    .unwrap();
+    assert_eq!(codex_team.account_name, "liyay568@gmail.com");
+    assert_eq!(codex_team.workspace_name.as_deref(), Some("IDN Team"));
+    assert_eq!(codex_team.provider_key.as_deref(), Some("acc-team-1"));
+
+    let untitled_team_jwt = make_jwt(
+        r#"{"email":"liyay568@gmail.com","https://api.openai.com/auth":{"chatgpt_account_id":"acc-team-2","chatgpt_plan_type":"team"}}"#,
+    );
+    let codex_team2 = parse_codex_auth_json_identity(&format!(
+        r#"{{"auth_mode":"chatgpt","tokens":{{"id_token":"{untitled_team_jwt}","account_id":"acc-team-2"}}}}"#
+    ))
+    .unwrap();
+    assert_eq!(codex_team2.account_name, "liyay568@gmail.com");
+    assert_eq!(codex_team2.workspace_name, None);
+
+    // Grouping 1 personal + 2 workspaces under one detected email without duplicates.
+    let mut auto_reg = AiProfileRegistry::default();
+    auto_reg
+        .register_detected_profile(ManagedAiTool::Codex, "s-11111111".into(), codex_personal, None, true)
+        .unwrap();
+    auto_reg
+        .register_detected_profile(ManagedAiTool::Codex, "s-22222222".into(), codex_team, None, true)
+        .unwrap();
+    auto_reg
+        .register_detected_profile(ManagedAiTool::Codex, "s-33333333".into(), codex_team2, None, true)
+        .unwrap();
+    let st = auto_reg.app_state(ManagedAiTool::Codex).unwrap();
+    assert_eq!(st.accounts.len(), 1);
+    assert_eq!(st.accounts[0].name, "liyay568@gmail.com");
+    let ws_names: Vec<&str> = st.accounts[0]
+        .workspaces
+        .iter()
+        .map(|w| w.name.as_str())
+        .collect();
+    assert_eq!(ws_names, vec!["personal", "IDN Team", "workspace 1"]);
+
+    let claude_id = parse_claude_config_json_identity(
+        r#"{"oauthAccount":{"emailAddress":"dev@acme.io","organizationName":"Acme Corp","organizationUuid":"org-99"}}"#,
+    )
+    .unwrap();
+    assert_eq!(claude_id.account_name, "dev@acme.io");
+    assert_eq!(claude_id.workspace_name.as_deref(), Some("Acme Corp"));
+
+    let agy_id =
+        parse_agy_login_status_identity("Signed in as asyrafmubarak738@gmail.com (Google OAuth).\n")
+            .unwrap();
+    assert_eq!(agy_id.account_name, "asyrafmubarak738@gmail.com");
+
+    let agy_desk_id = parse_antigravity_app_storage_identity(
+        r#"{"agy.onboarding.lastLoginUsername":"asyrafmubarak738@gmail.com"}"#,
+    )
+    .unwrap();
+    assert_eq!(agy_desk_id.account_name, "asyrafmubarak738@gmail.com");
 
     assert!(validate_display_name("").is_err());
     assert!(validate_display_name("   ").is_err());
