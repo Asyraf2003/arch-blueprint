@@ -3434,6 +3434,53 @@ fn universal_ai_switcher_manages_unlimited_profiles_and_isolation() {
 }
 
 #[test]
+fn universal_ai_switcher_shares_ui_policy_without_replacing_private_profile_files() {
+    use blueprint_adapters::native::ai_profiles::prepare_isolation_on_disk;
+    use blueprint_domain::ai_profiles::{build_isolation_spec_for_slot, ManagedAiTool};
+    use std::fs;
+    use std::os::unix::fs::symlink;
+
+    let home = std::env::temp_dir().join(format!("bp-ui-{}", std::process::id()));
+    fs::create_dir(&home).unwrap();
+    let policy = home.join("UI.md");
+    fs::write(&policy, "shared UI guidance").unwrap();
+    for (tool, root, config, rule) in [
+        (ManagedAiTool::Gpt, ".codex", "codex-home", "AGENTS.md"),
+        (ManagedAiTool::ClaudeDesktop, ".claude", "claude-config", "rules/ui-design.md"),
+        (ManagedAiTool::Antigravity, ".gemini/config", "gemini-dir/config", "rules/ui-design.md"),
+    ] {
+        let native = home.join(root).join(rule);
+        fs::create_dir_all(native.parent().unwrap()).unwrap();
+        symlink(&policy, native).unwrap();
+        for slot in ["existing", "new", "custom"] {
+            let dir = home.join(tool.id()).join(slot);
+            let iso = dir.join(config);
+            let target = iso.join(rule);
+            if slot != "new" {
+                fs::create_dir_all(target.parent().unwrap()).unwrap();
+                fs::write(iso.join("private"), "keep").unwrap();
+            }
+            if slot == "custom" {
+                fs::write(&target, "profile rule").unwrap();
+            }
+            let spec = build_isolation_spec_for_slot(tool, &dir, false, slot, &[]);
+            for _ in 0..2 {
+                prepare_isolation_on_disk(&home, tool, &dir, false, &spec).unwrap();
+            }
+            if slot == "custom" {
+                assert_eq!(fs::read_to_string(&target).unwrap(), "profile rule");
+            } else {
+                assert_eq!(target.canonicalize().unwrap(), policy);
+            }
+            if slot != "new" {
+                assert_eq!(fs::read_to_string(iso.join("private")).unwrap(), "keep");
+            }
+        }
+    }
+    fs::remove_dir_all(home).unwrap();
+}
+
+#[test]
 fn universal_ai_switcher_e2e_cli_and_desktop_dispatch() {
     use std::fs;
     use std::os::unix::fs::{symlink, PermissionsExt};
