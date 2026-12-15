@@ -27,6 +27,7 @@ chromium
 clamav
 claude-desktop
 cliphist
+cloudflared
 cmake
 composer
 copyq
