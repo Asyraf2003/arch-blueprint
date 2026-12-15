@@ -8,6 +8,8 @@
   "avahi-daemon.socket",
   "blueprint-taskfirst.service",
   "bluetooth.service",
+  "cloudflared-update.timer",
+  "cloudflared.service",
   "fstrim.timer",
   "getty@.service",
   "linux-modules-cleanup.service",
