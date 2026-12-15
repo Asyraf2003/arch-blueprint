@@ -2007,6 +2007,19 @@ fn link_shared_if_present(src: &Path, dst: &Path) {
     let _ = symlink(src, dst);
 }
 
+// Shared parents already carry the rule. For an existing private directory,
+// add just this rule, never replace local rules or write through a symlink.
+fn link_ui_rule(native: &Path, profile: &Path) {
+    if fs::symlink_metadata(profile).is_ok_and(|m| m.is_dir())
+        && !profile.join("rules").is_symlink()
+    {
+        link_shared_if_present(
+            &native.join("rules/ui-design.md"),
+            &profile.join("rules/ui-design.md"),
+        );
+    }
+}
+
 /// Materializes minimal required private directories for desktop profiles and wires shared
 /// non-account-bound config/skills/MCP symlinks back to the operator's native environment.
 pub fn prepare_isolation_on_disk(
@@ -2047,6 +2060,7 @@ pub fn prepare_isolation_on_disk(
             for shared in ["skills", "plugins", "projects", "sessions", "settings.json"] {
                 link_shared_if_present(&claude_native.join(shared), &claude_iso.join(shared));
             }
+            link_ui_rule(&claude_native, &claude_iso);
         }
         ManagedAiTool::Antigravity => {
             let xdg_cfg = profile_dir.join("xdg-config");
@@ -2060,6 +2074,7 @@ pub fn prepare_isolation_on_disk(
             for shared in ["antigravity", "config"] {
                 link_shared_if_present(&gemini_native.join(shared), &gemini_iso.join(shared));
             }
+            link_ui_rule(&gemini_native.join("config"), &gemini_iso.join("config"));
         }
         ManagedAiTool::Traycer => {
             link_shared_if_present(
