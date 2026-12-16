@@ -1,5 +1,5 @@
 [Default Applications]
-inode/directory=thunar.desktop
+inode/directory=io.github.yappologistic.Maia.desktop
 
 # Web & PDF
 x-scheme-handler/http=brave-browser.desktop
