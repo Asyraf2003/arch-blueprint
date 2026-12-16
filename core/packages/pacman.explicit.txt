@@ -105,6 +105,7 @@ linux-lts
 linux-lts-headers
 lsof
 lsp-plugins-lv2
+maia-bin
 mariadb
 meson
 mkinitcpio
@@ -196,9 +197,6 @@ tesseract
 tesseract-data-eng
 tesseract-data-ind
 testdisk
-thunar
-thunar-archive-plugin
-thunar-volman
 tmux
 touchegg
 traceroute
@@ -248,6 +246,7 @@ xterm
 yay
 yay-debug
 zam-plugins-lv2
+zapfast-bin
 zip
 zoxide
 zram-generator
