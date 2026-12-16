@@ -109,7 +109,7 @@ fn usage() -> &'static str {
        blueprint <command> [args...]             Dispatch command via hexagonal router\n"
 }
 
-fn launched_directly_from_thunar() -> bool {
+fn launched_directly_from_maia() -> bool {
     extern "C" {
         fn isatty(fd: std::ffi::c_int) -> std::ffi::c_int;
         fn getppid() -> std::ffi::c_int;
@@ -122,16 +122,13 @@ fn launched_directly_from_thunar() -> bool {
         return false;
     }
     fs::read_to_string(format!("/proc/{ppid}/comm"))
-        .map(|s| s.trim().eq_ignore_ascii_case("thunar"))
+        .map(|s| s.trim().eq_ignore_ascii_case("maia"))
         .unwrap_or(false)
 }
 
 fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult<i32> {
-    // When double-clicked directly from Thunar (e.g. a symlink inside ~/bin/),
-    // Thunar executes ELF binaries without a terminal so CLI output disappears.
-    // Open an interactive Alacritty inspector showing symlink target, --help,
-    // and options to run or jump to the target directory.
-    if args.is_empty() && launched_directly_from_thunar() {
+    // A CLI launched directly from Maia needs a terminal to display its output.
+    if args.is_empty() && launched_directly_from_maia() {
         let exe = env::var_os("HOME")
             .map(|h| PathBuf::from(h).join(".local/bin/blueprint"))
             .filter(|p| p.is_file())
