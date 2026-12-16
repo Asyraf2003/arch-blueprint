@@ -322,10 +322,12 @@ fn ai_security_dev_sync_and_maintenance_domains_preserve_contracts() {
     );
 
     assert_eq!(
-        parse_secure_launch_args(&["whatsapp".into()]).unwrap(),
-        SecureLaunchAction::Launch(ProtectedApp::WhatsApp)
+        parse_secure_launch_args(&["zapfast".into()]).unwrap(),
+        SecureLaunchAction::Launch(ProtectedApp::ZapFast)
     );
-    assert_eq!(ProtectedApp::WhatsApp.lifecycle_scope(), "brave");
+    assert_eq!(ProtectedApp::ZapFast.lifecycle_scope(), "zapfast");
+    assert_eq!(ProtectedApp::ZapFast.command(), &["/usr/bin/zapfast"]);
+    assert!(parse_secure_launch_args(&["whatsapp".into()]).is_err());
     assert!(is_howdy_disabled("[core]\ndisabled = true\n"));
     assert!(!is_howdy_disabled("# disabled = true\ndisabled = false\n"));
 
@@ -1954,6 +1956,8 @@ fn ai_launcher_drun_and_detached_session_prevent_sighup_and_rofi_failures() {
     assert_eq!(known_gui_scope("/usr/bin/antigravity", &[]), Some("antigravity"));
     assert_eq!(known_gui_scope("/usr/bin/chatgpt", &[]), Some("chatgpt"));
     assert_eq!(known_gui_scope("alacritty", &[]), Some("alacritty"));
+    assert_eq!(known_gui_scope("maia", &[]), Some("maia"));
+    assert_eq!(known_gui_scope("/usr/bin/zapfast", &[]), Some("zapfast"));
 
     // 5. Real POSIX `setsid()` detachment check: spawned child runs in its own session (`sid == pid`)
     //    with no controlling terminal (`tty_nr == 0`), so closing a picker PTY cannot SIGHUP it.
@@ -2829,7 +2833,7 @@ SUPER
   Super + B             → Brave
   Super + C             → Chromium
   Super + D             → Tampilkan / sembunyikan desktop
-  Super + E             → File manager
+  Super + E             → Maia (file manager)
   Super + F             → Firefox
   Super + H             → Dikte: mulai / berhenti
   Super + K             → Layar nirkabel
@@ -2841,7 +2845,7 @@ SUPER
   Super + S             → Spotify
   Super + T             → Telegram
   Super + V             → Riwayat clipboard
-  Super + W             → WhatsApp
+  Super + W             → ZapFast
   Super + =             → Kaca pembesar
   Super + 1–4           → Pindah desktop 1–4
   Super + F1–F4         → Pindah desktop 1–4
