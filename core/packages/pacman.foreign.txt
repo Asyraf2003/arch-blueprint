@@ -6,6 +6,7 @@ claude-desktop
 debtap
 gnome-network-displays-blueprint
 howdy-git
+howdy-git-debug
 labwc-blueprint
 libfvad-blueprint
 maia-bin
