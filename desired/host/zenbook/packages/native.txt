@@ -165,9 +165,6 @@ tesseract
 tesseract-data-eng
 tesseract-data-ind
 testdisk
-thunar
-thunar-archive-plugin
-thunar-volman
 tmux
 touchegg
 traceroute
