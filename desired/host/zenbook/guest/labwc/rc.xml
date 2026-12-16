@@ -152,7 +152,7 @@
       <action name="Execute" command="rofi -show drun" />
     </keybind>
     <keybind key="W-e">
-      <action name="Execute" command="thunar" />
+      <action name="Execute" command="maia" />
     </keybind>
     <keybind key="W-f">
       <action name="Execute" command="firefox" />
@@ -203,7 +203,7 @@
       <action name="Execute" command="~/.local/bin/secure-launch telegram" />
     </keybind>
     <keybind key="W-w">
-      <action name="Execute" command="~/.local/bin/secure-launch whatsapp" />
+      <action name="Execute" command="~/.local/bin/secure-launch zapfast" />
     </keybind>
     <keybind key="F21">
       <action name="Execute" command="/usr/local/bin/blueprint zenbook-osd volume toggle" />
