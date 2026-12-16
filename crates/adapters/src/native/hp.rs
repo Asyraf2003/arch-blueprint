@@ -813,8 +813,7 @@ pub fn run_hp_wireless(args: &[String]) -> DomainResult<String> {
     }
 }
 
-/// Interactive terminal handler for Thunar clicks on symlinks, CLI executables (`~/bin/*`),
-/// and unknown binary files so clicking ANY file in Thunar always gives clear visual feedback.
+/// Interactive terminal handler for symlinks, CLI executables and unknown binaries.
 pub fn run_open_file(args: &[String]) -> DomainResult<i32> {
     let Some(raw_path) = args.first() else {
         println!("Usage: blueprint open-file <path>");
@@ -895,7 +894,7 @@ pub fn run_open_file(args: &[String]) -> DomainResult<i32> {
     }
     if let Some(ref canon) = canonical {
         if canon.parent().is_some() && is_symlink {
-            println!("  [f] Buka folder target symlink di Thunar");
+            println!("  [f] Buka folder target symlink");
         }
     }
     println!("  [Enter / q] Tutup");
@@ -915,7 +914,7 @@ pub fn run_open_file(args: &[String]) -> DomainResult<i32> {
         }
         "f" => {
             if let Some(parent) = canonical.as_deref().and_then(Path::parent) {
-                let _ = Command::new("thunar")
+                let _ = Command::new("xdg-open")
                     .arg(parent)
                     .stdin(Stdio::null())
                     .stdout(Stdio::null())
