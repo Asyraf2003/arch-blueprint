@@ -8,6 +8,7 @@ gnome-network-displays-blueprint
 howdy-git
 labwc-blueprint
 libfvad-blueprint
+maia-bin
 mpvpaper
 pamtester
 python-dlib
@@ -16,3 +17,4 @@ python-mediapipe-blueprint
 qrcp-blueprint
 yay
 yay-debug
+zapfast-bin
