@@ -274,7 +274,7 @@ fn feature_label(name: &str) -> &'static str {
 fn exact_command_label(cmd: &str) -> Option<&'static str> {
     match cmd {
         "alacritty" => Some("Terminal"),
-        "thunar" => Some("File manager"),
+        "maia" => Some("Maia (file manager)"),
         "firefox" => Some("Firefox"),
         "obs" => Some("OBS"),
         "zenbook-f10" => Some("Mic: AI ANC on / off"),
@@ -316,7 +316,7 @@ fn app_label(name: &str) -> Option<&'static str> {
         "firefox" => Some("Firefox"),
         "spotify" => Some("Spotify"),
         "telegram" => Some("Telegram"),
-        "whatsapp" => Some("WhatsApp"),
+        "zapfast" => Some("ZapFast"),
         "chatgpt" => Some("ChatGPT"),
         _ => None,
     }
