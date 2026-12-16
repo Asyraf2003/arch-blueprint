@@ -241,7 +241,7 @@
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/.local/bin/secure-launch chromium</command></action>
     </keybind>
     <keybind key="W-e">
-      <action name="Execute"><command>~/bin/zenbook-shortcut _exec thunar</command></action>
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec maia</command></action>
     </keybind>
     <keybind key="W-f">
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/.local/bin/secure-launch firefox</command></action>
@@ -256,7 +256,7 @@
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/.local/bin/secure-launch telegram</command></action>
     </keybind>
     <keybind key="W-w">
-      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/.local/bin/secure-launch whatsapp</command></action>
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/.local/bin/secure-launch zapfast</command></action>
     </keybind>
 
     <!-- Power -->
