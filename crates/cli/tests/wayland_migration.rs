@@ -62,14 +62,17 @@ fn labwc_rc_xml_defines_clean_wayland_shortcuts_in_helpme() {
         );
     }
 
-    // Screen rotation shortcut Super + P and Thunar (Super + E) / Firefox (Super + F) must be present in helpme.
     assert_eq!(
         wl_map.get(&("SUPER".to_string(), "Super + P".to_string())).map(String::as_str),
         Some("Putar layar 90°")
     );
     assert_eq!(
         wl_map.get(&("SUPER".to_string(), "Super + E".to_string())).map(String::as_str),
-        Some("File manager")
+        Some("Maia (file manager)")
+    );
+    assert_eq!(
+        wl_map.get(&("SUPER".to_string(), "Super + W".to_string())).map(String::as_str),
+        Some("ZapFast")
     );
     assert_eq!(
         wl_map.get(&("SUPER".to_string(), "Super + F".to_string())).map(String::as_str),
