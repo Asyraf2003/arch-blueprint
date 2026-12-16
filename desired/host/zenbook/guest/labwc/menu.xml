@@ -7,7 +7,7 @@
       <action name="Execute" command="~/.local/bin/secure-launch brave" />
     </item>
     <item label="Files">
-      <action name="Execute" command="thunar" />
+      <action name="Execute" command="maia" />
     </item>
     <item label="Logout">
       <action name="Exit" />
