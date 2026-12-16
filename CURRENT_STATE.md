@@ -7,4 +7,5 @@
 ## Integrasi UI
 
 - Sumber aturan UI ada di `~/projects/ai/ai-thinking/UI.md`. Codex membacanya melalui instruksi di `~/.codex/AGENTS.md`. Claude Code dan Antigravity memakai `rules/ui-design.md` di bawah `~/.claude` dan `~/.gemini/config`. Skill tetap berasal dari `~/.agents/skills`. CLI berbagi konfigurasi utama dan hanya menukar autentikasi.
-- Uji terisolasi 16 Desember 2026 memperlihatkan Codex 0.177.4 memuat `unslop:unslop` dan Claude Code 2.1.319 memuat `unslop` serta aturan UI. Antigravity CLI 1.5.30 terhenti sebelum discovery karena sandbox menolak listener lokal. Verifikasi live berikutnya perlu membuktikan pemanggilan skill dari permintaan UI tanpa menyebut namanya pada ketiga agent.
+- Pada 16 Desember 2026, Codex 0.177.4 dan Antigravity CLI 1.5.30 otomatis membaca `~/.agents/skills/unslop/SKILL.md` ketika diminta membuat tombol tanpa menyebut skill. Gunakan jalur bersama langsung. Alias di `~/.gemini/config/skills` mengalahkan jalur bersama dan memicu penolakan baca.
+- Katalog Codex utama dan tiga home lama memuat empat skill UI masing-masing sekali. Profil baru memakai provisioning Blueprint. Empat tes profil lulus dan 76 tautan launcher terverifikasi. Claude Code sudah memiliki aturan bersama, tetapi pengujian model ditunda sesuai arahan pengguna.
