@@ -9,3 +9,7 @@
 - Sumber aturan UI ada di `~/projects/ai/ai-thinking/UI.md`. Codex membacanya melalui instruksi di `~/.codex/AGENTS.md`. Claude Code dan Antigravity memakai `rules/ui-design.md` di bawah `~/.claude` dan `~/.gemini/config`. Skill tetap berasal dari `~/.agents/skills`. CLI berbagi konfigurasi utama dan hanya menukar autentikasi.
 - Pada 16 Desember 2026, Codex 0.177.4 dan Antigravity CLI 1.5.30 otomatis membaca `~/.agents/skills/unslop/SKILL.md` ketika diminta membuat tombol tanpa menyebut skill. Gunakan jalur bersama langsung. Alias di `~/.gemini/config/skills` mengalahkan jalur bersama dan memicu penolakan baca.
 - Katalog Codex utama dan tiga home lama memuat empat skill UI masing-masing sekali. Profil baru memakai provisioning Blueprint. Empat tes profil lulus dan 76 tautan launcher terverifikasi. Claude Code sudah memiliki aturan bersama, tetapi pengujian model ditunda sesuai arahan pengguna.
+
+## Aplikasi desktop
+
+- 16 Desember 2026. Super+E membuka Maia dan Super+W mengaktifkan ZapFast melalui secure-launch. Keduanya diuji dengan input virtual pada Labwc aktif. XDG, XFCE dan FileManager1 memakai Maia. Thunar serta kedua pluginnya sudah dihapus. Tema lokal Maia memakai HighContrastDark. Dompet KWallet tetap milik pengguna dan tidak disalin ke repo.
