@@ -242,6 +242,7 @@ fn format_single_part(part: &str) -> String {
 fn feature_label(name: &str) -> &'static str {
     match name {
         "kamera" => "Kamera AI",
+        "dikte" => "Dikte suara AI",
         "audio" | "tuning" => "Audio: spatial & AI tuning on / off",
         "mic" => "Mic AI: saya + lawan bicara",
         "wallpaper" => "Wallpaper",
@@ -288,7 +289,7 @@ fn exact_command_label(cmd: &str) -> Option<&'static str> {
         "zenbook-osd keyboard up" | "zenbook-osd keyboard down" => Some("Atur lampu keyboard"),
         "emoji-sticky" => Some("Pemilih emoji"),
         "layar next" => Some("Ganti mode layar"),
-        "ai dikte toggle" => Some("Dikte: mulai / berhenti"),
+        "ai dikte toggle" => Some("Dikte suara AI"),
         "cast on" => Some("Layar nirkabel"),
         "rofi -show drun" => Some("Buka aplikasi"),
         "copyq toggle" => Some("Riwayat clipboard"),
