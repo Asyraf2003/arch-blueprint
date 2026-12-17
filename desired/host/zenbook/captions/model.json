@@ -1,11 +1,11 @@
 {
   "provider": "whisper.cpp",
-  "model": "ggml-base-q5_1.bin",
-  "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
-  "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin",
-  "sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
-  "size": 59707625,
+  "model": "ggml-large-v3-turbo-q8_0.bin",
+  "upstream": "openai/whisper-large-v3-turbo",
+  "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin",
+  "sha256": "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1",
+  "size": 874188075,
   "license": "MIT",
   "language": "auto; multilingual; no translation",
-  "runtime": "CPU,4threads,no NPU"
+  "runtime": "Vulkan GPU (ggml-vulkan / Radeon 840M) with CPU 4-thread fallback"
 }
