@@ -905,7 +905,8 @@ fn captions_domain_wav_base64_and_native_libfvad_vad_have_parity() {
     use blueprint_adapters::native::captions::{has_speech, VoiceActivity};
     use blueprint_domain::ai::{
         base64_encode, build_wav_pcm16_mono, is_blocked_dictation_wm_class, is_terminal_wm_class,
-        normalize_whisper_text, parse_captions_args, pcm16_is_audible, whisper_cli_args,
+        normalize_whisper_text, parse_captions_args, pcm16_is_audible, pcm16_level_percent,
+        shortcut_label, trim_trailing_silence_pcm16, whisper_cli_args, whisper_cli_args_with_gpu,
         CaptionsAction, CAPTIONS_RATE,
     };
 
@@ -915,14 +916,29 @@ fn captions_domain_wav_base64_and_native_libfvad_vad_have_parity() {
         parse_captions_args(&["dikte".into(), "toggle".into()]).unwrap(),
         CaptionsAction::DictateToggle
     );
+    assert_eq!(
+        parse_captions_args(&["dikte".into(), "verify".into()]).unwrap(),
+        CaptionsAction::DictateVerify
+    );
+    assert_eq!(shortcut_label("dikte"), Some("Dikte suara AI"));
     assert!(parse_captions_args(&["dikte".into(), "bogus".into()]).is_err());
 
     let silence = vec![0u8; 320 * 25];
     assert!(!pcm16_is_audible(&silence));
+    assert_eq!(pcm16_level_percent(&silence), 0);
     let loud: Vec<u8> = (0..160)
         .flat_map(|_| 4000i16.to_le_bytes())
         .collect();
     assert!(pcm16_is_audible(&loud));
+    assert!(pcm16_level_percent(&loud) > 30);
+
+    let mut padded = Vec::new();
+    for _ in 0..10 {
+        padded.extend_from_slice(&loud);
+    }
+    padded.extend_from_slice(&vec![0u8; 1600 * 100]); // 5 seconds trailing silence
+    let trimmed = trim_trailing_silence_pcm16(&padded, 8000);
+    assert!(trimmed.len() < 16_000 && trimmed.len() >= loud.len() * 10);
 
     let wav = build_wav_pcm16_mono(CAPTIONS_RATE, &loud);
     assert_eq!(&wav[0..4], b"RIFF");
@@ -935,8 +951,15 @@ fn captions_domain_wav_base64_and_native_libfvad_vad_have_parity() {
     assert!(!is_blocked_dictation_wm_class("alacritty"));
     assert!(is_terminal_wm_class("alacritty"));
     assert_eq!(normalize_whisper_text("  halo   dunia\n"), "halo dunia");
+    assert_eq!(
+        normalize_whisper_text(" [BLANK_AUDIO] halo (musik) dunia "),
+        "halo dunia"
+    );
+    assert_eq!(normalize_whisper_text("[BLANK_AUDIO]"), "");
     assert!(whisper_cli_args("/m.bin", true).contains(&"-tr".to_string()));
     assert!(!whisper_cli_args("/m.bin", false).contains(&"-tr".to_string()));
+    assert!(!whisper_cli_args_with_gpu("/m.bin", false, true).contains(&"-ng".to_string()));
+    assert!(whisper_cli_args_with_gpu("/m.bin", false, false).contains(&"-ng".to_string()));
 
     // Native libfvad.so.0 RAII FFI check (when installed on host)
     if let Ok(vad) = VoiceActivity::new(CAPTIONS_RATE, 2) {
@@ -2835,7 +2858,6 @@ SUPER
   Super + D             → Tampilkan / sembunyikan desktop
   Super + E             → Maia (file manager)
   Super + F             → Firefox
-  Super + H             → Dikte: mulai / berhenti
   Super + K             → Layar nirkabel
   Super + N             → Notifikasi terakhir
   Super + O             → OBS
@@ -2870,6 +2892,7 @@ COPILOT
   Copilot + A           → Audio: spatial & AI tuning on / off
   Copilot + B           → Bluetooth
   Copilot + C           → Kamera AI
+  Copilot + D           → Dikte suara AI
   Copilot + F           → Fokus
   Copilot + G           → Drive Sync
   Copilot + H           → Integrasi HP + layar Wi-Fi
