@@ -124,6 +124,7 @@ nvme-cli
 obs-studio
 onboard
 onnxruntime-cpu
+ookla-speedtest-bin
 openssl
 orca
 pacman-contrib
@@ -182,7 +183,6 @@ scrcpy
 simple-scan
 slurp
 socat
-speedtest-cli
 spotify-launcher
 strace
 sudo
