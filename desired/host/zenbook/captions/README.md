@@ -1,4 +1,27 @@
-# Local Live Captions
+# Local Voice Dictation (Copilot + D)
+
+Operator control: `Copilot + D` (`zenbook-shortcut dikte` / `ai dikte toggle`);
+`ai dikte off` or `Esc` cancels; `ai dikte verify` verifies the model SHA-256;
+`ai dikte on` records 8 seconds to clipboard.
+
+- **Model**: OpenAI `whisper-large-v3-turbo` (`ggml-large-v3-turbo-q8_0.bin`,
+  874,188,075 bytes, MIT license), pinned in `model.json` and installed at
+  `~/bin/.teks/ggml-large-v3-turbo-q8_0.bin` (`0600`).
+- **Runtime**: Arch `whisper-cpp` + `ggml-vulkan` on Radeon 840M GPU with
+  automatic CPU fallback (`-ng`), WebRTC VAD (`libfvad`), and PipeWire
+  (`pw-record`) capturing the active default microphone (PC built-in, wired/USB
+  headset, Bluetooth headset, or `blueprint_mic_ai`).
+- **UX**: Focus an input field, press `Copilot + D` -> standalone 56×56 circular
+  vector mic icon appears centered on screen (`gtk-layer-shell` overlay with
+  exclusive keyboard intercept for `Enter`/`Esc`). Keep speaking continuously
+  while active; press `Enter`, `Copilot + D`, click the mic icon, or stay silent
+  for 5 seconds -> trims trailing silence, transcribes locally, closes the mic,
+  and types directly into the focused form via Wayland `wtype` without touching
+  the user's clipboard.
+
+---
+
+## Historical Live Captions notes (superseded by Dikte-only Rust engine)
 
 Operator control: `ai teks on/off`; `ai teks` reads state and shows usage.
 Default OFF at boot/startx. No autostart, enabled preference, new service or
