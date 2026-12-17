@@ -1,1 +1,1 @@
-howdy-git-debug
+cpuinfo
