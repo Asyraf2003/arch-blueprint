@@ -305,6 +305,7 @@ pub fn resolve_drun_command(argv: &[String]) -> DomainResult<LifecycleTarget> {
 pub fn shortcut_label(feature: &str) -> Option<&'static str> {
     match feature {
         "kamera" => Some("Kamera AI"),
+        "dikte" => Some("Dikte suara AI"),
         "audio" | "tuning" => Some("Audio AI (spatial & tuning)"),
         "mic" => Some("Mic AI"),
         "wallpaper" => Some("Wallpaper"),
@@ -576,20 +577,25 @@ Pilih aplikasi AI desktop (Claude, Antigravity, GPT, Traycer) dengan panah & Ent
 Peluncuran memakai profil aktif tiap aplikasi. Ganti akun: `<app> -user` atau `ai help`.\n";
 
 pub const SHORTCUT_HELP: &str = "\
-zenbook-shortcut {kamera|audio|mic|tuning|wallpaper|live-wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc|media-prev|media-play-pause|media-next}
+zenbook-shortcut {kamera|dikte|audio|mic|tuning|wallpaper|live-wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc|media-prev|media-play-pause|media-next}
 Kamera AI (Copilot+C): toggle Blur ON/OFF (bawaan RAW).
+Dikte suara AI (Copilot+D): mulai ucapan ke form aktif (Enter / Copilot+D / klik mic / 5 detik hening langsung proses).
 Audio AI (Copilot+A): toggle Spatial & AI tuning ON/OFF. Mic AI ANC: F10.
 Wallpaper (Copilot+W): statis. Live Wallpaper (Copilot+Ctrl+W): video dari ~/bin/.wp/live.
 Media (Alt Gr+8/9/0): awal media atau sebelumnya, putar/jeda, selanjutnya.
 Binding keyboard aktif: helpme shortcuts.\n";
 
+pub const CAPTIONS_MODEL_FILE: &str = "ggml-large-v3-turbo-q8_0.bin";
 pub const CAPTIONS_MODEL_SHA: &str =
-    "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898";
+    "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1";
+pub const CAPTIONS_MODEL_SIZE: u64 = 874_188_075;
 pub const VOICE_NODE: &str = "blueprint_voice_typing";
 pub const CAPTIONS_RATE: u32 = 16_000;
+pub const VOICE_SILENCE_TIMEOUT_MS: u64 = 5_000;
+pub const VOICE_MAX_RECORD_SECS: usize = 120;
 
 pub const DICTATION_MANUAL_MSG: &str = "\
-AI_DICTATION=MANUAL; Super+H / ai dikte toggle: ketik ucapan di aplikasi aktif. Esc / ai dikte off: batal. ai dikte on: 8 detik ke clipboard.\n";
+AI_DICTATION=MANUAL; Copilot+D / ai dikte toggle: mulai ucapan di form aktif (Enter / Copilot+D / klik mic / 5 detik hening langsung proses). Esc / ai dikte off: batal. ai dikte on: 8 detik ke clipboard. ai dikte verify: cek SHA-256 model Whisper.\n";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CaptionsAction {
@@ -598,6 +604,7 @@ pub enum CaptionsAction {
     DictateClipboard,
     DictateToggle,
     DictateOff,
+    DictateVerify,
     InternalVoice { root: String, token: String },
 }
 
@@ -609,8 +616,9 @@ pub fn parse_captions_args(args: &[String]) -> DomainResult<CaptionsAction> {
         ["dikte", "on"] => Ok(CaptionsAction::DictateClipboard),
         ["dikte", "toggle"] => Ok(CaptionsAction::DictateToggle),
         ["dikte", "off"] => Ok(CaptionsAction::DictateOff),
+        ["dikte", "verify"] => Ok(CaptionsAction::DictateVerify),
         ["dikte", ..] => Err(DomainError::InvalidArgument(
-            "gunakan ai dikte on; Ctrl+C untuk membatalkan.".into(),
+            "gunakan ai dikte [toggle|off|on|verify]; Esc atau Ctrl+C untuk membatalkan.".into(),
         )),
         ["_voice", root, token] => Ok(CaptionsAction::InternalVoice {
             root: (*root).to_string(),
@@ -622,20 +630,18 @@ pub fn parse_captions_args(args: &[String]) -> DomainResult<CaptionsAction> {
     }
 }
 
-pub fn whisper_cli_args(model_path: &str, translate: bool) -> Vec<String> {
+pub fn whisper_cli_args_with_gpu(model_path: &str, translate: bool, use_gpu: bool) -> Vec<String> {
     let mut args = vec![
         "-m".into(),
         model_path.into(),
         "-f".into(),
         "-".into(),
-        "-ng".into(),
         "-t".into(),
         "4".into(),
         "-l".into(),
         "auto".into(),
         "-nt".into(),
         "-np".into(),
-        "-nf".into(),
         "-bo".into(),
         "1".into(),
         "-bs".into(),
@@ -649,10 +655,17 @@ pub fn whisper_cli_args(model_path: &str, translate: bool) -> Vec<String> {
         "-of".into(),
         "-".into(),
     ];
+    if !use_gpu {
+        args.push("-ng".into());
+    }
     if translate {
         args.push("-tr".into());
     }
     args
+}
+
+pub fn whisper_cli_args(model_path: &str, translate: bool) -> Vec<String> {
+    whisper_cli_args_with_gpu(model_path, translate, true)
 }
 
 /// Encodes 16-bit signed little-endian mono PCM audio as an in-memory RIFF/WAVE payload.
@@ -678,20 +691,57 @@ pub fn build_wav_pcm16_mono(rate: u32, pcm: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Returns true if 16-bit signed little-endian PCM meets the RMS audibility gate (`>= 0.002` FS).
-pub fn pcm16_is_audible(pcm: &[u8]) -> bool {
+/// Computes normalized root-mean-square amplitude in `[0.0, 1.0]` for 16-bit signed little-endian PCM.
+pub fn pcm16_rms(pcm: &[u8]) -> f64 {
     let (chunks, _) = pcm.as_chunks::<2>();
     if chunks.is_empty() {
-        return false;
+        return 0.0;
     }
     let mut sum = 0f64;
     for &[lo, hi] in chunks {
-        let sample = i16::from_le_bytes([lo, hi]) as f64;
+        let sample = i16::from_le_bytes([lo, hi]) as f64 / 32768.0;
         sum += sample * sample;
     }
-    let mean_sq = sum / (chunks.len() as f64);
-    let threshold = (32768.0 * 0.002) * (32768.0 * 0.002);
-    mean_sq >= threshold
+    (sum / (chunks.len() as f64)).sqrt()
+}
+
+/// Returns true if 16-bit signed little-endian PCM meets the RMS audibility gate (`>= 0.002` FS).
+pub fn pcm16_is_audible(pcm: &[u8]) -> bool {
+    pcm16_rms(pcm) >= 0.002
+}
+
+/// Returns normalized 0..=100 voice level for live mic HUD feedback.
+pub fn pcm16_level_percent(pcm: &[u8]) -> u8 {
+    let rms = pcm16_rms(pcm);
+    let norm = ((rms - 0.006) / 0.16).clamp(0.0, 1.0);
+    (norm * 100.0).round() as u8
+}
+
+/// Trims trailing silence from 16kHz s16le mono PCM while keeping a short tail so Whisper
+/// never hallucinates on multi-second trailing silence (e.g. after 5s auto-finish).
+pub fn trim_trailing_silence_pcm16(pcm: &[u8], keep_tail_bytes: usize) -> &[u8] {
+    const WINDOW_BYTES: usize = 1600; // 50ms at 16kHz s16le mono
+    if pcm.len() <= WINDOW_BYTES {
+        return pcm;
+    }
+    let mut end = pcm.len() - (pcm.len() % 2);
+    let mut last_audible_end = 0usize;
+    let mut pos = end;
+    while pos > 0 {
+        let start = pos.saturating_sub(WINDOW_BYTES);
+        if pcm16_is_audible(&pcm[start..pos]) {
+            last_audible_end = pos;
+            break;
+        }
+        pos = start;
+    }
+    if last_audible_end == 0 {
+        return &pcm[..0];
+    }
+    end = last_audible_end
+        .saturating_add(keep_tail_bytes)
+        .min(pcm.len() - (pcm.len() % 2));
+    &pcm[..end]
 }
 
 pub fn base64_encode(input: &[u8]) -> String {
@@ -735,6 +785,9 @@ pub fn is_terminal_wm_class(wm_class_lower: &str) -> bool {
     [
         "alacritty",
         "kitty",
+        "foot",
+        "wezterm",
+        "ghostty",
         "xterm",
         "urxvt",
         "konsole",
@@ -746,7 +799,40 @@ pub fn is_terminal_wm_class(wm_class_lower: &str) -> bool {
 }
 
 pub fn normalize_whisper_text(raw: &str) -> String {
-    raw.split_whitespace().collect::<Vec<_>>().join(" ")
+    let mut cleaned = String::with_capacity(raw.len());
+    let chars: Vec<char> = raw.chars().collect();
+    let mut i = 0usize;
+    while i < chars.len() {
+        let ch = chars[i];
+        if ch == '[' || ch == '(' {
+            let close = if ch == '[' { ']' } else { ')' };
+            if let Some(rel) = chars[i + 1..].iter().position(|&c| c == close) {
+                let inner: String = chars[i + 1..i + 1 + rel].iter().collect();
+                let lower = inner.trim().to_ascii_lowercase();
+                let is_artifact = matches!(
+                    lower.as_str(),
+                    "blank_audio"
+                        | "blank audio"
+                        | "music"
+                        | "musik"
+                        | "applause"
+                        | "laughter"
+                        | "silence"
+                        | "inaudible"
+                        | "no speech"
+                        | "sound"
+                ) || lower.contains("blank_audio");
+                if is_artifact {
+                    cleaned.push(' ');
+                    i += rel + 2;
+                    continue;
+                }
+            }
+        }
+        cleaned.push(ch);
+        i += 1;
+    }
+    cleaned.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 pub const CAMERA_GROUP: &str = "blueprint-camera";
