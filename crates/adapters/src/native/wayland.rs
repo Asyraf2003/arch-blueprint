@@ -365,11 +365,30 @@ pub fn wl_paste_text() -> Option<String> {
     String::from_utf8(out.stdout).ok()
 }
 
+pub fn wl_type_text(text: &str) -> DomainResult<()> {
+    let st = Command::new("wtype")
+        .args(["-d", "4", "--", text])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| DomainError::Io(format!("wtype gagal: {e}")))?;
+    if !st.success() {
+        return Err(DomainError::Unsupported(
+            "wtype gagal mengetik hasil dikte ke form aktif.".into(),
+        ));
+    }
+    Ok(())
+}
+
 pub fn wl_send_paste(is_terminal: bool) -> DomainResult<()> {
     let args: &[&str] = if is_terminal {
-        &["-M", "ctrl", "-M", "shift", "-k", "v", "-m", "shift", "-m", "ctrl"]
+        &[
+            "-M", "ctrl", "-M", "shift", "-s", "30", "-k", "v", "-s", "30", "-m", "shift", "-m",
+            "ctrl",
+        ]
     } else {
-        &["-M", "ctrl", "-k", "v", "-m", "ctrl"]
+        &["-M", "ctrl", "-s", "30", "-k", "v", "-s", "30", "-m", "ctrl"]
     };
     let st = Command::new("wtype")
         .args(args)
