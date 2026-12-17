@@ -10,6 +10,7 @@ labwc-blueprint
 libfvad-blueprint
 maia-bin
 mpvpaper
+ookla-speedtest-bin
 pamtester
 python-dlib
 python-dlib-debug
