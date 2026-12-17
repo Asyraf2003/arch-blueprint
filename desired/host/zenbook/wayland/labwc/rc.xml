@@ -334,6 +334,9 @@
     <keybind key="W-S-Mod3-c">
       <action name="Execute"><command>~/bin/zenbook-shortcut kamera</command></action>
     </keybind>
+    <keybind key="W-S-Mod3-d">
+      <action name="Execute"><command>~/bin/zenbook-shortcut dikte</command></action>
+    </keybind>
     <keybind key="W-S-Mod3-a">
       <action name="Execute"><command>~/bin/zenbook-shortcut audio</command></action>
     </keybind>
@@ -375,9 +378,6 @@
     </keybind>
 
     <!-- Native capabilities & utilities -->
-    <keybind key="W-h">
-      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/ai dikte toggle</command></action>
-    </keybind>
     <keybind key="W-C-o">
       <action name="Execute"><command>~/bin/zenbook-shortcut osk</command></action>
     </keybind>

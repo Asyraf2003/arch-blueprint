@@ -1011,6 +1011,17 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             self.notify("Kamera AI", Some(summary));
             return Ok(out);
         }
+        if first == "dikte" {
+            return match super::captions::run_captions(&["dikte".into(), "toggle".into()]) {
+                Ok(out) => Ok(out),
+                Err(err) => {
+                    let msg = err.to_string();
+                    let brief = msg.lines().next().unwrap_or("Dikte suara gagal");
+                    self.notify("Dikte suara", Some(brief));
+                    Err(err)
+                }
+            };
+        }
         if matches!(first, "audio" | "tuning") {
             let out = super::media::toggle_tuning_shortcut().inspect_err(|_| {
                 self.notify("Audio AI gagal", Some("Cek ~/.os-logs/today.log"));
@@ -1287,7 +1298,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 "  ai auto                                          Reset semua override audio ke otomatis\n",
                 "  ai kamera [on|off]                               Blur latar Camera AI (bawaan RAW)\n",
                 "  ai bingkai [on|off] / ai mata [on|off]           Auto-framing & Eye contact CPU\n",
-                "  ai dikte [on|toggle|off]                         Dikte suara lokal\n",
+                "  ai dikte [toggle|off|on|verify]                  Dikte suara AI (Copilot+D, Whisper Large v3 Turbo)\n",
                 "Monitor real-time: media watch | media status.\n",
             )
             .into()),
