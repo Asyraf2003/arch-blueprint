@@ -243,6 +243,9 @@
     <keybind key="W-e">
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec maia</command></action>
     </keybind>
+    <keybind key="W-g">
+      <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/projects/game/GTA5</command></action>
+    </keybind>
     <keybind key="W-f">
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/.local/bin/secure-launch firefox</command></action>
     </keybind>
