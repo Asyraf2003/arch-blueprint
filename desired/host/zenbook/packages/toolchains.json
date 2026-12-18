@@ -3,7 +3,7 @@
   "node": "v24.20.0",
   "npm_global": {
     "@astudioplus/codegraph-mcp": "0.21.0",
-    "@openai/codex": "0.178.0",
+    "@openai/codex": "0.179.0",
     "@qwen-code/qwen-code": "0.27.4",
     "corepack": "0.35.0",
     "newman": "6.2.3",
