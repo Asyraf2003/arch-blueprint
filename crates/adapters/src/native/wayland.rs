@@ -16,7 +16,16 @@ use super::json::{JsonParser, JsonVal};
 
 const O_RDONLY: c_int = 0;
 const O_NONBLOCK: c_int = 0x0800;
+const O_CLOEXEC: c_int = 0x0008_0000;
+const IN_NONBLOCK: c_int = 0x0800;
+const IN_CLOEXEC: c_int = 0x0008_0000;
+const IN_ATTRIB: u32 = 0x0000_0004;
+const IN_MOVED_TO: u32 = 0x0000_0080;
+const IN_CREATE: u32 = 0x0000_0100;
 const POLLIN: i16 = 0x0001;
+const POLLERR: i16 = 0x0008;
+const POLLHUP: i16 = 0x0010;
+const POLLNVAL: i16 = 0x0020;
 const SOL_SOCKET: c_int = 1;
 const SO_PEERCRED: c_int = 17;
 
@@ -66,6 +75,8 @@ extern "C" {
     fn read(fd: c_int, buf: *mut c_void, count: usize) -> isize;
     fn poll(fds: *mut EvPollFd, nfds: c_ulong, timeout: c_int) -> c_int;
     fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
+    fn inotify_init1(flags: c_int) -> c_int;
+    fn inotify_add_watch(fd: c_int, pathname: *const c_char, mask: u32) -> c_int;
     fn getsockopt(
         sockfd: c_int,
         level: c_int,
@@ -407,18 +418,124 @@ pub fn wl_send_paste(is_terminal: bool) -> DomainResult<()> {
 
 // --- Pure-Rust Read-Only Evdev Keyboard Monitor (0% idle CPU, zero keylogging) ---
 
+struct EvdevDevice {
+    fd: c_int,
+    name: String,
+}
+
 pub struct EvdevKeyboardWatcher {
-    fds: Vec<c_int>,
+    devices: Vec<EvdevDevice>,
+    inotify_fd: Option<c_int>,
     down_bits: [u8; KEY_BITS_LEN],
     last_key: Instant,
+    last_rescan: Instant,
 }
 
 impl EvdevKeyboardWatcher {
+    fn open_inotify_input_dir() -> Option<c_int> {
+        let fd = unsafe { inotify_init1(IN_NONBLOCK | IN_CLOEXEC) };
+        if fd < 0 {
+            return None;
+        }
+        let Ok(cdir) = CString::new("/dev/input") else {
+            unsafe {
+                close(fd);
+            }
+            return None;
+        };
+        let wd = unsafe { inotify_add_watch(fd, cdir.as_ptr(), IN_CREATE | IN_MOVED_TO | IN_ATTRIB) };
+        if wd < 0 {
+            unsafe {
+                close(fd);
+            }
+            return None;
+        }
+        Some(fd)
+    }
+
+    fn try_open_keyboard(name_str: &str) -> Option<c_int> {
+        let path = format!("/dev/input/{name_str}");
+        let cpath = CString::new(path).ok()?;
+        let fd = unsafe { open(cpath.as_ptr(), O_RDONLY | O_NONBLOCK | O_CLOEXEC) };
+        if fd < 0 {
+            return None;
+        }
+
+        let mut ev_bits = [0u8; 4];
+        let mut key_bits = [0u8; KEY_BITS_LEN];
+        let ok_ev = unsafe { ioctl(fd, ior_ev(0x20, ev_bits.len()), ev_bits.as_mut_ptr()) } >= 0;
+        let has_ev_key = ok_ev && (ev_bits[0] & (1 << EV_KEY)) != 0;
+        let ok_key = has_ev_key
+            && unsafe {
+                ioctl(
+                    fd,
+                    ior_ev(0x20 + EV_KEY as u32, key_bits.len()),
+                    key_bits.as_mut_ptr(),
+                )
+            } >= 0;
+        // Accept real keyboards (has KEY_ENTER / KEY_ESC / KEY_F23 / KEY_LEFTMETA).
+        let is_kbd = ok_key
+            && (bit_is_set(&key_bits, KEY_ENTER)
+                || bit_is_set(&key_bits, KEY_ESC)
+                || bit_is_set(&key_bits, KEY_F23)
+                || bit_is_set(&key_bits, KEY_LEFTMETA));
+        if !is_kbd {
+            unsafe {
+                close(fd);
+            }
+            return None;
+        }
+        Some(fd)
+    }
+
+    fn resync_down_bits(&mut self) {
+        self.down_bits = [0u8; KEY_BITS_LEN];
+        for dev in &self.devices {
+            let mut cur_keys = [0u8; KEY_BITS_LEN];
+            if unsafe { ioctl(dev.fd, ior_ev(0x18, cur_keys.len()), cur_keys.as_mut_ptr()) } >= 0 {
+                for (dst, src) in self.down_bits.iter_mut().zip(cur_keys.iter()) {
+                    *dst |= *src;
+                }
+            }
+        }
+    }
+
+    fn rescan_input_dir(&mut self) -> bool {
+        self.last_rescan = Instant::now();
+        let Ok(entries) = fs::read_dir("/dev/input") else {
+            return false;
+        };
+        let mut added = false;
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let Some(name_str) = name.to_str() else {
+                continue;
+            };
+            if !name_str.starts_with("event") {
+                continue;
+            }
+            if self.devices.iter().any(|d| d.name == name_str) {
+                continue;
+            }
+            if let Some(fd) = Self::try_open_keyboard(name_str) {
+                self.devices.push(EvdevDevice {
+                    fd,
+                    name: name_str.to_string(),
+                });
+                added = true;
+            }
+        }
+        if added {
+            self.resync_down_bits();
+        }
+        added
+    }
+
     pub fn open() -> DomainResult<Self> {
         let entries = fs::read_dir("/dev/input")
             .map_err(|e| DomainError::Io(format!("read /dev/input: {e}")))?;
-        let mut fds = Vec::new();
-        let mut down_bits = [0u8; KEY_BITS_LEN];
+        let inotify_fd = Self::open_inotify_input_dir();
+        let mut devices = Vec::new();
 
         for entry in entries.flatten() {
             let name = entry.file_name();
@@ -428,72 +545,91 @@ impl EvdevKeyboardWatcher {
             if !name_str.starts_with("event") {
                 continue;
             }
-            let path = format!("/dev/input/{name_str}");
-            let Ok(cpath) = CString::new(path) else {
-                continue;
-            };
-            let fd = unsafe { open(cpath.as_ptr(), O_RDONLY | O_NONBLOCK) };
-            if fd < 0 {
-                continue;
+            if let Some(fd) = Self::try_open_keyboard(name_str) {
+                devices.push(EvdevDevice {
+                    fd,
+                    name: name_str.to_string(),
+                });
             }
+        }
 
-            let mut ev_bits = [0u8; 4];
-            let mut key_bits = [0u8; KEY_BITS_LEN];
-            let ok_ev = unsafe { ioctl(fd, ior_ev(0x20, ev_bits.len()), ev_bits.as_mut_ptr()) } >= 0;
-            let has_ev_key = ok_ev && (ev_bits[0] & (1 << EV_KEY)) != 0;
-            let ok_key = has_ev_key
-                && unsafe { ioctl(fd, ior_ev(0x20 + EV_KEY as u32, key_bits.len()), key_bits.as_mut_ptr()) } >= 0;
-            // Accept real keyboards (has KEY_A / KEY_ENTER / KEY_ESC / KEY_F23 / KEY_LEFTMETA).
-            let is_kbd = ok_key
-                && (bit_is_set(&key_bits, KEY_ENTER)
-                    || bit_is_set(&key_bits, KEY_ESC)
-                    || bit_is_set(&key_bits, KEY_F23)
-                    || bit_is_set(&key_bits, KEY_LEFTMETA));
-            if !is_kbd {
+        if devices.is_empty() {
+            if let Some(fd) = inotify_fd {
                 unsafe {
                     close(fd);
                 }
-                continue;
             }
-
-            // Seed currently depressed keys (EVIOCGKEY = 0x18).
-            let mut cur_keys = [0u8; KEY_BITS_LEN];
-            if unsafe { ioctl(fd, ior_ev(0x18, cur_keys.len()), cur_keys.as_mut_ptr()) } >= 0 {
-                for (dst, src) in down_bits.iter_mut().zip(cur_keys.iter()) {
-                    *dst |= *src;
-                }
-            }
-            fds.push(fd);
-        }
-
-        if fds.is_empty() {
             return Err(DomainError::Unsupported(
-                "tidak ada perangkat keyboard evdev yang terbaca (pastikan grup `input` aktif).".into(),
+                "tidak ada perangkat keyboard evdev yang terbaca (pastikan grup `input` aktif)."
+                    .into(),
             ));
         }
 
-        Ok(Self {
-            fds,
-            down_bits,
-            last_key: Instant::now(),
-        })
+        let now = Instant::now();
+        let mut watcher = Self {
+            devices,
+            inotify_fd,
+            down_bits: [0u8; KEY_BITS_LEN],
+            last_key: now,
+            last_rescan: now,
+        };
+        watcher.resync_down_bits();
+        Ok(watcher)
     }
 
     pub fn poll_events(&mut self, timeout_ms: i32) -> Vec<(u16, i32)> {
+        if self.devices.is_empty() && self.inotify_fd.is_none() {
+            if timeout_ms != 0 {
+                let wait_ms = if timeout_ms < 0 {
+                    1000
+                } else {
+                    timeout_ms.min(1000) as u64
+                };
+                std::thread::sleep(Duration::from_millis(wait_ms));
+            }
+            if self.last_rescan.elapsed() >= Duration::from_secs(1) {
+                self.rescan_input_dir();
+            }
+            return Vec::new();
+        }
+
+        let dev_count = self.devices.len();
         let mut pfds: Vec<EvPollFd> = self
-            .fds
+            .devices
             .iter()
-            .map(|&fd| EvPollFd {
-                fd,
+            .map(|dev| EvPollFd {
+                fd: dev.fd,
                 events: POLLIN,
                 revents: 0,
             })
             .collect();
-        let rc = unsafe { poll(pfds.as_mut_ptr(), pfds.len() as c_ulong, timeout_ms) };
+        if let Some(ifd) = self.inotify_fd {
+            pfds.push(EvPollFd {
+                fd: ifd,
+                events: POLLIN,
+                revents: 0,
+            });
+        }
+
+        let effective_timeout = if dev_count == 0 {
+            if timeout_ms < 0 {
+                1000
+            } else {
+                timeout_ms.min(1000)
+            }
+        } else {
+            timeout_ms
+        };
+
+        let rc = unsafe { poll(pfds.as_mut_ptr(), pfds.len() as c_ulong, effective_timeout) };
         let mut events = Vec::new();
         if rc <= 0 {
+            if dev_count == 0 && self.last_rescan.elapsed() >= Duration::from_secs(1) {
+                self.rescan_input_dir();
+            }
             return events;
         }
+
         let mut buf = [InputEvent {
             tv_sec: 0,
             tv_usec: 0,
@@ -502,40 +638,118 @@ impl EvdevKeyboardWatcher {
             value: 0,
         }; 32];
         let ev_size = std::mem::size_of::<InputEvent>();
+        let mut dead_fds: Vec<(c_int, bool)> = Vec::new();
 
-        for pfd in &pfds {
-            if (pfd.revents & POLLIN) == 0 {
-                continue;
-            }
-            loop {
-                let n = unsafe {
-                    read(
-                        pfd.fd,
-                        buf.as_mut_ptr().cast::<c_void>(),
-                        buf.len() * ev_size,
-                    )
-                };
-                if n < ev_size as isize {
-                    break;
-                }
-                let count = (n as usize) / ev_size;
-                for ev in &buf[..count] {
-                    if ev.ev_type == EV_KEY {
-                        self.last_key = Instant::now();
-                        let idx = (ev.code / 8) as usize;
-                        let mask = 1u8 << (ev.code % 8);
-                        if idx < self.down_bits.len() {
-                            if ev.value == 0 {
-                                self.down_bits[idx] &= !mask;
-                            } else {
-                                self.down_bits[idx] |= mask;
-                            }
+        for pfd in &pfds[..dev_count] {
+            let has_err = (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0;
+            let invalid = (pfd.revents & POLLNVAL) != 0;
+            let mut read_dead = false;
+
+            if (pfd.revents & POLLIN) != 0 && !invalid {
+                loop {
+                    let n = unsafe {
+                        read(
+                            pfd.fd,
+                            buf.as_mut_ptr().cast::<c_void>(),
+                            buf.len() * ev_size,
+                        )
+                    };
+                    if n == 0 {
+                        read_dead = true;
+                        break;
+                    }
+                    if n < 0 {
+                        let kind = std::io::Error::last_os_error().kind();
+                        if kind == std::io::ErrorKind::Interrupted {
+                            continue;
                         }
-                        events.push((ev.code, ev.value));
+                        if kind != std::io::ErrorKind::WouldBlock {
+                            read_dead = true;
+                        }
+                        break;
+                    }
+                    let count = (n as usize) / ev_size;
+                    for ev in &buf[..count] {
+                        if ev.ev_type == EV_KEY {
+                            self.last_key = Instant::now();
+                            let idx = (ev.code / 8) as usize;
+                            let mask = 1u8 << (ev.code % 8);
+                            if idx < self.down_bits.len() {
+                                if ev.value == 0 {
+                                    self.down_bits[idx] &= !mask;
+                                } else {
+                                    self.down_bits[idx] |= mask;
+                                }
+                            }
+                            events.push((ev.code, ev.value));
+                        }
+                    }
+                    if (n as usize) < buf.len() * ev_size {
+                        break;
+                    }
+                }
+            }
+
+            if has_err || read_dead {
+                dead_fds.push((pfd.fd, invalid));
+            }
+        }
+
+        if !dead_fds.is_empty() {
+            for &(fd, invalid) in &dead_fds {
+                if !invalid {
+                    unsafe {
+                        close(fd);
+                    }
+                }
+            }
+            self.devices
+                .retain(|dev| !dead_fds.iter().any(|&(fd, _)| fd == dev.fd));
+            self.resync_down_bits();
+        }
+
+        if let Some(ifd) = self.inotify_fd {
+            if let Some(ipfd) = pfds.get(dev_count) {
+                let err = (ipfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0;
+                if err {
+                    if (ipfd.revents & POLLNVAL) == 0 {
+                        unsafe {
+                            close(ifd);
+                        }
+                    }
+                    self.inotify_fd = None;
+                } else if (ipfd.revents & POLLIN) != 0 {
+                    let mut ibuf = [0u8; 512];
+                    let mut inotify_dead = false;
+                    loop {
+                        let n = unsafe { read(ifd, ibuf.as_mut_ptr().cast::<c_void>(), ibuf.len()) };
+                        if n == 0 {
+                            inotify_dead = true;
+                            break;
+                        }
+                        if n < 0 {
+                            let kind = std::io::Error::last_os_error().kind();
+                            if kind == std::io::ErrorKind::Interrupted {
+                                continue;
+                            }
+                            if kind != std::io::ErrorKind::WouldBlock {
+                                inotify_dead = true;
+                            }
+                            break;
+                        }
+                    }
+                    if inotify_dead {
+                        unsafe {
+                            close(ifd);
+                        }
+                        self.inotify_fd = None;
+                    } else {
+                        self.rescan_input_dir();
                     }
                 }
             }
         }
+
         events
     }
 
@@ -566,16 +780,124 @@ impl EvdevKeyboardWatcher {
 
 impl Drop for EvdevKeyboardWatcher {
     fn drop(&mut self) {
-        for &fd in &self.fds {
+        for dev in &self.devices {
+            unsafe {
+                close(dev.fd);
+            }
+        }
+        self.devices.clear();
+        if let Some(fd) = self.inotify_fd.take() {
             unsafe {
                 close(fd);
             }
         }
-        self.fds.clear();
     }
 }
 
 fn bit_is_set(bits: &[u8], code: u16) -> bool {
     let idx = (code / 8) as usize;
     idx < bits.len() && (bits[idx] & (1u8 << (code % 8))) != 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    extern "C" {
+        fn pipe2(pipefd: *mut c_int, flags: c_int) -> c_int;
+    }
+
+    fn make_pipe() -> (c_int, c_int) {
+        let mut fds = [-1; 2];
+        let rc = unsafe { pipe2(fds.as_mut_ptr(), O_NONBLOCK | O_CLOEXEC) };
+        assert_eq!(rc, 0, "pipe2 failed");
+        (fds[0], fds[1])
+    }
+
+    #[test]
+    fn poll_events_drops_hup_fd_and_stops_busy_spinning() {
+        let (r_live, w_live) = make_pipe();
+        let (r_dead, w_dead) = make_pipe();
+
+        // Simulate a disconnected /dev/input/eventN node: closing write end raises POLLHUP.
+        unsafe {
+            close(w_dead);
+        }
+
+        let now = Instant::now();
+        let mut watcher = EvdevKeyboardWatcher {
+            devices: vec![
+                EvdevDevice {
+                    fd: r_live,
+                    name: "event_live".into(),
+                },
+                EvdevDevice {
+                    fd: r_dead,
+                    name: "event_dead".into(),
+                },
+            ],
+            inotify_fd: None,
+            down_bits: [0u8; KEY_BITS_LEN],
+            last_key: now,
+            last_rescan: now,
+        };
+        // Mark a key down to ensure dead-fd cleanup clears stale down_bits.
+        watcher.down_bits[(KEY_LEFTMETA / 8) as usize] |= 1u8 << (KEY_LEFTMETA % 8);
+
+        let _ = watcher.poll_events(50);
+        assert_eq!(
+            watcher.devices.len(),
+            1,
+            "disconnected POLLHUP fd must be closed and removed"
+        );
+        assert_eq!(watcher.devices[0].fd, r_live);
+        assert!(
+            !watcher.is_key_down(KEY_LEFTMETA),
+            "stale key state must be resynced after device disconnect"
+        );
+
+        // Next poll must genuinely sleep instead of busy-spinning at 0ms.
+        let t0 = Instant::now();
+        let _ = watcher.poll_events(35);
+        assert!(
+            t0.elapsed() >= Duration::from_millis(20),
+            "poll_events returned too fast ({:?}); busy-spin regression!",
+            t0.elapsed()
+        );
+
+        unsafe {
+            close(w_live);
+        }
+    }
+
+    #[test]
+    fn poll_events_does_not_spin_when_all_fds_disconnect() {
+        let (r_dead, w_dead) = make_pipe();
+        unsafe {
+            close(w_dead);
+        }
+
+        let now = Instant::now();
+        let mut watcher = EvdevKeyboardWatcher {
+            devices: vec![EvdevDevice {
+                fd: r_dead,
+                name: "event_only".into(),
+            }],
+            inotify_fd: None,
+            down_bits: [0u8; KEY_BITS_LEN],
+            last_key: now,
+            last_rescan: now,
+        };
+
+        let _ = watcher.poll_events(25);
+        assert!(watcher.devices.is_empty());
+
+        let t0 = Instant::now();
+        let _ = watcher.poll_events(30);
+        assert!(
+            t0.elapsed() >= Duration::from_millis(20),
+            "empty watcher must sleep instead of spinning ({:?})",
+            t0.elapsed()
+        );
+    }
 }
