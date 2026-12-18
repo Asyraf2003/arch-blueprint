@@ -15,5 +15,6 @@
   "linux-modules-cleanup.service",
   "remote-fs.target",
   "systemd-timesyncd.service",
-  "systemd-userdbd.socket"
+  "systemd-userdbd.socket",
+  "usr-local-share-guestgames-gtav.mount"
 ]
