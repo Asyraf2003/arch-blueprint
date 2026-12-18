@@ -1,0 +1,18 @@
+[Unit]
+Description=Read-only GTA V files for the guest session
+ConditionPathIsDirectory=/usr/local/share/guestgames/gtav
+ConditionPathIsSymbolicLink=!/home/asyraf/projects
+ConditionPathIsSymbolicLink=!/home/asyraf/projects/game
+ConditionPathIsDirectory=/home/asyraf/projects/game/Grand Theft Auto V Legacy
+ConditionPathIsSymbolicLink=!/home/asyraf/projects/game/Grand Theft Auto V Legacy
+Before=user@1001.service
+StopWhenUnneeded=yes
+
+[Mount]
+What=/home/asyraf/projects/game/Grand Theft Auto V Legacy
+Where=/usr/local/share/guestgames/gtav
+Type=none
+Options=bind,ro,nosuid,nodev,nosymfollow
+
+[Install]
+WantedBy=user@1001.service

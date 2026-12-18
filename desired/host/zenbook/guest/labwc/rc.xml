@@ -157,6 +157,9 @@
     <keybind key="W-f">
       <action name="Execute" command="firefox" />
     </keybind>
+    <keybind key="W-g">
+      <action name="Execute" command="/usr/bin/env -C /usr/local/share/guestgames/gtav WINEPREFIX=/home/guest/projects/game/prefixes/gtav WINEDLLOVERRIDES=mscoree,mshtml,winemenubuilder.exe=d;dxgi,d3d11,d3d10core,d3d9=n /usr/bin/flock -n /home/guest/.cache/gtav.lock /usr/bin/wine ./PlayGTAV.exe -nobattleye" />
+    </keybind>
     <keybind key="W-o">
       <action name="Execute" command="obs" />
     </keybind>
