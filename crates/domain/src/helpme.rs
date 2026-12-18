@@ -276,6 +276,7 @@ fn exact_command_label(cmd: &str) -> Option<&'static str> {
     match cmd {
         "alacritty" => Some("Terminal"),
         "maia" => Some("Maia (file manager)"),
+        "~/projects/game/GTA5" => Some("GTA V"),
         "firefox" => Some("Firefox"),
         "obs" => Some("OBS"),
         "zenbook-f10" => Some("Mic: AI ANC on / off"),
