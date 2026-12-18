@@ -155,7 +155,17 @@
       <action name="NextWindow" />
     </keybind>
     <keybind key="A-F4">
-      <action name="Close" />
+      <action name="If">
+        <query identifier="gta5.exe" />
+        <query identifier="playgtav.exe" />
+        <query title="*Grand Theft Auto V*" />
+        <then>
+          <action name="Kill" />
+        </then>
+        <else>
+          <action name="Close" />
+        </else>
+      </action>
     </keybind>
     <keybind key="A-m">
       <action name="ToggleMaximize" />

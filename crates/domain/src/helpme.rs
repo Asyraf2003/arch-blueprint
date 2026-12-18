@@ -337,6 +337,7 @@ fn direction_label(dir: &str) -> Option<&'static str> {
 fn named_action_label(name: &str) -> &'static str {
     match name {
         "Close" => "Tutup jendela",
+        "Kill" => "Tutup paksa jendela",
         "ToggleMaximize" => "Maksimalkan / pulihkan jendela",
         "NextWindow" => "Jendela berikutnya",
         "PreviousWindow" => "Jendela sebelumnya",
@@ -645,6 +646,16 @@ fn format_binding_label(actions: &[RawAction], home_dir: &str) -> Option<String>
         .any(|a| matches!(a, RawAction::Named(n) if matches!(n.as_str(), "FocusToBottom" | "Unfocus")));
     if has_lower && has_focus_bottom {
         return Some("Jendela ke belakang / fokus".to_string());
+    }
+
+    let has_close = actions
+        .iter()
+        .any(|a| matches!(a, RawAction::Named(n) if n == "Close"));
+    let has_kill = actions
+        .iter()
+        .any(|a| matches!(a, RawAction::Named(n) if n == "Kill"));
+    if has_close && has_kill {
+        return Some("Tutup jendela".to_string());
     }
 
     let mut labels = Vec::new();
