@@ -186,6 +186,20 @@ fn parse_actions(keybind_inner: &str) -> Vec<RawAction> {
                     height,
                 });
             }
+            "If" => {
+                let mut nested = Vec::new();
+                if let Some(then_body) = extract_first_element_body(inner, "then") {
+                    nested.extend(parse_actions(then_body));
+                }
+                if let Some(else_body) = extract_first_element_body(inner, "else") {
+                    nested.extend(parse_actions(else_body));
+                }
+                if nested.is_empty() {
+                    actions.push(RawAction::Named(name));
+                } else {
+                    actions.extend(nested);
+                }
+            }
             _ => actions.push(RawAction::Named(name)),
         }
     }
