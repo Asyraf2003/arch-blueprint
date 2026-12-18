@@ -165,6 +165,7 @@ python-systemd
 python-virtualenv
 python-xlib
 qalculate-gtk
+qbittorrent
 qemu-base
 qrcp-blueprint
 rclone
@@ -215,6 +216,8 @@ vulkan-tools
 wayland-protocols
 webkit2gtk-4.1
 whisper-cpp
+wine
+winetricks
 wireless-regdb
 wireplumber
 wl-clipboard
