@@ -2858,6 +2858,7 @@ SUPER
   Super + D             → Tampilkan / sembunyikan desktop
   Super + E             → Maia (file manager)
   Super + F             → Firefox
+  Super + G             → GTA V
   Super + K             → Layar nirkabel
   Super + N             → Notifikasi terakhir
   Super + O             → OBS
