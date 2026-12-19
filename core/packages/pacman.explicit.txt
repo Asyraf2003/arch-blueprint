@@ -211,6 +211,7 @@ usbutils
 uv
 v4l2loopback-dkms
 v4l2loopback-utils
+vulkan-headers
 vulkan-radeon
 vulkan-tools
 wayland-protocols
