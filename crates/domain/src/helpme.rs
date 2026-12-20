@@ -651,9 +651,11 @@ fn format_binding_label(actions: &[RawAction], home_dir: &str) -> Option<String>
     let has_close = actions
         .iter()
         .any(|a| matches!(a, RawAction::Named(n) if n == "Close"));
-    let has_kill = actions
-        .iter()
-        .any(|a| matches!(a, RawAction::Named(n) if n == "Kill"));
+    let has_kill = actions.iter().any(|a| match a {
+        RawAction::Named(n) => n == "Kill",
+        RawAction::Execute { command } => command.contains("zenbook-shortcut close-gtav"),
+        _ => false,
+    });
     if has_close && has_kill {
         return Some("Tutup jendela".to_string());
     }
