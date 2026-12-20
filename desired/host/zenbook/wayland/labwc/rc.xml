@@ -154,13 +154,13 @@
     <keybind key="C-A-Tab">
       <action name="NextWindow" />
     </keybind>
-    <keybind key="A-F4">
+    <keybind key="A-F4" overrideInhibition="yes">
       <action name="If">
-        <query identifier="gta5.exe" />
+        <query identifier="gta5*.exe" />
         <query identifier="playgtav.exe" />
-        <query title="*Grand Theft Auto V*" />
+        <query title="Grand Theft Auto V" />
         <then>
-          <action name="Kill" />
+          <action name="Execute"><command>~/bin/zenbook-shortcut close-gtav</command></action>
         </then>
         <else>
           <action name="Close" />
@@ -282,7 +282,7 @@
     <keybind key="W-q">
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec systemctl poweroff</command></action>
     </keybind>
-    <keybind key="W-S-q">
+    <keybind key="W-S-q" onRelease="yes">
       <action name="Execute"><command>~/bin/zenbook-shortcut sleep</command></action>
     </keybind>
 
