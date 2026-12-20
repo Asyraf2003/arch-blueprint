@@ -96,6 +96,21 @@ fn parse_actions(keybind_inner: &str) -> Vec<RawAction> {
         if name.is_empty() {
             continue;
         }
+        if name == "If" {
+            let mut nested = Vec::new();
+            if let Some(then_body) = extract_first_element_body(inner, "then") {
+                nested.extend(parse_actions(then_body));
+            }
+            if let Some(else_body) = extract_first_element_body(inner, "else") {
+                nested.extend(parse_actions(else_body));
+            }
+            if nested.is_empty() {
+                actions.push(RawAction::Named(name));
+            } else {
+                actions.extend(nested);
+            }
+            continue;
+        }
         if let Some(cmd) = extract_first_element_body(inner, "command")
             .map(unescape_xml)
             .or_else(|| extract_attr(attrs, "command"))
@@ -185,20 +200,6 @@ fn parse_actions(keybind_inner: &str) -> Vec<RawAction> {
                     width,
                     height,
                 });
-            }
-            "If" => {
-                let mut nested = Vec::new();
-                if let Some(then_body) = extract_first_element_body(inner, "then") {
-                    nested.extend(parse_actions(then_body));
-                }
-                if let Some(else_body) = extract_first_element_body(inner, "else") {
-                    nested.extend(parse_actions(else_body));
-                }
-                if nested.is_empty() {
-                    actions.push(RawAction::Named(name));
-                } else {
-                    actions.extend(nested);
-                }
             }
             _ => actions.push(RawAction::Named(name)),
         }
