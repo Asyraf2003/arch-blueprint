@@ -29,14 +29,16 @@ pub enum AiApp {
     Antigravity,
     Gpt,
     Traycer,
+    AiLocal,
 }
 
 impl AiApp {
-    pub const ALL: [AiApp; 4] = [
+    pub const ALL: [AiApp; 5] = [
         AiApp::Claude,
         AiApp::Antigravity,
         AiApp::Gpt,
         AiApp::Traycer,
+        AiApp::AiLocal,
     ];
 
     pub fn name(self) -> &'static str {
@@ -45,6 +47,7 @@ impl AiApp {
             Self::Antigravity => "Antigravity",
             Self::Gpt => "GPT",
             Self::Traycer => "Traycer",
+            Self::AiLocal => "AI Local",
         }
     }
 
@@ -54,6 +57,7 @@ impl AiApp {
             Self::Antigravity => "antigravity",
             Self::Gpt => "chatgpt",
             Self::Traycer => "traycer",
+            Self::AiLocal => "ai-local",
         }
     }
 }
@@ -201,6 +205,7 @@ pub fn known_gui_scope(program: &str, args: &[String]) -> Option<&'static str> {
         "claude-desktop" => Some("claude"),
         "Antigravity" | "antigravity" => Some("antigravity"),
         "Traycer.AppImage" | "traycer" => Some("traycer"),
+        "05-launch-app.sh" | "ai-local" => Some("ai-local"),
         "AppFlowy.AppImage" | "appflowy" => Some("appflowy"),
         "alacritty" | "Alacritty" => Some("alacritty"),
         "maia" => Some("maia"),
@@ -573,7 +578,7 @@ Ringkasan kesehatan PC: mode AI/Default, unit gagal systemd, lockscreen, sync, v
 
 pub const AI_LAUNCHER_HELP: &str = "\
 ai-launcher [--check | help]
-Pilih aplikasi AI desktop (Claude, Antigravity, GPT, Traycer) dengan panah & Enter; Esc batal.
+Pilih aplikasi AI desktop (Claude, Antigravity, GPT, Traycer, AI Local) dengan panah & Enter; Esc batal.
 Peluncuran memakai profil aktif tiap aplikasi. Ganti akun: `<app> -user` atau `ai help`.\n";
 
 pub const SHORTCUT_HELP: &str = "\
