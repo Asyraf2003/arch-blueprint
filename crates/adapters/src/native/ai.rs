@@ -535,6 +535,16 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 let exe = stable_blueprint_exe().display().to_string();
                 vec![exe, "secure-launch".to_string(), "chatgpt".to_string()]
             }),
+            AiApp::AiLocal => {
+                let root = home.join("projects/ai/ai-local");
+                let launcher = root.join("scripts/05-launch-app.sh");
+                let server = root.join("llama.cpp/build/bin/llama-server");
+                if Self::is_executable(&launcher) && Self::is_executable(&server) {
+                    Some(vec![launcher.display().to_string()])
+                } else {
+                    None
+                }
+            }
         }
     }
 
@@ -562,7 +572,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 spawn_detached(&cmd[0], &arg_refs, &[])
                     .map_err(|e| DomainError::Io(format!("failed to launch {}: {e}", app.name())))?;
             }
-            AiApp::Claude | AiApp::Antigravity | AiApp::Traycer => {
+            AiApp::Claude | AiApp::Antigravity | AiApp::Traycer | AiApp::AiLocal => {
                 Self::spawn_scoped(app.scope(), &cmd)
                     .map_err(|e| DomainError::Io(format!("failed to launch {}: {e}", app.name())))?;
             }
