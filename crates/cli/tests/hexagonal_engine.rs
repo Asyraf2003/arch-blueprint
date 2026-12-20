@@ -1892,6 +1892,9 @@ fn ai_launcher_drun_and_detached_session_prevent_sighup_and_rofi_failures() {
     assert_eq!(AiApp::Antigravity.scope(), "antigravity");
     assert_eq!(AiApp::Gpt.scope(), "chatgpt");
     assert_eq!(AiApp::Traycer.scope(), "traycer");
+    assert_eq!(AiApp::AiLocal.scope(), "ai-local");
+    assert_eq!(AiApp::AiLocal.name(), "AI Local");
+    assert_eq!(AiApp::ALL[4], AiApp::AiLocal);
 
     // 2. Scope sanitization eliminates ugly leading/repeated dashes (`_drun` -> `drun`).
     assert_eq!(sanitize_lifecycle_scope("_drun"), "drun");
