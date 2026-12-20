@@ -882,6 +882,9 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 .status();
             return Ok("NOTIF=PAUSED\n".into());
         }
+        if first == "close-gtav" {
+            return self.run_close_gtav();
+        }
         if first == "sleep" {
             let out = self.runner.run("systemctl", &["suspend"])?;
             if !out.success() {
@@ -1591,5 +1594,149 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
 
     fn run_ai_profile(&self, args: &[String]) -> DomainResult<String> {
         super::ai_profiles::run_ai_profile_command(args)
+    }
+}
+
+impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
+    fn run_close_gtav(&self) -> DomainResult<String> {
+        use std::collections::BTreeSet;
+        use std::os::unix::fs::MetadataExt;
+
+        let self_pid = std::process::id() as i32;
+        let uid = super::posix::current_uid();
+        let mut pids = BTreeSet::new();
+
+        if let Ok(Some(win)) = super::wayland::labwc_active_window() {
+            if win.pid > 1 && win.pid != self_pid && is_gtav_window(&win.app_id, &win.title) {
+                pids.insert(win.pid);
+            }
+        }
+
+        if let Ok(entries) = fs::read_dir("/proc") {
+            for entry in entries.flatten() {
+                let Some(pid) = entry
+                    .file_name()
+                    .to_str()
+                    .and_then(|s| s.parse::<i32>().ok())
+                else {
+                    continue;
+                };
+                if pid <= 1 || pid == self_pid {
+                    continue;
+                }
+                let proc_dir = entry.path();
+                let owned = fs::metadata(&proc_dir)
+                    .map(|m| m.uid() == uid)
+                    .unwrap_or(false);
+                if !owned {
+                    continue;
+                }
+                let cmdline = fs::read(proc_dir.join("cmdline")).unwrap_or_default();
+                let comm = fs::read_to_string(proc_dir.join("comm")).unwrap_or_default();
+                if is_gtav_process_match(&cmdline, &comm) {
+                    pids.insert(pid);
+                }
+            }
+        }
+
+        if let Some(home) = self.fs.home_dir() {
+            let prefix = home.join("projects/game/prefixes/gtav");
+            if prefix.is_dir() && Self::which("wineserver").is_some() {
+                let _ = Command::new("wineserver")
+                    .arg("-k9")
+                    .env("WINEPREFIX", &prefix)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+            }
+        }
+
+        for &pid in &pids {
+            let _ = super::posix::send_sigkill(pid);
+        }
+
+        Ok(format!("GTAV_KILLED={}\n", pids.len()))
+    }
+}
+
+fn exe_basename_lower(arg: &str) -> String {
+    arg.rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(arg)
+        .trim()
+        .to_ascii_lowercase()
+}
+
+fn is_gtav_exe_name(name_lower: &str) -> bool {
+    matches!(
+        name_lower,
+        "gta5.exe" | "playgtav.exe" | "gta5_be.exe" | "gtavlauncher.exe"
+    )
+}
+
+fn is_gtav_window(app_id: &str, title: &str) -> bool {
+    let app_lower = app_id.trim().to_ascii_lowercase();
+    let title_lower = title.trim().to_ascii_lowercase();
+    is_gtav_exe_name(&app_lower) || title_lower == "grand theft auto v"
+}
+
+fn is_gtav_process_match(cmdline_bytes: &[u8], comm: &str) -> bool {
+    let comm_lower = comm.trim().to_ascii_lowercase();
+    if is_gtav_exe_name(&comm_lower) {
+        return true;
+    }
+    let mut parts = cmdline_bytes
+        .split(|&b| b == 0)
+        .filter(|s| !s.is_empty())
+        .map(|s| String::from_utf8_lossy(s));
+    let Some(argv0) = parts.next() else {
+        return false;
+    };
+    let head = exe_basename_lower(&argv0);
+    if is_gtav_exe_name(&head) {
+        return true;
+    }
+    if head == "wine"
+        || head == "wine64"
+        || head == "wine-preloader"
+        || head == "wine64-preloader"
+    {
+        if let Some(argv1) = parts.next() {
+            return is_gtav_exe_name(&exe_basename_lower(&argv1));
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod gtav_close_tests {
+    use super::{is_gtav_process_match, is_gtav_window};
+
+    #[test]
+    fn matches_gtav_wine_and_windows_cmdlines_without_false_positives() {
+        assert!(is_gtav_process_match(
+            b"Z:\\home\\asyraf\\projects\\game\\Grand Theft Auto V Legacy\\GTA5.exe\0-nobattleye\0",
+            "GTA5.exe\n"
+        ));
+        assert!(is_gtav_process_match(
+            b"/usr/bin/wine\0./PlayGTAV.exe\0-nobattleye\0",
+            "wine\n"
+        ));
+        assert!(is_gtav_process_match(
+            b"C:\\Program Files\\GTA5\\GTA5_BE.exe\0",
+            "wine64-preloade\n"
+        ));
+        assert!(!is_gtav_process_match(
+            b"rg\0GTA5.exe\0crates/\0",
+            "rg\n"
+        ));
+        assert!(!is_gtav_process_match(
+            b"/usr/local/bin/blueprint\0zenbook-shortcut\0close-gtav\0",
+            "blueprint\n"
+        ));
+        assert!(is_gtav_window("gta5.exe", ""));
+        assert!(is_gtav_window("", "Grand Theft Auto V"));
+        assert!(!is_gtav_window("brave-browser", "Grand Theft Auto V - YouTube"));
     }
 }
