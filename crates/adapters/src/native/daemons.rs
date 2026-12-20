@@ -363,7 +363,7 @@ fn spawn_copilot_worker(exe: PathBuf) -> mpsc::SyncSender<&'static str> {
                         "-o",
                         "window.dimensions.columns=34",
                         "-o",
-                        "window.dimensions.lines=6",
+                        "window.dimensions.lines=8",
                         "-o",
                         "window.padding.x=8",
                         "-o",
