@@ -883,7 +883,8 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             return Ok("NOTIF=PAUSED\n".into());
         }
         if first == "close-gtav" {
-            return self.run_close_gtav();
+            let if_unfocused = args.get(1).map(String::as_str) == Some("--if-unfocused");
+            return self.run_close_gtav(if_unfocused);
         }
         if first == "sleep" {
             let out = self.runner.run("systemctl", &["suspend"])?;
@@ -1598,7 +1599,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
 }
 
 impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
-    fn run_close_gtav(&self) -> DomainResult<String> {
+    fn run_close_gtav(&self, if_unfocused: bool) -> DomainResult<String> {
         use std::collections::BTreeSet;
         use std::os::unix::fs::MetadataExt;
 
@@ -1607,8 +1608,12 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
         let mut pids = BTreeSet::new();
 
         if let Ok(Some(win)) = super::wayland::labwc_active_window() {
-            if win.pid > 1 && win.pid != self_pid && is_gtav_window(&win.app_id, &win.title) {
-                pids.insert(win.pid);
+            if is_gtav_window(&win.app_id, &win.title) {
+                if win.pid > 1 && win.pid != self_pid {
+                    pids.insert(win.pid);
+                }
+            } else if if_unfocused {
+                return Ok("GTAV_KILLED=0\n".into());
             }
         }
 
