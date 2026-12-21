@@ -5,7 +5,7 @@
 pkgname=labwc-blueprint
 _upstream=labwc
 pkgver=0.20.3
-pkgrel=11
+pkgrel=12
 pkgdesc="Stacking Wayland compositor (labwc) with Arch-Blueprint Zenbook OLED/CTM/Fokus IPC and native gestures"
 arch=('x86_64')
 url="https://github.com/labwc/labwc"
@@ -46,7 +46,7 @@ source=(
 )
 sha256sums=(
   '1e70a5b74f149c5b47da76063dbdf967c44b2d7b6e94d3fdf65f70fc252f65c9'
-  '4e9ce7a10ccf93b9c3910c383e454d184a10324fcb35a0a086f5e43df59fbf87'
+  '76e9d6712b4910fba8d12a8ed21f4a82f5f12bff586f7160662b5209fe4f3f9f'
 )
 
 prepare() {
