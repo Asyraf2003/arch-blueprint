@@ -431,12 +431,28 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
         repo.join("desired/host/zenbook/wayland/labwc-package/PKGBUILD"),
     )
     .unwrap();
-    assert!(pkgbuild.contains("pkgrel=12"));
+    assert!(pkgbuild.contains("pkgrel=13"));
     let patch_sha = blueprint_adapters::native::posix::sha256_hex(patch.as_bytes());
     assert!(
         pkgbuild.contains(&patch_sha),
         "PKGBUILD sha256sums must match 0001-blueprint-zenbook-ctl-and-gestures.patch ({patch_sha})"
     );
+    // Default Mode Biasa uses crisp native OLED SDR while auto-HDR10 activates on real PQ video surfaces.
+    assert!(patch.contains("WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_ST2084_PQ"));
+    assert!(patch.contains("panel_has_visible_hdr_video"));
+    assert!(patch.contains("blueprint_ctl_check_auto_hdr"));
+    assert!(patch.contains("BP_HDR_FORMATS_10BIT"));
+    let rc_xml = fs::read_to_string(
+        repo.join("desired/host/zenbook/wayland/labwc/rc.xml"),
+    )
+    .unwrap();
+    assert!(rc_xml.contains("<hdr>no</hdr>"));
+    let mpv_conf = fs::read_to_string(
+        repo.join("desired/host/zenbook/wayland/mpv/mpv.conf"),
+    )
+    .unwrap();
+    assert!(mpv_conf.contains("target-colorspace-hint=yes"));
+    assert!(mpv_conf.contains("target-colorspace-hint-mode=source"));
 
     let wl_lock = fs::read_to_string(
         repo.join("crates/adapters/src/native/wayland_lock.rs"),
