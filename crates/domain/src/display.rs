@@ -94,13 +94,43 @@ impl LayarMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HdrAction {
+    Help,
+    Status,
+    On,
+    Off,
+    Auto,
+}
+
+pub fn parse_hdr_args(args: &[String]) -> DomainResult<HdrAction> {
+    if args.is_empty() {
+        return Ok(HdrAction::Status);
+    }
+    if args.len() > 1 {
+        return Err(DomainError::InvalidArgument(
+            "layar hdr: terlalu banyak argumen (gunakan layar hdr [status|on|off|auto])".into(),
+        ));
+    }
+    match args[0].as_str() {
+        "-h" | "--help" | "help" => Ok(HdrAction::Help),
+        "status" => Ok(HdrAction::Status),
+        "on" => Ok(HdrAction::On),
+        "off" => Ok(HdrAction::Off),
+        "auto" => Ok(HdrAction::Auto),
+        other => Err(DomainError::InvalidArgument(format!(
+            "layar hdr: argumen tidak valid `{other}` (gunakan status|on|off|auto)"
+        ))),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LayarAction {
     Help,
     Status,
     Next,
     Rotate,
     Set(LayarMode),
-    Hdr(ToggleAction),
+    Hdr(HdrAction),
 }
 
 pub fn next_rotation_transform(current: &str) -> (&'static str, &'static str) {
@@ -117,12 +147,7 @@ pub fn parse_layar_args(args: &[String]) -> DomainResult<LayarAction> {
         return Ok(LayarAction::Status);
     }
     if args[0] == "hdr" {
-        if args.len() > 2 {
-            return Err(DomainError::InvalidArgument(
-                "layar hdr: terlalu banyak argumen (gunakan layar hdr [status|on|off])".into(),
-            ));
-        }
-        let act = parse_toggle_args("layar hdr", &args[1..])?;
+        let act = parse_hdr_args(&args[1..])?;
         return Ok(LayarAction::Hdr(act));
     }
     if args.len() > 1 {
@@ -243,8 +268,8 @@ Tanpa argumen: status. Angka mengikuti rentang driver layar; bukan pengukuran ni
 Tombol layar: F5/F6. Panduan fitur: helpme commands.\n";
 
 pub const LAYAR_HELP: &str = "\
-Usage: layar [status | laptop | duplikat | perluas | eksternal | next | hdr [status|on|off]]
-Atur tata letak layar laptop + eksternal (Wayland wlr-randr / X11 RandR) serta HDR10 OLED.
+Usage: layar [status | laptop | duplikat | perluas | eksternal | next | hdr [status|on|off|auto]]
+Atur tata letak layar laptop + eksternal (Wayland wlr-randr / X11 RandR) serta HDR10 OLED (Super+H).
 Tanpa argumen: tampilkan mode layar aktif.\n";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
