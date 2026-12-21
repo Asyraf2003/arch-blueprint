@@ -7,7 +7,8 @@
     <adaptiveSync>fullscreen</adaptiveSync>
     <allowTearing>no</allowTearing>
     <autoEnableOutputs>yes</autoEnableOutputs>
-    <hdr>yes</hdr>
+    <!-- Default Mode Biasa uses crisp native OLED SDR; labwc-blueprint auto-enables 10-bit HDR10 on real ST.2084 PQ video surfaces -->
+    <hdr>no</hdr>
     <reuseOutputMode>yes</reuseOutputMode>
     <xwaylandPersistence>no</xwaylandPersistence>
     <primarySelection>yes</primarySelection>
