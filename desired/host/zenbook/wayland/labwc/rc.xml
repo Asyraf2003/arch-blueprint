@@ -7,7 +7,8 @@
     <adaptiveSync>fullscreen</adaptiveSync>
     <allowTearing>no</allowTearing>
     <autoEnableOutputs>yes</autoEnableOutputs>
-    <hdr>yes</hdr>
+    <!-- Default Mode Harian uses OLED-safe SDR; labwc-blueprint auto-HDR10 switches to KWin 400-nit HDR10 on hardware VCN video (>=3s) or native PQ video; Super+H cycles off/auto/on -->
+    <hdr>no</hdr>
     <reuseOutputMode>yes</reuseOutputMode>
     <xwaylandPersistence>no</xwaylandPersistence>
     <primarySelection>yes</primarySelection>
@@ -284,6 +285,9 @@
     </keybind>
     <keybind key="W-S-q">
       <action name="Execute"><command>~/bin/zenbook-shortcut sleep</command></action>
+    </keybind>
+    <keybind key="W-h">
+      <action name="Execute"><command>~/bin/zenbook-shortcut hdr</command></action>
     </keybind>
 
     <!-- UM3406GA Alt Gr (Mod5) media controls + external keyboard XF86 fallback -->

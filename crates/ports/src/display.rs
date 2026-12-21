@@ -1,5 +1,5 @@
 use blueprint_domain::display::{
-    KbdAction, LayarMode, MalamAction, OledAction, RandrOutput, ToggleAction, WpAction,
+    HdrAction, KbdAction, LayarMode, MalamAction, OledAction, RandrOutput, ToggleAction, WpAction,
 };
 use blueprint_domain::DomainResult;
 
@@ -25,7 +25,7 @@ pub trait DisplayPort: Send + Sync {
             "wayland-session-start belum diimplementasikan di adapter ini".into(),
         ))
     }
-    fn run_hdr(&self, _action: ToggleAction) -> DomainResult<String> {
+    fn run_hdr(&self, _action: HdrAction) -> DomainResult<String> {
         Err(blueprint_domain::DomainError::Unsupported(
             "HDR hanya didukung pada sesi Wayland (Labwc Vulkan).".into(),
         ))

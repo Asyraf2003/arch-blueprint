@@ -1565,25 +1565,15 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                 ToggleAction::Help => Ok(String::new()),
                 ToggleAction::Status => {
                     let st = super::wayland::labwc_ctm("status")?;
-                    let is_gray = st.get("ctm").and_then(JsonVal::as_str) == Some("gray");
+                    let is_gray = super::wayland::labwc_ctm_is_gray(&st);
                     Ok(if is_gray { "BACA=ON\n" } else { "BACA=OFF\n" }.into())
                 }
                 ToggleAction::On => {
-                    let st = super::wayland::labwc_ctm("gray")?;
-                    if st.get("ctm").and_then(JsonVal::as_str) != Some("gray") {
-                        return Err(DomainError::Unsupported(
-                            "readback CTM Wayland baca on tidak cocok.".into(),
-                        ));
-                    }
+                    let _ = super::wayland::labwc_ctm_apply_and_confirm("gray")?;
                     Ok("BACA=ON\n".into())
                 }
                 ToggleAction::Off => {
-                    let st = super::wayland::labwc_ctm("identity")?;
-                    if st.get("ctm").and_then(JsonVal::as_str) != Some("identity") {
-                        return Err(DomainError::Unsupported(
-                            "readback CTM Wayland baca off tidak cocok.".into(),
-                        ));
-                    }
+                    let _ = super::wayland::labwc_ctm_apply_and_confirm("identity")?;
                     Ok("BACA=OFF\n".into())
                 }
             };
@@ -1886,32 +1876,50 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
         super::daemons::run_wayland_session_start()
     }
 
-    fn run_hdr(&self, action: ToggleAction) -> DomainResult<String> {
+    fn run_hdr(&self, action: blueprint_domain::display::HdrAction) -> DomainResult<String> {
+        use blueprint_domain::display::HdrAction;
         if !super::wayland::is_wayland_active() {
             return Err(DomainError::Unsupported(
                 "HDR10 OLED hanya didukung di sesi Wayland (Labwc Vulkan).".into(),
             ));
         }
         match action {
-            ToggleAction::Help => Ok(String::new()),
-            ToggleAction::Status => {
+            HdrAction::Help => Ok(String::new()),
+            HdrAction::Status => {
                 let st = super::wayland::labwc_hdr("status")?;
                 let enabled = st.get("hdr").and_then(JsonVal::as_bool).unwrap_or(false);
                 let capable = st.get("supported").and_then(JsonVal::as_bool).unwrap_or(false);
+                let mode = st
+                    .get("hdr_mode")
+                    .and_then(JsonVal::as_str)
+                    .unwrap_or(if enabled { "on" } else { "off" })
+                    .to_ascii_uppercase();
                 Ok(format!(
-                    "HDR={}\nHDR_CAPABLE={}\n",
+                    "HDR={}\nHDR_MODE={}\nHDR_CAPABLE={}\n",
                     if enabled { "ON" } else { "OFF" },
+                    mode,
                     if capable { "YES" } else { "NO" }
                 ))
             }
-            ToggleAction::On => {
-                let st = super::wayland::labwc_hdr("on")?;
+            HdrAction::On => {
+                let st = super::wayland::labwc_hdr_apply_and_confirm(true)?;
                 let enabled = st.get("hdr").and_then(JsonVal::as_bool).unwrap_or(false);
-                Ok(format!("HDR={}\n", if enabled { "ON" } else { "OFF" }))
+                Ok(format!(
+                    "HDR={}\nHDR_MODE=ON\n",
+                    if enabled { "ON" } else { "OFF" }
+                ))
             }
-            ToggleAction::Off => {
-                let _ = super::wayland::labwc_hdr("off")?;
-                Ok("HDR=OFF\n".into())
+            HdrAction::Off => {
+                let _ = super::wayland::labwc_hdr_apply_and_confirm(false)?;
+                Ok("HDR=OFF\nHDR_MODE=OFF\n".into())
+            }
+            HdrAction::Auto => {
+                let st = super::wayland::labwc_hdr_set_mode_and_confirm("auto")?;
+                let enabled = st.get("hdr").and_then(JsonVal::as_bool).unwrap_or(false);
+                Ok(format!(
+                    "HDR={}\nHDR_MODE=AUTO\n",
+                    if enabled { "ON" } else { "OFF" }
+                ))
             }
         }
     }

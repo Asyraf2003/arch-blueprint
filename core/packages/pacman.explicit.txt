@@ -248,7 +248,6 @@ xprintidle
 xrt-plugin-amdxdna
 xterm
 yay
-yay-debug
 zam-plugins-lv2
 zapfast-bin
 zip

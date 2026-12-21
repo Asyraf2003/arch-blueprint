@@ -11,7 +11,7 @@ use blueprint_adapters::native::posix::parse_systemd_graphical_env;
 use blueprint_adapters::native::daemons::run_session_command;
 use blueprint_domain::display::{
     detect_layout, gammastep_config, next_rotation_transform, oled_is_neutral,
-    oled_validate_baseline, parse_layar_args, LayarAction, OledPanel, OledView, ToggleAction,
+    oled_validate_baseline, parse_layar_args, LayarAction, OledPanel, OledView,
 };
 use blueprint_domain::helpme::{build_shortcuts, ShortcutGroup};
 use blueprint_domain::DomainId;
@@ -116,7 +116,11 @@ fn labwc_rc_xml_defines_clean_wayland_shortcuts_in_helpme() {
             && e.key == "Copilot + D"
             && e.label == "Dikte suara AI"
     }));
-    assert!(!wl_entries.iter().any(|e| e.key == "Super + H"));
+    assert!(wl_entries.iter().any(|e| {
+        e.group == ShortcutGroup::Super
+            && e.key == "Super + H"
+            && e.label == "Mode HDR (off / auto / on)"
+    }));
     assert!(wl_entries.iter().any(|e| {
         e.group == ShortcutGroup::Copilot
             && e.key == "Copilot + Ctrl + W"
@@ -198,17 +202,22 @@ fn parse_wlr_randr_json_detects_all_four_layar_modes() {
 
 #[test]
 fn layar_hdr_parsing_and_gammastep_config_contracts() {
+    use blueprint_domain::display::HdrAction;
     assert_eq!(
         parse_layar_args(&["hdr".into()]).unwrap(),
-        LayarAction::Hdr(ToggleAction::Status)
+        LayarAction::Hdr(HdrAction::Status)
     );
     assert_eq!(
         parse_layar_args(&["hdr".into(), "on".into()]).unwrap(),
-        LayarAction::Hdr(ToggleAction::On)
+        LayarAction::Hdr(HdrAction::On)
     );
     assert_eq!(
         parse_layar_args(&["hdr".into(), "off".into()]).unwrap(),
-        LayarAction::Hdr(ToggleAction::Off)
+        LayarAction::Hdr(HdrAction::Off)
+    );
+    assert_eq!(
+        parse_layar_args(&["hdr".into(), "auto".into()]).unwrap(),
+        LayarAction::Hdr(HdrAction::Auto)
     );
     assert!(parse_layar_args(&["hdr".into(), "invalid".into()]).is_err());
     assert_eq!(
@@ -390,6 +399,79 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
     assert!(patch.contains("lab_wlr_scene_output_damage_whole"));
     assert!(patch.contains("direct_scanout"));
     assert!(patch.contains("Restack changed: keep the fokus dim rect"));
+    // Zero-modeset HDR/SDR CTM grayscale + KWin-ported HDR10 calibration + atomic rollback hardening.
+    assert!(patch.contains("create_gray_transform"));
+    assert!(patch.contains("blueprint_ctl_fill_hdr_image_description"));
+    assert!(patch.contains("bp_ensure_kwin_hdr_transforms"));
+    assert!(patch.contains("bp_interpolate_gamut"));
+    assert!(patch.contains("bp_ensure_edid_hdr_profile"));
+    assert!(patch.contains("WLR_COLOR_TRANSFER_FUNCTION_GAMMA22"));
+    assert!(patch.contains("WLR_COLOR_TRANSFER_FUNCTION_ST2084_PQ"));
+    assert!(patch.contains("wlr_color_transform_init_pipeline"));
+    assert!(patch.contains("combined_color_transform"));
+    assert!(patch.contains("state->allow_reconfiguration = true;"));
+    assert!(patch.contains("blueprint_ctl_on_output_commit_failed"));
+    assert!(patch.contains(r#"\"committed_ctm\""#));
+    assert!(patch.contains(r#"\"commit_failed\""#));
+    assert!(patch.contains(r#"\"sdr_nits\""#));
+    assert!(patch.contains(r#"\"hdr_inv_matrix\""#));
+    assert!(
+        !patch.contains("hdr_paused_for_ctm"),
+        "ctm gray/identity must never pause/resume HDR or trigger DRM modesets (causes eDP blink)"
+    );
+    let ctm_start = patch
+        .find(r#"if (!strcmp(cmd, "ctm status")"#)
+        .expect("ctm handler block must exist");
+    let hdr_start = patch
+        .find(r#"if (!strcmp(cmd, "hdr status")"#)
+        .expect("hdr handler block must exist");
+    let ctm_block = &patch[ctm_start..hdr_start];
+    for forbidden in [
+        "hdr_transition_pending",
+        "output_enable_hdr",
+        "output_state_setup_hdr",
+        "output_state_commit",
+        "allow_reconfiguration",
+    ] {
+        assert!(
+            !ctm_block.contains(forbidden),
+            "ctm handler must remain zero-modeset (found `{forbidden}`)"
+        );
+    }
+
+    let pkgbuild = fs::read_to_string(
+        repo.join("desired/host/zenbook/wayland/labwc-package/PKGBUILD"),
+    )
+    .unwrap();
+    assert!(pkgbuild.contains("pkgrel=15"));
+    let patch_sha = blueprint_adapters::native::posix::sha256_hex(patch.as_bytes());
+    assert!(
+        pkgbuild.contains(&patch_sha),
+        "PKGBUILD sha256sums must match 0001-blueprint-zenbook-ctl-and-gestures.patch ({patch_sha})"
+    );
+    // Daily OLED-safe SDR default + OS-level VCN hardware video auto-HDR10 (KWin 400-nit) + security/OLED guards.
+    assert!(patch.contains("WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_ST2084_PQ"));
+    assert!(patch.contains("vcn_busy_percent"));
+    assert!(patch.contains("bp_read_vcn_busy_percent"));
+    assert!(patch.contains("bp_is_platform_profile_quiet"));
+    assert!(patch.contains("bp_is_mpvpaper_running"));
+    assert!(patch.contains("session_lock_manager->locked"));
+    assert!(patch.contains("panel_has_visible_hdr_video"));
+    assert!(patch.contains("blueprint_ctl_check_auto_hdr"));
+    assert!(patch.contains("BP_HDR_FORMATS_10BIT"));
+    let rc_xml = fs::read_to_string(
+        repo.join("desired/host/zenbook/wayland/labwc/rc.xml"),
+    )
+    .unwrap();
+    assert!(rc_xml.contains("<hdr>no</hdr>"));
+    assert!(rc_xml.contains(r#"<keybind key="W-h">"#));
+    assert!(rc_xml.contains("~/bin/zenbook-shortcut hdr"));
+    let mpv_conf = fs::read_to_string(
+        repo.join("desired/host/zenbook/wayland/mpv/mpv.conf"),
+    )
+    .unwrap();
+    assert!(mpv_conf.contains("target-colorspace-hint=yes"));
+    assert!(mpv_conf.contains("target-colorspace-hint-mode=source"));
 
     let wl_lock = fs::read_to_string(
         repo.join("crates/adapters/src/native/wayland_lock.rs"),
@@ -535,5 +617,152 @@ fn guest_login_uses_its_own_wayland_desktop() {
     assert!(xml.contains("<naturalScroll>yes</naturalScroll>"));
     for private in ["copilot-mode-watch", "drive-sync", "zenbook-camera", "vaultwarden"] {
         assert!(!profile.contains(private) && !xml.contains(private));
+    }
+}
+
+#[test]
+fn hdr_native_zero_modeset_grayscale_math_matches_libwlroots() {
+    use std::ffi::c_void;
+    use blueprint_adapters::native::posix::DlLib;
+
+    #[repr(C)]
+    #[derive(Clone, Copy, Default)]
+    struct CieXy {
+        x: f32,
+        y: f32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy, Default)]
+    struct Primaries {
+        red: CieXy,
+        green: CieXy,
+        blue: CieXy,
+        white: CieXy,
+    }
+
+    let Ok(lib) = DlLib::open("libwlroots-0.20.so") else {
+        // Non-Arch CI environments without wlroots installed skip the live FFI check.
+        return;
+    };
+
+    type FnInitMatrix = unsafe extern "C" fn(*const f32) -> *mut c_void;
+    type FnInitInvEotf = unsafe extern "C" fn(u32) -> *mut c_void;
+    type FnInitPipeline = unsafe extern "C" fn(*const *mut c_void, usize) -> *mut c_void;
+    type FnEval = unsafe extern "C" fn(*mut c_void, *mut f32, *const f32);
+    type FnUnref = unsafe extern "C" fn(*mut c_void);
+    type FnPrimariesNamed = unsafe extern "C" fn(*mut Primaries, u32);
+    type FnPrimariesMatrix = unsafe extern "C" fn(*const Primaries, *const Primaries, *mut f32);
+
+    const PRIMARIES_SRGB: u32 = 1 << 0;
+    const PRIMARIES_BT2020: u32 = 1 << 1;
+    const TF_ST2084_PQ: u32 = 1 << 1;
+    const CTM_GRAY: [f32; 9] = [
+        0.2126, 0.7152, 0.0722,
+        0.2126, 0.7152, 0.0722,
+        0.2126, 0.7152, 0.0722,
+    ];
+
+    fn st2084_eotf(e: f32) -> f32 {
+        if e <= 0.0 {
+            return 0.0;
+        }
+        let m1 = 2610.0_f64 / 16384.0;
+        let m2 = 2523.0_f64 / 4096.0 * 128.0;
+        let c1 = 3424.0_f64 / 4096.0;
+        let c2 = 2413.0_f64 / 4096.0 * 32.0;
+        let c3 = 2392.0_f64 / 4096.0 * 32.0;
+        let p = (e as f64).powf(1.0 / m2);
+        let num = (p - c1).max(0.0);
+        let den = c2 - c3 * p;
+        if den <= 0.0 {
+            return 1.0;
+        }
+        (num / den).powf(1.0 / m1) as f32
+    }
+
+    unsafe {
+        let init_matrix: FnInitMatrix = lib.symbol("wlr_color_transform_init_matrix").unwrap();
+        let init_inv_eotf: FnInitInvEotf =
+            lib.symbol("wlr_color_transform_init_linear_to_inverse_eotf").unwrap();
+        let init_pipeline: FnInitPipeline =
+            lib.symbol("wlr_color_transform_init_pipeline").unwrap();
+        let eval: FnEval = lib.symbol("wlr_color_transform_eval").unwrap();
+        let unref: FnUnref = lib.symbol("wlr_color_transform_unref").unwrap();
+        let primaries_named: FnPrimariesNamed =
+            lib.symbol("wlr_color_primaries_from_named").unwrap();
+        let primaries_matrix: FnPrimariesMatrix = lib
+            .symbol("wlr_color_primaries_transform_absolute_colorimetric")
+            .unwrap();
+
+        let mut srgb = Primaries::default();
+        let mut bt2020 = Primaries::default();
+        primaries_named(&mut srgb, PRIMARIES_SRGB);
+        primaries_named(&mut bt2020, PRIMARIES_BT2020);
+        let mut m_hdr = [0.0_f32; 9];
+        primaries_matrix(&srgb, &bt2020, m_hdr.as_mut_ptr());
+        let expected_lum = 203.0_f32 / 10000.0;
+        for v in &mut m_hdr {
+            *v *= expected_lum;
+        }
+
+        let pq = init_inv_eotf(TF_ST2084_PQ);
+        let m_hdr_tr = init_matrix(m_hdr.as_ptr());
+        let hdr_stages = [m_hdr_tr, pq];
+        let hdr_normal = init_pipeline(hdr_stages.as_ptr(), 2);
+
+        // Recover luminance exactly like labwc-blueprint create_hdr_gray_transform().
+        let white = [1.0_f32, 1.0, 1.0];
+        let mut pq_white = [0.0_f32; 3];
+        eval(hdr_normal, pq_white.as_mut_ptr(), white.as_ptr());
+        let recovered_lum = st2084_eotf(pq_white[0]);
+        assert!(
+            (recovered_lum - expected_lum).abs() < 1e-5,
+            "recovered HDR white luminance {recovered_lum} drifted from {expected_lum}"
+        );
+
+        let mut m_gray = [0.0_f32; 9];
+        for i in 0..9 {
+            m_gray[i] = CTM_GRAY[i] * recovered_lum;
+        }
+        let m_gray_tr = init_matrix(m_gray.as_ptr());
+        let gray_stages = [m_gray_tr, pq];
+        let hdr_gray = init_pipeline(gray_stages.as_ptr(), 2);
+
+        // 1. White brightness must be identical (zero brightness jump on Copilot+R).
+        let mut pq_white_gray = [0.0_f32; 3];
+        eval(hdr_gray, pq_white_gray.as_mut_ptr(), white.as_ptr());
+        for ch in 0..3 {
+            assert!(
+                (pq_white_gray[ch] - pq_white[ch]).abs() < 1e-5,
+                "HDR grayscale white channel {ch} shifted ({} vs {})",
+                pq_white_gray[ch],
+                pq_white[ch]
+            );
+        }
+
+        // 2. Pure R/G/B must map to strictly neutral Rec.709 grayscale (R == G == B).
+        for (rgb, expected_y) in [
+            ([1.0_f32, 0.0, 0.0], 0.2126_f32),
+            ([0.0_f32, 1.0, 0.0], 0.7152_f32),
+            ([0.0_f32, 0.0, 1.0], 0.0722_f32),
+        ] {
+            let mut out = [0.0_f32; 3];
+            eval(hdr_gray, out.as_mut_ptr(), rgb.as_ptr());
+            assert!(
+                (out[0] - out[1]).abs() < 1e-6 && (out[1] - out[2]).abs() < 1e-6,
+                "HDR grayscale output not neutral for {rgb:?}: {out:?}"
+            );
+            let y = st2084_eotf(out[0]) / expected_lum;
+            assert!(
+                (y - expected_y).abs() < 1e-4,
+                "HDR grayscale Rec.709 luminance mismatch for {rgb:?}: got {y}, expected {expected_y}"
+            );
+        }
+
+        unref(hdr_gray);
+        unref(m_gray_tr);
+        unref(hdr_normal);
+        unref(m_hdr_tr);
+        unref(pq);
     }
 }
