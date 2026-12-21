@@ -390,6 +390,26 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
     assert!(patch.contains("lab_wlr_scene_output_damage_whole"));
     assert!(patch.contains("direct_scanout"));
     assert!(patch.contains("Restack changed: keep the fokus dim rect"));
+    // Atomic HDR/CTM modeset hardening (prevents -EINVAL poisoned output->pending freeze).
+    assert!(patch.contains("create_gray_transform"));
+    assert!(patch.contains("WLR_COLOR_TRANSFER_FUNCTION_GAMMA22"));
+    assert!(patch.contains("wlr_color_transform_init_pipeline"));
+    assert!(patch.contains("state->allow_reconfiguration = true;"));
+    assert!(patch.contains("blueprint_ctl_on_output_commit_failed"));
+    assert!(patch.contains(r#"\"committed_ctm\""#));
+    assert!(patch.contains(r#"\"commit_failed\""#));
+    assert!(!patch.contains("output_enable_hdr(panel, &panel->pending, false, true);\n+\t\t\t\toutput_state_commit(panel);"));
+
+    let pkgbuild = fs::read_to_string(
+        repo.join("desired/host/zenbook/wayland/labwc-package/PKGBUILD"),
+    )
+    .unwrap();
+    assert!(pkgbuild.contains("pkgrel=11"));
+    let patch_sha = blueprint_adapters::native::posix::sha256_hex(patch.as_bytes());
+    assert!(
+        pkgbuild.contains(&patch_sha),
+        "PKGBUILD sha256sums must match 0001-blueprint-zenbook-ctl-and-gestures.patch ({patch_sha})"
+    );
 
     let wl_lock = fs::read_to_string(
         repo.join("crates/adapters/src/native/wayland_lock.rs"),
