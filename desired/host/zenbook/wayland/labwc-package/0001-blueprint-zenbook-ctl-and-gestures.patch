@@ -1,7 +1,7 @@
 diff -ruN '--exclude=build' a/include/blueprint-ctl.h b/include/blueprint-ctl.h
 --- a/include/blueprint-ctl.h	1970-01-01 07:00:00.000000000 +0700
-+++ b/include/blueprint-ctl.h	2026-12-21 14:28:24.280895517 +0700
-@@ -0,0 +1,33 @@
++++ b/include/blueprint-ctl.h	2026-12-21 15:10:31.592017762 +0700
+@@ -0,0 +1,34 @@
 +/* SPDX-License-Identifier: GPL-2.0-only */
 +#ifndef LABWC_BLUEPRINT_CTL_H
 +#define LABWC_BLUEPRINT_CTL_H
@@ -30,6 +30,7 @@ diff -ruN '--exclude=build' a/include/blueprint-ctl.h b/include/blueprint-ctl.h
 +void blueprint_ctl_on_hidden_view_commit(struct view *view);
 +void blueprint_ctl_maybe_promote_pip(struct view *view);
 +void blueprint_ctl_kick_pip_parents(void);
++void blueprint_ctl_check_auto_hdr(void);
 +
 +void blueprint_ctl_fokus_update(void);
 +void blueprint_ctl_fokus_set_hit_test(bool hidden);
@@ -37,7 +38,7 @@ diff -ruN '--exclude=build' a/include/blueprint-ctl.h b/include/blueprint-ctl.h
 +#endif /* LABWC_BLUEPRINT_CTL_H */
 diff -ruN '--exclude=build' a/include/common/scene-helpers.h b/include/common/scene-helpers.h
 --- a/include/common/scene-helpers.h	2026-10-31 01:33:17.000000000 +0700
-+++ b/include/common/scene-helpers.h	2026-12-21 14:28:24.281020913 +0700
++++ b/include/common/scene-helpers.h	2026-12-21 15:09:38.058290020 +0700
 @@ -30,4 +30,8 @@
  bool lab_wlr_scene_output_commit(struct wlr_scene_output *scene_output,
  	struct wlr_output_state *state);
@@ -49,7 +50,7 @@ diff -ruN '--exclude=build' a/include/common/scene-helpers.h b/include/common/sc
  #endif /* LABWC_SCENE_HELPERS_H */
 diff -ruN '--exclude=build' a/include/show-desktop.h b/include/show-desktop.h
 --- a/include/show-desktop.h	2026-10-31 01:33:17.000000000 +0700
-+++ b/include/show-desktop.h	2026-12-21 14:28:24.281120239 +0700
++++ b/include/show-desktop.h	2026-12-21 15:09:38.058418853 +0700
 @@ -2,6 +2,8 @@
  #ifndef LABWC_SHOW_DESKTOP_H
  #define LABWC_SHOW_DESKTOP_H
@@ -61,7 +62,7 @@ diff -ruN '--exclude=build' a/include/show-desktop.h b/include/show-desktop.h
  
 diff -ruN '--exclude=build' a/include/view.h b/include/view.h
 --- a/include/view.h	2026-10-31 01:33:17.000000000 +0700
-+++ b/include/view.h	2026-12-21 14:28:24.281237680 +0700
++++ b/include/view.h	2026-12-21 15:09:38.058570990 +0700
 @@ -103,6 +103,8 @@
  struct view_size_hints {
  	int min_width;
@@ -81,8 +82,8 @@ diff -ruN '--exclude=build' a/include/view.h b/include/view.h
  	bool inhibits_keybinds; /* also inhibits mousebinds */
 diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 --- a/src/blueprint-ctl.c	1970-01-01 07:00:00.000000000 +0700
-+++ b/src/blueprint-ctl.c	2026-12-21 14:29:44.510784275 +0700
-@@ -0,0 +1,1724 @@
++++ b/src/blueprint-ctl.c	2026-12-21 15:10:44.932218219 +0700
+@@ -0,0 +1,1980 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Arch Blueprint Zenbook compositor control adapter for Labwc 0.20.
@@ -98,6 +99,7 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +#define _GNU_SOURCE
 +#include "blueprint-ctl.h"
 +
++#include <drm_fourcc.h>
 +#include <errno.h>
 +#include <fcntl.h>
 +#include <inttypes.h>
@@ -115,6 +117,7 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +#include <wayland-server-core.h>
 +#include <wlr/render/color.h>
 +#include <wlr/render/wlr_renderer.h>
++#include <wlr/types/wlr_color_management_v1.h>
 +#include <wlr/types/wlr_compositor.h>
 +#include <wlr/types/wlr_damage_ring.h>
 +#include <wlr/types/wlr_output.h>
@@ -140,6 +143,26 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +	0.2126f, 0.7152f, 0.0722f,
 +};
 +
++enum bp_hdr_mode {
++	BP_HDR_AUTO = 0,
++	BP_HDR_FORCE_ON = 1,
++	BP_HDR_FORCE_OFF = 2,
++};
++
++static const uint32_t BP_HDR_FORMATS_10BIT[] = {
++	DRM_FORMAT_XRGB2101010,
++	DRM_FORMAT_XBGR2101010,
++	DRM_FORMAT_ARGB2101010,
++	DRM_FORMAT_ABGR2101010,
++};
++
++static const uint32_t BP_SDR_FORMATS_8BIT[] = {
++	DRM_FORMAT_XRGB8888,
++	DRM_FORMAT_XBGR8888,
++	DRM_FORMAT_ARGB8888,
++	DRM_FORMAT_ABGR8888,
++};
++
 +struct bp_ctl_state {
 +	int listen_fd;
 +	struct wl_event_source *event_source;
@@ -154,6 +177,11 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +	uint64_t ctm_committed_serial;
 +	bool ctm_last_commit_failed;
 +	char ctm_last_error[128];
++	enum bp_hdr_mode hdr_mode;
++	bool hdr_auto_active;
++	bool hdr_auto_failed;
++	struct wl_event_source *hdr_auto_off_timer;
++	bool hdr_auto_off_timer_armed;
 +	bool hdr_transition_pending;
 +	bool hdr_transition_enable;
 +	uint64_t hdr_target_serial;
@@ -709,6 +737,184 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +	}
 +}
 +
++static bool
++output_hdr_is_supported(const struct wlr_output *wlr_output);
++
++static bool
++output_hdr_is_active(const struct wlr_output *wlr_output);
++
++static bool
++format_in_list(uint32_t fmt, const uint32_t *list, size_t count)
++{
++	for (size_t i = 0; i < count; i++) {
++		if (list[i] == fmt) {
++			return true;
++		}
++	}
++	return false;
++}
++
++static bool
++bp_select_render_format(struct output *output, struct wlr_output_state *state,
++		const uint32_t *candidates, size_t count)
++{
++	if (!output || !output->wlr_output || !state) {
++		return false;
++	}
++	if (format_in_list(output->wlr_output->render_format, candidates, count)) {
++		return true;
++	}
++	for (size_t i = 0; i < count; i++) {
++		wlr_output_state_set_render_format(state, candidates[i]);
++		if (wlr_output_test_state(output->wlr_output, state)) {
++			return true;
++		}
++	}
++	state->committed &= ~WLR_OUTPUT_STATE_RENDER_FORMAT;
++	return false;
++}
++
++static void
++surface_has_hdr_pq_iter(struct wlr_surface *surface, int sx, int sy, void *data)
++{
++	(void)sx;
++	(void)sy;
++	bool *found = data;
++	if (*found || !surface) {
++		return;
++	}
++	const struct wlr_image_description_v1_data *desc =
++		wlr_surface_get_image_description_v1_data(surface);
++	if (desc && desc->tf_named == WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_ST2084_PQ) {
++		*found = true;
++	}
++}
++
++static bool
++panel_has_visible_hdr_video(struct output *panel)
++{
++	if (!output_is_usable(panel)) {
++		return false;
++	}
++	struct view *v;
++	wl_list_for_each(v, &server.views, link) {
++		if (!v->mapped || v->minimized || !v->surface) {
++			continue;
++		}
++		if (v->workspace != server.workspaces.current
++				&& !v->visible_on_all_workspaces) {
++			continue;
++		}
++		if (v->output && v->output != panel) {
++			continue;
++		}
++		bool found = false;
++		wlr_surface_for_each_surface(v->surface, surface_has_hdr_pq_iter, &found);
++		if (found) {
++			return true;
++		}
++	}
++	return false;
++}
++
++static void
++disarm_auto_hdr_off_timer(void)
++{
++	if (bp.hdr_auto_off_timer && bp.hdr_auto_off_timer_armed) {
++		wl_event_source_timer_update(bp.hdr_auto_off_timer, 0);
++		bp.hdr_auto_off_timer_armed = false;
++	}
++}
++
++static int
++handle_auto_hdr_off_timer(void *data)
++{
++	(void)data;
++	bp.hdr_auto_off_timer_armed = false;
++	if (bp.hdr_mode != BP_HDR_AUTO || !bp.hdr_auto_active) {
++		return 0;
++	}
++	struct output *panel = primary_panel_output();
++	if (!output_is_usable(panel)) {
++		return 0;
++	}
++	if (panel_has_visible_hdr_video(panel)) {
++		return 0;
++	}
++	bp.hdr_auto_active = false;
++	if (output_hdr_is_active(panel->wlr_output)) {
++		bp.hdr_transition_pending = true;
++		bp.hdr_transition_enable = false;
++		bp.hdr_target_serial++;
++		bp.hdr_last_commit_failed = false;
++		bp.ctm_last_error[0] = '\0';
++		bp.ctm_dirty = true;
++		update_direct_scanout();
++		damage_panel_now(panel);
++	}
++	return 0;
++}
++
++static void
++arm_auto_hdr_off_timer(void)
++{
++	if (!server.wl_event_loop || bp.hdr_auto_off_timer_armed) {
++		return;
++	}
++	if (!bp.hdr_auto_off_timer) {
++		bp.hdr_auto_off_timer = wl_event_loop_add_timer(
++			server.wl_event_loop, handle_auto_hdr_off_timer, NULL);
++		if (!bp.hdr_auto_off_timer) {
++			return;
++		}
++	}
++	/* 1.5s debounce so video seek/buffering never flickers SDR<->HDR */
++	wl_event_source_timer_update(bp.hdr_auto_off_timer, 1500);
++	bp.hdr_auto_off_timer_armed = true;
++}
++
++static void
++evaluate_auto_hdr(struct output *panel, bool schedule_frame)
++{
++	if (bp.hdr_mode != BP_HDR_AUTO || !output_is_usable(panel)
++			|| !output_hdr_is_supported(panel->wlr_output)) {
++		disarm_auto_hdr_off_timer();
++		return;
++	}
++	bool has_hdr = panel_has_visible_hdr_video(panel);
++	if (has_hdr) {
++		disarm_auto_hdr_off_timer();
++		if (!output_hdr_is_active(panel->wlr_output)
++				&& !bp.hdr_transition_pending && !bp.hdr_auto_failed) {
++			bp.hdr_auto_active = true;
++			bp.hdr_transition_pending = true;
++			bp.hdr_transition_enable = true;
++			bp.hdr_target_serial++;
++			bp.hdr_last_commit_failed = false;
++			bp.ctm_last_error[0] = '\0';
++			bp.ctm_dirty = true;
++			update_direct_scanout();
++			if (schedule_frame) {
++				damage_panel_now(panel);
++			}
++		}
++	} else {
++		bp.hdr_auto_failed = false;
++		if (bp.hdr_auto_active && !bp.hdr_transition_pending) {
++			arm_auto_hdr_off_timer();
++		}
++	}
++}
++
++void
++blueprint_ctl_check_auto_hdr(void)
++{
++	struct output *panel = primary_panel_output();
++	if (panel) {
++		evaluate_auto_hdr(panel, /* schedule_frame */ true);
++	}
++}
++
 +bool
 +blueprint_ctl_output_needs_frame(struct output *output)
 +{
@@ -756,18 +962,23 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +	if (!is_panel_output(output)) {
 +		return;
 +	}
++	evaluate_auto_hdr(output, /* schedule_frame */ false);
 +	if (bp.hdr_transition_pending && state) {
 +		clear_hdr_gray_cache();
 +		state->allow_reconfiguration = true;
 +		if (bp.hdr_transition_enable) {
-+			if (state == &output->pending
-+					&& rc.target_render_depth == LAB_RENDER_BIT_DEPTH_10) {
-+				output_state_setup_hdr(output, true);
-+			} else {
-+				output_enable_hdr(output, state, true, true);
-+			}
++			bp_select_render_format(output, state, BP_HDR_FORMATS_10BIT,
++				sizeof(BP_HDR_FORMATS_10BIT) / sizeof(BP_HDR_FORMATS_10BIT[0]));
++			output_enable_hdr(output, state, true, true);
 +		} else {
 +			output_enable_hdr(output, state, false, true);
++			if (output->wlr_output && format_in_list(
++					output->wlr_output->render_format,
++					BP_HDR_FORMATS_10BIT,
++					sizeof(BP_HDR_FORMATS_10BIT) / sizeof(BP_HDR_FORMATS_10BIT[0]))) {
++				bp_select_render_format(output, state, BP_SDR_FORMATS_8BIT,
++					sizeof(BP_SDR_FORMATS_8BIT) / sizeof(BP_SDR_FORMATS_8BIT[0]));
++			}
 +		}
 +		state->allow_reconfiguration = true;
 +	} else if (output->scene_output && output->wlr_output) {
@@ -819,6 +1030,7 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +	if (!is_panel_output(output)) {
 +		return;
 +	}
++	bool had_hdr_transition = bp.hdr_transition_pending;
 +	bp.ctm_dirty = false;
 +	bp.hdr_transition_pending = false;
 +	bp.oled_dirty = false;
@@ -833,6 +1045,12 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +		bp.oled_committed_serial = bp.oled_target_serial;
 +		bp.oled_committed_dx = bp.oled_dx;
 +		bp.oled_committed_dy = bp.oled_dy;
++	}
++	if (had_hdr_transition && bp.ctm_gray && output->scene_output && output->wlr_output
++			&& output_hdr_is_active(output->wlr_output)
++			&& output->scene_output->WLR_PRIVATE.combined_color_transform != bp.hdr_gray_transform) {
++		bp.ctm_dirty = true;
++		damage_panel_now(output);
 +	}
 +}
 +
@@ -853,6 +1071,10 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +	bp.ctm_last_commit_failed = true;
 +	if (bp.hdr_transition_pending) {
 +		bp.hdr_last_commit_failed = true;
++		if (bp.hdr_auto_active && bp.hdr_transition_enable) {
++			bp.hdr_auto_active = false;
++			bp.hdr_auto_failed = true;
++		}
 +	}
 +	snprintf(bp.ctm_last_error, sizeof(bp.ctm_last_error),
 +		"commit DRM output %s gagal saat transisi CTM/HDR (rolled back)",
@@ -1436,7 +1658,8 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +		return;
 +	}
 +
-+	if (!strcmp(cmd, "hdr status") || !strcmp(cmd, "hdr on") || !strcmp(cmd, "hdr off")) {
++	if (!strcmp(cmd, "hdr status") || !strcmp(cmd, "hdr on")
++			|| !strcmp(cmd, "hdr off") || !strcmp(cmd, "hdr auto")) {
 +		struct output *panel = primary_panel_output();
 +		if (!output_is_usable(panel)) {
 +			jb_puts(jb, "{\"ok\":false,\"error\":\"panel output tidak aktif\"}\n");
@@ -1448,6 +1671,10 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +				jb_puts(jb, "{\"ok\":false,\"error\":\"HDR10 tidak didukung output/renderer ini\"}\n");
 +				return;
 +			}
++			disarm_auto_hdr_off_timer();
++			bp.hdr_mode = BP_HDR_FORCE_ON;
++			bp.hdr_auto_active = false;
++			bp.hdr_auto_failed = false;
 +			bp.ctm_gray = false;
 +			bp.hdr_transition_pending = true;
 +			bp.hdr_transition_enable = true;
@@ -1458,6 +1685,10 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +			update_direct_scanout();
 +			damage_panel_now(panel);
 +		} else if (!strcmp(cmd, "hdr off")) {
++			disarm_auto_hdr_off_timer();
++			bp.hdr_mode = BP_HDR_FORCE_OFF;
++			bp.hdr_auto_active = false;
++			bp.hdr_auto_failed = false;
 +			bp.hdr_transition_pending = true;
 +			bp.hdr_transition_enable = false;
 +			bp.hdr_target_serial++;
@@ -1466,14 +1697,35 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +			bp.ctm_dirty = true;
 +			update_direct_scanout();
 +			damage_panel_now(panel);
++		} else if (!strcmp(cmd, "hdr auto")) {
++			disarm_auto_hdr_off_timer();
++			bp.hdr_mode = BP_HDR_AUTO;
++			bp.hdr_auto_failed = false;
++			bool has_hdr = supported && panel_has_visible_hdr_video(panel);
++			bp.hdr_auto_active = has_hdr;
++			if (has_hdr != output_hdr_is_active(panel->wlr_output)) {
++				bp.hdr_transition_pending = true;
++				bp.hdr_transition_enable = has_hdr;
++				bp.hdr_target_serial++;
++				bp.hdr_last_commit_failed = false;
++				bp.ctm_last_error[0] = '\0';
++				bp.ctm_dirty = true;
++				update_direct_scanout();
++				damage_panel_now(panel);
++			}
 +		}
++		const char *mode_str = (bp.hdr_mode == BP_HDR_FORCE_ON) ? "on"
++			: (bp.hdr_mode == BP_HDR_FORCE_OFF) ? "off" : "auto";
 +		jb_printf(jb,
 +			"{\"ok\":true,\"hdr\":%s,\"supported\":%s,\"pending\":%s,"
++			"\"hdr_mode\":\"%s\",\"auto_hdr\":%s,"
 +			"\"serial\":%" PRIu64 ",\"committed_serial\":%" PRIu64 ","
 +			"\"commit_failed\":%s,\"output\":",
 +			output_hdr_is_active(panel->wlr_output) ? "true" : "false",
 +			supported ? "true" : "false",
 +			bp.hdr_transition_pending ? "true" : "false",
++			mode_str,
++			bp.hdr_auto_active ? "true" : "false",
 +			bp.hdr_target_serial, bp.hdr_committed_serial,
 +			bp.hdr_last_commit_failed ? "true" : "false");
 +		jb_quoted(jb, panel->wlr_output->name ? panel->wlr_output->name : "");
@@ -1789,6 +2041,11 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +	clear_hdr_gray_cache();
 +	bp.ctm_gray = false;
 +
++	if (bp.hdr_auto_off_timer) {
++		wl_event_source_remove(bp.hdr_auto_off_timer);
++		bp.hdr_auto_off_timer = NULL;
++		bp.hdr_auto_off_timer_armed = false;
++	}
 +	if (bp.pip_frame_timer) {
 +		wl_event_source_remove(bp.pip_frame_timer);
 +		bp.pip_frame_timer = NULL;
@@ -1809,7 +2066,7 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +}
 diff -ruN '--exclude=build' a/src/common/scene-helpers.c b/src/common/scene-helpers.c
 --- a/src/common/scene-helpers.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/common/scene-helpers.c	2026-12-21 14:28:24.282112494 +0700
++++ b/src/common/scene-helpers.c	2026-12-21 15:09:38.059414982 +0700
 @@ -5,6 +5,7 @@
  #include <wlr/types/wlr_output.h>
  #include <wlr/types/wlr_scene.h>
@@ -1894,7 +2151,7 @@ diff -ruN '--exclude=build' a/src/common/scene-helpers.c b/src/common/scene-help
  
 diff -ruN '--exclude=build' a/src/cycle/cycle.c b/src/cycle/cycle.c
 --- a/src/cycle/cycle.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/cycle/cycle.c	2026-12-21 14:28:24.282291921 +0700
++++ b/src/cycle/cycle.c	2026-12-21 15:09:38.059593699 +0700
 @@ -1,5 +1,6 @@
  // SPDX-License-Identifier: GPL-2.0-only
  #include "cycle.h"
@@ -1912,7 +2169,7 @@ diff -ruN '--exclude=build' a/src/cycle/cycle.c b/src/cycle/cycle.c
  static void
 diff -ruN '--exclude=build' a/src/cycle/osd-classic.c b/src/cycle/osd-classic.c
 --- a/src/cycle/osd-classic.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/cycle/osd-classic.c	2026-12-21 14:28:24.282458784 +0700
++++ b/src/cycle/osd-classic.c	2026-12-21 15:09:38.059746947 +0700
 @@ -36,21 +36,36 @@
  	struct window_switcher_classic_theme *switcher_theme =
  		&theme->osd_window_switcher_classic;
@@ -1965,7 +2222,7 @@ diff -ruN '--exclude=build' a/src/cycle/osd-classic.c b/src/cycle/osd-classic.c
  
 diff -ruN '--exclude=build' a/src/cycle/osd-field.c b/src/cycle/osd-field.c
 --- a/src/cycle/osd-field.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/cycle/osd-field.c	2026-12-21 14:28:24.282624325 +0700
++++ b/src/cycle/osd-field.c	2026-12-21 15:09:38.059899104 +0700
 @@ -1,6 +1,9 @@
  // SPDX-License-Identifier: GPL-2.0-only
 +#define _GNU_SOURCE
@@ -2151,7 +2408,7 @@ diff -ruN '--exclude=build' a/src/cycle/osd-field.c b/src/cycle/osd-field.c
  static void
 diff -ruN '--exclude=build' a/src/desktop.c b/src/desktop.c
 --- a/src/desktop.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/desktop.c	2026-12-21 14:28:24.282765921 +0700
++++ b/src/desktop.c	2026-12-21 15:09:38.060030763 +0700
 @@ -9,6 +9,7 @@
  #include <wlr/types/wlr_subcompositor.h>
  #include <wlr/types/wlr_xdg_shell.h>
@@ -2189,7 +2446,7 @@ diff -ruN '--exclude=build' a/src/desktop.c b/src/desktop.c
  	}
 diff -ruN '--exclude=build' a/src/desktop-entry.c b/src/desktop-entry.c
 --- a/src/desktop-entry.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/desktop-entry.c	2026-12-21 14:28:24.282907287 +0700
++++ b/src/desktop-entry.c	2026-12-21 15:09:38.060165527 +0700
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-only
 +#define _GNU_SOURCE
@@ -2217,7 +2474,7 @@ diff -ruN '--exclude=build' a/src/desktop-entry.c b/src/desktop-entry.c
  
 diff -ruN '--exclude=build' a/src/input/gestures.c b/src/input/gestures.c
 --- a/src/input/gestures.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/input/gestures.c	2026-12-21 14:28:24.283079881 +0700
++++ b/src/input/gestures.c	2026-12-21 15:09:38.060349674 +0700
 @@ -1,10 +1,24 @@
  // SPDX-License-Identifier: GPL-2.0-only
  #include "input/gestures.h"
@@ -2319,7 +2576,7 @@ diff -ruN '--exclude=build' a/src/input/gestures.c b/src/input/gestures.c
  }
 diff -ruN '--exclude=build' a/src/magnifier.c b/src/magnifier.c
 --- a/src/magnifier.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/magnifier.c	2026-12-21 14:28:24.283195598 +0700
++++ b/src/magnifier.c	2026-12-21 15:09:38.060479419 +0700
 @@ -1,6 +1,7 @@
  // SPDX-License-Identifier: GPL-2.0-only
  
@@ -2342,7 +2599,7 @@ diff -ruN '--exclude=build' a/src/magnifier.c b/src/magnifier.c
  /* Toggles magnification on and off */
 diff -ruN '--exclude=build' a/src/meson.build b/src/meson.build
 --- a/src/meson.build	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/meson.build	2026-12-21 14:28:24.283296358 +0700
++++ b/src/meson.build	2026-12-21 15:09:38.060607360 +0700
 @@ -1,5 +1,6 @@
  labwc_sources = files(
    'action.c',
@@ -2352,7 +2609,7 @@ diff -ruN '--exclude=build' a/src/meson.build b/src/meson.build
    'desktop.c',
 diff -ruN '--exclude=build' a/src/output.c b/src/output.c
 --- a/src/output.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/output.c	2026-12-21 14:28:24.283453814 +0700
++++ b/src/output.c	2026-12-21 15:09:38.060769125 +0700
 @@ -8,6 +8,7 @@
  
  #define _POSIX_C_SOURCE 200809L
@@ -2379,7 +2636,7 @@ diff -ruN '--exclude=build' a/src/output.c b/src/output.c
  
 diff -ruN '--exclude=build' a/src/placement.c b/src/placement.c
 --- a/src/placement.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/placement.c	2026-12-21 14:28:24.283674999 +0700
++++ b/src/placement.c	2026-12-21 15:09:38.060988949 +0700
 @@ -394,6 +394,128 @@
   * overlap with all other views. The values geometry->x and geometry->y will be
   * overwritten with the optimum placement.
@@ -2525,7 +2782,7 @@ diff -ruN '--exclude=build' a/src/placement.c b/src/placement.c
  
 diff -ruN '--exclude=build' a/src/seat.c b/src/seat.c
 --- a/src/seat.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/seat.c	2026-12-21 14:28:24.283832345 +0700
++++ b/src/seat.c	2026-12-21 15:09:38.061163158 +0700
 @@ -27,6 +27,7 @@
  #include "input/keyboard.h"
  #include "input/key-state.h"
@@ -2544,7 +2801,7 @@ diff -ruN '--exclude=build' a/src/seat.c b/src/seat.c
  
 diff -ruN '--exclude=build' a/src/server.c b/src/server.c
 --- a/src/server.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/server.c	2026-12-21 14:28:24.284003787 +0700
++++ b/src/server.c	2026-12-21 15:09:38.061362374 +0700
 @@ -52,6 +52,7 @@
  #endif
  
@@ -2569,7 +2826,7 @@ diff -ruN '--exclude=build' a/src/server.c b/src/server.c
  #endif
 diff -ruN '--exclude=build' a/src/show-desktop.c b/src/show-desktop.c
 --- a/src/show-desktop.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/show-desktop.c	2026-12-21 14:28:24.284140955 +0700
++++ b/src/show-desktop.c	2026-12-21 15:09:38.061506275 +0700
 @@ -57,6 +57,22 @@
  }
  
@@ -2595,7 +2852,7 @@ diff -ruN '--exclude=build' a/src/show-desktop.c b/src/show-desktop.c
  	if (is_showing_desktop) {
 diff -ruN '--exclude=build' a/src/view.c b/src/view.c
 --- a/src/view.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/view.c	2026-12-21 14:28:24.284317616 +0700
++++ b/src/view.c	2026-12-21 15:10:31.618018153 +0700
 @@ -1,5 +1,6 @@
  // SPDX-License-Identifier: GPL-2.0-only
  #include "view.h"
@@ -2603,15 +2860,16 @@ diff -ruN '--exclude=build' a/src/view.c b/src/view.c
  #include <assert.h>
  #include <strings.h>
  #include <wlr/types/wlr_cursor.h>
-@@ -812,6 +813,7 @@
+@@ -812,6 +813,8 @@
  			desktop_focus_view(view, /* raise */ true);
  		}
  	}
 +	blueprint_ctl_fokus_update();
++	blueprint_ctl_check_auto_hdr();
  }
  
  bool
-@@ -1723,6 +1725,7 @@
+@@ -1723,6 +1726,7 @@
  	 * isn't called. Update cursor focus explicitly for that case.
  	 */
  	cursor_update_focus();
@@ -2619,7 +2877,7 @@ diff -ruN '--exclude=build' a/src/view.c b/src/view.c
  }
  
  void
-@@ -2038,26 +2041,110 @@
+@@ -2038,26 +2042,110 @@
  	bool store_natural_geometry = !in_interactive_move(view);
  	view_set_shade(view, false);
  
@@ -2743,7 +3001,7 @@ diff -ruN '--exclude=build' a/src/view.c b/src/view.c
  			output = output_get_adjacent(view->output, edge,
  				/* wrap */ false);
  			if (!output_is_usable(output)) {
-@@ -2066,16 +2153,8 @@
+@@ -2066,16 +2154,8 @@
  			edge = invert_edge;
  		} else if (combine && parallel_tiled == invert_edge
  				&& orthogonal_tiled != LAB_EDGE_NONE) {
@@ -2760,7 +3018,7 @@ diff -ruN '--exclude=build' a/src/view.c b/src/view.c
  			edge = view->tiled | edge;
  		}
  	}
-@@ -2227,6 +2306,8 @@
+@@ -2227,6 +2307,8 @@
  #endif
  	cursor_update_focus();
  	desktop_update_top_layer_visibility();
@@ -2769,7 +3027,7 @@ diff -ruN '--exclude=build' a/src/view.c b/src/view.c
  }
  
  void
-@@ -2241,6 +2322,8 @@
+@@ -2241,6 +2323,8 @@
  
  	cursor_update_focus();
  	desktop_update_top_layer_visibility();
@@ -2778,7 +3036,7 @@ diff -ruN '--exclude=build' a/src/view.c b/src/view.c
  }
  
  bool
-@@ -2301,6 +2384,7 @@
+@@ -2301,6 +2385,7 @@
  
  	ssd_update_title(view->ssd);
  	wl_signal_emit_mutable(&view->events.new_title, NULL);
@@ -2786,15 +3044,16 @@ diff -ruN '--exclude=build' a/src/view.c b/src/view.c
  }
  
  void
-@@ -2527,6 +2611,7 @@
+@@ -2527,6 +2612,8 @@
  	if (server.active_view == view) {
  		server.active_view = NULL;
  	}
 +	blueprint_ctl_fokus_update();
++	blueprint_ctl_check_auto_hdr();
  
  	if (server.pending_auto_raise_view == view) {
  		desktop_cancel_pending_auto_raise();
-@@ -2578,4 +2663,5 @@
+@@ -2578,4 +2665,5 @@
  	free(view);
  
  	cursor_update_focus();
@@ -2802,7 +3061,7 @@ diff -ruN '--exclude=build' a/src/view.c b/src/view.c
  }
 diff -ruN '--exclude=build' a/src/view-impl-common.c b/src/view-impl-common.c
 --- a/src/view-impl-common.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/view-impl-common.c	2026-12-21 14:28:24.284599636 +0700
++++ b/src/view-impl-common.c	2026-12-21 15:09:38.061946305 +0700
 @@ -1,6 +1,7 @@
  // SPDX-License-Identifier: GPL-2.0-only
  /* view-impl-common.c: common code for shell view->impl functions */
@@ -2821,7 +3080,7 @@ diff -ruN '--exclude=build' a/src/view-impl-common.c b/src/view-impl-common.c
  	 * Create foreign-toplevel handle, respecting skipTaskbar rules.
 diff -ruN '--exclude=build' a/src/workspaces.c b/src/workspaces.c
 --- a/src/workspaces.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/workspaces.c	2026-12-21 14:28:24.284760889 +0700
++++ b/src/workspaces.c	2026-12-21 15:10:31.630018333 +0700
 @@ -1,6 +1,7 @@
  // SPDX-License-Identifier: GPL-2.0-only
  #define _POSIX_C_SOURCE 200809L
@@ -2966,18 +3225,19 @@ diff -ruN '--exclude=build' a/src/workspaces.c b/src/workspaces.c
  		surface = cairo_get_target(cairo);
  		cairo_surface_flush(surface);
  		cairo_destroy(cairo);
-@@ -498,6 +473,8 @@
+@@ -498,6 +473,9 @@
  	wlr_ext_workspace_handle_v1_set_active(target->ext_workspace, true);
  
  	show_desktop_reset();
 +	blueprint_ctl_fokus_update();
 +	blueprint_ctl_kick_pip_parents();
++	blueprint_ctl_check_auto_hdr();
  }
  
  void
 diff -ruN '--exclude=build' a/src/xdg.c b/src/xdg.c
 --- a/src/xdg.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/xdg.c	2026-12-21 14:28:24.284921281 +0700
++++ b/src/xdg.c	2026-12-21 15:10:44.950218490 +0700
 @@ -18,6 +18,7 @@
  #include "decorations.h"
  #include "foreign-toplevel/foreign.h"
@@ -2995,7 +3255,7 @@ diff -ruN '--exclude=build' a/src/xdg.c b/src/xdg.c
  	};
  }
  
-@@ -360,6 +363,11 @@
+@@ -360,6 +363,12 @@
  			toplevel->scheduled.height = view->current.height;
  		}
  	}
@@ -3004,12 +3264,13 @@ diff -ruN '--exclude=build' a/src/xdg.c b/src/xdg.c
 +		blueprint_ctl_maybe_promote_pip(view);
 +	}
 +	blueprint_ctl_on_hidden_view_commit(view);
++	blueprint_ctl_check_auto_hdr();
  }
  
  static int
 diff -ruN '--exclude=build' a/src/xwayland.c b/src/xwayland.c
 --- a/src/xwayland.c	2026-10-31 01:33:17.000000000 +0700
-+++ b/src/xwayland.c	2026-12-21 14:28:24.285111167 +0700
++++ b/src/xwayland.c	2026-12-21 15:09:38.062424877 +0700
 @@ -97,6 +97,8 @@
  	return (struct view_size_hints){
  		.min_width = hints->min_width,
