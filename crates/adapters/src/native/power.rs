@@ -206,6 +206,30 @@ impl PowerPort for NativePowerHardware {
                 "platform profile readback tidak cocok.".into(),
             ));
         }
+        // Mode hemat (`quiet` / `bat 1`) uses SDR to save OLED/GPU HDR power;
+        // normal/performance (`balanced`/`performance` / `bat 2..3`) uses daily HDR10.
+        if super::wayland::is_wayland_active() {
+            let want_hdr = profile != ThermalProfile::Quiet;
+            if let Ok(st) = super::wayland::labwc_hdr("status") {
+                let supported = st
+                    .get("supported")
+                    .and_then(super::json::JsonVal::as_bool)
+                    .unwrap_or(false);
+                let current_hdr = st
+                    .get("hdr")
+                    .and_then(super::json::JsonVal::as_bool)
+                    .unwrap_or(false);
+                if supported && current_hdr != want_hdr {
+                    if let Err(err) = super::wayland::labwc_hdr_apply_and_confirm(want_hdr) {
+                        use blueprint_domain::logging::{LogEvent, LogLevel};
+                        use blueprint_ports::LogPort;
+                        super::logging::FileLogAdapter::default_user_path().record(
+                            &LogEvent::now(LogLevel::Error, "power", "bat-hdr", err.to_string()),
+                        );
+                    }
+                }
+            }
+        }
         Ok(profile)
     }
 
