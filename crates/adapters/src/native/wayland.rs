@@ -940,19 +940,26 @@ fn bit_is_set(bits: &[u8], code: u16) -> bool {
 
 // --- Native Rust HDR10 (BT.2020 + ST.2084 PQ) -> sRGB screenshot conversion ---
 
-fn st2084_eotf_table_203nits() -> [f64; 256] {
+pub const BT2020_TO_SRGB_MATRIX: [f64; 9] = [
+    1.6604910, -0.5876411, -0.0728499,
+    -0.1245505, 1.1328999, -0.0083494,
+    -0.0181508, -0.1005789, 1.1187297,
+];
+
+fn st2084_eotf_table(sdr_nits: f64) -> [f64; 256] {
     const M1: f64 = 2610.0 / 16384.0;
     const M2: f64 = 2523.0 / 4096.0 * 128.0;
     const C1: f64 = 3424.0 / 4096.0;
     const C2: f64 = 2413.0 / 4096.0 * 32.0;
     const C3: f64 = 2392.0 / 4096.0 * 32.0;
+    let scale = 10000.0 / sdr_nits.clamp(50.0, 2000.0);
     let mut lut = [0.0f64; 256];
     for (i, slot) in lut.iter_mut().enumerate().skip(1) {
         let e = (i as f64) / 255.0;
         let p = e.powf(1.0 / M2);
         let num = (p - C1).max(0.0);
         let den = (C2 - C3 * p).max(1e-12);
-        *slot = (num / den).powf(1.0 / M1) * (10000.0 / 203.0);
+        *slot = (num / den).powf(1.0 / M1) * scale;
     }
     lut
 }
@@ -968,22 +975,44 @@ fn linear_to_srgb_u8(x: f64) -> u8 {
 }
 
 pub fn pq_bt2020_rgb_to_srgb(r: u8, g: u8, b: u8) -> [u8; 3] {
-    let lut = st2084_eotf_table_203nits();
-    pq_bt2020_rgb_to_srgb_with_lut(r, g, b, &lut)
+    let lut = st2084_eotf_table(203.0);
+    pq_bt2020_rgb_to_srgb_with_lut(r, g, b, &lut, &BT2020_TO_SRGB_MATRIX)
 }
 
-fn pq_bt2020_rgb_to_srgb_with_lut(r: u8, g: u8, b: u8, lut: &[f64; 256]) -> [u8; 3] {
+fn pq_bt2020_rgb_to_srgb_with_lut(
+    r: u8,
+    g: u8,
+    b: u8,
+    lut: &[f64; 256],
+    inv_mat: &[f64; 9],
+) -> [u8; 3] {
     let lr = lut[r as usize];
     let lg = lut[g as usize];
     let lb = lut[b as usize];
-    let sr = 1.6604910 * lr - 0.5876411 * lg - 0.0728499 * lb;
-    let sg = -0.1245505 * lr + 1.1328999 * lg - 0.0083494 * lb;
-    let sb = -0.0181508 * lr - 0.1005789 * lg + 1.1187297 * lb;
+    let sr = inv_mat[0] * lr + inv_mat[1] * lg + inv_mat[2] * lb;
+    let sg = inv_mat[3] * lr + inv_mat[4] * lg + inv_mat[5] * lb;
+    let sb = inv_mat[6] * lr + inv_mat[7] * lg + inv_mat[8] * lb;
     [
         linear_to_srgb_u8(sr),
         linear_to_srgb_u8(sg),
         linear_to_srgb_u8(sb),
     ]
+}
+
+fn parse_hdr_inv_matrix(val: &JsonVal) -> Option<[f64; 9]> {
+    let arr = val.get("hdr_inv_matrix").and_then(JsonVal::as_arr)?;
+    if arr.len() != 9 {
+        return None;
+    }
+    let mut m = [0.0f64; 9];
+    for (dst, item) in m.iter_mut().zip(arr.iter()) {
+        let n = item.as_f64()?;
+        if !n.is_finite() {
+            return None;
+        }
+        *dst = n;
+    }
+    Some(m)
 }
 
 fn parse_ppm_p6(bytes: &[u8]) -> DomainResult<(u32, u32, &[u8])> {
@@ -1114,15 +1143,23 @@ fn push_png_chunk(out: &mut Vec<u8>, chunk_type: &[u8; 4], data: &[u8]) {
 }
 
 pub fn convert_hdr_pq_ppm_to_srgb_png(ppm: &[u8]) -> DomainResult<Vec<u8>> {
+    convert_hdr_pq_ppm_to_srgb_png_calibrated(ppm, 203.0, &BT2020_TO_SRGB_MATRIX)
+}
+
+pub fn convert_hdr_pq_ppm_to_srgb_png_calibrated(
+    ppm: &[u8],
+    sdr_nits: f64,
+    inv_mat: &[f64; 9],
+) -> DomainResult<Vec<u8>> {
     let (width, height, pixels) = parse_ppm_p6(ppm)?;
-    let lut = st2084_eotf_table_203nits();
+    let lut = st2084_eotf_table(sdr_nits);
     let row_bytes = (width as usize) * 3;
     let mut scanlines = Vec::with_capacity((height as usize) * (row_bytes + 1));
     for y in 0..(height as usize) {
         scanlines.push(0u8); // PNG filter type 0 (None)
         let row = &pixels[y * row_bytes..(y + 1) * row_bytes];
         for px in row.chunks_exact(3) {
-            let srgb = pq_bt2020_rgb_to_srgb_with_lut(px[0], px[1], px[2], &lut);
+            let srgb = pq_bt2020_rgb_to_srgb_with_lut(px[0], px[1], px[2], &lut, inv_mat);
             scanlines.extend_from_slice(&srgb);
         }
     }
@@ -1141,10 +1178,20 @@ pub fn convert_hdr_pq_ppm_to_srgb_png(ppm: &[u8]) -> DomainResult<Vec<u8>> {
 }
 
 pub fn capture_wayland_screenshot_png(geom: Option<&str>) -> DomainResult<Vec<u8>> {
-    let hdr_active = labwc_hdr("status")
-        .ok()
+    let hdr_info = labwc_hdr("status").ok();
+    let hdr_active = hdr_info
+        .as_ref()
         .and_then(|v| v.get("hdr").and_then(JsonVal::as_bool))
         .unwrap_or(false);
+    let sdr_nits = hdr_info
+        .as_ref()
+        .and_then(|v| v.get("sdr_nits").and_then(JsonVal::as_f64))
+        .filter(|n| n.is_finite() && (50.0..=2000.0).contains(n))
+        .unwrap_or(203.0);
+    let inv_mat = hdr_info
+        .as_ref()
+        .and_then(parse_hdr_inv_matrix)
+        .unwrap_or(BT2020_TO_SRGB_MATRIX);
     let mut cmd = Command::new("grim");
     if hdr_active {
         cmd.args(["-t", "ppm"]);
@@ -1168,7 +1215,7 @@ pub fn capture_wayland_screenshot_png(geom: Option<&str>) -> DomainResult<Vec<u8
         }));
     }
     if hdr_active {
-        convert_hdr_pq_ppm_to_srgb_png(&out.stdout)
+        convert_hdr_pq_ppm_to_srgb_png_calibrated(&out.stdout, sdr_nits, &inv_mat)
     } else {
         Ok(out.stdout)
     }
@@ -1346,6 +1393,21 @@ mod tests {
         // Live YouTube magenta-red captured in PQ BT.2020 ([136,83,73]) recovers [255,0,47].
         let yt_red = pq_bt2020_rgb_to_srgb(136, 83, 73);
         assert!(yt_red[0] >= 253 && yt_red[1] <= 3 && (44..=50).contains(&yt_red[2]));
+
+        // 400-nit KWin-calibrated SDR white in ST.2084 PQ (0.6526 * 255 = 166.4 -> 166..167) recovers sRGB white.
+        let lut400 = st2084_eotf_table(400.0);
+        assert_eq!(
+            pq_bt2020_rgb_to_srgb_with_lut(167, 167, 167, &lut400, &BT2020_TO_SRGB_MATRIX),
+            [255, 255, 255]
+        );
+        let parsed = JsonParser::parse(
+            r#"{"hdr":true,"sdr_nits":400.0,"hdr_inv_matrix":[1,0,0,0,1,0,0,0,1]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            parse_hdr_inv_matrix(&parsed),
+            Some([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0])
+        );
 
         let mut ppm = b"P6\n2 1\n255\n".to_vec();
         ppm.extend_from_slice(&[148, 148, 148, 136, 83, 73]);
