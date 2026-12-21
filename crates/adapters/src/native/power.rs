@@ -206,10 +206,10 @@ impl PowerPort for NativePowerHardware {
                 "platform profile readback tidak cocok.".into(),
             ));
         }
-        // Mode hemat (`quiet` / `bat 1`) uses SDR to save OLED/GPU HDR power;
-        // normal/performance (`balanced`/`performance` / `bat 2..3`) uses daily HDR10.
+        // Mode hemat (`quiet` / `bat 1`) forces SDR to save OLED/GPU HDR power;
+        // normal/performance (`balanced`/`performance` / `bat 2..3`) restores `auto`
+        // (SDR daily + KWin 400-nit HDR10 automatically when hardware video decoder is active).
         if super::wayland::is_wayland_active() {
-            let want_hdr = profile != ThermalProfile::Quiet;
             if let Ok(st) = super::wayland::labwc_hdr("status") {
                 let supported = st
                     .get("supported")
@@ -219,8 +219,23 @@ impl PowerPort for NativePowerHardware {
                     .get("hdr")
                     .and_then(super::json::JsonVal::as_bool)
                     .unwrap_or(false);
-                if supported && current_hdr != want_hdr {
-                    if let Err(err) = super::wayland::labwc_hdr_apply_and_confirm(want_hdr) {
+                let current_mode = st
+                    .get("hdr_mode")
+                    .and_then(super::json::JsonVal::as_str)
+                    .unwrap_or("");
+                if supported {
+                    let res = if profile == ThermalProfile::Quiet {
+                        if current_hdr || current_mode != "off" {
+                            super::wayland::labwc_hdr_apply_and_confirm(false).map(|_| ())
+                        } else {
+                            Ok(())
+                        }
+                    } else if current_mode == "off" {
+                        super::wayland::labwc_hdr_set_mode_and_confirm("auto").map(|_| ())
+                    } else {
+                        Ok(())
+                    };
+                    if let Err(err) = res {
                         use blueprint_domain::logging::{LogEvent, LogLevel};
                         use blueprint_ports::LogPort;
                         super::logging::FileLogAdapter::default_user_path().record(
