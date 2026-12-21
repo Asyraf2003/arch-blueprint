@@ -11,7 +11,7 @@ use blueprint_adapters::native::posix::parse_systemd_graphical_env;
 use blueprint_adapters::native::daemons::run_session_command;
 use blueprint_domain::display::{
     detect_layout, gammastep_config, next_rotation_transform, oled_is_neutral,
-    oled_validate_baseline, parse_layar_args, LayarAction, OledPanel, OledView, ToggleAction,
+    oled_validate_baseline, parse_layar_args, LayarAction, OledPanel, OledView,
 };
 use blueprint_domain::helpme::{build_shortcuts, ShortcutGroup};
 use blueprint_domain::DomainId;
@@ -116,7 +116,11 @@ fn labwc_rc_xml_defines_clean_wayland_shortcuts_in_helpme() {
             && e.key == "Copilot + D"
             && e.label == "Dikte suara AI"
     }));
-    assert!(!wl_entries.iter().any(|e| e.key == "Super + H"));
+    assert!(wl_entries.iter().any(|e| {
+        e.group == ShortcutGroup::Super
+            && e.key == "Super + H"
+            && e.label == "Mode HDR (off / auto / on)"
+    }));
     assert!(wl_entries.iter().any(|e| {
         e.group == ShortcutGroup::Copilot
             && e.key == "Copilot + Ctrl + W"
@@ -198,17 +202,22 @@ fn parse_wlr_randr_json_detects_all_four_layar_modes() {
 
 #[test]
 fn layar_hdr_parsing_and_gammastep_config_contracts() {
+    use blueprint_domain::display::HdrAction;
     assert_eq!(
         parse_layar_args(&["hdr".into()]).unwrap(),
-        LayarAction::Hdr(ToggleAction::Status)
+        LayarAction::Hdr(HdrAction::Status)
     );
     assert_eq!(
         parse_layar_args(&["hdr".into(), "on".into()]).unwrap(),
-        LayarAction::Hdr(ToggleAction::On)
+        LayarAction::Hdr(HdrAction::On)
     );
     assert_eq!(
         parse_layar_args(&["hdr".into(), "off".into()]).unwrap(),
-        LayarAction::Hdr(ToggleAction::Off)
+        LayarAction::Hdr(HdrAction::Off)
+    );
+    assert_eq!(
+        parse_layar_args(&["hdr".into(), "auto".into()]).unwrap(),
+        LayarAction::Hdr(HdrAction::Auto)
     );
     assert!(parse_layar_args(&["hdr".into(), "invalid".into()]).is_err());
     assert_eq!(
@@ -434,15 +443,19 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
         repo.join("desired/host/zenbook/wayland/labwc-package/PKGBUILD"),
     )
     .unwrap();
-    assert!(pkgbuild.contains("pkgrel=14"));
+    assert!(pkgbuild.contains("pkgrel=15"));
     let patch_sha = blueprint_adapters::native::posix::sha256_hex(patch.as_bytes());
     assert!(
         pkgbuild.contains(&patch_sha),
         "PKGBUILD sha256sums must match 0001-blueprint-zenbook-ctl-and-gestures.patch ({patch_sha})"
     );
-    // Normal daily uses KWin-ported HDR10 (EDID mastering metadata + 400-nit SDR white + OLED gamut),
-    // while Mode Hemat (`bat 1`) switches to SDR and auto-HDR10 remains available in auto mode.
+    // Daily OLED-safe SDR default + OS-level VCN hardware video auto-HDR10 (KWin 400-nit) + security/OLED guards.
     assert!(patch.contains("WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_ST2084_PQ"));
+    assert!(patch.contains("vcn_busy_percent"));
+    assert!(patch.contains("bp_read_vcn_busy_percent"));
+    assert!(patch.contains("bp_is_platform_profile_quiet"));
+    assert!(patch.contains("bp_is_mpvpaper_running"));
+    assert!(patch.contains("session_lock_manager->locked"));
     assert!(patch.contains("panel_has_visible_hdr_video"));
     assert!(patch.contains("blueprint_ctl_check_auto_hdr"));
     assert!(patch.contains("BP_HDR_FORMATS_10BIT"));
@@ -450,7 +463,9 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
         repo.join("desired/host/zenbook/wayland/labwc/rc.xml"),
     )
     .unwrap();
-    assert!(rc_xml.contains("<hdr>yes</hdr>"));
+    assert!(rc_xml.contains("<hdr>no</hdr>"));
+    assert!(rc_xml.contains(r#"<keybind key="W-h">"#));
+    assert!(rc_xml.contains("~/bin/zenbook-shortcut hdr"));
     let mpv_conf = fs::read_to_string(
         repo.join("desired/host/zenbook/wayland/mpv/mpv.conf"),
     )
