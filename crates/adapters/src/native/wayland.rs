@@ -320,6 +320,145 @@ pub fn labwc_hdr(arg: &str) -> DomainResult<JsonVal> {
     labwc_ctl_json(&format!("hdr {arg}"))
 }
 
+fn json_u64(val: &JsonVal, key: &str) -> Option<u64> {
+    val.get(key)
+        .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)))
+        .and_then(|n| u64::try_from(n).ok())
+}
+
+pub fn labwc_ctm_is_gray(st: &JsonVal) -> bool {
+    st.get("committed_ctm")
+        .or_else(|| st.get("ctm"))
+        .and_then(JsonVal::as_str)
+        == Some("gray")
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CommitPollState {
+    Pending,
+    Confirmed,
+    Failed(String),
+}
+
+pub fn eval_ctm_commit_status(st: &JsonVal, target: &str, target_serial: u64) -> CommitPollState {
+    if st.get("commit_failed").and_then(JsonVal::as_bool) == Some(true) {
+        let msg = st
+            .get("error")
+            .and_then(JsonVal::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or("commit DRM CTM gagal pada Labwc");
+        return CommitPollState::Failed(msg.to_string());
+    }
+    let Some(committed_serial) = json_u64(st, "committed_serial") else {
+        // Older labwc-blueprint without serial ACK: fall back to requested ctm readback.
+        return if st.get("ctm").and_then(JsonVal::as_str) == Some(target) {
+            CommitPollState::Confirmed
+        } else {
+            CommitPollState::Failed(format!("readback CTM Wayland `{target}` tidak cocok."))
+        };
+    };
+    if target_serial > 0 && committed_serial < target_serial {
+        return CommitPollState::Pending;
+    }
+    let committed_ctm = st
+        .get("committed_ctm")
+        .or_else(|| st.get("ctm"))
+        .and_then(JsonVal::as_str);
+    if committed_ctm == Some(target) {
+        CommitPollState::Confirmed
+    } else {
+        let msg = st
+            .get("error")
+            .and_then(JsonVal::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .map(ToOwned::to_owned)
+            .unwrap_or_else(|| format!("readback commit CTM Wayland `{target}` tidak cocok."));
+        CommitPollState::Failed(msg)
+    }
+}
+
+pub fn eval_hdr_commit_status(st: &JsonVal, target_on: bool, target_serial: u64) -> CommitPollState {
+    if st.get("commit_failed").and_then(JsonVal::as_bool) == Some(true) {
+        let msg = st
+            .get("error")
+            .and_then(JsonVal::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or("commit DRM HDR gagal pada Labwc");
+        return CommitPollState::Failed(msg.to_string());
+    }
+    let Some(committed_serial) = json_u64(st, "committed_serial") else {
+        return CommitPollState::Confirmed;
+    };
+    let pending = st.get("pending").and_then(JsonVal::as_bool).unwrap_or(false);
+    if pending || (target_serial > 0 && committed_serial < target_serial) {
+        return CommitPollState::Pending;
+    }
+    let active = st.get("hdr").and_then(JsonVal::as_bool).unwrap_or(false);
+    if active == target_on {
+        CommitPollState::Confirmed
+    } else {
+        CommitPollState::Failed(format!(
+            "transisi HDR10 Wayland ke {} tidak terkonfirmasi oleh DRM.",
+            if target_on { "ON" } else { "OFF" }
+        ))
+    }
+}
+
+pub fn labwc_ctm_apply_and_confirm(target: &str) -> DomainResult<JsonVal> {
+    let initial = labwc_ctm(target)?;
+    let Some(target_serial) = json_u64(&initial, "serial") else {
+        return match eval_ctm_commit_status(&initial, target, 0) {
+            CommitPollState::Confirmed => Ok(initial),
+            CommitPollState::Failed(msg) => Err(DomainError::Unsupported(msg)),
+            CommitPollState::Pending => Ok(initial),
+        };
+    };
+    match eval_ctm_commit_status(&initial, target, target_serial) {
+        CommitPollState::Confirmed => return Ok(initial),
+        CommitPollState::Failed(msg) => return Err(DomainError::Unsupported(msg)),
+        CommitPollState::Pending => {}
+    }
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+        let st = labwc_ctm("status")?;
+        match eval_ctm_commit_status(&st, target, target_serial) {
+            CommitPollState::Confirmed => return Ok(st),
+            CommitPollState::Failed(msg) => return Err(DomainError::Unsupported(msg)),
+            CommitPollState::Pending => {}
+        }
+    }
+    Err(DomainError::Unsupported(format!(
+        "Labwc tidak mengonfirmasi commit Mode baca (`ctm {target}`) dalam 3 detik."
+    )))
+}
+
+pub fn labwc_hdr_apply_and_confirm(enable: bool) -> DomainResult<JsonVal> {
+    let cmd = if enable { "on" } else { "off" };
+    let initial = labwc_hdr(cmd)?;
+    let Some(target_serial) = json_u64(&initial, "serial") else {
+        return Ok(initial);
+    };
+    match eval_hdr_commit_status(&initial, enable, target_serial) {
+        CommitPollState::Confirmed => return Ok(initial),
+        CommitPollState::Failed(msg) => return Err(DomainError::Unsupported(msg)),
+        CommitPollState::Pending => {}
+    }
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+        let st = labwc_hdr("status")?;
+        match eval_hdr_commit_status(&st, enable, target_serial) {
+            CommitPollState::Confirmed => return Ok(st),
+            CommitPollState::Failed(msg) => return Err(DomainError::Unsupported(msg)),
+            CommitPollState::Pending => {}
+        }
+    }
+    Err(DomainError::Unsupported(format!(
+        "Labwc tidak mengonfirmasi commit HDR (`hdr {cmd}`) dalam 3 detik."
+    )))
+}
+
 pub fn labwc_fokus(arg: &str) -> DomainResult<JsonVal> {
     labwc_ctl_json(&format!("fokus {arg}"))
 }
@@ -898,6 +1037,68 @@ mod tests {
             t0.elapsed() >= Duration::from_millis(20),
             "empty watcher must sleep instead of spinning ({:?})",
             t0.elapsed()
+        );
+    }
+
+    #[test]
+    fn ctm_and_hdr_commit_ack_evaluates_pending_confirmed_and_rollback() {
+        let pending = JsonParser::parse(
+            r#"{"ok":true,"ctm":"gray","committed_ctm":"identity","serial":1,"committed_serial":0,"commit_failed":false,"error":""}"#,
+        )
+        .unwrap();
+        assert!(!labwc_ctm_is_gray(&pending));
+        assert_eq!(
+            eval_ctm_commit_status(&pending, "gray", 1),
+            CommitPollState::Pending
+        );
+
+        let confirmed = JsonParser::parse(
+            r#"{"ok":true,"ctm":"gray","committed_ctm":"gray","serial":1,"committed_serial":1,"commit_failed":false,"error":""}"#,
+        )
+        .unwrap();
+        assert!(labwc_ctm_is_gray(&confirmed));
+        assert_eq!(
+            eval_ctm_commit_status(&confirmed, "gray", 1),
+            CommitPollState::Confirmed
+        );
+
+        let rolled_back = JsonParser::parse(
+            r#"{"ok":true,"ctm":"identity","committed_ctm":"identity","serial":1,"committed_serial":1,"commit_failed":true,"error":"commit DRM output eDP-1 gagal saat transisi CTM/HDR (rolled back)"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            eval_ctm_commit_status(&rolled_back, "gray", 1),
+            CommitPollState::Failed(
+                "commit DRM output eDP-1 gagal saat transisi CTM/HDR (rolled back)".into()
+            )
+        );
+
+        let legacy_ok = JsonParser::parse(
+            r#"{"ok":true,"ctm":"gray","renderer_ctm":true,"output":"eDP-1"}"#,
+        )
+        .unwrap();
+        assert!(labwc_ctm_is_gray(&legacy_ok));
+        assert_eq!(
+            eval_ctm_commit_status(&legacy_ok, "gray", 0),
+            CommitPollState::Confirmed
+        );
+
+        let hdr_pending = JsonParser::parse(
+            r#"{"ok":true,"hdr":true,"supported":true,"pending":true,"serial":2,"committed_serial":1,"commit_failed":false,"error":""}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            eval_hdr_commit_status(&hdr_pending, false, 2),
+            CommitPollState::Pending
+        );
+
+        let hdr_done = JsonParser::parse(
+            r#"{"ok":true,"hdr":false,"supported":true,"pending":false,"serial":2,"committed_serial":2,"commit_failed":false,"error":""}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            eval_hdr_commit_status(&hdr_done, false, 2),
+            CommitPollState::Confirmed
         );
     }
 }
