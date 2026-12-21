@@ -938,6 +938,242 @@ fn bit_is_set(bits: &[u8], code: u16) -> bool {
     idx < bits.len() && (bits[idx] & (1u8 << (code % 8))) != 0
 }
 
+// --- Native Rust HDR10 (BT.2020 + ST.2084 PQ) -> sRGB screenshot conversion ---
+
+fn st2084_eotf_table_203nits() -> [f64; 256] {
+    const M1: f64 = 2610.0 / 16384.0;
+    const M2: f64 = 2523.0 / 4096.0 * 128.0;
+    const C1: f64 = 3424.0 / 4096.0;
+    const C2: f64 = 2413.0 / 4096.0 * 32.0;
+    const C3: f64 = 2392.0 / 4096.0 * 32.0;
+    let mut lut = [0.0f64; 256];
+    for (i, slot) in lut.iter_mut().enumerate().skip(1) {
+        let e = (i as f64) / 255.0;
+        let p = e.powf(1.0 / M2);
+        let num = (p - C1).max(0.0);
+        let den = (C2 - C3 * p).max(1e-12);
+        *slot = (num / den).powf(1.0 / M1) * (10000.0 / 203.0);
+    }
+    lut
+}
+
+fn linear_to_srgb_u8(x: f64) -> u8 {
+    let c = x.clamp(0.0, 1.0);
+    let s = if c <= 0.0031308 {
+        12.92 * c
+    } else {
+        1.055 * c.powf(1.0 / 2.4) - 0.055
+    };
+    (s * 255.0).round().clamp(0.0, 255.0) as u8
+}
+
+pub fn pq_bt2020_rgb_to_srgb(r: u8, g: u8, b: u8) -> [u8; 3] {
+    let lut = st2084_eotf_table_203nits();
+    pq_bt2020_rgb_to_srgb_with_lut(r, g, b, &lut)
+}
+
+fn pq_bt2020_rgb_to_srgb_with_lut(r: u8, g: u8, b: u8, lut: &[f64; 256]) -> [u8; 3] {
+    let lr = lut[r as usize];
+    let lg = lut[g as usize];
+    let lb = lut[b as usize];
+    let sr = 1.6604910 * lr - 0.5876411 * lg - 0.0728499 * lb;
+    let sg = -0.1245505 * lr + 1.1328999 * lg - 0.0083494 * lb;
+    let sb = -0.0181508 * lr - 0.1005789 * lg + 1.1187297 * lb;
+    [
+        linear_to_srgb_u8(sr),
+        linear_to_srgb_u8(sg),
+        linear_to_srgb_u8(sb),
+    ]
+}
+
+fn parse_ppm_p6(bytes: &[u8]) -> DomainResult<(u32, u32, &[u8])> {
+    let mut pos = 0usize;
+    let mut tokens: Vec<&[u8]> = Vec::with_capacity(4);
+    while tokens.len() < 4 && pos < bytes.len() {
+        while pos < bytes.len() && bytes[pos].is_ascii_whitespace() {
+            pos += 1;
+        }
+        if pos < bytes.len() && bytes[pos] == b'#' {
+            while pos < bytes.len() && bytes[pos] != b'\n' {
+                pos += 1;
+            }
+            continue;
+        }
+        let start = pos;
+        while pos < bytes.len() && !bytes[pos].is_ascii_whitespace() && bytes[pos] != b'#' {
+            pos += 1;
+        }
+        if pos > start {
+            tokens.push(&bytes[start..pos]);
+        }
+    }
+    if tokens.len() != 4 || tokens[0] != b"P6" || pos >= bytes.len() {
+        return Err(DomainError::Unsupported(
+            "format PPM P6 dari grim tidak valid.".into(),
+        ));
+    }
+    // Exactly one whitespace byte separates maxval from raw binary pixel data.
+    pos += 1;
+    let parse_u32 = |t: &[u8]| -> DomainResult<u32> {
+        std::str::from_utf8(t)
+            .ok()
+            .and_then(|s| s.parse::<u32>().ok())
+            .ok_or_else(|| DomainError::Unsupported("dimensi PPM tidak valid.".into()))
+    };
+    let width = parse_u32(tokens[1])?;
+    let height = parse_u32(tokens[2])?;
+    let maxval = parse_u32(tokens[3])?;
+    if width == 0 || height == 0 || maxval != 255 {
+        return Err(DomainError::Unsupported(
+            "header PPM tidak didukung (butuh 8-bit RGB maxval=255).".into(),
+        ));
+    }
+    let expected = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|n| n.checked_mul(3))
+        .ok_or_else(|| DomainError::Unsupported("ukuran gambar PPM overflow.".into()))?;
+    let pixels = bytes.get(pos..pos + expected).ok_or_else(|| {
+        DomainError::Unsupported("data piksel PPM dari grim terpotong.".into())
+    })?;
+    Ok((width, height, pixels))
+}
+
+fn crc32_ieee(data: &[u8]) -> u32 {
+    let mut crc = 0xffff_ffffu32;
+    for &b in data {
+        crc ^= b as u32;
+        for _ in 0..8 {
+            let mask = (crc & 1).wrapping_neg();
+            crc = (crc >> 1) ^ (0xedb8_8320u32 & mask);
+        }
+    }
+    !crc
+}
+
+fn zlib_compress_dlopen(raw: &[u8]) -> DomainResult<Vec<u8>> {
+    const RTLD_LAZY: c_int = 1;
+    const RTLD_LOCAL: c_int = 0;
+    extern "C" {
+        fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
+        fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+        fn dlclose(handle: *mut c_void) -> c_int;
+    }
+    type CompressBoundFn = unsafe extern "C" fn(c_ulong) -> c_ulong;
+    type Compress2Fn =
+        unsafe extern "C" fn(*mut u8, *mut c_ulong, *const u8, c_ulong, c_int) -> c_int;
+
+    let lib = CString::new("libz.so.1").unwrap();
+    let handle = unsafe { dlopen(lib.as_ptr(), RTLD_LAZY | RTLD_LOCAL) };
+    if handle.is_null() {
+        return Err(DomainError::Unsupported(
+            "libz.so.1 tidak tersedia untuk encode PNG HDR.".into(),
+        ));
+    }
+    let res = (|| {
+        let sym_bound = CString::new("compressBound").unwrap();
+        let sym_comp = CString::new("compress2").unwrap();
+        let p_bound = unsafe { dlsym(handle, sym_bound.as_ptr()) };
+        let p_comp = unsafe { dlsym(handle, sym_comp.as_ptr()) };
+        if p_bound.is_null() || p_comp.is_null() {
+            return Err(DomainError::Unsupported(
+                "simbol compress2/compressBound tidak ditemukan di libz.so.1.".into(),
+            ));
+        }
+        let compress_bound: CompressBoundFn = unsafe { std::mem::transmute(p_bound) };
+        let compress2: Compress2Fn = unsafe { std::mem::transmute(p_comp) };
+        let mut dest_len = unsafe { compress_bound(raw.len() as c_ulong) };
+        let mut out = vec![0u8; dest_len as usize];
+        let rc = unsafe {
+            compress2(
+                out.as_mut_ptr(),
+                &mut dest_len,
+                raw.as_ptr(),
+                raw.len() as c_ulong,
+                6,
+            )
+        };
+        if rc != 0 {
+            return Err(DomainError::Io(format!("libz compress2 gagal (rc={rc})")));
+        }
+        out.truncate(dest_len as usize);
+        Ok(out)
+    })();
+    unsafe {
+        dlclose(handle);
+    }
+    res
+}
+
+fn push_png_chunk(out: &mut Vec<u8>, chunk_type: &[u8; 4], data: &[u8]) {
+    out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+    let start = out.len();
+    out.extend_from_slice(chunk_type);
+    out.extend_from_slice(data);
+    let crc = crc32_ieee(&out[start..]);
+    out.extend_from_slice(&crc.to_be_bytes());
+}
+
+pub fn convert_hdr_pq_ppm_to_srgb_png(ppm: &[u8]) -> DomainResult<Vec<u8>> {
+    let (width, height, pixels) = parse_ppm_p6(ppm)?;
+    let lut = st2084_eotf_table_203nits();
+    let row_bytes = (width as usize) * 3;
+    let mut scanlines = Vec::with_capacity((height as usize) * (row_bytes + 1));
+    for y in 0..(height as usize) {
+        scanlines.push(0u8); // PNG filter type 0 (None)
+        let row = &pixels[y * row_bytes..(y + 1) * row_bytes];
+        for px in row.chunks_exact(3) {
+            let srgb = pq_bt2020_rgb_to_srgb_with_lut(px[0], px[1], px[2], &lut);
+            scanlines.extend_from_slice(&srgb);
+        }
+    }
+    let compressed = zlib_compress_dlopen(&scanlines)?;
+    let mut png = Vec::with_capacity(64 + compressed.len());
+    png.extend_from_slice(b"\x89PNG\r\n\x1a\n");
+    let mut ihdr = [0u8; 13];
+    ihdr[0..4].copy_from_slice(&width.to_be_bytes());
+    ihdr[4..8].copy_from_slice(&height.to_be_bytes());
+    ihdr[8] = 8; // 8-bit depth
+    ihdr[9] = 2; // RGB color type
+    push_png_chunk(&mut png, b"IHDR", &ihdr);
+    push_png_chunk(&mut png, b"IDAT", &compressed);
+    push_png_chunk(&mut png, b"IEND", &[]);
+    Ok(png)
+}
+
+pub fn capture_wayland_screenshot_png(geom: Option<&str>) -> DomainResult<Vec<u8>> {
+    let hdr_active = labwc_hdr("status")
+        .ok()
+        .and_then(|v| v.get("hdr").and_then(JsonVal::as_bool))
+        .unwrap_or(false);
+    let mut cmd = Command::new("grim");
+    if hdr_active {
+        cmd.args(["-t", "ppm"]);
+    }
+    if let Some(g) = geom {
+        cmd.args(["-g", g]);
+    }
+    cmd.arg("-");
+    let out = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|e| DomainError::Io(format!("grim gagal: {e}")))?;
+    if !out.status.success() || out.stdout.is_empty() {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(DomainError::Unsupported(if err.is_empty() {
+            "grim gagal menangkap layar.".into()
+        } else {
+            format!("grim gagal: {err}")
+        }));
+    }
+    if hdr_active {
+        convert_hdr_pq_ppm_to_srgb_png(&out.stdout)
+    } else {
+        Ok(out.stdout)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1100,5 +1336,23 @@ mod tests {
             eval_hdr_commit_status(&hdr_done, false, 2),
             CommitPollState::Confirmed
         );
+    }
+
+    #[test]
+    fn hdr_pq_bt2020_screenshot_converts_to_exact_srgb_png() {
+        // 203-nit SDR white in ST.2084 PQ (148/255) recovers full sRGB white [255,255,255].
+        assert_eq!(pq_bt2020_rgb_to_srgb(148, 148, 148), [255, 255, 255]);
+        assert_eq!(pq_bt2020_rgb_to_srgb(0, 0, 0), [0, 0, 0]);
+        // Live YouTube magenta-red captured in PQ BT.2020 ([136,83,73]) recovers [255,0,47].
+        let yt_red = pq_bt2020_rgb_to_srgb(136, 83, 73);
+        assert!(yt_red[0] >= 253 && yt_red[1] <= 3 && (44..=50).contains(&yt_red[2]));
+
+        let mut ppm = b"P6\n2 1\n255\n".to_vec();
+        ppm.extend_from_slice(&[148, 148, 148, 136, 83, 73]);
+        let png = convert_hdr_pq_ppm_to_srgb_png(&ppm).expect("valid PNG");
+        assert_eq!(&png[0..8], b"\x89PNG\r\n\x1a\n");
+        assert_eq!(&png[12..16], b"IHDR");
+        assert!(png.windows(4).any(|w| w == b"IDAT"));
+        assert!(png.windows(4).any(|w| w == b"IEND"));
     }
 }
