@@ -1565,25 +1565,15 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                 ToggleAction::Help => Ok(String::new()),
                 ToggleAction::Status => {
                     let st = super::wayland::labwc_ctm("status")?;
-                    let is_gray = st.get("ctm").and_then(JsonVal::as_str) == Some("gray");
+                    let is_gray = super::wayland::labwc_ctm_is_gray(&st);
                     Ok(if is_gray { "BACA=ON\n" } else { "BACA=OFF\n" }.into())
                 }
                 ToggleAction::On => {
-                    let st = super::wayland::labwc_ctm("gray")?;
-                    if st.get("ctm").and_then(JsonVal::as_str) != Some("gray") {
-                        return Err(DomainError::Unsupported(
-                            "readback CTM Wayland baca on tidak cocok.".into(),
-                        ));
-                    }
+                    let _ = super::wayland::labwc_ctm_apply_and_confirm("gray")?;
                     Ok("BACA=ON\n".into())
                 }
                 ToggleAction::Off => {
-                    let st = super::wayland::labwc_ctm("identity")?;
-                    if st.get("ctm").and_then(JsonVal::as_str) != Some("identity") {
-                        return Err(DomainError::Unsupported(
-                            "readback CTM Wayland baca off tidak cocok.".into(),
-                        ));
-                    }
+                    let _ = super::wayland::labwc_ctm_apply_and_confirm("identity")?;
                     Ok("BACA=OFF\n".into())
                 }
             };
@@ -1905,12 +1895,12 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                 ))
             }
             ToggleAction::On => {
-                let st = super::wayland::labwc_hdr("on")?;
+                let st = super::wayland::labwc_hdr_apply_and_confirm(true)?;
                 let enabled = st.get("hdr").and_then(JsonVal::as_bool).unwrap_or(false);
                 Ok(format!("HDR={}\n", if enabled { "ON" } else { "OFF" }))
             }
             ToggleAction::Off => {
-                let _ = super::wayland::labwc_hdr("off")?;
+                let _ = super::wayland::labwc_hdr_apply_and_confirm(false)?;
                 Ok("HDR=OFF\n".into())
             }
         }
