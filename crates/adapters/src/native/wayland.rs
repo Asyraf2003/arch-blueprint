@@ -433,6 +433,66 @@ pub fn labwc_ctm_apply_and_confirm(target: &str) -> DomainResult<JsonVal> {
     )))
 }
 
+pub fn next_hdr_cycle_mode(current_mode: &str) -> &'static str {
+    match current_mode.trim().to_ascii_lowercase().as_str() {
+        "off" => "auto",
+        "auto" => "on",
+        _ => "off",
+    }
+}
+
+pub fn labwc_hdr_set_mode_and_confirm(mode: &str) -> DomainResult<JsonVal> {
+    match mode {
+        "on" => return labwc_hdr_apply_and_confirm(true),
+        "off" => return labwc_hdr_apply_and_confirm(false),
+        "auto" => {}
+        other => {
+            return Err(DomainError::InvalidArgument(format!(
+                "mode HDR tidak valid: `{other}`"
+            )));
+        }
+    }
+    let initial = labwc_hdr("auto")?;
+    let Some(target_serial) = json_u64(&initial, "serial") else {
+        return Ok(initial);
+    };
+    let pending = initial
+        .get("pending")
+        .and_then(JsonVal::as_bool)
+        .unwrap_or(false);
+    if !pending && json_u64(&initial, "committed_serial").unwrap_or(0) >= target_serial {
+        return Ok(initial);
+    }
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+        let st = labwc_hdr("status")?;
+        if st
+            .get("commit_failed")
+            .and_then(JsonVal::as_bool)
+            .unwrap_or(false)
+        {
+            let err = st
+                .get("error")
+                .and_then(JsonVal::as_str)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("commit HDR auto gagal");
+            return Err(DomainError::Unsupported(err.to_string()));
+        }
+        let still_pending = st
+            .get("pending")
+            .and_then(JsonVal::as_bool)
+            .unwrap_or(false);
+        let committed = json_u64(&st, "committed_serial").unwrap_or(0);
+        if !still_pending && committed >= target_serial {
+            return Ok(st);
+        }
+    }
+    Err(DomainError::Unsupported(
+        "Labwc tidak mengonfirmasi commit HDR (`hdr auto`) dalam 3 detik.".into(),
+    ))
+}
+
 pub fn labwc_hdr_apply_and_confirm(enable: bool) -> DomainResult<JsonVal> {
     let cmd = if enable { "on" } else { "off" };
     let initial = labwc_hdr(cmd)?;
