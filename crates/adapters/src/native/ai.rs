@@ -1078,6 +1078,46 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         };
 
         let (stdout, summary): (String, String) = match first {
+            "hdr" => {
+                if super::wayland::is_wayland_active() {
+                    let cur = super::wayland::labwc_hdr("status").inspect_err(|err| {
+                        let msg = err.to_string();
+                        self.notify(label, Some(msg.lines().next().unwrap_or("gagal")));
+                    })?;
+                    let cur_mode = cur
+                        .get("hdr_mode")
+                        .and_then(super::json::JsonVal::as_str)
+                        .unwrap_or(
+                            if cur
+                                .get("hdr")
+                                .and_then(super::json::JsonVal::as_bool)
+                                .unwrap_or(false)
+                            {
+                                "on"
+                            } else {
+                                "off"
+                            },
+                        );
+                    let next_mode = super::wayland::next_hdr_cycle_mode(cur_mode);
+                    super::wayland::labwc_hdr_set_mode_and_confirm(next_mode).inspect_err(|err| {
+                        let msg = err.to_string();
+                        self.notify(label, Some(msg.lines().next().unwrap_or("gagal")));
+                    })?;
+                    let summary = match next_mode {
+                        "on" => "ON (HDR10 400-nit)",
+                        "auto" => "AUTO (HDR saat video)",
+                        _ => "OFF (SDR hemat OLED)",
+                    };
+                    (
+                        format!("HDR_MODE={}\n", next_mode.to_ascii_uppercase()),
+                        summary.to_string(),
+                    )
+                } else {
+                    return Err(DomainError::Unsupported(
+                        "HDR10 OLED hanya didukung di sesi Wayland (Labwc Vulkan).".into(),
+                    ));
+                }
+            }
             "baca" => {
                 if super::wayland::is_wayland_active() {
                     let cur = super::wayland::labwc_ctm("status").inspect_err(|err| {
