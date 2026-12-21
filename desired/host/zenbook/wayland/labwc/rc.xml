@@ -163,6 +163,7 @@
           <action name="Execute"><command>~/bin/zenbook-shortcut close-gtav</command></action>
         </then>
         <else>
+          <action name="Execute"><command>~/bin/zenbook-shortcut close-gtav --if-unfocused</command></action>
           <action name="Close" />
         </else>
       </action>
