@@ -390,11 +390,12 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
     assert!(patch.contains("lab_wlr_scene_output_damage_whole"));
     assert!(patch.contains("direct_scanout"));
     assert!(patch.contains("Restack changed: keep the fokus dim rect"));
-    // Zero-modeset HDR/SDR CTM grayscale + atomic HDR toggle rollback hardening.
+    // Zero-modeset HDR/SDR CTM grayscale + KWin-ported HDR10 calibration + atomic rollback hardening.
     assert!(patch.contains("create_gray_transform"));
-    assert!(patch.contains("create_hdr_gray_transform"));
-    assert!(patch.contains("create_hdr_identity_transform"));
-    assert!(patch.contains("eval_eotf_scalar"));
+    assert!(patch.contains("blueprint_ctl_fill_hdr_image_description"));
+    assert!(patch.contains("bp_ensure_kwin_hdr_transforms"));
+    assert!(patch.contains("bp_interpolate_gamut"));
+    assert!(patch.contains("bp_ensure_edid_hdr_profile"));
     assert!(patch.contains("WLR_COLOR_TRANSFER_FUNCTION_GAMMA22"));
     assert!(patch.contains("WLR_COLOR_TRANSFER_FUNCTION_ST2084_PQ"));
     assert!(patch.contains("wlr_color_transform_init_pipeline"));
@@ -403,6 +404,8 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
     assert!(patch.contains("blueprint_ctl_on_output_commit_failed"));
     assert!(patch.contains(r#"\"committed_ctm\""#));
     assert!(patch.contains(r#"\"commit_failed\""#));
+    assert!(patch.contains(r#"\"sdr_nits\""#));
+    assert!(patch.contains(r#"\"hdr_inv_matrix\""#));
     assert!(
         !patch.contains("hdr_paused_for_ctm"),
         "ctm gray/identity must never pause/resume HDR or trigger DRM modesets (causes eDP blink)"
@@ -431,13 +434,14 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
         repo.join("desired/host/zenbook/wayland/labwc-package/PKGBUILD"),
     )
     .unwrap();
-    assert!(pkgbuild.contains("pkgrel=13"));
+    assert!(pkgbuild.contains("pkgrel=14"));
     let patch_sha = blueprint_adapters::native::posix::sha256_hex(patch.as_bytes());
     assert!(
         pkgbuild.contains(&patch_sha),
         "PKGBUILD sha256sums must match 0001-blueprint-zenbook-ctl-and-gestures.patch ({patch_sha})"
     );
-    // Default Mode Biasa uses crisp native OLED SDR while auto-HDR10 activates on real PQ video surfaces.
+    // Normal daily uses KWin-ported HDR10 (EDID mastering metadata + 400-nit SDR white + OLED gamut),
+    // while Mode Hemat (`bat 1`) switches to SDR and auto-HDR10 remains available in auto mode.
     assert!(patch.contains("WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_ST2084_PQ"));
     assert!(patch.contains("panel_has_visible_hdr_video"));
     assert!(patch.contains("blueprint_ctl_check_auto_hdr"));
@@ -446,7 +450,7 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
         repo.join("desired/host/zenbook/wayland/labwc/rc.xml"),
     )
     .unwrap();
-    assert!(rc_xml.contains("<hdr>no</hdr>"));
+    assert!(rc_xml.contains("<hdr>yes</hdr>"));
     let mpv_conf = fs::read_to_string(
         repo.join("desired/host/zenbook/wayland/mpv/mpv.conf"),
     )
