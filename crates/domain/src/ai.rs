@@ -317,6 +317,7 @@ pub fn shortcut_label(feature: &str) -> Option<&'static str> {
         "live-wallpaper" => Some("Live Wallpaper"),
         "bluetooth" => Some("Bluetooth"),
         "baca" => Some("Baca"),
+        "hdr" => Some("HDR"),
         "hp" => Some("HP (KDE + Wi-Fi)"),
         "hotspot" => Some("Hotspot"),
         "server" => Some("Dev stack"),

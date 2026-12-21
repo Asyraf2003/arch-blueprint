@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use blueprint_domain::display::{
     detect_layout, parse_kbd_args, parse_layar_args, parse_light_args, parse_malam_args,
-    parse_oled_args, parse_toggle_args, parse_wp_args, KbdAction, LayarAction, LayarMode,
-    LightAction, MalamAction, OledAction, RandrOutput, ToggleAction, WpAction, BACA_HELP,
-    FOKUS_HELP, KBD_HELP, LAYAR_HELP, LIGHT_HELP, MALAM_HELP, OLED_HELP, WP_HELP,
+    parse_oled_args, parse_toggle_args, parse_wp_args, HdrAction, KbdAction, LayarAction,
+    LayarMode, LightAction, MalamAction, OledAction, RandrOutput, ToggleAction, WpAction,
+    BACA_HELP, FOKUS_HELP, KBD_HELP, LAYAR_HELP, LIGHT_HELP, MALAM_HELP, OLED_HELP, WP_HELP,
 };
 use blueprint_domain::{AdapterMode, DomainError, DomainId, DomainResult, DomainStatus};
 use blueprint_ports::{CommandInvocation, CommandOutput, DisplayPort, DomainAdapter};
@@ -96,7 +96,7 @@ impl NativeDisplayAdapter {
                 )))
             }
             LayarAction::Hdr(act) => match act {
-                ToggleAction::Help => Ok(CommandOutput::ok(LAYAR_HELP)),
+                HdrAction::Help => Ok(CommandOutput::ok(LAYAR_HELP)),
                 other => Ok(CommandOutput::ok(self.display.run_hdr(other)?)),
             },
             LayarAction::Rotate => Ok(CommandOutput::ok(self.display.rotate_layar()?)),

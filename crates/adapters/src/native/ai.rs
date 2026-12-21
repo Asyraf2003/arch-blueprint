@@ -773,15 +773,9 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             if super::wayland::is_wayland_active() {
                 let ts = Self::now_epoch_ms();
                 let out_path = pics.join(format!("screenshot-{ts}.png"));
-                let out_s = out_path.to_string_lossy().into_owned();
-                let res = self.runner.run("grim", &[&out_s])?;
-                if !res.success() {
-                    return Err(DomainError::CommandFailed {
-                        program: "grim".into(),
-                        code: res.status_code,
-                        stderr: res.stderr,
-                    });
-                }
+                let png = super::wayland::capture_wayland_screenshot_png(None)?;
+                fs::write(&out_path, &png)
+                    .map_err(|e| DomainError::Io(format!("tulis screenshot: {e}")))?;
                 self.notify("Screenshot", Some(&format!("Disimpan ke {}", out_path.display())));
                 return Ok(format!("SCREENSHOT={}\n", out_path.display()));
             }
@@ -809,16 +803,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 let ts = Self::now_epoch_ms();
                 let out_path = pics.join(format!("screenshot-{ts}.png"));
                 let out_s = out_path.to_string_lossy().into_owned();
-                let grim = Command::new("grim")
-                    .args(["-g", &geom, "-"])
-                    .stdin(Stdio::null())
-                    .stdout(Stdio::piped())
-                    .stderr(Stdio::null())
-                    .output()
-                    .map_err(|e| DomainError::Io(format!("grim gagal: {e}")))?;
-                if !grim.status.success() || grim.stdout.is_empty() {
-                    return Err(DomainError::Unsupported("grim gagal menangkap area.".into()));
-                }
+                let png = super::wayland::capture_wayland_screenshot_png(Some(&geom))?;
                 if Self::which("satty").is_some() {
                     use std::io::Write;
                     let mut satty = Command::new("satty")
@@ -836,11 +821,11 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                         .spawn()
                         .map_err(|e| DomainError::Io(format!("satty gagal: {e}")))?;
                     if let Some(mut stdin) = satty.stdin.take() {
-                        let _ = stdin.write_all(&grim.stdout);
+                        let _ = stdin.write_all(&png);
                     }
                     return Ok(String::new());
                 }
-                fs::write(&out_path, &grim.stdout)
+                fs::write(&out_path, &png)
                     .map_err(|e| DomainError::Io(format!("tulis screenshot: {e}")))?;
                 self.notify("Screenshot", Some(&format!("Disimpan ke {}", out_path.display())));
                 return Ok(format!("SCREENSHOT={}\n", out_path.display()));
@@ -1097,12 +1082,58 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         };
 
         let (stdout, summary): (String, String) = match first {
+            "hdr" => {
+                if super::wayland::is_wayland_active() {
+                    let cur = super::wayland::labwc_hdr("status").inspect_err(|err| {
+                        let msg = err.to_string();
+                        self.notify(label, Some(msg.lines().next().unwrap_or("gagal")));
+                    })?;
+                    let cur_mode = cur
+                        .get("hdr_mode")
+                        .and_then(super::json::JsonVal::as_str)
+                        .unwrap_or(
+                            if cur
+                                .get("hdr")
+                                .and_then(super::json::JsonVal::as_bool)
+                                .unwrap_or(false)
+                            {
+                                "on"
+                            } else {
+                                "off"
+                            },
+                        );
+                    let next_mode = super::wayland::next_hdr_cycle_mode(cur_mode);
+                    super::wayland::labwc_hdr_set_mode_and_confirm(next_mode).inspect_err(|err| {
+                        let msg = err.to_string();
+                        self.notify(label, Some(msg.lines().next().unwrap_or("gagal")));
+                    })?;
+                    let summary = match next_mode {
+                        "on" => "ON (HDR10 400-nit)",
+                        "auto" => "AUTO (HDR saat video)",
+                        _ => "OFF (SDR hemat OLED)",
+                    };
+                    (
+                        format!("HDR_MODE={}\n", next_mode.to_ascii_uppercase()),
+                        summary.to_string(),
+                    )
+                } else {
+                    return Err(DomainError::Unsupported(
+                        "HDR10 OLED hanya didukung di sesi Wayland (Labwc Vulkan).".into(),
+                    ));
+                }
+            }
             "baca" => {
                 if super::wayland::is_wayland_active() {
-                    let cur = super::wayland::labwc_ctm("status")?;
-                    let target_on =
-                        cur.get("ctm").and_then(super::json::JsonVal::as_str) != Some("gray");
-                    let _ = super::wayland::labwc_ctm(if target_on { "gray" } else { "identity" })?;
+                    let cur = super::wayland::labwc_ctm("status").inspect_err(|err| {
+                        let msg = err.to_string();
+                        self.notify(label, Some(msg.lines().next().unwrap_or("gagal")));
+                    })?;
+                    let target_on = !super::wayland::labwc_ctm_is_gray(&cur);
+                    let target = if target_on { "gray" } else { "identity" };
+                    super::wayland::labwc_ctm_apply_and_confirm(target).inspect_err(|err| {
+                        let msg = err.to_string();
+                        self.notify(label, Some(msg.lines().next().unwrap_or("gagal")));
+                    })?;
                     let state = if target_on { "ON" } else { "OFF" };
                     (format!("BACA={state}\n"), state.to_string())
                 } else {

@@ -249,6 +249,7 @@ fn feature_label(name: &str) -> &'static str {
         "live-wallpaper" => "Live wallpaper",
         "bluetooth" => "Bluetooth",
         "baca" => "Mode baca",
+        "hdr" => "Mode HDR (off / auto / on)",
         "sync" => "Drive Sync",
         "hp" => "Integrasi HP + layar Wi-Fi",
         "hotspot" => "Hotspot",
