@@ -1095,10 +1095,16 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         let (stdout, summary): (String, String) = match first {
             "baca" => {
                 if super::wayland::is_wayland_active() {
-                    let cur = super::wayland::labwc_ctm("status")?;
-                    let target_on =
-                        cur.get("ctm").and_then(super::json::JsonVal::as_str) != Some("gray");
-                    let _ = super::wayland::labwc_ctm(if target_on { "gray" } else { "identity" })?;
+                    let cur = super::wayland::labwc_ctm("status").inspect_err(|err| {
+                        let msg = err.to_string();
+                        self.notify(label, Some(msg.lines().next().unwrap_or("gagal")));
+                    })?;
+                    let target_on = !super::wayland::labwc_ctm_is_gray(&cur);
+                    let target = if target_on { "gray" } else { "identity" };
+                    super::wayland::labwc_ctm_apply_and_confirm(target).inspect_err(|err| {
+                        let msg = err.to_string();
+                        self.notify(label, Some(msg.lines().next().unwrap_or("gagal")));
+                    })?;
                     let state = if target_on { "ON" } else { "OFF" };
                     (format!("BACA={state}\n"), state.to_string())
                 } else {
