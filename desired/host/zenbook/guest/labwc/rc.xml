@@ -77,6 +77,7 @@
           <action name="Execute" command="/usr/local/bin/blueprint zenbook-shortcut close-gtav" />
         </then>
         <else>
+          <action name="Execute" command="/usr/local/bin/blueprint zenbook-shortcut close-gtav --if-unfocused" />
           <action name="Close" />
         </else>
       </action>
