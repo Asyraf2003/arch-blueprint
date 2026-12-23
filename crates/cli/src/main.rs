@@ -103,6 +103,7 @@ fn usage() -> &'static str {
        blueprint session [status|backend|apply-configs|doctor]  Manage the Wayland desktop session\n\
        blueprint switch <domain> <mode>          Switch adapter (native|experimental)\n\
        blueprint logs [N|sync|--path|--help]     Show/sync daily Rust + Arch/C error logs (~/.os-logs)\n\
+       blueprint banner [--plain|--color]        Show instant one-line terminal status banner\n\
        blueprint install                         Install Rust binary & update ~/bin symlinks\n\
        blueprint verify-cutover                  Verify all managed ~/bin symlinks point to Rust blueprint\n\
        blueprint helpme [shortcuts|commands]     Show active shortcuts and command guides\n\
@@ -184,6 +185,13 @@ fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult
             Ok(0)
         }
         "open-file" => blueprint_adapters::native::hp::run_open_file(&args[1..]),
+        "banner" => {
+            print!(
+                "{}",
+                blueprint_adapters::native::banner::run_terminal_banner(&args[1..])?
+            );
+            Ok(0)
+        }
         "session" => {
             let repo_root = discover_repo_root();
             print!(
