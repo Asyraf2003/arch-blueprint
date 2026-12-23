@@ -4166,3 +4166,65 @@ fn universal_ai_switcher_auth_only_swap_refresh_migration_and_guards() {
 
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn terminal_banner_cli_and_bash_init_contract() {
+    let bin = env!("CARGO_BIN_EXE_blueprint");
+
+    let help = std::process::Command::new(bin)
+        .args(["banner", "--help"])
+        .output()
+        .unwrap();
+    assert!(help.status.success());
+    let help_text = String::from_utf8_lossy(&help.stdout);
+    assert!(help_text.contains("blueprint banner"));
+
+    let plain = std::process::Command::new(bin)
+        .args(["banner", "--plain"])
+        .output()
+        .unwrap();
+    assert!(plain.status.success(), "stderr: {}", String::from_utf8_lossy(&plain.stderr));
+    let line = String::from_utf8(plain.stdout).unwrap();
+    assert!(line.ends_with('\n'));
+    let trimmed = line.trim_end_matches('\n');
+    assert!(!trimmed.contains('\n'), "banner must be a single line: {trimmed:?}");
+    assert!(!trimmed.contains('\x1b'), "--plain must not emit ANSI escapes: {trimmed:?}");
+
+    let parts: Vec<&str> = trimmed.split(" • ").collect();
+    assert_eq!(parts.len(), 6, "expected 6 fields (jam, tgl, baterai, ram, wifi, bt), got: {parts:?}");
+    // HH.MM
+    assert_eq!(parts[0].len(), 5);
+    assert_eq!(&parts[0][2..3], ".");
+    // hari/DD/MM/YYYY
+    let date_segs: Vec<&str> = parts[1].split('/').collect();
+    assert_eq!(date_segs.len(), 4, "invalid date format: {}", parts[1]);
+    assert!(
+        ["minggu", "senin", "selasa", "rabu", "kamis", "jumat", "sabtu"].contains(&date_segs[0]),
+        "unexpected weekday: {}",
+        date_segs[0]
+    );
+    // RAM contains gb/
+    assert!(parts[3].contains("gb/"), "unexpected ram segment: {}", parts[3]);
+
+    let colored = std::process::Command::new(bin)
+        .args(["banner", "--color"])
+        .output()
+        .unwrap();
+    assert!(colored.status.success());
+    let colored_text = String::from_utf8(colored.stdout).unwrap();
+    assert!(colored_text.contains("\x1b[1;97m"));
+    assert!(colored_text.contains("\x1b[90m • \x1b[0m"));
+
+    let repo = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let bash_init = std::fs::read_to_string(
+        repo.join("desired/host/zenbook/bin/bash-init.bash"),
+    )
+    .unwrap();
+    assert!(bash_init.contains("BLUEPRINT_BANNER_SHOWN"));
+    assert!(bash_init.contains("\"$HOME/.local/bin/blueprint\" banner"));
+}
