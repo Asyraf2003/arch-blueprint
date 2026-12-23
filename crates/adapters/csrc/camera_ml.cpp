@@ -423,14 +423,16 @@ cv::Mat make_bokeh_disk_kernel(int radius) {
     return kernel;
 }
 
-// Render balanced 6/10 DSLR-like optical disc bokeh with strict foreground
-// exclusion (`alpha > 0.15 -> weight 0`) so subject skin/clothing NEVER bleeds
-// into the background blur halo, while background fills cleanly behind edges.
+// Render optical disc bokeh with strict foreground exclusion (`alpha > 0.15 -> weight 0`)
+// so subject skin/clothing NEVER bleeds into the background blur halo, while background
+// fills cleanly behind edges.
 void render_optical_bokeh(const cv::Mat& small_bgr_f32,
                           const cv::Mat& alpha_small,
                           const cv::Mat& disk_kernel,
                           cv::Size out_size,
-                          cv::Mat& out_bg_u8) {
+                          cv::Mat& out_bg_u8,
+                          double fallback_sigma = 4.0,
+                          double post_smooth_sigma = 0.0) {
     // Strictly exclude foreground + partial edge pixels from the background blur
     // source so neither skin/shirt spill nor glowing aura can form around the silhouette.
     cv::Mat bg_w = (0.15f - alpha_small) * (1.0f / 0.15f);
@@ -439,7 +441,7 @@ void render_optical_bokeh(const cv::Mat& small_bgr_f32,
     bg_w = bg_w.mul(bg_w);
 
     // Gentle highlight-preserving bokeh (40% linear x^2 + 60% sRGB) for creamy
-    // natural lens blur at balanced 6/10 strength.
+    // natural lens blur.
     cv::Mat norm = small_bgr_f32 * (1.0f / 255.0f);
     cv::Mat lin;
     cv::multiply(norm, norm, lin);
@@ -462,7 +464,7 @@ void render_optical_bokeh(const cv::Mat& small_bgr_f32,
     // Where a pixel lies deep inside the foreground (conv_w ~ 0), blend gracefully
     // to a plain blurred pixel so division never explodes or amplifies noise.
     cv::Mat fallback_color;
-    cv::GaussianBlur(lifted, fallback_color, cv::Size(0, 0), 4.0);
+    cv::GaussianBlur(lifted, fallback_color, cv::Size(0, 0), fallback_sigma);
     cv::Mat valid = conv_w * 20.0f;
     cv::min(valid, 1.0f, valid);
     cv::max(valid, 0.0f, valid);
@@ -485,8 +487,35 @@ void render_optical_bokeh(const cv::Mat& small_bgr_f32,
     }
     cv::Mat bg_f, bg_small_u8;
     cv::merge(chans, bg_f);
+    if (post_smooth_sigma > 0.0) {
+        cv::GaussianBlur(bg_f, bg_f, cv::Size(0, 0), post_smooth_sigma);
+    }
     bg_f.convertTo(bg_small_u8, CV_8UC3);
     cv::resize(bg_small_u8, out_bg_u8, out_size, 0, 0, cv::INTER_LINEAR);
+}
+
+void render_blur_by_level(const cv::Mat& small_bgr_f32,
+                          const cv::Mat& alpha_small,
+                          const cv::Mat& kernel_soft,
+                          const cv::Mat& kernel_strong,
+                          int level,
+                          cv::Size out_size,
+                          cv::Mat& out_bg_u8) {
+    if (level >= 2) {
+        // Brutal mode (ala Google Meet strong blur): half-scale optical disc r=10
+        // (~80px effective radius at 1080p, ~3.3x stronger than mode 1) with lower
+        // CPU cost and identical strict foreground exclusion.
+        cv::Size brutal_sz(std::max(1, small_bgr_f32.cols / 2),
+                           std::max(1, small_bgr_f32.rows / 2));
+        cv::Mat tiny_bgr_f32, tiny_alpha;
+        cv::resize(small_bgr_f32, tiny_bgr_f32, brutal_sz, 0, 0, cv::INTER_AREA);
+        cv::resize(alpha_small, tiny_alpha, brutal_sz, 0, 0, cv::INTER_AREA);
+        render_optical_bokeh(tiny_bgr_f32, tiny_alpha, kernel_strong, out_size, out_bg_u8, 8.0,
+                             1.6);
+    } else {
+        render_optical_bokeh(small_bgr_f32, alpha_small, kernel_soft, out_size, out_bg_u8, 4.0,
+                             0.0);
+    }
 }
 
 bool ends_with(const std::string& s, const char* suffix) {
@@ -509,7 +538,8 @@ bool ort_ok(const OrtApi* api, OrtStatus* st, std::string& err_out) {
 struct BpCamBlur {
     bool use_rvm = false;
     cv::dnn::Net net;
-    cv::Mat bokeh_kernel;
+    cv::Mat bokeh_kernel_soft;
+    cv::Mat bokeh_kernel_strong;
     int last_w = 0;
     int last_h = 0;
 
@@ -592,7 +622,7 @@ struct BpCamEye {
 
 extern "C" {
 
-uint32_t bp_camera_ml_abi_version() { return 2; }
+uint32_t bp_camera_ml_abi_version() { return 3; }
 
 int bp_cam_bgr_to_i420(const uint8_t* bgr, int width, int height, uint8_t* out_yuv) {
     if (!bgr || !out_yuv || width <= 0 || height <= 0) return -1;
@@ -615,9 +645,10 @@ BpCamBlur* bp_cam_blur_create(const char* model_path, char* err_buf, size_t err_
         cv::setNumThreads(4);
         cv::ocl::setUseOpenCL(false);
         auto ctx = std::make_unique<BpCamBlur>();
-        // Radius 6 on 480x270 (~24px effective at 1080p): balanced 6/10 portrait bokeh,
-        // ~6x faster than r=11 on 640x360 so FPS stays smooth without motion ghosting.
-        ctx->bokeh_kernel = make_bokeh_disk_kernel(6);
+        // Mode 1 (Soft): radius 6 on 480x270 (~24px effective at 1080p), balanced 6/10 bokeh.
+        // Mode 2 (Brutal): radius 10 on 240x135 (~80px effective at 1080p), strong Meet-style blur.
+        ctx->bokeh_kernel_soft = make_bokeh_disk_kernel(6);
+        ctx->bokeh_kernel_strong = make_bokeh_disk_kernel(10);
         std::string path_str(model_path);
 
 #if BP_HAS_ORT_HEADER
@@ -691,7 +722,7 @@ void bp_cam_blur_destroy(BpCamBlur* ctx) {
     delete ctx;
 }
 
-int bp_cam_blur_process(BpCamBlur* ctx, uint8_t* bgr, int width, int height,
+int bp_cam_blur_process(BpCamBlur* ctx, uint8_t* bgr, int width, int height, int level,
                         char* err_buf, size_t err_len) {
     if (!ctx || !bgr || width <= 0 || height <= 0) {
         write_err(err_buf, err_len, "argumen blur tidak valid");
@@ -863,11 +894,11 @@ int bp_cam_blur_process(BpCamBlur* ctx, uint8_t* bgr, int width, int height,
             cv::max(t, 0.0f, t);
             cv::Mat smooth_alpha = t.mul(t).mul(3.0f - 2.0f * t);
 
-            // Render balanced 6/10 optical disc bokeh background using strictly
-            // foreground-excluded pixels (zero subject spill into bokeh).
+            // Render optical disc bokeh background at requested level (1=soft, 2=brutal)
+            // using strictly foreground-excluded pixels (zero subject spill into bokeh).
             cv::Mat bg_full;
-            render_optical_bokeh(small_bgr_f32, smooth_alpha, ctx->bokeh_kernel,
-                                 cv::Size(width, height), bg_full);
+            render_blur_by_level(small_bgr_f32, smooth_alpha, ctx->bokeh_kernel_soft,
+                                 ctx->bokeh_kernel_strong, level, cv::Size(width, height), bg_full);
 
             // Composite native 1080p frame directly over 6/10 optical bokeh.
             cv::Mat alpha_full;
@@ -912,7 +943,8 @@ int bp_cam_blur_process(BpCamBlur* ctx, uint8_t* bgr, int width, int height,
         cv::max(mask, 0.0f, mask);
 
         cv::Mat bg_full, mask_full, inv_mask, blended;
-        render_optical_bokeh(small_f32, mask, ctx->bokeh_kernel, cv::Size(width, height), bg_full);
+        render_blur_by_level(small_f32, mask, ctx->bokeh_kernel_soft, ctx->bokeh_kernel_strong,
+                             level, cv::Size(width, height), bg_full);
         cv::resize(mask, mask_full, cv::Size(width, height));
         inv_mask = 1.0f - mask_full;
         cv::blendLinear(frame, bg_full, mask_full, inv_mask, blended);

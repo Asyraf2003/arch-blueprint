@@ -118,7 +118,7 @@ pub const GUIDES: &[GuideGroup] = &[
     GuideGroup {
         heading: "KAMERA AI",
         commands: &[
-            "ai kamera [on|off]",
+            "ai kamera [on [1|2]|1|2|off]",
             "ai bingkai [on|off]",
             "ai mata [on|off]",
             "ai help",

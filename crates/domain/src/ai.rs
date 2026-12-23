@@ -584,7 +584,7 @@ Peluncuran memakai profil aktif tiap aplikasi. Ganti akun: `<app> -user` atau `a
 
 pub const SHORTCUT_HELP: &str = "\
 zenbook-shortcut {kamera|dikte|audio|mic|tuning|wallpaper|live-wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc|media-prev|media-play-pause|media-next}
-Kamera AI (Copilot+C): toggle Blur ON/OFF (bawaan RAW).
+Kamera AI (Copilot+C): siklus Blur RAW -> 1 (Halus) -> 2 (Brutal) -> RAW.
 Dikte suara AI (Copilot+D): mulai ucapan ke form aktif (Enter / Copilot+D / klik mic / 5 detik hening langsung proses).
 Audio AI (Copilot+A): toggle Spatial & AI tuning ON/OFF. Mic AI ANC: F10.
 Wallpaper (Copilot+W): statis. Live Wallpaper (Copilot+Ctrl+W): video dari ~/bin/.wp/live.
@@ -857,12 +857,42 @@ pub const CAMERA_EYE_MODEL_SHA: &str =
     "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff";
 
 pub const CAMERA_HELP: &str = "\
-ai kamera on   blur latar (CPU), satu kontrol untuk Camera AI
-ai kamera off  gambar normal RAW di input Camera AI yang sama
-Bawaan RAW (efek AI OFF) saat startx; nyalakan manual lewat Copilot+C atau perintah ini.
+ai kamera on [1|2]  blur latar CPU: 1=halus (bawaan on), 2=brutal (alias: ai kamera 1|2)
+ai kamera off       gambar normal RAW di input Camera AI yang sama
+Bawaan RAW (efek AI OFF) saat startx; Copilot+C siklus RAW -> Blur 1 -> Blur 2 -> RAW.
 ai mata on/off : koreksi arah mata CPU; bawaan OFF, bukan NPU
 ai bingkai on/off : ikuti wajah dengan crop/pan CPU; bawaan OFF
-Saat RAW/idle, model ML tidak dimuat di RAM. Contoh: ai kamera on; ai bingkai on\n";
+Saat RAW/idle, model ML tidak dimuat di RAM. Contoh: ai kamera 1; ai kamera 2; ai kamera off\n";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CameraBlurLevel {
+    Soft = 1,
+    Strong = 2,
+}
+
+impl CameraBlurLevel {
+    pub fn as_u8(self) -> u8 {
+        match self {
+            Self::Soft => 1,
+            Self::Strong => 2,
+        }
+    }
+
+    pub fn from_u8(v: u8) -> Self {
+        if v >= 2 {
+            Self::Strong
+        } else {
+            Self::Soft
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Soft => "Halus",
+            Self::Strong => "Brutal",
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CameraTarget {
@@ -888,7 +918,11 @@ pub enum CameraAction {
     InternalCapture { parent: i32, source: String },
     InternalWatch { token: String },
     Status(CameraTarget),
-    Set { target: CameraTarget, enabled: bool },
+    Set {
+        target: CameraTarget,
+        enabled: bool,
+        blur_level: Option<CameraBlurLevel>,
+    },
     Start,
     Stop,
 }
@@ -911,13 +945,20 @@ pub fn parse_camera_args(args: &[String]) -> DomainResult<CameraAction> {
             token: (*token).to_string(),
         }),
         [] => Ok(CameraAction::Status(CameraTarget::Blur)),
-        ["on"] => Ok(CameraAction::Set {
+        ["on"] | ["on", "1"] | ["1"] => Ok(CameraAction::Set {
             target: CameraTarget::Blur,
             enabled: true,
+            blur_level: Some(CameraBlurLevel::Soft),
         }),
-        ["off"] => Ok(CameraAction::Set {
+        ["on", "2"] | ["2"] => Ok(CameraAction::Set {
+            target: CameraTarget::Blur,
+            enabled: true,
+            blur_level: Some(CameraBlurLevel::Strong),
+        }),
+        ["off"] | ["0"] => Ok(CameraAction::Set {
             target: CameraTarget::Blur,
             enabled: false,
+            blur_level: None,
         }),
         ["start"] => Ok(CameraAction::Start),
         ["stop"] => Ok(CameraAction::Stop),
@@ -925,20 +966,40 @@ pub fn parse_camera_args(args: &[String]) -> DomainResult<CameraAction> {
         ["bingkai", "on"] => Ok(CameraAction::Set {
             target: CameraTarget::Framing,
             enabled: true,
+            blur_level: None,
         }),
         ["bingkai", "off"] => Ok(CameraAction::Set {
             target: CameraTarget::Framing,
             enabled: false,
+            blur_level: None,
         }),
         ["mata"] => Ok(CameraAction::Status(CameraTarget::Eye)),
         ["mata", "on"] => Ok(CameraAction::Set {
             target: CameraTarget::Eye,
             enabled: true,
+            blur_level: None,
         }),
         ["mata", "off"] => Ok(CameraAction::Set {
             target: CameraTarget::Eye,
             enabled: false,
+            blur_level: None,
         }),
         _ => Err(DomainError::InvalidArgument(CAMERA_HELP.to_string())),
+    }
+}
+
+/// Computes the next `Copilot+C` camera shortcut state:
+/// `RAW (OFF) -> Blur 1 (Halus) -> Blur 2 (Brutal) -> RAW (OFF)`.
+pub fn next_camera_shortcut_level(
+    blur_on: bool,
+    blur_level: CameraBlurLevel,
+    other_effects_on: bool,
+) -> Option<CameraBlurLevel> {
+    if !blur_on && !other_effects_on {
+        Some(CameraBlurLevel::Soft)
+    } else if blur_on && blur_level == CameraBlurLevel::Soft {
+        Some(CameraBlurLevel::Strong)
+    } else {
+        None
     }
 }

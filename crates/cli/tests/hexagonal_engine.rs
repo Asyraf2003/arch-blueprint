@@ -970,44 +970,96 @@ fn captions_domain_wav_base64_and_native_libfvad_vad_have_parity() {
 
 #[test]
 fn camera_domain_parsing_and_native_opencv_kernel_have_parity() {
-    use blueprint_domain::ai::{parse_camera_args, CameraAction, CameraTarget};
+    use blueprint_domain::ai::{
+        next_camera_shortcut_level, parse_camera_args, CameraAction, CameraBlurLevel, CameraTarget,
+    };
 
     assert_eq!(
         parse_camera_args(&[]).unwrap(),
         CameraAction::Status(CameraTarget::Blur)
     );
-    assert_eq!(
-        parse_camera_args(&["on".into()]).unwrap(),
-        CameraAction::Set {
-            target: CameraTarget::Blur,
-            enabled: true
-        }
-    );
+    for args in [
+        vec!["on".into()],
+        vec!["on".into(), "1".into()],
+        vec!["1".into()],
+    ] {
+        assert_eq!(
+            parse_camera_args(&args).unwrap(),
+            CameraAction::Set {
+                target: CameraTarget::Blur,
+                enabled: true,
+                blur_level: Some(CameraBlurLevel::Soft),
+            }
+        );
+    }
+    for args in [vec!["on".into(), "2".into()], vec!["2".into()]] {
+        assert_eq!(
+            parse_camera_args(&args).unwrap(),
+            CameraAction::Set {
+                target: CameraTarget::Blur,
+                enabled: true,
+                blur_level: Some(CameraBlurLevel::Strong),
+            }
+        );
+    }
+    for args in [vec!["off".into()], vec!["0".into()]] {
+        assert_eq!(
+            parse_camera_args(&args).unwrap(),
+            CameraAction::Set {
+                target: CameraTarget::Blur,
+                enabled: false,
+                blur_level: None,
+            }
+        );
+    }
     assert_eq!(
         parse_camera_args(&["bingkai".into(), "on".into()]).unwrap(),
         CameraAction::Set {
             target: CameraTarget::Framing,
-            enabled: true
+            enabled: true,
+            blur_level: None,
         }
     );
     assert_eq!(
         parse_camera_args(&["mata".into(), "off".into()]).unwrap(),
         CameraAction::Set {
             target: CameraTarget::Eye,
-            enabled: false
+            enabled: false,
+            blur_level: None,
         }
     );
     assert_eq!(
         parse_camera_args(&["_verify-model".into()]).unwrap(),
         CameraAction::VerifyModel
     );
+    assert!(parse_camera_args(&["on".into(), "3".into()]).is_err());
+    assert!(parse_camera_args(&["3".into()]).is_err());
+    assert!(parse_camera_args(&["bingkai".into(), "2".into()]).is_err());
     assert!(parse_camera_args(&["bingkai".into(), "start".into()]).is_err());
     assert!(parse_camera_args(&["mata".into(), "stop".into()]).is_err());
     assert_eq!(CameraTarget::Blur.prefix(), "AI_CAMERA");
     assert_eq!(CameraTarget::Framing.prefix(), "AI_FRAMING");
     assert_eq!(CameraTarget::Eye.prefix(), "AI_EYE");
 
-    // End-to-end native C++ OpenCV5 TFLite + YuNet ONNX + MediaPipe C API kernel probe
+    // Copilot+C 3-stage cycle: RAW -> Blur 1 (Halus) -> Blur 2 (Brutal) -> RAW.
+    assert_eq!(
+        next_camera_shortcut_level(false, CameraBlurLevel::Soft, false),
+        Some(CameraBlurLevel::Soft)
+    );
+    assert_eq!(
+        next_camera_shortcut_level(true, CameraBlurLevel::Soft, false),
+        Some(CameraBlurLevel::Strong)
+    );
+    assert_eq!(
+        next_camera_shortcut_level(true, CameraBlurLevel::Strong, false),
+        None
+    );
+    assert_eq!(
+        next_camera_shortcut_level(false, CameraBlurLevel::Soft, true),
+        None
+    );
+
+    // End-to-end native C++ OpenCV5 TFLite + YuNet ONNX + MediaPipe C API kernel probe (modes 1 & 2)
     let repo_cam =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../desired/host/zenbook/camera");
     let blur_m = repo_cam.join("selfie_segmenter_landscape.tflite");

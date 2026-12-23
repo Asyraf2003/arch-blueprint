@@ -1635,6 +1635,10 @@ fn read_camera_summary_line() -> String {
         .get("enabled")
         .and_then(JsonVal::as_bool)
         .unwrap_or(false);
+    let blur_level = val
+        .get("blur_level")
+        .and_then(JsonVal::as_i64)
+        .unwrap_or(1);
     let framing = val
         .get("framing")
         .and_then(JsonVal::as_bool)
@@ -1649,7 +1653,7 @@ fn read_camera_summary_line() -> String {
     } else {
         let mut fx = Vec::new();
         if blur {
-            fx.push("Blur");
+            fx.push(if blur_level >= 2 { "Blur2" } else { "Blur1" });
         }
         if framing {
             fx.push("Framing");
