@@ -14,9 +14,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use blueprint_domain::ai::{
-    parse_camera_args, CameraAction, CameraTarget, CAMERA_EYE_MODEL_SHA, CAMERA_FACE_SHA,
-    CAMERA_FPS, CAMERA_GROUP, CAMERA_HEIGHT, CAMERA_HELP, CAMERA_LABEL, CAMERA_MODEL_ID,
-    CAMERA_MODEL_SHA, CAMERA_RGB_PATH, CAMERA_VENDOR_ID, CAMERA_WIDTH,
+    next_camera_shortcut_level, parse_camera_args, CameraAction, CameraBlurLevel, CameraTarget,
+    CAMERA_EYE_MODEL_SHA, CAMERA_FACE_SHA, CAMERA_FPS, CAMERA_GROUP, CAMERA_HEIGHT, CAMERA_HELP,
+    CAMERA_LABEL, CAMERA_MODEL_ID, CAMERA_MODEL_SHA, CAMERA_RGB_PATH, CAMERA_VENDOR_ID,
+    CAMERA_WIDTH,
 };
 use blueprint_domain::sync::escape_json_string;
 use blueprint_domain::{DomainError, DomainResult};
@@ -134,7 +135,7 @@ mod ml_ffi {
     type FnBlurCreate = unsafe extern "C" fn(*const c_char, *mut c_char, usize) -> *mut c_void;
     type FnBlurDestroy = unsafe extern "C" fn(*mut c_void);
     type FnBlurProcess =
-        unsafe extern "C" fn(*mut c_void, *mut u8, c_int, c_int, *mut c_char, usize) -> c_int;
+        unsafe extern "C" fn(*mut c_void, *mut u8, c_int, c_int, c_int, *mut c_char, usize) -> c_int;
     type FnFramingCreate = unsafe extern "C" fn(*const c_char, *mut c_char, usize) -> *mut c_void;
     type FnFramingDestroy = unsafe extern "C" fn(*mut c_void);
     type FnFramingProcess = unsafe extern "C" fn(
@@ -210,9 +211,9 @@ mod ml_ffi {
             let get_version: unsafe extern "C" fn() -> u32 = lib.symbol("bp_camera_ml_abi_version")?;
             get_version()
         };
-        if version != 2 {
+        if version != 3 {
             return Err(DomainError::Unsupported(format!(
-                "camera ML ABI {version} at {}, expected 2", path.display()
+                "camera ML ABI {version} at {}, expected 3", path.display()
             )));
         }
         Ok(lib)
@@ -299,7 +300,13 @@ mod ml_ffi {
             Ok(Self { lib, ptr })
         }
 
-        pub fn process(&mut self, bgr: &mut [u8], w: usize, h: usize) -> DomainResult<()> {
+        pub fn process(
+            &mut self,
+            bgr: &mut [u8],
+            w: usize,
+            h: usize,
+            level: CameraBlurLevel,
+        ) -> DomainResult<()> {
             let mut err = [0 as c_char; 512];
             let rc = unsafe {
                 (self.lib.blur_process)(
@@ -307,6 +314,7 @@ mod ml_ffi {
                     bgr.as_mut_ptr(),
                     w as c_int,
                     h as c_int,
+                    level.as_u8() as c_int,
                     err.as_mut_ptr(),
                     err.len(),
                 )
@@ -616,7 +624,8 @@ pub fn probe_ml_kernels(blur_model: &Path, face_model: &Path, eye_model: &Path) 
     let mut yuv = vec![0u8; w * h * 3 / 2];
 
     let mut blur = BlurKernel::new(blur_model)?;
-    blur.process(&mut frame, w, h)?;
+    blur.process(&mut frame, w, h, CameraBlurLevel::Soft)?;
+    blur.process(&mut frame, w, h, CameraBlurLevel::Strong)?;
 
     let mut framing = FramingKernel::new(face_model)?;
     let (track_state, zoom) = framing.process(&mut frame, w, h, 0.1)?;
@@ -1406,6 +1415,7 @@ struct CameraOwnerState {
     source: Option<String>,
     active: bool,
     enabled: bool,
+    blur_level: CameraBlurLevel,
     framing: bool,
     eye: bool,
     tracking: String,
@@ -1429,6 +1439,7 @@ impl CameraOwnerState {
             "\"backend\":\"OpenCV5 C++/Rust CPU\"".into(),
             format!("\"active\":{}", self.active),
             format!("\"enabled\":{}", self.enabled),
+            format!("\"blur_level\":{}", self.blur_level.as_u8()),
             format!("\"framing\":{}", self.framing),
             format!("\"eye\":{}", self.eye),
             format!("\"tracking\":{}", escape_json_string(&self.tracking)),
@@ -1499,6 +1510,7 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
         source: None,
         active: false,
         enabled: false,
+        blur_level: CameraBlurLevel::Soft,
         framing: false,
         eye: false,
         tracking: "IDLE".into(),
@@ -1540,6 +1552,11 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
         let init_req = read_json_obj(&req_path);
         // Operator decision (A2): Camera AI defaults to RAW (effects OFF) until toggled manually.
         owner.enabled = init_req.get("enabled").and_then(JsonVal::as_bool).unwrap_or(false);
+        owner.blur_level = init_req
+            .get("blur_level")
+            .and_then(JsonVal::as_i64)
+            .map(|v| CameraBlurLevel::from_u8(v.clamp(1, 2) as u8))
+            .unwrap_or(CameraBlurLevel::Soft);
         owner.framing = init_req.get("framing").and_then(JsonVal::as_bool).unwrap_or(false);
         owner.eye = init_req.get("eye").and_then(JsonVal::as_bool).unwrap_or(false);
         owner.applied = init_req
@@ -1570,6 +1587,11 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
             if req_tok != Some(token) {
                 return Err(DomainError::Unsupported("request kamera tidak valid.".into()));
             }
+            let req_level = req
+                .get("blur_level")
+                .and_then(JsonVal::as_i64)
+                .map(|v| CameraBlurLevel::from_u8(v.clamp(1, 2) as u8))
+                .unwrap_or(CameraBlurLevel::Soft);
             let req_fr = req.get("framing").and_then(JsonVal::as_bool).unwrap_or(false);
             let req_eye = req.get("eye").and_then(JsonVal::as_bool).unwrap_or(false);
             let req_seq = req
@@ -1579,6 +1601,7 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
                 .to_string();
 
             let req_changed = req_en != owner.enabled
+                || req_level != owner.blur_level
                 || req_fr != owner.framing
                 || req_eye != owner.eye
                 || req_seq != owner.applied;
@@ -1594,6 +1617,7 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
             }
 
             owner.enabled = req_en;
+            owner.blur_level = req_level;
             owner.framing = req_fr;
             owner.eye = req_eye;
             owner.applied = req_seq;
@@ -1720,7 +1744,7 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
                 "OFF"
             };
             if let Some(ref mut b) = blur {
-                b.process(&mut frame, CAMERA_WIDTH, CAMERA_HEIGHT)?;
+                b.process(&mut frame, CAMERA_WIDTH, CAMERA_HEIGHT, owner.blur_level)?;
             }
             let (track_st, zoom) = if let Some(ref mut f) = framing {
                 f.process(&mut frame, CAMERA_WIDTH, CAMERA_HEIGHT, now_sec)?
@@ -1848,7 +1872,8 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
             let blur_model = resolve_blur_model(&home)?;
             let mut blur = BlurKernel::new(&blur_model)?;
             let mut blank = vec![0u8; CAMERA_WIDTH * CAMERA_HEIGHT * 3];
-            blur.process(&mut blank, CAMERA_WIDTH, CAMERA_HEIGHT)?;
+            blur.process(&mut blank, CAMERA_WIDTH, CAMERA_HEIGHT, CameraBlurLevel::Soft)?;
+            blur.process(&mut blank, CAMERA_WIDTH, CAMERA_HEIGHT, CameraBlurLevel::Strong)?;
             let engine = if blur_model
                 .extension()
                 .and_then(|e| e.to_str())
@@ -1858,7 +1883,7 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
             } else {
                 "TFLite+Bokeh"
             };
-            Ok(format!("CAMERA_MODEL=PASS ({engine})\n"))
+            Ok(format!("CAMERA_MODEL=PASS ({engine}, 2-mode)\n"))
         }
         CameraAction::InternalCapture { parent, source } => {
             let cur_src = raw_source()?;
@@ -2012,15 +2037,28 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                     }
                     CameraTarget::Blur => {
                         let on = record.get("enabled").and_then(JsonVal::as_bool).unwrap_or(false);
+                        let lvl = record
+                            .get("blur_level")
+                            .and_then(JsonVal::as_i64)
+                            .map(|v| CameraBlurLevel::from_u8(v.clamp(1, 2) as u8))
+                            .unwrap_or(CameraBlurLevel::Soft);
                         let backend = record
                             .get("backend")
                             .and_then(JsonVal::as_str)
                             .unwrap_or("OpenCV5 C++/Rust CPU");
-                        format!(
-                            "AI_CAMERA={} ({backend}; {})",
-                            if on { "ON" } else { "OFF" },
-                            if active { "ACTIVE" } else { "IDLE" }
-                        )
+                        if on {
+                            format!(
+                                "AI_CAMERA=ON (mode {}/{}; {backend}; {})",
+                                lvl.as_u8(),
+                                lvl.label(),
+                                if active { "ACTIVE" } else { "IDLE" }
+                            )
+                        } else {
+                            format!(
+                                "AI_CAMERA=OFF ({backend}; {})",
+                                if active { "ACTIVE" } else { "IDLE" }
+                            )
+                        }
                     }
                 };
                 let fps_str = record
@@ -2048,7 +2086,8 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                 action,
                 CameraAction::Set {
                     target: CameraTarget::Eye,
-                    enabled: true
+                    enabled: true,
+                    ..
                 }
             ) {
                 let eye_model = assets.join("face_landmarker.task");
@@ -2063,7 +2102,8 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                 action,
                 CameraAction::Set {
                     target: CameraTarget::Framing,
-                    enabled: true
+                    enabled: true,
+                    ..
                 }
             ) {
                 let face_model = assets.join("face_detection_yunet_2023mar.onnx");
@@ -2118,26 +2158,35 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                     escape_json_string(&cur_sid),
                 );
                 save_json_atomic(&owner_path, &init_owner)?;
-                let (init_en, init_fr, init_eye) = match action {
+                let (init_en, init_lvl, init_fr, init_eye) = match action {
                     CameraAction::Set {
                         target: CameraTarget::Blur,
                         enabled,
-                    } => (enabled, false, false),
+                        blur_level,
+                    } => (
+                        enabled,
+                        blur_level.unwrap_or(CameraBlurLevel::Soft),
+                        false,
+                        false,
+                    ),
                     CameraAction::Set {
                         target: CameraTarget::Framing,
                         enabled,
-                    } => (false, enabled, false),
+                        ..
+                    } => (false, CameraBlurLevel::Soft, enabled, false),
                     CameraAction::Set {
                         target: CameraTarget::Eye,
                         enabled,
-                    } => (false, false, enabled),
-                    _ => (false, false, false),
+                        ..
+                    } => (false, CameraBlurLevel::Soft, false, enabled),
+                    _ => (false, CameraBlurLevel::Soft, false, false),
                 };
                 let init_req = format!(
-                    "{{\"token\":{},\"sequence\":{},\"enabled\":{},\"framing\":{},\"eye\":{}}}\n",
+                    "{{\"token\":{},\"sequence\":{},\"enabled\":{},\"blur_level\":{},\"framing\":{},\"eye\":{}}}\n",
                     escape_json_string(&token),
                     escape_json_string(&seq),
                     init_en,
+                    init_lvl.as_u8(),
                     init_fr,
                     init_eye
                 );
@@ -2243,7 +2292,12 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                 return Ok("CAMERA_BROKER=READY (default RAW; efek AI manual via Copilot+C / ai kamera on)\n".into());
             }
 
-            if let CameraAction::Set { target, enabled } = action {
+            if let CameraAction::Set {
+                target,
+                enabled,
+                blur_level,
+            } = action
+            {
                 let tok = record
                     .get("token")
                     .and_then(JsonVal::as_str)
@@ -2251,18 +2305,29 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                     .to_string();
                 let seq = random_hex_16()?;
                 let cur_en = record.get("enabled").and_then(JsonVal::as_bool).unwrap_or(false);
+                let cur_lvl = record
+                    .get("blur_level")
+                    .and_then(JsonVal::as_i64)
+                    .map(|v| CameraBlurLevel::from_u8(v.clamp(1, 2) as u8))
+                    .unwrap_or(CameraBlurLevel::Soft);
                 let cur_fr = record.get("framing").and_then(JsonVal::as_bool).unwrap_or(false);
                 let cur_eye = record.get("eye").and_then(JsonVal::as_bool).unwrap_or(false);
-                let (next_en, next_fr, next_eye) = match target {
-                    CameraTarget::Blur => (enabled, cur_fr, cur_eye),
-                    CameraTarget::Framing => (cur_en, enabled, cur_eye),
-                    CameraTarget::Eye => (cur_en, cur_fr, enabled),
+                let (next_en, next_lvl, next_fr, next_eye) = match target {
+                    CameraTarget::Blur => (
+                        enabled,
+                        blur_level.unwrap_or(if enabled { cur_lvl } else { CameraBlurLevel::Soft }),
+                        cur_fr,
+                        cur_eye,
+                    ),
+                    CameraTarget::Framing => (cur_en, cur_lvl, enabled, cur_eye),
+                    CameraTarget::Eye => (cur_en, cur_lvl, cur_fr, enabled),
                 };
                 let req_json = format!(
-                    "{{\"token\":{},\"sequence\":{},\"enabled\":{},\"framing\":{},\"eye\":{}}}\n",
+                    "{{\"token\":{},\"sequence\":{},\"enabled\":{},\"blur_level\":{},\"framing\":{},\"eye\":{}}}\n",
                     escape_json_string(&tok),
                     escape_json_string(&seq),
                     next_en,
+                    next_lvl.as_u8(),
                     next_fr,
                     next_eye
                 );
@@ -2290,6 +2355,23 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                                 "mode readback tidak cocok; bukan sukses.".into(),
                             ));
                         }
+                        if target == CameraTarget::Blur && actual {
+                            let actual_lvl = cur
+                                .get("blur_level")
+                                .and_then(JsonVal::as_i64)
+                                .map(|v| CameraBlurLevel::from_u8(v.clamp(1, 2) as u8))
+                                .unwrap_or(CameraBlurLevel::Soft);
+                            if actual_lvl != next_lvl {
+                                return Err(DomainError::Unsupported(
+                                    "level blur readback tidak cocok; bukan sukses.".into(),
+                                ));
+                            }
+                            return Ok(format!(
+                                "AI_CAMERA=ON (mode {} {}; Camera AI; CPU; capture sesuai pemakai)\n",
+                                actual_lvl.as_u8(),
+                                actual_lvl.label()
+                            ));
+                        }
                         return Ok(format!(
                             "{}={} (Camera AI; CPU; capture sesuai pemakai)\n",
                             target.prefix(),
@@ -2307,25 +2389,38 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
     }
 }
 
-/// Toggles Camera AI Blur ON/OFF for `Copilot+C` (`zenbook-shortcut kamera`).
-/// Default is RAW (all effects OFF). If any effect (blur/framing/eye) is ON, turns all OFF to RAW;
-/// otherwise turns Blur ON cleanly without dropping active video streams.
+/// Cycles Camera AI Blur for `Copilot+C` (`zenbook-shortcut kamera`):
+/// `RAW (OFF) -> Blur 1 (Halus) -> Blur 2 (Brutal) -> RAW (OFF)`.
+/// Turning OFF also resets framing/eye back to RAW cleanly without dropping active video streams.
 pub fn toggle_camera_shortcut() -> DomainResult<String> {
     let runtime = env::var("XDG_RUNTIME_DIR")
         .map_err(|_| DomainError::Unsupported("XDG_RUNTIME_DIR tidak tersedia.".into()))?;
     let owner_path = PathBuf::from(runtime).join("arch-blueprint/ai-camera/owner.json");
     let rec = read_json_obj(&owner_path);
-    let any_on = worker_alive(&rec)
-        && (rec.get("enabled").and_then(JsonVal::as_bool).unwrap_or(false)
-            || rec.get("framing").and_then(JsonVal::as_bool).unwrap_or(false)
+    let alive = worker_alive(&rec);
+    let blur_on = alive && rec.get("enabled").and_then(JsonVal::as_bool).unwrap_or(false);
+    let blur_level = rec
+        .get("blur_level")
+        .and_then(JsonVal::as_i64)
+        .map(|v| CameraBlurLevel::from_u8(v.clamp(1, 2) as u8))
+        .unwrap_or(CameraBlurLevel::Soft);
+    let other_on = alive
+        && (rec.get("framing").and_then(JsonVal::as_bool).unwrap_or(false)
             || rec.get("eye").and_then(JsonVal::as_bool).unwrap_or(false));
-    if any_on {
-        let _ = run_camera(&["bingkai".into(), "off".into()]);
-        let _ = run_camera(&["mata".into(), "off".into()]);
-        let _ = run_camera(&["off".into()])?;
-        Ok("Kamera AI OFF (RAW)\n".into())
-    } else {
-        let _ = run_camera(&["on".into()])?;
-        Ok("Kamera AI ON (Blur BG)\n".into())
+    match next_camera_shortcut_level(blur_on, blur_level, other_on) {
+        Some(CameraBlurLevel::Soft) => {
+            let _ = run_camera(&["on".into(), "1".into()])?;
+            Ok("Kamera AI: Blur 1 (Halus)\n".into())
+        }
+        Some(CameraBlurLevel::Strong) => {
+            let _ = run_camera(&["on".into(), "2".into()])?;
+            Ok("Kamera AI: Blur 2 (Brutal)\n".into())
+        }
+        None => {
+            let _ = run_camera(&["bingkai".into(), "off".into()]);
+            let _ = run_camera(&["mata".into(), "off".into()]);
+            let _ = run_camera(&["off".into()])?;
+            Ok("Kamera AI: OFF (RAW)\n".into())
+        }
     }
 }
