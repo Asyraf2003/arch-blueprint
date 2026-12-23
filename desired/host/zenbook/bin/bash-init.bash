@@ -9,6 +9,12 @@ alias ls='ls --color=auto'
 alias grep='grep --color=auto'
 PS1='\u@\h:\w\$ '
 
+# Instant one-line status header on interactive terminal open (Super+Enter)
+if [[ -t 1 && -z "${BLUEPRINT_BANNER_SHOWN:-}" && -x "$HOME/.local/bin/blueprint" ]]; then
+    export BLUEPRINT_BANNER_SHOWN=1
+    "$HOME/.local/bin/blueprint" banner 2>/dev/null || true
+fi
+
 export PATH="$HOME/bin:$PATH"
 
 # >>> Codex installer >>>
