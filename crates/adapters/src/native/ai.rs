@@ -868,8 +868,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             return Ok("NOTIF=PAUSED\n".into());
         }
         if first == "close-gtav" {
-            let if_unfocused = args.get(1).map(String::as_str) == Some("--if-unfocused");
-            return self.run_close_gtav(if_unfocused);
+            return self.run_close_gtav();
         }
         if first == "sleep" {
             let out = self.runner.run("systemctl", &["suspend"])?;
@@ -1630,23 +1629,13 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
 }
 
 impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
-    fn run_close_gtav(&self, if_unfocused: bool) -> DomainResult<String> {
+    fn run_close_gtav(&self) -> DomainResult<String> {
         use std::collections::BTreeSet;
         use std::os::unix::fs::MetadataExt;
 
         let self_pid = std::process::id() as i32;
         let uid = super::posix::current_uid();
         let mut pids = BTreeSet::new();
-
-        if let Ok(Some(win)) = super::wayland::labwc_active_window() {
-            if is_gtav_window(&win.app_id, &win.title) {
-                if win.pid > 1 && win.pid != self_pid {
-                    pids.insert(win.pid);
-                }
-            } else if if_unfocused {
-                return Ok("GTAV_KILLED=0\n".into());
-            }
-        }
 
         if let Ok(entries) = fs::read_dir("/proc") {
             for entry in entries.flatten() {
@@ -1711,12 +1700,6 @@ fn is_gtav_exe_name(name_lower: &str) -> bool {
     )
 }
 
-fn is_gtav_window(app_id: &str, title: &str) -> bool {
-    let app_lower = app_id.trim().to_ascii_lowercase();
-    let title_lower = title.trim().to_ascii_lowercase();
-    is_gtav_exe_name(&app_lower) || title_lower == "grand theft auto v"
-}
-
 fn is_gtav_process_match(cmdline_bytes: &[u8], comm: &str) -> bool {
     let comm_lower = comm.trim().to_ascii_lowercase();
     if is_gtav_exe_name(&comm_lower) {
@@ -1747,7 +1730,7 @@ fn is_gtav_process_match(cmdline_bytes: &[u8], comm: &str) -> bool {
 
 #[cfg(test)]
 mod gtav_close_tests {
-    use super::{is_gtav_process_match, is_gtav_window};
+    use super::is_gtav_process_match;
 
     #[test]
     fn matches_gtav_wine_and_windows_cmdlines_without_false_positives() {
@@ -1771,8 +1754,5 @@ mod gtav_close_tests {
             b"/usr/local/bin/blueprint\0zenbook-shortcut\0close-gtav\0",
             "blueprint\n"
         ));
-        assert!(is_gtav_window("gta5.exe", ""));
-        assert!(is_gtav_window("", "Grand Theft Auto V"));
-        assert!(!is_gtav_window("brave-browser", "Grand Theft Auto V - YouTube"));
     }
 }
