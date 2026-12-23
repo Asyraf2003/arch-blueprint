@@ -4225,6 +4225,13 @@ fn terminal_banner_cli_and_bash_init_contract() {
         repo.join("desired/host/zenbook/bin/bash-init.bash"),
     )
     .unwrap();
-    assert!(bash_init.contains("BLUEPRINT_BANNER_SHOWN"));
+    assert!(
+        bash_init.contains("BLUEPRINT_BANNER_TTY"),
+        "bash-init must scope banner deduplication per TTY so TTY1 -> labwc does not suppress Alacritty PTYs"
+    );
+    assert!(
+        !bash_init.contains("BLUEPRINT_BANNER_SHOWN"),
+        "global boolean BLUEPRINT_BANNER_SHOWN leaks from TTY1 login into labwc and breaks Super+Enter after reboot"
+    );
     assert!(bash_init.contains("\"$HOME/.local/bin/blueprint\" banner"));
 }
