@@ -2934,6 +2934,7 @@ SUPER
   Super + ↓             → Pulihkan / turunkan / minimalkan jendela (dinamis)
 
 SUPER + SHIFT
+  Super + Shift + G     → Tutup paksa GTA V
   Super + Shift + N     → Jeda / lanjutkan notifikasi
   Super + Shift + Q     → Tidurkan PC
   Super + Shift + R     → Always Standby (cegah tidur)
