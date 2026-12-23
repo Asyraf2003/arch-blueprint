@@ -621,6 +621,46 @@ fn guest_login_uses_its_own_wayland_desktop() {
 }
 
 #[test]
+fn gtav_force_close_uses_dedicated_super_shift_g_and_keeps_alt_f4_natural() {
+    let owner_rc = fs::read_to_string(repo_root().join("desired/host/zenbook/wayland/labwc/rc.xml")).unwrap();
+    let guest_rc = fs::read_to_string(repo_root().join("desired/host/zenbook/guest/labwc/rc.xml")).unwrap();
+
+    for (label, xml) in [("owner", &owner_rc), ("guest", &guest_rc)] {
+        assert!(
+            !xml.contains("--if-unfocused"),
+            "{label} rc.xml must not keep racy close-gtav --if-unfocused hook"
+        );
+        let af4_start = xml
+            .find("<keybind key=\"A-F4\">")
+            .unwrap_or_else(|| panic!("{label} rc.xml must define natural A-F4 keybind without overrideInhibition"));
+        let af4_end = af4_start
+            + xml[af4_start..]
+                .find("</keybind>")
+                .expect("A-F4 keybind must close");
+        let af4_block = &xml[af4_start..af4_end];
+        assert!(
+            af4_block.contains("<action name=\"Close\" />")
+                && !af4_block.contains("close-gtav")
+                && !af4_block.contains("name=\"If\""),
+            "{label} A-F4 must stay plain Close: {af4_block}"
+        );
+
+        let wsg_start = xml
+            .find("<keybind key=\"W-S-g\" overrideInhibition=\"yes\">")
+            .unwrap_or_else(|| panic!("{label} rc.xml must bind Super+Shift+G with overrideInhibition"));
+        let wsg_end = wsg_start
+            + xml[wsg_start..]
+                .find("</keybind>")
+                .expect("W-S-g keybind must close");
+        let wsg_block = &xml[wsg_start..wsg_end];
+        assert!(
+            wsg_block.contains("zenbook-shortcut close-gtav"),
+            "{label} W-S-g must invoke zenbook-shortcut close-gtav: {wsg_block}"
+        );
+    }
+}
+
+#[test]
 fn hdr_native_zero_modeset_grayscale_math_matches_libwlroots() {
     use std::ffi::c_void;
     use blueprint_adapters::native::posix::DlLib;
