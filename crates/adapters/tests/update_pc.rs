@@ -32,9 +32,9 @@ impl CommandRunner for Host {
     fn run(&self, program: &str, args: &[&str]) -> DomainResult<ProcessOutput> {
         let mut calls = self.calls.lock().unwrap();
         let cmd = format!("{program} {}", args.join(" "));
-        let upgraded = calls
-            .iter()
-            .any(|c| c == "npm install -g @openai/codex@1.10.0");
+        let upgraded = calls.iter().any(|c| {
+            c == "npm install -g --fetch-timeout=600000 --fetch-retries=5 @openai/codex@1.10.0"
+        });
         let synced = calls
             .iter()
             .any(|c| c == "codex app-server daemon update --from-cli --yes");
@@ -238,4 +238,250 @@ fn codex_update_accepts_blueprint_symlink_wrapper() {
         .iter()
         .any(|c| c.starts_with(&format!("{} app-server daemon version", npm_codex.display()))));
     let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn codex_update_repairs_interrupted_npm_install_and_runs_interactive() {
+    use std::os::unix::fs::symlink;
+
+    struct RepairHost {
+        prefix: PathBuf,
+        wrapper: PathBuf,
+        interactive_calls: Mutex<Vec<String>>,
+        run_calls: Mutex<Vec<String>>,
+    }
+
+    impl FileSystem for RepairHost {
+        fn home_dir(&self) -> Option<PathBuf> {
+            None
+        }
+        fn read_to_string(&self, _: &Path) -> DomainResult<String> {
+            unreachable!()
+        }
+        fn write_string(&self, _: &Path, _: &str) -> DomainResult<()> {
+            unreachable!()
+        }
+        fn exists(&self, _: &Path) -> bool {
+            false
+        }
+    }
+
+    impl CommandRunner for RepairHost {
+        fn run(&self, program: &str, args: &[&str]) -> DomainResult<ProcessOutput> {
+            self.run_calls
+                .lock()
+                .unwrap()
+                .push(format!("{program} {}", args.join(" ")));
+            let expected = self.prefix.join("bin/codex").to_string_lossy().into_owned();
+            let stdout = match (program, args) {
+                ("npm", ["prefix", "-g"]) => self.prefix.to_string_lossy().into_owned(),
+                ("which", ["codex"]) => self.wrapper.to_string_lossy().into_owned(),
+                ("npm", ["ls", ..]) => {
+                    r#"{"dependencies":{"@openai/codex":{"version":"0.180.0"}}}"#.into()
+                }
+                ("npm", ["view", ..]) => "0.180.0".into(),
+                (p, ["app-server", "daemon", "version"]) if p == expected => {
+                    r#"{"status":"running","cliVersion":"0.180.0","managedCodexVersion":"0.180.0","appServerVersion":"0.180.0"}"#.into()
+                }
+                _ => String::new(),
+            };
+            Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout,
+                stderr: String::new(),
+            })
+        }
+
+        fn run_interactive(&self, program: &str, args: &[&str]) -> DomainResult<i32> {
+            let cmd = format!("{program} {}", args.join(" "));
+            self.interactive_calls.lock().unwrap().push(cmd.clone());
+            if program == "npm" && args.first() == Some(&"install") {
+                // Stale temp artifacts must already be removed before npm install starts.
+                assert!(!self.prefix.join("bin/.codex-XMmcLarE").exists());
+                assert!(!self
+                    .prefix
+                    .join("lib/node_modules/@openai/.codex-wDb6iBIF")
+                    .exists());
+                let npm_codex = self.prefix.join("bin/codex");
+                fs::create_dir_all(npm_codex.parent().unwrap()).unwrap();
+                fs::write(&npm_codex, "#!/bin/sh\n").unwrap();
+            }
+            Ok(0)
+        }
+    }
+
+    let root = std::env::temp_dir().join(format!("bp-codex-repair-test-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let prefix = root.join("nvm");
+    let fake_bp = root.join("blueprint");
+    let wrapper = root.join("home-bin/codex");
+    let stale_bin = prefix.join("bin/.codex-XMmcLarE");
+    let stale_pkg = prefix.join("lib/node_modules/@openai/.codex-wDb6iBIF");
+    fs::create_dir_all(stale_bin.parent().unwrap()).unwrap();
+    fs::create_dir_all(&stale_pkg).unwrap();
+    fs::create_dir_all(wrapper.parent().unwrap()).unwrap();
+    fs::write(&fake_bp, "#!/bin/sh\n").unwrap();
+    symlink(&fake_bp, &wrapper).unwrap();
+    symlink("../lib/node_modules/@openai/codex/bin/codex.js", &stale_bin).unwrap();
+
+    let host = RepairHost {
+        prefix: prefix.clone(),
+        wrapper,
+        interactive_calls: Mutex::new(Vec::new()),
+        run_calls: Mutex::new(Vec::new()),
+    };
+    let out = run_update_pc_full(&host, &host, None, &["--packages-only".into()]).unwrap();
+    assert!(out.contains("CODEX_CLI=0.180.0 -> 0.180.0 (repaired)"));
+    assert!(out.contains("CODEX_DAEMON=UNCHANGED (0.180.0)"));
+    let interactive = host.interactive_calls.lock().unwrap();
+    assert!(interactive.iter().any(|c| {
+        c == "npm install -g --force --fetch-timeout=600000 --fetch-retries=5 @openai/codex@0.180.0"
+    }));
+    let run_calls = host.run_calls.lock().unwrap();
+    assert!(run_calls.iter().any(|c| c == "npm cache verify"));
+    assert!(run_calls.iter().all(|c| !c.starts_with("npm install ")));
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn codex_update_repairs_missing_optional_native_binary_on_probe() {
+    use std::os::unix::fs::symlink;
+
+    struct BrokenBinHost {
+        prefix: PathBuf,
+        wrapper: PathBuf,
+        reinstalled: Mutex<bool>,
+    }
+
+    impl FileSystem for BrokenBinHost {
+        fn home_dir(&self) -> Option<PathBuf> {
+            None
+        }
+        fn read_to_string(&self, _: &Path) -> DomainResult<String> {
+            unreachable!()
+        }
+        fn write_string(&self, _: &Path, _: &str) -> DomainResult<()> {
+            unreachable!()
+        }
+        fn exists(&self, _: &Path) -> bool {
+            false
+        }
+    }
+
+    impl CommandRunner for BrokenBinHost {
+        fn run(&self, program: &str, args: &[&str]) -> DomainResult<ProcessOutput> {
+            let expected = self.prefix.join("bin/codex").to_string_lossy().into_owned();
+            if program == expected && args == ["app-server", "daemon", "version"] {
+                if !*self.reinstalled.lock().unwrap() {
+                    return Ok(ProcessOutput {
+                        status_code: Some(1),
+                        stdout: String::new(),
+                        stderr: "Error: Missing optional dependency @openai/codex-linux-x64. Reinstall Codex: npm install -g @openai/codex@latest".into(),
+                    });
+                }
+                return Ok(ProcessOutput {
+                    status_code: Some(0),
+                    stdout: r#"{"status":"running","cliVersion":"0.180.0","managedCodexVersion":"0.180.0","appServerVersion":"0.180.0"}"#.into(),
+                    stderr: String::new(),
+                });
+            }
+            let stdout = match (program, args) {
+                ("npm", ["prefix", "-g"]) => self.prefix.to_string_lossy().into_owned(),
+                ("which", ["codex"]) => self.wrapper.to_string_lossy().into_owned(),
+                ("npm", ["ls", ..]) => {
+                    r#"{"dependencies":{"@openai/codex":{"version":"0.180.0"}}}"#.into()
+                }
+                ("npm", ["view", ..]) => "0.180.0".into(),
+                _ => String::new(),
+            };
+            Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout,
+                stderr: String::new(),
+            })
+        }
+
+        fn run_interactive(&self, program: &str, args: &[&str]) -> DomainResult<i32> {
+            if program == "npm"
+                && args
+                    == [
+                        "install",
+                        "-g",
+                        "--force",
+                        "--fetch-timeout=600000",
+                        "--fetch-retries=5",
+                        "@openai/codex@0.180.0",
+                    ]
+            {
+                *self.reinstalled.lock().unwrap() = true;
+            }
+            Ok(0)
+        }
+    }
+
+    let root = std::env::temp_dir().join(format!("bp-codex-optdep-test-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let prefix = root.join("nvm");
+    let npm_codex = prefix.join("bin/codex");
+    let fake_bp = root.join("blueprint");
+    let wrapper = root.join("home-bin/codex");
+    fs::create_dir_all(npm_codex.parent().unwrap()).unwrap();
+    fs::create_dir_all(wrapper.parent().unwrap()).unwrap();
+    fs::write(&npm_codex, "#!/bin/sh\n").unwrap();
+    fs::write(&fake_bp, "#!/bin/sh\n").unwrap();
+    symlink(&fake_bp, &wrapper).unwrap();
+
+    let host = BrokenBinHost {
+        prefix,
+        wrapper,
+        reinstalled: Mutex::new(false),
+    };
+    let out = run_update_pc_full(&host, &host, None, &["--packages-only".into()]).unwrap();
+    assert!(*host.reinstalled.lock().unwrap());
+    assert!(out.contains("CODEX_CLI=0.180.0 -> 0.180.0 (repaired)"));
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn codex_update_still_rejects_non_wrapper_outside_global_prefix() {
+    struct OutsideHost;
+
+    impl FileSystem for OutsideHost {
+        fn home_dir(&self) -> Option<PathBuf> {
+            None
+        }
+        fn read_to_string(&self, _: &Path) -> DomainResult<String> {
+            unreachable!()
+        }
+        fn write_string(&self, _: &Path, _: &str) -> DomainResult<()> {
+            unreachable!()
+        }
+        fn exists(&self, _: &Path) -> bool {
+            false
+        }
+    }
+
+    impl CommandRunner for OutsideHost {
+        fn run(&self, program: &str, args: &[&str]) -> DomainResult<ProcessOutput> {
+            let stdout = match (program, args) {
+                ("npm", ["prefix", "-g"]) => "/nvm".into(),
+                ("which", ["codex"]) => "/usr/bin/codex".into(),
+                _ => String::new(),
+            };
+            Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout,
+                stderr: String::new(),
+            })
+        }
+
+        fn run_interactive(&self, _: &str, _: &[&str]) -> DomainResult<i32> {
+            Ok(0)
+        }
+    }
+
+    let err = run_update_pc_full(&OutsideHost, &OutsideHost, None, &["--packages-only".into()])
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("active codex is outside the global npm prefix"));
 }
