@@ -10,9 +10,13 @@ alias grep='grep --color=auto'
 PS1='\u@\h:\w\$ '
 
 # Instant one-line status header on interactive terminal open (Super+Enter)
-if [[ -t 1 && -z "${BLUEPRINT_BANNER_SHOWN:-}" && -x "$HOME/.local/bin/blueprint" ]]; then
-    export BLUEPRINT_BANNER_SHOWN=1
-    "$HOME/.local/bin/blueprint" banner 2>/dev/null || true
+if [[ -t 1 && -x "$HOME/.local/bin/blueprint" ]]; then
+    __bp_tty=$(tty 2>/dev/null || true)
+    if [[ -n "$__bp_tty" && "${BLUEPRINT_BANNER_TTY:-}" != "$__bp_tty" ]]; then
+        export BLUEPRINT_BANNER_TTY="$__bp_tty"
+        "$HOME/.local/bin/blueprint" banner 2>/dev/null || true
+    fi
+    unset __bp_tty
 fi
 
 export PATH="$HOME/bin:$PATH"
