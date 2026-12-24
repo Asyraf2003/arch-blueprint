@@ -1028,6 +1028,33 @@ fn camera_domain_parsing_and_native_opencv_kernel_have_parity() {
             blur_level: None,
         }
     );
+    for args in [
+        vec!["layar".into()],
+        vec!["layar".into(), "on".into()],
+        vec!["screen".into()],
+        vec!["screen".into(), "on".into()],
+    ] {
+        assert_eq!(
+            parse_camera_args(&args).unwrap(),
+            CameraAction::Set {
+                target: CameraTarget::Screen,
+                enabled: true,
+                blur_level: None,
+            }
+        );
+    }
+    assert_eq!(
+        parse_camera_args(&["layar".into(), "off".into()]).unwrap(),
+        CameraAction::Set {
+            target: CameraTarget::Screen,
+            enabled: false,
+            blur_level: None,
+        }
+    );
+    assert_eq!(
+        parse_camera_args(&["layar".into(), "status".into()]).unwrap(),
+        CameraAction::Status(CameraTarget::Screen)
+    );
     assert_eq!(
         parse_camera_args(&["_verify-model".into()]).unwrap(),
         CameraAction::VerifyModel
@@ -1040,6 +1067,43 @@ fn camera_domain_parsing_and_native_opencv_kernel_have_parity() {
     assert_eq!(CameraTarget::Blur.prefix(), "AI_CAMERA");
     assert_eq!(CameraTarget::Framing.prefix(), "AI_FRAMING");
     assert_eq!(CameraTarget::Eye.prefix(), "AI_EYE");
+    assert_eq!(CameraTarget::Screen.prefix(), "AI_SCREEN");
+
+    // Pure-Rust PPM P6 parser + 16:10 -> 16:9 letterbox RGB->BGR scaler contract.
+    {
+        use blueprint_adapters::native::camera::{fit_rgb24_letterbox_to_bgr24, parse_ppm_p6};
+        let mut ppm = b"P6\n4 2\n255\n".to_vec();
+        // 4x2 pure red (R=250, G=10, B=20)
+        for _ in 0..8 {
+            ppm.extend_from_slice(&[250, 10, 20]);
+        }
+        let (pw, ph, rgb) = parse_ppm_p6(&ppm).expect("valid PPM P6");
+        assert_eq!((pw, ph), (4, 2));
+        let mut dst = vec![99u8; 8 * 8 * 3];
+        fit_rgb24_letterbox_to_bgr24(rgb, pw, ph, &mut dst, 8, 8).unwrap();
+        // Top margin row (y=0) must be pure black letterbox; center row (y=4) must be BGR=(20,10,250).
+        assert_eq!(&dst[0..3], &[0, 0, 0]);
+        let mid = (4 * 8 + 4) * 3;
+        assert_eq!(&dst[mid..mid + 3], &[20, 10, 250]);
+    }
+
+    // Rolling-release-safe ZapFast custom binary resolver contract (symlink vs stock fallback).
+    {
+        use blueprint_adapters::native::maintenance::zapfast::resolve_binary;
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let tmp = std::env::temp_dir().join(format!("bp-zapfast-resolve-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        assert_eq!(resolve_binary(&tmp), std::path::PathBuf::from("/usr/bin/zapfast"));
+        let store = tmp.join(".local/lib/blueprint/zapfast");
+        std::fs::create_dir_all(&store).unwrap();
+        let bin = store.join("zapfast-0.22.2");
+        std::fs::write(&bin, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        symlink("zapfast-0.22.2", store.join("current")).unwrap();
+        assert_eq!(resolve_binary(&tmp), store.join("current"));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 
     // Copilot+C 3-stage cycle: RAW -> Blur 1 (Halus) -> Blur 2 (Brutal) -> RAW.
     assert_eq!(
@@ -2961,6 +3025,7 @@ COPILOT
   Copilot + S           → Dev stack lokal
   Copilot + V           → VPN
   Copilot + W           → Wallpaper
+  Copilot + Ctrl + C    → Bagi layar (Camera AI)
   Copilot + Ctrl + W    → Live wallpaper
 
 ALT GR
