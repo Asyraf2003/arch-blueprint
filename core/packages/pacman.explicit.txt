@@ -25,6 +25,7 @@ calf
 chatgpt-bin
 chromium
 clamav
+clang
 claude-desktop
 cliphist
 cloudflared
