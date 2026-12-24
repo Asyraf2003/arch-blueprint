@@ -17,6 +17,7 @@ XKB_DEFAULT_OPTIONS=zenbook:um3406
 # Native Wayland toolkit backends (with safe XWayland fallback where needed)
 MOZ_ENABLE_WAYLAND=1
 QT_QPA_PLATFORM=wayland;xcb
+QT_QPA_PLATFORMTHEME=xdgdesktopportal
 QT_WAYLAND_DISABLE_WINDOWDECORATION=1
 GDK_BACKEND=wayland,x11,*
 SDL_VIDEODRIVER=wayland,x11
