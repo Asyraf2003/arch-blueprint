@@ -806,3 +806,36 @@ fn hdr_native_zero_modeset_grayscale_math_matches_libwlroots() {
         unref(pq);
     }
 }
+
+#[test]
+fn kwallet_prompt_window_rules_keep_dialog_centered_and_on_top() {
+    let repo = repo_root();
+    let wl_xml = fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/rc.xml")).unwrap();
+    for id in ["*ksecretd*", "*kwalletd*"] {
+        let marker = format!(r#"<windowRule identifier="{id}">"#);
+        let start = wl_xml
+            .find(&marker)
+            .unwrap_or_else(|| panic!("missing KWallet windowRule for {id} in rc.xml"));
+        let rest = &wl_xml[start..];
+        let end = rest
+            .find("</windowRule>")
+            .expect("unclosed KWallet windowRule in rc.xml");
+        let block = &rest[..end];
+        assert!(
+            block.contains(r#"<action name="AutoPlace" policy="center" />"#),
+            "{id} windowRule must center the KWallet dialog"
+        );
+        assert!(
+            block.contains(r#"<action name="ToggleAlwaysOnTop" />"#),
+            "{id} windowRule must keep the KWallet dialog always on top"
+        );
+        assert!(
+            block.contains(r#"<action name="Raise" />"#),
+            "{id} windowRule must raise the KWallet dialog"
+        );
+        assert!(
+            !block.contains("<skipWindowSwitcher>yes</skipWindowSwitcher>"),
+            "{id} windowRule must stay reachable via Alt+Tab if focus shifts"
+        );
+    }
+}
