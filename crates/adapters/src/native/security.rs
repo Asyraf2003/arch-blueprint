@@ -421,7 +421,15 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
     }
 
     fn launch_protected_app(&self, app: ProtectedApp) -> DomainResult<i32> {
-        let cmd: Vec<String> = app.command().iter().map(|s| (*s).to_string()).collect();
+        let mut cmd: Vec<String> = app.command().iter().map(|s| (*s).to_string()).collect();
+        if app == ProtectedApp::ZapFast {
+            if let Some(home) = env::var_os("HOME").map(PathBuf::from) {
+                let resolved = super::maintenance::zapfast::resolve_binary(&home);
+                if let Some(first) = cmd.first_mut() {
+                    *first = resolved.to_string_lossy().into_owned();
+                }
+            }
+        }
         if app == ProtectedApp::ChatGpt {
             let (profiled_cmd, extra_env) = super::ai_profiles::apply_active_desktop_profile(
                 blueprint_domain::ai_profiles::ManagedAiTool::Gpt,
