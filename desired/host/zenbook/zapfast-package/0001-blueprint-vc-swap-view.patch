@@ -1,0 +1,255 @@
+diff --git a/src/ui/call.rs b/src/ui/call.rs
+index 1dee06d..37af7c3 100644
+--- a/src/ui/call.rs
++++ b/src/ui/call.rs
+@@ -55,8 +55,12 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
+         .fixed_pos(screen.min)
+         .show(ctx, |ui| {
+             ui.set_min_size(screen.size());
+-            // A peer's picture is letterboxed in black, as any video is.
+-            let backdrop = if call.video && call.remote_video && app.call_remote_frame.is_some() {
++            // A peer's picture (or swapped self camera) is letterboxed in black.
++            let swapped = call_view_swapped(ui.ctx(), &call);
++            let has_main_video = call.video
++                && ((call.remote_video && app.call_remote_frame.is_some())
++                    || (swapped && call.camera_on && app.call_local_frame.is_some()));
++            let backdrop = if has_main_video {
+                 Color32::BLACK
+             } else {
+                 palette.window
+@@ -159,6 +163,26 @@ pub fn strip(app: &mut App, ui: &mut egui::Ui) {
+         });
+ }
+ 
++/// Tracks whether the user swapped main vs corner video in a 1:1 video call.
++fn call_swap_id() -> egui::Id {
++    egui::Id::new(SURFACE).with("blueprint-swap-view")
++}
++
++fn call_view_swapped(ctx: &egui::Context, call: &CallUpdate) -> bool {
++    if !call.phase.is_live() || !call.video {
++        ctx.data_mut(|d| d.remove::<bool>(call_swap_id()));
++        return false;
++    }
++    ctx.data(|d| d.get_temp::<bool>(call_swap_id()).unwrap_or(false))
++}
++
++fn toggle_call_view_swapped(ctx: &egui::Context) {
++    ctx.data_mut(|d| {
++        let cur = d.get_temp::<bool>(call_swap_id()).unwrap_or(false);
++        d.insert_temp(call_swap_id(), !cur);
++    });
++}
++
+ /// A call that is up, coming up, or just over.
+ fn live(
+     ui: &mut egui::Ui,
+@@ -171,12 +195,33 @@ fn live(
+ ) {
+     let locale = app.locale;
+     let screen = area.expand(PADDING);
+-    // The peer's picture fills the window when there is one, and everything
+-    // else is drawn over it.
+     let remote = (call.video && call.remote_video)
+         .then(|| app.call_remote_frame.clone())
+         .flatten();
+-    if let Some(image) = &remote {
++    let local = (call.video && call.camera_on)
++        .then(|| app.call_local_frame.clone())
++        .flatten();
++    let can_swap = remote.is_some() && local.is_some();
++    let swapped = can_swap && call_view_swapped(ui.ctx(), call);
++
++    let main_is_local = swapped && local.is_some();
++    let has_main_picture = if main_is_local {
++        if let Some(image) = &local {
++            let at = fit_inside(screen, image_size(image));
++            let texture = call_texture(
++                ui,
++                &mut app.call_local_texture,
++                "zapfast-call-local",
++                image,
++            );
++            egui::Image::new((texture, at.size()))
++                .uv(mirrored(WHOLE_PICTURE))
++                .paint_at(ui, at);
++            true
++        } else {
++            false
++        }
++    } else if let Some(image) = &remote {
+         let at = fit_inside(screen, image_size(image));
+         let texture = call_texture(
+             ui,
+@@ -185,10 +230,38 @@ fn live(
+             image,
+         );
+         egui::Image::new((texture, at.size())).paint_at(ui, at);
++        true
++    } else {
++        false
++    };
++
++    // Corner PiP: local camera by default, or remote peer when swapped; clicking swaps views.
++    if main_is_local {
++        if let Some(image) = &remote {
++            corner_pip_preview(
++                ui,
++                &mut app.call_remote_texture,
++                "zapfast-call-remote",
++                image,
++                false,
++                true,
++                palette,
++                area,
++            );
++        }
++    } else if let Some(image) = &local {
++        corner_pip_preview(
++            ui,
++            &mut app.call_local_texture,
++            "zapfast-call-local",
++            image,
++            true,
++            can_swap,
++            palette,
++            area,
++        );
+     }
+-    // Our own camera sits in the top corner at its own shape.
+-    own_preview(ui, app, call, palette, area);
+-    if remote.is_none() {
++    if !has_main_picture {
+         ui.vertical_centered(|ui| {
+             ui.add_space(area.height() * 0.16);
+             let size = (area.height() * 0.26).clamp(96.0, 168.0);
+@@ -271,7 +344,7 @@ fn live(
+         });
+     }
+ 
+-    corner_buttons(ui, app, call, area, remote.is_some());
++    corner_buttons(ui, app, call, area, has_main_picture, can_swap);
+ 
+     bottom_row(ui, area, CONTROL, |ui| controls(ui, app, call, palette));
+ }
+@@ -284,6 +357,7 @@ fn corner_buttons(
+     call: &CallUpdate,
+     area: Rect,
+     over_picture: bool,
++    can_swap: bool,
+ ) {
+     let locale = app.locale;
+     let palette = app.palette;
+@@ -318,35 +392,88 @@ fn corner_buttons(
+                 if theme::icon_button(ui, icon, 18.0, corner_tint, corner_hover, &tip).clicked() {
+                     app.actions.push(Action::ToggleCallFullscreen);
+                 }
++                if can_swap
++                    && theme::icon_button(
++                        ui,
++                        Icon::Refresh,
++                        18.0,
++                        corner_tint,
++                        corner_hover,
++                        "Swap video view",
++                    )
++                    .clicked()
++                {
++                    toggle_call_view_swapped(ui.ctx());
++                }
+             });
+         });
+     });
+ }
+ 
+-/// Our own camera, in the top corner at its own shape and mirrored.
++/// Corner PiP video preview; clicking it swaps the main and corner video feeds when both exist.
++#[allow(clippy::too_many_arguments)]
++fn corner_pip_preview(
++    ui: &mut egui::Ui,
++    kept: &mut Option<crate::app::CallTexture>,
++    texture_name: &str,
++    image: &std::sync::Arc<egui::ColorImage>,
++    mirror: bool,
++    clickable: bool,
++    palette: &Palette,
++    area: Rect,
++) {
++    let bounds = vec2(area.width(), area.height()) * PREVIEW_SHARE;
++    let size = fit_inside(Rect::from_min_size(area.min, bounds), image_size(image)).size();
++    let at = Rect::from_min_size(egui::pos2(area.right() - size.x, area.top() + 48.0), size);
++    let texture = call_texture(ui, kept, texture_name, image);
++    let mut widget = egui::Image::new((texture, size)).corner_radius(CornerRadius::same(12));
++    if mirror {
++        widget = widget.uv(mirrored(WHOLE_PICTURE));
++    }
++    widget.paint_at(ui, at);
++    let mut border_color = palette.outline;
++    let mut border_width = 1.0;
++    if clickable {
++        let resp = ui
++            .interact(
++                at,
++                egui::Id::new(SURFACE).with("blueprint-pip-swap"),
++                egui::Sense::click(),
++            )
++            .on_hover_cursor(egui::CursorIcon::PointingHand)
++            .on_hover_text("Swap video view");
++        if resp.hovered() {
++            border_color = palette.accent;
++            border_width = 2.0;
++        }
++        if resp.clicked() {
++            toggle_call_view_swapped(ui.ctx());
++        }
++    }
++    ui.painter().rect_stroke(
++        at,
++        CornerRadius::same(12),
++        egui::Stroke::new(border_width, border_color),
++        egui::StrokeKind::Outside,
++    );
++}
++
++/// Our own camera, in the top corner at its own shape and mirrored (used by group calls).
++#[allow(dead_code)]
+ fn own_preview(ui: &mut egui::Ui, app: &mut App, call: &CallUpdate, palette: &Palette, area: Rect) {
+     if call.video
+         && call.camera_on
+         && let Some(image) = app.call_local_frame.clone()
+     {
+-        let bounds = vec2(area.width(), area.height()) * PREVIEW_SHARE;
+-        let size = fit_inside(Rect::from_min_size(area.min, bounds), image_size(&image)).size();
+-        let at = Rect::from_min_size(egui::pos2(area.right() - size.x, area.top() + 48.0), size);
+-        let texture = call_texture(
++        corner_pip_preview(
+             ui,
+             &mut app.call_local_texture,
+             "zapfast-call-local",
+             &image,
+-        );
+-        egui::Image::new((texture, size))
+-            .uv(mirrored(WHOLE_PICTURE))
+-            .corner_radius(CornerRadius::same(12))
+-            .paint_at(ui, at);
+-        ui.painter().rect_stroke(
+-            at,
+-            CornerRadius::same(12),
+-            egui::Stroke::new(1.0, palette.outline),
+-            egui::StrokeKind::Outside,
++            true,
++            false,
++            palette,
++            area,
+         );
+     }
+ }
+@@ -956,7 +1083,7 @@ fn group_live(
+             );
+         });
+     });
+-    corner_buttons(ui, app, call, area, false);
++    corner_buttons(ui, app, call, area, false, false);
+ 
+     let controls_row = bottom_row(ui, area, CONTROL, |ui| controls(ui, app, call, palette));
+     let mut bottom = controls_row.top() - 20.0;
