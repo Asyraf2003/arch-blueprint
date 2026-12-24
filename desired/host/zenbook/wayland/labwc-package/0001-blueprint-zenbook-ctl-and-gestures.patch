@@ -86,7 +86,7 @@ diff -ruN '--exclude=build' a/include/view.h b/include/view.h
 diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 --- a/src/blueprint-ctl.c	1970-01-01 07:00:00.000000000 +0700
 +++ b/src/blueprint-ctl.c	2026-12-21 19:30:06.991915584 +0700
-@@ -0,0 +1,2427 @@
+@@ -0,0 +1,2437 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Arch Blueprint Zenbook compositor control adapter for Labwc 0.20.
@@ -1668,8 +1668,18 @@ diff -ruN '--exclude=build' a/src/blueprint-ctl.c b/src/blueprint-ctl.c
 +	bool has_parent = view->impl && view->impl->get_parent
 +		&& view->impl->get_parent(view) != NULL;
 +	if (!has_parent && view_has_same_pid_sibling(view)) {
++		/*
++		 * Reject toolkit sentinel "unbounded" max sizes such as Qt6's
++		 * QWIDGETSIZE_MAX (16777215 / 16777197) or X11 SHRT_MAX (32767)
++		 * so main windows (e.g. Telegram Desktop) are never falsely
++		 * promoted to omnipresent AlwaysOnTop when a call/dialog opens.
++		 */
++		static const int32_t PIP_MAX_BOUND_W = 1400;
++		static const int32_t PIP_MAX_BOUND_H = 1000;
 +		struct view_size_hints hints = view_get_size_hints(view);
 +		bool bounded_resizable = hints.max_width > 0 && hints.max_height > 0
++			&& hints.max_width <= PIP_MAX_BOUND_W
++			&& hints.max_height <= PIP_MAX_BOUND_H
 +			&& hints.max_width > hints.min_width
 +			&& hints.max_height > hints.min_height;
 +		if (bounded_resizable) {
@@ -3717,12 +3727,15 @@ diff -ruN '--exclude=build' a/src/xdg.c b/src/xdg.c
  	};
  }
  
-@@ -360,6 +363,12 @@
+@@ -360,6 +363,15 @@
  			toplevel->scheduled.height = view->current.height;
  		}
  	}
 +	if (view->mapped && !view->pip_promoted
-+			&& (toplevel->current.max_width > 0 || toplevel->current.max_height > 0)) {
++			&& toplevel->current.max_width > 0
++			&& toplevel->current.max_width <= 1400
++			&& toplevel->current.max_height > 0
++			&& toplevel->current.max_height <= 1000) {
 +		blueprint_ctl_maybe_promote_pip(view);
 +	}
 +	blueprint_ctl_on_hidden_view_commit(view);
