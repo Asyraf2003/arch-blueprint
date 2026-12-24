@@ -519,6 +519,19 @@
       <action name="AutoPlace" policy="center" />
       <action name="ToggleAlwaysOnTop" />
     </windowRule>
+    <!-- KWallet / KSecretD unlock prompts: centered, framed, always on top above launching AI/WA apps -->
+    <windowRule identifier="*ksecretd*">
+      <action name="SetDecorations" decorations="border" forceSSD="yes" />
+      <action name="AutoPlace" policy="center" />
+      <action name="ToggleAlwaysOnTop" />
+      <action name="Raise" />
+    </windowRule>
+    <windowRule identifier="*kwalletd*">
+      <action name="SetDecorations" decorations="border" forceSSD="yes" />
+      <action name="AutoPlace" policy="center" />
+      <action name="ToggleAlwaysOnTop" />
+      <action name="Raise" />
+    </windowRule>
     <windowRule identifier="org.gnome.NetworkDisplays">
       <action name="SetDecorations" decorations="border" forceSSD="yes" />
       <action name="ResizeTo" width="360" height="300" />
