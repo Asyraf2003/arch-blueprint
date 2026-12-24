@@ -1009,6 +1009,14 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             self.notify("Kamera AI", Some(summary));
             return Ok(out);
         }
+        if first == "kamera-layar" {
+            let out = super::camera::toggle_screen_shortcut().inspect_err(|_| {
+                self.notify("Bagi layar gagal", Some("Cek ~/.os-logs/today.log"));
+            })?;
+            let summary = out.lines().next().unwrap_or("Bagi layar");
+            self.notify("Kamera AI", Some(summary));
+            return Ok(out);
+        }
         if first == "dikte" {
             return match super::captions::run_captions(&["dikte".into(), "toggle".into()]) {
                 Ok(out) => Ok(out),
@@ -1328,7 +1336,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         let sub = args.first().map(String::as_str).unwrap_or("status");
         match sub {
             "-h" | "--help" | "help" => Ok(concat!(
-                "ai [status | auto | profile | launcher | mic|speaker|audio [on|off|auto|status] | kamera [on [1|2]|1|2|off] | bingkai|mata [on|off] | dikte]\n",
+                "ai [status | auto | profile | launcher | mic|speaker|audio [on|off|auto|status] | kamera [on [1|2]|1|2|off|layar] | bingkai|mata [on|off] | dikte]\n",
                 "Kontrol terpadu AI Zenbook (100% Rust):\n\n",
                 "AKUN & APLIKASI AI:\n",
                 "  <app> -user                                      Pilih akun & workspace (codex, claude, agy, qwen, gpt, chatgpt, claude-desktop, antigravity, traycer)\n",
@@ -1340,7 +1348,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 "  ai speaker [on|off|auto]                         ANC suara lawan bicara (manual)\n",
                 "  ai audio [on|off|auto]                           Gabungan ANC mic + suara lawan\n",
                 "  ai auto                                          Reset semua override audio ke otomatis\n",
-                "  ai kamera [on [1|2]|1|2|off]                     Blur latar Camera AI (1=halus, 2=brutal, bawaan RAW)\n",
+                "  ai kamera [on [1|2]|1|2|off|layar]               Blur latar & bagi layar Camera AI (1=halus, 2=brutal, layar=share screen)\n",
                 "  ai bingkai [on|off] / ai mata [on|off]           Auto-framing & Eye contact CPU\n",
                 "  ai dikte [toggle|off|on|verify]                  Dikte suara AI (Copilot+D, Whisper Large v3 Turbo)\n",
                 "Monitor real-time: media watch | media status.\n",
