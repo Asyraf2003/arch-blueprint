@@ -110,7 +110,12 @@ fn labwc_rc_xml_defines_clean_wayland_shortcuts_in_helpme() {
         .iter()
         .filter(|e| e.group == ShortcutGroup::Copilot)
         .count();
-    assert_eq!(copilot_count, 16); // standalone Copilot + 14 letter chords + Copilot + Ctrl + W
+    assert_eq!(copilot_count, 17); // standalone Copilot + 14 letter chords + Copilot + Ctrl + C + Copilot + Ctrl + W
+    assert!(wl_entries.iter().any(|e| {
+        e.group == ShortcutGroup::Copilot
+            && e.key == "Copilot + Ctrl + C"
+            && e.label == "Bagi layar (Camera AI)"
+    }));
     assert!(wl_entries.iter().any(|e| {
         e.group == ShortcutGroup::Copilot
             && e.key == "Copilot + D"
@@ -443,7 +448,12 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
         repo.join("desired/host/zenbook/wayland/labwc-package/PKGBUILD"),
     )
     .unwrap();
-    assert!(pkgbuild.contains("pkgrel=15"));
+    assert!(pkgbuild.contains("pkgrel=16"));
+    let zapfast_patch = fs::read_to_string(
+        repo.join("desired/host/zenbook/zapfast-package/0001-blueprint-vc-swap-view.patch"),
+    )
+    .unwrap();
+    assert!(zapfast_patch.contains("toggle_call_view_swapped"));
     let patch_sha = blueprint_adapters::native::posix::sha256_hex(patch.as_bytes());
     assert!(
         pkgbuild.contains(&patch_sha),
@@ -576,6 +586,8 @@ fn floating_pip_rules_and_selective_parent_frame_pacing_contracts() {
     for sym in [
         "blueprint_ctl_maybe_promote_pip",
         "view_has_floating_pip_dna",
+        "PIP_MAX_BOUND_W",
+        "PIP_MAX_BOUND_H",
         "view_has_same_pid_sibling",
         "view_matches_sibling_browser_tab_prefix",
         "is_regular_browser_tab_title",
@@ -590,6 +602,20 @@ fn floating_pip_rules_and_selective_parent_frame_pacing_contracts() {
             "missing floating PiP symbol `{sym}` in labwc-blueprint patch"
         );
     }
+
+    // Qt6 applications (e.g. Telegram Desktop) must route native file pickers through xdg-desktop-portal.
+    let env_conf =
+        fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/environment")).unwrap();
+    assert!(
+        env_conf.contains("QT_QPA_PLATFORMTHEME=xdgdesktopportal"),
+        "labwc/environment must set QT_QPA_PLATFORMTHEME=xdgdesktopportal"
+    );
+    let autostart =
+        fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/autostart")).unwrap();
+    assert!(
+        autostart.contains("QT_QPA_PLATFORMTHEME"),
+        "labwc/autostart must propagate QT_QPA_PLATFORMTHEME to systemd/D-Bus"
+    );
 
     // Keep browser flags focused: do not generalize global occlusion suppression across all windows.
     for flag_file in ["brave-flags.conf", "chromium-flags.conf"] {

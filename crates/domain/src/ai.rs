@@ -310,6 +310,7 @@ pub fn resolve_drun_command(argv: &[String]) -> DomainResult<LifecycleTarget> {
 pub fn shortcut_label(feature: &str) -> Option<&'static str> {
     match feature {
         "kamera" => Some("Kamera AI"),
+        "kamera-layar" => Some("Bagi layar (Camera AI)"),
         "dikte" => Some("Dikte suara AI"),
         "audio" | "tuning" => Some("Audio AI (spatial & tuning)"),
         "mic" => Some("Mic AI"),
@@ -583,8 +584,9 @@ Pilih aplikasi AI desktop (Claude, Antigravity, GPT, Traycer, AI Local) dengan p
 Peluncuran memakai profil aktif tiap aplikasi. Ganti akun: `<app> -user` atau `ai help`.\n";
 
 pub const SHORTCUT_HELP: &str = "\
-zenbook-shortcut {kamera|dikte|audio|mic|tuning|wallpaper|live-wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc|media-prev|media-play-pause|media-next}
+zenbook-shortcut {kamera|kamera-layar|dikte|audio|mic|tuning|wallpaper|live-wallpaper|bluetooth|baca|hp|hotspot|server|malam|kbd|fokus|sync|vpn|pc|media-prev|media-play-pause|media-next}
 Kamera AI (Copilot+C): siklus Blur RAW -> 1 (Halus) -> 2 (Brutal) -> RAW.
+Bagi layar Camera AI (Copilot+Ctrl+C): toggle kirim layar Wayland ke input Camera AI (ZapFast/Telegram/Meet).
 Dikte suara AI (Copilot+D): mulai ucapan ke form aktif (Enter / Copilot+D / klik mic / 5 detik hening langsung proses).
 Audio AI (Copilot+A): toggle Spatial & AI tuning ON/OFF. Mic AI ANC: F10.
 Wallpaper (Copilot+W): statis. Live Wallpaper (Copilot+Ctrl+W): video dari ~/bin/.wp/live.
@@ -859,10 +861,11 @@ pub const CAMERA_EYE_MODEL_SHA: &str =
 pub const CAMERA_HELP: &str = "\
 ai kamera on [1|2]  blur latar CPU: 1=halus (bawaan on), 2=brutal (alias: ai kamera 1|2)
 ai kamera off       gambar normal RAW di input Camera AI yang sama
+ai kamera layar [on|off|status]  bagi layar Wayland lewat input Camera AI (hot-switch saat VC; Copilot+Ctrl+C)
 Bawaan RAW (efek AI OFF) saat startx; Copilot+C siklus RAW -> Blur 1 -> Blur 2 -> RAW.
 ai mata on/off : koreksi arah mata CPU; bawaan OFF, bukan NPU
 ai bingkai on/off : ikuti wajah dengan crop/pan CPU; bawaan OFF
-Saat RAW/idle, model ML tidak dimuat di RAM. Contoh: ai kamera 1; ai kamera 2; ai kamera off\n";
+Saat RAW/idle, model ML tidak dimuat di RAM. Contoh: ai kamera 1; ai kamera 2; ai kamera layar; ai kamera off\n";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CameraBlurLevel {
@@ -899,6 +902,7 @@ pub enum CameraTarget {
     Blur,
     Framing,
     Eye,
+    Screen,
 }
 
 impl CameraTarget {
@@ -907,6 +911,7 @@ impl CameraTarget {
             Self::Blur => "AI_CAMERA",
             Self::Framing => "AI_FRAMING",
             Self::Eye => "AI_EYE",
+            Self::Screen => "AI_SCREEN",
         }
     }
 }
@@ -984,6 +989,17 @@ pub fn parse_camera_args(args: &[String]) -> DomainResult<CameraAction> {
             enabled: false,
             blur_level: None,
         }),
+        ["layar"] | ["layar", "on"] | ["screen"] | ["screen", "on"] => Ok(CameraAction::Set {
+            target: CameraTarget::Screen,
+            enabled: true,
+            blur_level: None,
+        }),
+        ["layar", "off"] | ["screen", "off"] => Ok(CameraAction::Set {
+            target: CameraTarget::Screen,
+            enabled: false,
+            blur_level: None,
+        }),
+        ["layar", "status"] | ["screen", "status"] => Ok(CameraAction::Status(CameraTarget::Screen)),
         _ => Err(DomainError::InvalidArgument(CAMERA_HELP.to_string())),
     }
 }

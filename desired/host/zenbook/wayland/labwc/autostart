@@ -3,8 +3,8 @@
 # Mirrors Openbox autostart behavior without X11-only daemons (no Picom, Touchegg, xmodmap).
 
 # 1. Propagate Wayland & XWayland environment to D-Bus and systemd --user
-dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XAUTHORITY >/dev/null 2>&1 || true
-systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XAUTHORITY >/dev/null 2>&1 || true
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XAUTHORITY QT_QPA_PLATFORMTHEME >/dev/null 2>&1 || true
+systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XAUTHORITY QT_QPA_PLATFORMTHEME >/dev/null 2>&1 || true
 
 # 2. Restart XDG portals cleanly so wlr ScreenCast/Screenshot attach to this WAYLAND_DISPLAY
 systemctl --user restart xdg-desktop-portal-wlr.service xdg-desktop-portal.service >/dev/null 2>&1 &

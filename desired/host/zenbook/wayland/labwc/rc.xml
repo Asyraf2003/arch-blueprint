@@ -344,6 +344,9 @@
     <keybind key="W-S-Mod3-c">
       <action name="Execute"><command>~/bin/zenbook-shortcut kamera</command></action>
     </keybind>
+    <keybind key="W-S-C-Mod3-c">
+      <action name="Execute"><command>~/bin/zenbook-shortcut kamera-layar</command></action>
+    </keybind>
     <keybind key="W-S-Mod3-d">
       <action name="Execute"><command>~/bin/zenbook-shortcut dikte</command></action>
     </keybind>
