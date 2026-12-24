@@ -1404,6 +1404,291 @@ impl Drop for LatestCapture {
     }
 }
 
+/// Parses a binary PPM (`P6`) buffer produced by `grim -t ppm -` into `(width, height, rgb24_bytes)`.
+pub fn parse_ppm_p6(raw: &[u8]) -> Option<(usize, usize, &[u8])> {
+    if raw.len() < 11 || !raw.starts_with(b"P6") {
+        return None;
+    }
+    let mut i = 2usize;
+    let mut nums = [0usize; 3];
+    let mut found = 0usize;
+    while found < 3 && i < raw.len() {
+        while i < raw.len() && raw[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i < raw.len() && raw[i] == b'#' {
+            while i < raw.len() && raw[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        let start = i;
+        while i < raw.len() && raw[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i == start {
+            return None;
+        }
+        nums[found] = std::str::from_utf8(&raw[start..i]).ok()?.parse().ok()?;
+        found += 1;
+    }
+    if found != 3 || nums[0] == 0 || nums[1] == 0 || nums[2] != 255 || i >= raw.len() {
+        return None;
+    }
+    // Exactly one whitespace byte separates maxval from binary pixel payload.
+    if !raw[i].is_ascii_whitespace() {
+        return None;
+    }
+    i += 1;
+    let expected = nums[0].checked_mul(nums[1])?.checked_mul(3)?;
+    let payload = raw.get(i..i.checked_add(expected)?)?;
+    Some((nums[0], nums[1], payload))
+}
+
+/// Scales an `RGB24` frame into `dst_bgr` (`dst_w x dst_h` `BGR24`) preserving aspect ratio
+/// with pure-black letterboxing/pillarboxing and fast fixed-point bilinear interpolation.
+pub fn fit_rgb24_letterbox_to_bgr24(
+    src_rgb: &[u8],
+    src_w: usize,
+    src_h: usize,
+    dst_bgr: &mut [u8],
+    dst_w: usize,
+    dst_h: usize,
+) -> DomainResult<()> {
+    if src_w == 0
+        || src_h == 0
+        || dst_w == 0
+        || dst_h == 0
+        || src_rgb.len() != src_w * src_h * 3
+        || dst_bgr.len() != dst_w * dst_h * 3
+    {
+        return Err(DomainError::InvalidArgument(
+            "dimensi frame layar tidak cocok.".into(),
+        ));
+    }
+    dst_bgr.fill(0);
+
+    let (fit_w, fit_h) = if src_w * dst_h >= dst_w * src_h {
+        let fw = dst_w;
+        let fh = ((src_h * dst_w + src_w / 2) / src_w).clamp(1, dst_h);
+        (fw, fh)
+    } else {
+        let fh = dst_h;
+        let fw = ((src_w * dst_h + src_h / 2) / src_h).clamp(1, dst_w);
+        (fw, fh)
+    };
+    let off_x = (dst_w - fit_w) / 2;
+    let off_y = (dst_h - fit_h) / 2;
+
+    // Precompute horizontal bilinear source indices and 8-bit fractional weights.
+    let mut x_map: Vec<(usize, usize, u32)> = Vec::with_capacity(fit_w);
+    let max_sx = src_w - 1;
+    for dx in 0..fit_w {
+        let num = if fit_w > 1 {
+            (dx as u64) * ((max_sx as u64) << 8) / ((fit_w - 1) as u64)
+        } else {
+            0
+        };
+        let x0 = ((num >> 8) as usize).min(max_sx);
+        let x1 = (x0 + 1).min(max_sx);
+        let wx = (num & 0xFF) as u32;
+        x_map.push((x0 * 3, x1 * 3, wx));
+    }
+
+    let src_stride = src_w * 3;
+    let dst_stride = dst_w * 3;
+    let max_sy = src_h - 1;
+
+    for dy in 0..fit_h {
+        let num = if fit_h > 1 {
+            (dy as u64) * ((max_sy as u64) << 8) / ((fit_h - 1) as u64)
+        } else {
+            0
+        };
+        let y0 = ((num >> 8) as usize).min(max_sy);
+        let y1 = (y0 + 1).min(max_sy);
+        let wy = (num & 0xFF) as u32;
+        let inv_wy = 256 - wy;
+
+        let row0 = &src_rgb[y0 * src_stride..(y0 + 1) * src_stride];
+        let row1 = &src_rgb[y1 * src_stride..(y1 + 1) * src_stride];
+        let dst_row = &mut dst_bgr[(off_y + dy) * dst_stride..(off_y + dy + 1) * dst_stride];
+
+        for (dx, &(x0, x1, wx)) in x_map.iter().enumerate() {
+            let inv_wx = 256 - wx;
+            let w00 = inv_wx * inv_wy;
+            let w10 = wx * inv_wy;
+            let w01 = inv_wx * wy;
+            let w11 = wx * wy;
+
+            let r = ((row0[x0] as u32) * w00
+                + (row0[x1] as u32) * w10
+                + (row1[x0] as u32) * w01
+                + (row1[x1] as u32) * w11
+                + 32768)
+                >> 16;
+            let g = ((row0[x0 + 1] as u32) * w00
+                + (row0[x1 + 1] as u32) * w10
+                + (row1[x0 + 1] as u32) * w01
+                + (row1[x1 + 1] as u32) * w11
+                + 32768)
+                >> 16;
+            let b = ((row0[x0 + 2] as u32) * w00
+                + (row0[x1 + 2] as u32) * w10
+                + (row1[x0 + 2] as u32) * w01
+                + (row1[x1 + 2] as u32) * w11
+                + 32768)
+                >> 16;
+
+            let out_i = (off_x + dx) * 3;
+            dst_row[out_i] = b as u8;
+            dst_row[out_i + 1] = g as u8;
+            dst_row[out_i + 2] = r as u8;
+        }
+    }
+    Ok(())
+}
+
+struct ScreenCapture {
+    halt: Arc<AtomicBool>,
+    slot: Arc<(Mutex<LatestSlot>, Condvar)>,
+    reader: Option<thread::JoinHandle<()>>,
+}
+
+impl ScreenCapture {
+    fn start() -> DomainResult<Self> {
+        if !Path::new("/usr/bin/grim").is_file() {
+            return Err(DomainError::Unsupported(
+                "grim tidak ditemukan; tidak bisa berbagi layar ke Camera AI.".into(),
+            ));
+        }
+        let halt = Arc::new(AtomicBool::new(false));
+        let slot = Arc::new((
+            Mutex::new(LatestSlot {
+                latest: None,
+                error: None,
+                dropped: 0,
+            }),
+            Condvar::new(),
+        ));
+        let h_clone = halt.clone();
+        let s_clone = slot.clone();
+        let reader = thread::spawn(move || {
+            let target_period = Duration::from_millis(50); // ~20 FPS crisp screen share
+            let mut consecutive_failures = 0u32;
+            while !h_clone.load(Ordering::SeqCst) {
+                let tick = Instant::now();
+                let output = Command::new("/usr/bin/grim")
+                    .args(["-t", "ppm", "-"])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::piped())
+                    .output();
+                if h_clone.load(Ordering::SeqCst) {
+                    break;
+                }
+                match output {
+                    Ok(out) if out.status.success() => {
+                        if let Some((w, h, rgb)) = parse_ppm_p6(&out.stdout) {
+                            let mut bgr = vec![0u8; CAMERA_WIDTH * CAMERA_HEIGHT * 3];
+                            if fit_rgb24_letterbox_to_bgr24(
+                                rgb,
+                                w,
+                                h,
+                                &mut bgr,
+                                CAMERA_WIDTH,
+                                CAMERA_HEIGHT,
+                            )
+                            .is_ok()
+                            {
+                                consecutive_failures = 0;
+                                let (lock, cv) = &*s_clone;
+                                if let Ok(mut g) = lock.lock() {
+                                    if g.latest.is_some() {
+                                        g.dropped += 1;
+                                    }
+                                    g.latest = Some((bgr, Instant::now()));
+                                }
+                                cv.notify_all();
+                            }
+                        } else {
+                            consecutive_failures += 1;
+                        }
+                    }
+                    Ok(out) => {
+                        consecutive_failures += 1;
+                        if consecutive_failures >= 10 {
+                            let err_msg = String::from_utf8_lossy(&out.stderr).trim().to_string();
+                            let (lock, cv) = &*s_clone;
+                            if let Ok(mut g) = lock.lock() {
+                                g.error = Some(if err_msg.is_empty() {
+                                    "grim gagal menangkap layar Wayland.".into()
+                                } else {
+                                    format!("grim gagal menangkap layar: {err_msg}")
+                                });
+                            }
+                            cv.notify_all();
+                            return;
+                        }
+                    }
+                    Err(e) => {
+                        let (lock, cv) = &*s_clone;
+                        if let Ok(mut g) = lock.lock() {
+                            g.error = Some(format!("spawn grim gagal: {e}"));
+                        }
+                        cv.notify_all();
+                        return;
+                    }
+                }
+                if let Some(rem) = target_period.checked_sub(tick.elapsed()) {
+                    let sleep_step = Duration::from_millis(10);
+                    let mut left = rem;
+                    while !left.is_zero() && !h_clone.load(Ordering::SeqCst) {
+                        let d = left.min(sleep_step);
+                        thread::sleep(d);
+                        left = left.saturating_sub(d);
+                    }
+                }
+            }
+        });
+        Ok(Self {
+            halt,
+            slot,
+            reader: Some(reader),
+        })
+    }
+
+    fn next_frame(&self) -> DomainResult<Option<(Vec<u8>, Instant, u64)>> {
+        let (lock, cv) = &*self.slot;
+        let Ok(guard) = lock.lock() else {
+            return Ok(None);
+        };
+        let (mut guard, _) = cv
+            .wait_timeout_while(guard, Duration::from_millis(50), |s| {
+                s.latest.is_none() && s.error.is_none()
+            })
+            .unwrap_or_else(|e| e.into_inner());
+        if let Some(ref err) = guard.error {
+            return Err(DomainError::Unsupported(err.clone()));
+        }
+        let dropped = guard.dropped;
+        Ok(guard.latest.take().map(|(f, ts)| (f, ts, dropped)))
+    }
+
+    fn close(&mut self) {
+        self.halt.store(true, Ordering::SeqCst);
+        if let Some(reader) = self.reader.take() {
+            let _ = reader.join();
+        }
+    }
+}
+
+impl Drop for ScreenCapture {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
 struct CameraOwnerState {
     token: String,
     session: String,
@@ -1418,6 +1703,7 @@ struct CameraOwnerState {
     blur_level: CameraBlurLevel,
     framing: bool,
     eye: bool,
+    screen: bool,
     tracking: String,
     eye_state: String,
     client: String,
@@ -1442,6 +1728,7 @@ impl CameraOwnerState {
             format!("\"blur_level\":{}", self.blur_level.as_u8()),
             format!("\"framing\":{}", self.framing),
             format!("\"eye\":{}", self.eye),
+            format!("\"screen\":{}", self.screen),
             format!("\"tracking\":{}", escape_json_string(&self.tracking)),
             format!("\"eye_state\":{}", escape_json_string(&self.eye_state)),
             format!("\"client\":{}", escape_json_string(&self.client)),
@@ -1513,6 +1800,7 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
         blur_level: CameraBlurLevel::Soft,
         framing: false,
         eye: false,
+        screen: false,
         tracking: "IDLE".into(),
         eye_state: "OFF".into(),
         client: "-".into(),
@@ -1534,6 +1822,7 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
     let mut yuv_buf = vec![0u8; CAMERA_WIDTH * CAMERA_HEIGHT * 3 / 2];
     let mut output: Option<V4l2Output> = None;
     let mut capture: Option<LatestCapture> = None;
+    let mut screen_cap: Option<ScreenCapture> = None;
     let mut blur: Option<BlurKernel> = None;
     let mut framing: Option<FramingKernel> = None;
     let mut eye: Option<EyeKernel> = None;
@@ -1559,6 +1848,7 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
             .unwrap_or(CameraBlurLevel::Soft);
         owner.framing = init_req.get("framing").and_then(JsonVal::as_bool).unwrap_or(false);
         owner.eye = init_req.get("eye").and_then(JsonVal::as_bool).unwrap_or(false);
+        owner.screen = init_req.get("screen").and_then(JsonVal::as_bool).unwrap_or(false);
         owner.applied = init_req
             .get("sequence")
             .and_then(JsonVal::as_str)
@@ -1594,6 +1884,7 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
                 .unwrap_or(CameraBlurLevel::Soft);
             let req_fr = req.get("framing").and_then(JsonVal::as_bool).unwrap_or(false);
             let req_eye = req.get("eye").and_then(JsonVal::as_bool).unwrap_or(false);
+            let req_screen = req.get("screen").and_then(JsonVal::as_bool).unwrap_or(false);
             let req_seq = req
                 .get("sequence")
                 .and_then(JsonVal::as_str)
@@ -1604,22 +1895,31 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
                 || req_level != owner.blur_level
                 || req_fr != owner.framing
                 || req_eye != owner.eye
+                || req_screen != owner.screen
                 || req_seq != owner.applied;
 
-            if !req_en {
+            if !req_en || req_screen {
                 blur = None;
             }
-            if !req_fr {
+            if !req_fr || req_screen {
                 framing = None;
             }
-            if !req_eye {
+            if !req_eye || req_screen {
                 eye = None;
+            }
+            if req_screen {
+                if let Some(mut cap) = capture.take() {
+                    let _ = cap.close();
+                }
+            } else if let Some(mut scap) = screen_cap.take() {
+                scap.close();
             }
 
             owner.enabled = req_en;
             owner.blur_level = req_level;
             owner.framing = req_fr;
             owner.eye = req_eye;
+            owner.screen = req_screen;
             owner.applied = req_seq;
 
             let out_ref = output.as_ref().unwrap();
@@ -1632,6 +1932,9 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
                         e.reset();
                     }
                 }
+                if let Some(mut scap) = screen_cap.take() {
+                    scap.close();
+                }
                 let idle_start = *idle_since.get_or_insert_with(Instant::now);
                 // Reclaim ML model RAM after 10s of camera idle.
                 if idle_start.elapsed() >= Duration::from_secs(10) {
@@ -1642,10 +1945,10 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
                 let _ = out_ref.write_frame(&black_yuv);
                 owner.active = false;
                 owner.state = "READY".into();
-                owner.tracking = "IDLE".into();
+                owner.tracking = if owner.screen { "SCREEN_IDLE" } else { "IDLE" }.into();
                 owner.client = "-".into();
                 owner.zoom = 1.0;
-                owner.eye_state = if owner.eye { "IDLE" } else { "OFF" }.into();
+                owner.eye_state = if owner.eye && !owner.screen { "IDLE" } else { "OFF" }.into();
                 if req_changed || prev_demand || last_owner_save.elapsed() >= Duration::from_secs(2)
                 {
                     let _ = save_json_atomic(&owner_path, &owner.to_json());
@@ -1658,6 +1961,59 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
             idle_since = None;
             if !prev_demand {
                 owner.client = detect_camera_client(out_ref.rdev);
+            }
+
+            // Screen share mode: capture Wayland display directly into Camera AI (0 webcam LED, 0 ML RAM).
+            if owner.screen {
+                if screen_cap.is_none() {
+                    screen_cap = Some(ScreenCapture::start()?);
+                    count = 0;
+                    started = Instant::now();
+                }
+                let frame_res = screen_cap.as_ref().unwrap().next_frame();
+                let (frame, _received, dropped) = match frame_res {
+                    Ok(Some(v)) => {
+                        capture_retries = 0;
+                        v
+                    }
+                    Ok(None) => {
+                        if req_changed {
+                            let _ = save_json_atomic(&owner_path, &owner.to_json());
+                            last_owner_save = Instant::now();
+                        }
+                        continue;
+                    }
+                    Err(err) => {
+                        if let Some(mut scap) = screen_cap.take() {
+                            scap.close();
+                        }
+                        let _ = out_ref.write_frame(&black_yuv);
+                        capture_retries += 1;
+                        if capture_retries > 5 {
+                            return Err(err);
+                        }
+                        thread::sleep(Duration::from_millis(300));
+                        continue;
+                    }
+                };
+                bgr24_to_i420_pure(&frame, CAMERA_WIDTH, CAMERA_HEIGHT, &mut yuv_buf)?;
+                out_ref.write_frame(&yuv_buf)?;
+                count += 1;
+                let elapsed = started.elapsed().as_secs_f64().max(0.001);
+                owner.active = true;
+                owner.state = "READY".into();
+                owner.fps = Some((count as f64) / elapsed);
+                owner.tracking = "SCREEN".into();
+                owner.zoom = 1.0;
+                owner.dropped = dropped;
+                owner.eye_state = "OFF".into();
+                if req_changed || !prev_demand || last_owner_save.elapsed() >= Duration::from_secs(1)
+                {
+                    owner.client = detect_camera_client(out_ref.rdev);
+                    let _ = save_json_atomic(&owner_path, &owner.to_json());
+                    last_owner_save = Instant::now();
+                }
+                continue;
             }
 
             // Lazily load ML models ONLY when active demand AND effect enabled.
@@ -1779,6 +2135,9 @@ fn watch_worker(home: &Path, root: &Path, token: &str) -> DomainResult<String> {
     drop(eye);
     drop(framing);
     drop(blur);
+    if let Some(mut scap) = screen_cap.take() {
+        scap.close();
+    }
     if let Some(mut cap) = capture.take() {
         if let Err(e) = cap.close() {
             errors.push(format!("capture: {e}"));
@@ -2035,7 +2394,17 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                             if active { "ACTIVE" } else { "IDLE" }
                         )
                     }
+                    CameraTarget::Screen => {
+                        let on = record.get("screen").and_then(JsonVal::as_bool).unwrap_or(false);
+                        format!(
+                            "AI_SCREEN={} (Wayland -> Camera AI; {})",
+                            if on { "ON" } else { "OFF" },
+                            if active { "ACTIVE" } else { "IDLE" }
+                        )
+                    }
                     CameraTarget::Blur => {
+                        let screen_on =
+                            record.get("screen").and_then(JsonVal::as_bool).unwrap_or(false);
                         let on = record.get("enabled").and_then(JsonVal::as_bool).unwrap_or(false);
                         let lvl = record
                             .get("blur_level")
@@ -2046,7 +2415,12 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                             .get("backend")
                             .and_then(JsonVal::as_str)
                             .unwrap_or("OpenCV5 C++/Rust CPU");
-                        if on {
+                        if screen_on {
+                            format!(
+                                "AI_CAMERA=BAGI LAYAR (Wayland -> Camera AI; {})",
+                                if active { "ACTIVE" } else { "IDLE" }
+                            )
+                        } else if on {
                             format!(
                                 "AI_CAMERA=ON (mode {}/{}; {backend}; {})",
                                 lvl.as_u8(),
@@ -2158,7 +2532,7 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                     escape_json_string(&cur_sid),
                 );
                 save_json_atomic(&owner_path, &init_owner)?;
-                let (init_en, init_lvl, init_fr, init_eye) = match action {
+                let (init_en, init_lvl, init_fr, init_eye, init_screen) = match action {
                     CameraAction::Set {
                         target: CameraTarget::Blur,
                         enabled,
@@ -2168,27 +2542,34 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                         blur_level.unwrap_or(CameraBlurLevel::Soft),
                         false,
                         false,
+                        false,
                     ),
                     CameraAction::Set {
                         target: CameraTarget::Framing,
                         enabled,
                         ..
-                    } => (false, CameraBlurLevel::Soft, enabled, false),
+                    } => (false, CameraBlurLevel::Soft, enabled, false, false),
                     CameraAction::Set {
                         target: CameraTarget::Eye,
                         enabled,
                         ..
-                    } => (false, CameraBlurLevel::Soft, false, enabled),
-                    _ => (false, CameraBlurLevel::Soft, false, false),
+                    } => (false, CameraBlurLevel::Soft, false, enabled, false),
+                    CameraAction::Set {
+                        target: CameraTarget::Screen,
+                        enabled,
+                        ..
+                    } => (false, CameraBlurLevel::Soft, false, false, enabled),
+                    _ => (false, CameraBlurLevel::Soft, false, false, false),
                 };
                 let init_req = format!(
-                    "{{\"token\":{},\"sequence\":{},\"enabled\":{},\"blur_level\":{},\"framing\":{},\"eye\":{}}}\n",
+                    "{{\"token\":{},\"sequence\":{},\"enabled\":{},\"blur_level\":{},\"framing\":{},\"eye\":{},\"screen\":{}}}\n",
                     escape_json_string(&token),
                     escape_json_string(&seq),
                     init_en,
                     init_lvl.as_u8(),
                     init_fr,
-                    init_eye
+                    init_eye,
+                    init_screen
                 );
                 save_json_atomic(&req_path, &init_req)?;
 
@@ -2312,24 +2693,27 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                     .unwrap_or(CameraBlurLevel::Soft);
                 let cur_fr = record.get("framing").and_then(JsonVal::as_bool).unwrap_or(false);
                 let cur_eye = record.get("eye").and_then(JsonVal::as_bool).unwrap_or(false);
-                let (next_en, next_lvl, next_fr, next_eye) = match target {
+                let (next_en, next_lvl, next_fr, next_eye, next_screen) = match target {
                     CameraTarget::Blur => (
                         enabled,
                         blur_level.unwrap_or(if enabled { cur_lvl } else { CameraBlurLevel::Soft }),
                         cur_fr,
                         cur_eye,
+                        false,
                     ),
-                    CameraTarget::Framing => (cur_en, cur_lvl, enabled, cur_eye),
-                    CameraTarget::Eye => (cur_en, cur_lvl, cur_fr, enabled),
+                    CameraTarget::Framing => (cur_en, cur_lvl, enabled, cur_eye, false),
+                    CameraTarget::Eye => (cur_en, cur_lvl, cur_fr, enabled, false),
+                    CameraTarget::Screen => (cur_en, cur_lvl, cur_fr, cur_eye, enabled),
                 };
                 let req_json = format!(
-                    "{{\"token\":{},\"sequence\":{},\"enabled\":{},\"blur_level\":{},\"framing\":{},\"eye\":{}}}\n",
+                    "{{\"token\":{},\"sequence\":{},\"enabled\":{},\"blur_level\":{},\"framing\":{},\"eye\":{},\"screen\":{}}}\n",
                     escape_json_string(&tok),
                     escape_json_string(&seq),
                     next_en,
                     next_lvl.as_u8(),
                     next_fr,
-                    next_eye
+                    next_eye,
+                    next_screen
                 );
                 save_json_atomic(&req_path, &req_json)?;
                 for _ in 0..60 {
@@ -2348,11 +2732,18 @@ pub fn run_camera(args: &[String]) -> DomainResult<String> {
                             CameraTarget::Blur => "enabled",
                             CameraTarget::Framing => "framing",
                             CameraTarget::Eye => "eye",
+                            CameraTarget::Screen => "screen",
                         };
                         let actual = cur.get(field).and_then(JsonVal::as_bool).unwrap_or(!enabled);
                         if actual != enabled {
                             return Err(DomainError::Unsupported(
                                 "mode readback tidak cocok; bukan sukses.".into(),
+                            ));
+                        }
+                        if target == CameraTarget::Screen {
+                            return Ok(format!(
+                                "AI_SCREEN={} (Wayland -> Camera AI; hot-switch aktif)\n",
+                                if actual { "ON" } else { "OFF" }
                             ));
                         }
                         if target == CameraTarget::Blur && actual {
@@ -2407,6 +2798,11 @@ pub fn toggle_camera_shortcut() -> DomainResult<String> {
     let other_on = alive
         && (rec.get("framing").and_then(JsonVal::as_bool).unwrap_or(false)
             || rec.get("eye").and_then(JsonVal::as_bool).unwrap_or(false));
+    let screen_on = alive && rec.get("screen").and_then(JsonVal::as_bool).unwrap_or(false);
+    if screen_on {
+        let _ = run_camera(&["layar".into(), "off".into()])?;
+        return Ok("Kamera AI: Bagi layar OFF (Webcam)\n".into());
+    }
     match next_camera_shortcut_level(blur_on, blur_level, other_on) {
         Some(CameraBlurLevel::Soft) => {
             let _ = run_camera(&["on".into(), "1".into()])?;
@@ -2422,5 +2818,22 @@ pub fn toggle_camera_shortcut() -> DomainResult<String> {
             let _ = run_camera(&["off".into()])?;
             Ok("Kamera AI: OFF (RAW)\n".into())
         }
+    }
+}
+
+/// Toggles Wayland Screen Share via Camera AI for `Copilot+Ctrl+C` (`zenbook-shortcut kamera-layar`).
+pub fn toggle_screen_shortcut() -> DomainResult<String> {
+    let runtime = env::var("XDG_RUNTIME_DIR")
+        .map_err(|_| DomainError::Unsupported("XDG_RUNTIME_DIR tidak tersedia.".into()))?;
+    let owner_path = PathBuf::from(runtime).join("arch-blueprint/ai-camera/owner.json");
+    let rec = read_json_obj(&owner_path);
+    let alive = worker_alive(&rec);
+    let screen_on = alive && rec.get("screen").and_then(JsonVal::as_bool).unwrap_or(false);
+    if screen_on {
+        let _ = run_camera(&["layar".into(), "off".into()])?;
+        Ok("Kamera AI: Bagi layar OFF (Webcam)\n".into())
+    } else {
+        let _ = run_camera(&["layar".into(), "on".into()])?;
+        Ok("Kamera AI: Bagi layar ON (Wayland -> Camera AI)\n".into())
     }
 }
