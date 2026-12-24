@@ -1894,6 +1894,7 @@ fn capture_native_inventory<R: CommandRunner>(runner: &R, repo: &Path) -> Domain
 }
 
 mod codex;
+pub mod zapfast;
 
 pub fn run_update_pc_full<R: CommandRunner, F: FileSystem>(
     runner: &R,
@@ -1964,6 +1965,7 @@ pub fn run_update_pc_full<R: CommandRunner, F: FileSystem>(
             }
 
             verified = Some(codex::update(runner, &mut out)?);
+            zapfast::sync_custom_build(runner, fs_port, repo_root, &mut out);
 
             // Refresh ~/documents/infopc.md if system state changed.
             if let Ok(info_res) =
