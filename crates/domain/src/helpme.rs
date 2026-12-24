@@ -118,7 +118,7 @@ pub const GUIDES: &[GuideGroup] = &[
     GuideGroup {
         heading: "KAMERA AI",
         commands: &[
-            "ai kamera [on [1|2]|1|2|off]",
+            "ai kamera [on [1|2]|1|2|off|layar]",
             "ai bingkai [on|off]",
             "ai mata [on|off]",
             "ai help",
@@ -242,6 +242,7 @@ fn format_single_part(part: &str) -> String {
 fn feature_label(name: &str) -> &'static str {
     match name {
         "kamera" => "Kamera AI",
+        "kamera-layar" => "Bagi layar (Camera AI)",
         "dikte" => "Dikte suara AI",
         "audio" | "tuning" => "Audio: spatial & AI tuning on / off",
         "mic" => "Mic AI: saya + lawan bicara",
