@@ -1,11 +1,14 @@
 [
   "ai.traycer.host.service",
   "blueprint-wifi-smart-gate.service",
+  "org.freedesktop.IBus.session.GNOME.service",
   "p11-kit-server.socket",
   "pipewire-pulse.socket",
   "pipewire.socket",
   "speech-dispatcher.socket",
   "ssh-agent.socket",
+  "systemd-ptybrokerd.socket",
+  "systemd-storage-fs.socket",
   "wifi-auto-portal.service",
   "wireplumber.service",
   "xdg-user-dirs.service"
