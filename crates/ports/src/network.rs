@@ -30,7 +30,7 @@ pub trait NetworkPort: Send + Sync {
     fn wifi_connect(&self, target: &WifiConnectTarget) -> DomainResult<i32>;
     fn wifi_portal(&self, action: PortalAction) -> DomainResult<String>;
     fn wifi_forget(&self, profile: &str) -> DomainResult<String>;
-    fn wifi_pass(&self, profile: &str) -> DomainResult<String>;
+    fn wifi_pass(&self, profile: Option<&str>) -> DomainResult<String>;
 
     // Hotspot (100% pure Rust)
     fn run_hotspot(&self, action: HotspotAction) -> DomainResult<String>;
