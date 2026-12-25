@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use blueprint_domain::network::{
     is_valid_mac, parse_active_wifi_connection, parse_saved_wifi_connections,
-    select_wifi_disconnect_interface, validate_hotspot_credentials, HotspotAction, PortalAction,
-    WifiConnectTarget, VPN_PROFILE,
+    select_active_wifi_profile, select_wifi_disconnect_interface, validate_hotspot_credentials,
+    HotspotAction, PortalAction, WifiConnectTarget, VPN_PROFILE,
 };
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{CommandRunner, FileSystem, NetworkPort, WifiStatusSnapshot};
@@ -402,8 +402,62 @@ impl<R: CommandRunner, F: FileSystem> NetworkPort for NativeNetworkManager<R, F>
         self.nmcli(&["connection", "delete", profile])
     }
 
-    fn wifi_pass(&self, profile: &str) -> DomainResult<String> {
-        self.nmcli(&["-s", "-g", "802-11-wireless-security.psk", "connection", "show", profile])
+    fn wifi_pass(&self, profile: Option<&str>) -> DomainResult<String> {
+        match profile {
+            Some(name) => {
+                let raw = self.nmcli(&[
+                    "-s",
+                    "-g",
+                    "802-11-wireless-security.psk",
+                    "connection",
+                    "show",
+                    name,
+                ])?;
+                let psk = raw.trim_end_matches(['\r', '\n']);
+                if psk.is_empty() {
+                    return Err(DomainError::NotFound(format!(
+                        "profil Wi-Fi '{name}' tidak memiliki password PSK tersimpan (jaringan terbuka atau 802.1X)."
+                    )));
+                }
+                Ok(format!("{psk}\n"))
+            }
+            None => {
+                let active_raw = self.nmcli(&[
+                    "-t",
+                    "--escape",
+                    "no",
+                    "-f",
+                    "UUID,TYPE,NAME",
+                    "connection",
+                    "show",
+                    "--active",
+                ])?;
+                let Some((uuid, name)) =
+                    select_active_wifi_profile(&active_raw, HOTSPOT_PROFILE)
+                else {
+                    return Err(DomainError::NotFound(
+                        "tidak ada Wi-Fi yang sedang terhubung; gunakan wifi pass \"PROFILE\" untuk profil tersimpan."
+                            .into(),
+                    ));
+                };
+                let raw = self.nmcli(&[
+                    "-s",
+                    "-g",
+                    "802-11-wireless-security.psk",
+                    "connection",
+                    "show",
+                    "uuid",
+                    &uuid,
+                ])?;
+                let psk = raw.trim_end_matches(['\r', '\n']);
+                if psk.is_empty() {
+                    return Ok(format!(
+                        "CONNECTION={name}\nPASSWORD=(tidak ada / jaringan terbuka)\n"
+                    ));
+                }
+                Ok(format!("CONNECTION={name}\nPASSWORD={psk}\n"))
+            }
+        }
     }
 
     fn run_hotspot(&self, action: HotspotAction) -> DomainResult<String> {
