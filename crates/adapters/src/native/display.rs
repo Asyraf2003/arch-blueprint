@@ -1889,16 +1889,38 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                 let st = super::wayland::labwc_hdr("status")?;
                 let enabled = st.get("hdr").and_then(JsonVal::as_bool).unwrap_or(false);
                 let capable = st.get("supported").and_then(JsonVal::as_bool).unwrap_or(false);
+                let signal_on = st
+                    .get("hdr_signal")
+                    .and_then(JsonVal::as_bool)
+                    .unwrap_or(enabled);
+                let dimmed = st
+                    .get("oled_dimmed")
+                    .and_then(JsonVal::as_bool)
+                    .unwrap_or(false);
+                let reason = st
+                    .get("hdr_reason")
+                    .and_then(JsonVal::as_str)
+                    .unwrap_or(if enabled { "forced" } else { "idle" });
                 let mode = st
                     .get("hdr_mode")
                     .and_then(JsonVal::as_str)
                     .unwrap_or(if enabled { "on" } else { "off" })
                     .to_ascii_uppercase();
+                let oled_guard = if dimmed {
+                    "DIMMED"
+                } else if mode == "ON" {
+                    "ARMED"
+                } else {
+                    "STANDBY"
+                };
                 Ok(format!(
-                    "HDR={}\nHDR_MODE={}\nHDR_CAPABLE={}\n",
+                    "HDR={}\nHDR_MODE={}\nHDR_CAPABLE={}\nHDR_SIGNAL={}\nHDR_REASON={}\nOLED_GUARD={}\n",
                     if enabled { "ON" } else { "OFF" },
                     mode,
-                    if capable { "YES" } else { "NO" }
+                    if capable { "YES" } else { "NO" },
+                    if signal_on { "HDR10" } else { "SDR" },
+                    reason,
+                    oled_guard
                 ))
             }
             HdrAction::On => {
