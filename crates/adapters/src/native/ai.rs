@@ -889,10 +889,42 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
             return Ok("SLEEP=OK\n".into());
         }
         if first == "clipboard" {
+            match args.get(1).map(String::as_str) {
+                Some("watch-start") => {
+                    if super::wayland::is_wayland_active()
+                        && Self::which("wl-paste").is_some()
+                        && Self::which("cliphist").is_some()
+                    {
+                        let rep = super::wayland::ensure_clipboard_watchers()?;
+                        return Ok(format!(
+                            "CLIPBOARD_WATCH=OK (display={}, started_text={}, started_image={})\n",
+                            rep.wayland_display, rep.started_text, rep.started_image
+                        ));
+                    }
+                    return Ok("CLIPBOARD_WATCH=SKIPPED\n".into());
+                }
+                Some("watch-stop") => {
+                    let stopped = super::wayland::stop_clipboard_watchers_for_current_display();
+                    return Ok(format!("CLIPBOARD_WATCH=STOPPED ({stopped})\n"));
+                }
+                Some(other) => {
+                    return Err(DomainError::InvalidArgument(format!(
+                        "zenbook-shortcut clipboard: subperintah tidak dikenal `{other}`"
+                    )));
+                }
+                None => {}
+            }
             if super::wayland::is_wayland_active()
                 && Self::which("cliphist").is_some()
                 && Self::which("rofi").is_some()
             {
+                if Self::which("wl-paste").is_some() {
+                    if let Ok(rep) = super::wayland::ensure_clipboard_watchers() {
+                        if rep.started_text || rep.started_image {
+                            super::wayland::seed_current_clipboard_into_cliphist();
+                        }
+                    }
+                }
                 use std::io::Write;
                 let list = Command::new("cliphist")
                     .arg("list")
