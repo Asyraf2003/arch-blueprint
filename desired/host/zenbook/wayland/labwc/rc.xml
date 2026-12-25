@@ -7,8 +7,8 @@
     <adaptiveSync>fullscreen</adaptiveSync>
     <allowTearing>no</allowTearing>
     <autoEnableOutputs>yes</autoEnableOutputs>
-    <!-- Default Mode Harian uses OLED-safe SDR; labwc-blueprint auto-HDR10 switches to KWin 400-nit HDR10 on hardware VCN video (>=3s) or native PQ video; Super+H cycles off/auto/on -->
-    <hdr>no</hdr>
+    <!-- Zero-blink HDR10 10-bit container: eDP stays in PQ10 from boot so Super+H (off/auto/on), smart film/game auto-HDR, and OLED idle soft-dim switch in 1 Vulkan frame with 0 DRM modesets / 0 blink -->
+    <hdr>yes</hdr>
     <reuseOutputMode>yes</reuseOutputMode>
     <xwaylandPersistence>no</xwaylandPersistence>
     <primarySelection>yes</primarySelection>
