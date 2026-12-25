@@ -871,12 +871,7 @@ pub fn run_wayland_session_start() -> DomainResult<i32> {
             .stderr(Stdio::null())
             .status();
     }
-    let _ = Command::new("pkill")
-        .args(["-u", &uid_str, "-f", "wl-paste.*cliphist store"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
+    let _ = super::wayland::stop_stale_clipboard_watchers();
     let _ = Command::new("pkill")
         .args(["-u", &uid_str, "-f", "asus-numberpad-driver/numberpad.py"])
         .stdin(Stdio::null())
