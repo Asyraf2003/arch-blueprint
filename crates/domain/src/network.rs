@@ -140,7 +140,7 @@ pub enum WifiAction {
     Connect(WifiConnectTarget),
     Portal(PortalAction),
     Forget(String),
-    Pass(String),
+    Pass(Option<String>),
 }
 
 pub fn parse_wifi_args(args: &[String]) -> DomainResult<WifiAction> {
@@ -244,10 +244,20 @@ pub fn parse_wifi_args(args: &[String]) -> DomainResult<WifiAction> {
             Ok(WifiAction::Forget(profile))
         }
         "pass" => {
-            let profile = args
-                .get(1)
-                .cloned()
-                .ok_or_else(|| DomainError::InvalidArgument("Usage: wifi pass \"PROFILE\"".into()))?;
+            if args.len() > 2 {
+                return Err(DomainError::InvalidArgument(
+                    "Usage: wifi pass [\"PROFILE\"]".into(),
+                ));
+            }
+            let profile = match args.get(1) {
+                None => None,
+                Some(raw) if raw.trim().is_empty() => {
+                    return Err(DomainError::InvalidArgument(
+                        "Usage: wifi pass [\"PROFILE\"]".into(),
+                    ));
+                }
+                Some(raw) => Some(raw.clone()),
+            };
             Ok(WifiAction::Pass(profile))
         }
         other => Err(DomainError::InvalidArgument(format!(
@@ -293,6 +303,35 @@ pub fn parse_active_wifi_connection(nmcli_active_lines: &str) -> String {
         }
     }
     "NONE".to_string()
+}
+
+pub fn select_active_wifi_profile(
+    nmcli_active_lines: &str,
+    hotspot_profile: &str,
+) -> Option<(String, String)> {
+    for line in nmcli_active_lines.lines() {
+        let mut parts = line.splitn(3, ':');
+        let Some(uuid) = parts.next() else {
+            continue;
+        };
+        let Some(kind) = parts.next() else {
+            continue;
+        };
+        let Some(name) = parts.next() else {
+            continue;
+        };
+        if uuid.is_empty() || name.is_empty() {
+            continue;
+        }
+        if kind != "802-11-wireless" && kind != "wifi" {
+            continue;
+        }
+        if name == hotspot_profile {
+            continue;
+        }
+        return Some((uuid.to_string(), name.to_string()));
+    }
+    None
 }
 
 pub fn parse_saved_wifi_connections(nmcli_saved_lines: &str) -> Vec<(String, String)> {
@@ -379,8 +418,9 @@ wifi connect \"SSID\" [PASSWORD] [--bssid MAC]
 wifi connect --uuid UUID [--bssid MAC]
 wifi portal [open|skip]
 wifi forget \"PROFILE\"
-wifi pass \"PROFILE\"
-Kontrol Wi-Fi melalui NetworkManager. Tanpa argumen: status.\n";
+wifi pass [\"PROFILE\"]
+Kontrol Wi-Fi melalui NetworkManager. Tanpa argumen: status.
+wifi pass menampilkan password Wi-Fi yang sedang terhubung; beri \"PROFILE\" untuk profil tersimpan.\n";
 
 pub const HOTSPOT_HELP: &str = "\
 hotspot [setup|status|on|off]
