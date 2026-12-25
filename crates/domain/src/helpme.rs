@@ -126,7 +126,13 @@ pub const GUIDES: &[GuideGroup] = &[
     },
     GuideGroup {
         heading: "JARINGAN",
-        commands: &["wifi help", "bt help", "hotspot help", "vpn help"],
+        commands: &[
+            "wifi pass [PROFILE]",
+            "wifi help",
+            "bt help",
+            "hotspot help",
+            "vpn help",
+        ],
     },
     GuideGroup {
         heading: "SINKRONISASI DAN BACKUP",
