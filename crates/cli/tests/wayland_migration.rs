@@ -448,7 +448,7 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
         repo.join("desired/host/zenbook/wayland/labwc-package/PKGBUILD"),
     )
     .unwrap();
-    assert!(pkgbuild.contains("pkgrel=16"));
+    assert!(pkgbuild.contains("pkgrel=17"));
     let zapfast_patch = fs::read_to_string(
         repo.join("desired/host/zenbook/zapfast-package/0001-blueprint-vc-swap-view.patch"),
     )
@@ -459,10 +459,21 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
         pkgbuild.contains(&patch_sha),
         "PKGBUILD sha256sums must match 0001-blueprint-zenbook-ctl-and-gestures.patch ({patch_sha})"
     );
-    // Daily OLED-safe SDR default + OS-level VCN hardware video auto-HDR10 (KWin 400-nit) + security/OLED guards.
+    // Zero-blink HDR10 10-bit container + smart screen-aware film/game auto-HDR + OLED burn-in idle guard.
     assert!(patch.contains("WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_ST2084_PQ"));
     assert!(patch.contains("vcn_busy_percent"));
     assert!(patch.contains("bp_read_vcn_busy_percent"));
+    assert!(patch.contains("gpu_busy_percent"));
+    assert!(patch.contains("bp_read_gpu_busy_percent"));
+    assert!(patch.contains("bp_apply_hdr_visual_state"));
+    assert!(patch.contains("bp_effective_hdr_params"));
+    assert!(patch.contains("panel_detect_media_or_game_view"));
+    assert!(patch.contains("OLED_ON_IDLE_DIM_MS"));
+    assert!(patch.contains("blueprint_ctl_notify_activity"));
+    assert!(patch.contains("blueprint_ctl_set_idle_inhibited"));
+    assert!(patch.contains("blueprint_ctl_on_session_lock"));
+    assert!(patch.contains(r#"\"hdr_signal\""#));
+    assert!(patch.contains(r#"\"oled_dimmed\""#));
     assert!(patch.contains("bp_is_platform_profile_quiet"));
     assert!(patch.contains("bp_is_mpvpaper_running"));
     assert!(patch.contains("session_lock_manager->locked"));
@@ -473,7 +484,7 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
         repo.join("desired/host/zenbook/wayland/labwc/rc.xml"),
     )
     .unwrap();
-    assert!(rc_xml.contains("<hdr>no</hdr>"));
+    assert!(rc_xml.contains("<hdr>yes</hdr>"));
     assert!(rc_xml.contains(r#"<keybind key="W-h">"#));
     assert!(rc_xml.contains("~/bin/zenbook-shortcut hdr"));
     let mpv_conf = fs::read_to_string(

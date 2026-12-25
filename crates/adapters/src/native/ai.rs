@@ -1147,8 +1147,8 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                         self.notify(label, Some(msg.lines().next().unwrap_or("gagal")));
                     })?;
                     let summary = match next_mode {
-                        "on" => "ON (HDR10 400-nit)",
-                        "auto" => "AUTO (HDR saat video)",
+                        "on" => "ON (HDR10 400-nit + aman OLED)",
+                        "auto" => "AUTO (peka film & game)",
                         _ => "OFF (SDR hemat OLED)",
                     };
                     (

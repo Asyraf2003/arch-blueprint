@@ -1558,7 +1558,11 @@ pub fn capture_wayland_screenshot_png(geom: Option<&str>) -> DomainResult<Vec<u8
     let hdr_info = labwc_hdr("status").ok();
     let hdr_active = hdr_info
         .as_ref()
-        .and_then(|v| v.get("hdr").and_then(JsonVal::as_bool))
+        .and_then(|v| {
+            v.get("hdr_signal")
+                .or_else(|| v.get("hdr"))
+                .and_then(JsonVal::as_bool)
+        })
         .unwrap_or(false);
     let sdr_nits = hdr_info
         .as_ref()
