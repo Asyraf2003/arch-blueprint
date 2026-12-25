@@ -4301,3 +4301,136 @@ fn terminal_banner_cli_and_bash_init_contract() {
     );
     assert!(bash_init.contains("\"$HOME/.local/bin/blueprint\" banner"));
 }
+
+#[test]
+fn wifi_pass_resolves_active_connection_named_profile_and_helpme_guides() {
+    use blueprint_adapters::native::network::NativeNetworkManager;
+    use blueprint_adapters::native::system::OsFileSystem;
+    use blueprint_domain::helpme::render_guides;
+    use blueprint_domain::network::{
+        parse_wifi_args, select_active_wifi_profile, WifiAction, WIFI_HELP,
+    };
+    use blueprint_ports::{NetworkPort, ProcessOutput};
+
+    // 1. Domain CLI argument parsing for active (`wifi pass`) and explicit (`wifi pass "PROFILE"`).
+    assert_eq!(parse_wifi_args(&["pass".into()]).unwrap(), WifiAction::Pass(None));
+    assert_eq!(
+        parse_wifi_args(&["pass".into(), "Rumah 5G".into()]).unwrap(),
+        WifiAction::Pass(Some("Rumah 5G".into()))
+    );
+    assert!(parse_wifi_args(&["pass".into(), "   ".into()]).is_err());
+    assert!(parse_wifi_args(&["pass".into(), "A".into(), "B".into()]).is_err());
+
+    // 2. Active Wi-Fi selection skips local hotspot and preserves colons in profile names.
+    let active_table = "\
+        11111111-1111-1111-1111-111111111111:loopback:lo\n\
+        22222222-2222-2222-2222-222222222222:802-11-wireless:arch-blueprint-hotspot\n\
+        33333333-3333-3333-3333-333333333333:802-11-wireless:Kantor:5G\n";
+    assert_eq!(
+        select_active_wifi_profile(active_table, "arch-blueprint-hotspot"),
+        Some((
+            "33333333-3333-3333-3333-333333333333".into(),
+            "Kantor:5G".into()
+        ))
+    );
+    assert_eq!(
+        select_active_wifi_profile(
+            "22222222-2222-2222-2222-222222222222:802-11-wireless:arch-blueprint-hotspot\n",
+            "arch-blueprint-hotspot",
+        ),
+        None
+    );
+
+    // 3. Adapter resolves active Wi-Fi UUID without leaking hotspot and preserves PSK spaces.
+    let connected_mgr = NativeNetworkManager::new(
+        MockRunner {
+            handler: Box::new(|prog, args| {
+                assert_eq!(prog, "nmcli");
+                if args.ends_with(&["connection", "show", "--active"]) {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "aaa-111:802-11-wireless:arch-blueprint-hotspot\nbbb-222:802-11-wireless:Kopi:Fast\n".into(),
+                        stderr: String::new(),
+                    })
+                } else if args == ["-s", "-g", "802-11-wireless-security.psk", "connection", "show", "uuid", "bbb-222"] {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: " pass with space \n".into(),
+                        stderr: String::new(),
+                    })
+                } else if args == ["-s", "-g", "802-11-wireless-security.psk", "connection", "show", "SavedWiFi"] {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "rahasia123\n".into(),
+                        stderr: String::new(),
+                    })
+                } else if args == ["-s", "-g", "802-11-wireless-security.psk", "connection", "show", "OpenCafe"] {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "\n".into(),
+                        stderr: String::new(),
+                    })
+                } else {
+                    panic!("unexpected nmcli args: {args:?}");
+                }
+            }),
+        },
+        OsFileSystem,
+    );
+    assert_eq!(
+        connected_mgr.wifi_pass(None).unwrap(),
+        "CONNECTION=Kopi:Fast\nPASSWORD= pass with space \n"
+    );
+    assert_eq!(
+        connected_mgr.wifi_pass(Some("SavedWiFi")).unwrap(),
+        "rahasia123\n"
+    );
+    assert!(connected_mgr.wifi_pass(Some("OpenCafe")).is_err());
+
+    // 4. Open connected Wi-Fi reports clearly; disconnected Wi-Fi returns error.
+    let open_mgr = NativeNetworkManager::new(
+        MockRunner {
+            handler: Box::new(|_, args| {
+                if args.ends_with(&["connection", "show", "--active"]) {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "ccc-333:802-11-wireless:AirportFree\n".into(),
+                        stderr: String::new(),
+                    })
+                } else {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "\n".into(),
+                        stderr: String::new(),
+                    })
+                }
+            }),
+        },
+        OsFileSystem,
+    );
+    assert_eq!(
+        open_mgr.wifi_pass(None).unwrap(),
+        "CONNECTION=AirportFree\nPASSWORD=(tidak ada / jaringan terbuka)\n"
+    );
+
+    let offline_mgr = NativeNetworkManager::new(
+        MockRunner {
+            handler: Box::new(|_, _| {
+                Ok(ProcessOutput {
+                    status_code: Some(0),
+                    stdout: "111:loopback:lo\n".into(),
+                    stderr: String::new(),
+                })
+            }),
+        },
+        OsFileSystem,
+    );
+    assert!(offline_mgr.wifi_pass(None).is_err());
+
+    // 5. `wifi help` and `helpme` surface `wifi pass [PROFILE]`.
+    assert!(WIFI_HELP.contains("wifi pass [\"PROFILE\"]"));
+    assert!(WIFI_HELP.contains("Wi-Fi yang sedang terhubung"));
+    let guides = render_guides();
+    assert!(guides.contains("JARINGAN"));
+    assert!(guides.contains("wifi pass [PROFILE]"));
+}
