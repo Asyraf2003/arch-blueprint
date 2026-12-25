@@ -865,3 +865,39 @@ fn kwallet_prompt_window_rules_keep_dialog_centered_and_on_top() {
         );
     }
 }
+
+#[test]
+fn wayland_clipboard_watchers_are_scoped_per_display_without_global_pkill() {
+    let repo = repo_root();
+    let autostart =
+        fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/autostart")).unwrap();
+    let shutdown =
+        fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/shutdown")).unwrap();
+    let daemons =
+        fs::read_to_string(repo.join("crates/adapters/src/native/daemons.rs")).unwrap();
+
+    assert!(
+        autostart.contains(r#""$HOME/bin/zenbook-shortcut" clipboard watch-start"#),
+        "labwc/autostart must start per-WAYLAND_DISPLAY clipboard watchers via zenbook-shortcut"
+    );
+    assert!(
+        !autostart.contains("pkill -u \"$USER\" -f 'wl-paste.*cliphist store'"),
+        "labwc/autostart must not kill wl-paste watchers belonging to other WAYLAND_DISPLAY sessions"
+    );
+    assert!(
+        shutdown.contains(r#""$HOME/bin/zenbook-shortcut" clipboard watch-stop"#),
+        "labwc/shutdown must stop only current-WAYLAND_DISPLAY clipboard watchers"
+    );
+    assert!(
+        !shutdown.contains("pkill -u \"$USER\" -f 'wl-paste.*cliphist store'"),
+        "labwc/shutdown must not kill wl-paste watchers belonging to other WAYLAND_DISPLAY sessions"
+    );
+    assert!(
+        !daemons.contains(r#""wl-paste.*cliphist store""#),
+        "daemons.rs teardown must not globally pkill wl-paste watchers across live sessions"
+    );
+    assert!(
+        daemons.contains("stop_stale_clipboard_watchers"),
+        "daemons.rs teardown must reap only stale clipboard watchers"
+    );
+}
