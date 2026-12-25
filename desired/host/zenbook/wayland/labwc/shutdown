@@ -1,6 +1,8 @@
 #!/bin/sh
 # Arch-Blueprint Wayland (Labwc) clean session teardown.
-pkill -u "$USER" -f 'wl-paste.*cliphist store' >/dev/null 2>&1 || true
+if [ -x "$HOME/bin/zenbook-shortcut" ]; then
+  "$HOME/bin/zenbook-shortcut" clipboard watch-stop >/dev/null 2>&1 || true
+fi
 pkill -u "$USER" -f 'asus-numberpad-driver/numberpad.py' >/dev/null 2>&1 || true
 pkill -u "$USER" -x swaybg >/dev/null 2>&1 || true
 pkill -u "$USER" -x mpvpaper >/dev/null 2>&1 || true

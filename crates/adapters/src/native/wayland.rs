@@ -3,6 +3,7 @@ use std::ffi::{c_char, c_int, c_ulong, c_void, CString};
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::fd::AsRawFd;
+use std::os::unix::fs::MetadataExt;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -109,6 +110,10 @@ pub fn wayland_socket_path(display: &str) -> Option<PathBuf> {
         .unwrap_or_else(|| PathBuf::from(format!("/run/user/{}", super::posix::current_uid())));
     let p = rt.join(trimmed);
     p.exists().then_some(p)
+}
+
+pub fn is_wayland_socket_live(display: &str) -> bool {
+    wayland_socket_path(display).is_some_and(|p| UnixStream::connect(p).is_ok())
 }
 
 pub fn is_wayland_active() -> bool {
@@ -573,6 +578,318 @@ pub fn wl_paste_text() -> Option<String> {
         return None;
     }
     String::from_utf8(out.stdout).ok()
+}
+
+// --- Per-WAYLAND_DISPLAY clipboard history watchers (wl-paste + cliphist) ---
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClipboardWatchKind {
+    Text,
+    Image,
+}
+
+impl ClipboardWatchKind {
+    pub fn as_type_arg(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Image => "image",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClipboardWatcherEnsureReport {
+    pub wayland_display: String,
+    pub started_text: bool,
+    pub started_image: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ClipboardWatcherProc {
+    pid: i32,
+    kind: ClipboardWatchKind,
+    wayland_display: Option<String>,
+}
+
+fn parse_clipboard_watch_kind(cmdline: &[u8]) -> Option<ClipboardWatchKind> {
+    let args: Vec<&str> = cmdline
+        .split(|&b| b == 0)
+        .filter(|s| !s.is_empty())
+        .filter_map(|s| std::str::from_utf8(s).ok())
+        .collect();
+    let prog = Path::new(args.first()?)
+        .file_name()
+        .and_then(|s| s.to_str())?;
+    if prog != "wl-paste" {
+        return None;
+    }
+    let mut watch_idx = None;
+    let mut kind = None;
+    let mut i = 1usize;
+    while i < args.len() {
+        match args[i] {
+            "-w" | "--watch" => {
+                watch_idx = Some(i);
+                break;
+            }
+            "-t" | "--type" => {
+                if let Some(val) = args.get(i + 1) {
+                    kind = match *val {
+                        "text" => Some(ClipboardWatchKind::Text),
+                        "image" => Some(ClipboardWatchKind::Image),
+                        _ => None,
+                    };
+                }
+                i += 2;
+                continue;
+            }
+            other if other.starts_with("--type=") => {
+                let val = &other["--type=".len()..];
+                kind = match val {
+                    "text" => Some(ClipboardWatchKind::Text),
+                    "image" => Some(ClipboardWatchKind::Image),
+                    _ => None,
+                };
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    let wi = watch_idx?;
+    let watch_cmd = args.get(wi + 1)?;
+    let watch_prog = Path::new(watch_cmd)
+        .file_name()
+        .and_then(|s| s.to_str())?;
+    let watch_sub = args.get(wi + 2).copied().unwrap_or("");
+    if watch_prog != "cliphist" || watch_sub != "store" {
+        return None;
+    }
+    kind
+}
+
+fn parse_proc_env_var(environ: &[u8], key: &str) -> Option<String> {
+    let prefix = format!("{key}=");
+    for entry in environ.split(|&b| b == 0) {
+        if let Ok(s) = std::str::from_utf8(entry) {
+            if let Some(val) = s.strip_prefix(&prefix) {
+                if !val.is_empty() {
+                    return Some(val.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+fn is_proc_stat_dead(stat: &str) -> bool {
+    stat.rsplit_once(')')
+        .and_then(|(_, rest)| rest.split_whitespace().next())
+        .is_some_and(|state| matches!(state, "Z" | "X" | "x"))
+}
+
+fn select_clipboard_seed_kind(list_types_stdout: &str) -> Option<ClipboardWatchKind> {
+    let mut has_image = false;
+    for raw in list_types_stdout.lines() {
+        let mime = raw.trim();
+        if mime.is_empty() {
+            continue;
+        }
+        if mime.starts_with("text/") || matches!(mime, "UTF8_STRING" | "STRING" | "TEXT") {
+            return Some(ClipboardWatchKind::Text);
+        }
+        if mime.starts_with("image/") {
+            has_image = true;
+        }
+    }
+    has_image.then_some(ClipboardWatchKind::Image)
+}
+
+fn list_clipboard_watchers() -> Vec<ClipboardWatcherProc> {
+    let uid = super::posix::current_uid();
+    let Ok(entries) = fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(pid_str) = name.to_str() else {
+            continue;
+        };
+        let Ok(pid) = pid_str.parse::<i32>() else {
+            continue;
+        };
+        let proc_dir = entry.path();
+        if fs::metadata(&proc_dir).map(|m| m.uid()).ok() != Some(uid) {
+            continue;
+        }
+        let Ok(cmdline) = fs::read(proc_dir.join("cmdline")) else {
+            continue;
+        };
+        let Some(kind) = parse_clipboard_watch_kind(&cmdline) else {
+            continue;
+        };
+        if let Ok(stat) = fs::read_to_string(proc_dir.join("stat")) {
+            if is_proc_stat_dead(&stat) {
+                continue;
+            }
+        }
+        let wayland_display = fs::read(proc_dir.join("environ"))
+            .ok()
+            .and_then(|buf| parse_proc_env_var(&buf, "WAYLAND_DISPLAY"));
+        out.push(ClipboardWatcherProc {
+            pid,
+            kind,
+            wayland_display,
+        });
+    }
+    out
+}
+
+/// Ensures exactly one `text` and one `image` `wl-paste --watch cliphist store` watcher is alive
+/// for the current `WAYLAND_DISPLAY`, without touching watchers belonging to other Wayland
+/// sessions (e.g. a second `labwc` running on another VT).
+pub fn ensure_clipboard_watchers() -> DomainResult<ClipboardWatcherEnsureReport> {
+    let wd = wayland_display_var()?;
+    let existing = list_clipboard_watchers();
+    let mut text_pids = Vec::new();
+    let mut image_pids = Vec::new();
+    for proc in existing {
+        if proc.wayland_display.as_deref() != Some(wd.as_str()) {
+            continue;
+        }
+        match proc.kind {
+            ClipboardWatchKind::Text => text_pids.push(proc.pid),
+            ClipboardWatchKind::Image => image_pids.push(proc.pid),
+        }
+    }
+    for dup in text_pids.iter().skip(1).chain(image_pids.iter().skip(1)) {
+        let _ = super::posix::send_sigterm(*dup);
+    }
+
+    let mut started_text = false;
+    let mut started_image = false;
+    if text_pids.is_empty() {
+        super::posix::spawn_detached(
+            "wl-paste",
+            &["--type", "text", "--watch", "cliphist", "store"],
+            &[("WAYLAND_DISPLAY", wd.as_str())],
+        )?;
+        started_text = true;
+    }
+    if image_pids.is_empty() {
+        super::posix::spawn_detached(
+            "wl-paste",
+            &["--type", "image", "--watch", "cliphist", "store"],
+            &[("WAYLAND_DISPLAY", wd.as_str())],
+        )?;
+        started_image = true;
+    }
+    Ok(ClipboardWatcherEnsureReport {
+        wayland_display: wd,
+        started_text,
+        started_image,
+    })
+}
+
+/// Stops only `wl-paste --watch cliphist store` watchers attached to the current `WAYLAND_DISPLAY`.
+pub fn stop_clipboard_watchers_for_current_display() -> usize {
+    let Ok(wd) = env::var("WAYLAND_DISPLAY") else {
+        return 0;
+    };
+    let wd = wd.trim();
+    if wd.is_empty() {
+        return 0;
+    }
+    let mut stopped = 0usize;
+    for proc in list_clipboard_watchers() {
+        if proc.wayland_display.as_deref() == Some(wd)
+            && super::posix::send_sigterm(proc.pid).is_ok()
+        {
+            stopped += 1;
+        }
+    }
+    stopped
+}
+
+/// Stops only orphaned `wl-paste --watch cliphist store` watchers whose `WAYLAND_DISPLAY` socket
+/// is no longer live, preserving watchers attached to any other running Labwc session.
+pub fn stop_stale_clipboard_watchers() -> usize {
+    let mut stopped = 0usize;
+    for proc in list_clipboard_watchers() {
+        let live = proc
+            .wayland_display
+            .as_deref()
+            .is_some_and(is_wayland_socket_live);
+        if !live && super::posix::send_sigterm(proc.pid).is_ok() {
+            stopped += 1;
+        }
+    }
+    stopped
+}
+
+fn wait_child_bounded(child: &mut std::process::Child, timeout: Duration) -> bool {
+    let deadline = Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) => {
+                if Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return false;
+                }
+                std::thread::sleep(Duration::from_millis(15));
+            }
+            Err(_) => return false,
+        }
+    }
+}
+
+/// Best-effort synchronous snapshot of the current Wayland clipboard into `cliphist store` after
+/// self-healing a missing watcher so newly copied content appears immediately in `Super + V`.
+pub fn seed_current_clipboard_into_cliphist() {
+    let Ok(types_out) = Command::new("wl-paste")
+        .arg("--list-types")
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+    else {
+        return;
+    };
+    if !types_out.status.success() {
+        return;
+    }
+    let Some(kind) = select_clipboard_seed_kind(&String::from_utf8_lossy(&types_out.stdout)) else {
+        return;
+    };
+    let Ok(mut paste) = Command::new("wl-paste")
+        .args(["--no-newline", "--type", kind.as_type_arg()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return;
+    };
+    let Some(paste_stdout) = paste.stdout.take() else {
+        let _ = paste.kill();
+        let _ = paste.wait();
+        return;
+    };
+    let Ok(mut store) = Command::new("cliphist")
+        .arg("store")
+        .stdin(Stdio::from(paste_stdout))
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        let _ = paste.kill();
+        let _ = paste.wait();
+        return;
+    };
+    let budget = Duration::from_millis(1500);
+    let _ = wait_child_bounded(&mut store, budget);
+    let _ = wait_child_bounded(&mut paste, Duration::from_millis(300));
 }
 
 pub fn wl_type_text(text: &str) -> DomainResult<()> {
@@ -1476,5 +1793,51 @@ mod tests {
         assert_eq!(&png[12..16], b"IHDR");
         assert!(png.windows(4).any(|w| w == b"IDAT"));
         assert!(png.windows(4).any(|w| w == b"IEND"));
+    }
+
+    #[test]
+    fn clipboard_watcher_proc_parsers_distinguish_kind_display_and_liveness() {
+        assert_eq!(
+            parse_clipboard_watch_kind(b"wl-paste\0--type\0text\0--watch\0cliphist\0store\0"),
+            Some(ClipboardWatchKind::Text)
+        );
+        assert_eq!(
+            parse_clipboard_watch_kind(
+                b"/usr/bin/wl-paste\0--type=image\0-w\0/usr/bin/cliphist\0store\0"
+            ),
+            Some(ClipboardWatchKind::Image)
+        );
+        assert_eq!(
+            parse_clipboard_watch_kind(b"wl-paste\0-t\0text\0--watch\0cat\0"),
+            None
+        );
+        assert_eq!(
+            parse_clipboard_watch_kind(b"wl-paste\0--no-newline\0--type\0text/plain\0"),
+            None
+        );
+        assert_eq!(
+            parse_clipboard_watch_kind(b"bash\0-c\0wl-paste --type text --watch cliphist store\0"),
+            None
+        );
+
+        let env_buf = b"MY_WAYLAND_DISPLAY=fake\0WAYLAND_DISPLAY=wayland-0\0DISPLAY=:0\0";
+        assert_eq!(
+            parse_proc_env_var(env_buf, "WAYLAND_DISPLAY").as_deref(),
+            Some("wayland-0")
+        );
+        assert_eq!(parse_proc_env_var(b"WAYLAND_DISPLAY=\0", "WAYLAND_DISPLAY"), None);
+
+        assert!(!is_proc_stat_dead("38531 (wl-paste) S 1 38531 38531 0 -1"));
+        assert!(is_proc_stat_dead("38531 (wl-paste (defunct)) Z 1 38531"));
+
+        assert_eq!(
+            select_clipboard_seed_kind("text/plain;charset=utf-8\nUTF8_STRING\ntext/plain\n"),
+            Some(ClipboardWatchKind::Text)
+        );
+        assert_eq!(
+            select_clipboard_seed_kind("image/png\nimage/jpeg\n"),
+            Some(ClipboardWatchKind::Image)
+        );
+        assert_eq!(select_clipboard_seed_kind(""), None);
     }
 }

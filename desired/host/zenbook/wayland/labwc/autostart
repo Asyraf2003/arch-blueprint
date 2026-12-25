@@ -40,8 +40,10 @@ if [ -x /usr/share/asus-numberpad-driver/.env/bin/python3 ] && [ -f /usr/share/a
 fi
 
 # 7. Native Wayland clipboard history (wl-paste + cliphist: ~0 MiB idle RAM vs CopyQ's ~74 MiB)
-if command -v wl-paste >/dev/null 2>&1 && command -v cliphist >/dev/null 2>&1; then
-  pkill -u "$USER" -f 'wl-paste.*cliphist store' >/dev/null 2>&1 || true
+# Scoped per WAYLAND_DISPLAY so a secondary Labwc session never kills this session's watchers.
+if [ -x "$HOME/bin/zenbook-shortcut" ]; then
+  "$HOME/bin/zenbook-shortcut" clipboard watch-start >/dev/null 2>&1 || true
+elif command -v wl-paste >/dev/null 2>&1 && command -v cliphist >/dev/null 2>&1; then
   wl-paste --type text --watch cliphist store >/dev/null 2>&1 &
   wl-paste --type image --watch cliphist store >/dev/null 2>&1 &
 fi
