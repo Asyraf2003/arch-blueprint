@@ -891,6 +891,9 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                 stderr: out.stderr,
             });
         }
+        if super::wayland::is_wayland_active() {
+            let _ = super::wayland::labwc_hdr("sync-backlight");
+        }
         Ok(out.stdout)
     }
 
@@ -906,6 +909,9 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                 code: out.status_code,
                 stderr: out.stderr,
             });
+        }
+        if super::wayland::is_wayland_active() {
+            let _ = super::wayland::labwc_hdr("sync-backlight");
         }
         Ok(out.stdout)
     }
@@ -1913,7 +1919,14 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                 } else {
                     "STANDBY"
                 };
-                Ok(format!(
+                let nits = st
+                    .get("sdr_nits")
+                    .and_then(JsonVal::as_f64)
+                    .filter(|n| n.is_finite());
+                let bl_pct = st
+                    .get("backlight_pct")
+                    .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)));
+                let mut out = format!(
                     "HDR={}\nHDR_MODE={}\nHDR_CAPABLE={}\nHDR_SIGNAL={}\nHDR_REASON={}\nOLED_GUARD={}\n",
                     if enabled { "ON" } else { "OFF" },
                     mode,
@@ -1921,7 +1934,14 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                     if signal_on { "HDR10" } else { "SDR" },
                     reason,
                     oled_guard
-                ))
+                );
+                if let Some(n) = nits {
+                    out.push_str(&format!("HDR_NITS={n:.1}\n"));
+                }
+                if let Some(p) = bl_pct {
+                    out.push_str(&format!("BACKLIGHT_PCT={p}%\n"));
+                }
+                Ok(out)
             }
             HdrAction::On => {
                 let st = super::wayland::labwc_hdr_apply_and_confirm(true)?;

@@ -240,6 +240,9 @@ impl<R: CommandRunner> AudioPort for NativeWirePlumberAudio<R> {
                         ));
                     }
                 }
+                if op != "status" && super::wayland::is_wayland_active() {
+                    let _ = super::wayland::labwc_hdr("sync-backlight");
+                }
                 let cur: u64 = self
                     .runner
                     .run("brightnessctl", &["-d", "amdgpu_bl1", "get"])?
