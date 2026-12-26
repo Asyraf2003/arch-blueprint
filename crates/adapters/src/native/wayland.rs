@@ -1567,7 +1567,7 @@ pub fn capture_wayland_screenshot_png(geom: Option<&str>) -> DomainResult<Vec<u8
     let sdr_nits = hdr_info
         .as_ref()
         .and_then(|v| v.get("sdr_nits").and_then(JsonVal::as_f64))
-        .filter(|n| n.is_finite() && (50.0..=2000.0).contains(n))
+        .filter(|n| n.is_finite() && (2.0..=2000.0).contains(n))
         .unwrap_or(203.0);
     let inv_mat = hdr_info
         .as_ref()
