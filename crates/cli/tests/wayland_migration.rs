@@ -448,7 +448,7 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
         repo.join("desired/host/zenbook/wayland/labwc-package/PKGBUILD"),
     )
     .unwrap();
-    assert!(pkgbuild.contains("pkgrel=17"));
+    assert!(pkgbuild.contains("pkgrel=18"));
     let zapfast_patch = fs::read_to_string(
         repo.join("desired/host/zenbook/zapfast-package/0001-blueprint-vc-swap-view.patch"),
     )
@@ -467,6 +467,9 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
     assert!(patch.contains("bp_read_gpu_busy_percent"));
     assert!(patch.contains("bp_apply_hdr_visual_state"));
     assert!(patch.contains("bp_effective_hdr_params"));
+    assert!(patch.contains("bp_read_backlight_fraction"));
+    assert!(patch.contains("hdr sync-backlight"));
+    assert!(patch.contains(r#"\"backlight_pct\""#));
     assert!(patch.contains("panel_detect_media_or_game_view"));
     assert!(patch.contains("OLED_ON_IDLE_DIM_MS"));
     assert!(patch.contains("blueprint_ctl_notify_activity"));
