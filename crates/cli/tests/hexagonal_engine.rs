@@ -2427,6 +2427,7 @@ fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
     let keybinds = parse_labwc_keybinds(&rc_xml);
     let entries = build_shortcuts(&keybinds, true, "/home/asyraf");
     for removed in [
+        "Copilot + K",
         "Copilot + T",
         "Super + .",
         "Super + U",
@@ -2445,6 +2446,7 @@ fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
     for kept in [
         "Super + E",
         "Super + P",
+        "F4",
         "F8",
         "F7",
         "Super + F",
@@ -2452,7 +2454,6 @@ fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
         "Copilot + R",
         "Copilot + M",
         "Copilot + F",
-        "Copilot + K",
     ] {
         assert!(
             entries.iter().any(|e| e.key == kept),
@@ -2960,7 +2961,7 @@ FUNCTION KEYS (F1–F12)
   F1                    → Speaker: bisukan / bunyikan
   F2                    → Volume turun
   F3                    → Volume naik
-  F4                    → Atur lampu keyboard
+  F4                    → Atur lampu keyboard (× / 1–3 / auto)
   F5                    → Kecerahan turun
   F6                    → Kecerahan naik
   F7                    → Ganti mode layar
@@ -3019,7 +3020,6 @@ COPILOT
   Copilot + G           → Drive Sync
   Copilot + H           → Integrasi HP + layar Wi-Fi
   Copilot + J           → Hotspot
-  Copilot + K           → Lampu keyboard otomatis
   Copilot + M           → Warna malam
   Copilot + R           → Mode baca
   Copilot + S           → Dev stack lokal
@@ -4433,4 +4433,117 @@ fn wifi_pass_resolves_active_connection_named_profile_and_helpme_guides() {
     let guides = render_guides();
     assert!(guides.contains("JARINGAN"));
     assert!(guides.contains("wifi pass [PROFILE]"));
+}
+
+#[test]
+fn f4_keyboard_backlight_cycles_off_1_2_3_auto_and_osd_handles_auto_off() {
+    use blueprint_adapters::native::audio::NativeWirePlumberAudio;
+    use blueprint_adapters::native::daemons::kbd_auto_was_active_in;
+    use blueprint_domain::display::{next_kbd_hw_cycle, KbdCycleStep, KBD_HELP};
+    use blueprint_ports::{AudioPort, CommandRunner, ProcessOutput};
+    use std::sync::{Arc, Mutex};
+
+    // 1. Pure 5-state F4 hardware transition table: × -> 1 -> 2 -> 3 -> auto -> ×.
+    assert_eq!(next_kbd_hw_cycle(false, 1), KbdCycleStep::Manual(1));
+    assert_eq!(next_kbd_hw_cycle(false, 2), KbdCycleStep::Manual(2));
+    assert_eq!(next_kbd_hw_cycle(false, 3), KbdCycleStep::Manual(3));
+    assert_eq!(next_kbd_hw_cycle(false, 0), KbdCycleStep::Auto);
+    // Exiting AUTO in dark room (EC wrapped 3 -> 0) and bright/idle room (EC stepped 0 -> 1) both land on ×.
+    assert_eq!(next_kbd_hw_cycle(true, 0), KbdCycleStep::Manual(0));
+    assert_eq!(next_kbd_hw_cycle(true, 1), KbdCycleStep::Manual(0));
+    assert_eq!(KbdCycleStep::Manual(0).osd_label(), "×");
+    assert_eq!(KbdCycleStep::Manual(1).osd_label(), "1");
+    assert_eq!(KbdCycleStep::Manual(2).osd_label(), "2");
+    assert_eq!(KbdCycleStep::Manual(3).osd_label(), "3");
+    assert_eq!(KbdCycleStep::Auto.osd_label(), "auto");
+    assert!(KBD_HELP.contains("× -> 1 -> 2 -> 3 -> auto"));
+
+    // 2. Owner-state detection used by `zenbook-kbd-osd-watch` to avoid races with `kbd _watch`.
+    let tmp = std::env::temp_dir().join(format!("bp-kbd-cycle-test-{}", std::process::id()));
+    let kbd_dir = tmp.join("arch-blueprint/kbd");
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&kbd_dir).unwrap();
+    let owner = kbd_dir.join("owner.json");
+    assert!(!kbd_auto_was_active_in(&tmp));
+
+    std::fs::write(&owner, "{\"state\":\"OFF\",\"level\":0,\"typing_idle\":false}\n").unwrap();
+    assert!(!kbd_auto_was_active_in(&tmp));
+
+    // Fresh MANUAL record (written milliseconds earlier by `kbd _watch` on the same F4 event) counts as active.
+    std::fs::write(&owner, "{\"state\":\"MANUAL\",\"level\":0,\"typing_idle\":false}\n").unwrap();
+    assert!(kbd_auto_was_active_in(&tmp));
+
+    // Dead PID in AUTO record must not falsely report active.
+    std::fs::write(
+        &owner,
+        "{\"state\":\"AUTO\",\"pid\":99999999,\"start\":\"0\",\"token\":\"deadbeef\",\"typing_idle\":false}\n",
+    )
+    .unwrap();
+    assert!(!kbd_auto_was_active_in(&tmp));
+    let _ = std::fs::remove_dir_all(&tmp);
+
+    // 3. `zenbook-osd keyboard auto` and `zenbook-osd keyboard off`.
+    struct KbdOsdMock {
+        cur: Arc<Mutex<u32>>,
+        calls: Arc<Mutex<Vec<Vec<String>>>>,
+    }
+    impl CommandRunner for KbdOsdMock {
+        fn run(&self, program: &str, args: &[&str]) -> blueprint_domain::DomainResult<ProcessOutput> {
+            let mut rec = vec![program.to_string()];
+            rec.extend(args.iter().map(|s| s.to_string()));
+            self.calls.lock().unwrap().push(rec);
+            if program == "brightnessctl" {
+                if args.ends_with(&["get"]) {
+                    return Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: format!("{}\n", *self.cur.lock().unwrap()),
+                        stderr: String::new(),
+                    });
+                }
+                if args.ends_with(&["max"]) {
+                    return Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "3\n".into(),
+                        stderr: String::new(),
+                    });
+                }
+                if args.len() >= 2 && args[args.len() - 2] == "set" {
+                    *self.cur.lock().unwrap() = args[args.len() - 1].parse().unwrap();
+                }
+            }
+            Ok(ProcessOutput {
+                status_code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+            })
+        }
+        fn run_interactive(&self, _: &str, _: &[&str]) -> blueprint_domain::DomainResult<i32> {
+            Ok(0)
+        }
+    }
+
+    let cur = Arc::new(Mutex::new(1));
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let osd = NativeWirePlumberAudio::new(KbdOsdMock {
+        cur: cur.clone(),
+        calls: calls.clone(),
+    });
+
+    assert_eq!(osd.run_osd("keyboard", "auto").unwrap(), "auto\n");
+    assert_eq!(osd.run_osd("keyboard", "off").unwrap(), "×\n");
+    assert_eq!(*cur.lock().unwrap(), 0);
+    assert!(calls
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|c| c.first().map(String::as_str) == Some("brightnessctl") && c.ends_with(&["set".into(), "0".into()])));
+
+    // When LED is already 0, `off` skips redundant brightnessctl set and still reports ×.
+    calls.lock().unwrap().clear();
+    assert_eq!(osd.run_osd("keyboard", "off").unwrap(), "×\n");
+    assert!(!calls
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|c| c.ends_with(&["set".into(), "0".into()])));
 }
