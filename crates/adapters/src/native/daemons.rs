@@ -718,6 +718,62 @@ pub fn run_copilot_mode_watch(args: &[String]) -> DomainResult<String> {
     }
 }
 
+/// Returns true when `kbd` auto mode is currently active (or just exited on this
+/// hardware F4 event within the last 2 seconds before the OSD watcher woke up).
+pub fn kbd_auto_was_active_in(runtime_dir: &Path) -> bool {
+    let owner_path = runtime_dir.join("arch-blueprint/kbd/owner.json");
+    let Ok(raw) = fs::read_to_string(&owner_path) else {
+        return false;
+    };
+    let Some(super::json::JsonVal::Obj(map)) = super::json::JsonParser::parse(&raw) else {
+        return false;
+    };
+    let state = map
+        .get("state")
+        .and_then(super::json::JsonVal::as_str)
+        .unwrap_or("OFF");
+    match state {
+        "AUTO" => {
+            let Some(pid) = map.get("pid").and_then(super::json::JsonVal::as_i64) else {
+                return false;
+            };
+            let Some(start) = map.get("start").and_then(super::json::JsonVal::as_str) else {
+                return false;
+            };
+            let Some(token) = map.get("token").and_then(super::json::JsonVal::as_str) else {
+                return false;
+            };
+            if token.is_empty() {
+                return false;
+            }
+            super::posix::read_proc_identity(pid as i32)
+                .map(|p| {
+                    p.start_time == start
+                        && p.cmdline.iter().any(|a| a == "_watch")
+                        && p.cmdline.iter().any(|a| a == token)
+                })
+                .unwrap_or(false)
+        }
+        "MANUAL" | "STARTING" => {
+            let window_secs = if state == "STARTING" { 5 } else { 2 };
+            fs::metadata(&owner_path)
+                .ok()
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.elapsed().ok())
+                .map(|age| age <= Duration::from_secs(window_secs))
+                .unwrap_or(false)
+        }
+        _ => false,
+    }
+}
+
+fn kbd_auto_was_active() -> bool {
+    env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .map(|dir| kbd_auto_was_active_in(&dir))
+        .unwrap_or(false)
+}
+
 pub fn run_kbd_osd_watch(args: &[String]) -> DomainResult<String> {
     if matches!(
         args.first().map(String::as_str),
@@ -725,7 +781,7 @@ pub fn run_kbd_osd_watch(args: &[String]) -> DomainResult<String> {
     ) {
         return Ok(
             "zenbook-kbd-osd-watch\n\
-             Watcher internal perubahan LED keyboard firmware untuk OSD (native Rust).\n"
+             Watcher internal perubahan LED keyboard firmware F4 (siklus × -> 1 -> 2 -> 3 -> auto) dan OSD (native Rust).\n"
                 .into(),
         );
     }
@@ -750,6 +806,7 @@ pub fn run_kbd_osd_watch(args: &[String]) -> DomainResult<String> {
         .trim()
         .to_string();
     let exe = super::posix::stable_blueprint_exe();
+    let allow_auto = !super::security::is_guest_user_native();
 
     // Event-driven POLLPRI on `brightness_hw_changed` -> 0 wakeups/sec at idle.
     let hw_changed_path = Path::new(&led_path)
@@ -784,14 +841,64 @@ pub fn run_kbd_osd_watch(args: &[String]) -> DomainResult<String> {
                     .map(|s| s.trim().to_string())
                     .unwrap_or_default()
             };
-            if matches!(current.as_str(), "0" | "1" | "2" | "3") && current != previous {
-                previous = current;
+            let Ok(hw_level) = current.parse::<u8>() else {
+                continue;
+            };
+            if hw_level > 3 {
+                continue;
+            }
+            if !allow_auto {
                 let _ = Command::new(&exe)
                     .args(["zenbook-osd", "keyboard", "status"])
                     .stdin(Stdio::null())
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
                     .status();
+                continue;
+            }
+            let was_auto = kbd_auto_was_active();
+            match blueprint_domain::display::next_kbd_hw_cycle(was_auto, hw_level) {
+                blueprint_domain::display::KbdCycleStep::Auto => {
+                    let auto_ok = Command::new(&exe)
+                        .args(["kbd", "on"])
+                        .stdin(Stdio::null())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .status()
+                        .map(|s| s.success())
+                        .unwrap_or(false);
+                    let osd_op = if auto_ok { "auto" } else { "status" };
+                    let _ = Command::new(&exe)
+                        .args(["zenbook-osd", "keyboard", osd_op])
+                        .stdin(Stdio::null())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .status();
+                }
+                blueprint_domain::display::KbdCycleStep::Manual(0) => {
+                    if was_auto {
+                        let _ = Command::new(&exe)
+                            .args(["kbd", "off"])
+                            .stdin(Stdio::null())
+                            .stdout(Stdio::null())
+                            .stderr(Stdio::null())
+                            .status();
+                    }
+                    let _ = Command::new(&exe)
+                        .args(["zenbook-osd", "keyboard", "off"])
+                        .stdin(Stdio::null())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .status();
+                }
+                blueprint_domain::display::KbdCycleStep::Manual(_) => {
+                    let _ = Command::new(&exe)
+                        .args(["zenbook-osd", "keyboard", "status"])
+                        .stdin(Stdio::null())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .status();
+                }
             }
         }
     }
