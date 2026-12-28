@@ -526,6 +526,45 @@ pub fn kbd_target_level(lux: f64, previous: u8) -> u8 {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KbdCycleStep {
+    /// Manual keyboard backlight level (`0` = off/`×`, `1..=3`).
+    Manual(u8),
+    /// Automatic ALS + 30s typing-idle mode (`kbd on`).
+    Auto,
+}
+
+impl KbdCycleStep {
+    pub fn osd_label(self) -> &'static str {
+        match self {
+            Self::Manual(0) => "×",
+            Self::Manual(1) => "1",
+            Self::Manual(2) => "2",
+            Self::Manual(3) => "3",
+            Self::Manual(_) => "3",
+            Self::Auto => "auto",
+        }
+    }
+}
+
+/// Maps an ASUS EC hardware `F4` step (`brightness_hw_changed` reporting `0..=3`)
+/// onto the 5-state operator cycle: `× -> 1 -> 2 -> 3 -> auto -> ×`.
+///
+/// The EC itself cycles `0 -> 1 -> 2 -> 3 -> 0` on every `F4`:
+/// - When `AUTO` was active, pressing `F4` always leaves `AUTO` into `×` (`Manual(0)`),
+///   resetting LED brightness back to `0` even if the EC stepped `0 -> 1` in a bright/idle room.
+/// - When manual mode was at level `3`, the EC wraps `3 -> 0`, which enters `Auto`.
+/// - Manual levels `0 -> 1 -> 2 -> 3` map directly to `Manual(1)`, `Manual(2)`, `Manual(3)`.
+pub fn next_kbd_hw_cycle(was_auto: bool, hw_level: u8) -> KbdCycleStep {
+    if was_auto {
+        KbdCycleStep::Manual(0)
+    } else if hw_level == 0 {
+        KbdCycleStep::Auto
+    } else {
+        KbdCycleStep::Manual(hw_level.min(3))
+    }
+}
+
 pub const WP_HELP: &str = "\
 Wallpaper Zenbook — statis (swaybg) & live video (mpvpaper).
   wp on                 wallpaper gunung (default / mode AI)
@@ -564,9 +603,9 @@ Tanpa argumen: keadaan dan petunjuk. Default OFF, tanpa autostart.\n";
 pub const KBD_HELP: &str = "\
 kbd on   aktifkan lampu otomatis: gelap level 3, terang mati
 kbd off  hentikan otomatis, pertahankan level lampu saat ini
-F4: hentikan auto dan pertahankan level manual.
+F4: siklus × -> 1 -> 2 -> 3 -> auto.
 Auto mati setelah 30 detik tidak mengetik; mengetik lagi mengikuti cahaya.
-Setiap startx memulai auto lagi.\n";
+Setiap sesi baru memulai auto lagi.\n";
 
 pub const OLED_OUTPUT: &str = "eDP-1";
 pub const OLED_INTERVAL_SECS: u64 = 60;
