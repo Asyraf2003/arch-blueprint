@@ -296,7 +296,9 @@ fn exact_command_label(cmd: &str) -> Option<&'static str> {
         "zenbook-osd volume up" => Some("Volume naik"),
         "zenbook-osd screen down" => Some("Kecerahan turun"),
         "zenbook-osd screen up" => Some("Kecerahan naik"),
-        "zenbook-osd keyboard up" | "zenbook-osd keyboard down" => Some("Atur lampu keyboard"),
+        "zenbook-osd keyboard up" | "zenbook-osd keyboard down" => {
+            Some("Atur lampu keyboard (× / 1–3 / auto)")
+        }
         "emoji-sticky" => Some("Pemilih emoji"),
         "layar next" => Some("Ganti mode layar"),
         "ai dikte toggle" => Some("Dikte suara AI"),
