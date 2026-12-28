@@ -1758,34 +1758,33 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
             KbdAction::Off => {
                 if let Some(pid) = alive_pid {
                     let _ = send_sigusr1(pid);
-                    for _ in 0..80 {
+                    for _ in 0..200 {
                         if kbd_worker_alive(&read_kbd_record(&root)).is_none()
                             && read_proc_identity(pid).is_none()
                         {
                             break;
                         }
-                        thread::sleep(Duration::from_millis(50));
+                        thread::sleep(Duration::from_millis(20));
                     }
-                } else {
-                    let lvl = Self::read_kbd_level().ok();
-                    let _ = save_kbd_record(
-                        &root,
-                        &KbdOwnerRecord {
-                            state: "OFF",
-                            pid: None,
-                            start: None,
-                            token: None,
-                            session: None,
-                            lux: None,
-                            level: lvl,
-                            typing_idle: false,
-                            reason: Some("Auto OFF; level lampu dipertahankan."),
-                        },
-                    );
                 }
+                let lvl = Self::read_kbd_level().ok();
+                let _ = save_kbd_record(
+                    &root,
+                    &KbdOwnerRecord {
+                        state: "OFF",
+                        pid: None,
+                        start: None,
+                        token: None,
+                        session: None,
+                        lux: None,
+                        level: lvl,
+                        typing_idle: false,
+                        reason: Some("Auto OFF; level lampu dipertahankan."),
+                    },
+                );
                 let lvl = Self::read_kbd_level()?;
                 Ok(format!(
-                    "KBD=AUTO OFF level={lvl} (level dipertahankan; F4 manual; startx berikutnya auto)\n"
+                    "KBD=AUTO OFF level={lvl} (level dipertahankan; F4 siklus ×/1/2/3/auto)\n"
                 ))
             }
             KbdAction::On => {
@@ -1842,8 +1841,8 @@ impl<R: CommandRunner, F: FileSystem> DisplayPort for NativeDisplayHardware<R, F
                 let exe = stable_blueprint_exe().to_string_lossy().into_owned();
                 let child_pid = spawn_detached(&exe, &["kbd", "_watch", &token], &[])? as i32;
 
-                for _ in 0..50 {
-                    thread::sleep(Duration::from_millis(100));
+                for _ in 0..200 {
+                    thread::sleep(Duration::from_millis(25));
                     let cur = read_kbd_record(&root);
                     if cur.get("token").and_then(JsonVal::as_str) == Some(token.as_str())
                         && cur.get("state").and_then(JsonVal::as_str) == Some("AUTO")
