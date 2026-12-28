@@ -110,7 +110,18 @@ fn labwc_rc_xml_defines_clean_wayland_shortcuts_in_helpme() {
         .iter()
         .filter(|e| e.group == ShortcutGroup::Copilot)
         .count();
-    assert_eq!(copilot_count, 17); // standalone Copilot + 14 letter chords + Copilot + Ctrl + C + Copilot + Ctrl + W
+    assert_eq!(copilot_count, 16); // standalone Copilot + 13 letter chords + Copilot + Ctrl + C + Copilot + Ctrl + W
+    assert!(
+        !wl_entries
+            .iter()
+            .any(|e| e.group == ShortcutGroup::Copilot && e.key == "Copilot + K"),
+        "Copilot + K must be removed from helpme now that F4 cycles ×/1/2/3/auto"
+    );
+    assert!(wl_entries.iter().any(|e| {
+        e.group == ShortcutGroup::FunctionKeys
+            && e.key == "F4"
+            && e.label == "Atur lampu keyboard (× / 1–3 / auto)"
+    }));
     assert!(wl_entries.iter().any(|e| {
         e.group == ShortcutGroup::Copilot
             && e.key == "Copilot + Ctrl + C"

@@ -380,9 +380,6 @@
     <keybind key="W-S-Mod3-s">
       <action name="Execute"><command>~/bin/zenbook-shortcut server</command></action>
     </keybind>
-    <keybind key="W-S-Mod3-k">
-      <action name="Execute"><command>~/bin/zenbook-shortcut kbd</command></action>
-    </keybind>
     <keybind key="W-S-Mod3-f">
       <action name="Execute"><command>~/bin/zenbook-shortcut fokus</command></action>
     </keybind>
