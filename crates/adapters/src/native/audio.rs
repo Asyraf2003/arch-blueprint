@@ -264,6 +264,9 @@ impl<R: CommandRunner> AudioPort for NativeWirePlumberAudio<R> {
                 Ok(notify(&pct.to_string()))
             }
             "keyboard" => {
+                if op == "auto" {
+                    return Ok(notify("auto"));
+                }
                 let cur: u32 = self
                     .runner
                     .run("brightnessctl", &["-c", "leds", "-d", "asus::kbd_backlight", "get"])?
@@ -283,25 +286,49 @@ impl<R: CommandRunner> AudioPort for NativeWirePlumberAudio<R> {
                 let next = match op {
                     "up" => (cur + 1).min(max),
                     "down" => cur.saturating_sub(1),
+                    "off" => 0,
                     "status" => cur,
                     _ => {
                         return Err(DomainError::InvalidArgument(
-                            "Usage: zenbook-osd keyboard {up|down|status}".into(),
+                            "Usage: zenbook-osd keyboard {up|down|off|auto|status}".into(),
                         ));
                     }
                 };
-                if op != "status" {
+                if op != "status" && (op != "off" || cur != 0) {
                     let s = next.to_string();
                     let out = self.runner.run(
                         "brightnessctl",
                         &["-c", "leds", "-d", "asus::kbd_backlight", "set", &s],
                     )?;
                     if !out.success() {
-                        return Err(DomainError::CommandFailed {
-                            program: "brightnessctl kbd".into(),
-                            code: out.status_code,
-                            stderr: out.stderr,
-                        });
+                        let mut fallback_ok = false;
+                        if let Ok(mut child) = std::process::Command::new("sudo")
+                            .args([
+                                "-n",
+                                "tee",
+                                "--",
+                                "/sys/class/leds/asus::kbd_backlight/brightness",
+                            ])
+                            .stdin(std::process::Stdio::piped())
+                            .stdout(std::process::Stdio::null())
+                            .stderr(std::process::Stdio::null())
+                            .spawn()
+                        {
+                            if let Some(mut stdin) = child.stdin.take() {
+                                use std::io::Write;
+                                let _ = stdin.write_all(format!("{s}\n").as_bytes());
+                            }
+                            if child.wait().map(|st| st.success()).unwrap_or(false) {
+                                fallback_ok = true;
+                            }
+                        }
+                        if !fallback_ok {
+                            return Err(DomainError::CommandFailed {
+                                program: "brightnessctl kbd".into(),
+                                code: out.status_code,
+                                stderr: out.stderr,
+                            });
+                        }
                     }
                 }
                 let sym = if next == 0 {
