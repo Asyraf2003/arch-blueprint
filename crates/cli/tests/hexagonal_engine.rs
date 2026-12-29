@@ -4556,7 +4556,7 @@ fn smart_auto_bat_policy_hysteresis_process_matching_and_manual_override_work() 
     use blueprint_domain::power::{
         compute_cpu_percent, is_heavy_workload_process, parse_bat_args,
         parse_proc_stat_cpu_totals, AutoBatAction, AutoBatSample, AutoBatState, AutoBatTracker,
-        BatAction, EppLevel, IdlePolicy, ThermalProfile, VramPreset, BAT_HELP,
+        BatAction, EppLevel, FullChargeGuard, IdlePolicy, ThermalProfile, VramPreset, BAT_HELP,
     };
     use blueprint_ports::{
         BatterySnapshot, CommandInvocation, DomainAdapter, EppSnapshot, PowerPort, VramSnapshot,
@@ -4964,4 +4964,23 @@ fn smart_auto_bat_policy_hysteresis_process_matching_and_manual_override_work() 
             args: vec!["3".into()],
         })
         .is_ok());
+
+    // 5. FullChargeGuard: plugged in at 100% with limit > 80% drops limit to 80% after 5 minutes (300s).
+    let mut guard = FullChargeGuard::default();
+    // Charging 99% -> never triggers.
+    assert_eq!(guard.step(true, 99, 100, 300), None);
+    // Already <= 80% (e.g. desk 60% or mobile 80%) -> never touches limit.
+    assert_eq!(guard.step(true, 100, 80, 300), None);
+    assert_eq!(guard.step(true, 100, 60, 300), None);
+    // Plugged in at 100% with limit 100%: 295s does not trigger yet.
+    assert_eq!(guard.step(true, 100, 100, 200), None);
+    assert_eq!(guard.step(true, 100, 100, 95), None);
+    // Unplugging resets timer cleanly.
+    assert_eq!(guard.step(false, 100, 100, 5), None);
+    assert_eq!(guard.full_plugged_secs, 0);
+    // Full 5 minutes (300s) plugged in at 100% triggers target 80%.
+    assert_eq!(guard.step(true, 100, 100, 295), None);
+    assert_eq!(guard.step(true, 100, 100, 5), Some(80));
+    assert_eq!(guard.full_plugged_secs, 0);
+    assert!(BAT_HELP.contains("cas penuh 100% 5 mnt -> batas 80%"));
 }
