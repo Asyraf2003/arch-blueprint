@@ -179,12 +179,211 @@ pub enum StandbyAction {
     Toggle,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AutoBatAction {
+    Status,
+    On,
+    Off,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AutoBatState {
+    On,
+    Off,
+    PausedManual,
+}
+
+impl AutoBatState {
+    pub fn as_label(self) -> &'static str {
+        match self {
+            Self::On => "ON",
+            Self::Off => "OFF",
+            Self::PausedManual => "PAUSED (manual override)",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AutoBatSample {
+    pub on_ac: bool,
+    pub battery_percent: u8,
+    pub heavy_app_active: bool,
+    pub cpu_percent: u8,
+    pub gpu_percent: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AutoBatDecision {
+    pub profile: ThermalProfile,
+    pub epp: EppLevel,
+    pub reason: &'static str,
+}
+
+/// Pure hysteresis state machine for automatic thermal + CPU EPP policy:
+/// - On battery <= 30% (exit >= 35% or AC): `quiet` + `power` (`bat 1`)
+/// - Heavy app active (`GTA V`, `llama-server`, `obs`) when not in low-battery quiet: `performance` (`bat 3`)
+/// - Sustained compute load on AC (CPU >= 70% or GPU >= 70% for >= 15s; exit < 45% for >= 20s): `performance` (`bat 3`)
+/// - Everyday / idle default: `balanced` + `balance_performance` (`bat 2`) — never downgrades on idle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AutoBatTracker {
+    pub sustained_load_secs: u16,
+    pub cooldown_secs: u16,
+    pub load_boost_active: bool,
+    pub low_battery_quiet: bool,
+}
+
+impl AutoBatTracker {
+    pub const LOW_BATTERY_ENTER_PCT: u8 = 30;
+    pub const LOW_BATTERY_EXIT_PCT: u8 = 35;
+    pub const LOAD_ENTER_PCT: u8 = 70;
+    pub const LOAD_EXIT_PCT: u8 = 45;
+    pub const LOAD_ENTER_SECS: u16 = 15;
+    pub const LOAD_EXIT_SECS: u16 = 20;
+
+    pub fn step(&mut self, sample: AutoBatSample, elapsed_secs: u16) -> AutoBatDecision {
+        // 1. Low-battery protection with hysteresis (unplugged only).
+        if sample.on_ac {
+            self.low_battery_quiet = false;
+        } else if sample.battery_percent <= Self::LOW_BATTERY_ENTER_PCT {
+            self.low_battery_quiet = true;
+        } else if sample.battery_percent >= Self::LOW_BATTERY_EXIT_PCT {
+            self.low_battery_quiet = false;
+        }
+
+        // 2. Sustained compute load boost (AC-only to prevent draining battery on background bursts).
+        if !sample.on_ac {
+            self.sustained_load_secs = 0;
+            self.cooldown_secs = 0;
+            self.load_boost_active = false;
+        } else {
+            let high_load = sample.cpu_percent >= Self::LOAD_ENTER_PCT
+                || sample.gpu_percent >= Self::LOAD_ENTER_PCT;
+            let low_load = sample.cpu_percent < Self::LOAD_EXIT_PCT
+                && sample.gpu_percent < Self::LOAD_EXIT_PCT;
+
+            if self.load_boost_active {
+                if low_load {
+                    self.cooldown_secs = self.cooldown_secs.saturating_add(elapsed_secs);
+                    if self.cooldown_secs >= Self::LOAD_EXIT_SECS {
+                        self.load_boost_active = false;
+                        self.sustained_load_secs = 0;
+                        self.cooldown_secs = 0;
+                    }
+                } else {
+                    self.cooldown_secs = 0;
+                }
+            } else if high_load {
+                self.sustained_load_secs = self.sustained_load_secs.saturating_add(elapsed_secs);
+                if self.sustained_load_secs >= Self::LOAD_ENTER_SECS {
+                    self.load_boost_active = true;
+                    self.cooldown_secs = 0;
+                }
+            } else {
+                self.sustained_load_secs = 0;
+            }
+        }
+
+        // 3. Final priority resolution.
+        if self.low_battery_quiet {
+            return AutoBatDecision {
+                profile: ThermalProfile::Quiet,
+                epp: EppLevel::Power,
+                reason: "low-battery",
+            };
+        }
+        if sample.heavy_app_active {
+            return AutoBatDecision {
+                profile: ThermalProfile::Performance,
+                epp: EppLevel::Performance,
+                reason: "heavy-app",
+            };
+        }
+        if self.load_boost_active {
+            return AutoBatDecision {
+                profile: ThermalProfile::Performance,
+                epp: EppLevel::Performance,
+                reason: "ac-sustained-load",
+            };
+        }
+        AutoBatDecision {
+            profile: ThermalProfile::Balanced,
+            epp: EppLevel::BalancePerformance,
+            reason: "balanced",
+        }
+    }
+}
+
+/// Identifies heavy interactive/compute applications that merit automatic `bat 3`
+/// (`GTA V`, local AI `llama-server`, and `obs`), rejecting shells/search tools.
+pub fn is_heavy_workload_process(comm: &str, cmdline: &[String]) -> bool {
+    let comm_l = comm.trim().to_ascii_lowercase();
+    if matches!(
+        comm_l.as_str(),
+        "gta5.exe" | "playgtav.exe" | "gta5_be.exe" | "llama-server" | "obs"
+    ) {
+        return true;
+    }
+    let Some(argv0) = cmdline.first() else {
+        return false;
+    };
+    let bin = argv0
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(argv0)
+        .to_ascii_lowercase();
+    if matches!(
+        bin.as_str(),
+        "gta5.exe" | "playgtav.exe" | "gta5_be.exe" | "llama-server" | "obs"
+    ) {
+        return true;
+    }
+    // Wine/Proton launches Windows executables via wine64-preloader / wine-preloader with the .exe in argv.
+    if bin.starts_with("wine") || comm_l.starts_with("wine") {
+        return cmdline.iter().skip(1).any(|arg| {
+            let name = arg
+                .rsplit(['/', '\\'])
+                .next()
+                .unwrap_or(arg)
+                .to_ascii_lowercase();
+            matches!(name.as_str(), "gta5.exe" | "playgtav.exe" | "gta5_be.exe")
+        });
+    }
+    false
+}
+
+/// Parses the aggregate `cpu ...` line from `/proc/stat` into `(idle_ticks, total_ticks)`.
+pub fn parse_proc_stat_cpu_totals(line: &str) -> Option<(u64, u64)> {
+    let mut parts = line.split_whitespace();
+    if parts.next()? != "cpu" {
+        return None;
+    }
+    let vals: Vec<u64> = parts.filter_map(|s| s.parse::<u64>().ok()).collect();
+    if vals.len() < 4 {
+        return None;
+    }
+    let idle = vals[3].saturating_add(vals.get(4).copied().unwrap_or(0));
+    let total: u64 = vals.iter().copied().sum();
+    Some((idle, total))
+}
+
+/// Computes whole-system CPU utilization (`0..=100`) between two `/proc/stat` snapshots.
+pub fn compute_cpu_percent(prev: (u64, u64), cur: (u64, u64)) -> u8 {
+    let total_delta = cur.1.saturating_sub(prev.1);
+    if total_delta == 0 {
+        return 0;
+    }
+    let idle_delta = cur.0.saturating_sub(prev.0);
+    let busy = total_delta.saturating_sub(idle_delta);
+    ((busy.saturating_mul(100) + total_delta / 2) / total_delta).min(100) as u8
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BatAction {
     Help,
     Status,
     IdleDaemon,
     Standby(StandbyAction),
+    Auto(AutoBatAction),
     SetProfile(ThermalProfile),
     SetPowerMode(ThermalProfile, EppLevel),
     SetChargeLimit(u8),
@@ -222,6 +421,24 @@ pub fn parse_bat_args(args: &[String]) -> DomainResult<Vec<BatAction>> {
             }
         };
         return Ok(vec![BatAction::Standby(act)]);
+    }
+    if args[0] == "auto" {
+        if args.len() > 2 {
+            return Err(DomainError::InvalidArgument(
+                "bat auto: terlalu banyak argumen (gunakan on|off|status)".into(),
+            ));
+        }
+        let act = match args.get(1).map(String::as_str) {
+            None | Some("status") => AutoBatAction::Status,
+            Some("on") => AutoBatAction::On,
+            Some("off") => AutoBatAction::Off,
+            Some(other) => {
+                return Err(DomainError::InvalidArgument(format!(
+                    "bat auto: argumen tidak valid `{other}` (gunakan on|off|status)"
+                )));
+            }
+        };
+        return Ok(vec![BatAction::Auto(act)]);
     }
 
     let mut actions = Vec::new();
@@ -420,8 +637,9 @@ pub fn validate_uma_options(raw: &str) -> DomainResult<()> {
 
 pub const BAT_HELP: &str = "\
 bat
-bat {1|2|3}              profil quiet/balanced/performance
-bat power{1|2|3}         profil + CPU EPP
+bat {1|2|3}              profil quiet/balanced/performance (jeda auto sementara)
+bat power{1|2|3}         profil + CPU EPP (jeda auto sementara)
+bat auto [on|off|status] profil otomatis (baterai <=30% -> 1; GTA V/AI lokal/OBS atau beban tinggi AC -> 3; normal -> 2)
 bat {40..100|desk|mobile|full}  batas pengisian baterai
 bat .N | N.             matikan layar setelah N menit idle
 bat ..N | N..           suspend setelah N menit idle

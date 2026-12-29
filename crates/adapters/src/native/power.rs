@@ -20,12 +20,16 @@ extern "C" {
     fn close(fd: c_int) -> c_int;
 }
 
+use std::time::{Duration, Instant};
+
 use blueprint_domain::power::{
-    validate_uma_options, EppLevel, IdlePolicy, ThermalProfile, VramPreset,
+    compute_cpu_percent, is_heavy_workload_process, parse_proc_stat_cpu_totals, validate_uma_options,
+    AutoBatSample, AutoBatState, AutoBatTracker, EppLevel, IdlePolicy, ThermalProfile, VramPreset,
 };
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{BatterySnapshot, EppSnapshot, PowerPort, VramSnapshot};
 
+const AC_ONLINE_PATH: &str = "/sys/class/power_supply/AC0/online";
 const BAT_DIR: &str = "/sys/class/power_supply/BAT0";
 const PLATFORM_PROFILE: &str = "/sys/firmware/acpi/platform_profile";
 const CPUFREQ_DIR: &str = "/sys/devices/system/cpu/cpufreq";
@@ -50,6 +54,124 @@ impl NativePowerHardware {
             .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
             .ok_or_else(|| DomainError::NotFound("HOME/XDG_CONFIG_HOME unset".into()))?;
         Ok(base.join("arch-blueprint/always-standby"))
+    }
+
+    fn auto_bat_conf_path() -> DomainResult<PathBuf> {
+        let base = env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+            .ok_or_else(|| DomainError::NotFound("HOME/XDG_CONFIG_HOME unset".into()))?;
+        Ok(base.join("arch-blueprint/power-auto.conf"))
+    }
+
+    fn auto_bat_manual_flag_path() -> PathBuf {
+        let base = env::var_os("XDG_RUNTIME_DIR")
+            .map(PathBuf::from)
+            .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")))
+            .unwrap_or_else(|| PathBuf::from("/tmp"));
+        base.join("arch-blueprint/bat-auto-manual")
+    }
+
+    fn read_on_ac() -> bool {
+        if let Ok(raw) = Self::read_trimmed(Path::new(AC_ONLINE_PATH)) {
+            if raw == "1" {
+                return true;
+            }
+        }
+        Self::read_trimmed(&Path::new(BAT_DIR).join("status"))
+            .map(|s| !s.eq_ignore_ascii_case("Discharging"))
+            .unwrap_or(true)
+    }
+
+    fn read_battery_percent() -> u8 {
+        Self::read_trimmed(&Path::new(BAT_DIR).join("capacity"))
+            .ok()
+            .and_then(|s| s.parse::<u8>().ok())
+            .unwrap_or(100)
+    }
+
+    fn read_cpu_totals() -> Option<(u64, u64)> {
+        let raw = fs::read_to_string("/proc/stat").ok()?;
+        let first = raw.lines().next()?;
+        parse_proc_stat_cpu_totals(first)
+    }
+
+    fn read_gpu_busy_percent() -> u8 {
+        let Ok(entries) = fs::read_dir(DRM_DIR) else {
+            return 0;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !name.starts_with("card") || name.contains('-') {
+                continue;
+            }
+            let busy_path = entry.path().join("device/gpu_busy_percent");
+            if let Ok(raw) = Self::read_trimmed(&busy_path) {
+                if let Ok(pct) = raw.parse::<u8>() {
+                    return pct.min(100);
+                }
+            }
+        }
+        0
+    }
+
+    fn detect_heavy_app_active() -> bool {
+        let Ok(entries) = fs::read_dir("/proc") else {
+            return false;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let Some(pid_str) = name.to_str() else {
+                continue;
+            };
+            if !pid_str.bytes().all(|b| b.is_ascii_digit()) {
+                continue;
+            }
+            let proc_dir = entry.path();
+            let Ok(comm_raw) = fs::read_to_string(proc_dir.join("comm")) else {
+                continue;
+            };
+            let comm = comm_raw.trim();
+            let comm_l = comm.to_ascii_lowercase();
+            // Fast path: skip reading cmdline for unrelated processes.
+            let candidate = matches!(
+                comm_l.as_str(),
+                "gta5.exe" | "playgtav.exe" | "gta5_be.exe" | "llama-server" | "obs"
+            ) || comm_l.starts_with("wine");
+            if !candidate {
+                continue;
+            }
+            let cmdline: Vec<String> = fs::read(proc_dir.join("cmdline"))
+                .map(|bytes| {
+                    bytes
+                        .split(|&b| b == 0)
+                        .filter(|s| !s.is_empty())
+                        .map(|s| String::from_utf8_lossy(s).into_owned())
+                        .collect()
+                })
+                .unwrap_or_default();
+            if is_heavy_workload_process(comm, &cmdline) {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn apply_auto_bat_decision(&self, profile: ThermalProfile, epp: EppLevel) {
+        let cur_profile = Self::read_trimmed(Path::new(PLATFORM_PROFILE))
+            .ok()
+            .and_then(|s| ThermalProfile::from_sysfs(&s));
+        if cur_profile != Some(profile) {
+            if let Err(err) = self.set_thermal_profile(profile) {
+                eprintln!("bat idle-daemon: auto profile ({profile}) failed: {err}");
+            }
+        }
+        let cur_epp = self.epp_status().ok().map(|s| s.summary_value);
+        if cur_epp.as_deref() != Some(epp.as_sysfs()) {
+            if let Err(err) = self.set_epp(epp) {
+                eprintln!("bat idle-daemon: auto EPP ({}) failed: {err}", epp.as_sysfs());
+            }
+        }
     }
 
     fn read_trimmed(path: &Path) -> DomainResult<String> {
@@ -345,6 +467,60 @@ impl PowerPort for NativePowerHardware {
         Ok(enabled)
     }
 
+    fn auto_bat_state(&self) -> DomainResult<AutoBatState> {
+        let conf_path = Self::auto_bat_conf_path()?;
+        let enabled = if conf_path.is_file() {
+            let raw = fs::read_to_string(&conf_path).unwrap_or_default();
+            let mut val = true;
+            for line in raw.lines() {
+                if let Some((k, v)) = line.trim().split_once('=') {
+                    if k.trim() == "AUTO" {
+                        val = matches!(v.trim(), "1" | "on" | "true" | "ON");
+                    }
+                }
+            }
+            val
+        } else {
+            true
+        };
+        if !enabled {
+            return Ok(AutoBatState::Off);
+        }
+        if Self::auto_bat_manual_flag_path().is_file() {
+            return Ok(AutoBatState::PausedManual);
+        }
+        Ok(AutoBatState::On)
+    }
+
+    fn set_auto_bat(&self, enabled: bool) -> DomainResult<AutoBatState> {
+        let conf_path = Self::auto_bat_conf_path()?;
+        if let Some(parent) = conf_path.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", parent.display())))?;
+        }
+        let tmp = conf_path.with_extension("conf.tmp");
+        let content = if enabled { "AUTO=1\n" } else { "AUTO=0\n" };
+        fs::write(&tmp, content)
+            .map_err(|e| DomainError::Io(format!("write {}: {e}", tmp.display())))?;
+        fs::rename(&tmp, &conf_path)
+            .map_err(|e| DomainError::Io(format!("rename {}: {e}", conf_path.display())))?;
+        if enabled {
+            let _ = fs::remove_file(Self::auto_bat_manual_flag_path());
+            Ok(AutoBatState::On)
+        } else {
+            Ok(AutoBatState::Off)
+        }
+    }
+
+    fn pause_auto_bat_manual(&self) -> DomainResult<()> {
+        let flag = Self::auto_bat_manual_flag_path();
+        if let Some(parent) = flag.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = fs::write(&flag, "1\n");
+        Ok(())
+    }
+
     fn run_idle_daemon(&self) -> DomainResult<()> {
         if super::wayland::is_wayland_active() {
             let mut policy = self.load_idle_policy()?;
@@ -415,21 +591,61 @@ impl PowerPort for NativePowerHardware {
                 Some(fd)
             });
 
+            let allow_auto_bat = !super::security::is_guest_user_native();
+            let mut auto_tracker = AutoBatTracker::default();
+            let mut prev_cpu = Self::read_cpu_totals();
+            let mut prev_auto_on = false;
+            let mut last_auto_tick = Instant::now() - Duration::from_secs(5);
+
             loop {
+                let auto_on = allow_auto_bat
+                    && matches!(self.auto_bat_state(), Ok(AutoBatState::On));
+                if auto_on {
+                    if !prev_auto_on {
+                        auto_tracker = AutoBatTracker::default();
+                        prev_cpu = Self::read_cpu_totals();
+                    }
+                    let elapsed = last_auto_tick.elapsed();
+                    if !prev_auto_on || elapsed >= Duration::from_secs(5) {
+                        let cur_cpu = Self::read_cpu_totals();
+                        let cpu_pct = match (prev_cpu, cur_cpu) {
+                            (Some(p), Some(c)) => compute_cpu_percent(p, c),
+                            _ => 0,
+                        };
+                        prev_cpu = cur_cpu;
+                        let sample = AutoBatSample {
+                            on_ac: Self::read_on_ac(),
+                            battery_percent: Self::read_battery_percent(),
+                            heavy_app_active: Self::detect_heavy_app_active(),
+                            cpu_percent: cpu_pct,
+                            gpu_percent: Self::read_gpu_busy_percent(),
+                        };
+                        let dt_secs = if !prev_auto_on {
+                            0
+                        } else {
+                            elapsed.as_secs().clamp(1, 60) as u16
+                        };
+                        let decision = auto_tracker.step(sample, dt_secs);
+                        self.apply_auto_bat_decision(decision.profile, decision.epp);
+                        last_auto_tick = Instant::now();
+                    }
+                }
+                prev_auto_on = auto_on;
+
+                let poll_ms: c_int = if auto_on { 5_000 } else { 60_000 };
                 if let Some(fd) = inotify_fd {
                     let mut pfd = IdlePollFd {
                         fd,
                         events: 0x0001, // POLLIN
                         revents: 0,
                     };
-                    // Sleep indefinitely (0 wakeups/sec) unless config changes; 60s safety check for session exit.
-                    let rc = unsafe { poll(&mut pfd, 1, 60_000) };
+                    let rc = unsafe { poll(&mut pfd, 1, poll_ms) };
                     if rc > 0 && (pfd.revents & 0x0001) != 0 {
                         let mut buf = [0u8; 512];
                         while unsafe { read(fd, buf.as_mut_ptr().cast::<c_void>(), buf.len()) } > 0 {}
                     }
                 } else {
-                    std::thread::sleep(std::time::Duration::from_secs(30));
+                    std::thread::sleep(Duration::from_millis(poll_ms as u64));
                 }
 
                 if !super::wayland::is_wayland_active() {

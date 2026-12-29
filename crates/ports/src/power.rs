@@ -1,4 +1,4 @@
-use blueprint_domain::power::{EppLevel, IdlePolicy, ThermalProfile, VramPreset};
+use blueprint_domain::power::{AutoBatState, EppLevel, IdlePolicy, ThermalProfile, VramPreset};
 use blueprint_domain::DomainResult;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +39,19 @@ pub trait PowerPort: Send + Sync {
     }
     fn set_standby(&self, enabled: bool) -> DomainResult<bool> {
         Ok(enabled)
+    }
+    fn auto_bat_state(&self) -> DomainResult<AutoBatState> {
+        Ok(AutoBatState::On)
+    }
+    fn set_auto_bat(&self, enabled: bool) -> DomainResult<AutoBatState> {
+        Ok(if enabled {
+            AutoBatState::On
+        } else {
+            AutoBatState::Off
+        })
+    }
+    fn pause_auto_bat_manual(&self) -> DomainResult<()> {
+        Ok(())
     }
 
     fn epp_status(&self) -> DomainResult<EppSnapshot>;
