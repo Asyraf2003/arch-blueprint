@@ -1940,51 +1940,72 @@ fn info_pc_renders_helpme_style_rich_raw_data_with_tilde_paths_and_no_info_folde
     let fs_port = TempHomeFs(tmp.clone());
 
     let out = run_info_pc_full(&runner, &fs_port, None, &[]).unwrap();
-    // Helpme-style structure & rich raw technical sections are present.
+    // Default `info pc` outputs concise helpme-style summary only (no raw technical dump in stdout).
     assert!(out.contains("RINGKASAN PC —"));
     assert!(out.contains("SISTEM & HARDWARE"));
     assert!(out.contains("  Host / Kernel                  → "));
     assert!(out.contains("7.3.6.arch1-1 (utama) · 6.18.65-1 (LTS)"));
-    assert!(out.contains("DATA TEKNIS — rincian mentah untuk pemeriksaan"));
-    assert!(out.contains("CPU (LSCPU)"));
-    assert!(out.contains("AMD Ryzen AI 7 350"));
-    assert!(out.contains("PENYIMPANAN (LSBLK)"));
-    assert!(out.contains("GPU & PERANGKAT PCI (LSPCI)"));
-    assert!(out.contains("PERANGKAT USB (LSUSB)"));
-    assert!(out.contains("AUDIO (WPCTL STATUS)"));
-    assert!(out.contains("SENSOR (SENSORS)"));
     assert!(out.contains("0 update (database lokal terakhir)"));
-    assert!(out.contains("BLUEPRINT (GIT)"));
+    assert!(!out.contains("DATA TEKNIS — rincian mentah untuk pemeriksaan"));
+    assert!(!out.contains("CPU (LSCPU)"));
+    assert!(!out.contains("SENSOR (SENSORS)"));
     assert!(!out.contains("PREVIOUS-GREEN"));
     // Rollback/recovery feature removed per operator directive.
     assert!(DomainId::parse("recovery").is_none());
     assert!(DomainId::parse("rollback").is_none());
-    // Tilde paths only, no INFO_FOLDER, no file:// URLs.
+    // Lists BOTH Markdown reports with `~/` paths, no INFO_FOLDER, no file:// URLs.
+    assert!(out.contains("Info teknis mesin (MD)"));
     assert!(out.contains("~/documents/infopc.md (UPDATED)"));
+    assert!(out.contains("Info sistem & fitur (MD)"));
+    assert!(out.contains("~/documents/infopc-sistem.md (UPDATED)"));
     assert!(out.contains("~/.os-logs/today.log"));
     assert!(!out.contains("INFO_FOLDER"));
     assert!(!out.contains("file://"));
     assert!(!out.contains(&tmp_str));
 
-    // Saved ~/documents/infopc.md also uses `~/` paths and contains raw blocks.
+    // Saved ~/documents/infopc.md contains full technical raw blocks with `~/` paths.
     let md_saved = std::fs::read_to_string(tmp.join("documents/infopc.md")).unwrap();
     assert!(md_saved.contains("`~/.local/bin/blueprint`"));
     assert!(md_saved.contains("`~/.os-logs/today.log`"));
     assert!(md_saved.contains("### CPU (lscpu)"));
+    assert!(md_saved.contains("AMD Ryzen AI 7 350"));
     assert!(md_saved.contains("### Sensor (sensors)"));
     assert!(!md_saved.contains("file://"));
     assert!(!md_saved.contains(&tmp_str));
 
-    // Second run detects semantic equality -> UP_TO_DATE.
+    // Saved ~/documents/infopc-sistem.md contains system goals, auto behaviors, features, and security guide.
+    let guide_saved = std::fs::read_to_string(tmp.join("documents/infopc-sistem.md")).unwrap();
+    assert!(guide_saved.contains("# Panduan Sistem & Fitur PC —"));
+    assert!(guide_saved.contains("Tujuan & Prinsip Sistem"));
+    assert!(guide_saved.contains("Otomatisasi & Perilaku Cerdas"));
+    assert!(guide_saved.contains("FullChargeGuard"));
+    assert!(guide_saved.contains("Keamanan & Privasi"));
+    assert!(guide_saved.contains("`~/documents/infopc.md`"));
+    assert!(!guide_saved.contains("file://"));
+    assert!(!guide_saved.contains(&tmp_str));
+
+    // Second run detects semantic equality -> UP_TO_DATE for both Markdown files.
     let out2 = run_info_pc_full(&runner, &fs_port, None, &[]).unwrap();
     assert!(out2.contains("~/documents/infopc.md (UP_TO_DATE)"));
+    assert!(out2.contains("~/documents/infopc-sistem.md (UP_TO_DATE)"));
 
-    // `--json` and `--full` work cleanly.
+    // `--json` includes both Markdown paths and sync statuses.
     let json_out = run_info_pc_full(&runner, &fs_port, None, &["--json".into()]).unwrap();
     assert!(json_out.contains("\"report_md\": \"~/documents/infopc.md\""));
+    assert!(json_out.contains("\"system_guide_md\": \"~/documents/infopc-sistem.md\""));
     assert!(json_out.contains("\"os_logs\": \"~/.os-logs/today.log\""));
 
+    // `--full` explicitly prints raw technical sections, features, and full package list.
     let full_out = run_info_pc_full(&runner, &fs_port, None, &["--full".into()]).unwrap();
+    assert!(full_out.contains("DATA TEKNIS — rincian mentah untuk pemeriksaan"));
+    assert!(full_out.contains("CPU (LSCPU)"));
+    assert!(full_out.contains("AMD Ryzen AI 7 350"));
+    assert!(full_out.contains("PENYIMPANAN (LSBLK)"));
+    assert!(full_out.contains("GPU & PERANGKAT PCI (LSPCI)"));
+    assert!(full_out.contains("PERANGKAT USB (LSUSB)"));
+    assert!(full_out.contains("AUDIO (WPCTL STATUS)"));
+    assert!(full_out.contains("SENSOR (SENSORS)"));
+    assert!(full_out.contains("BLUEPRINT (GIT)"));
     assert!(full_out.contains("FITUR AKTIF"));
     assert!(full_out.contains("DAFTAR PAKET TERPASANG (PACMAN -Q)"));
     assert!(full_out.contains("python-dlib 20.1-1"));
