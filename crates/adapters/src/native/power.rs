@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 use blueprint_domain::power::{
     compute_cpu_percent, is_critical_battery_locked, is_heavy_workload_process,
     parse_proc_stat_cpu_totals, validate_uma_options, AutoBatSample, AutoBatState, AutoBatTracker,
-    EppLevel, IdlePolicy, ThermalProfile, VramPreset,
+    EppLevel, FullChargeGuard, IdlePolicy, ThermalProfile, VramPreset,
 };
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{BatterySnapshot, EppSnapshot, PowerPort, VramSnapshot};
@@ -89,6 +89,12 @@ impl NativePowerHardware {
             .ok()
             .and_then(|s| s.parse::<u8>().ok())
             .unwrap_or(100)
+    }
+
+    fn read_charge_limit_percent() -> Option<u8> {
+        Self::read_trimmed(&Path::new(BAT_DIR).join("charge_control_end_threshold"))
+            .ok()
+            .and_then(|s| s.parse::<u8>().ok())
     }
 
     fn read_cpu_totals() -> Option<(u64, u64)> {
@@ -594,14 +600,20 @@ impl PowerPort for NativePowerHardware {
 
             let allow_auto_bat = !super::security::is_guest_user_native();
             let mut auto_tracker = AutoBatTracker::default();
+            let mut full_charge_guard = FullChargeGuard::default();
             let mut prev_cpu = Self::read_cpu_totals();
             let mut prev_auto_on = false;
             let mut critical_lock_enforced = false;
             let mut last_auto_tick = Instant::now() - Duration::from_secs(5);
+            let mut last_charge_tick = Instant::now();
 
             loop {
-                let auto_on = allow_auto_bat
-                    && matches!(self.auto_bat_state(), Ok(AutoBatState::On));
+                let auto_state = if allow_auto_bat {
+                    self.auto_bat_state().unwrap_or(AutoBatState::On)
+                } else {
+                    AutoBatState::Off
+                };
+                let auto_on = auto_state == AutoBatState::On;
                 let mut watch_fast = auto_on;
                 if allow_auto_bat {
                     let on_ac = Self::read_on_ac();
@@ -609,6 +621,28 @@ impl PowerPort for NativePowerHardware {
                     let critical_locked = is_critical_battery_locked(on_ac, bat_pct);
                     if !on_ac && bat_pct <= AutoBatTracker::LOW_BATTERY_EXIT_PCT {
                         watch_fast = true;
+                    }
+
+                    // Full-charge 100% -> 80% guard after 5 continuous minutes plugged in (active unless `bat auto off`).
+                    let charge_dt = last_charge_tick.elapsed().as_secs().min(300) as u16;
+                    last_charge_tick = Instant::now();
+                    if auto_state != AutoBatState::Off {
+                        if let Some(limit_pct) = Self::read_charge_limit_percent() {
+                            if on_ac && bat_pct >= 100 && limit_pct > FullChargeGuard::TARGET_LIMIT_PCT {
+                                watch_fast = true;
+                            }
+                            if let Some(target_limit) =
+                                full_charge_guard.step(on_ac, bat_pct, limit_pct, charge_dt)
+                            {
+                                if let Err(err) = self.set_charge_limit(target_limit) {
+                                    eprintln!(
+                                        "bat idle-daemon: auto charge limit ({target_limit}%) failed: {err}"
+                                    );
+                                }
+                            }
+                        }
+                    } else {
+                        full_charge_guard = FullChargeGuard::default();
                     }
 
                     if critical_locked {
