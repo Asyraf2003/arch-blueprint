@@ -4579,12 +4579,12 @@ fn smart_auto_bat_policy_hysteresis_process_matching_and_manual_override_work() 
     assert!(parse_bat_args(&["auto".into(), "bogus".into()]).is_err());
     assert!(BAT_HELP.contains("bat auto [on|off|status]"));
 
-    // 2. Hysteresis state machine: everyday normal, low battery <=30% (exit >=35% / AC), heavy apps, AC sustained load.
+    // 2. Hysteresis state machine: everyday normal, low battery <=10% (exit >=15% / AC), <=5% hard lock, heavy apps, AC sustained load.
     let mut tr = AutoBatTracker::default();
     let d = tr.step(
         AutoBatSample {
             on_ac: false,
-            battery_percent: 60,
+            battery_percent: 20,
             heavy_app_active: false,
             cpu_percent: 5,
             gpu_percent: 2,
@@ -4593,11 +4593,11 @@ fn smart_auto_bat_policy_hysteresis_process_matching_and_manual_override_work() 
     );
     assert_eq!((d.profile, d.epp), (ThermalProfile::Balanced, EppLevel::BalancePerformance));
 
-    // Drop to 30% on battery -> Quiet + Power.
+    // Drop to 10% on battery -> Quiet + Power.
     let d = tr.step(
         AutoBatSample {
             on_ac: false,
-            battery_percent: 30,
+            battery_percent: 10,
             heavy_app_active: false,
             cpu_percent: 10,
             gpu_percent: 0,
@@ -4606,11 +4606,11 @@ fn smart_auto_bat_policy_hysteresis_process_matching_and_manual_override_work() 
     );
     assert_eq!((d.profile, d.epp, d.reason), (ThermalProfile::Quiet, EppLevel::Power, "low-battery"));
 
-    // Hysteresis at 32% on battery keeps Quiet even if heavy app opens.
+    // Hysteresis at 12% on battery keeps Quiet even if heavy app opens.
     let d = tr.step(
         AutoBatSample {
             on_ac: false,
-            battery_percent: 32,
+            battery_percent: 12,
             heavy_app_active: true,
             cpu_percent: 50,
             gpu_percent: 50,
@@ -4619,11 +4619,40 @@ fn smart_auto_bat_policy_hysteresis_process_matching_and_manual_override_work() 
     );
     assert_eq!(d.profile, ThermalProfile::Quiet);
 
-    // Plugging AC at 25% clears low-battery quiet and boosts heavy app immediately to Performance.
+    // Drop to 5% on battery -> critical-battery-lock.
+    let d = tr.step(
+        AutoBatSample {
+            on_ac: false,
+            battery_percent: 5,
+            heavy_app_active: true,
+            cpu_percent: 50,
+            gpu_percent: 50,
+        },
+        5,
+    );
+    assert_eq!(
+        (d.profile, d.epp, d.reason),
+        (ThermalProfile::Quiet, EppLevel::Power, "critical-battery-lock")
+    );
+
+    // Plugging AC at 8% (5-15%) clears critical lock & low-battery quiet and returns to Balanced (or Performance if heavy app).
     let d = tr.step(
         AutoBatSample {
             on_ac: true,
-            battery_percent: 25,
+            battery_percent: 8,
+            heavy_app_active: false,
+            cpu_percent: 10,
+            gpu_percent: 5,
+        },
+        5,
+    );
+    assert_eq!((d.profile, d.epp, d.reason), (ThermalProfile::Balanced, EppLevel::BalancePerformance, "balanced"));
+
+    // Heavy app on AC boosts immediately to Performance.
+    let d = tr.step(
+        AutoBatSample {
+            on_ac: true,
+            battery_percent: 8,
             heavy_app_active: true,
             cpu_percent: 40,
             gpu_percent: 40,
@@ -4732,16 +4761,18 @@ fn smart_auto_bat_policy_hysteresis_process_matching_and_manual_override_work() 
     let p2 = parse_proc_stat_cpu_totals("cpu  180 0 70 950 0 0 0 0 0 0").unwrap();
     assert_eq!(compute_cpu_percent(p1, p2), 0);
 
-    // 4. Manual `bat 1` pauses auto-bat, `bat status` surfaces AUTO_BAT, `bat auto on/off` toggles cleanly.
+    // 4. Manual `bat 1` pauses auto-bat, `<=5%` discharging hard-locks to `bat 1`, charger unlocks freely.
     struct FakePower {
+        capacity: Mutex<u8>,
+        bat_state: Mutex<String>,
         profile: Mutex<ThermalProfile>,
         auto_state: Mutex<AutoBatState>,
     }
     impl PowerPort for FakePower {
         fn battery_status(&self) -> blueprint_domain::DomainResult<BatterySnapshot> {
             Ok(BatterySnapshot {
-                capacity_percent: 60,
-                state: "Discharging".into(),
+                capacity_percent: *self.capacity.lock().unwrap(),
+                state: self.bat_state.lock().unwrap().clone(),
                 charge_limit_percent: 80,
                 thermal_profile: Some(self.profile.lock().unwrap().as_sysfs().into()),
                 idle: IdlePolicy::default(),
@@ -4819,10 +4850,13 @@ fn smart_auto_bat_policy_hysteresis_process_matching_and_manual_override_work() 
         }
     }
 
-    let power = NativePowerAdapter::new(Arc::new(FakePower {
+    let fake = Arc::new(FakePower {
+        capacity: Mutex::new(60),
+        bat_state: Mutex::new("Discharging".into()),
         profile: Mutex::new(ThermalProfile::Balanced),
         auto_state: Mutex::new(AutoBatState::On),
-    }));
+    });
+    let power = NativePowerAdapter::new(fake.clone());
 
     let st0 = power
         .execute(&CommandInvocation {
@@ -4862,4 +4896,72 @@ fn smart_auto_bat_policy_hysteresis_process_matching_and_manual_override_work() 
         })
         .unwrap();
     assert!(res_off.stdout.contains("AUTO_BAT=OFF"));
+
+    // Hard lock at <= 5% while Discharging: rejects bat 2/3, power2/3, epp 2/3; allows bat 1 / epp 1.
+    *fake.capacity.lock().unwrap() = 5;
+    *fake.bat_state.lock().unwrap() = "Discharging".into();
+    let locked_status = power
+        .execute(&CommandInvocation {
+            command: "bat".into(),
+            args: vec!["status".into()],
+        })
+        .unwrap();
+    assert!(locked_status.stdout.contains("BATTERY_LOCK=ACTIVE"));
+    assert!(power
+        .execute(&CommandInvocation {
+            command: "bat".into(),
+            args: vec!["2".into()],
+        })
+        .is_err());
+    assert!(power
+        .execute(&CommandInvocation {
+            command: "bat".into(),
+            args: vec!["3".into()],
+        })
+        .is_err());
+    assert!(power
+        .execute(&CommandInvocation {
+            command: "bat".into(),
+            args: vec!["power2".into()],
+        })
+        .is_err());
+    assert!(power
+        .execute(&CommandInvocation {
+            command: "epp".into(),
+            args: vec!["3".into()],
+        })
+        .is_err());
+    assert!(power
+        .execute(&CommandInvocation {
+            command: "bat".into(),
+            args: vec!["1".into()],
+        })
+        .is_ok());
+    assert!(power
+        .execute(&CommandInvocation {
+            command: "epp".into(),
+            args: vec!["1".into()],
+        })
+        .is_ok());
+
+    // Plugging charger at 5% immediately unlocks free control (bat 2/3 and epp 3 allowed).
+    *fake.bat_state.lock().unwrap() = "Charging".into();
+    assert!(power
+        .execute(&CommandInvocation {
+            command: "bat".into(),
+            args: vec!["2".into()],
+        })
+        .is_ok());
+    assert!(power
+        .execute(&CommandInvocation {
+            command: "bat".into(),
+            args: vec!["3".into()],
+        })
+        .is_ok());
+    assert!(power
+        .execute(&CommandInvocation {
+            command: "epp".into(),
+            args: vec!["3".into()],
+        })
+        .is_ok());
 }
