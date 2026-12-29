@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use blueprint_domain::maintenance::{
-    detect_secret, infopc_semantically_equal, parse_clean_pc_args, parse_info_pc_args, tilde_path,
-    CleanPcMode, InfoPcOptions,
+    detect_secret, infopc_semantically_equal, parse_clean_pc_args, parse_info_pc_args,
+    render_infopc_system_guide_md, tilde_path, CleanPcMode, InfoPcOptions,
 };
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{CommandRunner, FileSystem, LogPort};
@@ -1024,6 +1024,8 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
     let docs_dir = home.join("documents");
     let md_path = docs_dir.join("infopc.md");
     let md_tilde = tilde_path(&md_path.to_string_lossy(), &home_str);
+    let guide_md_path = docs_dir.join("infopc-sistem.md");
+    let guide_md_tilde = tilde_path(&guide_md_path.to_string_lossy(), &home_str);
     let bin_tilde = tilde_path(&home.join(".local/bin/blueprint").to_string_lossy(), &home_str);
 
     // Replace raw `/home/<user>` occurrences with `~` for clean tilde paths inside `.md` & output.
@@ -1201,6 +1203,27 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
         "UP_TO_DATE".to_string()
     };
 
+    let guide_md = render_infopc_system_guide_md(
+        &hostname,
+        &ts,
+        &bin_tilde,
+        &os_logs_tilde,
+        &md_tilde,
+    );
+    let existing_guide = fs::read_to_string(&guide_md_path).ok();
+    let guide_needs_write = match &existing_guide {
+        Some(prev) => !infopc_semantically_equal(prev, &guide_md),
+        None => true,
+    };
+    let guide_status = if guide_needs_write {
+        match atomic_write(&guide_md_path, &guide_md) {
+            Ok(()) => "UPDATED".to_string(),
+            Err(e) => format!("SKIPPED ({})", tilde_scrub(&e.to_string())),
+        }
+    } else {
+        "UP_TO_DATE".to_string()
+    };
+
     if opts.open {
         let _ = Command::new("xdg-open")
             .arg(&md_path)
@@ -1281,6 +1304,8 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
         root.insert("blueprint_status".into(), JsonVal::Str(git_status_raw));
         root.insert("report_md".into(), JsonVal::Str(md_tilde));
         root.insert("report_sync".into(), JsonVal::Str(report_status.clone()));
+        root.insert("system_guide_md".into(), JsonVal::Str(guide_md_tilde));
+        root.insert("system_guide_sync".into(), JsonVal::Str(guide_status));
         root.insert("os_logs".into(), JsonVal::Str(os_logs_tilde));
         if let Some(feat) = features_raw {
             root.insert("features".into(), JsonVal::Str(feat));
@@ -1394,118 +1419,121 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
 
     out.push_str("\nLAPORAN & LOG\n");
     out.push_str(&kv_row(
-        "Laporan Markdown",
+        "Info teknis mesin (MD)",
         &format!("{md_tilde} ({report_status})"),
+    ));
+    out.push_str(&kv_row(
+        "Info sistem & fitur (MD)",
+        &format!("{guide_md_tilde} ({guide_status})"),
     ));
     out.push_str(&kv_row("Log OS hari ini", &os_logs_tilde));
 
-    out.push_str("\nDATA TEKNIS — rincian mentah untuk pemeriksaan\n");
+    if opts.full {
+        out.push_str("\nDATA TEKNIS — rincian mentah untuk pemeriksaan\n");
 
-    out.push_str("\nBATERAI (SYSFS)\n");
-    if let Some(ref b) = battery {
-        let ac_txt = match b.ac_connected {
-            Some(true) => "tersambung",
-            Some(false) => "tidak tersambung",
-            None => "n/a",
-        };
-        let energy_txt = match (b.energy_wh, b.full_wh, b.design_wh, b.health_percent) {
-            (Some(e), Some(f), Some(d), Some(h)) => format!(
-                "{} Wh sekarang · {} Wh penuh · {} Wh desain ({}%)",
-                fmt_id_dec1(e),
-                fmt_id_dec1(f),
-                fmt_id_dec1(d),
-                fmt_id_dec1(h)
-            ),
-            _ => "n/a".into(),
-        };
-        let watts_txt = b
-            .watts
-            .map(|w| format!("{} W", fmt_id_dec2(w)))
-            .unwrap_or_else(|| "n/a".into());
-        let pct_txt = b
-            .percent
-            .map(|p| format!("{p}%"))
-            .unwrap_or_else(|| "n/a".into());
-        let lim_txt = b
-            .charge_limit_percent
-            .map(|l| format!("{l}%"))
-            .unwrap_or_else(|| "n/a".into());
-        let cyc_txt = b
-            .cycles
-            .map(|c| c.to_string())
-            .unwrap_or_else(|| "n/a".into());
-        out.push_str(&kv_row("Device", &b.name));
-        out.push_str(&kv_row("Status / AC", &format!("{} · AC={ac_txt}", b.status)));
+        out.push_str("\nBATERAI (SYSFS)\n");
+        if let Some(ref b) = battery {
+            let ac_txt = match b.ac_connected {
+                Some(true) => "tersambung",
+                Some(false) => "tidak tersambung",
+                None => "n/a",
+            };
+            let energy_txt = match (b.energy_wh, b.full_wh, b.design_wh, b.health_percent) {
+                (Some(e), Some(f), Some(d), Some(h)) => format!(
+                    "{} Wh sekarang · {} Wh penuh · {} Wh desain ({}%)",
+                    fmt_id_dec1(e),
+                    fmt_id_dec1(f),
+                    fmt_id_dec1(d),
+                    fmt_id_dec1(h)
+                ),
+                _ => "n/a".into(),
+            };
+            let watts_txt = b
+                .watts
+                .map(|w| format!("{} W", fmt_id_dec2(w)))
+                .unwrap_or_else(|| "n/a".into());
+            let pct_txt = b
+                .percent
+                .map(|p| format!("{p}%"))
+                .unwrap_or_else(|| "n/a".into());
+            let lim_txt = b
+                .charge_limit_percent
+                .map(|l| format!("{l}%"))
+                .unwrap_or_else(|| "n/a".into());
+            let cyc_txt = b
+                .cycles
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| "n/a".into());
+            out.push_str(&kv_row("Device", &b.name));
+            out.push_str(&kv_row("Status / AC", &format!("{} · AC={ac_txt}", b.status)));
+            out.push_str(&kv_row(
+                "Kapasitas / Batas / Siklus",
+                &format!("{pct_txt} · limit {lim_txt} · siklus {cyc_txt}"),
+            ));
+            out.push_str(&kv_row("Energi", &energy_txt));
+            out.push_str(&kv_row("Daya saat ini", &watts_txt));
+        } else {
+            out.push_str(&indented_block(&bat_raw_text));
+        }
+
+        out.push_str("\nCPU (LSCPU)\n");
+        out.push_str(&indented_block(&tilde_scrub(&lscpu_raw)));
+
+        out.push_str("\nMEMORI (FREE -H)\n");
+        out.push_str(&indented_block(&free_raw));
+
+        out.push_str("\nPENYIMPANAN (LSBLK)\n");
+        out.push_str(&indented_block(&tilde_scrub(&lsblk_raw)));
+
+        out.push_str("\nFILESYSTEM (DF -HT)\n");
+        out.push_str(&indented_block(&tilde_scrub(&df_raw)));
+
+        out.push_str("\nGPU & PERANGKAT PCI (LSPCI)\n");
+        out.push_str(&indented_block(&lspci_raw));
+
+        out.push_str("\nPERANGKAT USB (LSUSB)\n");
+        out.push_str(&indented_block(&lsusb_raw));
+
+        out.push_str("\nJARINGAN (NMCLI & IP)\n");
+        out.push_str(&indented_block(&nmcli_dev_raw));
+        out.push('\n');
+        out.push_str(&indented_block(&ip_brief));
+
+        out.push_str("\nAUDIO (WPCTL STATUS)\n");
+        out.push_str(&indented_block(&wpctl_status_raw));
+
+        out.push_str("\nSENSOR (SENSORS)\n");
+        out.push_str(&indented_block(&sensors_raw));
+
+        out.push_str("\nLAYANAN INTI\n");
+        for (unit, scope, st) in &service_states {
+            out.push_str(&kv_row(unit, &format!("{st} ({scope})")));
+        }
+
+        out.push_str("\nLAYANAN BERMASALAH (SYSTEMD)\n");
+        out.push_str("  Sistem:\n");
+        out.push_str(&indented_block(&failed_sys_raw));
+        out.push_str("  Pengguna:\n");
+        out.push_str(&indented_block(&failed_user_raw));
+
+        out.push_str("\nPAKET & UPDATE LOKAL\n");
+        out.push_str(&kv_row("Total paket (pacman -Q)", &pkgs_total.to_string()));
+        out.push_str(&kv_row("Paket orphan (pacman -Qdtq)", &orphans_str));
+        if updates_local_raw.starts_with("0 update") {
+            out.push_str(&kv_row("Update lokal (pacman -Qu)", &updates_local_raw));
+        } else {
+            out.push_str("  Update lokal (pacman -Qu):\n");
+            out.push_str(&indented_block(&updates_local_raw));
+        }
+
+        out.push_str("\nBLUEPRINT (GIT)\n");
         out.push_str(&kv_row(
-            "Kapasitas / Batas / Siklus",
-            &format!("{pct_txt} · limit {lim_txt} · siklus {cyc_txt}"),
+            "Branch / Commit",
+            &format!("{git_branch} @ {git_head_short} ({git_dirty_desc})"),
         ));
-        out.push_str(&kv_row("Energi", &energy_txt));
-        out.push_str(&kv_row("Daya saat ini", &watts_txt));
-    } else {
-        out.push_str(&indented_block(&bat_raw_text));
+        out.push_str("  Git status:\n");
+        out.push_str(&indented_block(&git_status_raw));
     }
-
-    out.push_str("\nCPU (LSCPU)\n");
-    out.push_str(&indented_block(&tilde_scrub(&lscpu_raw)));
-
-    out.push_str("\nMEMORI (FREE -H)\n");
-    out.push_str(&indented_block(&free_raw));
-
-    out.push_str("\nPENYIMPANAN (LSBLK)\n");
-    out.push_str(&indented_block(&tilde_scrub(&lsblk_raw)));
-
-    out.push_str("\nFILESYSTEM (DF -HT)\n");
-    out.push_str(&indented_block(&tilde_scrub(&df_raw)));
-
-    out.push_str("\nGPU & PERANGKAT PCI (LSPCI)\n");
-    out.push_str(&indented_block(&lspci_raw));
-
-    out.push_str("\nPERANGKAT USB (LSUSB)\n");
-    out.push_str(&indented_block(&lsusb_raw));
-
-    out.push_str("\nJARINGAN (NMCLI & IP)\n");
-    out.push_str(&indented_block(&nmcli_dev_raw));
-    out.push('\n');
-    out.push_str(&indented_block(&ip_brief));
-
-    out.push_str("\nAUDIO (WPCTL STATUS)\n");
-    out.push_str(&indented_block(&wpctl_status_raw));
-
-    out.push_str("\nSENSOR (SENSORS)\n");
-    out.push_str(&indented_block(&sensors_raw));
-
-    out.push_str("\nLAYANAN INTI\n");
-    for (unit, scope, st) in &service_states {
-        out.push_str(&kv_row(unit, &format!("{st} ({scope})")));
-    }
-
-    out.push_str("\nLAYANAN BERMASALAH (SYSTEMD)\n");
-    out.push_str("  Sistem:\n");
-    out.push_str(&indented_block(&failed_sys_raw));
-    out.push_str("  Pengguna:\n");
-    out.push_str(&indented_block(&failed_user_raw));
-
-    out.push_str("\nPAKET & UPDATE LOKAL\n");
-    out.push_str(&kv_row(
-        "Total paket (pacman -Q)",
-        &format!("{pkgs_total} (gunakan `info pc --full` untuk daftar lengkap)"),
-    ));
-    out.push_str(&kv_row("Paket orphan (pacman -Qdtq)", &orphans_str));
-    if updates_local_raw.starts_with("0 update") {
-        out.push_str(&kv_row("Update lokal (pacman -Qu)", &updates_local_raw));
-    } else {
-        out.push_str("  Update lokal (pacman -Qu):\n");
-        out.push_str(&indented_block(&updates_local_raw));
-    }
-
-    out.push_str("\nBLUEPRINT (GIT)\n");
-    out.push_str(&kv_row(
-        "Branch / Commit",
-        &format!("{git_branch} @ {git_head_short} ({git_dirty_desc})"),
-    ));
-    out.push_str("  Git status:\n");
-    out.push_str(&indented_block(&git_status_raw));
 
     if let Some(ref feat) = features_raw {
         out.push_str("\nFITUR AKTIF\n");
@@ -1517,7 +1545,9 @@ fn run_info_pc_internal<R: CommandRunner, F: FileSystem>(
         out.push_str(&indented_block(&installed_pkgs_raw));
     }
 
-    out.push_str("\nINFO_PC=READ_ONLY · daftar update mengikuti database pacman lokal terakhir\n");
+    out.push_str(&format!(
+        "\nINFO_PC=READ_ONLY · baca detail: cat {md_tilde} · panduan sistem: cat {guide_md_tilde}\n"
+    ));
 
     Ok(InfoPcExecution {
         rendered: out,
@@ -1535,14 +1565,13 @@ pub fn run_info_pc_full<R: CommandRunner, F: FileSystem>(
     if opts.help {
         return Ok(
             "info pc [--features | --full | --json | --open]\n\
-             Menampilkan ringkasan PC bergaya `helpme` beserta data teknis mentah lengkap\n\
-             (baterai sysfs, lscpu, free, lsblk, df, lspci, lsusb, nmcli/ip, wpctl, sensors,\n\
-             layanan systemd, paket/update lokal, dan status Git), sekaligus menyinkronkan:\n\
-               ~/documents/infopc.md (hanya ditulis ulang bila ada perubahan bermakna)\n\
-               ~/.os-logs/today.log\n\
+             Menampilkan ringkasan PC bergaya `helpme` di terminal, sambil menyimpan detail lengkap ke 2 file Markdown:\n\
+               ~/documents/infopc.md         (teknis mesin & data mentah lengkap; baca dengan `cat ~/documents/infopc.md`)\n\
+               ~/documents/infopc-sistem.md  (penjelasan sistem, tujuan, fitur, auto & keamanan; baca dengan `cat ~/documents/infopc-sistem.md`)\n\
+               ~/.os-logs/today.log          (log error OS hari ini)\n\
              Opsi:\n\
                --features  sertakan status fitur aktif (pc-health, media, kamera)\n\
-               --full      sertakan fitur aktif dan seluruh daftar paket terpasang\n\
+               --full      tampilkan juga data teknis mentah, fitur aktif, dan seluruh daftar paket terpasang\n\
                --json      keluarkan laporan terstruktur dalam format JSON\n\
                --open      buka ~/documents/infopc.md dengan aplikasi default\n"
                 .into(),
