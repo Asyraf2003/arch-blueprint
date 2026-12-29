@@ -4549,3 +4549,317 @@ fn f4_keyboard_backlight_cycles_off_1_2_3_auto_and_osd_handles_auto_off() {
         .iter()
         .any(|c| c.ends_with(&["set".into(), "0".into()])));
 }
+
+#[test]
+fn smart_auto_bat_policy_hysteresis_process_matching_and_manual_override_work() {
+    use blueprint_app::NativePowerAdapter;
+    use blueprint_domain::power::{
+        compute_cpu_percent, is_heavy_workload_process, parse_bat_args,
+        parse_proc_stat_cpu_totals, AutoBatAction, AutoBatSample, AutoBatState, AutoBatTracker,
+        BatAction, EppLevel, IdlePolicy, ThermalProfile, VramPreset, BAT_HELP,
+    };
+    use blueprint_ports::{
+        BatterySnapshot, CommandInvocation, DomainAdapter, EppSnapshot, PowerPort, VramSnapshot,
+    };
+    use std::sync::{Arc, Mutex};
+
+    // 1. CLI parsing for `bat auto`.
+    assert_eq!(
+        parse_bat_args(&["auto".into()]).unwrap(),
+        vec![BatAction::Auto(AutoBatAction::Status)]
+    );
+    assert_eq!(
+        parse_bat_args(&["auto".into(), "on".into()]).unwrap(),
+        vec![BatAction::Auto(AutoBatAction::On)]
+    );
+    assert_eq!(
+        parse_bat_args(&["auto".into(), "off".into()]).unwrap(),
+        vec![BatAction::Auto(AutoBatAction::Off)]
+    );
+    assert!(parse_bat_args(&["auto".into(), "bogus".into()]).is_err());
+    assert!(BAT_HELP.contains("bat auto [on|off|status]"));
+
+    // 2. Hysteresis state machine: everyday normal, low battery <=30% (exit >=35% / AC), heavy apps, AC sustained load.
+    let mut tr = AutoBatTracker::default();
+    let d = tr.step(
+        AutoBatSample {
+            on_ac: false,
+            battery_percent: 60,
+            heavy_app_active: false,
+            cpu_percent: 5,
+            gpu_percent: 2,
+        },
+        5,
+    );
+    assert_eq!((d.profile, d.epp), (ThermalProfile::Balanced, EppLevel::BalancePerformance));
+
+    // Drop to 30% on battery -> Quiet + Power.
+    let d = tr.step(
+        AutoBatSample {
+            on_ac: false,
+            battery_percent: 30,
+            heavy_app_active: false,
+            cpu_percent: 10,
+            gpu_percent: 0,
+        },
+        5,
+    );
+    assert_eq!((d.profile, d.epp, d.reason), (ThermalProfile::Quiet, EppLevel::Power, "low-battery"));
+
+    // Hysteresis at 32% on battery keeps Quiet even if heavy app opens.
+    let d = tr.step(
+        AutoBatSample {
+            on_ac: false,
+            battery_percent: 32,
+            heavy_app_active: true,
+            cpu_percent: 50,
+            gpu_percent: 50,
+        },
+        5,
+    );
+    assert_eq!(d.profile, ThermalProfile::Quiet);
+
+    // Plugging AC at 25% clears low-battery quiet and boosts heavy app immediately to Performance.
+    let d = tr.step(
+        AutoBatSample {
+            on_ac: true,
+            battery_percent: 25,
+            heavy_app_active: true,
+            cpu_percent: 40,
+            gpu_percent: 40,
+        },
+        5,
+    );
+    assert_eq!((d.profile, d.epp, d.reason), (ThermalProfile::Performance, EppLevel::Performance, "heavy-app"));
+
+    // Closing heavy app returns immediately to Balanced.
+    let d = tr.step(
+        AutoBatSample {
+            on_ac: true,
+            battery_percent: 25,
+            heavy_app_active: false,
+            cpu_percent: 10,
+            gpu_percent: 5,
+        },
+        5,
+    );
+    assert_eq!((d.profile, d.epp), (ThermalProfile::Balanced, EppLevel::BalancePerformance));
+
+    // Sustained compute load on AC: 10s burst stays Balanced, 15s sustained enters Performance.
+    for _ in 0..2 {
+        let d = tr.step(
+            AutoBatSample {
+                on_ac: true,
+                battery_percent: 80,
+                heavy_app_active: false,
+                cpu_percent: 85,
+                gpu_percent: 10,
+            },
+            5,
+        );
+        assert_eq!(d.profile, ThermalProfile::Balanced);
+    }
+    let d = tr.step(
+        AutoBatSample {
+            on_ac: true,
+            battery_percent: 80,
+            heavy_app_active: false,
+            cpu_percent: 85,
+            gpu_percent: 10,
+        },
+        5,
+    );
+    assert_eq!((d.profile, d.epp, d.reason), (ThermalProfile::Performance, EppLevel::Performance, "ac-sustained-load"));
+
+    // Cooldown hysteresis: stays boosted for 15s below 45%, steps down at 20s.
+    for _ in 0..3 {
+        let d = tr.step(
+            AutoBatSample {
+                on_ac: true,
+                battery_percent: 80,
+                heavy_app_active: false,
+                cpu_percent: 20,
+                gpu_percent: 5,
+            },
+            5,
+        );
+        assert_eq!(d.profile, ThermalProfile::Performance);
+    }
+    let d = tr.step(
+        AutoBatSample {
+            on_ac: true,
+            battery_percent: 80,
+            heavy_app_active: false,
+            cpu_percent: 20,
+            gpu_percent: 5,
+        },
+        5,
+    );
+    assert_eq!(d.profile, ThermalProfile::Balanced);
+
+    // High CPU/GPU on battery NEVER boosts to Performance (no heavy app).
+    for _ in 0..5 {
+        let d = tr.step(
+            AutoBatSample {
+                on_ac: false,
+                battery_percent: 70,
+                heavy_app_active: false,
+                cpu_percent: 95,
+                gpu_percent: 90,
+            },
+            5,
+        );
+        assert_eq!(d.profile, ThermalProfile::Balanced);
+    }
+
+    // 3. Heavy workload process matcher & /proc/stat CPU parser.
+    assert!(is_heavy_workload_process("GTA5.exe", &[]));
+    assert!(is_heavy_workload_process(
+        "wine64-preloader",
+        &[
+            "/usr/bin/wine64-preloader".into(),
+            "C:\\Games\\GTA5\\PlayGTAV.exe".into(),
+        ]
+    ));
+    assert!(is_heavy_workload_process("llama-server", &[]));
+    assert!(is_heavy_workload_process("obs", &[]));
+    assert!(!is_heavy_workload_process("rg", &["rg".into(), "GTA5.exe".into()]));
+    assert!(!is_heavy_workload_process("brave", &["brave".into()]));
+
+    let p0 = parse_proc_stat_cpu_totals("cpu  100 0 50 850 0 0 0 0 0 0").unwrap();
+    let p1 = parse_proc_stat_cpu_totals("cpu  180 0 70 850 0 0 0 0 0 0").unwrap();
+    assert_eq!(compute_cpu_percent(p0, p1), 100);
+    let p2 = parse_proc_stat_cpu_totals("cpu  180 0 70 950 0 0 0 0 0 0").unwrap();
+    assert_eq!(compute_cpu_percent(p1, p2), 0);
+
+    // 4. Manual `bat 1` pauses auto-bat, `bat status` surfaces AUTO_BAT, `bat auto on/off` toggles cleanly.
+    struct FakePower {
+        profile: Mutex<ThermalProfile>,
+        auto_state: Mutex<AutoBatState>,
+    }
+    impl PowerPort for FakePower {
+        fn battery_status(&self) -> blueprint_domain::DomainResult<BatterySnapshot> {
+            Ok(BatterySnapshot {
+                capacity_percent: 60,
+                state: "Discharging".into(),
+                charge_limit_percent: 80,
+                thermal_profile: Some(self.profile.lock().unwrap().as_sysfs().into()),
+                idle: IdlePolicy::default(),
+            })
+        }
+        fn set_charge_limit(&self, l: u8) -> blueprint_domain::DomainResult<u8> {
+            Ok(l)
+        }
+        fn set_thermal_profile(&self, p: ThermalProfile) -> blueprint_domain::DomainResult<ThermalProfile> {
+            *self.profile.lock().unwrap() = p;
+            Ok(p)
+        }
+        fn load_idle_policy(&self) -> blueprint_domain::DomainResult<IdlePolicy> {
+            Ok(IdlePolicy::default())
+        }
+        fn save_idle_policy(&self, _: IdlePolicy) -> blueprint_domain::DomainResult<()> {
+            Ok(())
+        }
+        fn apply_display_idle(&self, _: u32) -> blueprint_domain::DomainResult<()> {
+            Ok(())
+        }
+        fn run_idle_daemon(&self) -> blueprint_domain::DomainResult<()> {
+            Ok(())
+        }
+        fn auto_bat_state(&self) -> blueprint_domain::DomainResult<AutoBatState> {
+            Ok(*self.auto_state.lock().unwrap())
+        }
+        fn set_auto_bat(&self, enabled: bool) -> blueprint_domain::DomainResult<AutoBatState> {
+            let st = if enabled {
+                AutoBatState::On
+            } else {
+                AutoBatState::Off
+            };
+            *self.auto_state.lock().unwrap() = st;
+            Ok(st)
+        }
+        fn pause_auto_bat_manual(&self) -> blueprint_domain::DomainResult<()> {
+            let mut st = self.auto_state.lock().unwrap();
+            if *st == AutoBatState::On {
+                *st = AutoBatState::PausedManual;
+            }
+            Ok(())
+        }
+        fn epp_status(&self) -> blueprint_domain::DomainResult<EppSnapshot> {
+            Ok(EppSnapshot {
+                summary_value: "balance_performance".into(),
+                policies: vec![],
+            })
+        }
+        fn set_epp(&self, l: EppLevel) -> blueprint_domain::DomainResult<EppSnapshot> {
+            Ok(EppSnapshot {
+                summary_value: l.as_sysfs().into(),
+                policies: vec![],
+            })
+        }
+        fn vram_status(&self) -> blueprint_domain::DomainResult<VramSnapshot> {
+            Ok(VramSnapshot {
+                setting: VramPreset::Gb2,
+                actual_mib: 2048,
+                used_mib: None,
+                gtt_total_mib: None,
+                dpm_level: None,
+                matches_effective: true,
+            })
+        }
+        fn set_vram(&self, p: VramPreset) -> blueprint_domain::DomainResult<VramSnapshot> {
+            Ok(VramSnapshot {
+                setting: p,
+                actual_mib: p.size_mib() as u64,
+                used_mib: None,
+                gtt_total_mib: None,
+                dpm_level: None,
+                matches_effective: true,
+            })
+        }
+    }
+
+    let power = NativePowerAdapter::new(Arc::new(FakePower {
+        profile: Mutex::new(ThermalProfile::Balanced),
+        auto_state: Mutex::new(AutoBatState::On),
+    }));
+
+    let st0 = power
+        .execute(&CommandInvocation {
+            command: "bat".into(),
+            args: vec![],
+        })
+        .unwrap();
+    assert!(st0.stdout.contains("AUTO_BAT=ON"));
+
+    power
+        .execute(&CommandInvocation {
+            command: "bat".into(),
+            args: vec!["1".into()],
+        })
+        .unwrap();
+    let st1 = power
+        .execute(&CommandInvocation {
+            command: "bat".into(),
+            args: vec!["status".into()],
+        })
+        .unwrap();
+    assert!(st1.stdout.contains("PROFILE=quiet"));
+    assert!(st1.stdout.contains("AUTO_BAT=PAUSED (manual override)"));
+
+    let res_on = power
+        .execute(&CommandInvocation {
+            command: "bat".into(),
+            args: vec!["auto".into(), "on".into()],
+        })
+        .unwrap();
+    assert!(res_on.stdout.contains("AUTO_BAT=ON"));
+
+    let res_off = power
+        .execute(&CommandInvocation {
+            command: "bat".into(),
+            args: vec!["auto".into(), "off".into()],
+        })
+        .unwrap();
+    assert!(res_off.stdout.contains("AUTO_BAT=OFF"));
+}
