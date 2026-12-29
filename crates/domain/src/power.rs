@@ -237,6 +237,38 @@ pub fn is_critical_battery_locked(on_ac: bool, battery_percent: u8) -> bool {
     !on_ac && battery_percent <= AutoBatTracker::CRITICAL_LOCK_PCT
 }
 
+/// Lowers `charge_control_end_threshold` from `> 80%` to `80%` once the battery
+/// has stayed plugged in at `100%` continuously for 5 minutes (300 seconds).
+/// Limits `<= 80%` (e.g. `60%` desk or `80%` mobile) are never modified.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FullChargeGuard {
+    pub full_plugged_secs: u16,
+}
+
+impl FullChargeGuard {
+    pub const TARGET_LIMIT_PCT: u8 = 80;
+    pub const TRIGGER_SECS: u16 = 300;
+
+    pub fn step(
+        &mut self,
+        on_ac: bool,
+        battery_percent: u8,
+        charge_limit_percent: u8,
+        elapsed_secs: u16,
+    ) -> Option<u8> {
+        if on_ac && battery_percent >= 100 && charge_limit_percent > Self::TARGET_LIMIT_PCT {
+            self.full_plugged_secs = self.full_plugged_secs.saturating_add(elapsed_secs);
+            if self.full_plugged_secs >= Self::TRIGGER_SECS {
+                self.full_plugged_secs = 0;
+                return Some(Self::TARGET_LIMIT_PCT);
+            }
+        } else {
+            self.full_plugged_secs = 0;
+        }
+        None
+    }
+}
+
 impl AutoBatTracker {
     pub const CRITICAL_LOCK_PCT: u8 = 5;
     pub const LOW_BATTERY_ENTER_PCT: u8 = 10;
@@ -654,7 +686,7 @@ pub const BAT_HELP: &str = "\
 bat
 bat {1|2|3}              profil quiet/balanced/performance (jeda auto sementara; <=5% tanpa charger terkunci di 1)
 bat power{1|2|3}         profil + CPU EPP (jeda auto sementara; <=5% tanpa charger terkunci di 1)
-bat auto [on|off|status] profil otomatis (baterai <=10% -> 1, <=5% kunci 1, colok charger bebas/kembali 2; GTA V/AI lokal/OBS & beban tinggi AC -> 3; normal -> 2)
+bat auto [on|off|status] profil otomatis (baterai <=10% -> 1, <=5% kunci 1, colok charger bebas/kembali 2, cas penuh 100% 5 mnt -> batas 80%; GTA V/AI lokal/OBS & beban tinggi AC -> 3; normal -> 2)
 bat {40..100|desk|mobile|full}  batas pengisian baterai
 bat .N | N.             matikan layar setelah N menit idle
 bat ..N | N..           suspend setelah N menit idle
