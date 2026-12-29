@@ -76,7 +76,7 @@ impl NativePowerAdapter {
                     };
                     match state {
                         AutoBatState::On => out.push_str(
-                            "AUTO_BAT=ON (baterai <=10% -> quiet, <=5% kunci quiet, charger bebas/kembali balanced; GTA V/AI lokal/OBS & beban tinggi AC -> performance; normal -> balanced)\n",
+                            "AUTO_BAT=ON (baterai <=10% -> quiet, <=5% kunci quiet, charger bebas/kembali balanced, cas 100% 5 mnt -> batas 80%; GTA V/AI lokal/OBS & beban tinggi AC -> performance; normal -> balanced)\n",
                         ),
                         AutoBatState::Off => out.push_str(
                             "AUTO_BAT=OFF (mode manual permanen; aktifkan lagi dengan 'bat auto on')\n",
