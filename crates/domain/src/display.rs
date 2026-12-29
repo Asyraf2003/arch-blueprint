@@ -269,7 +269,7 @@ Tombol layar: F5/F6. Panduan fitur: helpme commands.\n";
 
 pub const LAYAR_HELP: &str = "\
 Usage: layar [status | laptop | duplikat | perluas | eksternal | next | hdr [status|on|off|auto]]
-Atur tata letak layar laptop + eksternal (Wayland wlr-randr / X11 RandR) serta HDR10 OLED (Super+H).
+Atur tata letak layar laptop + eksternal (Wayland wlr-randr / X11 RandR) serta HDR10 OLED (F12).
 Tanpa argumen: tampilkan mode layar aktif.\n";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
