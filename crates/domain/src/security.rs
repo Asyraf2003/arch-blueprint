@@ -39,7 +39,7 @@ impl ProtectedApp {
 
     pub fn command(self) -> &'static [&'static str] {
         match self {
-            Self::Brave => &["/usr/bin/brave", "--password-store=basic", "--use-angle=vulkan"],
+            Self::Brave => &["/usr/bin/brave", "--password-store=basic"],
             Self::Chromium => &["/usr/bin/chromium", "--password-store=basic"],
             Self::Firefox => &["/usr/bin/firefox"],
             Self::Spotify => &["/usr/bin/spotify-launcher"],
