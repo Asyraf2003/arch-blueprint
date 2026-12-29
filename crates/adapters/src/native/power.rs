@@ -23,8 +23,9 @@ extern "C" {
 use std::time::{Duration, Instant};
 
 use blueprint_domain::power::{
-    compute_cpu_percent, is_heavy_workload_process, parse_proc_stat_cpu_totals, validate_uma_options,
-    AutoBatSample, AutoBatState, AutoBatTracker, EppLevel, IdlePolicy, ThermalProfile, VramPreset,
+    compute_cpu_percent, is_critical_battery_locked, is_heavy_workload_process,
+    parse_proc_stat_cpu_totals, validate_uma_options, AutoBatSample, AutoBatState, AutoBatTracker,
+    EppLevel, IdlePolicy, ThermalProfile, VramPreset,
 };
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{BatterySnapshot, EppSnapshot, PowerPort, VramSnapshot};
@@ -595,44 +596,81 @@ impl PowerPort for NativePowerHardware {
             let mut auto_tracker = AutoBatTracker::default();
             let mut prev_cpu = Self::read_cpu_totals();
             let mut prev_auto_on = false;
+            let mut critical_lock_enforced = false;
             let mut last_auto_tick = Instant::now() - Duration::from_secs(5);
 
             loop {
                 let auto_on = allow_auto_bat
                     && matches!(self.auto_bat_state(), Ok(AutoBatState::On));
-                if auto_on {
-                    if !prev_auto_on {
-                        auto_tracker = AutoBatTracker::default();
-                        prev_cpu = Self::read_cpu_totals();
+                let mut watch_fast = auto_on;
+                if allow_auto_bat {
+                    let on_ac = Self::read_on_ac();
+                    let bat_pct = Self::read_battery_percent();
+                    let critical_locked = is_critical_battery_locked(on_ac, bat_pct);
+                    if !on_ac && bat_pct <= AutoBatTracker::LOW_BATTERY_EXIT_PCT {
+                        watch_fast = true;
                     }
-                    let elapsed = last_auto_tick.elapsed();
-                    if !prev_auto_on || elapsed >= Duration::from_secs(5) {
-                        let cur_cpu = Self::read_cpu_totals();
-                        let cpu_pct = match (prev_cpu, cur_cpu) {
-                            (Some(p), Some(c)) => compute_cpu_percent(p, c),
-                            _ => 0,
-                        };
-                        prev_cpu = cur_cpu;
-                        let sample = AutoBatSample {
-                            on_ac: Self::read_on_ac(),
-                            battery_percent: Self::read_battery_percent(),
-                            heavy_app_active: Self::detect_heavy_app_active(),
-                            cpu_percent: cpu_pct,
-                            gpu_percent: Self::read_gpu_busy_percent(),
-                        };
-                        let dt_secs = if !prev_auto_on {
-                            0
-                        } else {
-                            elapsed.as_secs().clamp(1, 60) as u16
-                        };
-                        let decision = auto_tracker.step(sample, dt_secs);
-                        self.apply_auto_bat_decision(decision.profile, decision.epp);
-                        last_auto_tick = Instant::now();
+
+                    if critical_locked {
+                        // <= 5% unplugged hard lock: always enforce bat 1 (quiet + power) regardless of manual override.
+                        self.apply_auto_bat_decision(ThermalProfile::Quiet, EppLevel::Power);
+                        critical_lock_enforced = true;
+                        auto_tracker.low_battery_quiet = true;
+                    } else if critical_lock_enforced {
+                        // Exiting <= 5% lock (charger plugged in or > 5%): restore balanced cleanly on charger.
+                        critical_lock_enforced = false;
+                        if on_ac {
+                            self.apply_auto_bat_decision(
+                                ThermalProfile::Balanced,
+                                EppLevel::BalancePerformance,
+                            );
+                        }
+                    }
+
+                    if auto_on {
+                        if !prev_auto_on {
+                            auto_tracker = AutoBatTracker::default();
+                            prev_cpu = Self::read_cpu_totals();
+                        }
+                        let elapsed = last_auto_tick.elapsed();
+                        if !prev_auto_on || elapsed >= Duration::from_secs(5) {
+                            let cur_cpu = Self::read_cpu_totals();
+                            let cpu_pct = match (prev_cpu, cur_cpu) {
+                                (Some(p), Some(c)) => compute_cpu_percent(p, c),
+                                _ => 0,
+                            };
+                            prev_cpu = cur_cpu;
+                            let sample = AutoBatSample {
+                                on_ac,
+                                battery_percent: bat_pct,
+                                heavy_app_active: Self::detect_heavy_app_active(),
+                                cpu_percent: cpu_pct,
+                                gpu_percent: Self::read_gpu_busy_percent(),
+                            };
+                            let dt_secs = if !prev_auto_on {
+                                0
+                            } else {
+                                elapsed.as_secs().clamp(1, 60) as u16
+                            };
+                            let decision = auto_tracker.step(sample, dt_secs);
+                            self.apply_auto_bat_decision(decision.profile, decision.epp);
+                            last_auto_tick = Instant::now();
+                        }
+                    } else if on_ac
+                        && bat_pct <= AutoBatTracker::LOW_BATTERY_EXIT_PCT
+                        && auto_tracker.low_battery_quiet
+                    {
+                        // Charger plugged in after low-battery quiet (5-15%): return to balanced and stay free for manual control.
+                        auto_tracker.low_battery_quiet = false;
+                        self.apply_auto_bat_decision(
+                            ThermalProfile::Balanced,
+                            EppLevel::BalancePerformance,
+                        );
                     }
                 }
                 prev_auto_on = auto_on;
 
-                let poll_ms: c_int = if auto_on { 5_000 } else { 60_000 };
+                let poll_ms: c_int = if watch_fast { 5_000 } else { 60_000 };
                 if let Some(fd) = inotify_fd {
                     let mut pfd = IdlePollFd {
                         fd,
