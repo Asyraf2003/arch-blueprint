@@ -220,7 +220,8 @@ pub struct AutoBatDecision {
 }
 
 /// Pure hysteresis state machine for automatic thermal + CPU EPP policy:
-/// - On battery <= 30% (exit >= 35% or AC): `quiet` + `power` (`bat 1`)
+/// - On battery <= 5%: hard-locked to `quiet` + `power` (`bat 1`) to protect Li-Ion cells from voltage sag
+/// - On battery <= 10% (exit >= 15% or AC): `quiet` + `power` (`bat 1`)
 /// - Heavy app active (`GTA V`, `llama-server`, `obs`) when not in low-battery quiet: `performance` (`bat 3`)
 /// - Sustained compute load on AC (CPU >= 70% or GPU >= 70% for >= 15s; exit < 45% for >= 20s): `performance` (`bat 3`)
 /// - Everyday / idle default: `balanced` + `balance_performance` (`bat 2`) — never downgrades on idle.
@@ -232,16 +233,23 @@ pub struct AutoBatTracker {
     pub low_battery_quiet: bool,
 }
 
+pub fn is_critical_battery_locked(on_ac: bool, battery_percent: u8) -> bool {
+    !on_ac && battery_percent <= AutoBatTracker::CRITICAL_LOCK_PCT
+}
+
 impl AutoBatTracker {
-    pub const LOW_BATTERY_ENTER_PCT: u8 = 30;
-    pub const LOW_BATTERY_EXIT_PCT: u8 = 35;
+    pub const CRITICAL_LOCK_PCT: u8 = 5;
+    pub const LOW_BATTERY_ENTER_PCT: u8 = 10;
+    pub const LOW_BATTERY_EXIT_PCT: u8 = 15;
     pub const LOAD_ENTER_PCT: u8 = 70;
     pub const LOAD_EXIT_PCT: u8 = 45;
     pub const LOAD_ENTER_SECS: u16 = 15;
     pub const LOAD_EXIT_SECS: u16 = 20;
 
     pub fn step(&mut self, sample: AutoBatSample, elapsed_secs: u16) -> AutoBatDecision {
-        // 1. Low-battery protection with hysteresis (unplugged only).
+        let critical_locked = is_critical_battery_locked(sample.on_ac, sample.battery_percent);
+
+        // 1. Low-battery protection with hysteresis (unplugged only; charger immediately clears).
         if sample.on_ac {
             self.low_battery_quiet = false;
         } else if sample.battery_percent <= Self::LOW_BATTERY_ENTER_PCT {
@@ -284,6 +292,13 @@ impl AutoBatTracker {
         }
 
         // 3. Final priority resolution.
+        if critical_locked {
+            return AutoBatDecision {
+                profile: ThermalProfile::Quiet,
+                epp: EppLevel::Power,
+                reason: "critical-battery-lock",
+            };
+        }
         if self.low_battery_quiet {
             return AutoBatDecision {
                 profile: ThermalProfile::Quiet,
@@ -637,9 +652,9 @@ pub fn validate_uma_options(raw: &str) -> DomainResult<()> {
 
 pub const BAT_HELP: &str = "\
 bat
-bat {1|2|3}              profil quiet/balanced/performance (jeda auto sementara)
-bat power{1|2|3}         profil + CPU EPP (jeda auto sementara)
-bat auto [on|off|status] profil otomatis (baterai <=30% -> 1; GTA V/AI lokal/OBS atau beban tinggi AC -> 3; normal -> 2)
+bat {1|2|3}              profil quiet/balanced/performance (jeda auto sementara; <=5% tanpa charger terkunci di 1)
+bat power{1|2|3}         profil + CPU EPP (jeda auto sementara; <=5% tanpa charger terkunci di 1)
+bat auto [on|off|status] profil otomatis (baterai <=10% -> 1, <=5% kunci 1, colok charger bebas/kembali 2; GTA V/AI lokal/OBS & beban tinggi AC -> 3; normal -> 2)
 bat {40..100|desk|mobile|full}  batas pengisian baterai
 bat .N | N.             matikan layar setelah N menit idle
 bat ..N | N..           suspend setelah N menit idle
