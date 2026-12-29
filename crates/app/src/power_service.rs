@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use blueprint_domain::power::{
-    parse_bat_args, parse_epp_args, parse_vram_args, AutoBatAction, AutoBatState, BatAction,
-    EppAction, IdlePolicy, StandbyAction, ThermalProfile, VramAction, BAT_HELP, EPP_HELP,
-    VRAM_HELP,
+    is_critical_battery_locked, parse_bat_args, parse_epp_args, parse_vram_args, AutoBatAction,
+    AutoBatState, BatAction, EppAction, EppLevel, IdlePolicy, StandbyAction, ThermalProfile,
+    VramAction, BAT_HELP, EPP_HELP, VRAM_HELP,
 };
 use blueprint_domain::{AdapterMode, DomainError, DomainId, DomainResult, DomainStatus};
 use blueprint_ports::{CommandInvocation, CommandOutput, DomainAdapter, PowerPort};
@@ -15,6 +15,29 @@ pub struct NativePowerAdapter {
 impl NativePowerAdapter {
     pub fn new(hw: Arc<dyn PowerPort>) -> Self {
         Self { hw }
+    }
+
+    fn ensure_not_critical_locked(
+        &self,
+        profile: Option<ThermalProfile>,
+        epp: Option<EppLevel>,
+    ) -> DomainResult<()> {
+        let Ok(st) = self.hw.battery_status() else {
+            return Ok(());
+        };
+        let on_ac = !st.state.eq_ignore_ascii_case("Discharging");
+        if !is_critical_battery_locked(on_ac, st.capacity_percent) {
+            return Ok(());
+        }
+        let allowed_profile = profile.map(|p| p == ThermalProfile::Quiet).unwrap_or(true);
+        let allowed_epp = epp.map(|e| e == EppLevel::Power).unwrap_or(true);
+        if allowed_profile && allowed_epp {
+            return Ok(());
+        }
+        Err(DomainError::Unsupported(format!(
+            "baterai {}% (<=5%, tidak dicas): terkunci di bat 1 (quiet) demi keamanan daya; colok charger untuk ganti mode.",
+            st.capacity_percent
+        )))
     }
 
     fn run_bat(&self, args: &[String]) -> DomainResult<CommandOutput> {
@@ -53,7 +76,7 @@ impl NativePowerAdapter {
                     };
                     match state {
                         AutoBatState::On => out.push_str(
-                            "AUTO_BAT=ON (baterai <=30% -> quiet; GTA V/AI lokal/OBS & beban tinggi AC -> performance; normal -> balanced)\n",
+                            "AUTO_BAT=ON (baterai <=10% -> quiet, <=5% kunci quiet, charger bebas/kembali balanced; GTA V/AI lokal/OBS & beban tinggi AC -> performance; normal -> balanced)\n",
                         ),
                         AutoBatState::Off => out.push_str(
                             "AUTO_BAT=OFF (mode manual permanen; aktifkan lagi dengan 'bat auto on')\n",
@@ -67,6 +90,7 @@ impl NativePowerAdapter {
                     let st = self.hw.battery_status()?;
                     let standby = self.hw.standby_status().unwrap_or(false);
                     let auto_state = self.hw.auto_bat_state().unwrap_or(AutoBatState::On);
+                    let on_ac = !st.state.eq_ignore_ascii_case("Discharging");
                     out.push_str(&format!("BATTERY={}%\n", st.capacity_percent));
                     out.push_str(&format!("STATE={}\n", st.state));
                     out.push_str(&format!("CHARGE_LIMIT={}%\n", st.charge_limit_percent));
@@ -74,6 +98,9 @@ impl NativePowerAdapter {
                         out.push_str(&format!("PROFILE={prof}\n"));
                     }
                     out.push_str(&format!("AUTO_BAT={}\n", auto_state.as_label()));
+                    if is_critical_battery_locked(on_ac, st.capacity_percent) {
+                        out.push_str("BATTERY_LOCK=ACTIVE (<=5%, quiet only)\n");
+                    }
                     out.push_str(&format!("DISPLAY_OFF={}min\n", st.idle.off_minutes));
                     out.push_str(&format!("SUSPEND_IDLE={}min\n", st.idle.suspend_minutes));
                     out.push_str(&format!(
@@ -86,11 +113,13 @@ impl NativePowerAdapter {
                     out.push_str(&format!("CHARGE_LIMIT={actual}%\n"));
                 }
                 BatAction::SetProfile(profile) => {
+                    self.ensure_not_critical_locked(Some(profile), None)?;
                     let actual = self.hw.set_thermal_profile(profile)?;
                     let _ = self.hw.pause_auto_bat_manual();
                     out.push_str(&format!("PROFILE={actual}\n"));
                 }
                 BatAction::SetPowerMode(profile, epp) => {
+                    self.ensure_not_critical_locked(Some(profile), Some(epp))?;
                     let prev_prof = self
                         .hw
                         .battery_status()
@@ -182,6 +211,7 @@ impl NativePowerAdapter {
                 Ok(CommandOutput::ok(out))
             }
             EppAction::Set(level) => {
+                self.ensure_not_critical_locked(None, Some(level))?;
                 let snap = self.hw.set_epp(level)?;
                 Ok(CommandOutput::ok(format!(
                     "EPP={} ({}, policy={})\n",
