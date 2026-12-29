@@ -184,6 +184,7 @@ fn laptop_key_label(part: &str) -> Option<&'static str> {
         "XF86Display" => Some("F7"),
         "XF86AudioMicMute" => Some("F9"),
         "F14" | "XF86Launch5" => Some("F10"),
+        "XF86Launch1" => Some("F12"),
         _ => None,
     }
 }
@@ -256,7 +257,7 @@ fn feature_label(name: &str) -> &'static str {
         "live-wallpaper" => "Live wallpaper",
         "bluetooth" => "Bluetooth",
         "baca" => "Mode baca",
-        "hdr" => "Mode HDR (off / auto / on)",
+        "hdr" => "Mode HDR (SDR / auto / HDR)",
         "sync" => "Drive Sync",
         "hp" => "Integrasi HP + layar Wi-Fi",
         "hotspot" => "Hotspot",

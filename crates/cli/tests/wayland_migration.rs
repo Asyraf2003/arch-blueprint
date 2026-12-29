@@ -104,7 +104,7 @@ fn labwc_rc_xml_defines_clean_wayland_shortcuts_in_helpme() {
         .collect();
     assert_eq!(
         fn_keys,
-        vec!["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10"]
+        vec!["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F12"]
     );
     let copilot_count = wl_entries
         .iter()
@@ -133,10 +133,16 @@ fn labwc_rc_xml_defines_clean_wayland_shortcuts_in_helpme() {
             && e.label == "Dikte suara AI"
     }));
     assert!(wl_entries.iter().any(|e| {
-        e.group == ShortcutGroup::Super
-            && e.key == "Super + H"
-            && e.label == "Mode HDR (off / auto / on)"
+        e.group == ShortcutGroup::FunctionKeys
+            && e.key == "F12"
+            && e.label == "Mode HDR (SDR / auto / HDR)"
     }));
+    assert!(
+        !wl_entries
+            .iter()
+            .any(|e| e.group == ShortcutGroup::Super && e.key == "Super + H"),
+        "Super + H must be removed from helpme now that F12 controls HDR"
+    );
     assert!(wl_entries.iter().any(|e| {
         e.group == ShortcutGroup::Copilot
             && e.key == "Copilot + Ctrl + W"
@@ -499,7 +505,9 @@ fn wayland_oled_snapshot_passes_neutral_baseline_and_osd_contracts() {
     )
     .unwrap();
     assert!(rc_xml.contains("<hdr>yes</hdr>"));
-    assert!(rc_xml.contains(r#"<keybind key="W-h">"#));
+    assert!(rc_xml.contains(r#"<keybind key="XF86Launch1">"#));
+    assert!(!rc_xml.contains(r#"<keybind key="W-h">"#));
+    assert!(!rc_xml.contains(r#"<keybind key="F12">"#));
     assert!(rc_xml.contains("~/bin/zenbook-shortcut hdr"));
     let mpv_conf = fs::read_to_string(
         repo.join("desired/host/zenbook/wayland/mpv/mpv.conf"),
