@@ -292,3 +292,60 @@ pub fn infopc_semantically_equal(existing: &str, candidate: &str) -> bool {
     }
     normalize(existing) == normalize(candidate)
 }
+
+/// Renders `~/documents/infopc-sistem.md`: penjelasan sistem Personal Arch v2
+/// (tujuan, arsitektur, otomatisasi/auto, fitur utama & AI, keamanan, dan perawatan)
+/// agar operator dapat membacanya kapan saja lewat `cat ~/documents/infopc-sistem.md`.
+pub fn render_infopc_system_guide_md(
+    hostname: &str,
+    ts: &str,
+    bin_tilde: &str,
+    os_logs_tilde: &str,
+    tech_md_tilde: &str,
+) -> String {
+    format!(
+        "# Panduan Sistem & Fitur PC — {hostname}\n\n\
+> Diperbarui: {ts} · Mesin: **Arch Blueprint Rust Engine** (`{bin_tilde}`) · Teknis mesin: `{tech_md_tilde}` · Log: `{os_logs_tilde}`\n\n\
+## 1. Tujuan & Prinsip Sistem (Personal Arch v2)\n\n\
+- **Tujuan utama:** satu sistem komputasi pribadi yang dipahami dan dikendalikan secara vertikal dari hardware sampai desktop, dengan kompleksitas permanen serendah mungkin dan siap direkonstruksi bersih dari Git + input pemulihan terpisah.\n\
+- **Arch-native base:** `pacman` dan `systemd` tetap memegang siklus hidup paket/layanan; tidak ada lapisan manajemen distro paralel.\n\
+- **Rust-only custom CLI:** seluruh perintah kustom, shortcut, dan daemon lokal berada di satu biner Rust multi-call (`{bin_tilde}`), dengan library native C/C++ dimuat *on-demand* via `dlopen` agar eksekusi CLI tetap sub-milidetik.\n\
+- **Git sebagai sumber intent:** konfigurasi kanonik tersimpan di repo `arch-blueprint` dan dimaterialisasi satu arah (`canonical -> live`), sedangkan rahasia/kredensial tetap berada di luar Git.\n\n\
+## 2. Otomatisasi & Perilaku Cerdas (Auto)\n\n\
+### Daya & Baterai (`bat auto` di dalam `bat idle-daemon`)\n\
+- **Harian & idle:** tetap di **`bat 2` (`balanced` + `epp 2`)** — saat diam CPU AMD otomatis turun ke `~0,62 GHz` / C-states dalam dan kipas berhenti, sementara layar OLED mati otomatis sesuai `bat .N` (default 3 menit) lalu suspend sesuai `bat ..N`.\n\
+- **Baterai rendah tanpa charger (`<= 10%`):** otomatis masuk **`bat 1` (`quiet` + `epp 1` + layar SDR hemat OLED)**, keluar kembali ke `bat 2` saat baterai `>= 15%` atau begitu charger dicolok.\n\
+- **Kunci keras baterai kritis (`<= 5%`, tidak dicas):** terkunci keras di **`bat 1`** (menolak `bat 2/3`, `bat power2/3`, dan `epp 2/3`) untuk mencegah *voltage sag* mati mendadak. Begitu charger dicolok, kunci langsung batal, mode kembali ke `bat 2` bila sebelumnya di `bat 1` (5–15%), dan kontrol manual di charger bebas penuh.\n\
+- **Aplikasi berat & beban tinggi AC:** saat **`GTA V`**, **`llama-server` (AI Local)**, atau **`OBS`** aktif (selama tidak di kunci baterai rendah), atau saat colok charger dengan beban **CPU/GPU `>= 70%` selama `>= 15 detik`** (cooldown `< 45%` selama `>= 20 detik`), sistem otomatis naik ke **`bat 3` (`performance` + `epp 3`)** dan kembali ke `bat 2` setelah selesai.\n\
+- **Pengaman cas penuh (`FullChargeGuard`):** jika charger masih tercolok pada **`100%`** dengan batas isi `> 80%` terus-menerus selama **5 menit**, batas pengisian otomatis diturunkan ke **`80%`** untuk menghentikan *trickle top-up* (batas yang sudah `<= 80%` tidak diubah).\n\
+- **Override manual:** menjalankan `bat 1|2|3` atau `bat power1|2|3` langsung menjeda auto untuk sesi aktif (`AUTO_BAT=PAUSED`); jalankan `bat auto on` untuk mengaktifkan kembali atau `bat auto off` untuk mematikan permanen.\n\n\
+### Layar OLED, HDR10 Zero-Blink & Mode Malam\n\
+- **HDR10 Zero-Blink (`F12`):** panel OLED tetap pada kontainer 10-bit PQ sejak login (0 kedip modeset). Tekan **`F12` polos** untuk siklus **`SDR / auto / HDR`** (`Fn + F12` tetap `F12` standar / Inspect browser). Mode `auto` otomatis naik HDR10 400-nit saat film/game aktif (deteksi PQ surface, media/game window, idle-inhibit, AMD VCN/GPU).\n\
+- **Proteksi OLED:** *pixel shift* `±1 px / 60 detik` (`oled`), *soft-dim* otomatis setelah 3 menit idle di HDR `ON`, dan kurva kecerahan perseptual Vulkan yang sinkron dengan `F5`/`F6`/`light`.\n\
+- **Warna malam (`malam auto` / `Copilot + M`):** hangat otomatis `19.00–05.00` (4500 K) via `gammastep`.\n\n\
+### Lampu Keyboard (`F4`)\n\
+- **`F4`** mensiklus 5 tahap: **`× → 1 → 2 → 3 → auto → ×`**. Mode **`auto`** membaca sensor cahaya ALS (gelap level 3, terang mati) dan otomatis mati setelah 30 detik tidak mengetik, lalu menyala lagi saat mulai mengetik.\n\n\
+### Jaringan, Clipboard & Sinkronisasi\n\
+- **Wi-Fi Smart & Captive Portal:** deteksi portal login Wi-Fi publik otomatis; `wifi pass` menampilkan sandi Wi-Fi aktif atau profil tertentu.\n\
+- **Clipboard (`Super + V`):** `wl-paste` + `cliphist` terisolasi per `WAYLAND_DISPLAY` (0 MiB idle RAM).\n\
+- **Drive Sync (`ds` / `Copilot + G`):** sinkronisasi terarah untuk direktori kerja/dokumen sesuai mode PC (`ai` / `default`).\n\n\
+## 3. Fitur Utama & Ekosistem AI\n\n\
+- **Launcher AI (`Copilot`) & Profil (`sai`):** akses cepat aplikasi AI termasuk **AI Local** (`llama-server` lokal yang otomatis berhenti saat jendela ditutup) dengan isolasi profil.\n\
+- **Kamera AI (`Copilot + C` / `Copilot + Ctrl + C`):** kamera virtual `Camera AI` (`v4l2loopback`) dengan siklus blur `RAW → 1 (Halus) → 2 (Brutal)` serta mode bagi layar Wayland 16:9 tanpa memutus panggilan video.\n\
+- **Dikte Suara AI (`Copilot + D`):** transkripsi lokal `whisper-large-v3-turbo` berakselerasi Vulkan Radeon 840M langsung ke form aktif.\n\
+- **Audio & Mic AI (`F9`, `F10`, `Copilot + A`):** mute/unmute deterministik (`F9`), Mic AI ANC (`F10`), serta spatial & AI audio tuning (`Copilot + A`).\n\
+- **Desktop Wayland (Labwc) & Sesi Tamu:** 4 workspace, tiling dinamis `Super + Panah`, mode baca grayscale (`Copilot + R`), fokus (`Copilot + F`), integrasi HP (`Copilot + H`), GTA V (`Super + G`, tutup paksa `Super + Shift + G`), serta sesi tamu terisolasi (`guest`) tanpa akses fitur/data pribadi pemilik.\n\n\
+## 4. Keamanan & Privasi\n\n\
+- **Enkripsi & Boot:** partisi root terenkripsi **LUKS2** dengan **Secure Boot** (UKI ditandatangani `sbctl`).\n\
+- **Kunci Layar & Biometrik:** pengunci layar level compositor (`zenbook-lock` via `ext-session-lock-v1`) dan **Howdy (IR Face)** dengan fallback password PAM.\n\
+- **Proteksi Aplikasi (`secure-launch`):** browser & aplikasi komunikasi pribadi dilindungi autentikasi PAM/IR dan dompet KWallet milik operator.\n\
+- **Jaringan & Isolasi:** firewall **`nftables`** aktif, isolasi firewall/layanan untuk akun tamu, kontrol **`vpn`** (`Copilot + V`), dan pembatasan SSH.\n\
+- **Privasi Data:** rahasia, token, kunci pribadi, dan backup Vaultwarden tidak pernah dipublikasikan ke Git (dijaga `detect_secret` di `update pc`).\n\n\
+## 5. Perawatan, Shortcut & Diagnostik\n\n\
+- **`info pc`**: tampilkan ringkasan PC yang ringkas di terminal sekaligus menyinkronkan `{tech_md_tilde}` (teknis mesin mentah) dan `~/documents/infopc-sistem.md` (panduan ini). Gunakan `cat {tech_md_tilde}` untuk detail teknis atau `info pc --full` untuk mencetak seluruh rincian + daftar paket.\n\
+- **`update pc`**: tangkap perubahan konfigurasi yang disetujui ke Blueprint dan perbarui paket sistem.\n\
+- **`clean pc`**: bersihkan cache aman & log lama tanpa menghapus cookie/login browser, model AI, atau arsip pemulihan.\n\
+- **`blueprint logs` / `{os_logs_tilde}`**: log error harian terpadu dari mesin Rust dan kernel/systemd.\n\
+- **`helpme`**: daftar shortcut aktif (`helpme shortcuts`) dan panduan perintah (`helpme commands`).\n"
+    )
+}
