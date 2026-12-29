@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
 use blueprint_domain::power::{
-    parse_bat_args, parse_epp_args, parse_vram_args, BatAction, EppAction, IdlePolicy,
-    StandbyAction, ThermalProfile, VramAction, BAT_HELP, EPP_HELP, VRAM_HELP,
+    parse_bat_args, parse_epp_args, parse_vram_args, AutoBatAction, AutoBatState, BatAction,
+    EppAction, IdlePolicy, StandbyAction, ThermalProfile, VramAction, BAT_HELP, EPP_HELP,
+    VRAM_HELP,
 };
 use blueprint_domain::{AdapterMode, DomainError, DomainId, DomainResult, DomainStatus};
 use blueprint_ports::{CommandInvocation, CommandOutput, DomainAdapter, PowerPort};
@@ -44,15 +45,35 @@ impl NativePowerAdapter {
                         out.push_str("ALWAYS_STANDBY=OFF (tidur otomatis normal)\n");
                     }
                 }
+                BatAction::Auto(act) => {
+                    let state = match act {
+                        AutoBatAction::Status => self.hw.auto_bat_state()?,
+                        AutoBatAction::On => self.hw.set_auto_bat(true)?,
+                        AutoBatAction::Off => self.hw.set_auto_bat(false)?,
+                    };
+                    match state {
+                        AutoBatState::On => out.push_str(
+                            "AUTO_BAT=ON (baterai <=30% -> quiet; GTA V/AI lokal/OBS & beban tinggi AC -> performance; normal -> balanced)\n",
+                        ),
+                        AutoBatState::Off => out.push_str(
+                            "AUTO_BAT=OFF (mode manual permanen; aktifkan lagi dengan 'bat auto on')\n",
+                        ),
+                        AutoBatState::PausedManual => out.push_str(
+                            "AUTO_BAT=PAUSED (override manual sesi ini; aktifkan lagi dengan 'bat auto on')\n",
+                        ),
+                    }
+                }
                 BatAction::Status => {
                     let st = self.hw.battery_status()?;
                     let standby = self.hw.standby_status().unwrap_or(false);
+                    let auto_state = self.hw.auto_bat_state().unwrap_or(AutoBatState::On);
                     out.push_str(&format!("BATTERY={}%\n", st.capacity_percent));
                     out.push_str(&format!("STATE={}\n", st.state));
                     out.push_str(&format!("CHARGE_LIMIT={}%\n", st.charge_limit_percent));
                     if let Some(prof) = st.thermal_profile {
                         out.push_str(&format!("PROFILE={prof}\n"));
                     }
+                    out.push_str(&format!("AUTO_BAT={}\n", auto_state.as_label()));
                     out.push_str(&format!("DISPLAY_OFF={}min\n", st.idle.off_minutes));
                     out.push_str(&format!("SUSPEND_IDLE={}min\n", st.idle.suspend_minutes));
                     out.push_str(&format!(
@@ -66,6 +87,7 @@ impl NativePowerAdapter {
                 }
                 BatAction::SetProfile(profile) => {
                     let actual = self.hw.set_thermal_profile(profile)?;
+                    let _ = self.hw.pause_auto_bat_manual();
                     out.push_str(&format!("PROFILE={actual}\n"));
                 }
                 BatAction::SetPowerMode(profile, epp) => {
@@ -78,6 +100,7 @@ impl NativePowerAdapter {
                     let actual_prof = self.hw.set_thermal_profile(profile)?;
                     match self.hw.set_epp(epp) {
                         Ok(epp_snap) => {
+                            let _ = self.hw.pause_auto_bat_manual();
                             out.push_str(&format!("PROFILE={actual_prof}\n"));
                             out.push_str(&format!(
                                 "EPP={} ({}, policy={})\n",
