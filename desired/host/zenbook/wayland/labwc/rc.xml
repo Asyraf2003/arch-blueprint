@@ -7,7 +7,7 @@
     <adaptiveSync>fullscreen</adaptiveSync>
     <allowTearing>no</allowTearing>
     <autoEnableOutputs>yes</autoEnableOutputs>
-    <!-- Zero-blink HDR10 10-bit container: eDP stays in PQ10 from boot so Super+H (off/auto/on), smart film/game auto-HDR, and OLED idle soft-dim switch in 1 Vulkan frame with 0 DRM modesets / 0 blink -->
+    <!-- Zero-blink HDR10 10-bit container: eDP stays in PQ10 from boot so F12 (SDR/auto/HDR), smart film/game auto-HDR, and OLED idle soft-dim switch in 1 Vulkan frame with 0 DRM modesets / 0 blink -->
     <hdr>yes</hdr>
     <reuseOutputMode>yes</reuseOutputMode>
     <xwaylandPersistence>no</xwaylandPersistence>
@@ -230,6 +230,10 @@
     <keybind key="F14">
       <action name="Execute"><command>~/bin/zenbook-shortcut _exec ~/bin/zenbook-f10</command></action>
     </keybind>
+    <!-- Physical F12 hotkey (event10 KEY_PROG1/148 -> XF86Launch1); Fn+F12 stays normal F12 (browser Inspect) -->
+    <keybind key="XF86Launch1">
+      <action name="Execute"><command>~/bin/zenbook-shortcut hdr</command></action>
+    </keybind>
 
     <!-- Applications -->
     <keybind key="W-Return">
@@ -278,9 +282,6 @@
     </keybind>
     <keybind key="W-S-q" onRelease="yes">
       <action name="Execute"><command>~/bin/zenbook-shortcut sleep</command></action>
-    </keybind>
-    <keybind key="W-h">
-      <action name="Execute"><command>~/bin/zenbook-shortcut hdr</command></action>
     </keybind>
 
     <!-- UM3406GA Alt Gr (Mod5) media controls + external keyboard XF86 fallback -->
