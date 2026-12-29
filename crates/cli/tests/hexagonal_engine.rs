@@ -327,6 +327,14 @@ fn ai_security_dev_sync_and_maintenance_domains_preserve_contracts() {
     );
     assert_eq!(ProtectedApp::ZapFast.lifecycle_scope(), "zapfast");
     assert_eq!(ProtectedApp::ZapFast.command(), &["/usr/bin/zapfast"]);
+    assert_eq!(
+        ProtectedApp::Brave.command(),
+        &["/usr/bin/brave", "--password-store=basic"]
+    );
+    assert!(
+        !ProtectedApp::Brave.command().contains(&"--use-angle=vulkan"),
+        "Brave on Wayland HDR10 must use the GL pipeline from brave-flags.conf, not legacy X11 ANGLE Vulkan"
+    );
     assert!(parse_secure_launch_args(&["whatsapp".into()]).is_err());
     assert!(is_howdy_disabled("[core]\ndisabled = true\n"));
     assert!(!is_howdy_disabled("# disabled = true\ndisabled = false\n"));
