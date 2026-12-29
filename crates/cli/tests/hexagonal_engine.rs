@@ -2427,6 +2427,7 @@ fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
     let keybinds = parse_labwc_keybinds(&rc_xml);
     let entries = build_shortcuts(&keybinds, true, "/home/asyraf");
     for removed in [
+        "Super + H",
         "Copilot + K",
         "Copilot + T",
         "Super + .",
@@ -2449,6 +2450,7 @@ fn copilot_toggles_and_cleaned_rc_xml_shortcuts_match_operator_policy() {
         "F4",
         "F8",
         "F7",
+        "F12",
         "Super + F",
         "Ctrl + Shift + Esc",
         "Copilot + R",
@@ -2968,6 +2970,7 @@ FUNCTION KEYS (F1–F12)
   F8                    → Pemilih emoji
   F9                    → Mic: bisukan / bunyikan
   F10                   → Mic: AI ANC on / off
+  F12                   → Mode HDR (SDR / auto / HDR)
 
 SUPER
   Super + Enter         → Terminal
@@ -2979,7 +2982,6 @@ SUPER
   Super + E             → Maia (file manager)
   Super + F             → Firefox
   Super + G             → GTA V
-  Super + H             → Mode HDR (off / auto / on)
   Super + K             → Layar nirkabel
   Super + N             → Notifikasi terakhir
   Super + O             → OBS
