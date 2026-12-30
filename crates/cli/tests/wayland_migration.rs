@@ -934,3 +934,71 @@ fn wayland_clipboard_watchers_are_scoped_per_display_without_global_pkill() {
         "daemons.rs teardown must reap only stale clipboard watchers"
     );
 }
+
+#[test]
+fn howdy_fail_fullscreen_root_cli_and_sleep_lock_contracts() {
+    let repo = repo_root();
+    let wl_xml = fs::read_to_string(repo.join("desired/host/zenbook/wayland/labwc/rc.xml")).unwrap();
+    let sec_rs =
+        fs::read_to_string(repo.join("crates/adapters/src/native/security.rs")).unwrap();
+    let wl_lock_rs =
+        fs::read_to_string(repo.join("crates/adapters/src/native/wayland_lock.rs")).unwrap();
+    let x11_lock_rs =
+        fs::read_to_string(repo.join("crates/adapters/src/native/lock.rs")).unwrap();
+
+    // 1. Awake desktop auth prompt (`blueprint-auth`) covers the whole screen borderlessly on top,
+    // while Alt+F4 (Close) and Esc remain able to dismiss it cleanly.
+    let marker = r#"<windowRule identifier="blueprint-auth">"#;
+    let start = wl_xml.find(marker).expect("missing blueprint-auth windowRule");
+    let rest = &wl_xml[start..];
+    let end = rest.find("</windowRule>").expect("unclosed blueprint-auth windowRule");
+    let block = &rest[..end];
+    assert!(
+        block.contains(r#"<action name="SetDecorations" decorations="none" />"#),
+        "blueprint-auth must be borderless fullscreen"
+    );
+    assert!(
+        block.contains(r#"<action name="ToggleAlwaysOnTop" />"#),
+        "blueprint-auth must stay always on top"
+    );
+    assert!(
+        block.contains(r#"<action name="Raise" />"#),
+        "blueprint-auth must raise above active windows"
+    );
+    assert!(
+        !block.contains("AutoPlace"),
+        "blueprint-auth must not shrink to a centered floating dialog"
+    );
+
+    assert!(
+        sec_rs.contains(r#"window.startup_mode=\"Fullscreen\""#),
+        "Alacritty blueprint-auth must launch in Fullscreen mode"
+    );
+    assert!(
+        sec_rs.contains(r#"window.decorations=\"None\""#),
+        "Alacritty blueprint-auth must launch borderless"
+    );
+    assert!(
+        sec_rs.contains("pam_verify_root_password(&password)"),
+        "awake Howdy failure CLI fallback must verify root password"
+    );
+    assert!(
+        !sec_rs.contains("fn pam_verify_password("),
+        "old non-root user password verifier must not remain in security.rs"
+    );
+
+    // 2. Sleep/screen lock (`zenbook-lock`) blocks all Labwc shortcuts (no allowWhenLocked="yes")
+    // and falls back exclusively to root password verification without Esc/Alt+F4 bypass.
+    assert!(
+        !wl_xml.contains(r#"allowWhenLocked="yes""#),
+        "no Labwc keybind may bypass ext-session-lock-v1 during sleep lock"
+    );
+    assert!(
+        wl_lock_rs.contains("super::security::pam_verify_root_password"),
+        "Wayland ext-session-lock-v1 locker must verify root password on Howdy failure"
+    );
+    assert!(
+        x11_lock_rs.contains("super::security::pam_verify_root_password"),
+        "X11 locker fallback must verify root password on Howdy failure"
+    );
+}
