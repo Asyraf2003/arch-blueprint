@@ -44,10 +44,81 @@ pub const MYPC_MTIME_TOLERANCE: f64 = 2.0;
 pub const MYPC_SNAPSHOT_VERSION: i64 = 1;
 
 pub const MYPC_HELP: &str = "\
-mypc-sync {connect|init|run|dry-run|status|paths|watch-paths|recover <folder>}
+mypc-sync {connect|init|run|dry-run|status|paths|watch-paths|stage-ai|restore-ai [--force]|recover <folder>}
 Sinkronisasi 7 folder Google Drive MYPC (media, music, pictures, documents, videos, downloads, templates).
+Otomatis menyiapkan salinan riwayat AI (agy-cli, agy-desktop, codex, claude) ke ~/documents/ai-history tanpa kredensial/cache.
 Kebijakan: baru di PC -> upload; baru di Drive -> download; hapus di PC -> tetap di Drive (0,5);
 hapus di Drive -> arsip ke ~/.history/mypc lalu hapus di PC (0,0); konflik -> simpan salinan .conflictN.\n";
+
+pub const AI_HISTORY_SUBDIR: &str = "ai-history";
+pub const AI_HISTORY_SQLITE_COOLDOWN_SECS: f64 = 900.0;
+
+pub const AI_HISTORY_README: &str = "\
+AI HISTORY BACKUP (MYPC Drive Sync — Level 4 Clean Allowlist)
+=============================================================
+Folder ini disinkronkan otomatis bersama Drive Sync MYPC (`mypc-sync run` / `ds`).
+Hanya riwayat chat, artefak, memori, dan indeks sesi yang disalin.
+Kredensial login (`auth.json`, `antigravity-oauth-token`, `claude.json`) dan cache/log TIDAK pernah disalin.
+
+Cara lanjut kerja di PC lain:
+1. Install & login masing-masing tool AI dulu di PC baru (agy / Antigravity / codex / claude).
+2. Jika memakai Arch Blueprint:
+   - Jalankan `mypc-sync run` (atau pastikan folder `~/documents/ai-history` sudah turun dari Drive).
+   - Tutup sesi CLI/app AI yang sedang berjalan, lalu jalankan:
+       mypc-sync restore-ai
+     (atau `mypc-sync restore-ai --force` untuk menimpa file lokal yang sudah ada).
+3. Jika di PC lain tanpa Blueprint (Linux / macOS / Windows), salin isi tiap folder ke lokasi live:
+   - agy-cli/     -> ~/.gemini/antigravity-cli/
+   - agy-desktop/ -> ~/.gemini/antigravity/
+   - codex/       -> ~/.codex/        (lanjut sesi: `codex resume --all`)
+   - claude/      -> ~/.claude/       (lanjut sesi: `claude --resume`)
+   Catatan: untuk SQLite (`conversation_summaries.db`, `state_5.sqlite`, `memories_1.sqlite`),
+   hapus file `-wal`/`-shm` lama di tujuan sebelum menimpa agar tidak bentrok.
+";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AiHistorySpec {
+    pub id: &'static str,
+    pub live_rel: &'static str,
+    pub allow_dirs: &'static [&'static str],
+    pub allow_files: &'static [&'static str],
+    pub allow_sqlite: &'static [&'static str],
+}
+
+pub const AI_HISTORY_SPECS: &[AiHistorySpec] = &[
+    AiHistorySpec {
+        id: "agy-cli",
+        live_rel: ".gemini/antigravity-cli",
+        allow_dirs: &["brain", "conversations", "annotations", "implicit"],
+        allow_files: &[
+            "history.jsonl",
+            "jetbox_summaries_proto.pb",
+            "jetski_state.pbtxt",
+        ],
+        allow_sqlite: &["conversation_summaries.db"],
+    },
+    AiHistorySpec {
+        id: "agy-desktop",
+        live_rel: ".gemini/antigravity",
+        allow_dirs: &["brain", "conversations", "annotations"],
+        allow_files: &["agyhub_summaries_proto.pb", "antigravity_state.pbtxt"],
+        allow_sqlite: &["conversation_summaries.db"],
+    },
+    AiHistorySpec {
+        id: "codex",
+        live_rel: ".codex",
+        allow_dirs: &["sessions", "archived_sessions", "attachments", "memories"],
+        allow_files: &["history.jsonl", "session_index.jsonl"],
+        allow_sqlite: &["state_5.sqlite", "memories_1.sqlite"],
+    },
+    AiHistorySpec {
+        id: "claude",
+        live_rel: ".claude",
+        allow_dirs: &["projects", "sessions"],
+        allow_files: &[],
+        allow_sqlite: &[],
+    },
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MypcAction {
@@ -59,6 +130,8 @@ pub enum MypcAction {
     Status,
     Paths,
     WatchPaths,
+    StageAi,
+    RestoreAi { force: bool },
     Recover(String),
 }
 
@@ -74,9 +147,9 @@ pub fn parse_mypc_args(args: &[String]) -> DomainResult<MypcAction> {
             "terlalu banyak argumen untuk `{first}`"
         )));
     }
-    let folder = args.get(1).map(String::as_str);
+    let second = args.get(1).map(String::as_str);
     if first == "recover" {
-        let Some(name) = folder else {
+        let Some(name) = second else {
             return Err(DomainError::InvalidArgument(format!(
                 "recover membutuhkan nama folder: {}",
                 MYPC_FOLDERS.join(", ")
@@ -90,9 +163,18 @@ pub fn parse_mypc_args(args: &[String]) -> DomainResult<MypcAction> {
         }
         return Ok(MypcAction::Recover(name.to_string()));
     }
-    if folder.is_some() {
+    if first == "restore-ai" {
+        return match second {
+            None => Ok(MypcAction::RestoreAi { force: false }),
+            Some("--force") => Ok(MypcAction::RestoreAi { force: true }),
+            Some(other) => Err(DomainError::InvalidArgument(format!(
+                "opsi tidak dikenal untuk restore-ai `{other}`; gunakan --force atau tanpa argumen"
+            ))),
+        };
+    }
+    if second.is_some() {
         return Err(DomainError::InvalidArgument(format!(
-            "{first} tidak menerima argumen folder"
+            "{first} tidak menerima argumen tambahan"
         )));
     }
     match first {
@@ -103,8 +185,9 @@ pub fn parse_mypc_args(args: &[String]) -> DomainResult<MypcAction> {
         "status" => Ok(MypcAction::Status),
         "paths" => Ok(MypcAction::Paths),
         "watch-paths" => Ok(MypcAction::WatchPaths),
+        "stage-ai" => Ok(MypcAction::StageAi),
         other => Err(DomainError::InvalidArgument(format!(
-            "aksi tidak dikenal `{other}`; gunakan connect|init|run|dry-run|status|paths|watch-paths|recover"
+            "aksi tidak dikenal `{other}`; gunakan connect|init|run|dry-run|status|paths|watch-paths|stage-ai|restore-ai|recover"
         ))),
     }
 }
@@ -549,4 +632,106 @@ pub fn parse_bisync_listing(text: &str) -> DomainResult<BTreeMap<String, SyncEnt
         result.insert(rel, SyncEntry { size, mtime });
     }
     Ok(result)
+}
+
+/// Defense-in-depth path filter applied on top of `AI_HISTORY_SPECS` strict allowlist.
+/// Blocks traversal segments, SQLite WAL/SHM/lock/temp sidecars, and credential filenames.
+pub fn is_safe_ai_history_rel(rel: &str) -> bool {
+    if rel.is_empty() || rel.starts_with('/') || rel.contains('\\') {
+        return false;
+    }
+    let parts: Vec<&str> = rel.split('/').collect();
+    for &comp in &parts {
+        if comp.is_empty() || comp == "." || comp == ".." {
+            return false;
+        }
+    }
+    // Skip ephemeral Antigravity scratch/temp/per-step/duplicate-chunk subtrees inside `brain/<id>/`.
+    if parts.first() == Some(&"brain") && parts.len() >= 3 {
+        let sub = parts[2];
+        if matches!(sub, "scratch" | ".tempmediaStorage") {
+            return false;
+        }
+        if sub == ".system_generated" {
+            if let Some(&gen_sub) = parts.get(3) {
+                if matches!(gen_sub, "steps" | "tasks" | "messages") {
+                    return false;
+                }
+                if gen_sub == "logs" && parts.get(4) == Some(&"chunks") {
+                    return false;
+                }
+            }
+        }
+    }
+    let last_name = *parts.last().unwrap_or(&"");
+    let lower = last_name.to_ascii_lowercase();
+    if lower.ends_with(".lock")
+        || lower.ends_with("-wal")
+        || lower.ends_with("-shm")
+        || lower.ends_with("-journal")
+        || lower.ends_with(".tmp")
+        || lower.ends_with(".part")
+        || lower == ".ds_store"
+        || lower.starts_with(".mypc-stage-tmp")
+    {
+        return false;
+    }
+    !matches!(
+        lower.as_str(),
+        "auth.json"
+            | "antigravity-oauth-token"
+            | "claude.json"
+            | ".claude.json"
+            | "oauth_account.json"
+            | "credentials.json"
+            | ".env"
+            | ".env.local"
+            | ".env.production"
+    )
+}
+
+/// Returns `true` when `src` should be staged into `~/documents/ai-history/`.
+/// Preserves newer files that may have arrived from another PC via Drive.
+pub fn should_stage_file(src: SyncEntry, dst: Option<SyncEntry>) -> bool {
+    let Some(d) = dst else {
+        return true;
+    };
+    if same_sync_entry(Some(&src), Some(&d)) {
+        return false;
+    }
+    if src.mtime + MYPC_MTIME_TOLERANCE < d.mtime {
+        return false;
+    }
+    true
+}
+
+/// Returns `true` when a SQLite database snapshot should be refreshed into staging.
+/// Enforces cooldown so 1-minute `drive-sync.timer` ticks do not churn DB uploads during active chats.
+pub fn should_stage_sqlite(
+    src_mtime: f64,
+    dst_mtime: Option<f64>,
+    now_unix: f64,
+    cooldown_secs: f64,
+) -> bool {
+    let Some(d_mtime) = dst_mtime else {
+        return true;
+    };
+    if src_mtime <= d_mtime + MYPC_MTIME_TOLERANCE {
+        return false;
+    }
+    now_unix - d_mtime >= cooldown_secs
+}
+
+/// Returns `true` when a staged file should be restored into the live tool directory.
+pub fn should_restore_file(staged: SyncEntry, live: Option<SyncEntry>, force: bool) -> bool {
+    let Some(l) = live else {
+        return true;
+    };
+    if same_sync_entry(Some(&staged), Some(&l)) {
+        return false;
+    }
+    if force {
+        return true;
+    }
+    staged.mtime > l.mtime + MYPC_MTIME_TOLERANCE
 }
