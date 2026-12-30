@@ -1,16 +1,20 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
+use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{self, Write};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use blueprint_domain::sync::{
     canonical_bisync_path, codex_generated, escape_json_string, format_utc_stamp_from_unix,
-    is_excluded_rel, mypc_local_relative, parse_bisync_listing, parse_mypc_args,
-    parse_rclone_ini_section, parse_rclone_rfc3339, plan_mypc_actions, MypcAction, SyncEntry,
+    is_excluded_rel, is_safe_ai_history_rel, mypc_local_relative, parse_bisync_listing,
+    parse_mypc_args, parse_rclone_ini_section, parse_rclone_rfc3339, plan_mypc_actions,
+    should_restore_file, should_stage_file, should_stage_sqlite, MypcAction, SyncEntry,
+    AI_HISTORY_README, AI_HISTORY_SPECS, AI_HISTORY_SQLITE_COOLDOWN_SECS, AI_HISTORY_SUBDIR,
     MYPC_FOLDERS, MYPC_HELP, MYPC_MARKER, MYPC_ROOT_ID, MYPC_SNAPSHOT_VERSION,
 };
 use blueprint_domain::{DomainError, DomainResult};
@@ -943,6 +947,13 @@ fn synchronize(
     let mut failures = Vec::new();
     for &name in folders {
         let step = (|| -> DomainResult<()> {
+            if name == "documents" && !opts.dry && !opts.recover {
+                let stats = stage_ai_history(home, None)?;
+                out.push_str(&format!(
+                    "MYPC_ai_history=PASS copied={} sqlite={} skipped={} warnings={}\n",
+                    stats.files_copied, stats.sqlite_copied, stats.skipped, stats.warnings
+                ));
+            }
             if !opts.initial {
                 validate_local(home, name)?;
             }
@@ -963,6 +974,551 @@ fn synchronize(
         )));
     }
     Ok(out)
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct AiHistoryStats {
+    pub files_copied: usize,
+    pub sqlite_copied: usize,
+    pub skipped: usize,
+    pub warnings: usize,
+}
+
+static STAGE_TMP_SEQ: AtomicU64 = AtomicU64::new(1);
+
+fn next_stage_tmp_path(dst: &Path) -> PathBuf {
+    let seq = STAGE_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let name = format!(".mypc-stage-tmp-{}-{seq}", std::process::id());
+    dst.parent()
+        .map(|p| p.join(&name))
+        .unwrap_or_else(|| PathBuf::from(name))
+}
+
+fn metadata_mtime_secs(meta: &fs::Metadata) -> f64 {
+    meta.mtime() as f64 + (meta.mtime_nsec() as f64 / 1_000_000_000.0)
+}
+
+fn regular_file_entry(path: &Path) -> Option<SyncEntry> {
+    let meta = fs::symlink_metadata(path).ok()?;
+    if !meta.file_type().is_file() {
+        return None;
+    }
+    Some(SyncEntry {
+        size: meta.len() as i64,
+        mtime: metadata_mtime_secs(&meta),
+    })
+}
+
+fn append_os_suffix(path: &Path, suffix: &str) -> PathBuf {
+    let mut os = OsString::from(path.as_os_str());
+    os.push(suffix);
+    PathBuf::from(os)
+}
+
+fn set_file_mtime_secs(path: &Path, mtime_secs: f64) {
+    if mtime_secs.is_finite() && mtime_secs >= 0.0 {
+        let dur = Duration::from_secs_f64(mtime_secs);
+        if let Some(ts) = UNIX_EPOCH.checked_add(dur) {
+            if let Ok(f) = OpenOptions::new().write(true).open(path) {
+                let _ = f.set_modified(ts);
+            }
+        }
+    }
+}
+
+fn copy_atomic_private_preserving_mtime(src: &Path, dst: &Path) -> DomainResult<bool> {
+    let meta = match fs::symlink_metadata(src) {
+        Ok(m) => m,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(DomainError::Io(format!("stat {}: {e}", src.display()))),
+    };
+    if !meta.file_type().is_file() {
+        return Ok(false);
+    }
+    if let Some(parent) = dst.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", parent.display())))?;
+    }
+    let tmp = next_stage_tmp_path(dst);
+    let copy_res = fs::copy(src, &tmp);
+    match copy_res {
+        Ok(_) => {}
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            let _ = fs::remove_file(&tmp);
+            return Ok(false);
+        }
+        Err(e) => {
+            let _ = fs::remove_file(&tmp);
+            return Err(DomainError::Io(format!(
+                "copy {} -> {}: {e}",
+                src.display(),
+                dst.display()
+            )));
+        }
+    }
+    let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
+    if let Ok(mtime) = meta.modified() {
+        if let Ok(f) = OpenOptions::new().write(true).open(&tmp) {
+            let _ = f.set_modified(mtime);
+        }
+    }
+    if let Err(e) = fs::rename(&tmp, dst) {
+        let _ = fs::remove_file(&tmp);
+        return Err(DomainError::Io(format!(
+            "rename {} -> {}: {e}",
+            tmp.display(),
+            dst.display()
+        )));
+    }
+    Ok(true)
+}
+
+fn snapshot_sqlite_atomic(src: &Path, dst: &Path, stamp_mtime: f64) -> DomainResult<()> {
+    if let Some(parent) = dst.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", parent.display())))?;
+    }
+    let tmp = next_stage_tmp_path(dst);
+    let tmp_str = tmp.to_string_lossy();
+    if tmp_str.contains('\n') || tmp_str.contains('\r') || tmp_str.contains('\0') {
+        return Err(DomainError::InvalidArgument(
+            "invalid sqlite snapshot path".into(),
+        ));
+    }
+    let escaped = tmp_str.replace('\'', "''");
+    let backup_cmd = format!(".backup '{escaped}'");
+    let output = Command::new("sqlite3")
+        .arg(src)
+        .arg(".timeout 5000")
+        .arg(&backup_cmd)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| DomainError::Io(format!("spawn sqlite3 for {}: {e}", src.display())))?;
+    if !output.status.success() {
+        let _ = fs::remove_file(&tmp);
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(DomainError::CommandFailed {
+            program: "sqlite3".into(),
+            code: output.status.code(),
+            stderr,
+        });
+    }
+    let ok_size = fs::symlink_metadata(&tmp)
+        .map(|m| m.file_type().is_file() && m.len() > 0)
+        .unwrap_or(false);
+    if !ok_size {
+        let _ = fs::remove_file(&tmp);
+        return Err(DomainError::Io(format!(
+            "sqlite3 backup kosong untuk {}",
+            src.display()
+        )));
+    }
+    let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
+    set_file_mtime_secs(&tmp, stamp_mtime);
+    if let Err(e) = fs::rename(&tmp, dst) {
+        let _ = fs::remove_file(&tmp);
+        return Err(DomainError::Io(format!(
+            "rename sqlite snapshot {} -> {}: {e}",
+            tmp.display(),
+            dst.display()
+        )));
+    }
+    Ok(())
+}
+
+fn ensure_ai_history_readme(staging_root: &Path) -> DomainResult<()> {
+    let readme_path = staging_root.join("README.txt");
+    if is_symlink(&readme_path) {
+        return Err(DomainError::Unsupported(format!(
+            "symlink refused: {}",
+            readme_path.display()
+        )));
+    }
+    if let Ok(existing) = fs::read_to_string(&readme_path) {
+        if existing == AI_HISTORY_README {
+            return Ok(());
+        }
+    }
+    let tmp = next_stage_tmp_path(&readme_path);
+    fs::write(&tmp, AI_HISTORY_README.as_bytes())
+        .map_err(|e| DomainError::Io(format!("write {}: {e}", tmp.display())))?;
+    let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
+    if let Err(e) = fs::rename(&tmp, &readme_path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(DomainError::Io(format!(
+            "rename {}: {e}",
+            readme_path.display()
+        )));
+    }
+    Ok(())
+}
+
+/// Incrementally stages allowlisted AI history files from live tool homes into
+/// `~/documents/ai-history/{agy-cli,agy-desktop,codex,claude}` (Level 4 clean allowlist:
+/// excludes credentials, caches, logs, locks, and all symlinks).
+pub fn stage_ai_history(home: &Path, now_override: Option<f64>) -> DomainResult<AiHistoryStats> {
+    let docs_dir = local_path(home, "documents")?;
+    let docs_meta = fs::symlink_metadata(&docs_dir).map_err(|_| {
+        DomainError::NotFound(format!(
+            "folder lokal hilang/symlink: {}; staging ai-history ditahan.",
+            docs_dir.display()
+        ))
+    })?;
+    if docs_meta.file_type().is_symlink() || !docs_meta.is_dir() {
+        return Err(DomainError::Unsupported(format!(
+            "folder lokal hilang/symlink: {}; staging ai-history ditahan.",
+            docs_dir.display()
+        )));
+    }
+
+    let staging_root = docs_dir.join(AI_HISTORY_SUBDIR);
+    private_dir(&staging_root)?;
+    ensure_ai_history_readme(&staging_root)?;
+
+    let now_unix = now_override.unwrap_or_else(|| {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs_f64())
+            .unwrap_or(0.0)
+    });
+
+    let mut stats = AiHistoryStats::default();
+
+    for spec in AI_HISTORY_SPECS {
+        let live_root = home.join(spec.live_rel);
+        // Live tool roots (`~/.codex`, `~/.claude`, `~/.gemini`) may be symlinks to `~/projects/.tools/...`.
+        let Ok(root_meta) = fs::metadata(&live_root) else {
+            continue;
+        };
+        if !root_meta.is_dir() {
+            continue;
+        }
+        let dst_tool = staging_root.join(spec.id);
+        private_dir(&dst_tool)?;
+
+        // 1. Allowlisted top-level files.
+        for &rel in spec.allow_files {
+            if !is_safe_ai_history_rel(rel) {
+                stats.skipped += 1;
+                continue;
+            }
+            let src = live_root.join(rel);
+            let Some(src_entry) = regular_file_entry(&src) else {
+                continue;
+            };
+            let dst = dst_tool.join(rel);
+            if is_symlink(&dst) {
+                return Err(DomainError::Unsupported(format!(
+                    "symlink refused: {}",
+                    dst.display()
+                )));
+            }
+            let dst_entry = regular_file_entry(&dst);
+            if should_stage_file(src_entry, dst_entry) {
+                if copy_atomic_private_preserving_mtime(&src, &dst)? {
+                    stats.files_copied += 1;
+                }
+            } else {
+                stats.skipped += 1;
+            }
+        }
+
+        // 2. Allowlisted directory trees (never following or creating symlinks inside).
+        for &dir_rel in spec.allow_dirs {
+            if !is_safe_ai_history_rel(dir_rel) {
+                continue;
+            }
+            let root_dir = live_root.join(dir_rel);
+            let Ok(dir_meta) = fs::symlink_metadata(&root_dir) else {
+                continue;
+            };
+            if dir_meta.file_type().is_symlink() || !dir_meta.is_dir() {
+                continue;
+            }
+            let mut stack = vec![root_dir];
+            while let Some(cur) = stack.pop() {
+                let entries = match fs::read_dir(&cur) {
+                    Ok(rd) => rd,
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                    Err(e) => {
+                        eprintln!("MYPC_ai_history warn read_dir {}: {e}", cur.display());
+                        stats.warnings += 1;
+                        continue;
+                    }
+                };
+                for entry_res in entries {
+                    let Ok(entry) = entry_res else {
+                        stats.warnings += 1;
+                        continue;
+                    };
+                    let path = entry.path();
+                    let rel_path = match path.strip_prefix(&live_root) {
+                        Ok(r) => r,
+                        Err(_) => continue,
+                    };
+                    let Some(rel) = rel_path.to_str() else {
+                        stats.skipped += 1;
+                        continue;
+                    };
+                    if !is_safe_ai_history_rel(rel) {
+                        stats.skipped += 1;
+                        continue;
+                    }
+                    let md = match fs::symlink_metadata(&path) {
+                        Ok(m) => m,
+                        Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                        Err(_) => {
+                            stats.warnings += 1;
+                            continue;
+                        }
+                    };
+                    if md.file_type().is_symlink() {
+                        stats.skipped += 1;
+                        continue;
+                    }
+                    if md.file_type().is_dir() {
+                        stack.push(path);
+                        continue;
+                    }
+                    if !md.file_type().is_file() {
+                        stats.skipped += 1;
+                        continue;
+                    }
+                    let src_entry = SyncEntry {
+                        size: md.len() as i64,
+                        mtime: metadata_mtime_secs(&md),
+                    };
+                    let dst = dst_tool.join(rel);
+                    if is_symlink(&dst) {
+                        return Err(DomainError::Unsupported(format!(
+                            "symlink refused: {}",
+                            dst.display()
+                        )));
+                    }
+                    let dst_entry = regular_file_entry(&dst);
+                    if should_stage_file(src_entry, dst_entry) {
+                        if copy_atomic_private_preserving_mtime(&path, &dst)? {
+                            stats.files_copied += 1;
+                        }
+                    } else {
+                        stats.skipped += 1;
+                    }
+                }
+            }
+        }
+
+        // 3. Allowlisted SQLite databases via safe online `.backup` with cooldown.
+        for &db_rel in spec.allow_sqlite {
+            if !is_safe_ai_history_rel(db_rel) {
+                stats.skipped += 1;
+                continue;
+            }
+            let src_db = live_root.join(db_rel);
+            let Some(db_entry) = regular_file_entry(&src_db) else {
+                continue;
+            };
+            let wal_path = append_os_suffix(&src_db, "-wal");
+            let wal_mtime = regular_file_entry(&wal_path).map(|e| e.mtime);
+            let effective_src_mtime = wal_mtime
+                .map(|w| w.max(db_entry.mtime))
+                .unwrap_or(db_entry.mtime);
+            let dst_db = dst_tool.join(db_rel);
+            if is_symlink(&dst_db) {
+                return Err(DomainError::Unsupported(format!(
+                    "symlink refused: {}",
+                    dst_db.display()
+                )));
+            }
+            let dst_mtime = regular_file_entry(&dst_db).map(|e| e.mtime);
+            if should_stage_sqlite(
+                effective_src_mtime,
+                dst_mtime,
+                now_unix,
+                AI_HISTORY_SQLITE_COOLDOWN_SECS,
+            ) {
+                let stamp = now_unix.max(effective_src_mtime);
+                match snapshot_sqlite_atomic(&src_db, &dst_db, stamp) {
+                    Ok(()) => stats.sqlite_copied += 1,
+                    Err(e) => {
+                        eprintln!("MYPC_ai_history warn sqlite {}: {e}", src_db.display());
+                        stats.warnings += 1;
+                    }
+                }
+            } else {
+                stats.skipped += 1;
+            }
+        }
+    }
+
+    Ok(stats)
+}
+
+/// Restores staged allowlisted AI history from `~/documents/ai-history/` back into
+/// live tool homes on this or another PC without ever touching credentials.
+pub fn restore_ai_history(home: &Path, force: bool) -> DomainResult<AiHistoryStats> {
+    let docs_dir = local_path(home, "documents")?;
+    let staging_root = docs_dir.join(AI_HISTORY_SUBDIR);
+    let stage_meta = fs::symlink_metadata(&staging_root).map_err(|_| {
+        DomainError::NotFound(format!(
+            "Folder {} belum ada; jalankan `mypc-sync run` dulu untuk mengunduh dari Drive.",
+            staging_root.display()
+        ))
+    })?;
+    if stage_meta.file_type().is_symlink() || !stage_meta.is_dir() {
+        return Err(DomainError::Unsupported(format!(
+            "symlink/non-dir refused: {}",
+            staging_root.display()
+        )));
+    }
+
+    let mut stats = AiHistoryStats::default();
+
+    for spec in AI_HISTORY_SPECS {
+        let src_tool = staging_root.join(spec.id);
+        let Ok(src_tool_meta) = fs::symlink_metadata(&src_tool) else {
+            continue;
+        };
+        if src_tool_meta.file_type().is_symlink() || !src_tool_meta.is_dir() {
+            continue;
+        }
+
+        let live_root = home.join(spec.live_rel);
+        if !live_root.exists() {
+            fs::create_dir_all(&live_root)
+                .map_err(|e| DomainError::Io(format!("mkdir {}: {e}", live_root.display())))?;
+        }
+
+        // 1. Allowlisted top-level files.
+        for &rel in spec.allow_files {
+            if !is_safe_ai_history_rel(rel) {
+                continue;
+            }
+            let src = src_tool.join(rel);
+            let Some(staged_entry) = regular_file_entry(&src) else {
+                continue;
+            };
+            let dst = live_root.join(rel);
+            if is_symlink(&dst) {
+                stats.skipped += 1;
+                continue;
+            }
+            let live_entry = regular_file_entry(&dst);
+            if should_restore_file(staged_entry, live_entry, force) {
+                if copy_atomic_private_preserving_mtime(&src, &dst)? {
+                    stats.files_copied += 1;
+                }
+            } else {
+                stats.skipped += 1;
+            }
+        }
+
+        // 2. Allowlisted directory trees.
+        for &dir_rel in spec.allow_dirs {
+            if !is_safe_ai_history_rel(dir_rel) {
+                continue;
+            }
+            let src_dir = src_tool.join(dir_rel);
+            let Ok(dir_meta) = fs::symlink_metadata(&src_dir) else {
+                continue;
+            };
+            if dir_meta.file_type().is_symlink() || !dir_meta.is_dir() {
+                continue;
+            }
+            let mut stack = vec![src_dir];
+            while let Some(cur) = stack.pop() {
+                let Ok(entries) = fs::read_dir(&cur) else {
+                    stats.warnings += 1;
+                    continue;
+                };
+                for entry_res in entries {
+                    let Ok(entry) = entry_res else {
+                        stats.warnings += 1;
+                        continue;
+                    };
+                    let path = entry.path();
+                    let Ok(rel_path) = path.strip_prefix(&src_tool) else {
+                        continue;
+                    };
+                    let Some(rel) = rel_path.to_str() else {
+                        stats.skipped += 1;
+                        continue;
+                    };
+                    if !is_safe_ai_history_rel(rel) {
+                        stats.skipped += 1;
+                        continue;
+                    }
+                    let Ok(md) = fs::symlink_metadata(&path) else {
+                        stats.warnings += 1;
+                        continue;
+                    };
+                    if md.file_type().is_symlink() {
+                        stats.skipped += 1;
+                        continue;
+                    }
+                    if md.file_type().is_dir() {
+                        stack.push(path);
+                        continue;
+                    }
+                    if !md.file_type().is_file() {
+                        stats.skipped += 1;
+                        continue;
+                    }
+                    let staged_entry = SyncEntry {
+                        size: md.len() as i64,
+                        mtime: metadata_mtime_secs(&md),
+                    };
+                    let dst = live_root.join(rel);
+                    if is_symlink(&dst) {
+                        stats.skipped += 1;
+                        continue;
+                    }
+                    let live_entry = regular_file_entry(&dst);
+                    if should_restore_file(staged_entry, live_entry, force) {
+                        if copy_atomic_private_preserving_mtime(&path, &dst)? {
+                            stats.files_copied += 1;
+                        }
+                    } else {
+                        stats.skipped += 1;
+                    }
+                }
+            }
+        }
+
+        // 3. Allowlisted SQLite databases (clear stale WAL/SHM before atomic replace).
+        for &db_rel in spec.allow_sqlite {
+            if !is_safe_ai_history_rel(db_rel) {
+                continue;
+            }
+            let src_db = src_tool.join(db_rel);
+            let Some(staged_entry) = regular_file_entry(&src_db) else {
+                continue;
+            };
+            let dst_db = live_root.join(db_rel);
+            if is_symlink(&dst_db) {
+                stats.skipped += 1;
+                continue;
+            }
+            let live_entry = regular_file_entry(&dst_db);
+            if should_restore_file(staged_entry, live_entry, force) {
+                for suffix in ["-wal", "-shm"] {
+                    let sidecar = append_os_suffix(&dst_db, suffix);
+                    if fs::symlink_metadata(&sidecar)
+                        .map(|m| m.file_type().is_file())
+                        .unwrap_or(false)
+                    {
+                        let _ = fs::remove_file(&sidecar);
+                    }
+                }
+                if copy_atomic_private_preserving_mtime(&src_db, &dst_db)? {
+                    stats.sqlite_copied += 1;
+                }
+            } else {
+                stats.skipped += 1;
+            }
+        }
+    }
+
+    Ok(stats)
 }
 
 pub fn run_mypc_sync(args: &[String]) -> DomainResult<String> {
@@ -1086,6 +1642,37 @@ pub fn run_mypc_sync(args: &[String]) -> DomainResult<String> {
                     "{name}={}\n",
                     if init_ok { "INITIALIZED" } else { "PENDING_INIT" }
                 ));
+            }
+            if let Ok(docs) = local_path(&home, "documents") {
+                let ai_dir = docs.join(AI_HISTORY_SUBDIR);
+                out.push_str(&format!(
+                    "ai_history={}\n",
+                    if ai_dir.is_dir() && !is_symlink(&ai_dir) {
+                        "READY"
+                    } else {
+                        "NOT_STAGED"
+                    }
+                ));
+            }
+            Ok(out)
+        }
+        MypcAction::StageAi => {
+            let stats = stage_ai_history(&home, None)?;
+            Ok(format!(
+                "MYPC_AI_STAGE=PASS copied={} sqlite={} skipped={} warnings={}\n",
+                stats.files_copied, stats.sqlite_copied, stats.skipped, stats.warnings
+            ))
+        }
+        MypcAction::RestoreAi { force } => {
+            let stats = restore_ai_history(&home, force)?;
+            let mut out = format!(
+                "MYPC_AI_RESTORE=PASS restored={} sqlite={} skipped={} warnings={} force={force}\n",
+                stats.files_copied, stats.sqlite_copied, stats.skipped, stats.warnings
+            );
+            if stats.files_copied > 0 || stats.sqlite_copied > 0 {
+                out.push_str(
+                    "Catatan: tutup/restart agy, Antigravity, codex, atau claude yang sedang berjalan agar memuat riwayat terbaru.\n",
+                );
             }
             Ok(out)
         }
