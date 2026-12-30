@@ -3503,6 +3503,18 @@ fn howdy_toggle_policy_helpme_guides_and_security_hygiene_work() {
     )
     .unwrap();
     assert!(!sys_enabled.contains("sshd.service"));
+
+    // 6. Auth prompt context & root password prompt contracts.
+    use blueprint_domain::security::{
+        AuthPromptContext, FACE_FAIL_ROOT_PROMPT, LOCK_HELP, SECURE_LAUNCH_HELP,
+    };
+    assert!(FACE_FAIL_ROOT_PROMPT.to_ascii_lowercase().contains("root"));
+    assert!(AuthPromptContext::AwakeAppTrigger.allows_dismiss_shortcuts());
+    assert!(!AuthPromptContext::AwakeAppTrigger.blocks_all_shortcuts());
+    assert!(!AuthPromptContext::SleepOrScreenLock.allows_dismiss_shortcuts());
+    assert!(AuthPromptContext::SleepOrScreenLock.blocks_all_shortcuts());
+    assert!(SECURE_LAUNCH_HELP.contains("layar penuh") && SECURE_LAUNCH_HELP.contains("Esc"));
+    assert!(LOCK_HELP.contains("blokir semua shortcut") && LOCK_HELP.contains("password root"));
     assert!(!sys_enabled.contains("touchegg.service"));
 }
 
