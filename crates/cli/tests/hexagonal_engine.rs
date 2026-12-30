@@ -909,6 +909,279 @@ fn mypc_sync_asymmetric_policy_parsers_and_snapshot_roundtrip_have_parity() {
 }
 
 #[test]
+fn mypc_sync_ai_history_stage_allowlist_sqlite_cooldown_and_restore_roundtrip() {
+    use blueprint_adapters::native::mypc_sync::{restore_ai_history, stage_ai_history};
+    use blueprint_domain::sync::{
+        is_safe_ai_history_rel, parse_mypc_args, should_restore_file, should_stage_file,
+        should_stage_sqlite, MypcAction, SyncEntry, AI_HISTORY_SQLITE_COOLDOWN_SECS,
+        AI_HISTORY_SUBDIR,
+    };
+    use std::os::unix::fs::symlink;
+    use std::process::Command;
+
+    assert_eq!(
+        parse_mypc_args(&["stage-ai".into()]).unwrap(),
+        MypcAction::StageAi
+    );
+    assert_eq!(
+        parse_mypc_args(&["restore-ai".into()]).unwrap(),
+        MypcAction::RestoreAi { force: false }
+    );
+    assert_eq!(
+        parse_mypc_args(&["restore-ai".into(), "--force".into()]).unwrap(),
+        MypcAction::RestoreAi { force: true }
+    );
+    assert!(parse_mypc_args(&["restore-ai".into(), "--unknown".into()]).is_err());
+
+    assert!(is_safe_ai_history_rel("sessions/2026/12/chat.jsonl"));
+    assert!(is_safe_ai_history_rel(
+        "brain/conv-1/.system_generated/logs/transcript.jsonl"
+    ));
+    assert!(!is_safe_ai_history_rel("brain/conv-1/scratch/temp.bin"));
+    assert!(!is_safe_ai_history_rel(
+        "brain/conv-1/.tempmediaStorage/img.png"
+    ));
+    assert!(!is_safe_ai_history_rel(
+        "brain/conv-1/.system_generated/steps/1/output.txt"
+    ));
+    assert!(!is_safe_ai_history_rel(
+        "brain/conv-1/.system_generated/logs/chunks/transcript/00000000.jsonl"
+    ));
+    assert!(!is_safe_ai_history_rel("auth.json"));
+    assert!(!is_safe_ai_history_rel("sub/antigravity-oauth-token"));
+    assert!(!is_safe_ai_history_rel("brain/nested/.env"));
+    assert!(!is_safe_ai_history_rel("state_5.sqlite-wal"));
+    assert!(!is_safe_ai_history_rel("state_5.sqlite-shm"));
+    assert!(!is_safe_ai_history_rel("memories.lock"));
+    assert!(!is_safe_ai_history_rel("../escape.txt"));
+
+    let e = |size, mtime| SyncEntry { size, mtime };
+    assert!(should_stage_file(e(10, 100.0), None));
+    assert!(!should_stage_file(e(10, 100.0), Some(e(10, 101.0))));
+    assert!(!should_stage_file(e(10, 100.0), Some(e(20, 200.0))));
+    assert!(should_stage_file(e(20, 200.0), Some(e(10, 100.0))));
+
+    assert!(should_stage_sqlite(100.0, None, 100.0, 900.0));
+    assert!(!should_stage_sqlite(100.0, Some(100.0), 1000.0, 900.0));
+    assert!(!should_stage_sqlite(150.0, Some(100.0), 200.0, 900.0));
+    assert!(should_stage_sqlite(150.0, Some(100.0), 1001.0, 900.0));
+
+    assert!(should_restore_file(e(10, 100.0), None, false));
+    assert!(!should_restore_file(e(10, 100.0), Some(e(20, 200.0)), false));
+    assert!(should_restore_file(e(10, 100.0), Some(e(20, 200.0)), true));
+
+    let base = std::env::temp_dir().join(format!(
+        "blueprint-mypc-ai-history-test-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&base);
+    let src_home = base.join("pc-a");
+    let tools = src_home.join("projects/.tools");
+    std::fs::create_dir_all(src_home.join("documents")).unwrap();
+    std::fs::create_dir_all(tools.join("codex/sessions/2026/12")).unwrap();
+    std::fs::create_dir_all(tools.join("codex/memories")).unwrap();
+    std::fs::create_dir_all(tools.join("codex/cache")).unwrap();
+    std::fs::create_dir_all(tools.join("claude/projects/-home-asyraf-proj")).unwrap();
+    std::fs::create_dir_all(tools.join("claude/downloads")).unwrap();
+    std::fs::create_dir_all(tools.join("gemini/antigravity-cli/brain/conv-1/.system_generated/logs"))
+        .unwrap();
+    std::fs::create_dir_all(tools.join("gemini/antigravity-cli/conversations")).unwrap();
+    std::fs::create_dir_all(tools.join("gemini/antigravity-cli/cache")).unwrap();
+    std::fs::create_dir_all(tools.join("gemini/antigravity/brain/desk-1")).unwrap();
+    std::fs::create_dir_all(tools.join("gemini/antigravity/conversations")).unwrap();
+    std::fs::create_dir_all(tools.join("gemini/antigravity/bin")).unwrap();
+
+    // Mirror live symlinked tool roots (`~/.codex`, `~/.claude`, `~/.gemini`).
+    symlink(tools.join("codex"), src_home.join(".codex")).unwrap();
+    symlink(tools.join("claude"), src_home.join(".claude")).unwrap();
+    symlink(tools.join("gemini"), src_home.join(".gemini")).unwrap();
+
+    // Seed allowlisted history + credentials + junk + inner symlink.
+    std::fs::write(
+        tools.join("codex/sessions/2026/12/rollout-1.jsonl"),
+        "{\"role\":\"user\",\"text\":\"halo\"}\n",
+    )
+    .unwrap();
+    std::fs::write(tools.join("codex/memories/mem.md"), "# mem\n").unwrap();
+    std::fs::write(tools.join("codex/history.jsonl"), "{\"ts\":1}\n").unwrap();
+    std::fs::write(tools.join("codex/auth.json"), "{\"token\":\"SECRET\"}\n").unwrap();
+    std::fs::write(tools.join("codex/cache/junk.bin"), "junk").unwrap();
+    std::fs::write(tools.join("codex/thread_history_1.sqlite"), "derived-cache").unwrap();
+    std::fs::write(tools.join("codex/logs_2.sqlite"), "logs").unwrap();
+
+    let codex_db = tools.join("codex/state_5.sqlite");
+    let st = Command::new("sqlite3")
+        .arg(&codex_db)
+        .arg("PRAGMA journal_mode=WAL; CREATE TABLE threads(id TEXT PRIMARY KEY); INSERT INTO threads VALUES('t1');")
+        .status()
+        .unwrap();
+    assert!(st.success());
+
+    std::fs::write(
+        tools.join("claude/projects/-home-asyraf-proj/sess-1.jsonl"),
+        "{\"msg\":\"claude\"}\n",
+    )
+    .unwrap();
+    std::fs::write(tools.join("claude/downloads/junk.zip"), "junk").unwrap();
+
+    std::fs::write(
+        tools.join("gemini/antigravity-cli/brain/conv-1/.system_generated/logs/transcript.jsonl"),
+        "{\"msg\":\"agy-cli\"}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        tools.join("gemini/antigravity-cli/conversations/conv-1.pb"),
+        b"pb-bytes",
+    )
+    .unwrap();
+    std::fs::write(
+        tools.join("gemini/antigravity-cli/antigravity-oauth-token"),
+        "SECRET-OAUTH",
+    )
+    .unwrap();
+    std::fs::write(
+        tools.join("gemini/antigravity-cli/cache/junk.dat"),
+        "cache",
+    )
+    .unwrap();
+    symlink(
+        tools.join("codex/auth.json"),
+        tools.join("gemini/antigravity-cli/brain/conv-1/leak-link"),
+    )
+    .unwrap();
+
+    std::fs::write(
+        tools.join("gemini/antigravity/brain/desk-1/notes.md"),
+        "# desktop\n",
+    )
+    .unwrap();
+    std::fs::write(
+        tools.join("gemini/antigravity/conversations/desk-1.pb"),
+        b"desk-pb",
+    )
+    .unwrap();
+    std::fs::write(tools.join("gemini/antigravity/bin/huge"), "bin").unwrap();
+
+    let t0 = 2_000_000_000.0;
+    let s1 = stage_ai_history(&src_home, Some(t0)).unwrap();
+    assert!(s1.files_copied >= 7, "expected staged files, got {s1:?}");
+    assert_eq!(s1.sqlite_copied, 1);
+    assert_eq!(s1.warnings, 0);
+
+    let staged = src_home.join("documents").join(AI_HISTORY_SUBDIR);
+    assert!(staged.join("README.txt").is_file());
+    assert!(staged.join("codex/sessions/2026/12/rollout-1.jsonl").is_file());
+    assert!(staged.join("codex/memories/mem.md").is_file());
+    assert!(staged.join("codex/history.jsonl").is_file());
+    assert!(staged.join("codex/state_5.sqlite").is_file());
+    assert!(staged.join("claude/projects/-home-asyraf-proj/sess-1.jsonl").is_file());
+    assert!(staged
+        .join("agy-cli/brain/conv-1/.system_generated/logs/transcript.jsonl")
+        .is_file());
+    assert!(staged.join("agy-cli/conversations/conv-1.pb").is_file());
+    assert!(staged.join("agy-desktop/brain/desk-1/notes.md").is_file());
+    assert!(staged.join("agy-desktop/conversations/desk-1.pb").is_file());
+
+    // Strict allowlist verification: zero credentials, zero junk/cache, zero symlinks.
+    assert!(!staged.join("codex/auth.json").exists());
+    assert!(!staged.join("codex/cache").exists());
+    assert!(!staged.join("codex/thread_history_1.sqlite").exists());
+    assert!(!staged.join("codex/logs_2.sqlite").exists());
+    assert!(!staged.join("claude/downloads").exists());
+    assert!(!staged.join("agy-cli/antigravity-oauth-token").exists());
+    assert!(!staged.join("agy-cli/cache").exists());
+    assert!(!staged.join("agy-cli/brain/conv-1/leak-link").exists());
+    assert!(!staged.join("agy-desktop/bin").exists());
+
+    // Idempotent second run (1 minute later): 0 writes.
+    let s2 = stage_ai_history(&src_home, Some(t0 + 60.0)).unwrap();
+    assert_eq!(s2.files_copied, 0);
+    assert_eq!(s2.sqlite_copied, 0);
+
+    // Update SQLite inside cooldown window -> throttled; after cooldown -> refreshed.
+    let st2 = Command::new("sqlite3")
+        .arg(&codex_db)
+        .arg("INSERT INTO threads VALUES('t2');")
+        .status()
+        .unwrap();
+    assert!(st2.success());
+    let s3 = stage_ai_history(&src_home, Some(t0 + 120.0)).unwrap();
+    assert_eq!(s3.sqlite_copied, 0, "cooldown should throttle active sqlite");
+
+    // Bump source mtime slightly past t0 so modified DB triggers after cooldown.
+    let future_mtime = std::time::UNIX_EPOCH + std::time::Duration::from_secs(2_000_000_500);
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&codex_db)
+        .unwrap()
+        .set_modified(future_mtime)
+        .unwrap();
+    let s4 = stage_ai_history(&src_home, Some(t0 + AI_HISTORY_SQLITE_COOLDOWN_SECS + 5.0)).unwrap();
+    assert_eq!(s4.sqlite_copied, 1);
+
+    // Simulate brand-new PC restore from Drive (`documents/ai-history`), preserving new PC auth.
+    let dst_home = base.join("pc-b");
+    std::fs::create_dir_all(dst_home.join(".codex")).unwrap();
+    std::fs::create_dir_all(dst_home.join(".gemini/antigravity-cli")).unwrap();
+    std::fs::write(dst_home.join(".codex/auth.json"), "{\"token\":\"NEW-PC\"}\n").unwrap();
+    std::fs::write(
+        dst_home.join(".gemini/antigravity-cli/antigravity-oauth-token"),
+        "NEW-PC-OAUTH",
+    )
+    .unwrap();
+    // Copy staged folder onto PC B's documents (simulating Drive download).
+    std::fs::create_dir_all(dst_home.join("documents")).unwrap();
+    let cp = Command::new("cp")
+        .args([
+            "-a",
+            staged.to_str().unwrap(),
+            dst_home.join("documents/ai-history").to_str().unwrap(),
+        ])
+        .status()
+        .unwrap();
+    assert!(cp.success());
+
+    let r1 = restore_ai_history(&dst_home, false).unwrap();
+    assert!(r1.files_copied >= 7, "expected restored files, got {r1:?}");
+    assert_eq!(r1.sqlite_copied, 1);
+    assert_eq!(
+        std::fs::read_to_string(dst_home.join(".codex/auth.json")).unwrap(),
+        "{\"token\":\"NEW-PC\"}\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dst_home.join(".gemini/antigravity-cli/antigravity-oauth-token"))
+            .unwrap(),
+        "NEW-PC-OAUTH"
+    );
+    assert!(dst_home
+        .join(".codex/sessions/2026/12/rollout-1.jsonl")
+        .is_file());
+    assert!(dst_home
+        .join(".claude/projects/-home-asyraf-proj/sess-1.jsonl")
+        .is_file());
+    assert!(dst_home
+        .join(".gemini/antigravity-cli/conversations/conv-1.pb")
+        .is_file());
+    assert!(dst_home
+        .join(".gemini/antigravity/conversations/desk-1.pb")
+        .is_file());
+
+    let out = Command::new("sqlite3")
+        .args([
+            "-readonly",
+            dst_home.join(".codex/state_5.sqlite").to_str().unwrap(),
+            "PRAGMA integrity_check; SELECT count(*) FROM threads;",
+        ])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("ok\n2"), "unexpected sqlite check: {stdout}");
+
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
 fn captions_domain_wav_base64_and_native_libfvad_vad_have_parity() {
     use blueprint_adapters::native::captions::{has_speech, VoiceActivity};
     use blueprint_domain::ai::{
