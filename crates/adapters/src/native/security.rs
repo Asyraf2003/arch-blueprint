@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use blueprint_domain::security::{
-    is_howdy_disabled, set_howdy_disabled_in_ini, ProtectedApp,
+    is_howdy_disabled, set_howdy_disabled_in_ini, ProtectedApp, FACE_FAIL_ROOT_PROMPT,
 };
 use blueprint_domain::{DomainError, DomainResult};
 use blueprint_ports::{CommandRunner, FileSystem, SecurityPort, SecuritySnapshot};
@@ -29,7 +29,7 @@ fn is_effective_root() -> bool {
     unsafe { geteuid() == 0 }
 }
 
-fn pam_verify_root_password(password: &str) -> bool {
+pub fn pam_verify_root_password(password: &str) -> bool {
     let mut cmd = if is_effective_root() {
         let mut c = Command::new("/usr/bin/pamtester");
         c.args(["system-auth", "root", "authenticate"]);
@@ -166,22 +166,6 @@ fn howdy_ready_from_str(cfg: Option<&str>) -> bool {
     true
 }
 
-fn pam_verify_password(user: &str, password: &str) -> bool {
-    let Ok(mut child) = Command::new("/usr/bin/pamtester")
-        .args(["system-auth", user, "authenticate"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    else {
-        return false;
-    };
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(format!("{password}\n").as_bytes());
-    }
-    child.wait().map(|s| s.success()).unwrap_or(false)
-}
-
 fn make_nonce() -> String {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -263,13 +247,9 @@ pub fn password_prompt_fullscreen_native() -> DomainResult<bool> {
             "--title",
             "blueprint-auth",
             "-o",
-            "window.dimensions.columns=42",
+            "window.startup_mode=\"Fullscreen\"",
             "-o",
-            "window.dimensions.lines=4",
-            "-o",
-            "window.padding.x=10",
-            "-o",
-            "window.padding.y=8",
+            "window.decorations=\"None\"",
             "-e",
             &exe.to_string_lossy(),
             "secure-launch",
@@ -294,17 +274,14 @@ fn password_prompt_tty_native() -> DomainResult<bool> {
     if unsafe { isatty(0) } == 0 {
         return Ok(false);
     }
-    let user = env::var("USER")
-        .map_err(|_| DomainError::NotFound("USER environment variable unset".into()))?;
     loop {
-        let Some(password) = read_masked_password("Face not recognized. Enter password: ")?
-        else {
+        let Some(password) = read_masked_password(FACE_FAIL_ROOT_PROMPT)? else {
             return Ok(false);
         };
-        if pam_verify_password(&user, &password) {
+        if pam_verify_root_password(&password) {
             return Ok(true);
         }
-        eprintln!("Authentication failed.");
+        eprintln!("Password root salah.");
     }
 }
 
@@ -396,8 +373,6 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
     }
 
     fn run_inline_password_prompt(&self) -> DomainResult<i32> {
-        let user = env::var("USER")
-            .map_err(|_| DomainError::NotFound("USER unset".into()))?;
         let token_file = env::var("BLUEPRINT_AUTH_FILE")
             .map_err(|_| DomainError::InvalidArgument("BLUEPRINT_AUTH_FILE unset".into()))?;
         let token = env::var("BLUEPRINT_AUTH_TOKEN")
@@ -407,16 +382,17 @@ impl<R: CommandRunner, F: FileSystem> SecurityPort for NativeSecuritySystem<R, F
         }
 
         print!("\x1b[H\x1b[2J");
+        let _ = std::io::stdout().flush();
         loop {
-            let Some(password) = read_masked_password("Password: ")? else {
+            let Some(password) = read_masked_password(FACE_FAIL_ROOT_PROMPT)? else {
                 return Ok(1);
             };
-            if pam_verify_password(&user, &password) {
+            if pam_verify_root_password(&password) {
                 fs::write(&token_file, format!("{token}\n"))
                     .map_err(|e| DomainError::Io(format!("write auth nonce: {e}")))?;
                 return Ok(0);
             }
-            eprintln!("Password salah.");
+            eprintln!("Password root salah.");
         }
     }
 
