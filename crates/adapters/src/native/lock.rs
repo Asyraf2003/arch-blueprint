@@ -11,14 +11,14 @@ use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use blueprint_domain::security::is_howdy_disabled;
+use blueprint_domain::security::{is_howdy_disabled, FACE_FAIL_ROOT_PROMPT};
 use blueprint_domain::{DomainError, DomainResult};
 
 use super::posix::DlLib;
 
 const HOWDY_COMPARE: &str = "/usr/lib/howdy/compare.py";
 const HOWDY_CONFIG: &str = "/etc/howdy/config.ini";
-const PROMPT_TEXT: &str = "Face not recognized. Enter password: ";
+const PROMPT_TEXT: &str = FACE_FAIL_ROOT_PROMPT;
 const SCAN_TEXT: &str = "Verifying face...";
 const FACE_SCAN_TIMEOUT: Duration = Duration::from_secs(9);
 const RESUME_CAMERA_SETTLE: Duration = Duration::from_millis(400);
@@ -350,20 +350,8 @@ fn terminate_child_pg(proc_opt: &mut Option<Child>) {
     }
 }
 
-fn verify_pam_password(user: &str, password: &str) -> bool {
-    let Ok(mut child) = Command::new("/usr/bin/pamtester")
-        .args(["system-auth", user, "authenticate"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    else {
-        return false;
-    };
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(format!("{password}\n").as_bytes());
-    }
-    child.wait().map(|s| s.success()).unwrap_or(false)
+fn verify_root_pam_password(password: &str) -> bool {
+    super::security::pam_verify_root_password(password)
 }
 
 fn pause_dunst() -> bool {
@@ -1438,7 +1426,7 @@ pub fn run_lock(mode: &str, mut ready_fd: Option<c_int>) -> DomainResult<i32> {
                                     }
                                 } else {
                                     let entered = std::mem::take(&mut buf);
-                                    let ok = verify_pam_password(&user, &entered);
+                                    let ok = verify_root_pam_password(&entered);
                                     if ok {
                                         eprintln!("LOCK_UNLOCK=PASSWORD");
                                         unlocked = true;

@@ -165,19 +165,42 @@ pub fn set_howdy_disabled_in_ini(config_ini: &str, disabled: bool) -> String {
     out
 }
 
+pub const FACE_FAIL_ROOT_PROMPT: &str = "Face not recognized. Enter root password: ";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthPromptContext {
+    /// Triggered while the desktop is awake (e.g. `secure-launch`, `hp`).
+    /// Fullscreen CLI covers the screen, keeps audio/background running,
+    /// and can be dismissed with Esc or Alt+F4.
+    AwakeAppTrigger,
+    /// Compositor-enforced lock from sleep/idle/manual lock (`zenbook-lock`).
+    /// Blocks all shortcuts; Esc only clears typed characters and cannot dismiss.
+    SleepOrScreenLock,
+}
+
+impl AuthPromptContext {
+    pub fn allows_dismiss_shortcuts(self) -> bool {
+        matches!(self, Self::AwakeAppTrigger)
+    }
+
+    pub fn blocks_all_shortcuts(self) -> bool {
+        matches!(self, Self::SleepOrScreenLock)
+    }
+}
+
 pub const HOWDY_HELP: &str = "\
 howdy [status|on|off|help|<subcommand>]
 Kontrol cepat Howdy IR face scan pada PAM (/etc/howdy/config.ini):
   howdy [status]   Tampilkan status Howdy (ON/OFF)
-  howdy off        Matikan face scan seketika (semua autentikasi fallback ke password)
+  howdy off        Matikan face scan seketika (semua autentikasi fallback ke password root)
   howdy on         Aktifkan kembali face scan (wajib verifikasi password root)
   howdy <lainnya>  Diteruskan ke /usr/bin/howdy (mis. list, test, add, config)\n";
 
 pub const SECURE_LAUNCH_HELP: &str = "\
 secure-launch {brave|chromium|firefox|spotify|telegram|zapfast|chatgpt}
-Launcher aplikasi dengan autentikasi native. Guest memakai profil sendiri; operator memakai PAM/IR dengan fallback password.
+Launcher aplikasi dengan autentikasi native. Guest memakai profil sendiri; operator memakai Howdy IR dengan fallback CLI layar penuh password root (audio tetap berjalan, dapat dibatalkan dengan Esc atau Alt+F4).
 Jalankan hanya nama aplikasi yang tersedia pada PC.\n";
 
 pub const LOCK_HELP: &str = "\
 zenbook-lock [status|lock|daemon]
-Kunci layar native (systemd-logind sleep inhibitor, X11 DPMS idle lock, Howdy IR face scan, fallback password Alacritty).\n";
+Kunci layar native (systemd-logind sleep inhibitor, Wayland ext-session-lock-v1 / X11 DPMS lock, blokir semua shortcut, Howdy IR face scan, fallback password root tanpa Esc/Alt+F4).\n";

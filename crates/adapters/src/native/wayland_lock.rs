@@ -45,7 +45,7 @@ const XKB_KEY_KP_ENTER: u32 = 0xff8d;
 const XKB_KEY_BACKSPACE: u32 = 0xff08;
 const XKB_MOD_CTRL_NAME: &[u8] = b"Control\0";
 
-const PROMPT_TEXT: &str = "Face not recognized. Enter password: ";
+const PROMPT_TEXT: &str = blueprint_domain::security::FACE_FAIL_ROOT_PROMPT;
 const SCAN_TEXT: &str = "Verifying face...";
 const FACE_TIMEOUT_SECS: f64 = 5.5;
 const RESUME_WAIT_SECS: f64 = 4.0;
@@ -968,21 +968,8 @@ fn spawn_howdy_scan(user: &str) -> Option<Child> {
         .ok()
 }
 
-fn verify_pam_pw(user: &str, password: &str) -> bool {
-    use std::io::Write;
-    let Ok(mut child) = Command::new("/usr/bin/pamtester")
-        .args(["system-auth", user, "authenticate"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    else {
-        return false;
-    };
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(format!("{password}\n").as_bytes());
-    }
-    child.wait().map(|s| s.success()).unwrap_or(false)
+fn verify_root_pam_pw(password: &str) -> bool {
+    super::security::pam_verify_root_password(password)
 }
 
 fn pause_dunst_for_lock() -> bool {
@@ -1349,7 +1336,7 @@ pub fn run_wayland_lock(
                                         }
                                     } else {
                                         let entered = std::mem::take(&mut pw_buf);
-                                        if verify_pam_pw(&user, &entered) {
+                                        if verify_root_pam_pw(&entered) {
                                             eprintln!("LOCK_UNLOCK=PASSWORD");
                                             unlocked = true;
                                             break;
