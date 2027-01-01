@@ -1,0 +1,11 @@
+[Unit]
+Description=Pasang timer notifikasi jadwal sholat berikutnya saat login (offline, one-shot)
+
+[Service]
+Type=oneshot
+ExecStart=%h/bin/jadwal sholat arm
+TimeoutStartSec=10
+UMask=0077
+
+[Install]
+WantedBy=default.target
