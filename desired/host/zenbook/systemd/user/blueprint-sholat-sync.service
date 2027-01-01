@@ -1,0 +1,9 @@
+[Unit]
+Description=Sinkronisasi harian jadwal sholat Kemenag RI (30 hari, one-shot)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/bin/jadwal sholat daily-sync
+TimeoutStartSec=30
+UMask=0077
