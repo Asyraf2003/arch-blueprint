@@ -1,5 +1,7 @@
 [
   "ai.traycer.host.service",
+  "blueprint-sholat-arm.service",
+  "blueprint-sholat-sync.timer",
   "blueprint-wifi-smart-gate.service",
   "org.freedesktop.IBus.session.GNOME.service",
   "p11-kit-server.socket",
