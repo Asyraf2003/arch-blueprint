@@ -111,6 +111,7 @@ impl NativeNetworkAdapter {
             WifiAction::Portal(act) => Ok(CommandOutput::ok(self.net.wifi_portal(act)?)),
             WifiAction::Forget(profile) => Ok(CommandOutput::ok(self.net.wifi_forget(&profile)?)),
             WifiAction::Pass(profile) => Ok(CommandOutput::ok(self.net.wifi_pass(profile.as_deref())?)),
+            WifiAction::Qr(image) => Ok(CommandOutput::ok(self.net.wifi_qr(image.as_deref())?)),
         }
     }
 

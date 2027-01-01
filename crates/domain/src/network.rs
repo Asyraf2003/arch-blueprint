@@ -141,6 +141,7 @@ pub enum WifiAction {
     Portal(PortalAction),
     Forget(String),
     Pass(Option<String>),
+    Qr(Option<String>),
 }
 
 pub fn parse_wifi_args(args: &[String]) -> DomainResult<WifiAction> {
@@ -259,6 +260,23 @@ pub fn parse_wifi_args(args: &[String]) -> DomainResult<WifiAction> {
                 Some(raw) => Some(raw.clone()),
             };
             Ok(WifiAction::Pass(profile))
+        }
+        "qr" => {
+            if args.len() > 2 {
+                return Err(DomainError::InvalidArgument(
+                    "Usage: wifi qr [IMAGE_FILE]".into(),
+                ));
+            }
+            let image = match args.get(1) {
+                None => None,
+                Some(raw) if raw.trim().is_empty() => {
+                    return Err(DomainError::InvalidArgument(
+                        "Usage: wifi qr [IMAGE_FILE]".into(),
+                    ));
+                }
+                Some(raw) => Some(raw.clone()),
+            };
+            Ok(WifiAction::Qr(image))
         }
         other => Err(DomainError::InvalidArgument(format!(
             "wifi: unknown subcommand `{other}`"
@@ -419,8 +437,218 @@ wifi connect --uuid UUID [--bssid MAC]
 wifi portal [open|skip]
 wifi forget \"PROFILE\"
 wifi pass [\"PROFILE\"]
+wifi qr [FILE]
 Kontrol Wi-Fi melalui NetworkManager. Tanpa argumen: status.
-wifi pass menampilkan password Wi-Fi yang sedang terhubung; beri \"PROFILE\" untuk profil tersimpan.\n";
+wifi pass menampilkan password dan kode QR Wi-Fi yang sedang terhubung; beri \"PROFILE\" untuk profil tersimpan.
+wifi qr memindai kode QR Wi-Fi lewat kamera PC (atau gambar FILE) lalu langsung menyambungkan.\n";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WifiQrSecurity {
+    Wpa,
+    Wep,
+    NoPass,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WifiQrConfig {
+    pub ssid: String,
+    pub password: Option<String>,
+    pub security: WifiQrSecurity,
+    pub hidden: bool,
+}
+
+pub fn escape_wifi_qr_field(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        if matches!(ch, '\\' | ';' | ',' | ':' | '"') {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out
+}
+
+pub fn format_wifi_qr_payload(
+    ssid: &str,
+    password: Option<&str>,
+    key_mgmt: &str,
+    hidden: bool,
+) -> String {
+    let km = key_mgmt.trim().to_ascii_lowercase();
+    let psk = password.filter(|p| !p.is_empty());
+    let sec = if psk.is_none() || km == "open" || km == "owe" || km == "nopass" {
+        "nopass"
+    } else if km == "none" || km.contains("wep") {
+        "WEP"
+    } else {
+        "WPA"
+    };
+
+    let mut out = format!("WIFI:T:{sec};S:{};", escape_wifi_qr_field(ssid));
+    if let Some(pw) = psk {
+        if sec != "nopass" {
+            out.push_str(&format!("P:{};", escape_wifi_qr_field(pw)));
+        }
+    }
+    if hidden {
+        out.push_str("H:true;");
+    }
+    out.push(';');
+    out
+}
+
+fn unescape_wifi_qr_field(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut chars = raw.chars();
+    while let Some(ch) = chars.next() {
+        if ch == '\\' {
+            if let Some(next) = chars.next() {
+                out.push(next);
+            } else {
+                out.push('\\');
+            }
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+pub fn parse_wifi_qr_payload(raw: &str) -> DomainResult<WifiQrConfig> {
+    let trimmed = raw.trim();
+    let body = trimmed
+        .strip_prefix("WIFI:")
+        .or_else(|| trimmed.strip_prefix("wifi:"))
+        .ok_or_else(|| {
+            DomainError::InvalidArgument("QR bukan format Wi-Fi (harus diawali WIFI:).".into())
+        })?;
+
+    let mut fields = Vec::new();
+    let mut cur = String::new();
+    let mut escaped = false;
+    for ch in body.chars() {
+        if escaped {
+            cur.push('\\');
+            cur.push(ch);
+            escaped = false;
+            continue;
+        }
+        if ch == '\\' {
+            escaped = true;
+            continue;
+        }
+        if ch == ';' {
+            if !cur.is_empty() {
+                fields.push(std::mem::take(&mut cur));
+            }
+        } else {
+            cur.push(ch);
+        }
+    }
+    if escaped {
+        cur.push('\\');
+    }
+    if !cur.is_empty() {
+        fields.push(cur);
+    }
+
+    let mut ssid: Option<String> = None;
+    let mut password: Option<String> = None;
+    let mut sec_raw: Option<String> = None;
+    let mut hidden = false;
+
+    for field in fields {
+        let Some((k, v)) = field.split_once(':') else {
+            continue;
+        };
+        let val = unescape_wifi_qr_field(v);
+        match k.trim().to_ascii_uppercase().as_str() {
+            "S" => ssid = Some(val),
+            "P" => {
+                if !val.is_empty() {
+                    password = Some(val);
+                }
+            }
+            "T" => sec_raw = Some(val.trim().to_ascii_uppercase()),
+            "H" => {
+                let low = val.trim().to_ascii_lowercase();
+                hidden = matches!(low.as_str(), "true" | "1" | "yes");
+            }
+            _ => {}
+        }
+    }
+
+    let ssid = ssid
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| DomainError::InvalidArgument("QR Wi-Fi tidak memiliki SSID (S:).".into()))?;
+
+    let security = match sec_raw.as_deref() {
+        Some("NOPASS" | "") => WifiQrSecurity::NoPass,
+        Some("WEP") => WifiQrSecurity::Wep,
+        Some("WPA" | "WPA2" | "WPA3" | "SAE" | "WPA2-EAP") => WifiQrSecurity::Wpa,
+        None => {
+            if password.is_some() {
+                WifiQrSecurity::Wpa
+            } else {
+                WifiQrSecurity::NoPass
+            }
+        }
+        Some(_) => WifiQrSecurity::Wpa,
+    };
+
+    Ok(WifiQrConfig {
+        ssid,
+        password: if security == WifiQrSecurity::NoPass {
+            None
+        } else {
+            password
+        },
+        security,
+        hidden,
+    })
+}
+
+/// Render a QR matrix (`width x width`, LSB=1 is dark module) into compact, high-contrast
+/// UTF-8 half-block lines with a 2-module white quiet zone for instant phone scanning on OLED.
+pub fn render_qr_halfblock(width: usize, modules: &[u8]) -> DomainResult<String> {
+    if width == 0 || modules.len() < width.saturating_mul(width) {
+        return Err(DomainError::InvalidArgument("matriks QR tidak valid.".into()));
+    }
+    let margin = 2usize;
+    let total = width + margin * 2;
+    let is_dark = |x: usize, y: usize| -> bool {
+        if x < margin || y < margin || x >= width + margin || y >= width + margin {
+            return false;
+        }
+        let mx = x - margin;
+        let my = y - margin;
+        (modules[my * width + mx] & 1) == 1
+    };
+
+    let mut out = String::with_capacity((total / 2 + 1) * (total * 3 + 16));
+    let mut y = 0usize;
+    while y < total {
+        out.push_str("\x1b[30;47m");
+        for x in 0..total {
+            let top = is_dark(x, y);
+            let bot = if y + 1 < total {
+                is_dark(x, y + 1)
+            } else {
+                false
+            };
+            let ch = match (top, bot) {
+                (true, true) => '█',
+                (true, false) => '▀',
+                (false, true) => '▄',
+                (false, false) => ' ',
+            };
+            out.push(ch);
+        }
+        out.push_str("\x1b[0m\n");
+        y += 2;
+    }
+    Ok(out)
+}
 
 pub const HOTSPOT_HELP: &str = "\
 hotspot [setup|status|on|off]

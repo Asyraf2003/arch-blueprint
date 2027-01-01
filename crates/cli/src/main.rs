@@ -104,6 +104,7 @@ fn usage() -> &'static str {
        blueprint switch <domain> <mode>          Switch adapter (native|experimental)\n\
        blueprint logs [N|sync|--path|--help]     Show/sync daily Rust + Arch/C error logs (~/.os-logs)\n\
        blueprint banner [--plain|--color]        Show instant one-line terminal status banner\n\
+       blueprint jadwal sholat [sync|kota]       Show today's Kemenag prayer schedule (30-day cache)\n\
        blueprint install                         Install Rust binary & update ~/bin symlinks\n\
        blueprint verify-cutover                  Verify all managed ~/bin symlinks point to Rust blueprint\n\
        blueprint helpme [shortcuts|commands]     Show active shortcuts and command guides\n\
@@ -153,6 +154,14 @@ fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult
         return blueprint_adapters::native::daemons::run_wayland_session_start();
     }
 
+    if invoked_name == "jadwal" {
+        print!(
+            "{}",
+            blueprint_adapters::native::sholat::run_jadwal_command(&args)?
+        );
+        return Ok(0);
+    }
+
     // Multi-call symlink dispatch (e.g. symlink `helpme` -> `blueprint`,
     // `~/bin/.wifi-smart/helper` -> `wifi-smart`, `~/.local/libexec/arch-blueprint/oled-shift` -> `oled-shift`)
     let canonical_invoked = match invoked_name {
@@ -189,6 +198,20 @@ fn run(engine: &BlueprintEngine, argv0: &str, args: Vec<String>) -> DomainResult
             print!(
                 "{}",
                 blueprint_adapters::native::banner::run_terminal_banner(&args[1..])?
+            );
+            Ok(0)
+        }
+        "jadwal" => {
+            print!(
+                "{}",
+                blueprint_adapters::native::sholat::run_jadwal_command(&args[1..])?
+            );
+            Ok(0)
+        }
+        "sholat" => {
+            print!(
+                "{}",
+                blueprint_adapters::native::sholat::run_jadwal_command(&args)?
             );
             Ok(0)
         }

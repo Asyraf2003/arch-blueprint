@@ -1,0 +1,8 @@
+[Unit]
+Description=Perbarui jadwal sholat saat pindah Wi-Fi (one-shot, skip jika SSID sama)
+
+[Service]
+Type=oneshot
+ExecStart=%h/bin/jadwal sholat on-wifi-up
+TimeoutStartSec=30
+UMask=0077

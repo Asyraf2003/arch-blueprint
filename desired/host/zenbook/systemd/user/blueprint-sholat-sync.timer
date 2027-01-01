@@ -1,0 +1,11 @@
+[Unit]
+Description=Timer harian jadwal sholat Kemenag RI (1x sehari)
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=60
+Unit=blueprint-sholat-sync.service
+
+[Install]
+WantedBy=timers.target

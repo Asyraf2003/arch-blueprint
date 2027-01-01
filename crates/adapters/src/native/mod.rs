@@ -21,6 +21,7 @@ pub mod ops;
 pub mod posix;
 pub mod power;
 pub mod security;
+pub mod sholat;
 pub mod switch;
 pub mod system;
 pub mod system_ops;
