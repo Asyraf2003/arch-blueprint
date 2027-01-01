@@ -2,7 +2,7 @@
 
 Operator decision, 14 November 2026: use existing PipeWire + EasyEffects providers and examples first; tune further only for an observed deficiency. The actual device is UM3406GA, KZ Zenith with the operator-described CCA cable, and KZ AZ15 Bluetooth earhooks (operator corrected the earlier AZ10 label).
 
-`audio help` is the complete operator manual. `audio on` restores playback tuning, `audio flat` removes it, `audio spatial on/off` selects headphone spatialization, and `audio gui` opens EasyEffects. `ai audio on/off` is conversation ANC inside the existing AI ecosystem. Independent mic/received controls remain `ai mic on/off` and `ai speaker on/off`. F9 mutes and F10 unmutes deterministically. `helpme` explains actual shortcuts only.
+`audio help` is the complete operator manual. `audio on` restores playback tuning, `audio flat` removes it, `audio spatial on/off` selects headphone spatialization, and `audio gui` opens EasyEffects. `ai audio on/off` (alias `ai mic on/off`) controls Mic AI noise suppression inside the existing AI ecosystem; received call audio stays RAW by operator choice (`ai speaker` retired). F9 toggles mic mute and F10 toggles Mic AI. `helpme` explains actual shortcuts only.
 
 ## Reused inputs
 
