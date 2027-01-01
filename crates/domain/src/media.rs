@@ -8,8 +8,6 @@ pub const SPATIAL_SINK: &str = "blueprint_spatial_ai";
 pub const SPATIAL_PLAYBACK: &str = "blueprint_spatial_ai_out";
 pub const SPEAKER_OEM_SINK: &str = "blueprint_speaker_oem";
 pub const SPEAKER_OEM_PLAYBACK: &str = "blueprint_speaker_oem_out";
-pub const SPEAKER_ANC_SINK: &str = "blueprint_speaker_ai";
-pub const SPEAKER_ANC_PLAYBACK: &str = "blueprint_speaker_ai_out";
 pub const MIC_AI_SOURCE: &str = "blueprint_mic_ai";
 pub const MIC_AI_CAPTURE: &str = "blueprint_mic_ai_capture";
 
@@ -179,7 +177,6 @@ pub enum OutputTarget {
     DirectHardware,
     DspSpatial,
     DspSpeakerOem,
-    DspSpeakerAnc,
 }
 
 impl OutputTarget {
@@ -188,7 +185,6 @@ impl OutputTarget {
             Self::DirectHardware => "RAW",
             Self::DspSpatial => "SPATIAL_AI",
             Self::DspSpeakerOem => "OEM_SPEAKER",
-            Self::DspSpeakerAnc => "SPEAKER_ANC",
         }
     }
 
@@ -197,7 +193,6 @@ impl OutputTarget {
             Self::DirectHardware => hw_sink,
             Self::DspSpatial => SPATIAL_SINK,
             Self::DspSpeakerOem => SPEAKER_OEM_SINK,
-            Self::DspSpeakerAnc => SPEAKER_ANC_SINK,
         }
     }
 }
@@ -309,7 +304,6 @@ pub struct MediaOverrides {
     pub spatial: ToggleOverride,
     pub speaker_oem: ToggleOverride,
     pub mic_ai: ToggleOverride,
-    pub speaker_anc: ToggleOverride,
     pub mic_preset: MicPreset,
     pub locked: bool,
     pub scoped_to_call: bool,
@@ -325,7 +319,6 @@ impl Default for MediaOverrides {
             spatial: ToggleOverride::Auto,
             speaker_oem: ToggleOverride::Auto,
             mic_ai: ToggleOverride::Auto,
-            speaker_anc: ToggleOverride::Auto,
             mic_preset: MicPreset::Natural,
             locked: false,
             scoped_to_call: false,
@@ -342,7 +335,6 @@ impl MediaOverrides {
             || self.spatial != ToggleOverride::Auto
             || self.speaker_oem != ToggleOverride::Auto
             || self.mic_ai != ToggleOverride::Auto
-            || self.speaker_anc != ToggleOverride::Auto
     }
 
     pub fn reset_to_auto(&mut self) {
@@ -355,12 +347,11 @@ impl MediaOverrides {
 
     pub fn to_json(&self) -> String {
         format!(
-            "{{\"output\":{},\"spatial\":{},\"speaker_oem\":{},\"mic_ai\":{},\"speaker_anc\":{},\"mic_preset\":{},\"locked\":{},\"scoped_to_call\":{},\"scoped_to_media\":{},\"saw_call_active\":{},\"saw_media_active\":{}}}\n",
+            "{{\"output\":{},\"spatial\":{},\"speaker_oem\":{},\"mic_ai\":{},\"mic_preset\":{},\"locked\":{},\"scoped_to_call\":{},\"scoped_to_media\":{},\"saw_call_active\":{},\"saw_media_active\":{}}}\n",
             escape_json_string(self.output.as_str()),
             escape_json_string(self.spatial.as_str()),
             escape_json_string(self.speaker_oem.as_str()),
             escape_json_string(self.mic_ai.as_str()),
-            escape_json_string(self.speaker_anc.as_str()),
             escape_json_string(self.mic_preset.as_str()),
             self.locked,
             self.scoped_to_call,
@@ -432,7 +423,6 @@ pub struct RoutingPlan {
     pub source_routes: Vec<PlannedSourceRoute>,
     pub need_spatial: bool,
     pub need_speaker_oem: bool,
-    pub need_speaker_anc: bool,
     pub need_mic_ai: bool,
     pub expired_call_overrides: bool,
     pub expired_media_overrides: bool,
@@ -743,15 +733,9 @@ pub fn plan_media_routing(
     } else {
         overrides.mic_ai
     };
-    let effective_spkr_anc_ov = if expired_call_overrides {
-        ToggleOverride::Auto
-    } else {
-        overrides.speaker_anc
-    };
 
     let mut need_spatial = false;
     let mut need_speaker_oem = false;
-    let mut need_speaker_anc = effective_spkr_anc_ov == ToggleOverride::ForceOn;
     let mut need_mic_ai =
         effective_mic_ov == ToggleOverride::ForceOn && overrides.mic_preset != MicPreset::Raw;
 
@@ -811,36 +795,21 @@ pub fn plan_media_routing(
         };
 
         let (target, reason) = match intent {
-            StreamIntent::Call => {
-                if effective_spkr_anc_ov == ToggleOverride::ForceOn {
-                    (OutputTarget::DspSpeakerAnc, "Call + ANC suara lawan (manual)")
-                } else {
-                    (OutputTarget::DirectHardware, "Call → suara mentah (RAW)")
-                }
-            }
+            StreamIntent::Call => (OutputTarget::DirectHardware, "Call → suara mentah (RAW)"),
             StreamIntent::RawStudio => {
-                if effective_spkr_anc_ov == ToggleOverride::ForceOn {
-                    (OutputTarget::DspSpeakerAnc, "override ANC suara lawan")
-                } else if effective_output_ov == AudioOverrideMode::ForceTuning {
+                if effective_output_ov == AudioOverrideMode::ForceTuning {
                     music_target_for_device(out_dev)
                 } else {
                     (OutputTarget::DirectHardware, "Studio/OBS/Tele → RAW")
                 }
             }
-            StreamIntent::MusicMedia => {
-                if effective_spkr_anc_ov == ToggleOverride::ForceOn && !has_active_call {
-                    (OutputTarget::DspSpeakerAnc, "override ANC suara lawan")
-                } else {
-                    music_target_for_device(out_dev)
-                }
-            }
+            StreamIntent::MusicMedia => music_target_for_device(out_dev),
             StreamIntent::SystemIgnore => (OutputTarget::DirectHardware, "ignore"),
         };
 
         match target {
             OutputTarget::DspSpatial => need_spatial = true,
             OutputTarget::DspSpeakerOem => need_speaker_oem = true,
-            OutputTarget::DspSpeakerAnc => need_speaker_anc = true,
             OutputTarget::DirectHardware => {}
         }
 
@@ -915,7 +884,6 @@ pub fn plan_media_routing(
         source_routes,
         need_spatial,
         need_speaker_oem,
-        need_speaker_anc,
         need_mic_ai,
         expired_call_overrides,
         expired_media_overrides,
@@ -1236,113 +1204,6 @@ pub fn build_mic_ai_filter_conf_with_backend(
     filter_worker_config(&module)
 }
 
-/// Generates native PipeWire received-voice ANC (`ai speaker on`) filter-chain config.
-/// Prefers DeepFilterNet3 (`deep_filter_stereo`, 48 kHz) when installed, with RNNoise fallback.
-pub fn build_speaker_anc_filter_conf(
-    target_sink: &str,
-) -> String {
-    build_speaker_anc_filter_conf_with_backend(target_sink, true)
-}
-
-pub fn build_speaker_anc_filter_conf_with_backend(
-    target_sink: &str,
-    use_deepfilter: bool,
-) -> String {
-    let target = escape_json_string(target_sink);
-    let module = if use_deepfilter {
-        format!(
-            r#"
-    {{ name = libpipewire-module-filter-chain
-      args = {{
-        node.description = "Blueprint Speaker ANC (DeepFilterNet3)"
-        media.name       = "Blueprint Speaker ANC"
-        audio.rate       = 48000
-        audio.channels   = 2
-        audio.position   = [ FL FR ]
-        filter.graph = {{
-          nodes = [
-            {{ type = ladspa name = deepfilter plugin = "{DEEPFILTER_LADSPA_PATH}" label = deep_filter_stereo
-               control = {{
-                 "Attenuation Limit (dB)" = 60.0
-                 "Post Filter Beta" = 0.02
-               }} }}
-            {{ type = lv2 name = limiter plugin = "http://lsp-plug.in/plugins/lv2/limiter_stereo"
-               control = {{ mode = 0 g_in = 1.0 g_out = 1.0 th = 0.8912509381 lk = 1.0 at = 1.0 rt = 5.0 slink = 100.0 alr = 1 boost = 0 }} }}
-          ]
-          links = [
-            {{ output = "deepfilter:Audio Out L" input = "limiter:in_l" }}
-            {{ output = "deepfilter:Audio Out R" input = "limiter:in_r" }}
-          ]
-          inputs  = [ "deepfilter:Audio In L" "deepfilter:Audio In R" ]
-          outputs = [ "limiter:out_l" "limiter:out_r" ]
-        }}
-        capture.props = {{
-          node.name        = "{SPEAKER_ANC_SINK}"
-          node.description = "Blueprint Speaker ANC (DeepFilterNet3)"
-          media.class      = Audio/Sink
-          node.virtual     = true
-          priority.session = 0
-          audio.position   = [ FL FR ]
-        }}
-        playback.props = {{
-          node.name      = "{SPEAKER_ANC_PLAYBACK}"
-          target.object  = {target}
-          node.passive   = true
-          audio.position = [ FL FR ]
-        }}
-      }}
-    }}"#
-        )
-    } else {
-        format!(
-            r#"
-    {{ name = libpipewire-module-filter-chain
-      args = {{
-        node.description = "Blueprint Speaker ANC (Suara Lawan)"
-        media.name       = "Blueprint Speaker ANC"
-        audio.rate       = 48000
-        audio.channels   = 2
-        audio.position   = [ FL FR ]
-        filter.graph = {{
-          nodes = [
-            {{ type = ladspa name = rnnoise plugin = "librnnoise_ladspa" label = noise_suppressor_stereo
-               control = {{
-                 "VAD Threshold (%)" = 0.0
-                 "VAD Grace Period (ms)" = 150.0
-                 "Retroactive VAD Grace (ms)" = 0.0
-                 "Dry Mix" = 0.25
-               }} }}
-            {{ type = lv2 name = limiter plugin = "http://lsp-plug.in/plugins/lv2/limiter_stereo"
-               control = {{ mode = 0 g_in = 1.0 g_out = 1.0 th = 0.8912509381 lk = 1.0 at = 1.0 rt = 5.0 slink = 100.0 alr = 1 boost = 0 }} }}
-          ]
-          links = [
-            {{ output = "rnnoise:Output (L)" input = "limiter:in_l" }}
-            {{ output = "rnnoise:Output (R)" input = "limiter:in_r" }}
-          ]
-          inputs  = [ "rnnoise:Input (L)" "rnnoise:Input (R)" ]
-          outputs = [ "limiter:out_l" "limiter:out_r" ]
-        }}
-        capture.props = {{
-          node.name        = "{SPEAKER_ANC_SINK}"
-          node.description = "Blueprint Speaker ANC (Suara Lawan)"
-          media.class      = Audio/Sink
-          node.virtual     = true
-          priority.session = 0
-          audio.position   = [ FL FR ]
-        }}
-        playback.props = {{
-          node.name      = "{SPEAKER_ANC_PLAYBACK}"
-          target.object  = {target}
-          node.passive   = true
-          audio.position = [ FL FR ]
-        }}
-      }}
-    }}"#
-        )
-    };
-    filter_worker_config(&module)
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MediaAction {
     Help,
@@ -1388,7 +1249,7 @@ Aturan otomatis:
       HDMI / USB / device asing   → RAW (netral, tanpa EQ speaker)
   • Telepon/Meeting (Zoom/Meet/WA/Discord/Telegram):
       Output suara lawan → RAW (Spatial otomatis dilepas)
-      Mic sendiri        → Mic AI ON (HPF 80Hz + RNNoise natural)
+      Mic sendiri        → Mic AI ON (HPF 75Hz + DeepFilterNet3, fallback RNNoise)
   • Tabrakan Spotify + Telepon bersamaan:
       Dipisah per-stream (Spotify tetap Spatial/OEM, Telepon tetap RAW)!
   • OBS & aplikasi rekaman → RAW default (bisa override manual lewat shortcut Copilot).
