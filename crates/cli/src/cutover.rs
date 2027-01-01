@@ -77,6 +77,7 @@ pub const HOME_BIN_LINKS: &[&str] = &[
     "cast",
     "kirim",
     "terima",
+    "jadwal",
     "start",
 ];
 
