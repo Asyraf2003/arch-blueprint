@@ -476,11 +476,11 @@ impl<R: CommandRunner, F: FileSystem> NativeAiSystem<R, F> {
             }
             PcMode::Default => {
                 let _ = super::captions::run_captions(&["dikte".into(), "off".into()]);
-                let _ = super::media::control_ai_audio("off");
+                let _ = super::media::control_ai_audio("off", None);
                 let _ = super::camera::run_camera(&["stop".into()]);
                 let _ = self.apply_camera_udev_rule("default");
                 self.set_pc_mode(PcMode::Default)?;
-                out.push_str("PC_MODE=DEFAULT (kamera RGB native; Mic/Speaker AI OFF)\n");
+                out.push_str("PC_MODE=DEFAULT (kamera RGB native; Mic AI OFF)\n");
             }
         }
         Ok(out)
@@ -1368,7 +1368,7 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
         let sub = args.first().map(String::as_str).unwrap_or("status");
         match sub {
             "-h" | "--help" | "help" => Ok(concat!(
-                "ai [status | auto | profile | launcher | mic|speaker|audio [on|off|auto|status] | kamera [on [1|2]|1|2|off|layar] | bingkai|mata [on|off] | dikte]\n",
+                "ai [status | auto | profile | launcher | audio|mic [on|off|auto|status|preset <natural|strong|raw>] | kamera [on [1|2]|1|2|off|layar] | bingkai|mata [on|off] | dikte]\n",
                 "Kontrol terpadu AI Zenbook (100% Rust):\n\n",
                 "AKUN & APLIKASI AI:\n",
                 "  <app> -user                                      Pilih akun & workspace (codex, claude, agy, qwen, gpt, chatgpt, claude-desktop, antigravity, traycer)\n",
@@ -1376,9 +1376,8 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 "  ai profile [help|status|list|add|use|rename|rm]  Kelola profil & switcher akun AI (detail: ai profile help)\n",
                 "  ai launcher [--check | help]                     Menu pilih aplikasi AI desktop (sama dengan tombol Copilot / ai-launcher)\n\n",
                 "AUDIO, KAMERA & DIKTE AI:\n",
-                "  ai mic [on|off|auto|preset <natural|strong|raw>] ANC mic sendiri (otomatis saat call)\n",
-                "  ai speaker [on|off|auto]                         ANC suara lawan bicara (manual)\n",
-                "  ai audio [on|off|auto]                           Gabungan ANC mic + suara lawan\n",
+                "  ai audio [on|off|auto|preset <natural|strong|raw>] ANC mic AI (otomatis saat call; suara lawan selalu RAW)\n",
+                "  ai mic [on|off|auto|preset <natural|strong|raw>]   Alias kontrol ANC mic AI\n",
                 "  ai auto                                          Reset semua override audio ke otomatis\n",
                 "  ai kamera [on [1|2]|1|2|off|layar]               Blur latar & bagi layar Camera AI (1=halus, 2=brutal, layar=share screen)\n",
                 "  ai bingkai [on|off] / ai mata [on|off]           Auto-framing & Eye contact CPU\n",
@@ -1419,19 +1418,16 @@ impl<R: CommandRunner, F: FileSystem> AiPort for NativeAiSystem<R, F> {
                 let preset = args.get(2).map(String::as_str);
                 super::media::control_mic_ai(act, preset)
             }
-            "speaker" => {
-                let act = args.get(1).map(String::as_str).unwrap_or("status");
-                super::media::control_speaker_anc(act)
-            }
             "audio" => {
                 let act = args.get(1).map(String::as_str).unwrap_or("status");
-                super::media::control_ai_audio(act)
+                let preset = args.get(2).map(String::as_str);
+                super::media::control_ai_audio(act, preset)
             }
             "dikte" => super::captions::run_captions(args),
             "kamera" => super::camera::run_camera(&args[1..]),
             "mata" | "bingkai" => super::camera::run_camera(args),
             other => Err(DomainError::InvalidArgument(format!(
-                "ai: fitur tidak dikenal `{other}` (gunakan status|auto|profile|launcher|mic|speaker|audio|dikte|kamera|mata|bingkai)"
+                "ai: fitur tidak dikenal `{other}` (gunakan status|auto|profile|launcher|audio|mic|dikte|kamera|mata|bingkai)"
             ))),
         }
     }

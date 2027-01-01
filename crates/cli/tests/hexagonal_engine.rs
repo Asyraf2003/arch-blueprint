@@ -1692,7 +1692,7 @@ fn vaultwarden_fingerprint_skips_volatile_caches_and_rejects_symlinks() {
 fn smart_media_device_context_split_routing_overrides_and_filter_chains_work() {
     use blueprint_adapters::native::camera::bgr24_to_i420_pure;
     use blueprint_domain::media::{
-        build_mic_ai_filter_conf, build_spatial_filter_conf, build_speaker_anc_filter_conf,
+        build_mic_ai_filter_conf, build_spatial_filter_conf,
         build_speaker_oem_filter_conf, classify_input_device, classify_output_device,
         parse_media_args, plan_media_routing, AudioOverrideMode, CaptureStreamInfo,
         InputDeviceKind, InputTarget, MediaAction, MediaOverrides, MicPreset, OutputDeviceKind,
@@ -1802,7 +1802,8 @@ fn smart_media_device_context_split_routing_overrides_and_filter_chains_work() {
         &ov,
     );
     assert!(split.has_active_call && split.has_active_media);
-    assert!(split.need_spatial && split.need_mic_ai && !split.need_speaker_anc);
+    assert!(split.need_spatial && split.need_mic_ai);
+    assert!(!ov.to_json().contains("speaker_anc"));
     assert_eq!(split.sink_routes[0].target, OutputTarget::DspSpatial); // Spotify -> Spatial!
     assert_eq!(split.sink_routes[1].target, OutputTarget::DirectHardware); // Telegram Call -> RAW!
     assert_eq!(split.sink_routes[2].target, OutputTarget::DirectHardware); // OBS -> RAW!
@@ -1929,8 +1930,6 @@ fn smart_media_device_context_split_routing_overrides_and_filter_chains_work() {
     assert!(c_oem.contains("blueprint_speaker_oem") && c_oem.contains("mb_compressor_stereo"));
     let c_mic = build_mic_ai_filter_conf(MicPreset::Natural, LAPTOP_ALSA_SOURCE);
     assert!(c_mic.contains("bq_highpass") && c_mic.contains("deep_filter_stereo") && c_mic.contains("Audio In L"));
-    let c_anc = build_speaker_anc_filter_conf(LAPTOP_ALSA_SINK);
-    assert!(c_anc.contains("blueprint_speaker_ai") && c_anc.contains("deep_filter_stereo"));
     assert_eq!(parse_media_args(&["watch".into()]).unwrap(), MediaAction::Watch);
     assert_eq!(parse_media_args(&["test-dsp".into()]).unwrap(), MediaAction::TestDsp);
 
@@ -1940,6 +1939,31 @@ fn smart_media_device_context_split_routing_overrides_and_filter_chains_work() {
     bgr24_to_i420_pure(&black_bgr, 4, 4, &mut yuv).unwrap();
     assert!(yuv[..16].iter().all(|&y| y == 16));
     assert!(yuv[16..].iter().all(|&uv| uv == 128));
+
+    // 8. `ai speaker` is retired; `ai audio` controls Mic AI only (received call audio stays RAW)
+    use blueprint_adapters::native::ai::NativeAiSystem;
+    use blueprint_adapters::native::system::{OsCommandRunner, OsFileSystem};
+    use blueprint_ports::AiPort;
+    let ai_sys = NativeAiSystem::new(OsCommandRunner::default(), OsFileSystem);
+    let help = ai_sys.run_ai_feature(&["help".into()]).unwrap();
+    assert!(help.contains("ai audio"), "ai help must list ai audio");
+    assert!(!help.contains("ai speaker"), "ai help must not list retired ai speaker");
+    let speaker_err = ai_sys
+        .run_ai_feature(&["speaker".into(), "status".into()])
+        .unwrap_err()
+        .to_string();
+    assert!(
+        speaker_err.contains("tidak dikenal `speaker`"),
+        "expected retired `ai speaker` to be rejected, got: {speaker_err}"
+    );
+    let audio_bad = ai_sys
+        .run_ai_feature(&["audio".into(), "bogus".into()])
+        .unwrap_err()
+        .to_string();
+    assert!(
+        audio_bad.contains("ai audio: tidak dikenal `bogus`"),
+        "expected ai audio argument validation, got: {audio_bad}"
+    );
 }
 
 #[test]

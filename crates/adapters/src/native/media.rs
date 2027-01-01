@@ -13,13 +13,13 @@ use std::time::{Duration, Instant};
 
 use blueprint_domain::media::{
     build_mic_ai_filter_conf_with_backend, build_spatial_filter_conf,
-    build_speaker_anc_filter_conf_with_backend, build_speaker_oem_filter_conf,
-    classify_input_device, classify_output_device, is_virtual_blueprint_node, parse_media_args,
-    plan_media_routing, AudioOverrideMode, CaptureStreamInfo, InputDeviceKind, InputTarget,
-    MediaAction, MediaOverrides, MicPreset, OutputDeviceKind, OutputTarget, PlaybackStreamInfo,
-    RoutingPlan, ToggleOverride, X11WindowInfo, AUDIO_HELP, DEEPFILTER_LADSPA_PATH, KEMAR_IR_SHA,
-    LAPTOP_ALSA_SINK, LAPTOP_ALSA_SOURCE, MEDIA_HELP, MIC_AI_IDLE_SECS, MIC_AI_SOURCE, OEM_IR_SHA,
-    OUTPUT_DSP_IDLE_SECS, SPATIAL_SINK, SPEAKER_ANC_SINK, SPEAKER_OEM_SINK,
+    build_speaker_oem_filter_conf, classify_input_device, classify_output_device,
+    is_virtual_blueprint_node, parse_media_args, plan_media_routing, AudioOverrideMode,
+    CaptureStreamInfo, InputDeviceKind, InputTarget, MediaAction, MediaOverrides, MicPreset,
+    OutputDeviceKind, OutputTarget, PlaybackStreamInfo, RoutingPlan, ToggleOverride,
+    X11WindowInfo, AUDIO_HELP, DEEPFILTER_LADSPA_PATH, KEMAR_IR_SHA, LAPTOP_ALSA_SINK,
+    LAPTOP_ALSA_SOURCE, MEDIA_HELP, MIC_AI_IDLE_SECS, MIC_AI_SOURCE, OEM_IR_SHA,
+    OUTPUT_DSP_IDLE_SECS, SPATIAL_SINK, SPEAKER_OEM_SINK,
 };
 use blueprint_domain::sync::escape_json_string;
 use blueprint_domain::{DomainError, DomainResult};
@@ -145,11 +145,6 @@ pub fn load_overrides() -> MediaOverrides {
     if let Some(s) = val.get("mic_ai").and_then(JsonVal::as_str) {
         if let Some(t) = ToggleOverride::parse(s) {
             ov.mic_ai = t;
-        }
-    }
-    if let Some(s) = val.get("speaker_anc").and_then(JsonVal::as_str) {
-        if let Some(t) = ToggleOverride::parse(s) {
-            ov.speaker_anc = t;
         }
     }
     if let Some(s) = val.get("mic_preset").and_then(JsonVal::as_str) {
@@ -745,7 +740,6 @@ fn inspect_live_graph() -> DomainResult<LiveAudioGraph> {
 enum WorkerKind {
     Spatial,
     SpeakerOem,
-    SpeakerAnc,
     MicAi,
 }
 
@@ -754,7 +748,6 @@ impl WorkerKind {
         match self {
             Self::Spatial => "spatial",
             Self::SpeakerOem => "speaker_oem",
-            Self::SpeakerAnc => "speaker_anc",
             Self::MicAi => "mic_ai",
         }
     }
@@ -763,7 +756,6 @@ impl WorkerKind {
         match self {
             Self::Spatial => SPATIAL_SINK,
             Self::SpeakerOem => SPEAKER_OEM_SINK,
-            Self::SpeakerAnc => SPEAKER_ANC_SINK,
             Self::MicAi => MIC_AI_SOURCE,
         }
     }
@@ -854,10 +846,6 @@ impl WorkerPool {
                     find_ir_asset("BlueprintOEM-Dynamic-Balanced-90e204a0.irs", OEM_IR_SHA)?;
                 build_speaker_oem_filter_conf(&irs.to_string_lossy(), target)
             }
-            WorkerKind::SpeakerAnc => build_speaker_anc_filter_conf_with_backend(
-                target,
-                Path::new(DEEPFILTER_LADSPA_PATH).is_file(),
-            ),
             WorkerKind::MicAi => build_mic_ai_filter_conf_with_backend(
                 preset.unwrap_or(MicPreset::Natural),
                 target,
@@ -1216,8 +1204,8 @@ fn write_live_status(
           \"output_device_kind\":{},\"output_device_label\":{},\"output_sink\":{},\"output_port\":{},\"output_vol\":{},\"output_mute\":{},\
           \"input_device_kind\":{},\"input_device_label\":{},\"input_source\":{},\"input_vol\":{},\"input_mute\":{},\
           \"context\":{},\"has_call\":{},\"has_media\":{},\
-          \"need_spatial\":{},\"need_speaker_oem\":{},\"need_speaker_anc\":{},\"need_mic_ai\":{},\
-          \"override_output\":{},\"override_spatial\":{},\"override_speaker_oem\":{},\"override_mic_ai\":{},\"override_speaker_anc\":{},\"mic_preset\":{},\"override_locked\":{},\
+          \"need_spatial\":{},\"need_speaker_oem\":{},\"need_mic_ai\":{},\
+          \"override_output\":{},\"override_spatial\":{},\"override_speaker_oem\":{},\"override_mic_ai\":{},\"mic_preset\":{},\"override_locked\":{},\
           \"dma_latency_guard\":{},\
           \"workers\":[{workers_json}],\"sink_routes\":[{}],\"source_routes\":[{}]{err_field}}}\n",
         escape_json_string(graph.out_kind.as_str()),
@@ -1236,13 +1224,11 @@ fn write_live_status(
         plan.has_active_media,
         plan.need_spatial,
         plan.need_speaker_oem,
-        plan.need_speaker_anc,
         plan.need_mic_ai,
         escape_json_string(overrides.output.as_str()),
         escape_json_string(overrides.spatial.as_str()),
         escape_json_string(overrides.speaker_oem.as_str()),
         escape_json_string(overrides.mic_ai.as_str()),
-        escape_json_string(overrides.speaker_anc.as_str()),
         escape_json_string(overrides.mic_preset.as_str()),
         overrides.locked,
         dma_latency_guard,
@@ -1291,7 +1277,6 @@ fn sync_once(
     }
     if plan.expired_call_overrides {
         overrides.mic_ai = ToggleOverride::Auto;
-        overrides.speaker_anc = ToggleOverride::Auto;
         overrides.scoped_to_call = false;
         overrides.saw_call_active = false;
         ov_changed = true;
@@ -1346,25 +1331,6 @@ fn sync_once(
         false
     };
 
-    let anc_ok = if plan.need_speaker_anc {
-        match pool.ensure_worker(WorkerKind::SpeakerAnc, &graph.hw_sink.name, None) {
-            Ok(v) => v,
-            Err(e) => {
-                last_err = Some(e.to_string());
-                false
-            }
-        }
-    } else {
-        let immediate = overrides.speaker_anc == ToggleOverride::ForceOff;
-        pool.retire_if_idle(
-            WorkerKind::SpeakerAnc,
-            immediate,
-            &graph.hw_sink.name,
-            &graph,
-        );
-        false
-    };
-
     let mic_ok = if plan.need_mic_ai {
         match pool.ensure_worker(
             WorkerKind::MicAi,
@@ -1397,7 +1363,6 @@ fn sync_once(
             OutputTarget::DirectHardware => graph.hw_sink.name.as_str(),
             OutputTarget::DspSpatial if spatial_ok => SPATIAL_SINK,
             OutputTarget::DspSpeakerOem if oem_ok => SPEAKER_OEM_SINK,
-            OutputTarget::DspSpeakerAnc if anc_ok => SPEAKER_ANC_SINK,
             _ => graph.hw_sink.name.as_str(),
         };
         if let Some(stream) = graph
@@ -1442,8 +1407,6 @@ fn sync_once(
         "Spatial AI"
     } else if plan.need_speaker_oem {
         "OEM Tuning"
-    } else if plan.need_speaker_anc {
-        "ANC Lawan"
     } else {
         "RAW"
     };
@@ -1725,12 +1688,11 @@ pub fn format_media_status() -> DomainResult<String> {
     out.push_str(&format!("CONTEXT         : {ctx}\n"));
 
     out.push_str(&format!(
-        "OVERRIDES       : output={} spatial={} speaker_oem={} mic_ai={} speaker_anc={} mic_preset={}{}\n",
+        "OVERRIDES       : output={} spatial={} speaker_oem={} mic_ai={} mic_preset={}{}\n",
         ov.output.as_str(),
         ov.spatial.as_str(),
         ov.speaker_oem.as_str(),
         ov.mic_ai.as_str(),
-        ov.speaker_anc.as_str(),
         ov.mic_preset.as_str(),
         if ov.locked { " [LOCKED]" } else { "" },
     ));
@@ -1873,7 +1835,6 @@ pub fn run_media_test_dsp() -> DomainResult<String> {
         build_speaker_oem_filter_conf(&oem.to_string_lossy(), LAPTOP_ALSA_SINK),
         build_mic_ai_filter_conf_with_backend(MicPreset::Natural, LAPTOP_ALSA_SOURCE, has_deepfilter),
         build_mic_ai_filter_conf_with_backend(MicPreset::Strong, LAPTOP_ALSA_SOURCE, has_deepfilter),
-        build_speaker_anc_filter_conf_with_backend(LAPTOP_ALSA_SINK, has_deepfilter),
     ];
     let scratch = env::var_os("XDG_RUNTIME_DIR")
         .or_else(|| env::var_os("XDG_CACHE_HOME"))
@@ -1881,6 +1842,7 @@ pub fn run_media_test_dsp() -> DomainResult<String> {
         .unwrap_or(home_dir()?.join(".cache"))
         .join("arch-blueprint/media");
     let config_path = scratch.join(format!("test-dsp-{}.conf", std::process::id()));
+    let total = configs.len();
     for config in configs {
         atomic_write_private(&config_path, config.as_bytes(), 0o600)?;
         let check = Command::new("/usr/bin/pw-config")
@@ -1893,7 +1855,7 @@ pub fn run_media_test_dsp() -> DomainResult<String> {
             )));
         }
     }
-    out.push_str("FILTER_GRAPHS   : PASS (5/5 pw-config)\n");
+    out.push_str(&format!("FILTER_GRAPHS   : PASS ({total}/{total} pw-config)\n"));
     out.push_str("MEDIA_TEST_DSP  : PASS\n");
     Ok(out)
 }
@@ -2030,14 +1992,19 @@ pub fn run_audio_command(args: &[String]) -> DomainResult<String> {
     }
 }
 
-/// Controls Mic AI (`mic ai` / `ai mic`) through Rust `blueprint-media`.
+/// Controls Mic AI (`mic ai` / `ai mic` / `ai audio`) through Rust `blueprint-media`.
 pub fn control_mic_ai(action: &str, preset_arg: Option<&str>) -> DomainResult<String> {
     let mut ov = load_overrides();
+    let engine = if Path::new(DEEPFILTER_LADSPA_PATH).is_file() {
+        "HPF 75Hz + DeepFilterNet3"
+    } else {
+        "HPF 80Hz + RNNoise"
+    };
     match action {
         "status" | "" => {
             let active = WorkerPool::node_ready(WorkerKind::MicAi);
             Ok(format!(
-                "AI_MIC={} (override={}, preset={}; PipeWire HPF 80Hz + RNNoise)\n",
+                "AI_MIC={} (override={}, preset={}; PipeWire {engine})\n",
                 if active { "ON" } else { "OFF" },
                 ov.mic_ai.as_str(),
                 ov.mic_preset.as_str(),
@@ -2052,7 +2019,7 @@ pub fn control_mic_ai(action: &str, preset_arg: Option<&str>) -> DomainResult<St
             save_overrides(&ov)?;
             wake_daemon_and_wait();
             Ok(format!(
-                "AI_MIC=ON (preset={}; HPF 80Hz + RNNoise)\n",
+                "AI_MIC=ON (preset={}; {engine})\n",
                 ov.mic_preset.as_str()
             ))
         }
@@ -2096,71 +2063,13 @@ pub fn control_mic_ai(action: &str, preset_arg: Option<&str>) -> DomainResult<St
     }
 }
 
-/// Controls Received-Voice ANC (`ai speaker on|off|auto|status`) through Rust `blueprint-media`.
-pub fn control_speaker_anc(action: &str) -> DomainResult<String> {
-    let mut ov = load_overrides();
+/// Controls conversation Mic AI (`ai audio on|off|auto|status|preset <natural|strong|raw>`).
+/// Received call audio always stays RAW (`ai speaker` retired by operator choice).
+pub fn control_ai_audio(action: &str, preset_arg: Option<&str>) -> DomainResult<String> {
     match action {
-        "status" | "" => {
-            let active = WorkerPool::node_ready(WorkerKind::SpeakerAnc);
-            Ok(format!(
-                "AI_SPEAKER={} (override={}; RNNoise suara lawan bicara, bawaan manual)\n",
-                if active { "ON" } else { "OFF" },
-                ov.speaker_anc.as_str(),
-            ))
-        }
-        "on" => {
-            ov.speaker_anc = ToggleOverride::ForceOn;
-            ov.scoped_to_call = false;
-            save_overrides(&ov)?;
-            wake_daemon_and_wait();
-            Ok("AI_SPEAKER=ON (RNNoise suara lawan bicara)\n".into())
-        }
-        "off" => {
-            ov.speaker_anc = ToggleOverride::ForceOff;
-            ov.scoped_to_call = true;
-            ov.saw_call_active = false;
-            save_overrides(&ov)?;
-            wake_daemon_and_wait();
-            Ok("AI_SPEAKER=OFF (suara lawan RAW)\n".into())
-        }
-        "auto" => {
-            ov.speaker_anc = ToggleOverride::Auto;
-            ov.scoped_to_call = false;
-            save_overrides(&ov)?;
-            wake_daemon_and_wait();
-            Ok("AI_SPEAKER=AUTO (suara lawan RAW kecuali dinyalakan manual)\n".into())
-        }
+        "status" | "" | "on" | "off" | "auto" | "preset" => control_mic_ai(action, preset_arg),
         other => Err(DomainError::InvalidArgument(format!(
-            "ai speaker: tidak dikenal `{other}` (gunakan on|off|auto|status)"
-        ))),
-    }
-}
-
-/// Controls combined conversation ANC (`ai audio on|off|auto|status`).
-pub fn control_ai_audio(action: &str) -> DomainResult<String> {
-    match action {
-        "status" | "" => {
-            let mic = control_mic_ai("status", None)?;
-            let spk = control_speaker_anc("status")?;
-            Ok(format!("{mic}{spk}"))
-        }
-        "on" => {
-            let mic = control_mic_ai("on", None)?;
-            let spk = control_speaker_anc("on")?;
-            Ok(format!("MIC_AI=ON (mic + suara lawan)\n{mic}{spk}"))
-        }
-        "off" => {
-            let spk = control_speaker_anc("off")?;
-            let mic = control_mic_ai("off", None)?;
-            Ok(format!("MIC_AI=OFF (RAW)\n{mic}{spk}"))
-        }
-        "auto" => {
-            let mic = control_mic_ai("auto", None)?;
-            let spk = control_speaker_anc("auto")?;
-            Ok(format!("MIC_AI=AUTO\n{mic}{spk}"))
-        }
-        other => Err(DomainError::InvalidArgument(format!(
-            "ai audio: tidak dikenal `{other}` (gunakan on|off|auto|status)"
+            "ai audio: tidak dikenal `{other}` (gunakan on|off|auto|status|preset <natural|strong|raw>)"
         ))),
     }
 }
@@ -2200,16 +2109,13 @@ pub fn toggle_mic_ai_shortcut() -> DomainResult<String> {
     }
 }
 
-/// Helper used by `zenbook-shortcut mic` to toggle conversation AI (mic + speaker ANC) cleanly.
+/// Helper used by `zenbook-shortcut mic` to toggle Mic AI cleanly (received call audio stays RAW).
 pub fn toggle_voice_ai_shortcut() -> DomainResult<String> {
     let ov = load_overrides();
     let mic_active = WorkerPool::node_ready(WorkerKind::MicAi) || ov.mic_ai == ToggleOverride::ForceOn;
-    let spk_active =
-        WorkerPool::node_ready(WorkerKind::SpeakerAnc) || ov.speaker_anc == ToggleOverride::ForceOn;
-    if mic_active || spk_active {
+    if mic_active {
         let mut next = ov;
         next.mic_ai = ToggleOverride::ForceOff;
-        next.speaker_anc = ToggleOverride::ForceOff;
         next.scoped_to_call = true;
         save_overrides(&next)?;
         wake_daemon_and_wait();
@@ -2217,14 +2123,13 @@ pub fn toggle_voice_ai_shortcut() -> DomainResult<String> {
     } else {
         let mut next = ov;
         next.mic_ai = ToggleOverride::ForceOn;
-        next.speaker_anc = ToggleOverride::ForceOn;
         if next.mic_preset == MicPreset::Raw {
             next.mic_preset = MicPreset::Natural;
         }
         next.scoped_to_call = false;
         save_overrides(&next)?;
         wake_daemon_and_wait();
-        Ok("Mic AI ON (mic + suara lawan)\n".into())
+        Ok("Mic AI ON\n".into())
     }
 }
 

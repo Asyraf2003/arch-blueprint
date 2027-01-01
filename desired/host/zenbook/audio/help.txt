@@ -36,11 +36,10 @@ untuk mendaftarkan profil/port native. Perpindahan berikutnya memakai autoload
 EasyEffects. Output yang belum dikenal tetap netral; tidak mendapat EQ speaker.
 
 AI AUDIO / MIC ANC
-ai audio on | ai audio off     ANC mic sendiri dan suara lawan bicara
-ai mic on/off                 hanya capture sendiri
-ai speaker on/off             hanya suara yang diterima
-mic ai on/off                 alias kontrol gabungan
-F9 = mute; F10 = unmute. Tekan berulang tetap pada keadaan yang sama.
+ai audio on | ai audio off     ANC mic AI sendiri (suara lawan selalu RAW)
+ai mic on/off                  alias kontrol ANC mic AI
+mic ai on/off                  alias kontrol ANC mic AI
+F9 = mute/unmute mic; F10 = Mic AI ANC on/off.
 
 ANC digital adalah fitur dalam ekosistem AI yang sudah ada. Provider open source
 RNNoise bawaan EasyEffects digunakan; tidak ada aplikasi/model AI baru. Linux
