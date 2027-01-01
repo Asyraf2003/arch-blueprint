@@ -128,6 +128,7 @@ pub const GUIDES: &[GuideGroup] = &[
         heading: "JARINGAN",
         commands: &[
             "wifi pass [PROFILE]",
+            "wifi qr",
             "wifi help",
             "bt help",
             "hotspot help",
@@ -157,6 +158,10 @@ pub const GUIDES: &[GuideGroup] = &[
     GuideGroup {
         heading: "HP DAN FILE",
         commands: &["hp help", "cast help", "kirim help", "terima help", "ocr help"],
+    },
+    GuideGroup {
+        heading: "HARIAN",
+        commands: &["jadwal sholat"],
     },
     GuideGroup {
         heading: "DEVELOPER DAN APLIKASI",
