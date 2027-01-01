@@ -4681,7 +4681,7 @@ fn wifi_pass_resolves_active_connection_named_profile_and_helpme_guides() {
         None
     );
 
-    // 3. Adapter resolves active Wi-Fi UUID without leaking hotspot and preserves PSK spaces.
+    // 3. Adapter resolves active Wi-Fi UUID without leaking hotspot, preserves PSK spaces, and renders QR.
     let connected_mgr = NativeNetworkManager::new(
         MockRunner {
             handler: Box::new(|prog, args| {
@@ -4698,10 +4698,46 @@ fn wifi_pass_resolves_active_connection_named_profile_and_helpme_guides() {
                         stdout: " pass with space \n".into(),
                         stderr: String::new(),
                     })
+                } else if args == ["-g", "802-11-wireless.ssid", "connection", "show", "uuid", "bbb-222"] {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "Kopi:Fast\n".into(),
+                        stderr: String::new(),
+                    })
+                } else if args == ["-g", "802-11-wireless-security.key-mgmt", "connection", "show", "uuid", "bbb-222"] {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "wpa-psk\n".into(),
+                        stderr: String::new(),
+                    })
+                } else if args == ["-g", "802-11-wireless.hidden", "connection", "show", "uuid", "bbb-222"] {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "no\n".into(),
+                        stderr: String::new(),
+                    })
                 } else if args == ["-s", "-g", "802-11-wireless-security.psk", "connection", "show", "SavedWiFi"] {
                     Ok(ProcessOutput {
                         status_code: Some(0),
                         stdout: "rahasia123\n".into(),
+                        stderr: String::new(),
+                    })
+                } else if args == ["-g", "802-11-wireless.ssid", "connection", "show", "SavedWiFi"] {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "SavedWiFi\n".into(),
+                        stderr: String::new(),
+                    })
+                } else if args == ["-g", "802-11-wireless-security.key-mgmt", "connection", "show", "SavedWiFi"] {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "wpa-psk\n".into(),
+                        stderr: String::new(),
+                    })
+                } else if args == ["-g", "802-11-wireless.hidden", "connection", "show", "SavedWiFi"] {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "no\n".into(),
                         stderr: String::new(),
                     })
                 } else if args == ["-s", "-g", "802-11-wireless-security.psk", "connection", "show", "OpenCafe"] {
@@ -4717,17 +4753,17 @@ fn wifi_pass_resolves_active_connection_named_profile_and_helpme_guides() {
         },
         OsFileSystem,
     );
-    assert_eq!(
-        connected_mgr.wifi_pass(None).unwrap(),
-        "CONNECTION=Kopi:Fast\nPASSWORD= pass with space \n"
-    );
-    assert_eq!(
-        connected_mgr.wifi_pass(Some("SavedWiFi")).unwrap(),
-        "rahasia123\n"
-    );
+    let active_out = connected_mgr.wifi_pass(None).unwrap();
+    assert!(active_out.starts_with("CONNECTION=Kopi:Fast\nPASSWORD= pass with space \n\n"));
+    assert!(active_out.contains("\x1b[30;47m"));
+    assert!(active_out.contains('█') || active_out.contains('▀') || active_out.contains('▄'));
+
+    let saved_out = connected_mgr.wifi_pass(Some("SavedWiFi")).unwrap();
+    assert!(saved_out.starts_with("CONNECTION=SavedWiFi\nPASSWORD=rahasia123\n\n"));
+    assert!(saved_out.contains("\x1b[30;47m"));
     assert!(connected_mgr.wifi_pass(Some("OpenCafe")).is_err());
 
-    // 4. Open connected Wi-Fi reports clearly; disconnected Wi-Fi returns error.
+    // 4. Open connected Wi-Fi reports clearly with QR; disconnected Wi-Fi returns error.
     let open_mgr = NativeNetworkManager::new(
         MockRunner {
             handler: Box::new(|_, args| {
@@ -4735,6 +4771,12 @@ fn wifi_pass_resolves_active_connection_named_profile_and_helpme_guides() {
                     Ok(ProcessOutput {
                         status_code: Some(0),
                         stdout: "ccc-333:802-11-wireless:AirportFree\n".into(),
+                        stderr: String::new(),
+                    })
+                } else if args.contains(&"802-11-wireless.ssid") {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "AirportFree\n".into(),
                         stderr: String::new(),
                     })
                 } else {
@@ -4748,10 +4790,9 @@ fn wifi_pass_resolves_active_connection_named_profile_and_helpme_guides() {
         },
         OsFileSystem,
     );
-    assert_eq!(
-        open_mgr.wifi_pass(None).unwrap(),
-        "CONNECTION=AirportFree\nPASSWORD=(tidak ada / jaringan terbuka)\n"
-    );
+    let open_out = open_mgr.wifi_pass(None).unwrap();
+    assert!(open_out.starts_with("CONNECTION=AirportFree\nPASSWORD=(tidak ada / jaringan terbuka)\n\n"));
+    assert!(open_out.contains("\x1b[30;47m"));
 
     let offline_mgr = NativeNetworkManager::new(
         MockRunner {
@@ -4767,12 +4808,14 @@ fn wifi_pass_resolves_active_connection_named_profile_and_helpme_guides() {
     );
     assert!(offline_mgr.wifi_pass(None).is_err());
 
-    // 5. `wifi help` and `helpme` surface `wifi pass [PROFILE]`.
+    // 5. `wifi help` and `helpme` surface `wifi pass [PROFILE]` and `wifi qr`.
     assert!(WIFI_HELP.contains("wifi pass [\"PROFILE\"]"));
+    assert!(WIFI_HELP.contains("wifi qr [FILE]"));
     assert!(WIFI_HELP.contains("Wi-Fi yang sedang terhubung"));
     let guides = render_guides();
     assert!(guides.contains("JARINGAN"));
     assert!(guides.contains("wifi pass [PROFILE]"));
+    assert!(guides.contains("wifi qr"));
 }
 
 #[test]
@@ -5321,4 +5364,267 @@ fn smart_auto_bat_policy_hysteresis_process_matching_and_manual_override_work() 
     assert_eq!(guard.step(true, 100, 100, 5), Some(80));
     assert_eq!(guard.full_plugged_secs, 0);
     assert!(BAT_HELP.contains("cas penuh 100% 5 mnt -> batas 80%"));
+}
+
+#[test]
+fn wifi_qr_payload_roundtrip_halfblock_render_and_image_connect() {
+    use blueprint_adapters::native::network::NativeNetworkManager;
+    use blueprint_adapters::native::system::OsFileSystem;
+    use blueprint_domain::network::{
+        format_wifi_qr_payload, parse_wifi_args, parse_wifi_qr_payload, render_qr_halfblock,
+        WifiAction, WifiQrSecurity,
+    };
+    use blueprint_ports::{NetworkPort, ProcessOutput};
+    use std::sync::{Arc, Mutex};
+
+    // 1. CLI argument parsing for `wifi qr` and `wifi qr <image>`.
+    assert_eq!(parse_wifi_args(&["qr".into()]).unwrap(), WifiAction::Qr(None));
+    assert_eq!(
+        parse_wifi_args(&["qr".into(), "/tmp/wifi.png".into()]).unwrap(),
+        WifiAction::Qr(Some("/tmp/wifi.png".into()))
+    );
+    assert!(parse_wifi_args(&["qr".into(), "  ".into()]).is_err());
+    assert!(parse_wifi_args(&["qr".into(), "a".into(), "b".into()]).is_err());
+
+    // 2. Wi-Fi QR escaping + roundtrip parsing with special chars (`;`, `:`, `\`, `,`, `"`).
+    let payload = format_wifi_qr_payload(
+        r#"Kopi;5G:A\B"#,
+        Some(r#"p@ss;w:rd,1"2"#),
+        "wpa-psk",
+        true,
+    );
+    assert_eq!(
+        payload,
+        r#"WIFI:T:WPA;S:Kopi\;5G\:A\\B;P:p@ss\;w\:rd\,1\"2;H:true;;"#
+    );
+    let parsed = parse_wifi_qr_payload(&payload).unwrap();
+    assert_eq!(parsed.ssid, r#"Kopi;5G:A\B"#);
+    assert_eq!(parsed.password.as_deref(), Some(r#"p@ss;w:rd,1"2"#));
+    assert_eq!(parsed.security, WifiQrSecurity::Wpa);
+    assert!(parsed.hidden);
+
+    // Open network QR.
+    let open_payload = format_wifi_qr_payload("MasjidFree", None, "open", false);
+    assert_eq!(open_payload, "WIFI:T:nopass;S:MasjidFree;;");
+    let parsed_open = parse_wifi_qr_payload(&open_payload).unwrap();
+    assert_eq!(parsed_open.ssid, "MasjidFree");
+    assert_eq!(parsed_open.password, None);
+    assert_eq!(parsed_open.security, WifiQrSecurity::NoPass);
+    assert!(!parsed_open.hidden);
+
+    // Reject non-Wi-Fi QR and missing SSID.
+    assert!(parse_wifi_qr_payload("https://example.com").is_err());
+    assert!(parse_wifi_qr_payload("WIFI:T:WPA;P:secret;;").is_err());
+
+    // 3. Half-block QR renderer produces high-contrast ANSI quiet zone and square cells.
+    let qr_txt = render_qr_halfblock(2, &[1, 0, 0, 1]).unwrap();
+    assert!(qr_txt.contains("\x1b[30;47m"));
+    assert!(qr_txt.contains("\x1b[0m\n"));
+    assert!(qr_txt.contains('▀') && qr_txt.contains('▄'));
+    assert!(render_qr_halfblock(0, &[]).is_err());
+
+    // 4. `wifi qr <image>` decodes via zbarimg and connects via nmcli.
+    let recorded: Arc<Mutex<Vec<(String, Vec<String>)>>> = Arc::new(Mutex::new(Vec::new()));
+    let rec_clone = recorded.clone();
+    let mgr = NativeNetworkManager::new(
+        MockRunner {
+            handler: Box::new(move |prog, args| {
+                rec_clone
+                    .lock()
+                    .unwrap()
+                    .push((prog.to_string(), args.iter().map(|s| s.to_string()).collect()));
+                if prog == "zbarimg" {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "WIFI:T:WPA;S:RumahKita;P:sandi1234;H:true;;\n".into(),
+                        stderr: String::new(),
+                    })
+                } else if prog == "id" {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "asyraf\n".into(),
+                        stderr: String::new(),
+                    })
+                } else if prog == "nmcli" {
+                    Ok(ProcessOutput {
+                        status_code: Some(0),
+                        stdout: "Device 'wlan0' successfully activated.\n".into(),
+                        stderr: String::new(),
+                    })
+                } else {
+                    panic!("unexpected program: {prog}");
+                }
+            }),
+        },
+        OsFileSystem,
+    );
+    let out = mgr.wifi_qr(Some("/tmp/test-wifi.png")).unwrap();
+    assert!(out.contains("WIFI_QR_SSID=RumahKita"));
+    assert!(out.contains("WIFI_QR_CONNECT=PASS"));
+    let calls = recorded.lock().unwrap();
+    assert!(calls.iter().any(|(p, a)| {
+        p == "nmcli"
+            && a == &[
+                "device",
+                "wifi",
+                "connect",
+                "RumahKita",
+                "password",
+                "sandi1234",
+                "hidden",
+                "yes",
+            ]
+    }));
+}
+
+#[test]
+fn jadwal_sholat_kemenag_schedule_timers_and_helpme_contract() {
+    use blueprint_domain::helpme::render_guides;
+    use blueprint_domain::sholat::{
+        find_due_prayer, find_next_prayer, normalize_hhmm, normalize_ip_city_candidates,
+        parse_jadwal_args, render_today_schedule, select_best_kabkota,
+        title_case_kemenag_location, CivilDate, PrayerDay, PrayerSlot, SholatAction, SholatStore,
+        SHOLAT_WINDOW_DAYS,
+    };
+    use std::collections::BTreeMap;
+    use std::fs;
+    use std::path::Path;
+
+    // 1. CLI parsing for `jadwal sholat` and subcommands.
+    assert_eq!(
+        parse_jadwal_args(&["sholat".into()]).unwrap(),
+        SholatAction::Show
+    );
+    assert_eq!(
+        parse_jadwal_args(&["sholat".into(), "sync".into()]).unwrap(),
+        SholatAction::Sync
+    );
+    assert_eq!(
+        parse_jadwal_args(&["sholat".into(), "kota".into(), "Kota".into(), "Bandung".into()])
+            .unwrap(),
+        SholatAction::SetCity("Kota Bandung".into())
+    );
+    assert_eq!(
+        parse_jadwal_args(&["sholat".into(), "kota".into(), "auto".into()]).unwrap(),
+        SholatAction::SetCityAuto
+    );
+    assert_eq!(
+        parse_jadwal_args(&["sholat".into(), "notify".into()]).unwrap(),
+        SholatAction::Notify
+    );
+    assert_eq!(
+        parse_jadwal_args(&["sholat".into(), "on-wifi-up".into()]).unwrap(),
+        SholatAction::OnWifiUp
+    );
+    assert!(parse_jadwal_args(&["lain".into()]).is_err());
+
+    // 2. Calendar math (including leap year & year rollover) and 30-day window retention.
+    let dec31 = CivilDate::new(2026, 12, 31).unwrap();
+    assert_eq!(dec31.add_days(1), CivilDate::new(2027, 1, 1).unwrap());
+    assert_eq!(dec31.next_month(), (2027, 1));
+    let feb28_leap = CivilDate::new(2028, 2, 28).unwrap();
+    assert_eq!(feb28_leap.add_days(1), CivilDate::new(2028, 2, 29).unwrap());
+    assert_eq!(normalize_hhmm("04:14 WIB").as_deref(), Some("04.14"));
+    assert_eq!(title_case_kemenag_location("KOTA BANDUNG"), "Kota Bandung");
+    assert_eq!(title_case_kemenag_location("KAB. CILACAP"), "Kab. Cilacap");
+
+    // 3. IP city normalization and Kemenag kab/kota disambiguation.
+    let cands = normalize_ip_city_candidates("South Jakarta", "DKI Jakarta");
+    assert_eq!(cands.first().map(String::as_str), Some("Jakarta"));
+    let bandung_list = vec![
+        ("1".into(), "KAB. BANDUNG".into()),
+        ("2".into(), "KAB. BANDUNG BARAT".into()),
+        ("3".into(), "KOTA BANDUNG".into()),
+    ];
+    assert_eq!(
+        select_best_kabkota("Bandung", &bandung_list).unwrap().0,
+        "3"
+    );
+    assert_eq!(
+        select_best_kabkota("Kab Bandung", &bandung_list).unwrap().0,
+        "1"
+    );
+
+    // 4. 30-day retention, plain rendering, chained next prayer, and suspend-safe due check.
+    let day1 = PrayerDay {
+        subuh: "04.14".into(),
+        terbit: "05.30".into(),
+        zuhur: "11.56".into(),
+        ashar: "15.22".into(),
+        maghrib: "18.16".into(),
+        isya: "19.27".into(),
+    };
+    let day2 = PrayerDay {
+        subuh: "04.15".into(),
+        terbit: "05.30".into(),
+        zuhur: "11.57".into(),
+        ashar: "15.23".into(),
+        maghrib: "18.16".into(),
+        isya: "19.28".into(),
+    };
+    let today = CivilDate::new(2027, 1, 1).unwrap();
+    let mut days = BTreeMap::new();
+    days.insert("2026-12-31".into(), day1.clone());
+    days.insert("2027-01-01".into(), day1.clone());
+    days.insert("2027-01-02".into(), day2);
+    days.insert("2027-02-15".into(), day1.clone());
+
+    let mut store = SholatStore {
+        source: "kemenag-myquran-v3".into(),
+        city_mode: "auto".into(),
+        city_query: "Bandung".into(),
+        city_id: "fc221309746013ac554571fbd180e1c8".into(),
+        city_name: "Kota Bandung".into(),
+        province: "Jawa Barat".into(),
+        wifi_ssid: "Rumah".into(),
+        synced_date: "2027-01-01".into(),
+        days,
+    };
+    store.retain_window(today, SHOLAT_WINDOW_DAYS);
+    assert!(!store.days.contains_key("2026-12-31"));
+    assert!(store.days.contains_key("2027-01-01"));
+    assert!(store.days.contains_key("2027-01-02"));
+    assert!(!store.days.contains_key("2027-02-15"));
+
+    let rendered = render_today_schedule(&store.city_name, today, &day1);
+    assert_eq!(
+        rendered,
+        "Kota Bandung • 01/01/2027\n\
+         subuh   04.14\n\
+         terbit  05.30\n\
+         zuhur   11.56\n\
+         ashar   15.22\n\
+         maghrib 18.16\n\
+         isya    19.27\n"
+    );
+
+    // Next prayer during the day and rolling over after Isya to tomorrow's Subuh.
+    let next_noon = find_next_prayer(&store, today, 11, 56, true).unwrap();
+    assert_eq!(next_noon.slot, PrayerSlot::Ashar);
+    assert_eq!(next_noon.on_calendar(), "2027-01-01 15:22:00");
+
+    let next_after_isya = find_next_prayer(&store, today, 19, 27, true).unwrap();
+    assert_eq!(next_after_isya.slot, PrayerSlot::Subuh);
+    assert_eq!(next_after_isya.on_calendar(), "2027-01-02 04:15:00");
+
+    // Due check fires on time (0..5m) and suppresses stale alerts hours after suspend.
+    let due_ok = find_due_prayer(&store, today, 11, 58, 5).unwrap();
+    assert_eq!(due_ok.slot, PrayerSlot::Zuhur);
+    assert!(find_due_prayer(&store, today, 14, 0, 5).is_none());
+
+    // 5. `helpme` lists `jadwal sholat` plainly without extra description, and systemd/NM contracts exist.
+    let guides = render_guides();
+    assert!(guides.contains("jadwal sholat"));
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dispatcher = fs::read_to_string(
+        root.join("desired/host/zenbook/etc/NetworkManager/dispatcher.d/80-blueprint-wifi-smart"),
+    )
+    .unwrap();
+    assert!(dispatcher.contains("blueprint-sholat-wifi.service"));
+    let sync_timer = fs::read_to_string(
+        root.join("desired/host/zenbook/systemd/user/blueprint-sholat-sync.timer"),
+    )
+    .unwrap();
+    assert!(sync_timer.contains("OnCalendar=daily"));
+    assert!(sync_timer.contains("Persistent=true"));
 }
