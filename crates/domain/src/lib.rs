@@ -14,6 +14,7 @@ pub mod media;
 pub mod network;
 pub mod power;
 pub mod security;
+pub mod sholat;
 pub mod sync;
 
 pub use error::{DomainError, DomainResult};
