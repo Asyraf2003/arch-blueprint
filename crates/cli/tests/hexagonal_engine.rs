@@ -797,7 +797,7 @@ fn dllib_null_checks_missing_symbols_and_command_runner_enforces_timeout() {
 #[test]
 fn mypc_sync_asymmetric_policy_parsers_and_snapshot_roundtrip_have_parity() {
     use blueprint_adapters::native::mypc_sync::{
-        load_snapshot, local_path, save_snapshot, watch_paths,
+        load_snapshot, local_path, parse_bulk_remote_lsjson, save_snapshot, watch_paths,
     };
     use blueprint_domain::sync::{
         canonical_bisync_path, codex_generated, conflict_name, format_utc_stamp_from_unix,
@@ -857,9 +857,37 @@ fn mypc_sync_asymmetric_policy_parsers_and_snapshot_roundtrip_have_parity() {
         plan.conflicts_drive_loser,
         vec![("conf.md".into(), "conf.conflict1.md".into())]
     );
+    assert!(plan.has_mutations());
     assert!(plan.new_deleted.contains_key("del_pc.txt"));
     assert!(plan.new_deleted.contains_key("tomb_same.txt"));
     assert!(!plan.new_deleted.contains_key("tomb_updated.txt"));
+
+    // Clean no-op sync must report has_mutations() == false (avoids duplicate remote rescan)
+    let noop_plan = plan_mypc_actions(&prev_l, &prev_d, &prev_l, &prev_d, &prev_del);
+    assert!(!noop_plan.has_mutations());
+
+    // Single-root bulk rclone lsjson partitioning preserves markers & child exclusions
+    let bulk_json = r#"[
+        {"Path":"media/.mypc-access","Size":0,"ModTime":"2026-12-05T07:00:00Z","IsDir":false},
+        {"Path":"media/photo.jpg","Size":512,"ModTime":"2026-12-05T07:00:00Z","IsDir":false},
+        {"Path":"media/music/nested.mp3","Size":99,"ModTime":"2026-12-05T07:00:00Z","IsDir":false},
+        {"Path":"documents/.mypc-access","Size":0,"ModTime":"2026-12-05T07:00:00Z","IsDir":false},
+        {"Path":"documents/Codex/a/b/work/tmp.txt","Size":10,"ModTime":"2026-12-05T07:00:00Z","IsDir":false},
+        {"Path":"documents/note.md","Size":42,"ModTime":"2026-12-05T07:00:00Z","IsDir":false},
+        {"Path":"other/ignored.txt","Size":1,"ModTime":"2026-12-05T07:00:00Z","IsDir":false}
+    ]"#;
+    let excluded_map = BTreeMap::from([
+        ("media".to_string(), vec!["music".to_string()]),
+        ("documents".to_string(), vec!["templates".to_string()]),
+    ]);
+    let partitioned =
+        parse_bulk_remote_lsjson(bulk_json, &["media", "documents"], &excluded_map).unwrap();
+    assert!(partitioned["media"].1);
+    assert!(partitioned["media"].0.contains_key("photo.jpg"));
+    assert!(!partitioned["media"].0.contains_key("music/nested.mp3"));
+    assert!(partitioned["documents"].1);
+    assert!(partitioned["documents"].0.contains_key("note.md"));
+    assert!(!partitioned["documents"].0.contains_key("Codex/a/b/work/tmp.txt"));
 
     // Codex exclusion, conflict numbering, canonical path, RFC3339, INI, bisync listing
     assert!(codex_generated("documents", "Codex/a/b/work/file.txt"));
@@ -2671,6 +2699,7 @@ fn startx_lifecycle_unit_contracts_decouple_boot_and_tty() {
     )
     .unwrap();
     assert!(!drive_timer.contains("WantedBy=timers.target"));
+    assert!(drive_timer.contains("OnUnitInactiveSec=15min"));
 
     let sys_enabled = std::fs::read_to_string(
         repo.join("desired/host/zenbook/maintenance/system-enabled-units.json"),
