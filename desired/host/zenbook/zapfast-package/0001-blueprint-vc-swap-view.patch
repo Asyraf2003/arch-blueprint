@@ -1,11 +1,11 @@
 diff --git a/src/ui/call.rs b/src/ui/call.rs
-index 1dee06d..37af7c3 100644
+index 520a274..eacf8dd 100644
 --- a/src/ui/call.rs
 +++ b/src/ui/call.rs
-@@ -55,8 +55,12 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
-         .fixed_pos(screen.min)
+@@ -56,8 +56,12 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
+         .fixed_pos(window.min)
          .show(ctx, |ui| {
-             ui.set_min_size(screen.size());
+             ui.set_min_size(window.size());
 -            // A peer's picture is letterboxed in black, as any video is.
 -            let backdrop = if call.video && call.remote_video && app.call_remote_frame.is_some() {
 +            // A peer's picture (or swapped self camera) is letterboxed in black.
@@ -17,13 +17,13 @@ index 1dee06d..37af7c3 100644
                  Color32::BLACK
              } else {
                  palette.window
-@@ -159,6 +163,26 @@ pub fn strip(app: &mut App, ui: &mut egui::Ui) {
+@@ -248,6 +252,26 @@ pub fn strip(app: &mut App, ui: &mut egui::Ui) {
          });
  }
  
 +/// Tracks whether the user swapped main vs corner video in a 1:1 video call.
 +fn call_swap_id() -> egui::Id {
-+    egui::Id::new(SURFACE).with("blueprint-swap-view")
++    egui::Id::unique(SURFACE).with("blueprint-swap-view")
 +}
 +
 +fn call_view_swapped(ctx: &egui::Context, call: &CallUpdate) -> bool {
@@ -44,7 +44,7 @@ index 1dee06d..37af7c3 100644
  /// A call that is up, coming up, or just over.
  fn live(
      ui: &mut egui::Ui,
-@@ -171,12 +195,33 @@ fn live(
+@@ -260,12 +284,33 @@ fn live(
  ) {
      let locale = app.locale;
      let screen = area.expand(PADDING);
@@ -81,7 +81,7 @@ index 1dee06d..37af7c3 100644
          let at = fit_inside(screen, image_size(image));
          let texture = call_texture(
              ui,
-@@ -185,10 +230,38 @@ fn live(
+@@ -274,10 +319,38 @@ fn live(
              image,
          );
          egui::Image::new((texture, at.size())).paint_at(ui, at);
@@ -123,7 +123,7 @@ index 1dee06d..37af7c3 100644
          ui.vertical_centered(|ui| {
              ui.add_space(area.height() * 0.16);
              let size = (area.height() * 0.26).clamp(96.0, 168.0);
-@@ -271,7 +344,7 @@ fn live(
+@@ -364,7 +437,7 @@ fn live(
          });
      }
  
@@ -132,7 +132,7 @@ index 1dee06d..37af7c3 100644
  
      bottom_row(ui, area, CONTROL, |ui| controls(ui, app, call, palette));
  }
-@@ -284,6 +357,7 @@ fn corner_buttons(
+@@ -377,6 +450,7 @@ fn corner_buttons(
      call: &CallUpdate,
      area: Rect,
      over_picture: bool,
@@ -140,7 +140,7 @@ index 1dee06d..37af7c3 100644
  ) {
      let locale = app.locale;
      let palette = app.palette;
-@@ -318,35 +392,88 @@ fn corner_buttons(
+@@ -418,35 +492,88 @@ fn corner_buttons(
                  if theme::icon_button(ui, icon, 18.0, corner_tint, corner_hover, &tip).clicked() {
                      app.actions.push(Action::ToggleCallFullscreen);
                  }
@@ -190,7 +190,7 @@ index 1dee06d..37af7c3 100644
 +        let resp = ui
 +            .interact(
 +                at,
-+                egui::Id::new(SURFACE).with("blueprint-pip-swap"),
++                egui::Id::unique(SURFACE).with("blueprint-pip-swap"),
 +                egui::Sense::click(),
 +            )
 +            .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -244,7 +244,7 @@ index 1dee06d..37af7c3 100644
          );
      }
  }
-@@ -956,7 +1083,7 @@ fn group_live(
+@@ -1166,7 +1293,7 @@ fn group_live(
              );
          });
      });
