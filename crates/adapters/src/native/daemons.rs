@@ -1251,6 +1251,8 @@ pub fn run_mypc_watch() -> DomainResult<i32> {
         "--monitor",
         "--recursive",
         "--quiet",
+        "--exclude",
+        r"/documents/ai-history(/|$)",
         "--format",
         "%e",
         "--event",
@@ -1275,7 +1277,6 @@ pub fn run_mypc_watch() -> DomainResult<i32> {
         if last_trigger.elapsed() < Duration::from_secs(5) {
             continue;
         }
-        last_trigger = Instant::now();
         loop {
             let st = Command::new("systemctl")
                 .args([
@@ -1298,6 +1299,7 @@ pub fn run_mypc_watch() -> DomainResult<i32> {
         let _ = Command::new("systemctl")
             .args(["--user", "--no-block", "start", "drive-sync.service"])
             .status();
+        last_trigger = Instant::now();
     }
     let _ = child.wait();
     Ok(0)

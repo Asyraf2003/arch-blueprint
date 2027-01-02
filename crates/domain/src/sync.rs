@@ -220,6 +220,19 @@ pub struct SyncPlan {
     pub new_deleted: BTreeMap<String, SyncEntry>,
 }
 
+impl SyncPlan {
+    /// Returns `true` when at least one local or remote file operation is scheduled.
+    pub fn has_mutations(&self) -> bool {
+        !self.uploads.is_empty()
+            || !self.downloads.is_empty()
+            || !self.local_deletes.is_empty()
+            || !self.archive_drive.is_empty()
+            || !self.archive_local.is_empty()
+            || !self.conflicts_local_loser.is_empty()
+            || !self.conflicts_drive_loser.is_empty()
+    }
+}
+
 pub fn same_sync_entry(a: Option<&SyncEntry>, b: Option<&SyncEntry>) -> bool {
     match (a, b) {
         (Some(x), Some(y)) => {
@@ -706,7 +719,7 @@ pub fn should_stage_file(src: SyncEntry, dst: Option<SyncEntry>) -> bool {
 }
 
 /// Returns `true` when a SQLite database snapshot should be refreshed into staging.
-/// Enforces cooldown so 1-minute `drive-sync.timer` ticks do not churn DB uploads during active chats.
+/// Enforces cooldown so periodic `drive-sync.timer` ticks do not churn DB uploads during active chats.
 pub fn should_stage_sqlite(
     src_mtime: f64,
     dst_mtime: Option<f64>,
