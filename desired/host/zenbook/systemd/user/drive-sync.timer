@@ -4,6 +4,6 @@ Wants=drive-sync-watch.service
 
 [Timer]
 OnActiveSec=5s
-OnUnitInactiveSec=1min
-AccuracySec=5s
+OnUnitInactiveSec=15min
+AccuracySec=30s
 Unit=drive-sync.service
