@@ -797,23 +797,70 @@ fn dllib_null_checks_missing_symbols_and_command_runner_enforces_timeout() {
 #[test]
 fn mypc_sync_asymmetric_policy_parsers_and_snapshot_roundtrip_have_parity() {
     use blueprint_adapters::native::mypc_sync::{
-        load_snapshot, local_path, parse_bulk_remote_lsjson, save_snapshot, watch_paths,
+        load_snapshot, local_path, parse_bulk_remote_lsjson, parse_google_oauth_client_json,
+        save_snapshot, watch_paths,
     };
     use blueprint_domain::sync::{
         canonical_bisync_path, codex_generated, conflict_name, format_utc_stamp_from_unix,
         parse_bisync_listing, parse_mypc_args, parse_rclone_ini_section, parse_rclone_rfc3339,
-        plan_mypc_actions, MypcAction, SyncEntry, MYPC_ROOT_ID,
+        plan_mypc_actions, upsert_rclone_mypc_oauth_ini, validate_oauth_client_pair, MypcAction,
+        SyncEntry, MYPC_ROOT_ID,
     };
     use std::collections::{BTreeMap, BTreeSet};
 
     // CLI arg parsing parity
     assert_eq!(parse_mypc_args(&["run".into()]).unwrap(), MypcAction::Run);
     assert_eq!(
+        parse_mypc_args(&["connect".into()]).unwrap(),
+        MypcAction::Connect {
+            credentials_json: None
+        }
+    );
+    assert_eq!(
+        parse_mypc_args(&["connect".into(), "/tmp/client_secret.json".into()]).unwrap(),
+        MypcAction::Connect {
+            credentials_json: Some("/tmp/client_secret.json".into())
+        }
+    );
+    assert_eq!(
         parse_mypc_args(&["recover".into(), "documents".into()]).unwrap(),
         MypcAction::Recover("documents".into())
     );
     assert!(parse_mypc_args(&["recover".into()]).is_err());
     assert!(parse_mypc_args(&["run".into(), "documents".into()]).is_err());
+
+    // Personal Google OAuth client_id/client_secret validation, JSON parsing, and INI upsert
+    assert_eq!(validate_oauth_client_pair(None, None).unwrap(), None);
+    assert!(validate_oauth_client_pair(Some("id-only"), None).is_err());
+    assert!(validate_oauth_client_pair(Some("bad id"), Some("sec")).is_err());
+    let (gid, gsec) = parse_google_oauth_client_json(
+        r#"{"installed":{"client_id":"123.apps.googleusercontent.com","client_secret":"GOCSPX-abc"}}"#,
+    )
+    .unwrap();
+    assert_eq!(gid, "123.apps.googleusercontent.com");
+    assert_eq!(gsec, "GOCSPX-abc");
+
+    let existing_conf = format!(
+        "[OTHER]\ntype = s3\n\n[MYPC]\ntype = drive\nscope = drive\nroot_folder_id = {MYPC_ROOT_ID}\ntoken = {{\"old\":1}}\n"
+    );
+    let updated_conf = upsert_rclone_mypc_oauth_ini(&existing_conf, &gid, &gsec, true);
+    let other_sec = parse_rclone_ini_section(&updated_conf, "OTHER").unwrap().unwrap();
+    assert_eq!(other_sec.get("type").map(String::as_str), Some("s3"));
+    let mypc_sec = parse_rclone_ini_section(&updated_conf, "MYPC").unwrap().unwrap();
+    assert_eq!(mypc_sec.get("client_id").map(String::as_str), Some(gid.as_str()));
+    assert_eq!(
+        mypc_sec.get("client_secret").map(String::as_str),
+        Some(gsec.as_str())
+    );
+    assert!(!mypc_sec.contains_key("token"));
+
+    let fresh_conf = upsert_rclone_mypc_oauth_ini("", &gid, &gsec, true);
+    let fresh_sec = parse_rclone_ini_section(&fresh_conf, "MYPC").unwrap().unwrap();
+    assert_eq!(
+        fresh_sec.get("root_folder_id").map(String::as_str),
+        Some(MYPC_ROOT_ID)
+    );
+    assert_eq!(fresh_sec.get("client_id").map(String::as_str), Some(gid.as_str()));
 
     // Asymmetric 5-rule sync planner
     let e = |size, mtime| SyncEntry { size, mtime };

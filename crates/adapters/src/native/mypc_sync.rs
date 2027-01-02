@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -13,9 +13,10 @@ use blueprint_domain::sync::{
     canonical_bisync_path, codex_generated, escape_json_string, format_utc_stamp_from_unix,
     is_excluded_rel, is_safe_ai_history_rel, mypc_local_relative, parse_bisync_listing,
     parse_mypc_args, parse_rclone_ini_section, parse_rclone_rfc3339, plan_mypc_actions,
-    should_restore_file, should_stage_file, should_stage_sqlite, MypcAction, SyncEntry,
-    AI_HISTORY_README, AI_HISTORY_SPECS, AI_HISTORY_SQLITE_COOLDOWN_SECS, AI_HISTORY_SUBDIR,
-    MYPC_FOLDERS, MYPC_HELP, MYPC_MARKER, MYPC_ROOT_ID, MYPC_SNAPSHOT_VERSION,
+    should_restore_file, should_stage_file, should_stage_sqlite, upsert_rclone_mypc_oauth_ini,
+    validate_oauth_client_pair, MypcAction, SyncEntry, AI_HISTORY_README, AI_HISTORY_SPECS,
+    AI_HISTORY_SQLITE_COOLDOWN_SECS, AI_HISTORY_SUBDIR, MYPC_FOLDERS, MYPC_HELP, MYPC_MARKER,
+    MYPC_ROOT_ID, MYPC_SNAPSHOT_VERSION,
 };
 use blueprint_domain::{DomainError, DomainResult};
 
@@ -99,6 +100,118 @@ fn private_dir(path: &Path) -> DomainResult<()> {
         .map_err(|e| DomainError::Io(format!("create_dir {}: {e}", path.display())))?;
     fs::set_permissions(path, fs::Permissions::from_mode(0o700))
         .map_err(|e| DomainError::Io(format!("chmod 700 {}: {e}", path.display())))?;
+    Ok(())
+}
+
+fn has_personal_oauth_client(config: &Path) -> bool {
+    let Ok(text) = fs::read_to_string(config) else {
+        return false;
+    };
+    let Ok(Some(sec)) = parse_rclone_ini_section(&text, "MYPC") else {
+        return false;
+    };
+    let has_id = sec.get("client_id").is_some_and(|v| !v.trim().is_empty());
+    let has_secret = sec
+        .get("client_secret")
+        .is_some_and(|v| !v.trim().is_empty());
+    has_id && has_secret
+}
+
+/// Parses Google Cloud Console OAuth Desktop/Web client JSON (`client_secret_*.json`)
+/// into `(client_id, client_secret)`.
+pub fn parse_google_oauth_client_json(text: &str) -> DomainResult<(String, String)> {
+    let val = JsonParser::parse(text.trim()).ok_or_else(|| {
+        DomainError::InvalidArgument("File OAuth JSON tidak valid.".into())
+    })?;
+    let root = val.as_obj().ok_or_else(|| {
+        DomainError::InvalidArgument("File OAuth JSON harus berupa objek JSON.".into())
+    })?;
+    let target = root
+        .get("installed")
+        .and_then(JsonVal::as_obj)
+        .or_else(|| root.get("web").and_then(JsonVal::as_obj))
+        .unwrap_or(root);
+    let client_id = target.get("client_id").and_then(JsonVal::as_str);
+    let client_secret = target.get("client_secret").and_then(JsonVal::as_str);
+    validate_oauth_client_pair(client_id, client_secret)?.ok_or_else(|| {
+        DomainError::InvalidArgument(
+            "File OAuth JSON tidak memiliki field `client_id` dan `client_secret`.".into(),
+        )
+    })
+}
+
+fn load_oauth_client_from_file(path: &Path) -> DomainResult<(String, String)> {
+    let meta = fs::symlink_metadata(path).map_err(|_| {
+        DomainError::NotFound(format!("File OAuth JSON tidak ditemukan: {}", path.display()))
+    })?;
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return Err(DomainError::Unsupported(format!(
+            "File OAuth JSON harus berupa file biasa (bukan symlink): {}",
+            path.display()
+        )));
+    }
+    let text = fs::read_to_string(path)
+        .map_err(|e| DomainError::Io(format!("read {}: {e}", path.display())))?;
+    parse_google_oauth_client_json(&text)
+}
+
+fn prompt_oauth_client_interactive() -> DomainResult<Option<(String, String)>> {
+    if !io::stdin().is_terminal() {
+        return Ok(None);
+    }
+    let mut stderr = io::stderr();
+    let _ = writeln!(
+        stderr,
+        "OAuth Google Drive pribadi (disarankan; tekan Enter kosong untuk lewati):"
+    );
+    let _ = write!(stderr, "client_id (atau path client_secret_*.json): ");
+    let _ = stderr.flush();
+    let mut first = String::new();
+    io::stdin()
+        .read_line(&mut first)
+        .map_err(|e| DomainError::Io(format!("baca input client_id: {e}")))?;
+    let first = first.trim();
+    if first.is_empty() {
+        return Ok(None);
+    }
+    let maybe_path = Path::new(first);
+    if first.ends_with(".json") && maybe_path.exists() {
+        return load_oauth_client_from_file(maybe_path).map(Some);
+    }
+    let _ = write!(stderr, "client_secret: ");
+    let _ = stderr.flush();
+    let mut secret = String::new();
+    io::stdin()
+        .read_line(&mut secret)
+        .map_err(|e| DomainError::Io(format!("baca input client_secret: {e}")))?;
+    validate_oauth_client_pair(Some(first), Some(secret.trim()))
+}
+
+fn write_private_rclone_conf(config: &Path, content: &str) -> DomainResult<()> {
+    let parent = config
+        .parent()
+        .ok_or_else(|| DomainError::Io("invalid rclone.conf path".into()))?;
+    private_dir(parent)?;
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp = parent.join(format!(".rclone.conf.tmp.{}.{nanos}", std::process::id()));
+    let write_res = (|| -> io::Result<()> {
+        let mut f = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)?;
+        fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600))?;
+        f.write_all(content.as_bytes())?;
+        f.sync_all()?;
+        fs::rename(&tmp, config)?;
+        Ok(())
+    })();
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&tmp);
+        return Err(DomainError::Io(format!("write rclone.conf: {err}")));
+    }
     Ok(())
 }
 
@@ -1699,7 +1812,7 @@ pub fn run_mypc_sync(args: &[String]) -> DomainResult<String> {
     })?;
 
     match action {
-        MypcAction::Connect => {
+        MypcAction::Connect { credentials_json } => {
             if let Some(parent) = config.parent() {
                 private_dir(parent)?;
             }
@@ -1708,31 +1821,71 @@ pub fn run_mypc_sync(args: &[String]) -> DomainResult<String> {
                     "symlink config rclone ditolak".into(),
                 ));
             }
-            let reconnect = if config.exists() {
-                let text = fs::read_to_string(&config).map_err(|_| {
+            let existing_text = if config.exists() {
+                fs::read_to_string(&config).map_err(|_| {
                     DomainError::Unsupported(
                         "Format config rclone tidak terbaca; tidak ditimpa.".into(),
                     )
-                })?;
-                if let Some(sec) = parse_rclone_ini_section(&text, "MYPC")? {
-                    let is_drive = sec.get("type").map(String::as_str) == Some("drive");
-                    let right_root =
-                        sec.get("root_folder_id").map(String::as_str) == Some(MYPC_ROOT_ID);
-                    if !is_drive || !right_root {
-                        return Err(DomainError::Unsupported(
-                            "Nama remote MYPC sudah dipakai konfigurasi lain; tidak ditimpa."
-                                .into(),
-                        ));
-                    }
-                    true
-                } else {
-                    false
+                })?
+            } else {
+                String::new()
+            };
+            let existing_sec = if existing_text.is_empty() {
+                None
+            } else {
+                parse_rclone_ini_section(&existing_text, "MYPC")?
+            };
+            let reconnect = if let Some(sec) = &existing_sec {
+                let is_drive = sec.get("type").map(String::as_str) == Some("drive");
+                let right_root =
+                    sec.get("root_folder_id").map(String::as_str) == Some(MYPC_ROOT_ID);
+                if !is_drive || !right_root {
+                    return Err(DomainError::Unsupported(
+                        "Nama remote MYPC sudah dipakai konfigurasi lain; tidak ditimpa.".into(),
+                    ));
                 }
+                true
             } else {
                 false
             };
 
-            if reconnect {
+            let env_id = env::var("MYPC_CLIENT_ID").ok();
+            let env_secret = env::var("MYPC_CLIENT_SECRET").ok();
+            let existing_id = existing_sec
+                .as_ref()
+                .and_then(|s| s.get("client_id"))
+                .map(String::as_str)
+                .filter(|s| !s.trim().is_empty());
+            let existing_secret = existing_sec
+                .as_ref()
+                .and_then(|s| s.get("client_secret"))
+                .map(String::as_str)
+                .filter(|s| !s.trim().is_empty());
+
+            let requested_oauth = if let Some(path_str) = credentials_json {
+                Some(load_oauth_client_from_file(Path::new(&path_str))?)
+            } else if let Some(pair) =
+                validate_oauth_client_pair(env_id.as_deref(), env_secret.as_deref())?
+            {
+                Some(pair)
+            } else if existing_id.is_some() && existing_secret.is_some() {
+                None
+            } else {
+                prompt_oauth_client_interactive()?
+            };
+
+            if let Some((client_id, client_secret)) = requested_oauth {
+                let client_changed = existing_id != Some(client_id.as_str())
+                    || existing_secret != Some(client_secret.as_str());
+                let updated = upsert_rclone_mypc_oauth_ini(
+                    &existing_text,
+                    &client_id,
+                    &client_secret,
+                    client_changed,
+                );
+                write_private_rclone_conf(&config, &updated)?;
+                run_rclone_inherit(&config, &["config".into(), "reconnect".into(), "MYPC:".into()])?;
+            } else if reconnect {
                 run_rclone_inherit(&config, &["config".into(), "reconnect".into(), "MYPC:".into()])?;
             } else {
                 run_rclone_inherit(
@@ -1753,13 +1906,26 @@ pub fn run_mypc_sync(args: &[String]) -> DomainResult<String> {
             fs::set_permissions(&config, fs::Permissions::from_mode(0o600))
                 .map_err(|e| DomainError::Io(format!("chmod 600 rclone.conf: {e}")))?;
             remote_ready(&config)?;
-            Ok("MYPC_OAUTH=PASS\n".into())
+            let oauth_label = if has_personal_oauth_client(&config) {
+                "PERSONAL_CLIENT"
+            } else {
+                "SHARED_DEFAULT"
+            };
+            Ok(format!("MYPC_OAUTH=PASS ({oauth_label})\n"))
         }
         MypcAction::Status => {
             let mut out = format!(
                 "MYPC_ROOT=https://drive.google.com/drive/folders/{MYPC_ROOT_ID}\n"
             );
             remote_ready(&config)?;
+            out.push_str(&format!(
+                "oauth_client={}\n",
+                if has_personal_oauth_client(&config) {
+                    "PERSONAL"
+                } else {
+                    "SHARED_DEFAULT (buat client_id pribadi sebelum 1 Apr 2027)"
+                }
+            ));
             for &name in MYPC_FOLDERS {
                 let init_ok = state.join(name).join("initialized.json").is_file();
                 out.push_str(&format!(
