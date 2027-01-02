@@ -1,8 +1,13 @@
-# Tujuan terbuka
+# Tujuan terbuka (khusus verifikasi perangkat keras fisik)
 
-- Buktikan rekonstruksi dari instalasi Arch baru di VM terisolasi dengan konfigurasi Git dan input pemulihan yang dipisahkan.
-- Verifikasi sesi tamu di panel fisik, gestur, dan siklus Tailscale saat desktop dibuka dan ditutup setelah boot.
-- Reproduksi kendala Alt+Tab pada keyboard fisik sebelum mengubah pemetaan tombol.
+- Verifikasi sesi tamu pada panel/touchpad fisik dan gestur (siklus *on-demand* `tailscaled.service` & sesi headless `labwc` tamu sudah lulus pada uji VM bersih `#546`).
+- Reproduksi kendala `Alt+Tab` pada keyboard fisik sebelum mengubah pemetaan tombol.
+
+## Rekonstruksi bersih (VM terisolasi)
+
+- 2 Januari 2027. **LULUS (`VM_CLEAN_RECONSTRUCTION_PROOF=PASS`, `#546`):** membuktikan rekonstruksi penuh baseline Personal Arch v2 dari instalasi Arch bersih (`pacstrap` kernel `7.3.11-arch1-2`) di VM regular-file terisolasi (`16 GiB`, QEMU/KVM + `OVMF_CODE.secboot.4m.fd` + `swtpm` vTPM2, tanpa menyalin kunci/rahasia host dan tanpa menyentuh disk/boot fisik):
+  - **Storage, LUKS2, UEFI Secure Boot & vTPM2 (3-boot):** GPT ESP `FRANKENBOOT` (`vfat`, `fmask=0077,dmask=0077`) + LUKS2 `zenbook-root` (`ext4`, passphrase pemulihan terpisah di luar Git), kunci PCR (`systemd-measure sign`) & kunci `sbctl` baru, UKI langsung tertandatangani (`/boot/EFI/Linux/arch-linux.efi` & `/boot/EFI/BOOT/BOOTX64.EFI`). Boot #1 (Setup Mode + passphrase → `sbctl enroll-keys` `Vendor Keys: none`, firewall `inet arch_host` memblokir SSH inbound, `sshd` dinonaktifkan) → Boot #2 (**Secure Boot: Enabled**, deteksi `/dev/tpmrm0` `tpm_tis`, `systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7` ke slot 1) → Boot #3 (**Secure Boot: Enabled** + **auto-unlock LUKS2 vTPM2 tanpa password** hingga `zenbook login:`).
+  - **Kontrak baseline di Boot #3:** `/dev/mapper/zenbook-root` (`ext4`) & `/boot` (`vfat`, `0077`), `/dev/zram0` aktif (`zstd`), `table inet arch_host` aktif, `0` unit gagal, `tailscaled.service` `disabled` saat boot (+ uji *on-demand* `start`→`active` & `stop`→`inactive`), `sshd` `inactive`, operator `asyraf` (`uid=1000`, `wheel`, `sudo -n true`), materialisasi `bash_profile`/`bashrc`, build Rust `blueprint` dari clone Git bersih (`cargo build --release --bin blueprint`), `blueprint install` & `verify-cutover` (`77/77` tautan -> Rust blueprint, hanya tertaut `libc`/`libm`/`libgcc_s`), `blueprint banner --plain`, `blueprint helpme shortcuts`, pemulihan input terpisah `mypc-sync restore-ai` (`restored=1`, `warnings=0`), serta `guest` (`uid=1001`) `labwc -S` headless (`GUEST_HEADLESS_LABWC=PASS`). Seluruh berkas VM sementara, loop device, LUKS mapping, `qemu`, dan `swtpm` sudah dibersihkan total (0 sisa di host).
 
 ## Integrasi UI
 
