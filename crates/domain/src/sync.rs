@@ -44,9 +44,10 @@ pub const MYPC_MTIME_TOLERANCE: f64 = 2.0;
 pub const MYPC_SNAPSHOT_VERSION: i64 = 1;
 
 pub const MYPC_HELP: &str = "\
-mypc-sync {connect|init|run|dry-run|status|paths|watch-paths|stage-ai|restore-ai [--force]|recover <folder>}
+mypc-sync {connect [client_secret.json]|init|run|dry-run|status|paths|watch-paths|stage-ai|restore-ai [--force]|recover <folder>}
 Sinkronisasi 7 folder Google Drive MYPC (media, music, pictures, documents, videos, downloads, templates).
 Otomatis menyiapkan salinan riwayat AI (agy-cli, agy-desktop, codex, claude) ke ~/documents/ai-history tanpa kredensial/cache.
+OAuth pribadi: jalankan `mypc-sync connect <file-client_secret.json>`, set env MYPC_CLIENT_ID/MYPC_CLIENT_SECRET, atau tempel saat prompt.
 Kebijakan: baru di PC -> upload; baru di Drive -> download; hapus di PC -> tetap di Drive (0,5);
 hapus di Drive -> arsip ke ~/.history/mypc lalu hapus di PC (0,0); konflik -> simpan salinan .conflictN.\n";
 
@@ -123,7 +124,7 @@ pub const AI_HISTORY_SPECS: &[AiHistorySpec] = &[
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MypcAction {
     Help,
-    Connect,
+    Connect { credentials_json: Option<String> },
     Init,
     Run,
     DryRun,
@@ -163,6 +164,11 @@ pub fn parse_mypc_args(args: &[String]) -> DomainResult<MypcAction> {
         }
         return Ok(MypcAction::Recover(name.to_string()));
     }
+    if first == "connect" {
+        return Ok(MypcAction::Connect {
+            credentials_json: second.map(str::to_string),
+        });
+    }
     if first == "restore-ai" {
         return match second {
             None => Ok(MypcAction::RestoreAi { force: false }),
@@ -178,7 +184,6 @@ pub fn parse_mypc_args(args: &[String]) -> DomainResult<MypcAction> {
         )));
     }
     match first {
-        "connect" => Ok(MypcAction::Connect),
         "init" => Ok(MypcAction::Init),
         "run" => Ok(MypcAction::Run),
         "dry-run" => Ok(MypcAction::DryRun),
@@ -526,6 +531,121 @@ pub fn parse_rclone_ini_section(
         }
     }
     Ok(if found { Some(map) } else { None })
+}
+
+/// Validates an optional Google OAuth `(client_id, client_secret)` pair.
+pub fn validate_oauth_client_pair(
+    client_id: Option<&str>,
+    client_secret: Option<&str>,
+) -> DomainResult<Option<(String, String)>> {
+    let id = client_id.map(str::trim).filter(|s| !s.is_empty());
+    let secret = client_secret.map(str::trim).filter(|s| !s.is_empty());
+    match (id, secret) {
+        (None, None) => Ok(None),
+        (Some(_), None) | (None, Some(_)) => Err(DomainError::InvalidArgument(
+            "client_id dan client_secret harus diisi berpasangan (atau kosongkan keduanya).".into(),
+        )),
+        (Some(id), Some(secret)) => {
+            let valid = |v: &str| {
+                !v.chars()
+                    .any(|c| c.is_whitespace() || c.is_control() || c == '\0')
+            };
+            if !valid(id) || !valid(secret) {
+                return Err(DomainError::InvalidArgument(
+                    "client_id/client_secret tidak boleh mengandung spasi atau karakter kontrol."
+                        .into(),
+                ));
+            }
+            Ok(Some((id.to_string(), secret.to_string())))
+        }
+    }
+}
+
+/// Upserts personal `client_id` and `client_secret` into the `[MYPC]` section of `rclone.conf`
+/// while preserving every other section verbatim. When `clear_token` is true, drops any stale
+/// `token = ...` inside `[MYPC]` so `rclone config reconnect MYPC:` immediately mints a new token
+/// under the new OAuth client.
+pub fn upsert_rclone_mypc_oauth_ini(
+    existing: &str,
+    client_id: &str,
+    client_secret: &str,
+    clear_token: bool,
+) -> String {
+    let mut out_lines: Vec<String> = Vec::new();
+    let mut in_mypc = false;
+    let mut saw_mypc = false;
+    let mut wrote_id = false;
+    let mut wrote_secret = false;
+
+    let flush_missing = |out: &mut Vec<String>, wrote_id: &mut bool, wrote_secret: &mut bool| {
+        if !*wrote_id {
+            out.push(format!("client_id = {client_id}"));
+            *wrote_id = true;
+        }
+        if !*wrote_secret {
+            out.push(format!("client_secret = {client_secret}"));
+            *wrote_secret = true;
+        }
+    };
+
+    for raw in existing.lines() {
+        let trimmed = raw.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            if in_mypc {
+                flush_missing(&mut out_lines, &mut wrote_id, &mut wrote_secret);
+            }
+            let sec_name = trimmed[1..trimmed.len() - 1].trim();
+            in_mypc = sec_name == "MYPC";
+            if in_mypc {
+                saw_mypc = true;
+            }
+            out_lines.push(raw.to_string());
+            continue;
+        }
+        if in_mypc {
+            if let Some(eq) = trimmed.find('=') {
+                let key = trimmed[..eq].trim().to_ascii_lowercase();
+                if key == "client_id" {
+                    if !wrote_id {
+                        out_lines.push(format!("client_id = {client_id}"));
+                        wrote_id = true;
+                    }
+                    continue;
+                }
+                if key == "client_secret" {
+                    if !wrote_secret {
+                        out_lines.push(format!("client_secret = {client_secret}"));
+                        wrote_secret = true;
+                    }
+                    continue;
+                }
+                if clear_token && key == "token" {
+                    continue;
+                }
+            }
+        }
+        out_lines.push(raw.to_string());
+    }
+
+    if in_mypc {
+        flush_missing(&mut out_lines, &mut wrote_id, &mut wrote_secret);
+    } else if !saw_mypc {
+        if !out_lines.is_empty() && !out_lines.last().is_some_and(|l| l.trim().is_empty()) {
+            out_lines.push(String::new());
+        }
+        out_lines.push("[MYPC]".to_string());
+        out_lines.push("type = drive".to_string());
+        out_lines.push("scope = drive".to_string());
+        out_lines.push(format!("root_folder_id = {MYPC_ROOT_ID}"));
+        out_lines.push(format!("client_id = {client_id}"));
+        out_lines.push(format!("client_secret = {client_secret}"));
+    }
+
+    let mut result = out_lines.join("\n");
+    if !result.ends_with('\n') {
+        result.push('\n');
+    }
+    result
 }
 
 pub fn escape_json_string(s: &str) -> String {
