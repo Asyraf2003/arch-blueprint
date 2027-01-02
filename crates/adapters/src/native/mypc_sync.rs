@@ -295,6 +295,7 @@ fn scan_remote(
         "lsjson".into(),
         format!("MYPC:{name}"),
         "-R".into(),
+        "--fast-list".into(),
         "--files-only".into(),
         "--no-mimetype".into(),
         "--drive-skip-gdocs".into(),
@@ -346,6 +347,94 @@ fn scan_remote(
         files.insert(rel, SyncEntry { size, mtime });
     }
     Ok((files, has_marker))
+}
+
+/// Partitions a single root-level `rclone lsjson MYPC: -R --fast-list` output into
+/// per-folder `(EntryMap, has_marker)` maps using the exact same exclusion rules as `scan_remote`.
+pub fn parse_bulk_remote_lsjson(
+    stdout: &str,
+    folders: &[&str],
+    excluded_by_folder: &BTreeMap<String, Vec<String>>,
+) -> DomainResult<BTreeMap<String, (EntryMap, bool)>> {
+    let trimmed = stdout.trim();
+    let val = if trimmed.is_empty() {
+        JsonVal::Arr(Vec::new())
+    } else {
+        JsonParser::parse(trimmed)
+            .ok_or_else(|| DomainError::Io("MYPC: rclone lsjson tidak valid".into()))?
+    };
+    let rows = val
+        .as_arr()
+        .ok_or_else(|| DomainError::Io("MYPC: rclone lsjson bukan array".into()))?;
+    let mut out: BTreeMap<String, (EntryMap, bool)> = folders
+        .iter()
+        .map(|&name| (name.to_string(), (BTreeMap::new(), false)))
+        .collect();
+    for row in rows {
+        let Some(obj) = row.as_obj() else {
+            continue;
+        };
+        if obj.get("IsDir").and_then(JsonVal::as_bool) == Some(true) {
+            continue;
+        }
+        let full_path = obj
+            .get("Path")
+            .and_then(JsonVal::as_str)
+            .unwrap_or("")
+            .trim_start_matches('/');
+        let Some((top, rel)) = full_path.split_once('/') else {
+            continue;
+        };
+        if rel.is_empty() {
+            continue;
+        }
+        let Some((files, has_marker)) = out.get_mut(top) else {
+            continue;
+        };
+        if rel == MYPC_MARKER {
+            *has_marker = true;
+            continue;
+        }
+        let excluded = excluded_by_folder
+            .get(top)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        if is_excluded_rel(top, rel, excluded) {
+            continue;
+        }
+        let size = obj.get("Size").and_then(JsonVal::as_i64).unwrap_or(0);
+        let mod_str = obj
+            .get("ModTime")
+            .and_then(JsonVal::as_str)
+            .unwrap_or("1970-01-01T00:00:00Z");
+        let mtime = parse_rclone_rfc3339(mod_str).unwrap_or(0.0);
+        files.insert(rel.to_string(), SyncEntry { size, mtime });
+    }
+    Ok(out)
+}
+
+fn scan_remote_all(
+    config: &Path,
+    home: &Path,
+    folders: &[&str],
+) -> DomainResult<BTreeMap<String, (EntryMap, bool)>> {
+    let mut excluded_by_folder = BTreeMap::new();
+    for &name in folders {
+        excluded_by_folder.insert(name.to_string(), excluded_children(home, name)?);
+    }
+    let args = vec![
+        "lsjson".into(),
+        "MYPC:".into(),
+        "-R".into(),
+        "--fast-list".into(),
+        "--files-only".into(),
+        "--no-mimetype".into(),
+        "--drive-skip-gdocs".into(),
+        "--exclude".into(),
+        "/documents/Codex/*/*/work/".into(),
+    ];
+    let stdout = run_rclone_capture(config, &args)?;
+    parse_bulk_remote_lsjson(&stdout, folders, &excluded_by_folder)
 }
 
 pub type EntryMap = BTreeMap<String, SyncEntry>;
@@ -678,6 +767,7 @@ fn synchronize_pair(
     state: &Path,
     name: &str,
     opts: SyncOpts,
+    prefetched_remote: Option<(EntryMap, bool)>,
     out: &mut String,
 ) -> DomainResult<()> {
     let SyncOpts {
@@ -755,7 +845,10 @@ fn synchronize_pair(
     }
 
     let (local_files, has_local_marker) = scan_local(home, name)?;
-    let (remote_files, has_remote_marker) = scan_remote(config, home, name)?;
+    let (remote_files, has_remote_marker) = match prefetched_remote {
+        Some((files, true)) => (files, true),
+        _ => scan_remote(config, home, name)?,
+    };
 
     if !initial {
         if !has_local_marker {
@@ -776,6 +869,7 @@ fn synchronize_pair(
     } else {
         load_snapshot(&pair_state, name)?
     };
+    let had_snapshot = snap.is_some();
     let (prev_local, prev_drive, prev_deleted) = if initial {
         (BTreeMap::new(), BTreeMap::new(), BTreeMap::new())
     } else if let Some(s) = snap {
@@ -908,10 +1002,31 @@ fn synchronize_pair(
         prune_empty_parents(&local, rel, &excluded);
     }
 
-    // 7. Rescan final state and persist snapshot atomically.
-    let (final_local, _) = scan_local(home, name)?;
-    let (final_remote, _) = scan_remote(config, home, name)?;
-    save_snapshot(&pair_state, name, &final_local, &final_remote, &plan.new_deleted)?;
+    // 7. Rescan final state only when mutations occurred (or during initial baseline);
+    // on clean no-op ticks reuse the already-scanned maps and skip redundant disk writes.
+    if plan.has_mutations() || initial {
+        let (final_local, _) = scan_local(home, name)?;
+        let (final_remote, _) = scan_remote(config, home, name)?;
+        save_snapshot(
+            &pair_state,
+            name,
+            &final_local,
+            &final_remote,
+            &plan.new_deleted,
+        )?;
+    } else if !had_snapshot
+        || local_files != prev_local
+        || remote_files != prev_drive
+        || plan.new_deleted != prev_deleted
+    {
+        save_snapshot(
+            &pair_state,
+            name,
+            &local_files,
+            &remote_files,
+            &plan.new_deleted,
+        )?;
+    }
 
     if initial {
         let receipt = format!(
@@ -943,9 +1058,18 @@ fn synchronize(
     private_dir(&home.join(".history"))?;
     private_dir(&home.join(".history/mypc"))?;
 
+    let mut prefetched_remote = if folders.len() > 1 && !opts.initial {
+        scan_remote_all(config, home, folders).ok()
+    } else {
+        None
+    };
+
     let mut out = String::new();
     let mut failures = Vec::new();
     for &name in folders {
+        let remote_prefetched = prefetched_remote
+            .as_mut()
+            .and_then(|map| map.remove(name));
         let step = (|| -> DomainResult<()> {
             if name == "documents" && !opts.dry && !opts.recover {
                 let stats = stage_ai_history(home, None)?;
@@ -957,7 +1081,7 @@ fn synchronize(
             if !opts.initial {
                 validate_local(home, name)?;
             }
-            synchronize_pair(config, home, state, name, opts, &mut out)
+            synchronize_pair(config, home, state, name, opts, remote_prefetched, &mut out)
         })();
         if let Err(err) = step {
             if opts.initial {
